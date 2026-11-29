@@ -383,9 +383,25 @@ form.panel .actions { margin-top: 0; }
   font-variant-numeric: tabular-nums;
 }
 
+#solde {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+  margin: 0;
+}
+
+.solde-pied { margin: 0; }
+
+.solde-suite {
+  margin: 0;
+}
+
+.solde-pied .meta { margin-top: 0.2rem; }
+
 .accueil-haut {
   display: grid;
   gap: 1rem;
+  align-items: start;
 }
 
 .carte-unira {
@@ -490,11 +506,29 @@ form.panel .actions { margin-top: 0; }
 
 .entity-list a:hover { background: color-mix(in oklab, var(--muted) 70%, transparent); }
 
+#admin-main a:link,
+#admin-main a:visited {
+  color: var(--prune);
+}
+
+#admin-main a:hover {
+  color: var(--prune-fonce);
+}
+
+html.dark #admin-main a:link,
+html.dark #admin-main a:visited,
+html.dark #admin-main a:hover {
+  color: #f0c4e4;
+}
+
 .nom-lien {
+  color: var(--prune);
   font-weight: 700;
   text-decoration: underline;
   text-underline-offset: 2px;
 }
+
+html.dark .nom-lien { color: #f0c4e4; }
 
 .entity-list small,
 .meta {
@@ -752,32 +786,44 @@ dialog p { margin: 0; }
     grid-template-areas:
       "header"
       "banner"
-      "sidebar"
-      "main";
+      "nav"
+      "main"
+      "foot";
     background: var(--background);
   }
 
-  .admin-sidebar {
-    position: static;
-    height: auto;
-    padding-top: 0.45rem;
-    border-right: 0;
-    border-bottom: 1px solid var(--border);
-  }
+  .admin-sidebar { display: contents; }
 
   .admin-brand,
   .foot-long { display: none; }
 
   .admin-nav {
+    grid-area: nav;
     flex-direction: row;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
+    gap: 0.35rem;
+    min-width: 0;
+    max-width: 100%;
+    margin: 0;
+    padding: 0.35rem 1rem;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    background: var(--sidebar);
+    border-bottom: 1px solid var(--border);
+    scrollbar-width: thin;
+  }
+
+  .admin-nav a {
+    flex: 0 0 auto;
   }
 
   .admin-nav svg { display: none; }
 
   .admin-sidebar-foot {
-    margin-top: 0.15rem;
-    padding-top: 0.15rem;
+    grid-area: foot;
+    margin: 0;
+    padding: 0.25rem 1rem 1.25rem;
+    text-align: start;
   }
 
   .admin-header {

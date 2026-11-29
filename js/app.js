@@ -290,6 +290,14 @@ function personnesTriees() {
   });
 }
 
+function piedSolde(personne) {
+  const operation = personne.operations[0];
+  if (!operation) {
+    return `<div class="solde-pied"><p class="meta">Mis à jour le ${echapper(scenario.aujourdhui)}.</p></div>`;
+  }
+  return `<div class="solde-pied"><p class="solde-suite">Dernière opération\u00a0: ${echapper(operation.libelle)}, ${echapper(formaterMontantSigne(operation.montant))}.</p><p class="meta">Le ${echapper(formaterMoment(operation.date, operation.heure))}.</p></div>`;
+}
+
 function vueAccueil(personne) {
   const ouvertes = personne.demandes.filter((demande) => demande.etat !== "repondue");
   const demandes = (ouvertes.length ? ouvertes : personne.demandes.slice(0, 1))
@@ -302,8 +310,11 @@ function vueAccueil(personne) {
   return `<p class="lede">${echapper(nomIntervenant())}, votre intervenante, vous accompagne à la ${echapper(scenario.organisme.nom)}.</p>
     <div class="accueil-haut">
       <section class="panel" id="solde">
-        <p class="solde-legende">Solde de la carte</p>
-        <p class="solde-montant">${echapper(formaterArgent(personne.solde))}</p>
+        <div>
+          <p class="solde-legende">Solde de la carte</p>
+          <p class="solde-montant">${echapper(formaterArgent(personne.solde))}</p>
+        </div>
+        ${piedSolde(personne)}
       </section>
       ${carteVisuelle(personne)}
     </div>
@@ -556,10 +567,15 @@ function majTheme() {
 
 function remplirNavigation(route) {
   const courant = routeValide(route) ? route.vue : "";
-  document.getElementById("admin-nav").innerHTML = NAV[route.role].map(([vue, libelle, symbole]) => {
+  const navigation = document.getElementById("admin-nav");
+  navigation.innerHTML = NAV[route.role].map(([vue, libelle, symbole]) => {
     const actuel = vue === courant ? ' aria-current="page"' : "";
     return `<a href="#/${route.role}/${vue}"${actuel}>${icone(symbole)}${echapper(libelle)}</a>`;
   }).join("");
+  const lienCourant = navigation.querySelector("[aria-current='page']");
+  if (lienCourant && navigation.scrollWidth > navigation.clientWidth) {
+    navigation.scrollLeft = Math.max(0, lienCourant.offsetLeft - 16);
+  }
 }
 
 function toast(texte) {
