@@ -12,6 +12,12 @@ export function echapper(valeur) {
   return String(valeur ?? "").replace(/[&<>"']/g, (caractere) => ECHAPPEMENTS[caractere]);
 }
 
+/** Adresse affichée : coupure possible après @ ou un point, jamais au milieu d’un mot. */
+export function formaterAdresse(adresse) {
+  const protegee = echapper(adresse).replace(/-/g, "\u2011");
+  return `<span class="adr">${protegee.replace(/@/g, "@<wbr>").replace(/\./g, ".<wbr>")}</span>`;
+}
+
 export function formaterArgent(montant, afficherCentimes = true) {
   const nombre = Number(montant);
   if (!Number.isFinite(nombre)) return "—";

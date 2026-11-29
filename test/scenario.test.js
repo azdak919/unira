@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 
+import { formaterAdresse } from "../js/texte.js";
 import scenario from "../data/scenario.json" with { type: "json" };
 import {
   ajouterCourriel,
@@ -137,6 +138,15 @@ test("les couleurs de l’interface passent le contraste AA du texte", () => {
   assert.match(page, /lang="fr-CA"/);
   assert.match(page, /id="quitter"/);
   assert.match(css, /#titre:focus-visible[\s\S]*outline:\s*none/);
+});
+
+test("une adresse de courriel se coupe après @ ou un point", () => {
+  const html = formaterAdresse("jean-marc.pelletier@membres.exemple");
+  assert.match(html, /@<wbr>/);
+  assert.match(html, /\.<wbr>/);
+  assert.equal(html.includes("-"), false);
+  assert.match(html, /\u2011/);
+  assert.match(html, /class="adr"/);
 });
 
 test("le scénario ne contient pas de solde ni de carte de paiement", () => {

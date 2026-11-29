@@ -4,6 +4,7 @@
 
 import {
   echapper,
+  formaterAdresse,
   formaterMoment,
 } from "./texte.js";
 import {
@@ -138,12 +139,12 @@ function libelleClasse(classe) {
 
 function journalDocument(document) {
   if (document.classe === "piece") {
-    return `<p class="meta">Pas de journal : ce document n’est pas ouvert.</p>`;
+    return `<div class="journal-bloc"><p class="meta">Pas de journal : ce document n’est pas ouvert.</p></div>`;
   }
   const lignes = Array.isArray(document.consultations) ? document.consultations : [];
-  if (!lignes.length) return `<p class="meta">Personne d’autre n’a vu ce document.</p>`;
+  if (!lignes.length) return `<div class="journal-bloc"><p class="meta">Personne d’autre n’a vu ce document.</p></div>`;
   const items = lignes.map((entree) => `<li>${echapper(entree.qui)} l’a vu le ${echapper(formaterMoment(entree.date, entree.heure))}.</li>`).join("");
-  return `<h3 class="journal-titre">Qui l’a vu</h3><ul class="journal">${items}</ul>`;
+  return `<div class="journal-bloc"><h3 class="journal-titre">Qui l’a vu</h3><ul class="journal">${items}</ul></div>`;
 }
 
 function sessionFermee() {
@@ -174,7 +175,8 @@ function avisVerrou(personne) {
 }
 
 function carteAdresse(personne) {
-  return `${nomComplet(personne)} — ${personne.code}<br>aux soins d’Unira<br>${echapper(personne.adresse)}`;
+  const lieu = echapper(personne.adresse).replace(/-/g, "\u2011");
+  return `${nomComplet(personne)} — ${personne.code}<br>aux soins d’Unira<br>${lieu}`;
 }
 
 function vueAccueil(personne) {
@@ -190,7 +192,7 @@ function vueAccueil(personne) {
   return `<p class="lede">${echapper(nomIntervenant())}, de la ${echapper(scenario.organisme.nom)}, vous accompagne. Unira vous prête un numéro, une adresse et un courriel stables.</p>
     <div class="faits">
       <article class="panel fait"><p class="etiquette">Numéro</p><p class="fait-valeur">${echapper(personne.numero)}</p></article>
-      <article class="panel fait"><p class="etiquette">Courriel</p><p class="fait-valeur">${echapper(personne.courriel)}</p></article>
+      <article class="panel fait"><p class="etiquette">Courriel</p><p class="fait-valeur">${formaterAdresse(personne.courriel)}</p></article>
       <article class="panel fait"><p class="etiquette">Adresse de correspondance</p><p class="fait-valeur">${echapper(personne.code)}</p><p class="meta">Ce n’est pas un logement.</p></article>
     </div>
     ${avisVerrou(personne)}
@@ -207,7 +209,7 @@ function vueCourrielMembre(personne, id) {
     return `<p class="fil"><a href="#/membre/courriel">Tous les courriels</a></p>
       <article class="panel" id="courriel-${echapper(courriel.id)}">
         <h2>${echapper(courriel.objet)}</h2>
-        <p class="meta">${echapper(courriel.auteurNom)} · ${echapper(courriel.expediteur)} · ${echapper(formaterMoment(courriel.date, courriel.heure))}</p>
+        <p class="meta">${echapper(courriel.auteurNom)} · ${formaterAdresse(courriel.expediteur)} · ${echapper(formaterMoment(courriel.date, courriel.heure))}</p>
         <p class="texte-libre">${echapper(courriel.texte)}</p>
       </article>
       <form class="panel" data-action="courriel" novalidate autocomplete="off">
@@ -379,7 +381,7 @@ function vueFiche(personne) {
     <p class="kicker">Personne accompagnée · ${echapper(scenario.organisme.nom)}</p>
     <div class="faits">
       <article class="panel"><p class="etiquette">Numéro</p><p class="fait-valeur">${echapper(personne.numero)}</p></article>
-      <article class="panel"><p class="etiquette">Courriel</p><p class="fait-valeur">${echapper(personne.courriel)}</p><p class="meta">${resume.recus} reçu${resume.recus > 1 ? "s" : ""}, ${resume.envoyes} envoyé${resume.envoyes > 1 ? "s" : ""}. Contenu inaccessible.</p></article>
+      <article class="panel"><p class="etiquette">Courriel</p><p class="fait-valeur">${formaterAdresse(personne.courriel)}</p><p class="meta">${resume.recus} reçu${resume.recus > 1 ? "s" : ""}, ${resume.envoyes} envoyé${resume.envoyes > 1 ? "s" : ""}. Contenu inaccessible.</p></article>
       <article class="panel"><p class="etiquette">Code</p><p class="fait-valeur">${echapper(personne.code)}</p></article>
     </div>
     <section class="section"><h2>Consentements</h2>
