@@ -272,6 +272,11 @@ body[data-vue="membre"] { font-size: 1.0625rem; }
 
 #titre.titre-accueil { font-size: 1.6rem; }
 
+#titre:focus,
+#titre:focus-visible {
+  outline: none;
+}
+
 .admin-header-actions {
   grid-area: actions;
   display: flex;
@@ -412,10 +417,18 @@ form.panel .actions { margin-top: 0; }
 }
 
 .etapes li {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.65rem 0.85rem;
   padding: 0.65rem 0.8rem;
   border: 1px solid var(--border);
   border-radius: 0.6rem;
 }
+
+.etapes li > span:first-child { min-width: 0; }
+
+.etapes .pill { flex: none; margin-top: 0.05rem; white-space: nowrap; }
 
 .etapes li[data-fait="oui"] {
   border-color: var(--prune);

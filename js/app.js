@@ -137,9 +137,15 @@ function libelleClasse(classe) {
 
 function etapesPerte(perte) {
   const etape = perte?.etape ?? 0;
+  const signale = etape >= 1;
   return `<ol class="etapes">${ETAPES_PERTE.map((libelle, index) => {
+    const texte = `<span><strong>${index + 1}.</strong> ${echapper(libelle)}</span>`;
+    if (!signale) return `<li>${texte}</li>`;
     const fait = etape >= index + 1;
-    return `<li data-fait="${fait ? "oui" : "non"}"><strong>${index + 1}.</strong> ${echapper(libelle)}${fait ? "" : " — prévu"}</li>`;
+    const pastille = fait
+      ? `<span class="pill pill-repondue">Fait</span>`
+      : `<span class="pill pill-recue">À faire</span>`;
+    return `<li data-fait="${fait ? "oui" : "non"}">${texte}${pastille}</li>`;
   }).join("")}</ol>`;
 }
 
