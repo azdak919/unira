@@ -1,0 +1,13 @@
+# Code et polices tiers
+
+La démo est sous GNU AGPL-3.0 ou ultérieure. Ce qui est repris ci-dessous l’est sous une licence compatible, ou sous la même licence.
+
+| Élément | Licence | Usage | Fichiers |
+| --- | --- | --- | --- |
+| Espace de rédaction du [Socle](https://github.com/azdak919/le-socle), © Azdak | AGPL-3.0-or-later | Coquille adaptée : barre latérale, en-tête, cartes, pastilles, boutons, jeton prune (`#6c2163`), rayon `0.625rem`, largeur de barre `15.5rem`. La brique et les fichiers du Socle ne sont pas copiés. | `css/unira.css`, `index.html` |
+| [Inter](https://github.com/rsms/inter)  latin, fichiers de `@fontsource/inter` 5.2.8, © 2016 The Inter Project Authors | SIL Open Font License 1.1 | Texte de l’interface | `fonts/inter-latin-400-normal.woff2`, `fonts/inter-latin-600-normal.woff2`, `fonts/inter-latin-700-normal.woff2`, `fonts/OFL-Inter.txt` |
+| [Fraunces](https://github.com/undercasetype/Fraunces) latin, fichier de `@fontsource/fraunces` 5.2.8, © 2018 The Fraunces Project Authors | SIL Open Font License 1.1 | Le mot « Unira » et le nom sur la carte | `fonts/fraunces-latin-600-normal.woff2`, `fonts/OFL-Fraunces.txt` |
+
+Aucune autre police n’est distribuée. Les polices sont servies depuis ce dépôt : pas de feuille chargée chez un tiers.
+
+Le sous-ensemble latin couvre le français, y compris œ, l’apostrophe typographique et l’espace insécable.

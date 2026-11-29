@@ -1,0 +1,338 @@
+{
+  "aujourdhui": "2026-11-29",
+  "cooperative": "Unira",
+  "organisme": {
+    "nom": "Maison des Berges",
+    "ville": "Cap-aux-Bouleaux"
+  },
+  "intervenant": {
+    "id": "samira",
+    "prenom": "Samira",
+    "nom": "Nguyen",
+    "role": "Intervenante communautaire"
+  },
+  "membreDemo": "camille",
+  "personnes": [
+    {
+      "id": "camille",
+      "prenom": "Camille",
+      "nom": "Bérubé",
+      "carte": "4821",
+      "carteActive": true,
+      "solde": 186.4,
+      "consentement": {
+        "date": "2026-09-12",
+        "solde": true,
+        "operations": true,
+        "epargne": true
+      },
+      "objectifs": [
+        {
+          "id": "manteau",
+          "libelle": "Manteau d’hiver",
+          "misDeCote": 120,
+          "cible": 180
+        },
+        {
+          "id": "autobus",
+          "libelle": "Titre d’autobus de janvier",
+          "misDeCote": 25,
+          "cible": 45
+        }
+      ],
+      "operations": [
+        {
+          "id": "op-camille-1",
+          "date": "2026-11-27",
+          "heure": "09:10",
+          "libelle": "Versement d’aide",
+          "montant": 80
+        },
+        {
+          "id": "op-camille-2",
+          "date": "2026-11-25",
+          "heure": "15:42",
+          "libelle": "Épicerie du Coin",
+          "montant": -34.15
+        },
+        {
+          "id": "op-camille-3",
+          "date": "2026-11-22",
+          "heure": "08:05",
+          "libelle": "Autobus",
+          "montant": -12.5
+        },
+        {
+          "id": "op-camille-4",
+          "date": "2026-11-18",
+          "heure": "14:30",
+          "libelle": "Épargne — manteau d’hiver",
+          "montant": -20
+        },
+        {
+          "id": "op-camille-5",
+          "date": "2026-11-12",
+          "heure": "11:20",
+          "libelle": "Pharmacie des Érables",
+          "montant": -18.9
+        }
+      ],
+      "demandes": [
+        {
+          "id": "demande-loyer",
+          "texte": "J’ai de la misère à payer le loyer de décembre. Est-ce qu’on peut en parler\u00a0?",
+          "date": "2026-11-28",
+          "heure": "16:02",
+          "etat": "recue"
+        }
+      ],
+      "rendezVous": [
+        {
+          "id": "rdv-camille-1",
+          "date": "2026-12-02",
+          "heure": "14:30",
+          "lieu": "Maison des Berges",
+          "objet": "Parler du loyer"
+        }
+      ],
+      "messages": [
+        {
+          "id": "message-camille-1",
+          "de": "membre",
+          "texte": "Bonjour Samira. J’ai envoyé une demande pour mon loyer.",
+          "date": "2026-11-28",
+          "heure": "16:05"
+        },
+        {
+          "id": "message-camille-2",
+          "de": "intervenant",
+          "texte": "Bonjour Camille. J’ai vu votre demande. On se voit le 2026-12-02 à 14 h 30.",
+          "date": "2026-11-28",
+          "heure": "16:40"
+        }
+      ],
+      "notes": [
+        {
+          "id": "note-camille-1",
+          "date": "2026-11-20",
+          "heure": "11:15",
+          "texte": "Camille veut un manteau avant décembre. On a mis 20 $ de côté ensemble le 2026-11-18."
+        }
+      ]
+    },
+    {
+      "id": "alexis",
+      "prenom": "Alexis",
+      "nom": "Fortin",
+      "carte": "2294",
+      "carteActive": true,
+      "solde": 42.1,
+      "consentement": {
+        "date": "2026-10-03",
+        "solde": true,
+        "operations": false,
+        "epargne": true
+      },
+      "objectifs": [
+        {
+          "id": "transport-alexis",
+          "libelle": "Titre de transport",
+          "misDeCote": 15,
+          "cible": 40
+        }
+      ],
+      "operations": [
+        {
+          "id": "op-alexis-1",
+          "date": "2026-11-21",
+          "heure": "12:10",
+          "libelle": "Épicerie du Coin",
+          "montant": -16.4
+        }
+      ],
+      "demandes": [
+        {
+          "id": "demande-autobus",
+          "texte": "Mon autobus ne passe plus le matin. Je ne sais pas comment aller à mon rendez-vous.",
+          "date": "2026-11-26",
+          "heure": "18:20",
+          "etat": "recue"
+        }
+      ],
+      "rendezVous": [
+        {
+          "id": "rdv-alexis-1",
+          "date": "2026-12-04",
+          "heure": "10:00",
+          "lieu": "Maison des Berges",
+          "objet": "Trouver un moyen de transport"
+        }
+      ],
+      "messages": [
+        {
+          "id": "message-alexis-1",
+          "de": "membre",
+          "texte": "Bonjour Samira. L’autobus du matin est annulé.",
+          "date": "2026-11-26",
+          "heure": "18:24"
+        }
+      ],
+      "notes": []
+    },
+    {
+      "id": "aicha",
+      "prenom": "Aïcha",
+      "nom": "Diallo",
+      "carte": "7740",
+      "carteActive": false,
+      "solde": 512.3,
+      "consentement": null,
+      "objectifs": [],
+      "operations": [
+        {
+          "id": "op-aicha-1",
+          "date": "2026-11-24",
+          "heure": "13:05",
+          "libelle": "Café La Halte",
+          "montant": -6.5
+        }
+      ],
+      "demandes": [
+        {
+          "id": "demande-carte-aicha",
+          "texte": "Je voudrais comprendre la carte avant de dire oui au partage de mon solde.",
+          "date": "2026-11-27",
+          "heure": "10:12",
+          "etat": "recue"
+        }
+      ],
+      "rendezVous": [],
+      "messages": [
+        {
+          "id": "message-aicha-1",
+          "de": "intervenant",
+          "texte": "Bonjour Aïcha. On peut en parler sans rien partager, quand vous voulez.",
+          "date": "2026-11-27",
+          "heure": "15:00"
+        }
+      ],
+      "notes": [
+        {
+          "id": "note-aicha-1",
+          "date": "2026-11-27",
+          "heure": "15:05",
+          "texte": "Aïcha veut comprendre la carte avant tout partage. Aucun solde ne doit être montré."
+        }
+      ]
+    },
+    {
+      "id": "noemie",
+      "prenom": "Noémie",
+      "nom": "Côté",
+      "carte": "3308",
+      "carteActive": true,
+      "solde": 310,
+      "consentement": {
+        "date": "2026-08-19",
+        "solde": true,
+        "operations": true,
+        "epargne": true
+      },
+      "objectifs": [
+        {
+          "id": "logement-noemie",
+          "libelle": "Dépôt pour un petit logement",
+          "misDeCote": 400,
+          "cible": 1500
+        }
+      ],
+      "operations": [
+        {
+          "id": "op-noemie-1",
+          "date": "2026-11-23",
+          "heure": "09:40",
+          "libelle": "Épargne — dépôt pour un logement",
+          "montant": -50
+        }
+      ],
+      "demandes": [],
+      "rendezVous": [
+        {
+          "id": "rdv-noemie-1",
+          "date": "2026-12-09",
+          "heure": "13:15",
+          "lieu": "Maison des Berges",
+          "objet": "Point sur l’épargne"
+        }
+      ],
+      "messages": [
+        {
+          "id": "message-noemie-1",
+          "de": "membre",
+          "texte": "Est-ce que mon rendez-vous du 2026-12-09 tient toujours\u00a0?",
+          "date": "2026-11-25",
+          "heure": "19:02"
+        },
+        {
+          "id": "message-noemie-2",
+          "de": "intervenant",
+          "texte": "Oui. On se voit à 13 h 15 à la Maison des Berges.",
+          "date": "2026-11-26",
+          "heure": "09:18"
+        }
+      ],
+      "notes": []
+    },
+    {
+      "id": "jeanmarc",
+      "prenom": "Jean-Marc",
+      "nom": "Pelletier",
+      "carte": "6155",
+      "carteActive": true,
+      "solde": 67.8,
+      "consentement": {
+        "date": "2026-07-02",
+        "solde": true,
+        "operations": true,
+        "epargne": true
+      },
+      "objectifs": [],
+      "operations": [
+        {
+          "id": "op-jeanmarc-1",
+          "date": "2026-11-18",
+          "heure": "16:45",
+          "libelle": "Pharmacie des Érables",
+          "montant": -9.25
+        }
+      ],
+      "demandes": [
+        {
+          "id": "demande-solde-jeanmarc",
+          "texte": "J’aimerais qu’on revoie ensemble comment lire le solde.",
+          "date": "2026-11-17",
+          "heure": "14:00",
+          "etat": "repondue"
+        }
+      ],
+      "rendezVous": [
+        {
+          "id": "rdv-jeanmarc-1",
+          "date": "2026-11-19",
+          "heure": "11:00",
+          "lieu": "Maison des Berges",
+          "objet": "Lire le solde ensemble"
+        }
+      ],
+      "messages": [],
+      "notes": [
+        {
+          "id": "note-jeanmarc-1",
+          "date": "2026-11-19",
+          "heure": "11:40",
+          "texte": "On a relu le solde ensemble. Jean-Marc veut continuer comme ça, à deux."
+        }
+      ]
+    }
+  ]
+}

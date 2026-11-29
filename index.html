@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="fr-CA">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Démo fictive d’Unira, coopérative de solidarité en inclusion financière. Écran de la personne membre et écran de l’intervenant.">
+  <meta name="theme-color" content="#6c2163">
+  <title>Unira</title>
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="css/unira.css">
+  <script>
+    (function () {
+      var theme = localStorage.getItem("unira-theme");
+      var sombre = theme === "sombre" || (!theme && window.matchMedia("(prefers-color-scheme: dark)").matches);
+      document.documentElement.classList.toggle("dark", sombre);
+    })();
+  </script>
+</head>
+<body>
+  <a class="admin-skip" href="#admin-main">Aller au contenu</a>
+  <div class="admin-app">
+    <aside class="admin-sidebar">
+      <div class="admin-brand">
+        <strong class="mot-unira">Unira</strong>
+        <small id="marque-laterale">Camille Bérubé</small>
+      </div>
+      <nav class="admin-nav" id="admin-nav" aria-label="Sections"></nav>
+      <p class="admin-sidebar-foot">
+        <span class="foot-long">Les changements restent dans ce navigateur.</span>
+        <button type="button" class="lien-texte" id="revenir">Revenir au début</button>
+      </p>
+    </aside>
+    <header class="admin-header">
+      <div class="admin-header-brand">
+        <strong class="mot-unira">Unira</strong>
+        <small id="marque-mobile">Camille Bérubé</small>
+      </div>
+      <h1 id="titre" tabindex="-1">Unira</h1>
+      <div class="admin-header-actions">
+        <div class="vue-switch" role="radiogroup" aria-label="Choisir l’écran à afficher">
+          <button type="button" role="radio" data-basculer="membre" aria-checked="true">Membre</button>
+          <button type="button" role="radio" data-basculer="intervenant" aria-checked="false" tabindex="-1">Intervenant</button>
+        </div>
+        <button type="button" class="btn" id="theme">Thème</button>
+      </div>
+    </header>
+    <p class="demo-banner" id="bandeau-demo" role="note">Démo — données fictives. Aucune banque n’est branchée.</p>
+    <main id="admin-main" tabindex="-1">
+      <noscript>
+        <p class="notice">Cette démo a besoin de JavaScript pour afficher les deux écrans.</p>
+      </noscript>
+    </main>
+  </div>
+  <div id="toast" role="status" aria-live="polite"></div>
+  <dialog id="boite-revenir">
+    <form method="dialog">
+      <h2>Revenir aux données de départ&nbsp;?</h2>
+      <p>Les demandes, les messages et les notes ajoutés dans ce navigateur seront effacés.</p>
+      <div class="actions">
+        <button type="submit" class="btn" value="cancel">Annuler</button>
+        <button type="submit" class="btn primary" value="ok">Effacer et revenir</button>
+      </div>
+    </form>
+  </dialog>
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
