@@ -71,12 +71,12 @@
         },
         {
           "id": "doc-piece",
-          "nom": "Pièce officielle",
+          "nom": "Carte d’assurance maladie",
           "classe": "piece",
           "origine": "numerisation",
           "date": "2026-09-12",
           "heure": "10:00",
-          "apercu": "Carte d’assurance. Expiration : 2027-03-01. Le numéro n’est pas enregistré.",
+          "apercu": "Expiration : 2027-03-01. Le numéro n’est pas enregistré.",
           "texte": "Copie chiffrée, accès restreint. Seuls le type et la date d’expiration sont conservés.",
           "partage": false,
           "papier": "Conservée au casier jusqu’à la remise en main propre."

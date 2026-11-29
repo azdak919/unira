@@ -36,7 +36,7 @@ const ICONES = {
   courriel: '<path d="M4 6h16v12H4z"/><path d="m4 7 8 6 8-6"/>',
   documents: '<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v5h5"/>',
   telephone: '<path d="M8 3h8v18H8z"/><path d="M11 18h2"/>',
-  courrier: '<path d="M3 8h18v11H3z"/><path d="m3 8 9 7 9-7"/>',
+  courrier: '<path d="M4 11.5 12 6l8 5.5"/><path d="M6 11v8h12v-8"/><path d="M6 15h12"/><path d="M18 8V4.5"/><path d="M18 4.5h3.5"/>',
   textos: '<path d="M5 6h14v9H8l-3 3z"/>',
   consentements: '<path d="m5 12 5 5L20 7"/>',
   tableau: '<rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/>',
@@ -238,7 +238,7 @@ function vueDocumentsMembre(personne) {
           <span id="nom-fichier">Aucun fichier choisi</span>
         </div>
       </div>
-      <div class="field"><label for="classe">Classement</label><select id="classe" name="classe"><option value="courrier">Courrier</option><option value="autre">Autre</option></select></div>
+      <div class="field"><label for="classe">Classement</label><select id="classe" name="classe"><option value="">Choisir un classement</option><option value="courrier">Courrier</option><option value="piece">Pièce officielle</option><option value="autre">Autre</option></select></div>
       ${partagePossible}
       <span class="field-error" id="erreur-document" hidden></span>
       <div class="actions"><button class="btn primary" type="submit">Déposer</button></div>
@@ -486,9 +486,61 @@ function remplirNavigation(route) {
     return `<a href="#/${route.role}/${vue}"${actuel}>${icone(symbole)}${echapper(libelle)}</a>`;
   }).join("");
   const lienCourant = navigation.querySelector("[aria-current='page']");
-  if (lienCourant && navigation.scrollWidth > navigation.clientWidth) {
-    navigation.scrollLeft = Math.max(0, lienCourant.offsetLeft - 16);
+  requestAnimationFrame(() => {
+    if (lienCourant) calerMenu(navigation, lienCourant);
+    indiceDefilement(navigation);
+  });
+  navigation.addEventListener("scroll", () => indiceDefilement(navigation), { passive: true });
+}
+
+function calerMenu(navigation, lien) {
+  const marge = 16;
+  const max = Math.max(0, navigation.scrollWidth - navigation.clientWidth);
+  const cadre = navigation.getBoundingClientRect();
+  const boite = lien.getBoundingClientRect();
+  let scroll = navigation.scrollLeft;
+  if (boite.left < cadre.left + marge) scroll -= cadre.left + marge - boite.left;
+  else if (boite.right > cadre.right - marge) scroll += boite.right - (cadre.right - marge);
+  navigation.scrollLeft = Math.min(max, Math.max(0, scroll));
+  masquerOngletCoupe(navigation, lien, max);
+}
+
+function masquerOngletCoupe(navigation, lien, max) {
+  for (let essai = 0; essai < 8; essai += 1) {
+    const cadre = navigation.getBoundingClientRect();
+    const coupe = [...navigation.querySelectorAll("a")].find((candidat) => {
+      if (candidat === lien) return false;
+      const place = candidat.getBoundingClientRect();
+      return place.left < cadre.left - 0.5 && place.right > cadre.left + 0.5;
+    });
+    if (!coupe) return;
+    const place = coupe.getBoundingClientRect();
+    const delta = place.right - cadre.left + 6;
+    const prochain = navigation.scrollLeft + delta;
+    if (prochain > max + 1) return;
+    const actif = lien.getBoundingClientRect();
+    if (actif.left - delta < cadre.left - 1) return;
+    if (actif.right - delta > cadre.right - 1) return;
+    navigation.scrollLeft = prochain;
   }
+}
+
+function indiceDefilement(navigation) {
+  const cadre = navigation.getBoundingClientRect();
+  const liens = [...navigation.querySelectorAll("a")];
+  const premier = liens[0]?.getBoundingClientRect();
+  const dernier = liens.at(-1)?.getBoundingClientRect();
+  const partiel = liens.find((lien) => {
+    const place = lien.getBoundingClientRect();
+    return place.left < cadre.right - 8 && place.right > cadre.right + 4;
+  });
+  const resteADroite = Boolean(dernier && dernier.right > cadre.right + 4);
+  const coupe = partiel
+    ? Math.ceil(cadre.right - partiel.getBoundingClientRect().left)
+    : (resteADroite ? 16 : 0);
+  navigation.style.setProperty("--coupe-droite", `${coupe}px`);
+  navigation.classList.toggle("defile-gauche", Boolean(premier && premier.right < cadre.left - 2));
+  navigation.classList.toggle("defile-droite", resteADroite);
 }
 
 function toast(texte) {
@@ -497,6 +549,17 @@ function toast(texte) {
   zone.classList.add("visible");
   window.clearTimeout(toastTimer);
   toastTimer = window.setTimeout(() => zone.classList.remove("visible"), 4200);
+}
+
+function figerDates(html) {
+  return html.replace(/>([^<]*)</g, (morceau, texte) => {
+    if (!/\d{4}[-\u2011]\d{2}[-\u2011]\d{2}/.test(texte)) return morceau;
+    const protege = texte.replace(
+      /(\d{4})[-\u2011](\d{2})[-\u2011](\d{2})/g,
+      '<span class="date">$1\u2011$2\u2011$3</span>',
+    );
+    return `>${protege}<`;
+  });
 }
 
 function reduitMouvement() {
@@ -518,7 +581,7 @@ function afficher(options = {}) {
   document.getElementById("marque-mobile").textContent = marque;
   majSelecteur(route.role);
   remplirNavigation(route);
-  document.getElementById("admin-main").innerHTML = corpsDe(route);
+  document.getElementById("admin-main").innerHTML = figerDates(corpsDe(route));
   if (options.focus && !garderFocusSelecteur) {
     const cible = document.getElementById(options.focus);
     if (cible) {
@@ -667,9 +730,23 @@ function onEnvoyer(event) {
   }
   if (form.dataset.action === "document") {
     const fichier = form.querySelector("input[type=file]")?.files?.[0];
+    const classe = String(donnees.get("classe") || "");
+    if (!["courrier", "piece", "autre"].includes(classe)) {
+      const zone = form.querySelector(".field-error");
+      const select = form.querySelector("select");
+      if (zone) {
+        zone.hidden = false;
+        zone.textContent = "Choisissez un classement.";
+      }
+      if (select) {
+        select.setAttribute("aria-invalid", "true");
+        select.focus();
+      }
+      return;
+    }
     const resultat = ajouterDocument(personnes, scenario.membreDemo, {
       nom: fichier?.name || "",
-      classe: donnees.get("classe"),
+      classe,
       partage: donnees.get("partage") === "on",
     }, moment);
     if (!resultat.ok) {

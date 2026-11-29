@@ -36,8 +36,9 @@ export function formaterHeure(heure) {
 }
 
 export function formaterMoment(date, heure) {
-  if (!heure) return date;
-  return `${date} à ${formaterHeure(heure)}`;
+  const jour = String(date ?? "").replace(/(\d{4})-(\d{2})-(\d{2})/g, "$1\u2011$2\u2011$3");
+  if (!heure) return jour;
+  return `${jour} à ${formaterHeure(heure)}`;
 }
 
 export function extrait(texte, max = 110) {

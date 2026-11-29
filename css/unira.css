@@ -131,10 +131,12 @@ body[data-vue="membre"] { font-size: 1.0625rem; }
 .admin-app {
   display: grid;
   grid-template-columns: 15.5rem minmax(0, 1fr);
+  grid-template-rows: auto auto minmax(auto, 1fr);
   grid-template-areas:
     "sidebar header"
     "sidebar banner"
     "sidebar main";
+  align-content: start;
   min-height: 100dvh;
   background: linear-gradient(to right, var(--sidebar) 0 15.5rem, var(--background) 15.5rem);
 }
@@ -306,13 +308,22 @@ body[data-vue="membre"] { font-size: 1.0625rem; }
 
 .demo-banner {
   grid-area: banner;
+  align-self: start;
   margin: 0;
   padding: 0.35rem 1.25rem;
   background: var(--muted);
   color: var(--muted-foreground);
   border-bottom: 1px solid var(--border);
   font-size: 0.78rem;
+  line-height: 1.35;
   text-align: center;
+}
+
+.date {
+  display: inline-block;
+  white-space: nowrap;
+  overflow-wrap: normal;
+  word-break: keep-all;
 }
 
 #admin-main {
@@ -858,6 +869,7 @@ dialog p { margin: 0; }
 @media (max-width: 47.99rem) {
   .admin-app {
     grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto auto minmax(auto, 1fr) auto;
     grid-template-areas:
       "header"
       "banner"
@@ -880,12 +892,19 @@ dialog p { margin: 0; }
     min-width: 0;
     max-width: 100%;
     margin: 0;
-    padding: 0.35rem 1rem;
+    padding: 0.45rem 1rem;
+    padding-inline-end: 10rem;
     overflow-x: auto;
     overscroll-behavior-x: contain;
+    scroll-padding-inline: 1rem;
     background: var(--sidebar);
     border-bottom: 1px solid var(--border);
     scrollbar-width: thin;
+  }
+
+  .admin-nav.defile-droite {
+    -webkit-mask-image: linear-gradient(to right, #000 calc(100% - var(--coupe-droite)), transparent calc(100% - var(--coupe-droite) + 14px));
+    mask-image: linear-gradient(to right, #000 calc(100% - var(--coupe-droite)), transparent calc(100% - var(--coupe-droite) + 14px));
   }
 
   .admin-nav a {
