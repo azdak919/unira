@@ -1,7 +1,12 @@
 /* Démo Unira — AGPL-3.0-or-later. Copyright (C) 2026 Azdak.
-   Les deux écrans lisent le même tableau de personnes. */
+   Les deux écrans lisent les mêmes personnes. Le contenu d’un courriel
+   ou d’un message vocal ne sort jamais vers l’intervenante. */
 
-export const CLE_STOCKAGE = "unira-demo-v1";
+export const CLE_STOCKAGE = "unira-demo-v2";
+export const QUOTA_ENVOIS = 15;
+export const QUOTA_DESTINATAIRES = 5;
+
+const CLES_CONSENTEMENT = ["numerisation", "textos", "sauvegarde", "partage", "statistiques", "ouvrirCourrier"];
 
 let compteur = 0;
 
@@ -20,7 +25,7 @@ export function lirePersonnes(scenario, stockage) {
       const brut = stockage.getItem(CLE_STOCKAGE);
       if (brut) {
         const lu = JSON.parse(brut);
-        if (lu && lu.version === 1 && Array.isArray(lu.personnes) && lu.personnes.length > 0) {
+        if (lu && lu.version === 2 && Array.isArray(lu.personnes) && lu.personnes.length > 0) {
           return lu.personnes;
         }
       }
@@ -33,7 +38,7 @@ export function lirePersonnes(scenario, stockage) {
 
 export function ecrirePersonnes(personnes, stockage) {
   try {
-    stockage.setItem(CLE_STOCKAGE, JSON.stringify({ version: 1, personnes }));
+    stockage.setItem(CLE_STOCKAGE, JSON.stringify({ version: 2, personnes }));
   } catch {
     /* le navigateur refuse le stockage : la visite en cours continue */
   }
@@ -51,158 +56,132 @@ export function trouverPersonne(personnes, id) {
   return personnes.find((personne) => personne.id === id) ?? null;
 }
 
-export function peutVoir(personne, champ) {
-  const consentement = personne.consentement;
-  if (!consentement || !consentement.date) return false;
-  return Boolean(consentement[champ]);
+export function depotVerrouille(personne) {
+  return Boolean(personne.perte && personne.perte.etape >= 2 && personne.perte.etape < 4);
 }
 
-function centimes(montant) {
-  return Math.round(Number(montant) * 100);
+export function contenuDocumentVisible(personne, document, role) {
+  if (depotVerrouille(personne)) return false;
+  if (role === "membre") return true;
+  if (document.classe === "piece") return false;
+  return Boolean(personne.consentements.partage && document.partage);
 }
 
-function depuisCentimes(valeur) {
-  return valeur / 100;
+export function apercuIntervenant(personne, document) {
+  if (document.classe === "piece") return document.apercu;
+  if (contenuDocumentVisible(personne, document, "intervenant")) return document.texte;
+  return "Document déposé. Le contenu n’est pas partagé.";
 }
 
-export function choixEpargne(personne, objectif) {
-  const reste = centimes(objectif.cible) - centimes(objectif.misDeCote);
-  const solde = centimes(personne.solde);
-  if (reste <= 0) return { etat: "atteint", choix: [] };
-  const choix = [1000, 500].filter((montant) => montant <= reste && montant <= solde);
-  if (choix.length === 0 && reste <= solde) choix.push(reste);
-  if (choix.length === 0) return { etat: "insuffisant", choix: [] };
-  return { etat: "ok", choix };
+function envoisDuJour(personne, date) {
+  return personne.courriels.filter((courriel) => courriel.dossier === "envoyes" && courriel.date === date).length;
 }
 
-export function ajouterDemande(personnes, personneId, texte, moment) {
-  const propre = String(texte ?? "").trim();
-  if (!propre) return { ok: false, erreur: "vide" };
+export function ajouterCourriel(personnes, personneId, champs, moment) {
   const personne = trouverPersonne(personnes, personneId);
   if (!personne) return { ok: false, erreur: "personne" };
-  const demande = {
-    id: nouvelId("demande"),
-    texte: propre,
+  const texte = String(champs.texte ?? "").trim();
+  const objet = String(champs.objet ?? "").trim();
+  const destinataire = String(champs.destinataire ?? "").trim();
+  if (!texte || !objet) return { ok: false, erreur: "vide" };
+  if (!destinataire.includes("@") || destinataire.includes(" ")) return { ok: false, erreur: "adresse" };
+  const destinataires = destinataire.split(",").map((item) => item.trim()).filter(Boolean);
+  if (destinataires.length > QUOTA_DESTINATAIRES) return { ok: false, erreur: "destinataires" };
+  if (envoisDuJour(personne, moment.date) >= QUOTA_ENVOIS) return { ok: false, erreur: "quota" };
+  const courriel = {
+    id: nouvelId("courriel"),
+    dossier: "envoyes",
+    auteurNom: `${personne.prenom} ${personne.nom}`,
+    expediteur: personne.courriel,
+    destinataire,
+    objet,
+    texte,
     date: moment.date,
     heure: moment.heure,
-    etat: "recue",
   };
-  personne.demandes.unshift(demande);
-  return { ok: true, demande };
+  personne.courriels.unshift(courriel);
+  return { ok: true, courriel };
 }
 
-const ORDRE_ETATS = ["recue", "en-cours", "repondue"];
+export function ajouterDocument(personnes, personneId, champs, moment) {
+  const personne = trouverPersonne(personnes, personneId);
+  if (!personne) return { ok: false, erreur: "personne" };
+  const nom = String(champs.nom ?? "").trim();
+  if (!nom) return { ok: false, erreur: "vide" };
+  const classe = ["courrier", "piece", "autre"].includes(champs.classe) ? champs.classe : "autre";
+  const demandePartage = Boolean(champs.partage);
+  if (demandePartage && !personne.consentements.partage) return { ok: false, erreur: "consentement" };
+  const document = {
+    id: nouvelId("document"),
+    nom,
+    classe,
+    origine: "televerse",
+    date: moment.date,
+    heure: moment.heure,
+    apercu: "Fichier déposé par la personne.",
+    texte: "Fichier gardé dans ce navigateur. Rien n’a été envoyé.",
+    partage: demandePartage,
+    papier: "Aucun original papier.",
+  };
+  personne.documents.unshift(document);
+  return { ok: true, document };
+}
 
-export function changerEtatDemande(personnes, demandeId, etat) {
-  if (!ORDRE_ETATS.includes(etat)) return { ok: false, erreur: "etat" };
+export function reglerPartageDocument(personnes, documentId, partage) {
   for (const personne of personnes) {
-    const demande = personne.demandes.find((item) => item.id === demandeId);
-    if (!demande) continue;
-    if (ORDRE_ETATS.indexOf(etat) !== ORDRE_ETATS.indexOf(demande.etat) + 1) {
-      return { ok: false, erreur: "retour" };
-    }
-    demande.etat = etat;
-    return { ok: true, demande, personne };
+    const document = personne.documents.find((item) => item.id === documentId);
+    if (!document) continue;
+    if (partage && !personne.consentements.partage) return { ok: false, erreur: "consentement" };
+    if (document.classe === "piece" && partage) return { ok: false, erreur: "piece" };
+    document.partage = Boolean(partage);
+    return { ok: true, document, personne };
   }
   return { ok: false, erreur: "introuvable" };
 }
 
-export function ajouterMessage(personnes, personneId, de, texte, moment) {
-  const propre = String(texte ?? "").trim();
-  if (!propre) return { ok: false, erreur: "vide" };
-  if (de !== "membre" && de !== "intervenant") return { ok: false, erreur: "auteur" };
+export function reglerConsentement(personnes, personneId, cle, valeur) {
+  if (!CLES_CONSENTEMENT.includes(cle)) return { ok: false, erreur: "cle" };
   const personne = trouverPersonne(personnes, personneId);
   if (!personne) return { ok: false, erreur: "personne" };
-  const message = {
-    id: nouvelId("message"),
-    de,
-    texte: propre,
-    date: moment.date,
-    heure: moment.heure,
-  };
-  personne.messages.push(message);
-  return { ok: true, message };
+  personne.consentements[cle] = Boolean(valeur);
+  if (cle === "partage" && !valeur) {
+    for (const document of personne.documents) document.partage = false;
+  }
+  return { ok: true, personne };
 }
 
-export function ajouterNote(personnes, personneId, texte, moment) {
-  const propre = String(texte ?? "").trim();
-  if (!propre) return { ok: false, erreur: "vide" };
+export function reglerOriginaux(personnes, personneId, valeur) {
+  if (valeur !== "destruction-30" && valeur !== "casier") return { ok: false, erreur: "valeur" };
   const personne = trouverPersonne(personnes, personneId);
   if (!personne) return { ok: false, erreur: "personne" };
-  const note = {
-    id: nouvelId("note"),
-    date: moment.date,
-    heure: moment.heure,
-    texte: propre,
-  };
-  personne.notes.unshift(note);
-  return { ok: true, note };
+  personne.consentements.originaux = valeur;
+  return { ok: true, personne };
 }
 
-export function mettreDeCote(personnes, personneId, objectifId, montant, moment) {
-  const montantC = centimes(montant);
-  if (!Number.isFinite(montantC) || montantC <= 0) return { ok: false, erreur: "montant" };
+export function signalerPerte(personnes, personneId, moment) {
   const personne = trouverPersonne(personnes, personneId);
   if (!personne) return { ok: false, erreur: "personne" };
-  const objectif = personne.objectifs.find((item) => item.id === objectifId);
-  if (!objectif) return { ok: false, erreur: "objectif" };
-  if (montantC > centimes(personne.solde)) return { ok: false, erreur: "solde" };
-  const reste = centimes(objectif.cible) - centimes(objectif.misDeCote);
-  if (montantC > reste) return { ok: false, erreur: "reste" };
-  personne.solde = depuisCentimes(centimes(personne.solde) - montantC);
-  objectif.misDeCote = depuisCentimes(centimes(objectif.misDeCote) + montantC);
-  const operation = {
-    id: nouvelId("operation"),
-    date: moment.date,
-    heure: moment.heure,
-    libelle: `Épargne — ${objectif.libelle}`,
-    montant: depuisCentimes(-montantC),
-  };
-  personne.operations.unshift(operation);
-  return { ok: true, operation };
+  if (personne.perte && personne.perte.etape >= 2 && personne.perte.etape < 4) {
+    return { ok: false, erreur: "deja" };
+  }
+  personne.perte = { etape: 2, date: moment.date, heure: moment.heure };
+  return { ok: true, personne };
 }
 
-export function demandesOuvertes(personnes) {
-  const liste = [];
-  for (const personne of personnes) {
-    for (const demande of personne.demandes) {
-      if (demande.etat !== "repondue") liste.push({ personne, demande });
-    }
+export function marquerRemise(personnes, personneId, moment) {
+  const personne = trouverPersonne(personnes, personneId);
+  if (!personne?.perte || personne.perte.etape < 2 || personne.perte.etape >= 4) {
+    return { ok: false, erreur: "etat" };
   }
-  liste.sort((a, b) => `${b.demande.date}T${b.demande.heure}`.localeCompare(`${a.demande.date}T${a.demande.heure}`));
-  return liste;
+  personne.perte = { etape: 4, date: moment.date, heure: moment.heure };
+  return { ok: true, personne };
 }
 
-export function rendezVousAVenir(personnes, aujourdhui) {
-  const liste = [];
-  for (const personne of personnes) {
-    for (const rdv of personne.rendezVous) {
-      if (rdv.date >= aujourdhui) liste.push({ personne, rdv });
-    }
-  }
-  liste.sort((a, b) => `${a.rdv.date}T${a.rdv.heure}`.localeCompare(`${b.rdv.date}T${b.rdv.heure}`));
-  return liste;
-}
-
-export function rendezVousPasses(personnes, aujourdhui) {
-  const liste = [];
-  for (const personne of personnes) {
-    for (const rdv of personne.rendezVous) {
-      if (rdv.date < aujourdhui) liste.push({ personne, rdv });
-    }
-  }
-  liste.sort((a, b) => `${b.rdv.date}T${b.rdv.heure}`.localeCompare(`${a.rdv.date}T${a.rdv.heure}`));
-  return liste;
-}
-
-export function objectifsEnCours(personnes) {
-  let nombre = 0;
-  for (const personne of personnes) {
-    for (const objectif of personne.objectifs) {
-      if (centimes(objectif.misDeCote) < centimes(objectif.cible)) nombre += 1;
-    }
-  }
-  return nombre;
+export function resumeCourriel(personne) {
+  const recus = personne.courriels.filter((courriel) => courriel.dossier === "recus").length;
+  const envoyes = personne.courriels.filter((courriel) => courriel.dossier === "envoyes").length;
+  const dernier = [...personne.courriels].sort((a, b) => `${b.date}T${b.heure}`.localeCompare(`${a.date}T${a.heure}`))[0];
+  return { recus, envoyes, dernier: dernier?.date ?? null };
 }
 
 export function momentDemo(scenario, date = new Date()) {

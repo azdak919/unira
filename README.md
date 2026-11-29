@@ -1,45 +1,46 @@
 # Unira
 
-Démo cliquable d’**Unira**, coopérative de solidarité en inclusion financière au Québec. Une personne membre voit sa carte, son solde et ses demandes. L’intervenante communautaire de son organisme voit les mêmes faits, dans les limites du consentement.
+Démo cliquable d’**Unira**, coopérative de solidarité qui fournit aux organismes une infrastructure commune : un numéro stable, une adresse de correspondance, un courriel, le courrier numérisé sur consentement, un dépôt de documents et des rappels par texto. Les organismes restent le point d’accueil. Unira ne touche pas à l’argent des personnes.
 
-Tout est fictif : noms, organisme, montants. Aucune banque n’est branchée.
+Tout est fictif. Le bandeau le rappelle.
 
-L’interface reprend la coquille de l’[espace de rédaction du Socle](https://github.com/azdak919/le-socle) (barre latérale, en-tête, cartes, pastilles, boutons, couleur prune). Le mot **Unira** remplace la brique du Socle. Le PHP du Socle n’est pas repris : il sert un journal réel, avec une base et des comptes. Ici, une page statique suffit pour ouvrir la démo et la publier.
+L’interface reprend la coquille de l’[espace de rédaction du Socle](https://github.com/azdak919/le-socle) (barre latérale, en-tête, cartes, pastilles, boutons, couleur prune). Le mot **Unira** remplace la brique du Socle. Pas de PHP : une page statique suffit pour la démonstration.
 
 ## Ouvrir la démo
-
-Depuis ce dossier :
 
 ```bash
 python3 -m http.server 8765
 ```
 
-Puis ouvrez <http://127.0.0.1:8765/>.
-
-`npm start` fait la même chose, sans installation. Ouvrir `index.html` directement peut échouer : le navigateur bloque alors la lecture de `data/scenario.json`.
+Puis ouvrez <http://127.0.0.1:8765/>. `npm start` fait la même chose. Ouvrir `index.html` directement peut échouer, parce que le navigateur bloque alors la lecture de `data/scenario.json`.
 
 ## Basculer de vue
 
-Le sélecteur **Membre / Intervenant** est dans l’en-tête, sur chaque écran. Un clic change de côté.
+Le sélecteur **Membre / Intervenant** est dans l’en-tête. Un clic, ou les flèches gauche et droite, change de côté.
 
-- **Membre** : l’écran de Camille Bérubé (solde, carte, opérations, épargne, demande d’aide, rendez-vous, messages).
-- **Intervenant** : l’écran de Samira Nguyen, à la Maison des Berges (tableau de bord, personnes accompagnées, demandes, rendez-vous, notes, messages).
+- **Membre** : Camille Bérubé. Elle lit et écrit ses courriels, dépose des documents, voit son numéro, son courrier, ses textos et ses consentements.
+- **Intervenant** : Samira Nguyen, à la Maison des Berges. Elle voit les personnes accompagnées, l’état du courrier, les documents que la personne a choisi de partager, et le protocole de perte ou de vol. Elle ne lit pas les courriels.
 
-Le clavier fonctionne : tabulation jusqu’au sélecteur, puis flèches gauche et droite. Le bouton actif est indiqué.
+Le même scénario est des deux côtés. La convocation du 2026-12-02 à 14 h 30 est dans le dépôt de Camille et sur le tableau de bord de Samira, parce que Camille a accepté le partage de ce document. Un courriel envoyé par Camille augmente le compteur que Samira voit, sans en montrer le texte. **Revenir au début**, en bas de l’écran sur un téléphone et dans la barre sur un grand écran, efface les ajouts de ce navigateur.
 
-Le même scénario est des deux côtés. Camille a écrit, le 2026-11-28 : « J’ai de la misère à payer le loyer de décembre. » Cette demande est sur son écran Aide et sur le tableau de bord de Samira. Un message, un rendez-vous (2026-12-02 à 14 h 30) et un objectif d’épargne sont aussi partagés.
+## D’où viennent les modules
 
-Ce que vous ajoutez reste dans ce navigateur (`localStorage`) :
+| Écran | Ce qu’il reprend |
+| --- | --- |
+| Courriel (lire, écrire, recevoir, quota) | Une page par phases ; Note de concept, services de base ; Architecture ouverte, courriel ; Sécurité, quotas d’envoi |
+| Dépôt de documents (déposer, classer, partager, courrier numérisé) | Dossier unifié ; Note de concept ; Opérations postales ; Procuration et consentement ; EFVP |
+| Numéro et boîte vocale | Une page par phases ; Note de concept ; Prétest simulé |
+| Adresse et courrier | Note de concept (adresse de correspondance, pas un logement) ; Opérations postales (enveloppe rigide non ouverte, casier) ; Dossier unifié (remettre fermé) |
+| Textos de rappel | Guide intervenant (48 h et 2 h avant) ; Procuration, finalité 2 ; Sécurité (texto sans contenu confidentiel) |
+| Consentements séparés | Procuration et consentement ; EFVP ; Stratégie, règle « qui voit quoi » |
+| Perte ou vol, objectif de 48 h | Guide intervenant |
+| Carte prépayée, mention « à venir » seulement | Une page par phases ; Dossier unifié ; Comparatif des fournisseurs (aucun émetteur n’est retenu) |
 
-- une demande ou un message envoyé d’un côté se lit de l’autre ;
-- « Je m’en occupe » change l’état que Camille voit ;
-- « Mettre 10 $ de côté » baisse le solde et avance l’objectif, visible sur la fiche si le consentement le permet.
-
-**Revenir au début**, en bas de la barre, efface ces ajouts. Les notes d’accompagnement ne sont pas montrées à la personne membre. Sans consentement, le solde reste caché : c’est le cas d’Aïcha Diallo.
+Les courriels et les messages vocaux restent à la personne : l’intervenante voit qu’ils existent, pas leur contenu. Une pièce officielle ne montre que son type et sa date d’expiration. Le numéro d’une pièce n’est pas enregistré.
 
 ## Publier
 
-Le workflow [`.github/workflows/pages.yml`](.github/workflows/pages.yml) déploie la page **seulement depuis `main`**. Il ne s’active pas tout seul : dans les réglages du dépôt, il faut choisir GitHub Pages avec la source « GitHub Actions ». Un dépôt privé peut en plus exiger une offre qui inclut Pages.
+Le workflow [`.github/workflows/pages.yml`](.github/workflows/pages.yml) déploie la page seulement depuis `main`. Il faut ensuite activer GitHub Pages avec la source « GitHub Actions ». Un dépôt privé peut exiger une offre qui inclut Pages.
 
 ## Vérifier
 
