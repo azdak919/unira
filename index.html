@@ -13,6 +13,7 @@
       var theme = localStorage.getItem("unira-theme");
       var sombre = theme === "sombre" || (!theme && window.matchMedia("(prefers-color-scheme: dark)").matches);
       document.documentElement.classList.toggle("dark", sombre);
+      document.documentElement.classList.toggle("leger", localStorage.getItem("unira-leger") === "1");
     })();
   </script>
 </head>
@@ -27,6 +28,7 @@
       <nav class="admin-nav" id="admin-nav" aria-label="Sections"></nav>
       <p class="admin-sidebar-foot">
         <span class="foot-long">Les changements restent dans ce navigateur.</span>
+        <button type="button" class="lien-texte" id="alleger" aria-pressed="false">Alléger l’affichage</button>
         <button type="button" class="lien-texte" id="revenir">Revenir au début</button>
       </p>
     </aside>
@@ -41,7 +43,10 @@
           <button type="button" role="radio" data-basculer="membre" aria-checked="true">Membre</button>
           <button type="button" role="radio" data-basculer="intervenant" aria-checked="false" tabindex="-1">Intervenant</button>
         </div>
-        <button type="button" class="btn" id="theme">Thème</button>
+        <div class="outils">
+          <button type="button" class="btn" id="quitter">Quitter</button>
+          <button type="button" class="btn" id="theme">Thème</button>
+        </div>
       </div>
     </header>
     <p class="demo-banner" id="bandeau-demo" role="note">Démo — données fictives.</p>

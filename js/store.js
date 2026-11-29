@@ -67,6 +67,18 @@ export function contenuDocumentVisible(personne, document, role) {
   return Boolean(personne.consentements.partage && document.partage);
 }
 
+export function noterConsultation(personnes, personneId, documentId, moment, qui) {
+  const personne = trouverPersonne(personnes, personneId);
+  const document = personne?.documents.find((item) => item.id === documentId);
+  if (!personne || !document) return { ok: false, erreur: "introuvable" };
+  if (!contenuDocumentVisible(personne, document, "intervenant")) return { ok: false, erreur: "ferme" };
+  if (!Array.isArray(document.consultations)) document.consultations = [];
+  const deja = document.consultations.some((entree) => entree.qui === qui && entree.date === moment.date);
+  if (deja) return { ok: true, ajoute: false, document };
+  document.consultations.push({ qui, date: moment.date, heure: moment.heure });
+  return { ok: true, ajoute: true, document };
+}
+
 export function apercuIntervenant(personne, document) {
   if (document.classe === "piece") return document.apercu;
   if (contenuDocumentVisible(personne, document, "intervenant")) return document.texte;
@@ -122,6 +134,7 @@ export function ajouterDocument(personnes, personneId, champs, moment) {
     texte: "Fichier gardé dans ce navigateur. Rien n’a été envoyé.",
     partage: demandePartage,
     papier: "Aucun original papier.",
+    consultations: [],
   };
   personne.documents.unshift(document);
   return { ok: true, document };

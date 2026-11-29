@@ -67,7 +67,10 @@
           "apercu": "Lettre numérisée.",
           "texte": "Convocation. Vous êtes attendue le 2026-12-02 à 14 h 30 à la Maison des Berges.",
           "partage": true,
-          "papier": "Original gardé jusqu’au 2026-12-28, puis détruit."
+          "papier": "Original gardé jusqu’au 2026-12-28, puis détruit.",
+          "consultations": [
+            { "qui": "Samira Nguyen", "date": "2026-11-28", "heure": "16:10" }
+          ]
         },
         {
           "id": "doc-piece",

@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test from "node:test";
 
 import scenario from "../data/scenario.json" with { type: "json" };
@@ -8,8 +9,10 @@ import {
   apercuIntervenant,
   contenuDocumentVisible,
   marquerRemise,
+  noterConsultation,
   personnesInitiales,
   reglerConsentement,
+  reglerPartageDocument,
   resumeCourriel,
   signalerPerte,
   trouverPersonne,
@@ -82,6 +85,58 @@ test("la perte verrouille le dépôt puis la remise le rouvre, des deux côtés"
   assert.equal(marquerRemise(personnes, "camille", { date: "2026-11-29", heure: "16:00" }).ok, true);
   assert.equal(contenuDocumentVisible(camille, convocation, "membre"), true);
   assert.equal(camille.numero, "418 555-0142");
+});
+
+test("une consultation partagée est journalisée une fois par jour, pas une pièce", () => {
+  const personnes = personnesInitiales(scenario);
+  const camille = trouverPersonne(personnes, "camille");
+  const convocation = camille.documents.find((document) => document.id === "doc-convocation");
+  assert.equal(convocation.consultations.length, 1);
+  assert.equal(convocation.consultations[0].qui, "Samira Nguyen");
+  const premiere = noterConsultation(personnes, "camille", "doc-convocation", moment, "Samira Nguyen");
+  assert.equal(premiere.ajoute, true);
+  const deuxieme = noterConsultation(personnes, "camille", "doc-convocation", moment, "Samira Nguyen");
+  assert.equal(deuxieme.ajoute, false);
+  assert.equal(convocation.consultations.length, 2);
+  const piece = noterConsultation(personnes, "camille", "doc-piece", moment, "Samira Nguyen");
+  assert.equal(piece.ok, false);
+  reglerPartageDocument(personnes, "doc-convocation", false);
+  assert.equal(convocation.consultations.length, 2);
+  assert.equal(noterConsultation(personnes, "camille", "doc-convocation", moment, "Samira Nguyen").ok, false);
+});
+
+function luminance(hex) {
+  const n = Number.parseInt(hex.slice(1), 16);
+  const canal = (valeur) => {
+    const c = valeur / 255;
+    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  };
+  const r = canal((n >> 16) & 255);
+  const g = canal((n >> 8) & 255);
+  const b = canal(n & 255);
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+function contraste(avant, arriere) {
+  const haut = Math.max(luminance(avant), luminance(arriere));
+  const bas = Math.min(luminance(avant), luminance(arriere));
+  return (haut + 0.05) / (bas + 0.05);
+}
+
+test("les couleurs de l’interface passent le contraste AA du texte", () => {
+  const css = readFileSync(new URL("../css/unira.css", import.meta.url), "utf8");
+  const racine = css.slice(css.indexOf(":root"), css.indexOf("html.dark"));
+  const sombre = css.slice(css.indexOf("html.dark"), css.indexOf("*,"));
+  const couleur = (bloc, nom) => bloc.match(new RegExp(`${nom}:\\s*(#[0-9a-fA-F]{6})`))[1];
+  assert.ok(contraste(couleur(racine, "--foreground"), couleur(racine, "--background")) >= 4.5);
+  assert.ok(contraste(couleur(racine, "--muted-foreground"), couleur(racine, "--background")) >= 4.5);
+  assert.ok(contraste(couleur(racine, "--prune"), couleur(racine, "--background")) >= 4.5);
+  assert.ok(contraste(couleur(sombre, "--foreground"), couleur(sombre, "--background")) >= 4.5);
+  assert.ok(contraste(couleur(sombre, "--muted-foreground"), couleur(sombre, "--background")) >= 4.5);
+  const page = readFileSync(new URL("../index.html", import.meta.url), "utf8");
+  assert.match(page, /lang="fr-CA"/);
+  assert.match(page, /id="quitter"/);
+  assert.match(css, /#titre:focus-visible[\s\S]*outline:\s*none/);
 });
 
 test("le scénario ne contient pas de solde ni de carte de paiement", () => {
