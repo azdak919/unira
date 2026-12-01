@@ -1671,6 +1671,19 @@ function messageErreurCourriel(erreur) {
   return "Écrivez un objet et un message.";
 }
 
+async function deconnecter() {
+  try {
+    const reponse = await fetch("/deconnexion", { method: "POST", redirect: "manual" });
+    if (reponse.status === 404 || reponse.status === 405 || reponse.status === 501) {
+      toast("La déconnexion serveur n’est pas active dans cette copie locale.");
+      return;
+    }
+    location.assign("/connexion");
+  } catch {
+    toast("La déconnexion serveur n’est pas active dans cette copie locale.");
+  }
+}
+
 function onClic(event) {
   const radio = event.target.closest("[data-basculer]");
   if (radio) {
@@ -1731,6 +1744,10 @@ function onClic(event) {
   }
   if (event.target.closest("#revenir")) {
     document.getElementById("boite-revenir").showModal();
+    return;
+  }
+  if (event.target.closest("#deconnecter")) {
+    deconnecter();
     return;
   }
   if (event.target.closest("[data-fermer-apercu]")) {

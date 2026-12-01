@@ -42,6 +42,20 @@ Le même scénario est des deux côtés. La convocation du 2026-12-02 à 14 h 30
 
 Les courriels et les messages vocaux restent à la personne : l’intervenante voit qu’ils existent, pas leur contenu. Une pièce officielle ne montre que son type et sa date d’expiration. Le numéro d’une pièce n’est pas enregistré.
 
+## Protéger la démo sur Cloudflare Pages
+
+Le fichier `functions/_middleware.js` ferme la démo derrière un identifiant et un mot de passe, sur le forfait gratuit de Cloudflare Pages. Il n’est exécuté que là : le serveur local et GitHub Pages servent les fichiers tels quels. Il n’y a ni base de données, ni KV, ni D1 : Web Crypto signe un cookie `HttpOnly` valable 12 heures. Aucun mot de passe n’est écrit dans le dépôt.
+
+Dans le tableau de bord du projet Pages, sous **Settings → Environment variables**, définissez :
+
+| Variable | Rôle |
+| --- | --- |
+| `DEMO_USER` | Identifiant de la démonstration |
+| `DEMO_PASS` | Mot de passe de la démonstration |
+| `SESSION_SECRET` | Facultatif. Secret qui signe le cookie. S’il est absent, un secret est dérivé par HMAC à partir de `DEMO_PASS`. |
+
+Si `DEMO_USER` ou `DEMO_PASS` manque, la démo reste fermée et répond 503. La page `/connexion` propose **Accès usager** ou **Accès intervenant**. **Se déconnecter**, dans le pied de la barre latérale, efface le cookie. Avec `python3 -m http.server`, il n’y a pas de session serveur : le bouton l’indique par un court message.
+
 ## Publier
 
 Le workflow [`.github/workflows/pages.yml`](.github/workflows/pages.yml) déploie la page seulement depuis `main`. Il faut ensuite activer GitHub Pages avec la source « GitHub Actions ». Un dépôt privé peut exiger une offre qui inclut Pages.
