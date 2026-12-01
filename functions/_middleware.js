@@ -311,40 +311,55 @@ function pageConnexion({ statut, erreur = false, espace = "membre" }) {
       color: #9f1239;
       font-weight: 700;
     }
-    .reperes { width: min(46rem, 100%); }
-    .reperes h2 {
-      margin: 0 0 0.3rem;
-      color: #5b1d54;
-      font-size: 1.05rem;
-    }
-    .reperes > p { margin: 0 0 0.8rem; color: #57534e; font-size: 0.92rem; }
-    .reperes-grille {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 0.75rem;
-    }
-    .reperes article {
-      margin: 0;
-      padding: 0.85rem 0.95rem 0.95rem;
+    .normes {
+      width: min(28rem, 100%);
       background: #fff;
       border: 1px solid #e7e0db;
-      border-radius: 0.8rem;
+      border-radius: 1rem;
+      box-shadow: 0 12px 40px rgb(28 25 23 / 6%);
     }
-    .reperes h3 { margin: 0 0 0.35rem; font-size: 1rem; }
-    .reperes h4 {
-      margin: 0.55rem 0 0.15rem;
+    .normes summary {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      padding: 0.8rem 1rem;
+      cursor: pointer;
+      list-style: none;
+    }
+    .normes summary::-webkit-details-marker { display: none; }
+    .normes summary::marker { content: ""; }
+    .normes summary strong { display: block; font-size: 0.98rem; }
+    .normes summary small { display: block; font-size: 0.84rem; font-weight: 450; }
+    .chevron {
+      width: 1.1rem;
+      height: 1.1rem;
+      flex: none;
       color: #5b1d54;
-      font-size: 0.75rem;
-      font-weight: 700;
-      letter-spacing: 0.04em;
-      text-transform: uppercase;
     }
-    .reperes article p { margin: 0; font-size: 0.92rem; }
+    .normes[open] .chevron { transform: rotate(180deg); }
+    .normes-corps { padding: 0 1rem 0.95rem; border-top: 1px solid #efeae6; }
+    .normes-note { margin: 0.75rem 0 0; color: #57534e; font-size: 0.86rem; }
+    .normes ul { list-style: none; margin: 0.35rem 0 0; padding: 0; }
+    .normes li { margin: 0; padding: 0.75rem 0; border-top: 1px solid #f0ebe7; }
+    .normes li:first-child { border-top: 0; }
+    .normes .ligne { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; margin: 0; }
+    .normes a { color: #5b1d54; font-weight: 700; }
+    .pastille {
+      display: inline-block;
+      padding: 0.08rem 0.45rem;
+      border-radius: 999px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 0.01em;
+    }
+    .pastille.en-place { background: #f3e8f1; color: #5b1d54; }
+    .pastille.vise { background: #f5f5f4; color: #44403c; }
+    .normes li p + p { margin: 0.28rem 0 0; font-size: 0.92rem; }
     :focus-visible { outline: 2px solid #5b1d54; outline-offset: 2px; }
     @media (max-width: 40rem) {
       body { justify-content: flex-start; padding: 0.75rem 0.75rem 1.25rem; }
       .carte { padding: 1.15rem 1rem 1rem; }
-      .reperes-grille { grid-template-columns: 1fr; }
     }
   </style>
 </head>
@@ -375,38 +390,44 @@ function pageConnexion({ statut, erreur = false, espace = "membre" }) {
       <button type="submit">Se connecter</button>
     </form>
   </main>
-  <section class="reperes" aria-labelledby="reperes-titre">
-    <h2 id="reperes-titre">Repères pour les partenaires</h2>
-    <p>Ce qui est déjà dans le dépôt, puis le cadre visé pour un déploiement. Ce n’est pas une certification, ni un audit déjà rendu.</p>
-    <div class="reperes-grille">
-      <article>
-        <h3>Licences libres</h3>
-        <h4>Déjà établi</h4>
-        <p>Le code d’Unira est sous licence GNU AGPL-3.0 ou ultérieure. Il peut être lu, modifié et redistribué : pas de captivité fournisseur. Les polices Inter et Fraunces, dans l’interface de démonstration, sont sous SIL Open Font License 1.1. Le dépôt n’embarque aucune autre bibliothèque.</p>
-      </article>
-      <article>
-        <h3>Confidentialité</h3>
-        <h4>Déjà établi</h4>
-        <p>Chaque choix se retire : partage d’un document, textos, ouverture du courrier. Le contenu d’un courriel ne sort pas vers l’équipe.</p>
-        <h4>Cadre visé</h4>
-        <p>Loi 25 (Québec) : consentement granulaire et révocable, minimisation des données, journal des accès, hébergement au Canada.</p>
-      </article>
-      <article>
-        <h3>Sécurité de l’information</h3>
-        <h4>Déjà établi</h4>
-        <p>Unira ne gère pas d’argent et ne tient pas de dossier clinique. L’accès à cette démonstration repose sur un identifiant, un mot de passe et un cookie signé.</p>
-        <h4>Cadre visé</h4>
-        <p>Référence de travail OWASP ASVS, chiffrement des données en transit (TLS) et au repos, moindre privilège. La récupération d’un accès reposerait sur une double clé : deux intervenants devraient la co-valider. Aucun intervenant, seul, ne pourrait récupérer ni déverrouiller un dossier, ce qui écarte une fraude ou un accès unilatéral. Aucune certification ISO n’est revendiquée.</p>
-      </article>
-      <article>
-        <h3>Accessibilité et langue</h3>
-        <h4>Déjà établi</h4>
-        <p>Le texte est en français du Québec, rédigé pour être compris. Les écrans sont prévus pour le téléphone comme pour le bureau.</p>
-        <h4>Cadre visé</h4>
-        <p>WCAG 2.1 niveau AA et standard québécois SGQRI 008. Aucune attestation de conformité n’a été délivrée.</p>
-      </article>
+  <details class="normes">
+    <summary>
+      <span>
+        <strong>Normes, sécurité et licences libres</strong>
+        <small>Le détail pour les partenaires</small>
+      </span>
+      <svg class="chevron" viewBox="0 0 20 20" aria-hidden="true"><path d="M5 7.5 10 12.5 15 7.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </summary>
+    <div class="normes-corps">
+      <p class="normes-note">Le cadre visé guide le déploiement en production. Ce n’est pas une certification déjà délivrée, et aucune certification ISO n’est revendiquée.</p>
+      <ul>
+        <li>
+          <p class="ligne"><a href="https://www.gnu.org/licenses/agpl-3.0.fr.html" target="_blank" rel="noopener noreferrer">GNU AGPL-3.0</a> <span class="pastille en-place">En place</span></p>
+          <p>Licence libre forte du code d’Unira. Elle le laisse public et auditable : un partenaire peut le lire, et le projet ne peut pas être enfermé chez un fournisseur privé.</p>
+        </li>
+        <li>
+          <p class="ligne"><a href="https://openfontlicense.org/" target="_blank" rel="noopener noreferrer">SIL Open Font License 1.1</a> <span class="pastille en-place">En place</span></p>
+          <p>Licence libre des polices Inter et Fraunces de l’interface. On peut les utiliser et les modifier sans redevance ni logiciel propriétaire.</p>
+        </li>
+        <li>
+          <p class="ligne"><a href="https://www.cai.gouv.qc.ca/protection-renseignements-personnels/sujets-et-domaines-dinteret/principaux-changements-loi-25" target="_blank" rel="noopener noreferrer">Loi 25 du Québec</a> <span class="pastille vise">Cadre visé</span></p>
+          <p>Loi québécoise sur la protection des renseignements personnels. Pour Unira, elle vise un consentement qu’on donne et qu’on retire point par point, le moins de données possible, un journal des accès et un hébergement au Canada.</p>
+        </li>
+        <li>
+          <p class="ligne"><a href="https://owasp.org/www-project-application-security-verification-standard/" target="_blank" rel="noopener noreferrer">OWASP ASVS</a> <span class="pastille vise">Cadre visé</span></p>
+          <p>Standard international pour vérifier la sécurité d’une application Web. Pour Unira, il oriente le chiffrement des données en transit (TLS) et au repos, le moindre privilège, et une récupération d’accès à double clé : deux intervenants devraient la co-valider, afin qu’aucun intervenant, seul, ne puisse récupérer ni déverrouiller un dossier. Déjà, Unira ne gère pas d’argent et ne tient pas de dossier clinique.</p>
+        </li>
+        <li>
+          <p class="ligne"><a href="https://www.w3.org/TR/WCAG21/" target="_blank" rel="noopener noreferrer">WCAG 2.1 AA</a> <span class="pastille vise">Cadre visé</span></p>
+          <p>Référence internationale d’accessibilité Web. Elle sert à rendre Unira lisible et utilisable au clavier comme avec un lecteur d’écran, avec un contraste suffisant.</p>
+        </li>
+        <li>
+          <p class="ligne"><a href="https://www.quebec.ca/gouvernement/ministeres-organismes/cybersecurite-numerique/publications/standard-accessibilite-sites-web" target="_blank" rel="noopener noreferrer">SGQRI 008</a> <span class="pastille vise">Cadre visé</span></p>
+          <p>Standard d’accessibilité Web du gouvernement du Québec. Il reprend les règles du WCAG pour les services publics ; Unira s’en sert comme repère, sans attestation déjà délivrée.</p>
+        </li>
+      </ul>
     </div>
-  </section>
+  </details>
 </body>
 </html>`;
   return new Response(html, {

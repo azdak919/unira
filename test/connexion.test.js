@@ -76,37 +76,44 @@ test("sans cookie, un document redirige vers la connexion et un fichier reste fe
   assert.doesNotMatch(page.texte, /vous appartiennent/);
 });
 
-test("les repères pour les partenaires sont sous la carte, sans certification inventée", async () => {
+test("le tiroir des normes est fermé sous la carte et explique chaque repère", async () => {
   const page = await appel("/connexion");
   const html = page.texte;
   const finCarte = html.indexOf("</main>");
-  const bloc = html.indexOf('id="reperes-titre"');
-  assert.ok(finCarte > 0 && bloc > finCarte);
+  const tiroir = html.indexOf('<details class="normes">');
+  assert.ok(finCarte > 0 && tiroir > finCarte);
+  assert.doesNotMatch(html, /<details class="normes"[^>]*\sopen[\s>]/);
   assert.doesNotMatch(html.slice(0, finCarte), /AGPL|OWASP|WCAG|Loi 25/);
-  assert.match(html, /Repères pour les partenaires/);
-  assert.match(html, /GNU AGPL-3\.0 ou ultérieure/);
-  assert.match(html, /SIL Open Font License 1\.1/);
+  assert.match(html, /Normes, sécurité et licences libres/);
+  assert.match(html, /Le détail pour les partenaires/);
+  assert.match(html, /Ce n’est pas une certification déjà délivrée/);
+  assert.match(html, /aucune certification ISO n’est revendiquée/);
+  const liens = [
+    ["https://www.gnu.org/licenses/agpl-3.0.fr.html", "GNU AGPL-3.0", "En place"],
+    ["https://openfontlicense.org/", "SIL Open Font License 1.1", "En place"],
+    ["https://www.cai.gouv.qc.ca/protection-renseignements-personnels/sujets-et-domaines-dinteret/principaux-changements-loi-25", "Loi 25 du Québec", "Cadre visé"],
+    ["https://owasp.org/www-project-application-security-verification-standard/", "OWASP ASVS", "Cadre visé"],
+    ["https://www.w3.org/TR/WCAG21/", "WCAG 2.1 AA", "Cadre visé"],
+    ["https://www.quebec.ca/gouvernement/ministeres-organismes/cybersecurite-numerique/publications/standard-accessibilite-sites-web", "SGQRI 008", "Cadre visé"],
+  ];
+  for (const [url, nom, pastille] of liens) {
+    assert.match(html, new RegExp(`href="${url}" target="_blank" rel="noopener noreferrer">${nom}`));
+    const voisin = html.slice(html.indexOf(`>${nom}<`), html.indexOf(`>${nom}<`) + 180);
+    assert.match(voisin, new RegExp(pastille));
+  }
+  const asvs = html.slice(html.indexOf(">OWASP ASVS<"), html.indexOf(">WCAG 2.1 AA<"));
+  assert.match(asvs, /Cadre visé/);
+  assert.match(asvs, /chiffrement des données en transit \(TLS\) et au repos/);
+  assert.match(asvs, /double clé/);
+  assert.match(asvs, /deux intervenants devraient la co-valider/);
+  assert.match(asvs, /aucun intervenant, seul, ne puisse récupérer ni déverrouiller un dossier/);
+  assert.match(asvs, /ne gère pas d’argent/);
+  assert.match(asvs, /dossier clinique/);
   assert.match(html, /Inter/);
   assert.match(html, /Fraunces/);
-  assert.match(html, /Loi 25 \(Québec\)/);
-  assert.match(html, /OWASP ASVS/);
-  const securite = html.slice(html.indexOf("Sécurité de l’information"), html.indexOf("Accessibilité et langue"));
-  const cadreVise = securite.slice(securite.indexOf("Cadre visé"));
-  const dejaEtabli = securite.slice(0, securite.indexOf("Cadre visé"));
-  assert.match(cadreVise, /chiffrement des données en transit \(TLS\) et au repos/);
-  assert.match(cadreVise, /double clé/);
-  assert.match(cadreVise, /deux intervenants devraient la co-valider/);
-  assert.match(cadreVise, /Aucun intervenant, seul, ne pourrait récupérer ni déverrouiller un dossier/);
-  assert.doesNotMatch(dejaEtabli, /double clé/);
   assert.doesNotMatch(html, /encrypt/i);
-  assert.match(html, /WCAG 2\.1 niveau AA/);
-  assert.match(html, /SGQRI 008/);
-  assert.match(html, /ne gère pas d’argent/);
-  assert.match(html, /dossier clinique/);
-  assert.match(html, /Aucune certification ISO n’est revendiquée/);
-  assert.match(html, /Ce n’est pas une certification/);
   assert.doesNotMatch(html, /tison\.pro/i);
-  assert.doesNotMatch(html, /certifié ISO|ISO\/IEC 27001|audit déjà obtenu/i);
+  assert.doesNotMatch(html, /certifié ISO|ISO\/IEC 27001/i);
 });
 
 test("un mauvais mot de passe refuse l’accès et conserve le choix d’espace", async () => {
