@@ -12,12 +12,17 @@ import {
   basculerEtapeDemarche,
   confirmerRendezVous,
   contenuDocumentVisible,
+  demanderAccesEquipe,
   envoyerRappelTexto,
+  etatAccesEquipe,
   marquerRemise,
+  mentionNonPartage,
   noterConsultation,
   personnesInitiales,
+  peutConfirmerRendezVous,
   reglerConsentement,
   reglerPartageDocument,
+  repondreAccesEquipe,
   resumeCourriel,
   signalerPerte,
   trouverPersonne,
@@ -161,6 +166,37 @@ test("une démarche se coche et un rappel texto rejoint la personne", () => {
   const ajoutee = ajouterDemarche(personnes, "camille", { titre: "Renouvellement du permis", organisme: "SAAQ", echeance: "2026-12-20" });
   assert.equal(ajoutee.ok, true);
   assert.equal(ajoutee.demarche.etapes.length, 3);
+});
+
+test("les trois correctifs et le flux d’accès à l’équipe de soins", () => {
+  const personnes = personnesInitiales(scenario);
+  const camille = trouverPersonne(personnes, "camille");
+  const federal = camille.documents.find((document) => document.id === "doc-federal");
+  const permis = camille.documents.find((document) => document.id === "doc-saaq");
+  const carte = camille.documents.find((document) => document.id === "doc-piece");
+  assert.equal(federal.categorie, "impots");
+  assert.equal(mentionNonPartage(permis), "non partagé");
+  assert.equal(mentionNonPartage(carte), "non partagée");
+  const confirme = camille.rendezvous.find((rdv) => rdv.statut === "confirme");
+  const aConfirmer = camille.rendezvous.find((rdv) => rdv.statut === "a-confirmer");
+  assert.equal(peutConfirmerRendezVous(confirme), false);
+  assert.equal(peutConfirmerRendezVous(aConfirmer), true);
+
+  const alexisId = "alexis";
+  assert.equal(etatAccesEquipe(trouverPersonne(personnes, alexisId)), "desactive");
+  assert.equal(demanderAccesEquipe(personnes, alexisId, moment).ok, true);
+  assert.equal(etatAccesEquipe(trouverPersonne(personnes, alexisId)), "en-attente");
+  assert.equal(repondreAccesEquipe(personnes, alexisId, "donner", moment).ok, true);
+  const alexis = trouverPersonne(personnes, alexisId);
+  assert.equal(etatAccesEquipe(alexis), "active");
+  assert.equal(alexis.consentements.partage, true);
+  assert.equal(repondreAccesEquipe(personnes, alexisId, "retirer", moment).ok, true);
+  assert.equal(etatAccesEquipe(alexis), "desactive");
+  assert.equal(alexis.consentements.partage, false);
+  assert.equal(alexis.accesEquipe.journal[0].action, "Accès retiré par la personne");
+  assert.equal(contenuDocumentVisible(camille, camille.documents.find((document) => document.id === "doc-convocation"), "intervenant"), true);
+  assert.equal(repondreAccesEquipe(personnes, "camille", "retirer", moment).ok, true);
+  assert.equal(contenuDocumentVisible(trouverPersonne(personnes, "camille"), trouverPersonne(personnes, "camille").documents.find((document) => document.id === "doc-convocation"), "intervenant"), false);
 });
 
 test("une adresse de courriel se coupe après @ ou un point", () => {

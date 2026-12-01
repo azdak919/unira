@@ -158,10 +158,85 @@ export function reglerConsentement(personnes, personneId, cle, valeur) {
   const personne = trouverPersonne(personnes, personneId);
   if (!personne) return { ok: false, erreur: "personne" };
   personne.consentements[cle] = Boolean(valeur);
-  if (cle === "partage" && !valeur) {
-    for (const document of personne.documents) document.partage = false;
+  if (cle === "partage") {
+    const acces = assurerAcces(personne);
+    if (valeur) acces.etat = "active";
+    else {
+      acces.etat = "desactive";
+      for (const document of personne.documents) document.partage = false;
+    }
   }
   return { ok: true, personne };
+}
+
+function assurerAcces(personne) {
+  if (!personne.accesEquipe || typeof personne.accesEquipe !== "object") {
+    personne.accesEquipe = {
+      etat: personne.consentements.partage ? "active" : "desactive",
+      journal: [],
+    };
+  }
+  if (!Array.isArray(personne.accesEquipe.journal)) personne.accesEquipe.journal = [];
+  return personne.accesEquipe;
+}
+
+function noterAcces(personne, moment, action) {
+  assurerAcces(personne).journal.unshift({
+    date: moment.date,
+    heure: moment.heure,
+    action,
+  });
+}
+
+export function etatAccesEquipe(personne) {
+  const acces = assurerAcces(personne);
+  if (personne.consentements.partage) return "active";
+  return acces.etat === "en-attente" ? "en-attente" : "desactive";
+}
+
+export function mentionNonPartage(document) {
+  if (document.partage) return "";
+  return document.genre === "m" ? "non partagé" : "non partagée";
+}
+
+export function peutConfirmerRendezVous(rdv) {
+  return rdv.statut !== "confirme";
+}
+
+export function demanderAccesEquipe(personnes, personneId, moment) {
+  const personne = trouverPersonne(personnes, personneId);
+  if (!personne) return { ok: false, erreur: "personne" };
+  if (etatAccesEquipe(personne) === "active") return { ok: false, erreur: "deja", personne };
+  const acces = assurerAcces(personne);
+  if (acces.etat === "en-attente") return { ok: false, erreur: "attente", personne };
+  acces.etat = "en-attente";
+  noterAcces(personne, moment, "Demande envoyée par l’équipe de soins");
+  return { ok: true, personne };
+}
+
+export function repondreAccesEquipe(personnes, personneId, decision, moment) {
+  const personne = trouverPersonne(personnes, personneId);
+  if (!personne) return { ok: false, erreur: "personne" };
+  const acces = assurerAcces(personne);
+  if (decision === "donner") {
+    personne.consentements.partage = true;
+    acces.etat = "active";
+    noterAcces(personne, moment, "Accès donné à l’équipe de soins");
+    return { ok: true, personne };
+  }
+  if (decision === "refuser") {
+    acces.etat = "desactive";
+    noterAcces(personne, moment, "Demande refusée par la personne");
+    return { ok: true, personne };
+  }
+  if (decision === "retirer") {
+    personne.consentements.partage = false;
+    acces.etat = "desactive";
+    for (const document of personne.documents) document.partage = false;
+    noterAcces(personne, moment, "Accès retiré par la personne");
+    return { ok: true, personne };
+  }
+  return { ok: false, erreur: "decision" };
 }
 
 export function reglerOriginaux(personnes, personneId, valeur) {

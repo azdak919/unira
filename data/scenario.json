@@ -75,7 +75,8 @@
           "texte": "Copie chiffrée, accès restreint. Seuls le type et la date d’expiration sont visibles tant que la personne ne partage pas la pièce.",
           "partage": false,
           "papier": "Conservée au casier jusqu’à la remise en main propre.",
-          "consultations": []
+          "consultations": [],
+          "genre": "f"
         },
         {
           "id": "doc-saaq",
@@ -96,7 +97,8 @@
           "texte": "Permis fictif expiré. La personne peut choisir de le montrer.",
           "partage": false,
           "papier": "Original en main propre.",
-          "consultations": []
+          "consultations": [],
+          "genre": "m"
         },
         {
           "id": "doc-naissance",
@@ -115,13 +117,14 @@
           "texte": "Copie chiffrée du certificat. Le partage se décide document par document.",
           "partage": false,
           "papier": "Original au casier.",
-          "consultations": []
+          "consultations": [],
+          "genre": "m"
         },
         {
           "id": "doc-federal",
           "nom": "Lettre de confirmation",
           "classe": "courrier",
-          "categorie": "identite",
+          "categorie": "impots",
           "organisme": "Agence du revenu du Canada",
           "service": "Gouvernement du Canada",
           "specimen": "federal",
@@ -135,7 +138,8 @@
           "texte": "Lettre de confirmation. Le numéro imprimé est entièrement fictif.",
           "partage": false,
           "papier": "Original détruit après le délai de 30 jours.",
-          "consultations": []
+          "consultations": [],
+          "genre": "f"
         },
         {
           "id": "doc-rq",
@@ -161,7 +165,8 @@
               "date": "2026-11-20",
               "heure": "09:30"
             }
-          ]
+          ],
+          "genre": "m"
         },
         {
           "id": "doc-convocation",
@@ -191,7 +196,8 @@
               "date": "2026-11-28",
               "heure": "16:10"
             }
-          ]
+          ],
+          "genre": "f"
         },
         {
           "id": "doc-omh",
@@ -211,7 +217,8 @@
           "detail": "La demande est en attente d’un organisme.",
           "partage": false,
           "papier": "Original en main propre.",
-          "consultations": []
+          "consultations": [],
+          "genre": "m"
         }
       ],
       "vocaux": [
@@ -473,7 +480,17 @@
             "envoye": true
           }
         }
-      ]
+      ],
+      "accesEquipe": {
+        "etat": "active",
+        "journal": [
+          {
+            "date": "2026-11-27",
+            "heure": "09:00",
+            "action": "Accès donné à l’équipe de soins"
+          }
+        ]
+      }
     },
     {
       "id": "alexis",
@@ -516,7 +533,8 @@
           "apercu": "Lettre numérisée, en attente de votre partage.",
           "texte": "Cette lettre ne se montre pas sans votre accord.",
           "partage": false,
-          "papier": "Original gardé au casier."
+          "papier": "Original gardé au casier.",
+          "genre": "f"
         }
       ],
       "vocaux": [],
@@ -570,7 +588,11 @@
             "envoye": false
           }
         }
-      ]
+      ],
+      "accesEquipe": {
+        "etat": "desactive",
+        "journal": []
+      }
     },
     {
       "id": "aicha",
@@ -605,7 +627,11 @@
       "alertes": [],
       "perte": null,
       "demarches": [],
-      "rendezvous": []
+      "rendezvous": [],
+      "accesEquipe": {
+        "etat": "desactive",
+        "journal": []
+      }
     },
     {
       "id": "noemie",
@@ -649,7 +675,11 @@
       "alertes": [],
       "perte": null,
       "demarches": [],
-      "rendezvous": []
+      "rendezvous": [],
+      "accesEquipe": {
+        "etat": "desactive",
+        "journal": []
+      }
     },
     {
       "id": "jeanmarc",
@@ -706,7 +736,11 @@
           ]
         }
       ],
-      "rendezvous": []
+      "rendezvous": [],
+      "accesEquipe": {
+        "etat": "desactive",
+        "journal": []
+      }
     }
   ]
 }
