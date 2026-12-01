@@ -253,7 +253,7 @@ function pageConnexion({ statut, erreur = false, espace = "membre" }) {
       font-weight: 700;
       letter-spacing: -0.03em;
     }
-    .mention, .note, small { color: #57534e; }
+    .mention, small { color: #57534e; }
     .mention { margin: 0.2rem 0 1.1rem; font-size: 0.92rem; }
     h1 { margin: 0 0 1rem; font-size: 1.35rem; font-weight: 700; }
     fieldset { margin: 0 0 1rem; padding: 0; border: 0; }
@@ -308,7 +308,6 @@ function pageConnexion({ statut, erreur = false, espace = "membre" }) {
       color: #9f1239;
       font-weight: 700;
     }
-    .note { margin: 1rem 0 0; font-size: 0.92rem; }
     :focus-visible { outline: 2px solid #5b1d54; outline-offset: 2px; }
     @media (max-width: 30rem) {
       body { padding: 0.75rem; align-items: start; }
@@ -342,7 +341,6 @@ function pageConnexion({ statut, erreur = false, espace = "membre" }) {
       ${alerte}
       <button type="submit">Se connecter</button>
     </form>
-    <p class="note">Unira ne touche pas à l’argent. Vos documents et courriels vous appartiennent.</p>
   </main>
 </body>
 </html>`;

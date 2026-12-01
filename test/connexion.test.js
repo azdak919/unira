@@ -72,7 +72,8 @@ test("sans cookie, un document redirige vers la connexion et un fichier reste fe
   assert.match(page.texte, /Accès intervenant/);
   assert.match(page.texte, /Espace personnel de Mathieu Bérubé/);
   assert.match(page.texte, /Maison des Berges/);
-  assert.match(page.texte, /Unira ne touche pas à l’argent/);
+  assert.doesNotMatch(page.texte, /ne touche pas à l’argent/);
+  assert.doesNotMatch(page.texte, /vous appartiennent/);
 });
 
 test("un mauvais mot de passe refuse l’accès et conserve le choix d’espace", async () => {
