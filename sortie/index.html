@@ -8,7 +8,7 @@
   <meta name="description" content="La session est fermée.">
   <meta name="theme-color" content="#f6f4f1">
   <title>Session fermée</title>
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23e7f2ea'/%3E%3Cpath fill='%2314532d' fill-rule='evenodd' d='M6 5h12v22H6V5zm3 3v16h6V8H9z'/%3E%3Cpath fill='%2314532d' d='M17 8.5 25 11v12l-8 2.5v-17z'/%3E%3Ccircle cx='24' cy='13' r='2' fill='%2314532d'/%3E%3C/svg%3E" type="image/svg+xml">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23237F52'/%3E%3C/svg%3E" type="image/svg+xml">
   <script>
     history.replaceState({ sortie: 1 }, "", location.pathname);
     history.pushState({ sortie: 2 }, "", location.pathname);
@@ -37,16 +37,11 @@
     }
     main { width: min(100%, 34rem); }
     .sceau {
-      display: grid;
-      place-items: center;
-      width: 6.75rem;
-      height: 6.75rem;
-      margin: 0 0 1.2rem;
-      border-radius: 999px;
-      background: #e7f2ea;
-      color: #14532d;
+      width: 7.5rem;
+      height: 7.5rem;
+      margin: 0 0 1.25rem;
     }
-    .sceau svg { width: 4.6rem; height: 4.6rem; display: block; }
+    .sceau svg { width: 100%; height: 100%; display: block; }
     h1 {
       margin: 0 0 0.85rem;
       font-size: clamp(1.65rem, 4vw, 2.1rem);
@@ -61,15 +56,14 @@
 <body>
   <main>
     <p class="sceau">
-      <svg class="porte" viewBox="0 0 80 80" aria-hidden="true" focusable="false">
-        <path fill="currentColor" fill-rule="evenodd" d="M6 8h24v64H6V8zm6 6v52h12V14H12z"/>
-        <path fill="currentColor" d="M29 14.5 44 20v40l-15 5.5v-51z"/>
-        <circle cx="55" cy="24" r="6.2" fill="currentColor"/>
-        <path fill="currentColor" d="M49.5 32.5h11.2c1.2 0 2.1 1.1 1.9 2.3l-1.6 7.2H49.3l-1.6-7.2c-.2-1.2.7-2.3 1.8-2.3z"/>
-        <path fill="currentColor" d="M52 42.5 44.5 66h-6.2l8.6-25.2 5.1 1.7z"/>
-        <path fill="currentColor" d="M58.2 42.8 70.5 64.5h-6.4L53.6 45.2l4.6-2.4z"/>
-        <path fill="currentColor" d="M50 34.5 40.2 42.8l-3.6-4.4 11-9.2 2.4 5.3z"/>
-        <path fill="currentColor" d="M60.2 35.2 71 39.2l-1.8 4.6-10.4-3.8 1.4-4.8z"/>
+      <svg class="porte" viewBox="0 0 105.83333 105.83333" aria-hidden="true" focusable="false">
+        <g transform="translate(-65.616667,-71.966666)">
+          <g transform="matrix(0.26458333,0,0,0.26458333,65.616667,71.966666)">
+            <rect fill="#ffffff" width="400" height="400" x="0" y="0"/>
+            <rect x="10" y="10" fill="#237F52" width="380" height="380"/>
+          </g>
+          <path fill="#ffffff" d="m 88.897663,80.709657 v 60.715533 c -6.316373,0.48241 -10.5308,5.63536 -10.5308,10.31517 v 2.4687 l 2.468698,-0.006 8.062102,-0.0182 v 12.73893 l -6.082136,5.9854 h 40.129013 l 7.43227,-7.11934 h 9.2387 l -7.43284,7.11934 h 11.45592 l 6.08214,-5.98542 V 125.1738 h -10.66451 c -0.0833,5.9e-4 -0.16247,0.004 -0.24579,0.004 -0.0556,0 -0.0832,-0.007 -0.13598,-0.008 -0.0349,-5.8e-4 -0.0686,-0.002 -0.10294,-0.004 -1.43847,-0.0274 -1.75019,-0.28172 -2.77878,-1.31031 l -6.24145,-7.37766 c -1.73064,3.78552 -3.36138,7.00437 -5.08475,10.65995 -0.19459,0.37374 -0.65441,1.21334 -0.30951,1.86731 l 17.15286,34.63575 -6.29263,-0.021 c -3.29001,0.0726 -4.66137,-2.19803 -5.81814,-4.23075 -4.63991,-9.35178 -9.30161,-18.69659 -13.94909,-28.04895 l -0.87733,16.64253 c -0.22955,2.88042 -2.17565,3.61243 -4.72575,3.69137 l -28.817027,0.0659 c 0,-3.31243 3.281927,-7.68712 8.626505,-7.89482 0,0 10.292026,0.11556 15.673012,0.13711 0.68225,0 0.86922,-0.38098 0.94846,-0.94845 0.24993,-4.28189 0.48763,-8.59103 0.7533,-12.87205 0.16632,-2.12536 0.3528,-3.59821 0.96949,-5.20708 2.0106,-4.31016 4.02228,-8.59953 6.03491,-12.89424 l -7.36399,-0.0859 c -0.19342,-0.007 -0.34356,0.0358 -0.44435,0.20823 l -5.32998,9.33771 c -2.198192,4.00865 -8.138332,1.08508 -6.148138,-3.16681 l 6.536168,-10.93249 c 1.14949,-1.70937 1.6747,-2.29896 4.66145,-2.39188 0,0 13.95626,-0.0222 20.94497,-0.0222 v -5.8e-4 c 2.27014,-0.0504 2.52919,0.66163 3.61401,1.81782 2.91625,3.5982 6.10478,7.43502 8.94966,10.7891 0.3953,0.47396 0.61745,0.67583 1.55836,0.66796 1.74231,-0.0292 3.27034,0.002 4.6188,0.0808 h 4.28821 V 80.709277 Z m 38.649157,8.33748 c 4.00109,0 7.06757,3.07482 7.06757,7.09658 0,4.029633 -3.06678,7.103983 -7.06757,7.103983 -4.00049,0 -7.07496,-3.07435 -7.07496,-7.103983 0,-4.02205 3.07447,-7.09658 7.07496,-7.09658 z"/>
+        </g>
       </svg>
     </p>
     <h1>Vous avez quitté de façon sécuritaire</h1>

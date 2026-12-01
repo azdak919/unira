@@ -262,8 +262,8 @@ test("la page de confirmation est calme, sans marque et sans retour", () => {
   assert.match(html, /Votre session est fermée\. Vous pouvez fermer cet onglet en toute sécurité\./);
   assert.match(html, /Le bouton Précédent du navigateur ne rouvre pas la session\./);
   assert.match(html, /<svg class="porte"/);
-  assert.match(html, /fill-rule="evenodd"/);
-  assert.doesNotMatch(html, /✓/);
+  assert.match(html, /#237F52/);
+  assert.doesNotMatch(html, /✓|fill-rule="evenodd"/);
   assert.match(html, /popstate/);
   assert.match(html, /rel="icon"/);
   assert.doesNotMatch(html, /2048|casse-tête|Nouvelle partie/i);
