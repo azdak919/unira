@@ -1,9 +1,9 @@
 {
-  "aujourdhui": "2026-11-29",
+  "aujourdhui": "2026-11-30",
   "cooperative": "Unira",
   "organisme": {
     "nom": "Maison des Berges",
-    "ville": "Cap-aux-Bouleaux"
+    "ville": "Québec"
   },
   "intervenant": {
     "id": "samira",
@@ -26,7 +26,7 @@
     {
       "id": "res-halte",
       "nom": "La Halte, Lauberivière",
-      "categorie": "Répi et douche",
+      "categorie": "Répit et douche",
       "public": "Adultes, y compris avec un animal",
       "horaire": "24 heures sur 24",
       "apporter": "Rien à apporter",
@@ -115,7 +115,7 @@
       "courriel": "mathieu.berube@membres.exemple",
       "naissance": "1992-04-18",
       "numero": "418 555-0142",
-      "adresse": "120, rue des Berges, bureau 2, Cap-aux-Bouleaux (Québec)",
+      "adresse": "120, rue des Berges, bureau 2, Québec",
       "consentements": {
         "numerisation": true,
         "textos": true,
@@ -132,8 +132,8 @@
           "auteurNom": "Maison des Berges",
           "expediteur": "accueil@maison-des-berges.exemple",
           "destinataire": "mathieu.berube@membres.exemple",
-          "objet": "Votre rencontre du 2026-12-02",
-          "texte": "Bonjour Mathieu. Votre rencontre avec Samira Nguyen est confirmée le 2026-12-02 à 14 h 30, à la Maison des Berges.",
+          "objet": "Votre rencontre du 2026-12-03",
+          "texte": "Bonjour Mathieu. Votre rencontre avec Samira Nguyen est confirmée le 2026-12-03 à 10 h 30, à la Maison des Berges.",
           "date": "2026-11-28",
           "heure": "16:40"
         },
@@ -297,7 +297,7 @@
           "nom": "Suivi de demande de logement",
           "classe": "courrier",
           "categorie": "logement",
-          "organisme": "Office municipal d’habitation de Cap-aux-Bouleaux",
+          "organisme": "Office municipal d’habitation de Québec",
           "specimen": "logement",
           "numeroFictif": "OMH-0000",
           "validite": "valide",
@@ -405,7 +405,7 @@
         "organisme": "Lauberivière",
         "confiance": "Louise Bérubé",
         "etat": "prete",
-        "date": "2026-11-29",
+        "date": "2026-11-30",
         "heure": "09:00"
       },
       "billets": [
@@ -477,23 +477,23 @@
         {
           "id": "rappel-rencontre",
           "objet": "Rencontre à la Maison des Berges",
-          "dateRdv": "2026-12-02",
-          "heureRdv": "14:30",
+          "dateRdv": "2026-12-03",
+          "heureRdv": "10:30",
           "textos": [
             {
               "id": "texto-48",
               "moment": "48 h avant",
-              "date": "2026-11-30",
-              "heure": "14:30",
-              "texte": "Rappel : rencontre le 2026-12-02 à 14 h 30.",
+              "date": "2026-12-01",
+              "heure": "10:30",
+              "texte": "Rappel : rencontre le 2026-12-03 à 10 h 30.",
               "envoye": false
             },
             {
               "id": "texto-2",
               "moment": "2 h avant",
-              "date": "2026-12-02",
-              "heure": "12:30",
-              "texte": "Rappel : rencontre aujourd’hui à 14 h 30.",
+              "date": "2026-12-03",
+              "heure": "08:30",
+              "texte": "Rappel : rencontre aujourd’hui à 10 h 30.",
               "envoye": false
             }
           ]
@@ -599,7 +599,7 @@
         {
           "id": "dem-omh",
           "titre": "Dossier de logement",
-          "organisme": "Office municipal d’habitation de Cap-aux-Bouleaux",
+          "organisme": "Office municipal d’habitation de Québec",
           "echeance": "2026-12-18",
           "statut": "en-attente",
           "documents": [
@@ -630,7 +630,7 @@
           "objet": "Appel de suivi",
           "organisme": "Maison des Berges",
           "service": "",
-          "date": "2026-11-29",
+          "date": "2026-11-30",
           "heure": "16:00",
           "lieu": "Au téléphone, avec le numéro stable",
           "statut": "confirme",
@@ -644,6 +644,25 @@
           "rappelVocal": {
             "libelle": "Boîte vocale J-1 envoyée",
             "envoye": true
+          }
+        },
+        {
+          "id": "rdv-samira",
+          "objet": "Rencontre avec Samira Nguyen",
+          "organisme": "Maison des Berges",
+          "service": "",
+          "date": "2026-12-03",
+          "heure": "10:30",
+          "lieu": "Maison des Berges, salle 2, Québec",
+          "statut": "confirme",
+          "documentId": null,
+          "rappelTexto": {
+            "libelle": "Texto J-2",
+            "envoye": false
+          },
+          "rappelVocal": {
+            "libelle": "Boîte vocale J-1 prévue",
+            "envoye": false
           }
         },
         {
@@ -668,8 +687,8 @@
         {
           "id": "rdv-impot",
           "objet": "Clinique d’impôt",
-          "organisme": "Revenu Québec",
-          "service": "",
+          "organisme": "Clinique d’impôt communautaire",
+          "service": "Maison des Berges",
           "date": "2026-12-11",
           "heure": "10:00",
           "lieu": "Maison des Berges, salle 2",
@@ -687,11 +706,11 @@
         {
           "id": "rdv-passe",
           "objet": "Dépôt de la demande de logement",
-          "organisme": "Office municipal d’habitation de Cap-aux-Bouleaux",
+          "organisme": "Office municipal d’habitation de Québec",
           "service": "",
           "date": "2026-11-12",
           "heure": "09:00",
-          "lieu": "Bureau de l’office, Cap-aux-Bouleaux",
+          "lieu": "Bureau de l’office, Québec",
           "statut": "confirme",
           "documentId": "doc-omh",
           "rappelTexto": {
@@ -712,7 +731,7 @@
           {
             "date": "2026-11-27",
             "heure": "09:00",
-            "action": "Accès donné à l’équipe de soins"
+            "action": "Accès donné à l’équipe d’accompagnement"
           }
         ]
       },
@@ -720,9 +739,9 @@
         {
           "id": "acces-berges",
           "organisme": "Maison des Berges",
-          "equipe": "équipe de soins",
+          "equipe": "équipe d’accompagnement",
           "contact": "Samira Nguyen",
-          "portee": "Documents que vous choisissez, un à un, et le suivi administratif.",
+          "portee": "Documents choisis un à un et suivi administratif.",
           "statut": "actif",
           "equipeSoins": true,
           "dateActivation": "2026-11-27",
@@ -761,7 +780,7 @@
         },
         {
           "id": "acces-logement",
-          "organisme": "Aide au logement Cap-aux-Bouleaux",
+          "organisme": "Aide au logement de Québec",
           "equipe": "",
           "contact": "",
           "portee": "Dossier de logement et pièces demandées par l’aide.",
@@ -789,7 +808,7 @@
       "code": "U-1088",
       "courriel": "alexis.fortin@membres.exemple",
       "numero": "418 555-0177",
-      "adresse": "120, rue des Berges, bureau 2, Cap-aux-Bouleaux (Québec)",
+      "adresse": "120, rue des Berges, bureau 2, Québec",
       "consentements": {
         "numerisation": true,
         "textos": true,
@@ -887,7 +906,7 @@
         {
           "id": "acces-berges",
           "organisme": "Maison des Berges",
-          "equipe": "équipe de soins",
+          "equipe": "équipe d’accompagnement",
           "contact": "Samira Nguyen",
           "portee": "Documents choisis un à un et suivi administratif.",
           "statut": "inactif",
@@ -907,7 +926,7 @@
       "code": "U-1104",
       "courriel": "aicha.diallo@membres.exemple",
       "numero": "418 555-0194",
-      "adresse": "120, rue des Berges, bureau 2, Cap-aux-Bouleaux (Québec)",
+      "adresse": "120, rue des Berges, bureau 2, Québec",
       "consentements": {
         "numerisation": false,
         "textos": false,
@@ -946,7 +965,7 @@
       "code": "U-1119",
       "courriel": "noemie.cote@membres.exemple",
       "numero": "418 555-0130",
-      "adresse": "120, rue des Berges, bureau 2, Cap-aux-Bouleaux (Québec)",
+      "adresse": "120, rue des Berges, bureau 2, Québec",
       "consentements": {
         "numerisation": true,
         "textos": true,
@@ -981,7 +1000,27 @@
       "alertes": [],
       "perte": null,
       "demarches": [],
-      "rendezvous": [],
+      "rendezvous": [
+        {
+          "id": "rdv-noemie",
+          "objet": "Point sur le logement",
+          "organisme": "Maison des Berges",
+          "service": "",
+          "date": "2026-12-09",
+          "heure": "13:15",
+          "lieu": "120, rue des Berges, bureau 2, Québec",
+          "statut": "confirme",
+          "documentId": null,
+          "rappelTexto": {
+            "libelle": "Texto J-2",
+            "envoye": false
+          },
+          "rappelVocal": {
+            "libelle": "Boîte vocale J-1 prévue",
+            "envoye": false
+          }
+        }
+      ],
       "accesEquipe": {
         "etat": "desactive",
         "journal": []
@@ -994,7 +1033,7 @@
       "code": "U-0991",
       "courriel": "jean-marc.pelletier@membres.exemple",
       "numero": "418 555-0166",
-      "adresse": "120, rue des Berges, bureau 2, Cap-aux-Bouleaux (Québec)",
+      "adresse": "120, rue des Berges, bureau 2, Québec",
       "consentements": {
         "numerisation": true,
         "textos": true,

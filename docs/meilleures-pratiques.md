@@ -9,7 +9,7 @@ Recherche du 29 novembre 2026. Chaque piste a été vérifiée à une source pub
 | Numéro stable, message d’accueil à soi, utilisable depuis un téléphone qui n’est pas le sien | Community Voice Mail, au Canada | La phrase du numéro le dit déjà pour le téléphone partagé. On ajoute que le message d’accueil est la voix de la personne. |
 | La personne voit qui a accès à un document et peut retirer cet accès | Coffre One Degree | Le partage reste par document. Le bouton « Retirer le partage » est accompagné d’une phrase claire. Un journal « Qui l’a vu » liste le nom, la date et l’heure. Retirer le partage n’efface pas le journal. |
 | Ne pas exiger des papiers que la personne n’a pas, et le dire sans la blâmer | GetCalFresh, Code for America | L’erreur de dépôt dit qu’on peut revenir plus tard. Les listes vides disent « pour le moment ». |
-| Sortie rapide sur un appareil partagé, sans bouton d’urgence rouge | GOV.UK « Exit this page », principes de Chayn, adaptés | Bouton **Quitter** dans l’en-tête. Il masque noms, menu et contenu. Les données fictives restent jusqu’à « Revenir au début ». On n’a pas repris le composant GOV.UK ni son renvoi vers un site externe. |
+| Sortie rapide sur un appareil partagé, sans bouton d’urgence rouge | GOV.UK « Exit this page », principes de Chayn, adaptés | Bouton **Cacher l’écran** dans l’en-tête, et la touche Échap. Il masque noms, menu et contenu. Les données fictives restent jusqu’à « Revenir au début ». On n’a pas repris le composant GOV.UK ni son renvoi vers un site externe. |
 | Page légère quand la connexion est mauvaise | GOV.UK : le lieu et l’équipement changent l’usage | **Alléger l’affichage** retire le flou et le dégradé. Les polices SIL OFL restent locales. |
 | Contraste, cibles assez grandes, focus visible au clavier, langue déclarée | WCAG 2.2 AA, SGQRI 008 3.0, système de design du Québec | Les couleurs du texte passent 4,5:1 dans les tests. Les boutons font au moins 2,75 rem. `lang="fr-CA"`. Le titre reçoit le focus sans contour, parce qu’il a `tabindex="-1"`. |
 | Consentement demandé à part, en mots simples, et retirable | Loi sur le privé, articles 8 et 14 | Déjà en place : cases séparées, partage par document, retrait. Le texte du dépôt le rappelle. |
@@ -56,7 +56,7 @@ Les principes commencent par le besoin des personnes, et disent que le service e
 
 Le composant **Exit this page** sert quand une page peut mettre quelqu’un en danger, par exemple face à une personne violente. Il est rouge, en haut, et envoie par défaut vers la météo de la BBC. Le guide dit de ne pas l’utiliser si le service ne crée pas ce risque, parce que le bouton peut faire croire que le service n’est pas pour soi. [Composant](https://design-system.service.gov.uk/components/exit-this-page/), [recherche](https://designnotes.blog.gov.uk/2023/08/14/exit-this-page-fast-with-the-design-systems-new-component/)
 
-**Appliqué :** une sortie rapide, calme, nommée **Quitter**, qui vide l’écran. **Écarté :** le bouton rouge, le raccourci Maj trois fois, et le renvoi vers un autre site. Aucun code GOV.UK n’a été copié.
+**Appliqué :** une sortie rapide, calme, nommée **Cacher l’écran**, qui vide l’écran. La touche Échap fait la même chose. **Écarté :** le bouton rouge, le raccourci Maj trois fois, et le renvoi vers un autre site. Aucun code GOV.UK n’a été copié.
 
 ### Système de design du gouvernement du Québec
 
@@ -73,7 +73,7 @@ La recommandation du W3C est [WCAG 2.2](https://www.w3.org/TR/WCAG22/). Deux cri
 
 La liste des ajouts est sur [What’s new in WCAG 2.2](https://www.w3.org/WAI/standards-guidelines/wcag/new-in-22/).
 
-**Vérifié dans les tests :** contraste du texte clair et sombre d’au moins 4,5:1, `lang`, bouton Quitter, absence de contour sur le titre programmatique. **Vérifié au navigateur :** parcours clavier, hauteur du bandeau, pas de débordement, cibles des boutons à 2,75 rem. Ce n’est pas un audit complet par une personne qui utilise un lecteur d’écran : la démo n’a pas été lue avec NVDA ni VoiceOver.
+**Vérifié dans les tests :** contraste du texte clair et sombre d’au moins 4,5:1, `lang`, bouton Cacher l’écran, absence de contour sur le titre programmatique. **Vérifié au navigateur :** parcours clavier, hauteur du bandeau, pas de débordement, cibles des boutons à 2,75 rem. Ce n’est pas un audit complet par une personne qui utilise un lecteur d’écran : la démo n’a pas été lue avec NVDA ni VoiceOver.
 
 ### Design informé par le trauma
 
@@ -123,7 +123,7 @@ Plateforme où une personne, avec une intervenante, fixe des objectifs. Des tier
 - Ne pas copier le HMIS : un dossier lisible par plusieurs organismes contredit la règle « qui voit quoi ».
 - Ne pas ajouter d’argent, même comme objectif ou comme don, sur le modèle de Samaritan.
 - Ne pas publier les messages sur un réseau social.
-- Ne pas poser un bouton rouge « urgence » sur un service qui n’accompagne pas une fuite. Le mot **Quitter** dit ce qui se passe.
+- Ne pas poser un bouton rouge « urgence » sur un service qui n’accompagne pas une fuite. Le bouton **Cacher l’écran** dit ce qui se passe.
 - Ne pas traduire à moitié. Une deuxième langue demande tout le scénario, pas seulement les boutons.
 - Ne pas prétendre qu’un journal dans le navigateur est une preuve légale. Il montre le principe. Il n’empêche pas quelqu’un d’effacer le stockage local.
 - Ne pas remplacer la coquille du Socle par le système de design du Québec ou par GOV.UK Frontend.

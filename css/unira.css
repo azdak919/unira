@@ -1412,8 +1412,8 @@ dialog p { margin: 0; }
 }
 
 .apercu-barre h2 {
-  flex: 1;
-  min-width: 0;
+  flex: 1 1 16rem;
+  min-width: min(100%, 14rem);
   margin: 0;
   font-size: 1.05rem;
 }
@@ -1618,10 +1618,27 @@ dialog p { margin: 0; }
 
 .rdv-groupe { margin-top: 1.15rem; }
 
+.fiche-neutre { display: grid; gap: 0.45rem; justify-items: start; padding: 1rem; }
+.fiche-neutre h2 { margin: 0; font-size: 1.15rem; }
+.icone-document { width: 4rem; height: auto; }
+.coup-oeil-liste { margin: 0.4rem 0 0; padding-left: 1.1rem; }
+.filtres-documents { flex-wrap: wrap; margin-bottom: 1rem; }
+.filtres-documents .btn[aria-pressed="true"] { background: var(--accent); color: var(--accent-foreground); }
+
+@media print {
+  body:has(#apercu[open]) * { visibility: hidden; }
+  body:has(#apercu[open]) #apercu,
+  body:has(#apercu[open]) #apercu * { visibility: visible; }
+  #apercu[open] { position: absolute; inset: 0; width: 100%; max-width: none; height: auto; overflow: visible; border: 0; background: #fff; color: #1c1917; }
+  .apercu-barre, #toast, .demo-banner { display: none !important; }
+  #apercu-corps { overflow: visible; max-height: none; }
+}
+
 @media (max-width: 40rem) {
   .doc-carte { grid-template-columns: 1fr; }
   .vignette { height: 12.5rem; }
   .vignette-cadre { width: 22rem; transform: scale(0.72); }
+  .sous-nav { flex-wrap: wrap; overflow: visible; }
 }
 
 @media (forced-colors: active) {

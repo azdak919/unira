@@ -26,10 +26,13 @@ function portrait() {
   </svg>`;
 }
 
-function signature() {
+function signature(nom) {
+  const legende = nom
+    ? `<text x="8" y="40" font-size="11" fill="#1c3a4a" font-family="cursive">${echapper(nom)}</text>`
+    : "";
   return `<svg class="signature" viewBox="0 0 180 42" aria-hidden="true">
     <path d="M6 28c10-16 16 2 22 2 7 0-6 10 6 4 12-6 16 6 26 0 7-4 8 8 18 2 9-6 16 4 24-2 7-5 12 6 20 0" fill="none" stroke="#1c3a4a" stroke-width="1.6" stroke-linecap="round"/>
-    <text x="8" y="40" font-size="11" fill="#1c3a4a" font-family="cursive">M. Bérubé</text>
+    ${legende}
   </svg>`;
 }
 
@@ -117,7 +120,7 @@ function plastiqueSante(document, personne) {
         </div>
       </div>
       <div class="plastique-bas">
-        ${signature()}
+        ${signature("M. Bérubé")}
         ${codeBarres()}
       </div>
     </div>
@@ -145,7 +148,7 @@ function plastiquePermis(document, personne) {
         </div>
       </div>
       <div class="plastique-bas">
-        ${signature()}
+        ${signature("M. Bérubé")}
         ${codeMatrice()}
       </div>
     </div>
@@ -167,7 +170,7 @@ function certificatNaissance(document, personne) {
         <div><dt>Prénom</dt><dd>${echapper(personne.prenom)}</dd></div>
         <div><dt>Sexe</dt><dd>M</dd></div>
         <div><dt>Date de naissance</dt><dd>${echapper(naissance)}</dd></div>
-        <div><dt>Lieu de naissance</dt><dd>Cap-aux-Bouleaux</dd></div>
+        <div><dt>Lieu de naissance</dt><dd>Québec</dd></div>
         <div><dt>Numéro d’inscription</dt><dd>${echapper(document.numeroFictif)}</dd></div>
         <div><dt>Parent fictif</dt><dd>Hélène Lavoie</dd></div>
         <div><dt>Parent fictif</dt><dd>Marc Bérubé</dd></div>
@@ -210,20 +213,83 @@ function tableau(lignes) {
   return `<table class="feuille-tableau"><tbody>${rangees}</tbody></table>`;
 }
 
+const STYLE_ATTESTATION = `
+  body { margin: 2rem auto; max-width: 42rem; color: #1c1917; font-family: Georgia, "Times New Roman", serif; line-height: 1.45; }
+  button { font: inherit; margin: 0 0 1rem; padding: 0.5rem 0.9rem; }
+  .specimen { border: 1px solid #d6d3d1; padding: 1.25rem; }
+  .specimen-bandeau { background: #9b2335; color: #fff; text-align: center; font-weight: 700; letter-spacing: 0.04em; padding: 0.35rem; }
+  .feuille-entete, .feuille-bas { display: flex; justify-content: space-between; gap: 1rem; }
+  .feuille-org { font-weight: 700; margin: 0; }
+  .feuille-type { margin: 0.2rem 0 0; }
+  .feuille-fenetre { margin: 1rem 0; }
+  .feuille-tableau { width: 100%; border-collapse: collapse; margin: 1rem 0; }
+  .feuille-tableau th, .feuille-tableau td { border-bottom: 1px solid #e7e5e4; text-align: left; padding: 0.35rem 0; }
+  .signature { width: 9rem; height: auto; }
+  .specimen-note { color: #57534e; font-size: 0.9rem; }
+  @media print {
+    button { display: none; }
+    body { margin: 0; }
+    .specimen { border: 0; }
+  }
+`;
+
 export function renduAttestation(personne, aujourdhui) {
-  const document = {
-    organisme: "Unira",
-    nom: "Attestation de domiciliation",
-    date: aujourdhui,
-  };
-  return feuille(document, personne, `
-    <p>Cette adresse de correspondance a l’apparence d’une adresse civique. Elle ne révèle pas le lieu de vie.</p>
+  const depuis = "2026-09-01";
+  return `<article class="specimen feuille attestation" id="attestation">
+    ${bandeau()}
+    <header class="feuille-entete">
+      <div>
+        <p class="feuille-org">Unira</p>
+        <p class="feuille-service">Service du courrier</p>
+        <p class="feuille-type">Attestation de domiciliation</p>
+      </div>
+      ${sceau("MAQUETTE FICTIVE")}
+    </header>
+    <p class="feuille-date">${echapper(formaterMoment(aujourdhui))}</p>
+    <div class="feuille-fenetre">
+      <p>${nomCourt(personne)}</p>
+      <p>${echapper(personne.code)}, aux soins d’Unira</p>
+      <p>${echapper(personne.adresse)}</p>
+    </div>
+    <p>Unira atteste que ${echapper(nomCourt(personne))} reçoit son courrier à cette adresse depuis le ${echapper(formaterMoment(depuis))}.</p>
+    <p>Cette adresse de correspondance a l’apparence d’une adresse civique. Elle ne révèle pas votre lieu de vie.</p>
+    <p><strong>Valide jusqu’au 31 mars 2027.</strong></p>
+    <p>Code de vérification : UNIRA-2026-8419</p>
     ${tableau([
       ["Code", personne.code],
       ["Adresse", personne.adresse],
     ])}
     <p>Maquette destinée à une demande auprès de la Régie de l’assurance maladie, de la Société de l’assurance automobile, de l’aide sociale ou d’une institution financière.</p>
-  `);
+    <footer class="feuille-bas">
+      <div>
+        <p>Le responsable du courrier</p>
+        ${signature()}
+        <p>Secrétariat fictif d’Unira</p>
+      </div>
+      <p class="specimen-note">Maquette fictive — ne remplace aucun original.</p>
+    </footer>
+  </article>`;
+}
+
+export function htmlAttestation(personne, aujourdhui) {
+  return `<!DOCTYPE html><html lang="fr-CA"><head><meta charset="utf-8"><title>Attestation de domiciliation — spécimen</title><style>${STYLE_ATTESTATION}</style></head><body><button type="button" onclick="window.print()">Imprimer</button>${renduAttestation(personne, aujourdhui)}</body></html>`;
+}
+
+function ficheNeutre(document) {
+  const image = typeof document.image === "string" && document.image.startsWith("data:image/")
+    ? `<img class="specimen-image" alt="Aperçu du fichier déposé" src="${document.image.replace(/"/g, "")}">`
+    : `<svg class="icone-document" viewBox="0 0 64 80" aria-hidden="true"><path d="M8 4h32l16 16v56H8z" fill="#f5f5f4" stroke="#44403c" stroke-width="2"/><path d="M40 4v16h16" fill="none" stroke="#44403c" stroke-width="2"/></svg>`;
+  const par = document.deposePar === "intervenant" ? "Déposé par l’intervenante" : "Déposé par la personne";
+  const types = { identite: "Identité", impots: "Impôts", sante: "Santé", logement: "Logement", autre: "Autre" };
+  const type = types[document.categorie] || "Document";
+  return `<article class="specimen fiche-neutre">
+    ${bandeau()}
+    ${image}
+    <h2>${echapper(document.nom)}</h2>
+    <p>${echapper(type)}</p>
+    <p>Fichier : ${echapper(document.fichier || "—")}</p>
+    <p>${par}</p>
+  </article>`;
 }
 
 export function renduSpecimen(document, personne) {
@@ -277,6 +343,7 @@ export function renduSpecimen(document, personne) {
         <p>Cette lettre ne donne pas d’adresse de logement.</p>
       `);
     default: {
+      if (document.origine === "televerse") return ficheNeutre(document);
       const image = typeof document.image === "string" && document.image.startsWith("data:image/")
         ? `<img class="specimen-image" alt="Aperçu du fichier déposé" src="${document.image.replace(/"/g, "")}">`
         : "";

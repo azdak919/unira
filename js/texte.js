@@ -18,24 +18,6 @@ export function formaterAdresse(adresse) {
   return `<span class="adr">${protegee.replace(/@/g, "@<wbr>").replace(/\./g, ".<wbr>")}</span>`;
 }
 
-export function formaterArgent(montant, afficherCentimes = true) {
-  const nombre = Number(montant);
-  if (!Number.isFinite(nombre)) return "—";
-  const negatif = nombre < 0;
-  const valeur = Math.round(Math.abs(nombre) * 100) / 100;
-  const [entier, decimales] = valeur.toFixed(2).split(".");
-  const groupe = entier.replace(/\B(?=(\d{3})+(?!\d))/g, "\u00a0");
-  const signe = negatif ? "−" : "";
-  if (!afficherCentimes && decimales === "00") return `${signe}${groupe}\u00a0$`;
-  return `${signe}${groupe},${decimales}\u00a0$`;
-}
-
-export function formaterMontantSigne(montant) {
-  const texte = formaterArgent(montant);
-  if (Number(montant) > 0) return `+${texte}`;
-  return texte;
-}
-
 export function formaterHeure(heure) {
   const [heures, minutes] = String(heure).split(":");
   return `${Number(heures)}\u00a0h\u00a0${minutes}`;

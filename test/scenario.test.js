@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 
 import { formaterAdresse } from "../js/texte.js";
-import { renduAttestation, renduSpecimen } from "../js/specimens.js";
+import { htmlAttestation, renduAttestation, renduSpecimen } from "../js/specimens.js";
 import scenario from "../data/scenario.json" with { type: "json" };
 import {
   ajouterContact,
@@ -30,6 +30,11 @@ import {
   enveloppesARetirer,
   etatAccesEquipe,
   evenementsAgenda,
+  accesEquipeActif,
+  billetVisiblePour,
+  passeFiltreBillet,
+  passeFiltreDocument,
+  preparerRenouvellement,
   fichePourRole,
   lierOrganisme,
   preparerRecuperation,
@@ -60,7 +65,8 @@ test("le courriel de Mathieu reste illisible pour l’intervenante, le document 
   assert.equal(contenuDocumentVisible(mathieu, convocation, "membre"), true);
   assert.equal(contenuDocumentVisible(mathieu, convocation, "intervenant"), true);
   assert.match(apercuIntervenant(mathieu, convocation), /14 h 30/);
-  assert.equal(mathieu.courriels.some((courriel) => courriel.objet.includes("2026-12-02")), true);
+  assert.equal(mathieu.courriels.some((courriel) => courriel.objet.includes("2026-12-03")), true);
+  assert.doesNotMatch(apercuIntervenant(mathieu, convocation), /\bvous\b/i);
   assert.equal(resumeCourriel(mathieu).recus, 2);
 });
 
@@ -217,7 +223,7 @@ test("une démarche se coche et un rappel texto rejoint la personne", () => {
   assert.equal(ajoutee.demarche.etapes.length, 3);
 });
 
-test("les trois correctifs et le flux d’accès à l’équipe de soins", () => {
+test("les trois correctifs et le flux d’accès à l’équipe d’accompagnement", () => {
   const personnes = personnesInitiales(scenario);
   const mathieu = trouverPersonne(personnes, "mathieu");
   const federal = mathieu.documents.find((document) => document.id === "doc-federal");
@@ -300,6 +306,7 @@ test("l’agenda réunit les rendez-vous et les échéances, et suit un report",
   assert.equal(confirmerRendezVous(personnes, "rdv-clinique").rdv.statut, "confirme");
   assert.equal(evenementsAgenda(mathieu).find((evenement) => evenement.id === "rdv-clinique").statut, "confirme");
   assert.equal(reporterRendezVous(personnes, "rdv-clinique").rdv.date, "2026-12-09");
+  assert.equal(reporterRendezVous(personnes, "rdv-passe", scenario.aujourdhui).erreur, "passe");
   assert.equal(evenementsAgenda(mathieu).find((evenement) => evenement.id === "rdv-clinique").date, "2026-12-09");
   const ajoute = ajouterRendezVous(personnes, "mathieu", {
     objet: "Suivi au téléphone",
@@ -377,7 +384,14 @@ test("les cinq ajouts restent portables, privés et synchronisés", () => {
 
   const attestation = renduAttestation(mathieu, scenario.aujourdhui);
   assert.match(attestation, /SPÉCIMEN — DONNÉES FICTIVES/);
-  assert.match(attestation, /ne révèle pas le lieu de vie/);
+  assert.match(attestation, /ne révèle pas votre lieu de vie/);
+  assert.match(attestation, /UNIRA-2026-8419/);
+  assert.match(attestation, /31 mars 2027/);
+  assert.match(attestation, /Unira atteste que/);
+  assert.doesNotMatch(attestation, /M\. Bérubé/);
+  const pageAttestation = htmlAttestation(mathieu, scenario.aujourdhui);
+  assert.match(pageAttestation, /<style/);
+  assert.match(pageAttestation, /@media print/);
   assert.match(attestation, /120, rue des Berges/);
   const ramq = renduSpecimen(mathieu.documents.find((document) => document.specimen === "ramq"), mathieu);
   const permis = renduSpecimen(mathieu.documents.find((document) => document.specimen === "saaq"), mathieu);
@@ -418,4 +432,104 @@ test("le scénario ne contient pas de solde ni de carte de paiement", () => {
   assert.equal(brut.includes("solde"), false);
   assert.equal(brut.includes("épargne"), false);
   assert.equal(brut.includes("KOHO"), false);
+  assert.equal(brut.includes("Cap-aux-Bouleaux"), false);
+  assert.equal(brut.includes("équipe de soins"), false);
+  assert.equal(brut.includes("Répi et"), false);
+  assert.match(brut, /Répit et douche/);
+  assert.equal(scenario.aujourdhui, "2026-11-30");
+  const impot = scenario.personnes.find((personne) => personne.id === "mathieu").rendezvous.find((rdv) => rdv.id === "rdv-impot");
+  assert.equal(impot.organisme, "Clinique d’impôt communautaire");
+  const noemie = scenario.personnes.find((personne) => personne.id === "noemie");
+  assert.equal(noemie.rendezvous.some((rdv) => rdv.date === "2026-12-09"), true);
+  const samira = scenario.personnes.find((personne) => personne.id === "mathieu").rendezvous.find((rdv) => rdv.id === "rdv-samira");
+  assert.equal(samira.date, "2026-12-03");
+  assert.equal(samira.heure, "10:30");
+});
+
+test("un billet d’une autre personne reste invisible en vue membre", () => {
+  const personnes = personnesInitiales(scenario);
+  const autre = ouvrirBillet(personnes, "alexis", { sujet: "aide", texte: "Message privé d’Alexis." }, moment);
+  assert.equal(billetVisiblePour(personnes, autre.billet.id, "membre", "mathieu"), null);
+  assert.equal(billetVisiblePour(personnes, autre.billet.id, "intervenant", "mathieu").billet.id, autre.billet.id);
+  assert.equal(billetVisiblePour(personnes, "UN-110", "membre", "mathieu").personne.id, "mathieu");
+});
+
+test("l’accès fermé masque le détail et les filtres classent billets et documents", () => {
+  const personnes = personnesInitiales(scenario);
+  const alexis = trouverPersonne(personnes, "alexis");
+  const aicha = trouverPersonne(personnes, "aicha");
+  const mathieu = trouverPersonne(personnes, "mathieu");
+  assert.equal(accesEquipeActif(alexis), false);
+  assert.equal(accesEquipeActif(aicha), false);
+  assert.equal(accesEquipeActif(mathieu), true);
+  const ouvert = mathieu.billets.find((billet) => billet.statut === "ouvert");
+  const regle = mathieu.billets.find((billet) => billet.statut === "regle");
+  assert.equal(passeFiltreBillet(ouvert, "ouverts"), true);
+  assert.equal(passeFiltreBillet(ouvert, "regles"), false);
+  assert.equal(passeFiltreBillet(regle, "regles"), true);
+  assert.equal(passeFiltreBillet(regle, "actifs"), false);
+  assert.equal(passeFiltreBillet(ouvert, "actifs"), true);
+  const ramq = mathieu.documents.find((document) => document.specimen === "ramq");
+  assert.equal(passeFiltreDocument(ramq, "identite"), true);
+  assert.equal(passeFiltreDocument(ramq, "bientot"), true);
+  assert.equal(passeFiltreDocument(ramq, "impots"), false);
+  assert.equal(passeFiltreDocument(ramq, "tous"), true);
+});
+
+test("le report décale les textos et le renouvellement ne se prépare qu’une fois", () => {
+  const personnes = personnesInitiales(scenario);
+  const mathieu = trouverPersonne(personnes, "mathieu");
+  const avant = mathieu.rappels.find((rappel) => rappel.id === "rappel-rencontre");
+  assert.equal(avant.dateRdv, "2026-12-03");
+  const reporte = reporterRendezVous(personnes, "rdv-samira", scenario.aujourdhui);
+  assert.equal(reporte.ok, true);
+  assert.equal(reporte.rdv.date, "2026-12-10");
+  assert.equal(avant.dateRdv, "2026-12-10");
+  assert.match(avant.textos[0].texte, /2026-12-10/);
+  const ramq = mathieu.documents.find((document) => document.specimen === "ramq");
+  const premier = preparerRenouvellement(personnes, "mathieu", ramq.id, moment);
+  assert.equal(premier.ok, true);
+  assert.match(premier.demarche.titre, /Renouvellement/);
+  assert.equal(premier.rdv.documentId, ramq.id);
+  assert.equal(mathieu.alertes[0].objet, "Rappel de renouvellement");
+  assert.equal(preparerRenouvellement(personnes, "mathieu", ramq.id, moment).erreur, "deja");
+  const depose = ajouterDocument(personnes, "mathieu", {
+    type: "logement",
+    fichier: "bail.pdf",
+    expiration: "2027-06-01",
+  }, moment);
+  assert.equal(depose.document.validite, "bientot");
+  assert.equal(depose.document.expiration, "2027-06-01");
+  assert.equal(evenementsAgenda(mathieu).some((evenement) => evenement.date === "2027-06-01"), true);
+  const neutre = renduSpecimen(depose.document, mathieu);
+  assert.match(neutre, /Déposé par la personne/);
+  assert.match(neutre, /bail\.pdf/);
+  assert.doesNotMatch(neutre, /sceau|Le secrétariat fictif/);
+});
+
+test("la mini-liste reste discrète et donne le téléphone, et l’écran se cache sans perdre la vue", () => {
+  const personnes = personnesInitiales(scenario);
+  const mathieu = trouverPersonne(personnes, "mathieu");
+  const liste = envoyerMiniListe(personnes, "mathieu", ["res-sos", "res-omh"], scenario.ressources, moment);
+  assert.equal(liste.ok, true);
+  assert.match(mathieu.alertes[0].texte, /Ligne d’écoute confidentielle/);
+  assert.match(mathieu.alertes[0].texte, /1 800 363-9010/);
+  assert.match(mathieu.alertes[0].texte, /211/);
+  assert.doesNotMatch(mathieu.alertes[0].texte, /violence conjugale/i);
+  const page = readFileSync(new URL("../index.html", import.meta.url), "utf8");
+  const app = readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
+  const texte = readFileSync(new URL("../js/texte.js", import.meta.url), "utf8");
+  assert.match(page, /id="quitter"/);
+  assert.match(page, /Cacher l’écran/);
+  assert.match(page, /Imprimer/);
+  assert.match(app, /event\.key !== "Escape"/);
+  assert.match(app, /dialog\[open\]/);
+  assert.match(app, /Partager avec mon organisme/);
+  assert.match(app, /Si elle a ouvert le partage/);
+  assert.doesNotMatch(app, /carte prépayée/);
+  assert.doesNotMatch(app, /Montrer à/);
+  assert.doesNotMatch(app, /#\/ferme/);
+  assert.doesNotMatch(texte, /formaterArgent/);
+  assert.doesNotMatch(app, /listeRendezVousMembre/);
+  assert.doesNotMatch(app, /équipe de soins/);
 });

@@ -2,7 +2,7 @@
    Les deux écrans lisent les mêmes personnes. Le contenu d’un courriel
    ou d’un message vocal ne sort jamais vers l’intervenante. */
 
-export const CLE_STOCKAGE = "unira-demo-v7";
+export const CLE_STOCKAGE = "unira-demo-v8";
 export const QUOTA_ENVOIS = 15;
 export const QUOTA_DESTINATAIRES = 5;
 
@@ -25,7 +25,7 @@ export function lirePersonnes(scenario, stockage) {
       const brut = stockage.getItem(CLE_STOCKAGE);
       if (brut) {
         const lu = JSON.parse(brut);
-        if (lu && lu.version === 7 && Array.isArray(lu.personnes) && lu.personnes.length > 0) {
+        if (lu && lu.version === 8 && Array.isArray(lu.personnes) && lu.personnes.length > 0) {
           return lu.personnes;
         }
       }
@@ -38,7 +38,7 @@ export function lirePersonnes(scenario, stockage) {
 
 export function ecrirePersonnes(personnes, stockage) {
   try {
-    stockage.setItem(CLE_STOCKAGE, JSON.stringify({ version: 7, personnes }));
+    stockage.setItem(CLE_STOCKAGE, JSON.stringify({ version: 8, personnes }));
   } catch {
     /* le navigateur refuse le stockage : la visite en cours continue */
   }
@@ -78,13 +78,22 @@ export function noterConsultation(personnes, personneId, documentId, moment, qui
   return { ok: true, ajoute: true, document };
 }
 
+function neutraliserVouvoiement(texte) {
+  return String(texte || "")
+    .replace(/\bVous êtes attendu\b/g, "La personne est attendue")
+    .replace(/\bVous êtes attendue\b/g, "La personne est attendue")
+    .replace(/\bvotre\b/gi, "son")
+    .replace(/\bvos\b/gi, "ses")
+    .replace(/\bvous\b/gi, "la personne");
+}
+
 export function apercuIntervenant(personne, document) {
   if (!contenuDocumentVisible(personne, document, "intervenant")) {
-    if (document.classe === "piece") return document.apercu;
+    if (document.classe === "piece") return neutraliserVouvoiement(document.apercu);
     return "Document déposé. Le contenu n’est pas partagé.";
   }
-  if (document.classe === "piece") return document.apercu;
-  return document.texte;
+  if (document.classe === "piece") return neutraliserVouvoiement(document.apercu);
+  return neutraliserVouvoiement(document.texte || document.apercu || document.nom);
 }
 
 function envoisDuJour(personne, date) {
@@ -146,6 +155,9 @@ export function ajouterDocument(personnes, personneId, champs, moment) {
   if (demandePartage && !personne.consentements.partage) return { ok: false, erreur: "consentement" };
   const titre = type.id === "autre" ? precision.slice(0, 120) : type.libelle;
   const image = typeof champs.image === "string" && champs.image.startsWith("data:image/") ? champs.image : "";
+  const expiration = /^\d{4}-\d{2}-\d{2}$/.test(String(champs.expiration ?? "").trim())
+    ? String(champs.expiration).trim()
+    : "";
   const document = {
     id: nouvelId("document"),
     nom: titre,
@@ -164,6 +176,7 @@ export function ajouterDocument(personnes, personneId, champs, moment) {
     partage: demandePartage,
     papier: "Aucun original papier.",
     consultations: [],
+    ...(expiration ? { expiration, validite: "bientot" } : {}),
   };
   personne.documents.unshift(document);
   return { ok: true, document, personne };
@@ -209,7 +222,7 @@ export function reglerConsentement(personnes, personneId, cle, valeur) {
 const EQUIPE_SOINS = {
   id: "acces-berges",
   organisme: "Maison des Berges",
-  equipe: "équipe de soins",
+  equipe: "équipe d’accompagnement",
   contact: "Samira Nguyen",
   portee: "Documents que la personne choisit, un à un, et le suivi administratif.",
 };
@@ -299,12 +312,12 @@ export function peutConfirmerRendezVous(rdv) {
 }
 
 const PHRASES_ACCES = {
-  autoriser: "Accès donné à l’équipe de soins",
-  reactiver: "Accès donné à l’équipe de soins",
+  autoriser: "Accès donné à l’équipe d’accompagnement",
+  reactiver: "Accès donné à l’équipe d’accompagnement",
   refuser: "Demande refusée par la personne",
   retirer: "Accès retiré par la personne",
-  demander: "Demande envoyée par l’équipe de soins",
-  annuler: "Demande annulée par l’équipe de soins",
+  demander: "Demande envoyée par l’équipe d’accompagnement",
+  annuler: "Demande annulée par l’équipe d’accompagnement",
 };
 
 export function changerAcces(personnes, personneId, accesId, action, moment, detail) {
@@ -510,12 +523,96 @@ export function confirmerRendezVous(personnes, rdvId) {
   return { ok: true, ...trouve };
 }
 
-export function reporterRendezVous(personnes, rdvId) {
+function decalerTexteDate(texte, ancienne, nouvelle) {
+  return String(texte || "").split(ancienne).join(nouvelle);
+}
+
+export function reporterRendezVous(personnes, rdvId, aujourdhui) {
   const trouve = trouverRendezVous(personnes, rdvId);
   if (!trouve) return { ok: false, erreur: "introuvable" };
-  trouve.rdv.date = ajouterJoursIso(trouve.rdv.date, 7);
+  if (aujourdhui && trouve.rdv.date < aujourdhui) return { ok: false, erreur: "passe" };
+  const ancienne = trouve.rdv.date;
+  const nouvelle = ajouterJoursIso(ancienne, 7);
+  trouve.rdv.date = nouvelle;
   trouve.rdv.statut = "reporte";
+  if (trouve.rdv.rappelTexto?.date) trouve.rdv.rappelTexto.date = ajouterJoursIso(trouve.rdv.rappelTexto.date, 7);
+  const personne = trouve.personne;
+  for (const rappel of personne.rappels || []) {
+    const memeJour = rappel.dateRdv === ancienne;
+    const memeObjet = rappel.objet && trouve.rdv.objet && rappel.objet.includes(trouve.rdv.objet.slice(0, 12));
+    if (!memeJour && !memeObjet) continue;
+    if (rappel.dateRdv) rappel.dateRdv = nouvelle;
+    for (const texto of rappel.textos || []) {
+      if (texto.date) texto.date = ajouterJoursIso(texto.date, 7);
+      texto.texte = decalerTexteDate(texto.texte, ancienne, nouvelle);
+    }
+  }
+  for (const alerte of personne.alertes || []) {
+    if (!String(alerte.texte || "").includes(ancienne)) continue;
+    alerte.texte = decalerTexteDate(alerte.texte, ancienne, nouvelle);
+    if (!alerte.envoye && alerte.date) alerte.date = ajouterJoursIso(alerte.date, 7);
+  }
   return { ok: true, ...trouve };
+}
+
+export function preparerRenouvellement(personnes, personneId, documentId, moment) {
+  const personne = trouverPersonne(personnes, personneId);
+  if (!personne) return { ok: false, erreur: "personne" };
+  const document = (personne.documents || []).find((item) => item.id === documentId);
+  if (!document) return { ok: false, erreur: "introuvable" };
+  if (document.validite !== "bientot" && document.validite !== "expire") return { ok: false, erreur: "document" };
+  const marque = `renouvellement:${document.id}`;
+  if ((personne.demarches || []).some((item) => item.marque === marque)) return { ok: false, erreur: "deja" };
+  if (!personne.demarches) personne.demarches = [];
+  if (!personne.rendezvous) personne.rendezvous = [];
+  if (!personne.alertes) personne.alertes = [];
+  const echeance = document.expiration || ajouterJoursIso(moment.date, 30);
+  let dateRdv = ajouterJoursIso(echeance, -21);
+  if (dateRdv <= moment.date) dateRdv = ajouterJoursIso(moment.date, 14);
+  const demarche = {
+    id: nouvelId("demarche"),
+    marque,
+    titre: `Renouvellement · ${document.nom}`,
+    organisme: document.organisme || "Maison des Berges",
+    echeance,
+    statut: "a-faire",
+    documents: [document.id],
+    etapes: [
+      { id: nouvelId("etape"), libelle: "Rassembler les pièces", fait: false },
+      { id: nouvelId("etape"), libelle: "Prendre rendez-vous", fait: true },
+      { id: nouvelId("etape"), libelle: "Déposer la demande", fait: false },
+    ],
+  };
+  const rdv = {
+    id: nouvelId("rdv"),
+    objet: `Renouvellement · ${document.nom}`,
+    organisme: document.organisme || "Maison des Berges",
+    service: "",
+    date: dateRdv,
+    heure: "10:00",
+    lieu: "Maison des Berges, Québec",
+    statut: "a-confirmer",
+    documentId: document.id,
+    marque,
+    rappelTexto: { libelle: "Texto J-2", envoye: false },
+    rappelVocal: { libelle: "Boîte vocale J-1 prévue", envoye: false },
+  };
+  if (personne.consentements.textos) {
+    personne.alertes.unshift({
+      id: nouvelId("alerte"),
+      objet: "Rappel de renouvellement",
+      date: moment.date,
+      heure: moment.heure,
+      texte: `Rappel : renouvellement de ${document.nom}, le ${dateRdv} à 10 h 00.`,
+      envoye: true,
+      marque,
+    });
+    rdv.rappelTexto = { libelle: "Texto envoyé", envoye: true, date: moment.date, heure: moment.heure };
+  }
+  personne.demarches.unshift(demarche);
+  personne.rendezvous.push(rdv);
+  personne.rendezvous.sort((a, b) => `${a.date}T${a.heure}`.localeCompare(`${b.date}T${b.heure}`));
+  return { ok: true, demarche, rdv, personne };
 }
 
 export function ajouterRendezVous(personnes, personneId, champs) {
@@ -836,7 +933,7 @@ export function envoyerMiniListe(personnes, personneId, identifiants, catalogue,
   const choisis = ids.map((id) => (catalogue || []).find((ressource) => ressource.id === id)).filter(Boolean);
   if (choisis.length !== ids.length) return { ok: false, erreur: "introuvable" };
   if (!personne.alertes) personne.alertes = [];
-  const lignes = choisis.map((ressource) => `${ressource.nom} — ${ressource.lieu}`).join(" · ");
+  const lignes = choisis.map((ressource) => ligneRessourceTexto(ressource)).join(" · ");
   personne.alertes.unshift({
     id: nouvelId("alerte"),
     objet: "Aide près d’ici",
@@ -868,6 +965,40 @@ function prochainNumeroBillet(personnes) {
     }
   }
   return max + 1;
+}
+
+function ligneRessourceTexto(ressource) {
+  const discret = ressource.id === "res-sos";
+  const nom = discret ? "Ligne d’écoute confidentielle" : ressource.nom;
+  const acces = String(ressource.acces || "");
+  const telephone = /\d{3}/.test(acces) ? acces : "";
+  if (discret) return telephone ? `${nom} — ${telephone}` : nom;
+  return telephone ? `${nom} — ${ressource.lieu} — ${telephone}` : `${nom} — ${ressource.lieu}`;
+}
+
+export function passeFiltreDocument(document, filtre) {
+  if (!filtre || filtre === "tous") return true;
+  if (filtre === "bientot") return document.validite === "bientot" || document.validite === "expire";
+  return document.categorie === filtre;
+}
+
+export function passeFiltreBillet(billet, filtre) {
+  if (!filtre || filtre === "tous") return true;
+  if (filtre === "regles") return billet.statut === "regle";
+  if (filtre === "ouverts") return billet.statut === "ouvert";
+  if (filtre === "cours") return billet.statut === "en-cours";
+  return billet.statut !== "regle";
+}
+
+export function billetVisiblePour(personnes, billetId, role, membreId) {
+  const trouve = trouverBillet(personnes, billetId);
+  if (!trouve) return null;
+  if (role === "membre" && trouve.personne.id !== membreId) return null;
+  return trouve;
+}
+
+export function accesEquipeActif(personne) {
+  return etatAccesEquipe(personne) === "active";
 }
 
 export function trouverBillet(personnes, billetId) {

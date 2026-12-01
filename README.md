@@ -18,10 +18,10 @@ Puis ouvrez <http://127.0.0.1:8765/>. `npm start` fait la même chose. Ouvrir `i
 
 Le sélecteur **Membre / Intervenant** est dans l’en-tête. Un clic, ou les flèches gauche et droite, change de côté.
 
-- **Membre** : Mathieu Bérubé. Il lit et écrit ses courriels, dépose des documents, voit son numéro, son courrier, ses textos et ses consentements.
+- **Membre** : Mathieu Bérubé. Il lit et écrit ses courriels, dépose des documents, voit son numéro, son courrier, ses textos et ses accès.
 - **Intervenant** : Samira Nguyen, à la Maison des Berges. Elle voit les personnes accompagnées, l’état du courrier, les documents que la personne a choisi de partager, et le protocole de perte ou de vol. Elle ne lit pas les courriels.
 
-**Quitter**, dans l’en-tête, masque tout de suite ce qui est personnel. C’est prévu pour un téléphone partagé. **Alléger l’affichage**, à côté de Revenir au début, enlève les effets visuels. La recherche qui a mené à ces ajouts, et ce qui a été écarté, est dans [docs/meilleures-pratiques.md](docs/meilleures-pratiques.md).
+**Cacher l’écran**, dans l’en-tête, masque tout de suite ce qui est personnel. La touche Échap fait la même chose quand aucun dialogue n’est ouvert. C’est prévu pour un téléphone partagé. **Reprendre** ramène exactement à la vue d’avant. **Alléger l’affichage**, à côté de Revenir au début, enlève les effets visuels. La recherche qui a mené à ces ajouts, et ce qui a été écarté, est dans [docs/meilleures-pratiques.md](docs/meilleures-pratiques.md).
 
 Le même scénario est des deux côtés. La convocation du 2026-12-02 à 14 h 30 est dans le dépôt de Mathieu et sur le tableau de bord de Samira, parce que Mathieu a accepté le partage de ce document. Un courriel envoyé par Mathieu augmente le compteur que Samira voit, sans en montrer le texte. **Revenir au début**, en bas de l’écran sur un téléphone et dans la barre sur un grand écran, efface les ajouts de ce navigateur.
 
