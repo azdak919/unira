@@ -57,6 +57,16 @@
     </main>
   </div>
   <div id="toast" role="status" aria-live="polite"></div>
+  <dialog id="apercu" aria-labelledby="apercu-titre">
+    <div class="apercu-barre">
+      <h2 id="apercu-titre">Spécimen</h2>
+      <div class="actions">
+        <button type="button" class="btn" data-zoom>Agrandir</button>
+        <button type="button" class="btn" data-fermer-apercu>Fermer</button>
+      </div>
+    </div>
+    <div id="apercu-corps" class="apercu-corps"></div>
+  </dialog>
   <dialog id="boite-revenir">
     <form method="dialog">
       <h2>Revenir aux données de départ&nbsp;?</h2>

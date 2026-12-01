@@ -6,9 +6,13 @@ import { formaterAdresse } from "../js/texte.js";
 import scenario from "../data/scenario.json" with { type: "json" };
 import {
   ajouterCourriel,
+  ajouterDemarche,
   ajouterDocument,
   apercuIntervenant,
+  basculerEtapeDemarche,
+  confirmerRendezVous,
   contenuDocumentVisible,
+  envoyerRappelTexto,
   marquerRemise,
   noterConsultation,
   personnesInitiales,
@@ -138,6 +142,25 @@ test("les couleurs de l’interface passent le contraste AA du texte", () => {
   assert.match(page, /lang="fr-CA"/);
   assert.match(page, /id="quitter"/);
   assert.match(css, /#titre:focus-visible[\s\S]*outline:\s*none/);
+});
+
+test("une démarche se coche et un rappel texto rejoint la personne", () => {
+  const personnes = personnesInitiales(scenario);
+  const camille = trouverPersonne(personnes, "camille");
+  assert.equal(camille.documents.some((document) => document.specimen === "ramq"), true);
+  assert.equal(contenuDocumentVisible(camille, camille.documents.find((document) => document.id === "doc-piece"), "intervenant"), false);
+  const etape = basculerEtapeDemarche(personnes, "dem-sante", "et-sante-2");
+  assert.equal(etape.ok, true);
+  assert.equal(etape.demarche.etapes.find((item) => item.id === "et-sante-2").fait, true);
+  const avant = camille.alertes.length;
+  const rappel = envoyerRappelTexto(personnes, "rdv-clinique", moment);
+  assert.equal(rappel.ok, true);
+  assert.equal(camille.alertes.length, avant + 1);
+  assert.match(camille.alertes[0].texte, /Convocation clinique/);
+  assert.equal(confirmerRendezVous(personnes, "rdv-clinique").rdv.statut, "confirme");
+  const ajoutee = ajouterDemarche(personnes, "camille", { titre: "Renouvellement du permis", organisme: "SAAQ", echeance: "2026-12-20" });
+  assert.equal(ajoutee.ok, true);
+  assert.equal(ajoutee.demarche.etapes.length, 3);
 });
 
 test("une adresse de courriel se coupe après @ ou un point", () => {

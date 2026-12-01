@@ -58,31 +58,160 @@
       ],
       "documents": [
         {
-          "id": "doc-convocation",
-          "nom": "Convocation du 2026-12-02",
+          "id": "doc-piece",
+          "nom": "Carte d’assurance maladie",
+          "classe": "piece",
+          "categorie": "identite",
+          "organisme": "Régie de l’assurance maladie du Québec",
+          "specimen": "ramq",
+          "numeroFictif": "BERC 0000 0000",
+          "expiration": "2027-01-15",
+          "validite": "bientot",
+          "conservation": "Copie chiffrée · Original au casier",
+          "origine": "numerisation",
+          "date": "2026-09-12",
+          "heure": "10:00",
+          "apercu": "Expiration : 2027-01-15. Le numéro n’est pas affiché dans la liste.",
+          "texte": "Copie chiffrée, accès restreint. Seuls le type et la date d’expiration sont visibles tant que la personne ne partage pas la pièce.",
+          "partage": false,
+          "papier": "Conservée au casier jusqu’à la remise en main propre.",
+          "consultations": []
+        },
+        {
+          "id": "doc-saaq",
+          "nom": "Permis de conduire",
+          "classe": "piece",
+          "categorie": "identite",
+          "organisme": "Société de l’assurance automobile du Québec",
+          "specimen": "saaq",
+          "numeroFictif": "P0000-000000-00",
+          "detail": "5",
+          "expiration": "2026-08-01",
+          "validite": "expire",
+          "conservation": "Original en main propre",
+          "origine": "numerisation",
+          "date": "2024-08-02",
+          "heure": "11:20",
+          "apercu": "Expiration : 2026-08-01. Le numéro n’est pas affiché dans la liste.",
+          "texte": "Permis fictif expiré. La personne peut choisir de le montrer.",
+          "partage": false,
+          "papier": "Original en main propre.",
+          "consultations": []
+        },
+        {
+          "id": "doc-naissance",
+          "nom": "Certificat de naissance",
+          "classe": "piece",
+          "categorie": "identite",
+          "organisme": "Directeur de l’état civil du Québec",
+          "specimen": "naissance",
+          "numeroFictif": "000-000-000",
+          "validite": "valide",
+          "conservation": "Original au casier",
+          "origine": "numerisation",
+          "date": "2026-06-03",
+          "heure": "09:40",
+          "apercu": "Certificat fictif. Le numéro n’est pas affiché dans la liste.",
+          "texte": "Copie chiffrée du certificat. Le partage se décide document par document.",
+          "partage": false,
+          "papier": "Original au casier.",
+          "consultations": []
+        },
+        {
+          "id": "doc-federal",
+          "nom": "Lettre de confirmation",
           "classe": "courrier",
+          "categorie": "identite",
+          "organisme": "Agence du revenu du Canada",
+          "service": "Gouvernement du Canada",
+          "specimen": "federal",
+          "numeroFictif": "000-000-000",
+          "validite": "valide",
+          "conservation": "Original détruit après 30 jours",
+          "origine": "numerisation",
+          "date": "2026-10-14",
+          "heure": "13:05",
+          "apercu": "Lettre fédérale fictive. Le numéro n’est pas affiché dans la liste.",
+          "texte": "Lettre de confirmation. Le numéro imprimé est entièrement fictif.",
+          "partage": false,
+          "papier": "Original détruit après le délai de 30 jours.",
+          "consultations": []
+        },
+        {
+          "id": "doc-rq",
+          "nom": "Avis de cotisation",
+          "classe": "courrier",
+          "categorie": "impots",
+          "organisme": "Revenu Québec",
+          "specimen": "revenu",
+          "numeroFictif": "RQ-0000-0000",
+          "validite": "valide",
+          "conservation": "Original au casier",
+          "origine": "numerisation",
+          "date": "2026-11-18",
+          "heure": "10:15",
+          "apercu": "Avis de 2025 reçu. Aucun montant n’est géré par Unira.",
+          "texte": "Avis de cotisation fictif pour l’année 2025. Référence RQ-0000-0000. Unira ne reçoit pas d’argent.",
+          "detail": "À classer avec la déclaration.",
+          "partage": true,
+          "papier": "Original gardé au casier.",
+          "consultations": [
+            {
+              "qui": "Samira Nguyen",
+              "date": "2026-11-20",
+              "heure": "09:30"
+            }
+          ]
+        },
+        {
+          "id": "doc-convocation",
+          "nom": "Convocation clinique",
+          "classe": "courrier",
+          "categorie": "sante",
+          "organisme": "Santé Québec",
+          "service": "CIUSSS de la Capitale-Nationale",
+          "specimen": "convocation",
+          "numeroFictif": "CL-0000",
+          "dateRdv": "2026-12-02",
+          "heureRdv": "14:30",
+          "lieu": "Clinique du Quai, local 12, Québec",
+          "detail": "Apporter cette convocation et une pièce d’identité. Aucun jeûne.",
+          "validite": "valide",
+          "conservation": "Original détruit après 30 jours",
           "origine": "numerisation",
           "date": "2026-11-28",
           "heure": "15:10",
           "apercu": "Lettre numérisée.",
-          "texte": "Convocation. Vous êtes attendue le 2026-12-02 à 14 h 30 à la Maison des Berges.",
+          "texte": "Convocation. Vous êtes attendue le 2026-12-02 à 14 h 30 à la Clinique du Quai.",
           "partage": true,
           "papier": "Original gardé jusqu’au 2026-12-28, puis détruit.",
           "consultations": [
-            { "qui": "Samira Nguyen", "date": "2026-11-28", "heure": "16:10" }
+            {
+              "qui": "Samira Nguyen",
+              "date": "2026-11-28",
+              "heure": "16:10"
+            }
           ]
         },
         {
-          "id": "doc-piece",
-          "nom": "Carte d’assurance maladie",
-          "classe": "piece",
+          "id": "doc-omh",
+          "nom": "Suivi de demande de logement",
+          "classe": "courrier",
+          "categorie": "logement",
+          "organisme": "Office municipal d’habitation de Cap-aux-Bouleaux",
+          "specimen": "logement",
+          "numeroFictif": "OMH-0000",
+          "validite": "valide",
+          "conservation": "Original en main propre",
           "origine": "numerisation",
-          "date": "2026-09-12",
-          "heure": "10:00",
-          "apercu": "Expiration : 2027-03-01. Le numéro n’est pas enregistré.",
-          "texte": "Copie chiffrée, accès restreint. Seuls le type et la date d’expiration sont conservés.",
+          "date": "2026-11-12",
+          "heure": "08:50",
+          "apercu": "Demande reçue. Aucune offre de logement n’est confirmée.",
+          "texte": "Suivi fictif. La demande est reçue. Ce n’est pas une adresse de logement.",
+          "detail": "La demande est en attente d’un organisme.",
           "partage": false,
-          "papier": "Conservée au casier jusqu’à la remise en main propre."
+          "papier": "Original en main propre.",
+          "consultations": []
         }
       ],
       "vocaux": [
@@ -147,7 +276,204 @@
           "envoye": true
         }
       ],
-      "perte": null
+      "perte": null,
+      "demarches": [
+        {
+          "id": "dem-ramq",
+          "titre": "Renouvellement de la carte d’assurance maladie",
+          "organisme": "Régie de l’assurance maladie du Québec",
+          "echeance": "2027-01-15",
+          "statut": "en-cours",
+          "documents": [
+            "doc-piece"
+          ],
+          "etapes": [
+            {
+              "id": "et-ramq-1",
+              "libelle": "Vérifier la date d’expiration",
+              "fait": true
+            },
+            {
+              "id": "et-ramq-2",
+              "libelle": "Préparer la photo et la pièce",
+              "fait": true
+            },
+            {
+              "id": "et-ramq-3",
+              "libelle": "Envoyer la demande",
+              "fait": false
+            },
+            {
+              "id": "et-ramq-4",
+              "libelle": "Déposer la nouvelle carte au casier",
+              "fait": false
+            }
+          ]
+        },
+        {
+          "id": "dem-rq",
+          "titre": "Déclaration Revenu Québec",
+          "organisme": "Revenu Québec",
+          "echeance": "2027-04-30",
+          "statut": "a-faire",
+          "documents": [
+            "doc-rq"
+          ],
+          "etapes": [
+            {
+              "id": "et-rq-1",
+              "libelle": "Classer l’avis de cotisation",
+              "fait": false
+            },
+            {
+              "id": "et-rq-2",
+              "libelle": "Prendre rendez-vous à la clinique d’impôt",
+              "fait": false
+            },
+            {
+              "id": "et-rq-3",
+              "libelle": "Conserver la confirmation",
+              "fait": false
+            }
+          ]
+        },
+        {
+          "id": "dem-sante",
+          "titre": "Convocation clinique",
+          "organisme": "Santé Québec",
+          "echeance": "2026-12-02",
+          "statut": "en-cours",
+          "documents": [
+            "doc-convocation"
+          ],
+          "etapes": [
+            {
+              "id": "et-sante-1",
+              "libelle": "Lire la convocation",
+              "fait": true
+            },
+            {
+              "id": "et-sante-2",
+              "libelle": "Confirmer la présence",
+              "fait": false
+            },
+            {
+              "id": "et-sante-3",
+              "libelle": "Prévoir le déplacement",
+              "fait": false
+            }
+          ]
+        },
+        {
+          "id": "dem-omh",
+          "titre": "Dossier de logement",
+          "organisme": "Office municipal d’habitation de Cap-aux-Bouleaux",
+          "echeance": "2026-12-18",
+          "statut": "en-attente",
+          "documents": [
+            "doc-omh"
+          ],
+          "etapes": [
+            {
+              "id": "et-omh-1",
+              "libelle": "Déposer la demande",
+              "fait": true
+            },
+            {
+              "id": "et-omh-2",
+              "libelle": "Attendre la réponse de l’office",
+              "fait": false
+            },
+            {
+              "id": "et-omh-3",
+              "libelle": "Mettre à jour l’adresse de correspondance",
+              "fait": false
+            }
+          ]
+        }
+      ],
+      "rendezvous": [
+        {
+          "id": "rdv-appel",
+          "objet": "Appel de suivi",
+          "organisme": "Maison des Berges",
+          "service": "",
+          "date": "2026-11-29",
+          "heure": "16:00",
+          "lieu": "Au téléphone, avec le numéro stable",
+          "statut": "confirme",
+          "documentId": null,
+          "rappelTexto": {
+            "libelle": "Texto J-2 envoyé",
+            "envoye": true,
+            "date": "2026-11-27",
+            "heure": "16:00"
+          },
+          "rappelVocal": {
+            "libelle": "Boîte vocale J-1 envoyée",
+            "envoye": true
+          }
+        },
+        {
+          "id": "rdv-clinique",
+          "objet": "Convocation clinique",
+          "organisme": "Santé Québec",
+          "service": "CIUSSS de la Capitale-Nationale",
+          "date": "2026-12-02",
+          "heure": "14:30",
+          "lieu": "Clinique du Quai, local 12, Québec",
+          "statut": "a-confirmer",
+          "documentId": "doc-convocation",
+          "rappelTexto": {
+            "libelle": "Texto J-2",
+            "envoye": false
+          },
+          "rappelVocal": {
+            "libelle": "Boîte vocale J-1 prévue",
+            "envoye": false
+          }
+        },
+        {
+          "id": "rdv-impot",
+          "objet": "Clinique d’impôt",
+          "organisme": "Revenu Québec",
+          "service": "",
+          "date": "2026-12-11",
+          "heure": "10:00",
+          "lieu": "Maison des Berges, salle 2",
+          "statut": "a-confirmer",
+          "documentId": "doc-rq",
+          "rappelTexto": {
+            "libelle": "Texto J-2",
+            "envoye": false
+          },
+          "rappelVocal": {
+            "libelle": "Boîte vocale J-1 prévue",
+            "envoye": false
+          }
+        },
+        {
+          "id": "rdv-passe",
+          "objet": "Dépôt de la demande de logement",
+          "organisme": "Office municipal d’habitation de Cap-aux-Bouleaux",
+          "service": "",
+          "date": "2026-11-12",
+          "heure": "09:00",
+          "lieu": "Bureau de l’office, Cap-aux-Bouleaux",
+          "statut": "confirme",
+          "documentId": "doc-omh",
+          "rappelTexto": {
+            "libelle": "Texto J-2 envoyé",
+            "envoye": true,
+            "date": "2026-11-10",
+            "heure": "09:00"
+          },
+          "rappelVocal": {
+            "libelle": "Boîte vocale J-1 envoyée",
+            "envoye": true
+          }
+        }
+      ]
     },
     {
       "id": "alexis",
@@ -222,7 +548,29 @@
         }
       ],
       "alertes": [],
-      "perte": null
+      "perte": null,
+      "demarches": [],
+      "rendezvous": [
+        {
+          "id": "rdv-alexis",
+          "objet": "Rencontre à la Maison des Berges",
+          "organisme": "Maison des Berges",
+          "service": "",
+          "date": "2026-12-04",
+          "heure": "10:00",
+          "lieu": "120, rue des Berges, bureau 2",
+          "statut": "confirme",
+          "documentId": null,
+          "rappelTexto": {
+            "libelle": "Texto J-2",
+            "envoye": false
+          },
+          "rappelVocal": {
+            "libelle": "Boîte vocale J-1 prévue",
+            "envoye": false
+          }
+        }
+      ]
     },
     {
       "id": "aicha",
@@ -255,7 +603,9 @@
       ],
       "rappels": [],
       "alertes": [],
-      "perte": null
+      "perte": null,
+      "demarches": [],
+      "rendezvous": []
     },
     {
       "id": "noemie",
@@ -297,7 +647,9 @@
         }
       ],
       "alertes": [],
-      "perte": null
+      "perte": null,
+      "demarches": [],
+      "rendezvous": []
     },
     {
       "id": "jeanmarc",
@@ -326,7 +678,35 @@
         "etape": 4,
         "date": "2026-11-20",
         "heure": "15:40"
-      }
+      },
+      "demarches": [
+        {
+          "id": "dem-jean",
+          "titre": "Remise de l’appareil après une perte",
+          "organisme": "Maison des Berges",
+          "echeance": "2026-11-20",
+          "statut": "termine",
+          "documents": [],
+          "etapes": [
+            {
+              "id": "et-jean-1",
+              "libelle": "Signaler la perte",
+              "fait": true
+            },
+            {
+              "id": "et-jean-2",
+              "libelle": "Préparer l’appareil de remplacement",
+              "fait": true
+            },
+            {
+              "id": "et-jean-3",
+              "libelle": "Remettre l’appareil en main propre",
+              "fait": true
+            }
+          ]
+        }
+      ],
+      "rendezvous": []
     }
   ]
 }

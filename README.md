@@ -36,6 +36,8 @@ Le même scénario est des deux côtés. La convocation du 2026-12-02 à 14 h 30
 | Textos de rappel | Guide intervenant (48 h et 2 h avant) ; Procuration, finalité 2 ; Sécurité (texto sans contenu confidentiel) |
 | Consentements séparés | Procuration et consentement ; EFVP ; Stratégie, règle « qui voit quoi » |
 | Perte ou vol, objectif de 48 h | Guide intervenant |
+| Démarches administratives | Dossier unifié ; Procuration et consentement |
+| Rendez-vous et rappels | Guide intervenant ; Note de concept |
 | Carte prépayée, mention « à venir » seulement | Une page par phases ; Dossier unifié ; Comparatif des fournisseurs (aucun émetteur n’est retenu) |
 
 Les courriels et les messages vocaux restent à la personne : l’intervenante voit qu’ils existent, pas leur contenu. Une pièce officielle ne montre que son type et sa date d’expiration. Le numéro d’une pièce n’est pas enregistré.

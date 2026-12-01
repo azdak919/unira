@@ -2,7 +2,7 @@
    Les deux écrans lisent les mêmes personnes. Le contenu d’un courriel
    ou d’un message vocal ne sort jamais vers l’intervenante. */
 
-export const CLE_STOCKAGE = "unira-demo-v2";
+export const CLE_STOCKAGE = "unira-demo-v3";
 export const QUOTA_ENVOIS = 15;
 export const QUOTA_DESTINATAIRES = 5;
 
@@ -25,7 +25,7 @@ export function lirePersonnes(scenario, stockage) {
       const brut = stockage.getItem(CLE_STOCKAGE);
       if (brut) {
         const lu = JSON.parse(brut);
-        if (lu && lu.version === 2 && Array.isArray(lu.personnes) && lu.personnes.length > 0) {
+        if (lu && lu.version === 3 && Array.isArray(lu.personnes) && lu.personnes.length > 0) {
           return lu.personnes;
         }
       }
@@ -38,7 +38,7 @@ export function lirePersonnes(scenario, stockage) {
 
 export function ecrirePersonnes(personnes, stockage) {
   try {
-    stockage.setItem(CLE_STOCKAGE, JSON.stringify({ version: 2, personnes }));
+    stockage.setItem(CLE_STOCKAGE, JSON.stringify({ version: 3, personnes }));
   } catch {
     /* le navigateur refuse le stockage : la visite en cours continue */
   }
@@ -63,7 +63,6 @@ export function depotVerrouille(personne) {
 export function contenuDocumentVisible(personne, document, role) {
   if (depotVerrouille(personne)) return false;
   if (role === "membre") return true;
-  if (document.classe === "piece") return false;
   return Boolean(personne.consentements.partage && document.partage);
 }
 
@@ -80,9 +79,12 @@ export function noterConsultation(personnes, personneId, documentId, moment, qui
 }
 
 export function apercuIntervenant(personne, document) {
+  if (!contenuDocumentVisible(personne, document, "intervenant")) {
+    if (document.classe === "piece") return document.apercu;
+    return "Document déposé. Le contenu n’est pas partagé.";
+  }
   if (document.classe === "piece") return document.apercu;
-  if (contenuDocumentVisible(personne, document, "intervenant")) return document.texte;
-  return "Document déposé. Le contenu n’est pas partagé.";
+  return document.texte;
 }
 
 function envoisDuJour(personne, date) {
@@ -145,7 +147,6 @@ export function reglerPartageDocument(personnes, documentId, partage) {
     const document = personne.documents.find((item) => item.id === documentId);
     if (!document) continue;
     if (partage && !personne.consentements.partage) return { ok: false, erreur: "consentement" };
-    if (document.classe === "piece" && partage) return { ok: false, erreur: "piece" };
     document.partage = Boolean(partage);
     return { ok: true, document, personne };
   }
@@ -201,4 +202,131 @@ export function momentDemo(scenario, date = new Date()) {
   const heures = String(date.getHours()).padStart(2, "0");
   const minutes = String(date.getMinutes()).padStart(2, "0");
   return { date: scenario.aujourdhui, heure: `${heures}:${minutes}` };
+}
+
+function calculerStatutDemarche(demarche) {
+  const etapes = demarche.etapes || [];
+  const faits = etapes.filter((etape) => etape.fait).length;
+  if (etapes.length && faits === etapes.length) return "termine";
+  if (faits > 0) return "en-cours";
+  if (demarche.statut === "en-attente") return "en-attente";
+  return "a-faire";
+}
+
+function ajouterJoursIso(iso, jours) {
+  const [annee, mois, jour] = String(iso).split("-").map(Number);
+  const date = new Date(Date.UTC(annee, mois - 1, jour + jours));
+  const m = String(date.getUTCMonth() + 1).padStart(2, "0");
+  const j = String(date.getUTCDate()).padStart(2, "0");
+  return `${date.getUTCFullYear()}-${m}-${j}`;
+}
+
+function heureLisible(heure) {
+  const [heures, minutes] = String(heure).split(":");
+  return `${Number(heures)}\u00a0h\u00a0${minutes}`;
+}
+
+export function basculerEtapeDemarche(personnes, demarcheId, etapeId) {
+  for (const personne of personnes) {
+    const demarche = (personne.demarches || []).find((item) => item.id === demarcheId);
+    if (!demarche) continue;
+    const etape = (demarche.etapes || []).find((item) => item.id === etapeId);
+    if (!etape) return { ok: false, erreur: "etape" };
+    etape.fait = !etape.fait;
+    demarche.statut = calculerStatutDemarche(demarche);
+    return { ok: true, demarche, personne };
+  }
+  return { ok: false, erreur: "introuvable" };
+}
+
+export function ajouterDemarche(personnes, personneId, champs) {
+  const personne = trouverPersonne(personnes, personneId);
+  if (!personne) return { ok: false, erreur: "personne" };
+  const titre = String(champs.titre ?? "").trim();
+  if (!titre) return { ok: false, erreur: "vide" };
+  if (!personne.demarches) personne.demarches = [];
+  const demarche = {
+    id: nouvelId("demarche"),
+    titre,
+    organisme: String(champs.organisme ?? "Maison des Berges").trim() || "Maison des Berges",
+    echeance: String(champs.echeance ?? "").trim(),
+    statut: "a-faire",
+    documents: [],
+    etapes: [
+      { id: nouvelId("etape"), libelle: "Rassembler les pièces", fait: false },
+      { id: nouvelId("etape"), libelle: "Déposer la demande", fait: false },
+      { id: nouvelId("etape"), libelle: "Confirmer la réponse", fait: false },
+    ],
+  };
+  personne.demarches.unshift(demarche);
+  return { ok: true, demarche, personne };
+}
+
+function trouverRendezVous(personnes, rdvId) {
+  for (const personne of personnes) {
+    const rdv = (personne.rendezvous || []).find((item) => item.id === rdvId);
+    if (rdv) return { personne, rdv };
+  }
+  return null;
+}
+
+export function confirmerRendezVous(personnes, rdvId) {
+  const trouve = trouverRendezVous(personnes, rdvId);
+  if (!trouve) return { ok: false, erreur: "introuvable" };
+  trouve.rdv.statut = "confirme";
+  return { ok: true, ...trouve };
+}
+
+export function reporterRendezVous(personnes, rdvId) {
+  const trouve = trouverRendezVous(personnes, rdvId);
+  if (!trouve) return { ok: false, erreur: "introuvable" };
+  trouve.rdv.date = ajouterJoursIso(trouve.rdv.date, 7);
+  trouve.rdv.statut = "reporte";
+  return { ok: true, ...trouve };
+}
+
+export function ajouterRendezVous(personnes, personneId, champs) {
+  const personne = trouverPersonne(personnes, personneId);
+  if (!personne) return { ok: false, erreur: "personne" };
+  const objet = String(champs.objet ?? "").trim();
+  const date = String(champs.date ?? "").trim();
+  const heure = String(champs.heure ?? "").trim();
+  if (!objet || !/^\d{4}-\d{2}-\d{2}$/.test(date) || !/^\d{2}:\d{2}$/.test(heure)) {
+    return { ok: false, erreur: "vide" };
+  }
+  if (!personne.rendezvous) personne.rendezvous = [];
+  const rdv = {
+    id: nouvelId("rdv"),
+    objet,
+    organisme: String(champs.organisme ?? "Maison des Berges").trim() || "Maison des Berges",
+    service: "",
+    date,
+    heure,
+    lieu: String(champs.lieu ?? "À préciser").trim() || "À préciser",
+    statut: "a-confirmer",
+    documentId: null,
+    rappelTexto: { libelle: "Texto à envoyer", envoye: false },
+    rappelVocal: { libelle: "Boîte vocale non prévue", envoye: false },
+  };
+  personne.rendezvous.push(rdv);
+  personne.rendezvous.sort((a, b) => `${a.date}T${a.heure}`.localeCompare(`${b.date}T${b.heure}`));
+  return { ok: true, rdv, personne };
+}
+
+export function envoyerRappelTexto(personnes, rdvId, moment) {
+  const trouve = trouverRendezVous(personnes, rdvId);
+  if (!trouve) return { ok: false, erreur: "introuvable" };
+  if (!trouve.personne.consentements.textos) return { ok: false, erreur: "textos" };
+  if (!trouve.personne.alertes) trouve.personne.alertes = [];
+  const jour = String(trouve.rdv.date).replace(/-/g, "\u2011");
+  trouve.personne.alertes.unshift({
+    id: nouvelId("alerte"),
+    objet: "Rappel de rendez-vous",
+    date: moment.date,
+    heure: moment.heure,
+    texte: `Rappel : ${trouve.rdv.objet}, le ${jour} à ${heureLisible(trouve.rdv.heure)}.`,
+    envoye: true,
+  });
+  trouve.rdv.rappelTexto = { libelle: "Texto envoyé", envoye: true, date: moment.date, heure: moment.heure };
+  return { ok: true, ...trouve };
 }
