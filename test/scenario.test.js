@@ -53,40 +53,40 @@ import {
 
 const moment = { date: "2026-11-29", heure: "09:15" };
 
-test("le courriel de Camille reste illisible pour l’intervenante, le document partagé non", () => {
+test("le courriel de Mathieu reste illisible pour l’intervenante, le document partagé non", () => {
   const personnes = personnesInitiales(scenario);
-  const camille = trouverPersonne(personnes, "camille");
-  const convocation = camille.documents.find((document) => document.id === "doc-convocation");
-  assert.equal(contenuDocumentVisible(camille, convocation, "membre"), true);
-  assert.equal(contenuDocumentVisible(camille, convocation, "intervenant"), true);
-  assert.match(apercuIntervenant(camille, convocation), /14 h 30/);
-  assert.equal(camille.courriels.some((courriel) => courriel.objet.includes("2026-12-02")), true);
-  assert.equal(resumeCourriel(camille).recus, 2);
+  const mathieu = trouverPersonne(personnes, "mathieu");
+  const convocation = mathieu.documents.find((document) => document.id === "doc-convocation");
+  assert.equal(contenuDocumentVisible(mathieu, convocation, "membre"), true);
+  assert.equal(contenuDocumentVisible(mathieu, convocation, "intervenant"), true);
+  assert.match(apercuIntervenant(mathieu, convocation), /14 h 30/);
+  assert.equal(mathieu.courriels.some((courriel) => courriel.objet.includes("2026-12-02")), true);
+  assert.equal(resumeCourriel(mathieu).recus, 2);
 });
 
 test("un courriel envoyé augmente le compteur commun, sans exposer le texte", () => {
   const personnes = personnesInitiales(scenario);
-  const resultat = ajouterCourriel(personnes, "camille", {
+  const resultat = ajouterCourriel(personnes, "mathieu", {
     destinataire: "accueil@maison-des-berges.exemple",
     objet: "Je serai là",
     texte: "Je serai à la rencontre.",
   }, moment);
   assert.equal(resultat.ok, true);
-  const camille = trouverPersonne(personnes, "camille");
-  assert.equal(resumeCourriel(camille).envoyes, 1);
-  assert.equal(camille.courriels[0].texte.includes("rencontre"), true);
+  const mathieu = trouverPersonne(personnes, "mathieu");
+  assert.equal(resumeCourriel(mathieu).envoyes, 1);
+  assert.equal(mathieu.courriels[0].texte.includes("rencontre"), true);
 });
 
 test("retirer le partage masque le document des deux côtés de la règle", () => {
   const personnes = personnesInitiales(scenario);
-  const resultat = reglerConsentement(personnes, "camille", "partage", false);
+  const resultat = reglerConsentement(personnes, "mathieu", "partage", false);
   assert.equal(resultat.ok, true);
-  const camille = trouverPersonne(personnes, "camille");
-  const convocation = camille.documents.find((document) => document.id === "doc-convocation");
+  const mathieu = trouverPersonne(personnes, "mathieu");
+  const convocation = mathieu.documents.find((document) => document.id === "doc-convocation");
   assert.equal(convocation.partage, false);
-  assert.equal(contenuDocumentVisible(camille, convocation, "intervenant"), false);
-  assert.equal(contenuDocumentVisible(camille, convocation, "membre"), true);
-  assert.match(apercuIntervenant(camille, convocation), /pas partagé/);
+  assert.equal(contenuDocumentVisible(mathieu, convocation, "intervenant"), false);
+  assert.equal(contenuDocumentVisible(mathieu, convocation, "membre"), true);
+  assert.match(apercuIntervenant(mathieu, convocation), /pas partagé/);
 });
 
 test("Aïcha garde son courrier fermé et sans texte", () => {
@@ -99,43 +99,43 @@ test("Aïcha garde son courrier fermé et sans texte", () => {
 
 test("un document déposé peut être partagé seulement si le consentement le permet", () => {
   const personnes = personnesInitiales(scenario);
-  reglerConsentement(personnes, "camille", "partage", false);
-  const refuse = ajouterDocument(personnes, "camille", { nom: "note.pdf", classe: "autre", partage: true }, moment);
+  reglerConsentement(personnes, "mathieu", "partage", false);
+  const refuse = ajouterDocument(personnes, "mathieu", { nom: "note.pdf", classe: "autre", partage: true }, moment);
   assert.equal(refuse.ok, false);
-  const garde = ajouterDocument(personnes, "camille", { nom: "note.pdf", classe: "autre", partage: false }, moment);
+  const garde = ajouterDocument(personnes, "mathieu", { nom: "note.pdf", classe: "autre", partage: false }, moment);
   assert.equal(garde.ok, true);
-  assert.equal(trouverPersonne(personnes, "camille").documents[0].nom, "note.pdf");
+  assert.equal(trouverPersonne(personnes, "mathieu").documents[0].nom, "note.pdf");
 });
 
 test("la perte verrouille le dépôt puis la remise le rouvre, des deux côtés", () => {
   const personnes = personnesInitiales(scenario);
-  const signale = signalerPerte(personnes, "camille", moment);
+  const signale = signalerPerte(personnes, "mathieu", moment);
   assert.equal(signale.ok, true);
   assert.equal(signale.personne.perte.etape, 2);
-  const camille = trouverPersonne(personnes, "camille");
-  const convocation = camille.documents.find((document) => document.id === "doc-convocation");
-  assert.equal(contenuDocumentVisible(camille, convocation, "membre"), false);
-  assert.equal(marquerRemise(personnes, "camille", { date: "2026-11-29", heure: "16:00" }).ok, true);
-  assert.equal(contenuDocumentVisible(camille, convocation, "membre"), true);
-  assert.equal(camille.numero, "418 555-0142");
+  const mathieu = trouverPersonne(personnes, "mathieu");
+  const convocation = mathieu.documents.find((document) => document.id === "doc-convocation");
+  assert.equal(contenuDocumentVisible(mathieu, convocation, "membre"), false);
+  assert.equal(marquerRemise(personnes, "mathieu", { date: "2026-11-29", heure: "16:00" }).ok, true);
+  assert.equal(contenuDocumentVisible(mathieu, convocation, "membre"), true);
+  assert.equal(mathieu.numero, "418 555-0142");
 });
 
 test("une consultation partagée est journalisée une fois par jour, pas une pièce", () => {
   const personnes = personnesInitiales(scenario);
-  const camille = trouverPersonne(personnes, "camille");
-  const convocation = camille.documents.find((document) => document.id === "doc-convocation");
+  const mathieu = trouverPersonne(personnes, "mathieu");
+  const convocation = mathieu.documents.find((document) => document.id === "doc-convocation");
   assert.equal(convocation.consultations.length, 1);
   assert.equal(convocation.consultations[0].qui, "Samira Nguyen");
-  const premiere = noterConsultation(personnes, "camille", "doc-convocation", moment, "Samira Nguyen");
+  const premiere = noterConsultation(personnes, "mathieu", "doc-convocation", moment, "Samira Nguyen");
   assert.equal(premiere.ajoute, true);
-  const deuxieme = noterConsultation(personnes, "camille", "doc-convocation", moment, "Samira Nguyen");
+  const deuxieme = noterConsultation(personnes, "mathieu", "doc-convocation", moment, "Samira Nguyen");
   assert.equal(deuxieme.ajoute, false);
   assert.equal(convocation.consultations.length, 2);
-  const piece = noterConsultation(personnes, "camille", "doc-piece", moment, "Samira Nguyen");
+  const piece = noterConsultation(personnes, "mathieu", "doc-piece", moment, "Samira Nguyen");
   assert.equal(piece.ok, false);
   reglerPartageDocument(personnes, "doc-convocation", false);
   assert.equal(convocation.consultations.length, 2);
-  assert.equal(noterConsultation(personnes, "camille", "doc-convocation", moment, "Samira Nguyen").ok, false);
+  assert.equal(noterConsultation(personnes, "mathieu", "doc-convocation", moment, "Samira Nguyen").ok, false);
 });
 
 function luminance(hex) {
@@ -174,34 +174,34 @@ test("les couleurs de l’interface passent le contraste AA du texte", () => {
 
 test("une démarche se coche et un rappel texto rejoint la personne", () => {
   const personnes = personnesInitiales(scenario);
-  const camille = trouverPersonne(personnes, "camille");
-  assert.equal(camille.documents.some((document) => document.specimen === "ramq"), true);
-  assert.equal(contenuDocumentVisible(camille, camille.documents.find((document) => document.id === "doc-piece"), "intervenant"), false);
+  const mathieu = trouverPersonne(personnes, "mathieu");
+  assert.equal(mathieu.documents.some((document) => document.specimen === "ramq"), true);
+  assert.equal(contenuDocumentVisible(mathieu, mathieu.documents.find((document) => document.id === "doc-piece"), "intervenant"), false);
   const etape = basculerEtapeDemarche(personnes, "dem-sante", "et-sante-2");
   assert.equal(etape.ok, true);
   assert.equal(etape.demarche.etapes.find((item) => item.id === "et-sante-2").fait, true);
-  const avant = camille.alertes.length;
+  const avant = mathieu.alertes.length;
   const rappel = envoyerRappelTexto(personnes, "rdv-clinique", moment);
   assert.equal(rappel.ok, true);
-  assert.equal(camille.alertes.length, avant + 1);
-  assert.match(camille.alertes[0].texte, /Convocation clinique/);
+  assert.equal(mathieu.alertes.length, avant + 1);
+  assert.match(mathieu.alertes[0].texte, /Convocation clinique/);
   assert.equal(confirmerRendezVous(personnes, "rdv-clinique").rdv.statut, "confirme");
-  const ajoutee = ajouterDemarche(personnes, "camille", { titre: "Renouvellement du permis", organisme: "SAAQ", echeance: "2026-12-20" });
+  const ajoutee = ajouterDemarche(personnes, "mathieu", { titre: "Renouvellement du permis", organisme: "SAAQ", echeance: "2026-12-20" });
   assert.equal(ajoutee.ok, true);
   assert.equal(ajoutee.demarche.etapes.length, 3);
 });
 
 test("les trois correctifs et le flux d’accès à l’équipe de soins", () => {
   const personnes = personnesInitiales(scenario);
-  const camille = trouverPersonne(personnes, "camille");
-  const federal = camille.documents.find((document) => document.id === "doc-federal");
-  const permis = camille.documents.find((document) => document.id === "doc-saaq");
-  const carte = camille.documents.find((document) => document.id === "doc-piece");
+  const mathieu = trouverPersonne(personnes, "mathieu");
+  const federal = mathieu.documents.find((document) => document.id === "doc-federal");
+  const permis = mathieu.documents.find((document) => document.id === "doc-saaq");
+  const carte = mathieu.documents.find((document) => document.id === "doc-piece");
   assert.equal(federal.categorie, "impots");
   assert.equal(mentionNonPartage(permis), "non partagé");
   assert.equal(mentionNonPartage(carte), "non partagée");
-  const confirme = camille.rendezvous.find((rdv) => rdv.statut === "confirme");
-  const aConfirmer = camille.rendezvous.find((rdv) => rdv.statut === "a-confirmer");
+  const confirme = mathieu.rendezvous.find((rdv) => rdv.statut === "confirme");
+  const aConfirmer = mathieu.rendezvous.find((rdv) => rdv.statut === "a-confirmer");
   assert.equal(peutConfirmerRendezVous(confirme), false);
   assert.equal(peutConfirmerRendezVous(aConfirmer), true);
 
@@ -217,41 +217,41 @@ test("les trois correctifs et le flux d’accès à l’équipe de soins", () =>
   assert.equal(etatAccesEquipe(alexis), "desactive");
   assert.equal(alexis.consentements.partage, false);
   assert.equal(alexis.accesEquipe.journal[0].action, "Accès retiré par la personne");
-  assert.equal(contenuDocumentVisible(camille, camille.documents.find((document) => document.id === "doc-convocation"), "intervenant"), true);
-  assert.equal(repondreAccesEquipe(personnes, "camille", "retirer", moment).ok, true);
-  assert.equal(contenuDocumentVisible(trouverPersonne(personnes, "camille"), trouverPersonne(personnes, "camille").documents.find((document) => document.id === "doc-convocation"), "intervenant"), false);
+  assert.equal(contenuDocumentVisible(mathieu, mathieu.documents.find((document) => document.id === "doc-convocation"), "intervenant"), true);
+  assert.equal(repondreAccesEquipe(personnes, "mathieu", "retirer", moment).ok, true);
+  assert.equal(contenuDocumentVisible(trouverPersonne(personnes, "mathieu"), trouverPersonne(personnes, "mathieu").documents.find((document) => document.id === "doc-convocation"), "intervenant"), false);
 });
 
 test("les accès actifs, en attente et inactifs se déplacent des deux côtés", () => {
   const personnes = personnesInitiales(scenario);
-  const camille = trouverPersonne(personnes, "camille");
-  const depart = classerAcces(camille);
+  const mathieu = trouverPersonne(personnes, "mathieu");
+  const depart = classerAcces(mathieu);
   assert.equal(depart.actifs.some((acces) => acces.organisme === "Maison des Berges" && acces.contact === "Samira Nguyen"), true);
   assert.equal(depart.attente.some((acces) => acces.organisme === "Clinique du Quai"), true);
   const impot = depart.inactifs.find((acces) => acces.id === "acces-impot");
   const logement = depart.inactifs.find((acces) => acces.id === "acces-logement");
   assert.equal(impot.dateActivation, "2026-04-02");
   assert.equal(impot.dateFin, "2026-05-01");
-  assert.equal(impot.motifDetail, "Retiré par Camille");
+  assert.equal(impot.motifDetail, "Retiré par Mathieu");
   assert.equal(logement.dateActivation, "2026-07-10");
   assert.equal(logement.dateFin, "2026-09-15");
   assert.equal(logement.motif, "expire");
 
-  assert.equal(changerAcces(personnes, "camille", "acces-berges", "retirer", moment, "Retiré par Camille").ok, true);
-  assert.equal(classerAcces(camille).actifs.some((acces) => acces.id === "acces-berges"), false);
-  assert.equal(classerAcces(camille).inactifs.find((acces) => acces.id === "acces-berges").dateFin, moment.date);
-  assert.equal(camille.consentements.partage, false);
+  assert.equal(changerAcces(personnes, "mathieu", "acces-berges", "retirer", moment, "Retiré par Mathieu").ok, true);
+  assert.equal(classerAcces(mathieu).actifs.some((acces) => acces.id === "acces-berges"), false);
+  assert.equal(classerAcces(mathieu).inactifs.find((acces) => acces.id === "acces-berges").dateFin, moment.date);
+  assert.equal(mathieu.consentements.partage, false);
 
-  assert.equal(changerAcces(personnes, "camille", "acces-quai", "autoriser", moment).ok, true);
-  assert.equal(classerAcces(camille).actifs.some((acces) => acces.id === "acces-quai"), true);
+  assert.equal(changerAcces(personnes, "mathieu", "acces-quai", "autoriser", moment).ok, true);
+  assert.equal(classerAcces(mathieu).actifs.some((acces) => acces.id === "acces-quai"), true);
 
-  assert.equal(changerAcces(personnes, "camille", "acces-logement", "demander", moment).ok, true);
-  assert.equal(classerAcces(camille).attente.some((acces) => acces.id === "acces-logement"), true);
-  assert.equal(changerAcces(personnes, "camille", "acces-logement", "annuler", moment).ok, true);
-  assert.equal(classerAcces(camille).inactifs.find((acces) => acces.id === "acces-logement").motif, "expire");
+  assert.equal(changerAcces(personnes, "mathieu", "acces-logement", "demander", moment).ok, true);
+  assert.equal(classerAcces(mathieu).attente.some((acces) => acces.id === "acces-logement"), true);
+  assert.equal(changerAcces(personnes, "mathieu", "acces-logement", "annuler", moment).ok, true);
+  assert.equal(classerAcces(mathieu).inactifs.find((acces) => acces.id === "acces-logement").motif, "expire");
 
-  assert.equal(changerAcces(personnes, "camille", "acces-impot", "reactiver", moment).ok, true);
-  assert.equal(classerAcces(camille).actifs.some((acces) => acces.id === "acces-impot"), true);
+  assert.equal(changerAcces(personnes, "mathieu", "acces-impot", "reactiver", moment).ok, true);
+  assert.equal(classerAcces(mathieu).actifs.some((acces) => acces.id === "acces-impot"), true);
 
   const alexis = trouverPersonne(personnes, "alexis");
   assert.equal(classerAcces(alexis).inactifs.some((acces) => acces.equipeSoins), true);
@@ -264,18 +264,18 @@ test("les accès actifs, en attente et inactifs se déplacent des deux côtés",
 
 test("l’agenda réunit les rendez-vous et les échéances, et suit un report", () => {
   const personnes = personnesInitiales(scenario);
-  const camille = trouverPersonne(personnes, "camille");
-  const evenements = evenementsAgenda(camille);
+  const mathieu = trouverPersonne(personnes, "mathieu");
+  const evenements = evenementsAgenda(mathieu);
   assert.equal(evenements.some((evenement) => evenement.id === "rdv-clinique" && evenement.date === "2026-12-02"), true);
   assert.equal(evenements.some((evenement) => evenement.id === "rdv-impot"), true);
   assert.equal(evenements.some((evenement) => evenement.id === "rdv-passe" && evenement.organisme.includes("habitation")), true);
   assert.equal(evenements.some((evenement) => evenement.id === "exp-doc-piece" && evenement.date === "2027-01-15"), true);
   assert.equal(evenements.some((evenement) => evenement.id === "pli-pli-rigide" && evenement.date === "2026-12-25"), true);
   assert.equal(confirmerRendezVous(personnes, "rdv-clinique").rdv.statut, "confirme");
-  assert.equal(evenementsAgenda(camille).find((evenement) => evenement.id === "rdv-clinique").statut, "confirme");
+  assert.equal(evenementsAgenda(mathieu).find((evenement) => evenement.id === "rdv-clinique").statut, "confirme");
   assert.equal(reporterRendezVous(personnes, "rdv-clinique").rdv.date, "2026-12-09");
-  assert.equal(evenementsAgenda(camille).find((evenement) => evenement.id === "rdv-clinique").date, "2026-12-09");
-  const ajoute = ajouterRendezVous(personnes, "camille", {
+  assert.equal(evenementsAgenda(mathieu).find((evenement) => evenement.id === "rdv-clinique").date, "2026-12-09");
+  const ajoute = ajouterRendezVous(personnes, "mathieu", {
     objet: "Suivi au téléphone",
     organisme: "Maison des Berges",
     date: "2026-12-16",
@@ -283,7 +283,7 @@ test("l’agenda réunit les rendez-vous et les échéances, et suit un report",
     lieu: "Au téléphone",
   });
   assert.equal(ajoute.ok, true);
-  assert.equal(evenementsAgenda(camille).some((evenement) => evenement.id === ajoute.rdv.id), true);
+  assert.equal(evenementsAgenda(mathieu).some((evenement) => evenement.id === ajoute.rdv.id), true);
 });
 
 test("une adresse de courriel se coupe après @ ou un point", () => {
@@ -297,59 +297,59 @@ test("une adresse de courriel se coupe après @ ou un point", () => {
 
 test("les cinq ajouts restent portables, privés et synchronisés", () => {
   const personnes = personnesInitiales(scenario);
-  const camille = trouverPersonne(personnes, "camille");
+  const mathieu = trouverPersonne(personnes, "mathieu");
   const alexis = trouverPersonne(personnes, "alexis");
   assert.equal(scenario.ressources.length >= 8 && scenario.ressources.length <= 10, true);
   assert.match(JSON.stringify(scenario.ressources), /fin de semaine/i);
   assert.equal(JSON.stringify(scenario).includes("tison.pro"), false);
 
-  const lie = lierOrganisme(personnes, "camille", { organisme: "Clinique communautaire du Littoral", equipe: "Santé communautaire" }, moment);
+  const lie = lierOrganisme(personnes, "mathieu", { organisme: "Clinique communautaire du Littoral", equipe: "Santé communautaire" }, moment);
   assert.equal(lie.ok, true);
-  assert.equal(classerAcces(camille).actifs.some((acces) => acces.organisme === "Clinique communautaire du Littoral"), true);
-  const avant = { courriel: camille.courriel, numero: camille.numero, adresse: camille.adresse, documents: camille.documents.map((document) => document.id) };
-  const quitte = quitterOrganisme(personnes, "camille", "Maison des Berges", moment, "Retiré par Camille");
+  assert.equal(classerAcces(mathieu).actifs.some((acces) => acces.organisme === "Clinique communautaire du Littoral"), true);
+  const avant = { courriel: mathieu.courriel, numero: mathieu.numero, adresse: mathieu.adresse, documents: mathieu.documents.map((document) => document.id) };
+  const quitte = quitterOrganisme(personnes, "mathieu", "Maison des Berges", moment, "Retiré par Mathieu");
   assert.equal(quitte.ok, true);
-  assert.equal(classerAcces(camille).actifs.some((acces) => acces.organisme === "Maison des Berges"), false);
-  assert.deepEqual(camille.documents.map((document) => document.id), avant.documents);
-  assert.equal(camille.courriel, avant.courriel);
-  assert.equal(camille.numero, avant.numero);
-  assert.equal(camille.adresse, avant.adresse);
+  assert.equal(classerAcces(mathieu).actifs.some((acces) => acces.organisme === "Maison des Berges"), false);
+  assert.deepEqual(mathieu.documents.map((document) => document.id), avant.documents);
+  assert.equal(mathieu.courriel, avant.courriel);
+  assert.equal(mathieu.numero, avant.numero);
+  assert.equal(mathieu.adresse, avant.adresse);
 
-  assert.equal(fichePourRole(camille, "intervenant").langue, "Français");
+  assert.equal(fichePourRole(mathieu, "intervenant").langue, "Français");
   assert.equal(fichePourRole(alexis, "intervenant"), null);
   assert.match(alexis.ficheVolontaire.accessibilite, /privée/);
-  enregistrerFiche(personnes, "camille", { partagee: false, langue: "Français" });
-  assert.equal(fichePourRole(camille, "intervenant"), null);
-  assert.equal(fichePourRole(camille, "membre").langue, "Français");
+  enregistrerFiche(personnes, "mathieu", { partagee: false, langue: "Français" });
+  assert.equal(fichePourRole(mathieu, "intervenant"), null);
+  assert.equal(fichePourRole(mathieu, "membre").langue, "Français");
 
-  assert.equal(contactsPourRole(camille, "intervenant").length, 0);
-  assert.equal(contactsPourRole(camille, "membre").length, 3);
-  assert.equal(ajouterContact(personnes, "camille", { nom: "Nadia Pelletier", lien: "Proche", numero: "418 555-0101" }).ok, true);
-  assert.equal(contactsPourRole(camille, "membre").some((contact) => contact.nom === "Nadia Pelletier"), true);
-  assert.equal(contactsPourRole(camille, "intervenant").length, 0);
+  assert.equal(contactsPourRole(mathieu, "intervenant").length, 0);
+  assert.equal(contactsPourRole(mathieu, "membre").length, 3);
+  assert.equal(ajouterContact(personnes, "mathieu", { nom: "Nadia Pelletier", lien: "Proche", numero: "418 555-0101" }).ok, true);
+  assert.equal(contactsPourRole(mathieu, "membre").some((contact) => contact.nom === "Nadia Pelletier"), true);
+  assert.equal(contactsPourRole(mathieu, "intervenant").length, 0);
 
-  assert.equal(enveloppesARetirer(camille).length, 2);
-  const avantAlertes = camille.alertes.length;
-  const lettre = ajouterLettre(personnes, "camille", moment);
+  assert.equal(enveloppesARetirer(mathieu).length, 2);
+  const avantAlertes = mathieu.alertes.length;
+  const lettre = ajouterLettre(personnes, "mathieu", moment);
   assert.equal(lettre.texto, true);
-  assert.equal(enveloppesARetirer(camille).length, 3);
-  assert.equal(camille.alertes.length, avantAlertes + 1);
-  assert.match(camille.alertes[0].texte, /enveloppe vous attend/);
-  assert.equal(dateRappelDomiciliation(camille.domiciliation.echeance), "2027-03-01");
-  assert.equal(reglerProcuration(personnes, "camille", { active: false, nom: "Louise Bérubé", jusqua: "2026-12-20" }).ok, true);
-  assert.equal(camille.domiciliation.procuration.active, false);
-  assert.equal(evenementsAgenda(camille).some((evenement) => evenement.id === "domiciliation"), true);
+  assert.equal(enveloppesARetirer(mathieu).length, 3);
+  assert.equal(mathieu.alertes.length, avantAlertes + 1);
+  assert.match(mathieu.alertes[0].texte, /enveloppe vous attend/);
+  assert.equal(dateRappelDomiciliation(mathieu.domiciliation.echeance), "2027-03-01");
+  assert.equal(reglerProcuration(personnes, "mathieu", { active: false, nom: "Louise Bérubé", jusqua: "2026-12-20" }).ok, true);
+  assert.equal(mathieu.domiciliation.procuration.active, false);
+  assert.equal(evenementsAgenda(mathieu).some((evenement) => evenement.id === "domiciliation"), true);
 
-  assert.equal(preparerRecuperation(personnes, "camille", "confiance", moment).personne.recuperation.voie, "confiance");
-  assert.equal(confirmerRecuperation(personnes, "camille", moment).personne.recuperation.etat, "confirmee");
+  assert.equal(preparerRecuperation(personnes, "mathieu", "confiance", moment).personne.recuperation.voie, "confiance");
+  assert.equal(confirmerRecuperation(personnes, "mathieu", moment).personne.recuperation.etat, "confirmee");
 
-  const liste = envoyerMiniListe(personnes, "camille", ["res-soupe", "res-spot"], scenario.ressources, moment);
+  const liste = envoyerMiniListe(personnes, "mathieu", ["res-soupe", "res-spot"], scenario.ressources, moment);
   assert.equal(liste.ok, true);
-  assert.match(camille.alertes[0].texte, /Soupe populaire Lauberivière/);
-  assert.match(camille.alertes[0].texte, /Clinique SPOT/);
-  assert.equal(envoyerMiniListe(personnes, "camille", ["res-soupe", "res-spot", "res-cafe", "res-halte"], scenario.ressources, moment).ok, false);
+  assert.match(mathieu.alertes[0].texte, /Soupe populaire Lauberivière/);
+  assert.match(mathieu.alertes[0].texte, /Clinique SPOT/);
+  assert.equal(envoyerMiniListe(personnes, "mathieu", ["res-soupe", "res-spot", "res-cafe", "res-halte"], scenario.ressources, moment).ok, false);
 
-  const attestation = renduAttestation(camille, scenario.aujourdhui);
+  const attestation = renduAttestation(mathieu, scenario.aujourdhui);
   assert.match(attestation, /SPÉCIMEN — DONNÉES FICTIVES/);
   assert.match(attestation, /ne révèle pas le lieu de vie/);
   assert.match(attestation, /120, rue des Berges/);
@@ -357,16 +357,16 @@ test("les cinq ajouts restent portables, privés et synchronisés", () => {
 
 test("un billet ouvert des deux côtés change de statut et reçoit une réponse", () => {
   const personnes = personnesInitiales(scenario);
-  const camille = trouverPersonne(personnes, "camille");
-  const statuts = billetsPersonne(camille).map((billet) => billet.statut);
+  const mathieu = trouverPersonne(personnes, "mathieu");
+  const statuts = billetsPersonne(mathieu).map((billet) => billet.statut);
   assert.equal(statuts.includes("ouvert"), true);
   assert.equal(statuts.includes("en-cours"), true);
   assert.equal(statuts.includes("regle"), true);
-  const cree = ouvrirBillet(personnes, "camille", { sujet: "perte", texte: "Mon téléphone a disparu ce matin." }, moment);
+  const cree = ouvrirBillet(personnes, "mathieu", { sujet: "perte", texte: "Mon téléphone a disparu ce matin." }, moment);
   assert.equal(cree.ok, true);
   assert.equal(cree.billet.urgent, true);
   assert.equal(cree.billet.statut, "ouvert");
-  assert.equal(camille.recuperation.voie, "relais");
+  assert.equal(mathieu.recuperation.voie, "relais");
   assert.equal(changerStatutBillet(personnes, cree.billet.id, "en-cours").billet.statut, "en-cours");
   const reponse = repondreBillet(personnes, cree.billet.id, "On prépare la récupération à Lauberivière.", moment, "intervenant");
   assert.equal(reponse.ok, true);

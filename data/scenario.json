@@ -11,7 +11,7 @@
     "nom": "Nguyen",
     "role": "Intervenante communautaire"
   },
-  "membreDemo": "camille",
+  "membreDemo": "mathieu",
   "ressources": [
     {
       "id": "res-soupe",
@@ -108,11 +108,11 @@
   "quotaDestinataires": 5,
   "personnes": [
     {
-      "id": "camille",
-      "prenom": "Camille",
+      "id": "mathieu",
+      "prenom": "Mathieu",
       "nom": "Bérubé",
       "code": "U-1042",
-      "courriel": "camille.berube@membres.exemple",
+      "courriel": "mathieu.berube@membres.exemple",
       "numero": "418 555-0142",
       "adresse": "120, rue des Berges, bureau 2, Cap-aux-Bouleaux (Québec)",
       "consentements": {
@@ -130,9 +130,9 @@
           "dossier": "recus",
           "auteurNom": "Maison des Berges",
           "expediteur": "accueil@maison-des-berges.exemple",
-          "destinataire": "camille.berube@membres.exemple",
+          "destinataire": "mathieu.berube@membres.exemple",
           "objet": "Votre rencontre du 2026-12-02",
-          "texte": "Bonjour Camille. Votre rencontre avec Samira Nguyen est confirmée le 2026-12-02 à 14 h 30, à la Maison des Berges.",
+          "texte": "Bonjour Mathieu. Votre rencontre avec Samira Nguyen est confirmée le 2026-12-02 à 14 h 30, à la Maison des Berges.",
           "date": "2026-11-28",
           "heure": "16:40"
         },
@@ -141,7 +141,7 @@
           "dossier": "recus",
           "auteurNom": "Boîte vocale Unira",
           "expediteur": "vocale@membres.exemple",
-          "destinataire": "camille.berube@membres.exemple",
+          "destinataire": "mathieu.berube@membres.exemple",
           "objet": "Message vocal reçu",
           "texte": "L’Atelier du Quai a laissé un message : « Rappelez-nous pour les quarts de la semaine du 2026-12-07. »",
           "date": "2026-11-27",
@@ -156,7 +156,7 @@
           "categorie": "identite",
           "organisme": "Régie de l’assurance maladie du Québec",
           "specimen": "ramq",
-          "numeroFictif": "BERC 0000 0000",
+          "numeroFictif": "BERM 0000 0000",
           "expiration": "2027-01-15",
           "validite": "bientot",
           "conservation": "Copie chiffrée · Original au casier",
@@ -756,7 +756,7 @@
           "dateFin": "2026-05-01",
           "dateDemande": "2026-04-01",
           "motif": "retire",
-          "motifDetail": "Retiré par Camille"
+          "motifDetail": "Retiré par Mathieu"
         },
         {
           "id": "acces-logement",

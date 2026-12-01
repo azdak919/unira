@@ -69,6 +69,7 @@ export function renduSpecimen(document, personne) {
     case "ramq":
       return carte(document, personne, `
         ${ligne("Numéro", document.numeroFictif)}
+        ${ligne("Sexe", "M")}
         ${ligne("Expiration", expiration)}`);
     case "saaq":
       return carte(document, personne, `
@@ -78,7 +79,7 @@ export function renduSpecimen(document, personne) {
     case "naissance":
       return lettre(document, personne, [
         `Numéro d’inscription fictif : ${document.numeroFictif}.`,
-        `Personne désignée : ${personne.prenom} ${personne.nom}. Lieu déclaré : Cap-aux-Bouleaux.`,
+        `Personne désignée : ${personne.prenom} ${personne.nom}. Sexe : M. Lieu déclaré : Cap-aux-Bouleaux.`,
         "Les noms des parents ne figurent pas sur cette maquette.",
       ]);
     case "federal":
