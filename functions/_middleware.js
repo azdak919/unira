@@ -259,7 +259,7 @@ function pageConnexion({ statut, erreur = false, espace = "membre" }) {
     .mention, small { color: #57534e; }
     .mention { margin: 0.2rem 0 1.1rem; font-size: 0.92rem; }
     h1 { margin: 0 0 1rem; font-size: 1.35rem; font-weight: 700; }
-    fieldset { margin: 0 0 1rem; padding: 0; border: 0; }
+    fieldset { margin: 0 0 0.55rem; padding: 0; border: 0; }
     legend { margin-bottom: 0.45rem; font-weight: 700; }
     .choix {
       display: grid;
@@ -278,6 +278,34 @@ function pageConnexion({ statut, erreur = false, espace = "membre" }) {
     .choix strong, .choix small { display: block; }
     .choix strong { font-size: 1rem; }
     .choix small { font-size: 0.88rem; }
+    .autres {
+      margin: 0 0 0.9rem;
+      border: 1px solid #efeae6;
+      border-radius: 0.7rem;
+      background: #faf8f7;
+    }
+    .autres summary {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      min-height: 2.4rem;
+      padding: 0.4rem 0.7rem;
+      cursor: pointer;
+      list-style: none;
+      color: #44403c;
+      font-size: 0.9rem;
+      font-weight: 700;
+    }
+    .autres summary::-webkit-details-marker { display: none; }
+    .autres summary::marker { content: ""; }
+    .autres .chevron { width: 0.95rem; height: 0.95rem; }
+    .autres[open] .chevron { transform: rotate(180deg); }
+    .autres-corps { padding: 0 0.75rem 0.7rem; }
+    .autres-note { margin: 0 0 0.35rem; color: #57534e; font-size: 0.82rem; font-weight: 450; }
+    .autres ul { list-style: none; margin: 0; padding: 0; }
+    .autres li { margin: 0.5rem 0 0; font-size: 0.88rem; font-weight: 450; }
+    .autres li strong { display: block; font-size: 0.92rem; }
     label.champ { display: grid; gap: 0.3rem; margin: 0 0 0.8rem; font-weight: 700; }
     input[type="text"], input[type="password"] {
       width: 100%;
@@ -381,6 +409,20 @@ function pageConnexion({ statut, erreur = false, espace = "membre" }) {
           <span><strong>Accès intervenant</strong></span>
         </label>
       </fieldset>
+      <details class="autres">
+        <summary>
+          <span>Autres types de connexion</span>
+          <svg class="chevron" viewBox="0 0 20 20" aria-hidden="true"><path d="M5 7.5 10 12.5 15 7.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </summary>
+        <div class="autres-corps">
+          <p class="autres-note">Prévus hors de cette démonstration. On ne peut pas les choisir ici.</p>
+          <ul>
+            <li><strong>Tiers autorisé</strong> Proche aidant, comptable, avocat ou mandataire invité par l’usager, limité aux seuls documents partagés avec lui.</li>
+            <li><strong>Direction d’organisme</strong> Gestion des comptes intervenants, consultation des journaux d’accès et co-validation de la récupération à double clé.</li>
+            <li><strong>Administration technique Unira</strong> Portail séparé pour la disponibilité des services et le soutien aux organismes, sans aucun accès au contenu des dossiers.</li>
+          </ul>
+        </div>
+      </details>
       <label class="champ">Courriel
         <input name="identifiant" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" required>
       </label>
