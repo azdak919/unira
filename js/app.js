@@ -527,11 +527,10 @@ function libelleVignette(document) {
   }[document.specimen] || document.nom;
 }
 
-function vignetteDocument(document) {
+function vignetteDocument(personne, document) {
   const categorie = document.categorie || "identite";
   return `<button type="button" class="vignette vignette-${echapper(categorie)}" data-voir="${echapper(document.id)}" aria-label="Voir le spécimen : ${echapper(document.nom)}">
-    <span class="vignette-org">${echapper(libelleVignette(document))}</span>
-    <span class="vignette-sceau">Spécimen</span>
+    <span class="vignette-cadre">${renduSpecimen(document, personne)}</span>
   </button>`;
 }
 
@@ -553,7 +552,7 @@ function carteDocument(personne, document) {
     : `<div class="actions"><button type="button" class="btn" data-voir="${echapper(document.id)}">Voir le spécimen</button></div>`;
   const categorie = CATEGORIES[document.categorie] || libelleClasse(document.classe);
   return `<article class="panel doc-carte" id="document-${echapper(document.id)}">
-    ${verrouille ? "" : vignetteDocument(document)}
+    ${verrouille ? "" : vignetteDocument(personne, document)}
     <div>
       <h2>${echapper(document.nom)}</h2>
       <p class="meta">${echapper(categorie)}${document.organisme ? ` · ${echapper(document.organisme)}` : ""}</p>

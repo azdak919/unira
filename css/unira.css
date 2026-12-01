@@ -1330,24 +1330,32 @@ dialog p { margin: 0; }
 
 .doc-carte {
   display: grid;
-  grid-template-columns: 7.25rem minmax(0, 1fr);
+  grid-template-columns: 11rem minmax(0, 1fr);
   gap: 0.85rem;
   align-items: start;
 }
 
 .vignette {
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
+  position: relative;
+  display: block;
   width: 100%;
-  min-height: 6.6rem;
-  padding: 0.45rem 0.5rem;
+  height: 7.6rem;
+  padding: 0;
+  overflow: hidden;
   border: 1px solid var(--border);
   border-radius: 0.45rem;
-  background: #f7f3ee;
-  color: #1c1917;
-  text-align: start;
+  background: #efeae4;
   cursor: pointer;
+}
+
+.vignette-cadre {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 34rem;
+  transform: scale(0.32);
+  transform-origin: top left;
+  pointer-events: none;
 }
 
 .vignette-org {
@@ -1489,6 +1497,89 @@ dialog p { margin: 0; }
   font-size: 0.85rem;
 }
 
+.plastique { padding: 0; border: 0; background: transparent; box-shadow: none; }
+
+.plastique-face {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  aspect-ratio: 1.586 / 1;
+  padding: 0.7rem 0.85rem 0.65rem;
+  overflow: hidden;
+  border-radius: 0.85rem;
+  color: #14323c;
+  box-shadow: 0 10px 24px rgb(28 25 23 / 16%);
+}
+
+.plastique-sante { background: linear-gradient(145deg, #e7f4f1 0%, #b7ddd4 55%, #f7e7b8 100%); }
+.plastique-permis { background: linear-gradient(145deg, #e7eef6 0%, #9aafc4 48%, #f3e6c4 100%); }
+
+.guilloche { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0.55; }
+.soleil { position: absolute; top: 1.6rem; right: 0.6rem; width: 4.2rem; height: 4.2rem; }
+
+.plastique-bandeau {
+  position: relative;
+  margin: -0.7rem -0.85rem 0.35rem;
+  padding: 0.28rem 0.6rem;
+  background: #7f1d1d;
+  color: #fff7f7;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-align: center;
+}
+
+.plastique-entete, .plastique-corps, .plastique-bas { position: relative; }
+.plastique-entete { display: flex; justify-content: space-between; font-size: 0.78rem; font-weight: 700; }
+.plastique-entete p, .plastique-corps p { margin: 0; }
+.plastique-corps { display: grid; grid-template-columns: 3.7rem minmax(0, 1fr); gap: 0.45rem; align-items: center; }
+.plastique-nom { font-size: 0.95rem; font-weight: 700; }
+.plastique-corps p { font-size: 0.74rem; line-height: 1.25; white-space: nowrap; }
+.plastique-corps span { display: inline-block; min-width: 4.3rem; font-size: 0.62rem; letter-spacing: 0.03em; text-transform: uppercase; }
+.portrait { width: 100%; height: auto; border-radius: 0.25rem; background: #d7e4ea; }
+.medaillon { float: right; width: 2.1rem; margin-left: 0.35rem; }
+.medaillon .portrait { border-radius: 50%; }
+.plastique-bas { display: flex; align-items: flex-end; justify-content: space-between; gap: 0.5rem; }
+.signature { width: 7.2rem; height: auto; }
+.code-barres, .code-matrice { width: 5.5rem; height: auto; background: #fff; }
+
+.certificat { padding: 0; background: #fbf7ef; }
+.certificat-cadre {
+  margin: 0.7rem;
+  padding: 0.8rem 0.9rem 1rem;
+  border: 1px solid #8a7355;
+  outline: 1px solid #c4b08a;
+  outline-offset: 4px;
+}
+.certificat { aspect-ratio: 215 / 185; }
+.sceau { width: 4.6rem; height: auto; float: right; }
+.certificat-champs { display: grid; grid-template-columns: 1fr 1fr; gap: 0.35rem 1rem; margin: 0.6rem 0 0; }
+.certificat-champs div { margin: 0; }
+.certificat-champs dt { font-size: 0.68rem; letter-spacing: 0.04em; text-transform: uppercase; color: #6b5a45; }
+.certificat-champs dd { margin: 0; font-weight: 700; }
+
+.feuille { background:
+  linear-gradient(180deg, transparent 0 1.6rem, rgb(28 25 23 / 4%) 1.6rem 1.65rem, transparent 1.65rem),
+  repeating-linear-gradient(#fffef8, #fffef8 27px, #f3eee4 28px);
+}
+.feuille-entete { display: flex; justify-content: space-between; gap: 1rem; align-items: flex-start; }
+.feuille-org { margin: 0; font-family: var(--font-serif); font-size: 1.25rem; }
+.feuille-service, .feuille-type, .feuille-date { margin: 0.15rem 0 0; }
+.feuille-type { font-weight: 700; }
+.feuille-fenetre {
+  width: min(16rem, 70%);
+  margin: 0.8rem 0 0.8rem auto;
+  padding: 0.55rem 0.7rem;
+  border: 1px dashed #b7ab9c;
+  background: rgb(255 255 255 / 70%);
+}
+.feuille-fenetre p { margin: 0; }
+.feuille-tableau { width: 100%; margin: 0.7rem 0; border-collapse: collapse; font-size: 0.92rem; }
+.feuille-tableau th, .feuille-tableau td { padding: 0.28rem 0.4rem; border-bottom: 1px solid #e4d9cc; text-align: left; }
+.feuille-tableau th { width: 46%; font-weight: 600; color: #4a453f; }
+.feuille-bas { display: flex; justify-content: space-between; align-items: flex-end; gap: 1rem; margin-top: 0.8rem; }
+
 .specimen::after {
   content: "SPÉCIMEN — DONNÉES FICTIVES";
   position: absolute;
@@ -1521,7 +1612,8 @@ dialog p { margin: 0; }
 
 @media (max-width: 40rem) {
   .doc-carte { grid-template-columns: 1fr; }
-  .vignette { height: 5.5rem; }
+  .vignette { height: 12.5rem; }
+  .vignette-cadre { width: 22rem; transform: scale(0.72); }
 }
 
 @media (forced-colors: active) {

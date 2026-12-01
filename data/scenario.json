@@ -113,6 +113,7 @@
       "nom": "Bérubé",
       "code": "U-1042",
       "courriel": "mathieu.berube@membres.exemple",
+      "naissance": "1992-04-18",
       "numero": "418 555-0142",
       "adresse": "120, rue des Berges, bureau 2, Cap-aux-Bouleaux (Québec)",
       "consentements": {
@@ -279,7 +280,7 @@
           "date": "2026-11-28",
           "heure": "15:10",
           "apercu": "Lettre numérisée.",
-          "texte": "Convocation. Vous êtes attendue le 2026-12-02 à 14 h 30 à la Clinique du Quai.",
+          "texte": "Convocation. Vous êtes attendu le 2026-12-02 à 14 h 30 à la Clinique du Quai.",
           "partage": true,
           "papier": "Original gardé jusqu’au 2026-12-28, puis détruit.",
           "consultations": [

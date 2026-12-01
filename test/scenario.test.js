@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 
 import { formaterAdresse } from "../js/texte.js";
-import { renduAttestation } from "../js/specimens.js";
+import { renduAttestation, renduSpecimen } from "../js/specimens.js";
 import scenario from "../data/scenario.json" with { type: "json" };
 import {
   ajouterContact,
@@ -353,6 +353,16 @@ test("les cinq ajouts restent portables, privés et synchronisés", () => {
   assert.match(attestation, /SPÉCIMEN — DONNÉES FICTIVES/);
   assert.match(attestation, /ne révèle pas le lieu de vie/);
   assert.match(attestation, /120, rue des Berges/);
+  const ramq = renduSpecimen(mathieu.documents.find((document) => document.specimen === "ramq"), mathieu);
+  const permis = renduSpecimen(mathieu.documents.find((document) => document.specimen === "saaq"), mathieu);
+  const naissance = renduSpecimen(mathieu.documents.find((document) => document.specimen === "naissance"), mathieu);
+  assert.match(ramq, /BERM 0000 0000/);
+  assert.match(ramq, /SPÉCIMEN — DONNÉES FICTIVES/);
+  assert.match(permis, /classe 5/i);
+  assert.match(naissance, /REGISTRE FICTIF — SPÉCIMEN/);
+  assert.match(naissance, />M</);
+  assert.equal(ramq.includes("fleur-de-lis"), false);
+  assert.equal(permis.includes("armoiries"), false);
 });
 
 test("un billet ouvert des deux côtés change de statut et reçoit une réponse", () => {

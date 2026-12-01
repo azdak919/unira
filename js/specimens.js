@@ -1,114 +1,282 @@
 /* Démo Unira — AGPL-3.0-or-later. Copyright (C) 2026 Azdak.
-   Maquettes fictives. Aucun logo officiel ni armoiries. */
+   Maquettes 100 % originales. Aucun logo officiel, aucune armoirie,
+   aucune photo d’une personne réelle. */
 
 import { echapper, formaterMoment } from "./texte.js";
 
-const SILHOUETTE = `<svg class="silhouette" viewBox="0 0 80 104" aria-hidden="true"><rect width="80" height="104" fill="#e7e1da"/><circle cx="40" cy="36" r="16" fill="#8d837a"/><path d="M14 104c3-24 14-36 26-36s23 12 26 36" fill="#8d837a"/></svg>`;
+const BANDEAU = "SPÉCIMEN — DONNÉES FICTIVES";
 
 function bandeau() {
-  return `<p class="specimen-bandeau">SPÉCIMEN — DONNÉES FICTIVES</p>`;
+  return `<p class="specimen-bandeau">${BANDEAU}</p>`;
 }
 
-function ligne(libelle, valeur) {
-  return `<p class="specimen-ligne"><span>${echapper(libelle)}</span><strong>${echapper(valeur)}</strong></p>`;
+function portrait() {
+  return `<svg class="portrait" viewBox="0 0 160 200" role="img" aria-label="Portrait illustré fictif">
+    <rect width="160" height="200" fill="#d7e4ea"/>
+    <ellipse cx="80" cy="214" rx="58" ry="46" fill="#2f4f62"/>
+    <path d="M46 168c6-28 18-42 34-42s28 14 34 42" fill="#3d6b80"/>
+    <ellipse cx="80" cy="92" rx="38" ry="46" fill="#e6b898"/>
+    <path d="M42 88c2-36 18-58 38-58s36 22 38 58c-8-10-18-8-28-2 4-16-8-28-18-22-8 4-14 16-12 28-8-6-16-8-18-4z" fill="#3a2a22"/>
+    <path d="M48 78c8-6 16-4 22 2M90 80c6-6 14-8 22-2" fill="none" stroke="#3a2a22" stroke-width="2"/>
+    <ellipse cx="66" cy="98" rx="5" ry="3.4" fill="#2c241c"/>
+    <ellipse cx="96" cy="98" rx="5" ry="3.4" fill="#2c241c"/>
+    <path d="M78 108c2 6 8 8 12 4" fill="none" stroke="#c48b74" stroke-width="2" stroke-linecap="round"/>
+    <path d="M68 124c8 8 18 8 26 0" fill="none" stroke="#a85b52" stroke-width="2.2" stroke-linecap="round"/>
+    <path d="M58 112c10 8 34 8 46 0" fill="none" stroke="#c9a08a" stroke-width="1" opacity="0.7"/>
+  </svg>`;
 }
 
-function carte(document, personne, extra) {
-  return `<article class="specimen specimen-carte">
-    ${bandeau()}
-    <header class="specimen-entete">
-      <p class="specimen-org">${echapper(document.organisme)}</p>
-      <p class="specimen-type">${echapper(document.nom)}</p>
-    </header>
-    <div class="specimen-carte-corps">
-      ${SILHOUETTE}
-      <div>
-        <p class="specimen-nom">${echapper(personne.prenom)} ${echapper(personne.nom)}</p>
-        ${extra}
-        <p class="specimen-note">${echapper(document.conservation || "")}</p>
+function signature() {
+  return `<svg class="signature" viewBox="0 0 180 42" aria-hidden="true">
+    <path d="M6 28c10-16 16 2 22 2 7 0-6 10 6 4 12-6 16 6 26 0 7-4 8 8 18 2 9-6 16 4 24-2 7-5 12 6 20 0" fill="none" stroke="#1c3a4a" stroke-width="1.6" stroke-linecap="round"/>
+    <text x="8" y="40" font-size="11" fill="#1c3a4a" font-family="cursive">M. Bérubé</text>
+  </svg>`;
+}
+
+function codeBarres() {
+  const barres = [2, 1, 3, 1, 1, 4, 2, 1, 3, 2, 1, 2, 4, 1, 3, 1, 2, 1, 4, 2, 1, 3, 1, 2];
+  let x = 0;
+  const traits = barres.map((largeur) => {
+    const morceau = `<rect x="${x}" y="0" width="${largeur}" height="28" fill="#1c1917"/>`;
+    x += largeur + 1.4;
+    return morceau;
+  }).join("");
+  return `<svg class="code-barres" viewBox="0 0 ${x} 28" aria-hidden="true">${traits}</svg>`;
+}
+
+function codeMatrice() {
+  const cases = [];
+  for (let y = 0; y < 8; y += 1) {
+    for (let x = 0; x < 8; x += 1) {
+      const plein = (x * 3 + y * 5) % 4 !== 1;
+      if (plein) cases.push(`<rect x="${x * 5}" y="${y * 5}" width="4" height="4" fill="#1c3344"/>`);
+    }
+  }
+  return `<svg class="code-matrice" viewBox="0 0 40 40" aria-hidden="true">${cases.join("")}</svg>`;
+}
+
+let motifGuilloche = 0;
+
+function fondGuilloche(couleur) {
+  motifGuilloche += 1;
+  const id = `ondes-${motifGuilloche}`;
+  return `<svg class="guilloche" viewBox="0 0 400 260" preserveAspectRatio="none" aria-hidden="true">
+    <defs>
+      <pattern id="${id}" width="28" height="28" patternUnits="userSpaceOnUse">
+        <path d="M0 14c7-10 21-10 28 0s21 10 28 0" fill="none" stroke="${couleur}" stroke-width="0.6"/>
+        <circle cx="14" cy="14" r="6" fill="none" stroke="${couleur}" stroke-width="0.45"/>
+      </pattern>
+    </defs>
+    <rect width="400" height="260" fill="url(#${id})"/>
+  </svg>`;
+}
+
+function soleil() {
+  return `<svg class="soleil" viewBox="0 0 80 80" aria-hidden="true">
+    <g fill="none" stroke="#e2b34d" stroke-width="3" stroke-linecap="round">
+      <path d="M40 8v10M40 62v10M8 40h10M62 40h10M16 16l7 7M57 57l7 7M64 16l-7 7M23 57l-7 7"/>
+    </g>
+    <circle cx="40" cy="40" r="16" fill="#f3d36b"/>
+    <circle cx="40" cy="40" r="8" fill="none" stroke="#e2b34d" stroke-width="2"/>
+  </svg>`;
+}
+
+function sceau(legende) {
+  return `<svg class="sceau" viewBox="0 0 120 120" role="img" aria-label="${echapper(legende)}">
+    <circle cx="60" cy="60" r="54" fill="none" stroke="#6b2b2b" stroke-width="2"/>
+    <circle cx="60" cy="60" r="46" fill="none" stroke="#6b2b2b" stroke-width="1"/>
+    <path d="M60 28l6 14h15l-12 9 5 15-14-9-14 9 5-15-12-9h15z" fill="none" stroke="#6b2b2b" stroke-width="1.4"/>
+    <text x="60" y="108" text-anchor="middle" font-size="8" fill="#6b2b2b" font-family="sans-serif">${echapper(legende)}</text>
+  </svg>`;
+}
+
+function nomCourt(personne) {
+  return `${echapper(personne.prenom)} ${echapper(personne.nom)}`;
+}
+
+function plastiqueSante(document, personne) {
+  const naissance = formaterMoment(personne.naissance || "1992-04-18");
+  const expiration = document.expiration ? formaterMoment(document.expiration) : "";
+  return `<article class="specimen plastique">
+    <div class="plastique-face plastique-sante">
+      ${fondGuilloche("#7d9a96")}
+      ${soleil()}
+      <p class="plastique-bandeau">${BANDEAU}</p>
+      <header class="plastique-entete">
+        <p>Assurance maladie</p>
+        <p>Carte fictive</p>
+      </header>
+      <div class="plastique-corps">
+        ${portrait()}
+        <div>
+          <p class="plastique-nom">${nomCourt(personne)}</p>
+          <p><span>Numéro</span> ${echapper(document.numeroFictif)}</p>
+          <p><span>Naissance</span> ${echapper(naissance)}</p>
+          <p><span>Sexe</span> M</p>
+          <p><span>Expiration</span> ${echapper(expiration)}</p>
+        </div>
+      </div>
+      <div class="plastique-bas">
+        ${signature()}
+        ${codeBarres()}
       </div>
     </div>
   </article>`;
 }
 
-function lettre(document, personne, paragraphes) {
-  return `<article class="specimen specimen-lettre">
-    ${bandeau()}
-    <header class="specimen-entete">
-      <p class="specimen-org">${echapper(document.organisme)}</p>
-      ${document.service ? `<p class="specimen-service">${echapper(document.service)}</p>` : ""}
-      <p class="specimen-type">${echapper(document.nom)}</p>
-    </header>
-    <p class="specimen-date">${echapper(formaterMoment(document.date))}</p>
-    <p>À l’attention de ${echapper(personne.prenom)} ${echapper(personne.nom)}<br>${echapper(personne.code)}, aux soins d’Unira</p>
-    ${paragraphes.map((texte) => `<p>${echapper(texte)}</p>`).join("")}
-    <p class="specimen-note">Ce document est une maquette. Il ne prouve rien et ne remplace aucun original.</p>
+function plastiquePermis(document, personne) {
+  const expiration = document.expiration ? formaterMoment(document.expiration) : "";
+  return `<article class="specimen plastique">
+    <div class="plastique-face plastique-permis">
+      ${fondGuilloche("#8ea0b5")}
+      <p class="plastique-bandeau">${BANDEAU}</p>
+      <header class="plastique-entete">
+        <p>Permis de conduire</p>
+        <p>Classe ${echapper(document.detail || "5")}</p>
+      </header>
+      <div class="plastique-corps">
+        ${portrait()}
+        <div>
+          <span class="medaillon">${portrait()}</span>
+          <p class="plastique-nom">${nomCourt(personne)}</p>
+          <p><span>Numéro</span> ${echapper(document.numeroFictif)}</p>
+          <p><span>Expiration</span> ${echapper(expiration)}</p>
+          <p><span>Sexe</span> M</p>
+        </div>
+      </div>
+      <div class="plastique-bas">
+        ${signature()}
+        ${codeMatrice()}
+      </div>
+    </div>
   </article>`;
 }
 
-export function renduAttestation(personne, aujourdhui) {
-  return `<article class="specimen specimen-lettre">
+function certificatNaissance(document, personne) {
+  const naissance = formaterMoment(personne.naissance || "1992-04-18");
+  return `<article class="specimen certificat">
     ${bandeau()}
-    <header class="specimen-entete">
-      <p class="specimen-org">Unira</p>
-      <p class="specimen-type">Attestation de domiciliation</p>
-    </header>
-    <p class="specimen-date">${echapper(formaterMoment(aujourdhui))}</p>
-    <p>${echapper(personne.prenom)} ${echapper(personne.nom)} reçoit son courrier à l’adresse suivante.</p>
-    ${ligne("Code", personne.code)}
-    <p><span>Adresse</span><br><strong>${echapper(personne.adresse)}</strong></p>
-    <p>Cette adresse de correspondance a l’apparence d’une adresse civique. Elle ne révèle pas le lieu de vie.</p>
-    <p>Maquette destinée à une demande auprès de la Régie de l’assurance maladie, de la Société de l’assurance automobile, de l’aide sociale ou d’une institution financière.</p>
-    <p class="specimen-note">Ce document est une maquette. Il ne prouve rien et ne remplace aucun original.</p>
+    <div class="certificat-cadre">
+      ${sceau("REGISTRE FICTIF — SPÉCIMEN")}
+      <header>
+        <p class="feuille-org">Registre fictif de l’état civil</p>
+        <p class="feuille-type">Certificat de naissance</p>
+      </header>
+      <dl class="certificat-champs">
+        <div><dt>Nom</dt><dd>${echapper(personne.nom)}</dd></div>
+        <div><dt>Prénom</dt><dd>${echapper(personne.prenom)}</dd></div>
+        <div><dt>Sexe</dt><dd>M</dd></div>
+        <div><dt>Date de naissance</dt><dd>${echapper(naissance)}</dd></div>
+        <div><dt>Lieu de naissance</dt><dd>Cap-aux-Bouleaux</dd></div>
+        <div><dt>Numéro d’inscription</dt><dd>${echapper(document.numeroFictif)}</dd></div>
+        <div><dt>Parent fictif</dt><dd>Hélène Lavoie</dd></div>
+        <div><dt>Parent fictif</dt><dd>Marc Bérubé</dd></div>
+      </dl>
+      <p class="specimen-note">Maquette fictive — ne remplace aucun original.</p>
+    </div>
   </article>`;
+}
+
+function feuille(document, personne, corps) {
+  return `<article class="specimen feuille">
+    ${bandeau()}
+    <header class="feuille-entete">
+      <div>
+        <p class="feuille-org">${echapper(document.organisme || "Unira")}</p>
+        ${document.service ? `<p class="feuille-service">${echapper(document.service)}</p>` : ""}
+        <p class="feuille-type">${echapper(document.nom)}</p>
+      </div>
+      ${sceau("MAQUETTE FICTIVE")}
+    </header>
+    <p class="feuille-date">${echapper(formaterMoment(document.date))}</p>
+    <div class="feuille-fenetre">
+      <p>${nomCourt(personne)}</p>
+      <p>${echapper(personne.code)}, aux soins d’Unira</p>
+      <p>${echapper(personne.adresse)}</p>
+    </div>
+    ${corps}
+    <footer class="feuille-bas">
+      <div>
+        <p>Le secrétariat fictif</p>
+        ${signature()}
+      </div>
+      <p class="specimen-note">Maquette fictive — ne remplace aucun original.</p>
+    </footer>
+  </article>`;
+}
+
+function tableau(lignes) {
+  const rangees = lignes.map(([libelle, valeur]) => `<tr><th>${echapper(libelle)}</th><td>${echapper(valeur)}</td></tr>`).join("");
+  return `<table class="feuille-tableau"><tbody>${rangees}</tbody></table>`;
+}
+
+export function renduAttestation(personne, aujourdhui) {
+  const document = {
+    organisme: "Unira",
+    nom: "Attestation de domiciliation",
+    date: aujourdhui,
+  };
+  return feuille(document, personne, `
+    <p>Cette adresse de correspondance a l’apparence d’une adresse civique. Elle ne révèle pas le lieu de vie.</p>
+    ${tableau([
+      ["Code", personne.code],
+      ["Adresse", personne.adresse],
+    ])}
+    <p>Maquette destinée à une demande auprès de la Régie de l’assurance maladie, de la Société de l’assurance automobile, de l’aide sociale ou d’une institution financière.</p>
+  `);
 }
 
 export function renduSpecimen(document, personne) {
   const expiration = document.expiration ? formaterMoment(document.expiration) : "";
   switch (document.specimen) {
     case "ramq":
-      return carte(document, personne, `
-        ${ligne("Numéro", document.numeroFictif)}
-        ${ligne("Sexe", "M")}
-        ${ligne("Expiration", expiration)}`);
+      return plastiqueSante(document, personne);
     case "saaq":
-      return carte(document, personne, `
-        ${ligne("Numéro", document.numeroFictif)}
-        ${ligne("Catégorie", document.detail || "5")}
-        ${ligne("Expiration", expiration)}`);
+      return plastiquePermis(document, personne);
     case "naissance":
-      return lettre(document, personne, [
-        `Numéro d’inscription fictif : ${document.numeroFictif}.`,
-        `Personne désignée : ${personne.prenom} ${personne.nom}. Sexe : M. Lieu déclaré : Cap-aux-Bouleaux.`,
-        "Les noms des parents ne figurent pas sur cette maquette.",
-      ]);
+      return certificatNaissance(document, personne);
     case "federal":
-      return lettre(document, personne, [
-        `Référence fictive : ${document.numeroFictif}.`,
-        "Cette lettre confirme seulement qu’un dossier fictif existe. Le numéro affiché est 000-000-000.",
-        "Unira ne transmet pas ce document à un autre organisme.",
-      ]);
+      return feuille(document, personne, `
+        <p>Cette lettre confirme seulement qu’un dossier fictif existe.</p>
+        ${tableau([
+          ["Référence", document.numeroFictif || "000-000-000"],
+          ["Numéro affiché", "000-000-000"],
+          ["Transmission", "Aucune"],
+        ])}
+        <p>Unira ne transmet pas ce document à un autre organisme.</p>
+      `);
     case "revenu":
-      return lettre(document, personne, [
-        `Référence fictive : ${document.numeroFictif}. Année d’imposition : 2025.`,
-        "Sommaire : avis reçu, à classer avec la déclaration. Aucun montant n’est encaissé par Unira.",
-        document.detail || "La lettre reste dans le dépôt de la personne.",
-      ]);
+      return feuille(document, personne, `
+        <p>${echapper(document.detail || "Avis reçu, à classer avec la déclaration.")}</p>
+        ${tableau([
+          ["Référence", document.numeroFictif || "RQ-0000-0000"],
+          ["Année", "2025"],
+          ["Revenu fictif", "00 000 $"],
+          ["Cotisation fictive", "0 $"],
+          ["Somme encaissée par Unira", "Aucune"],
+        ])}
+        <p>Aucun montant n’est encaissé par Unira. Les chiffres du tableau sont fictifs.</p>
+      `);
     case "convocation":
-      return lettre(document, personne, [
-        `Rendez-vous le ${formaterMoment(document.dateRdv, document.heureRdv)}.`,
-        document.detail || "Apporter cette convocation et une pièce d’identité.",
-        `Lieu : ${document.lieu || "Clinique du Quai, local 12, Québec"}.`,
-      ]);
+      return feuille(document, personne, `
+        ${tableau([
+          ["Rendez-vous", formaterMoment(document.dateRdv, document.heureRdv)],
+          ["Lieu", document.lieu || "Clinique du Quai, local 12, Québec"],
+          ["Référence", document.numeroFictif || "CL-0000"],
+        ])}
+        <p>${echapper(document.detail || "Apporter cette convocation et une pièce d’identité.")}</p>
+      `);
     case "logement":
-      return lettre(document, personne, [
-        `Dossier fictif : ${document.numeroFictif}.`,
-        document.detail || "La demande de logement est reçue. Aucune offre n’est confirmée.",
-        "Cette lettre ne donne pas d’adresse de logement.",
-      ]);
+      return feuille(document, personne, `
+        ${tableau([
+          ["Dossier", document.numeroFictif || "0000"],
+          ["État", "Demande reçue"],
+          ["Offre de logement", "Aucune"],
+        ])}
+        <p>${echapper(document.detail || "La demande de logement est reçue. Aucune offre n’est confirmée.")}</p>
+        <p>Cette lettre ne donne pas d’adresse de logement.</p>
+      `);
     default:
-      return lettre(document, personne, [
-        document.texte || "Fichier déposé dans ce navigateur. Rien n’a été envoyé.",
-      ]);
+      return feuille(document, personne, `<p>${echapper(document.texte || "Fichier déposé dans ce navigateur. Rien n’a été envoyé.")}</p>`);
   }
 }
