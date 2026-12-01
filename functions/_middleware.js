@@ -355,6 +355,7 @@ function pageConnexion({ statut, erreur = false, espace = "membre" }) {
     }
     .pastille.en-place { background: #f3e8f1; color: #5b1d54; }
     .pastille.vise { background: #f5f5f4; color: #44403c; }
+    .pastille.horizon { background: transparent; color: #57534e; border: 1px solid #d6d3d1; }
     .normes li p + p { margin: 0.28rem 0 0; font-size: 0.92rem; }
     :focus-visible { outline: 2px solid #5b1d54; outline-offset: 2px; }
     @media (max-width: 40rem) {
@@ -373,14 +374,14 @@ function pageConnexion({ statut, erreur = false, espace = "membre" }) {
         <legend>Type d’accès</legend>
         <label class="choix">
           <input type="radio" name="espace" value="membre"${membre ? " checked" : ""}>
-          <span><strong>Accès usager</strong><small>Espace personnel de Mathieu Bérubé</small></span>
+          <span><strong>Accès usager</strong></span>
         </label>
         <label class="choix">
           <input type="radio" name="espace" value="intervenant"${membre ? "" : " checked"}>
-          <span><strong>Accès intervenant</strong><small>Espace d’accompagnement — Maison des Berges</small></span>
+          <span><strong>Accès intervenant</strong></span>
         </label>
       </fieldset>
-      <label class="champ">Identifiant
+      <label class="champ">Courriel
         <input name="identifiant" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" required>
       </label>
       <label class="champ">Mot de passe
@@ -424,6 +425,10 @@ function pageConnexion({ statut, erreur = false, espace = "membre" }) {
         <li>
           <p class="ligne"><a href="https://www.quebec.ca/gouvernement/ministeres-organismes/cybersecurite-numerique/publications/standard-accessibilite-sites-web" target="_blank" rel="noopener noreferrer">SGQRI 008</a> <span class="pastille vise">Cadre visé</span></p>
           <p>Standard d’accessibilité Web du gouvernement du Québec. Il reprend les règles du WCAG pour les services publics ; Unira s’en sert comme repère, sans attestation déjà délivrée.</p>
+        </li>
+        <li>
+          <p class="ligne">Audit indépendant (<a href="https://www.aicpa-cima.com/topic/audit-assurance/audit-and-assurance-greater-than-soc-2" target="_blank" rel="noopener noreferrer">SOC 2 Type II</a> / <a href="https://www.iso.org/standard/27001" target="_blank" rel="noopener noreferrer">ISO/IEC 27001</a>) <span class="pastille horizon">Horizon</span></p>
+          <p>À mesure du déploiement national, Unira vise un audit indépendant de ses contrôles de sécurité et de gouvernance. C’est un objectif futur : aucune certification n’est revendiquée aujourd’hui.</p>
         </li>
       </ul>
     </div>

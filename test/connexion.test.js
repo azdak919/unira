@@ -70,8 +70,10 @@ test("sans cookie, un document redirige vers la connexion et un fichier reste fe
   assert.equal(page.reponse.status, 200);
   assert.match(page.texte, /Accès usager/);
   assert.match(page.texte, /Accès intervenant/);
-  assert.match(page.texte, /Espace personnel de Mathieu Bérubé/);
-  assert.match(page.texte, /Maison des Berges/);
+  assert.match(page.texte, />Courriel/);
+  assert.match(page.texte, /type="text"[^>]*autocomplete="username"/);
+  assert.doesNotMatch(page.texte, /Espace personnel de Mathieu Bérubé/);
+  assert.doesNotMatch(page.texte, /Espace d’accompagnement — Maison des Berges/);
   assert.doesNotMatch(page.texte, /ne touche pas à l’argent/);
   assert.doesNotMatch(page.texte, /vous appartiennent/);
 });
@@ -111,9 +113,14 @@ test("le tiroir des normes est fermé sous la carte et explique chaque repère",
   assert.match(asvs, /dossier clinique/);
   assert.match(html, /Inter/);
   assert.match(html, /Fraunces/);
+  assert.match(html, /pastille horizon">Horizon/);
+  assert.match(html, /Audit indépendant/);
+  assert.match(html, /href="https:\/\/www\.aicpa-cima\.com\/topic\/audit-assurance\/audit-and-assurance-greater-than-soc-2" target="_blank" rel="noopener noreferrer">SOC 2 Type II/);
+  assert.match(html, /href="https:\/\/www\.iso\.org\/standard\/27001" target="_blank" rel="noopener noreferrer">ISO\/IEC 27001/);
+  assert.match(html, /objectif futur : aucune certification n’est revendiquée aujourd’hui/);
   assert.doesNotMatch(html, /encrypt/i);
   assert.doesNotMatch(html, /tison\.pro/i);
-  assert.doesNotMatch(html, /certifié ISO|ISO\/IEC 27001/i);
+  assert.doesNotMatch(html, /certifié ISO|nous sommes certifiés/i);
 });
 
 test("un mauvais mot de passe refuse l’accès et conserve le choix d’espace", async () => {
