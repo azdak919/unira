@@ -230,9 +230,12 @@ function pageConnexion({ statut, erreur = false, espace = "membre" }) {
     body {
       margin: 0;
       min-height: 100dvh;
-      display: grid;
-      place-items: center;
-      padding: 1.25rem;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 1.25rem;
+      padding: 1.5rem 1.25rem 2rem;
       background: #f6f3f1;
       color: #1c1917;
       font-family: "Segoe UI", "Helvetica Neue", system-ui, sans-serif;
@@ -308,10 +311,40 @@ function pageConnexion({ statut, erreur = false, espace = "membre" }) {
       color: #9f1239;
       font-weight: 700;
     }
+    .reperes { width: min(46rem, 100%); }
+    .reperes h2 {
+      margin: 0 0 0.3rem;
+      color: #5b1d54;
+      font-size: 1.05rem;
+    }
+    .reperes > p { margin: 0 0 0.8rem; color: #57534e; font-size: 0.92rem; }
+    .reperes-grille {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0.75rem;
+    }
+    .reperes article {
+      margin: 0;
+      padding: 0.85rem 0.95rem 0.95rem;
+      background: #fff;
+      border: 1px solid #e7e0db;
+      border-radius: 0.8rem;
+    }
+    .reperes h3 { margin: 0 0 0.35rem; font-size: 1rem; }
+    .reperes h4 {
+      margin: 0.55rem 0 0.15rem;
+      color: #5b1d54;
+      font-size: 0.75rem;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+    }
+    .reperes article p { margin: 0; font-size: 0.92rem; }
     :focus-visible { outline: 2px solid #5b1d54; outline-offset: 2px; }
-    @media (max-width: 30rem) {
-      body { padding: 0.75rem; align-items: start; }
+    @media (max-width: 40rem) {
+      body { justify-content: flex-start; padding: 0.75rem 0.75rem 1.25rem; }
       .carte { padding: 1.15rem 1rem 1rem; }
+      .reperes-grille { grid-template-columns: 1fr; }
     }
   </style>
 </head>
@@ -342,6 +375,38 @@ function pageConnexion({ statut, erreur = false, espace = "membre" }) {
       <button type="submit">Se connecter</button>
     </form>
   </main>
+  <section class="reperes" aria-labelledby="reperes-titre">
+    <h2 id="reperes-titre">Repères pour les partenaires</h2>
+    <p>Ce qui est déjà dans le dépôt, puis le cadre visé pour un déploiement. Ce n’est pas une certification, ni un audit déjà rendu.</p>
+    <div class="reperes-grille">
+      <article>
+        <h3>Licences libres</h3>
+        <h4>Déjà établi</h4>
+        <p>Le code d’Unira est sous licence GNU AGPL-3.0 ou ultérieure. Il peut être lu, modifié et redistribué : pas de captivité fournisseur. Les polices Inter et Fraunces, dans l’interface de démonstration, sont sous SIL Open Font License 1.1. Le dépôt n’embarque aucune autre bibliothèque.</p>
+      </article>
+      <article>
+        <h3>Confidentialité</h3>
+        <h4>Déjà établi</h4>
+        <p>Chaque choix se retire : partage d’un document, textos, ouverture du courrier. Le contenu d’un courriel ne sort pas vers l’équipe.</p>
+        <h4>Cadre visé</h4>
+        <p>Loi 25 (Québec) : consentement granulaire et révocable, minimisation des données, journal des accès, hébergement au Canada.</p>
+      </article>
+      <article>
+        <h3>Sécurité de l’information</h3>
+        <h4>Déjà établi</h4>
+        <p>Unira ne gère pas d’argent et ne tient pas de dossier clinique. L’accès à cette démonstration repose sur un identifiant, un mot de passe et un cookie signé.</p>
+        <h4>Cadre visé</h4>
+        <p>Référence de travail OWASP ASVS, chiffrement TLS en transit, chiffrement au repos, moindre privilège. Aucune certification ISO n’est revendiquée.</p>
+      </article>
+      <article>
+        <h3>Accessibilité et langue</h3>
+        <h4>Déjà établi</h4>
+        <p>Le texte est en français du Québec, rédigé pour être compris. Les écrans sont prévus pour le téléphone comme pour le bureau.</p>
+        <h4>Cadre visé</h4>
+        <p>WCAG 2.1 niveau AA et standard québécois SGQRI 008. Aucune attestation de conformité n’a été délivrée.</p>
+      </article>
+    </div>
+  </section>
 </body>
 </html>`;
   return new Response(html, {

@@ -76,6 +76,30 @@ test("sans cookie, un document redirige vers la connexion et un fichier reste fe
   assert.doesNotMatch(page.texte, /vous appartiennent/);
 });
 
+test("les repères pour les partenaires sont sous la carte, sans certification inventée", async () => {
+  const page = await appel("/connexion");
+  const html = page.texte;
+  const finCarte = html.indexOf("</main>");
+  const bloc = html.indexOf('id="reperes-titre"');
+  assert.ok(finCarte > 0 && bloc > finCarte);
+  assert.doesNotMatch(html.slice(0, finCarte), /AGPL|OWASP|WCAG|Loi 25/);
+  assert.match(html, /Repères pour les partenaires/);
+  assert.match(html, /GNU AGPL-3\.0 ou ultérieure/);
+  assert.match(html, /SIL Open Font License 1\.1/);
+  assert.match(html, /Inter/);
+  assert.match(html, /Fraunces/);
+  assert.match(html, /Loi 25 \(Québec\)/);
+  assert.match(html, /OWASP ASVS/);
+  assert.match(html, /WCAG 2\.1 niveau AA/);
+  assert.match(html, /SGQRI 008/);
+  assert.match(html, /ne gère pas d’argent/);
+  assert.match(html, /dossier clinique/);
+  assert.match(html, /Aucune certification ISO n’est revendiquée/);
+  assert.match(html, /Ce n’est pas une certification/);
+  assert.doesNotMatch(html, /tison\.pro/i);
+  assert.doesNotMatch(html, /certifié ISO|ISO\/IEC 27001|audit déjà obtenu/i);
+});
+
 test("un mauvais mot de passe refuse l’accès et conserve le choix d’espace", async () => {
   const refus = await appel("/connexion", {
     method: "POST",
