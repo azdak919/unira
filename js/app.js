@@ -12,6 +12,7 @@ import {
   QUOTA_ENVOIS,
   ajouterCourriel,
   ajouterDocument,
+  TYPES_DOCUMENT,
   apercuIntervenant,
   contenuDocumentVisible,
   depotVerrouille,
@@ -555,7 +556,8 @@ function carteDocument(personne, document) {
     ${verrouille ? "" : vignetteDocument(personne, document)}
     <div>
       <h2>${echapper(document.nom)}</h2>
-      <p class="meta">${echapper(categorie)}${document.organisme ? ` · ${echapper(document.organisme)}` : ""}</p>
+      <p class="meta">${echapper(categorie)}${document.organisme ? ` · ${echapper(document.organisme)}` : ""}${document.fichier ? ` · ${echapper(document.fichier)}` : ""}</p>
+      ${document.deposePar === "intervenant" ? `<p class="meta">Déposé par l’intervenante · ${echapper(scenario.organisme.nom)}</p>` : ""}
       <div class="doc-badges">${badgeValidite(document)}<span class="pill pill-cours">${echapper(document.conservation || document.papier || "Original à confirmer")}</span></div>
       ${voir}
       ${journalDocument(document)}
@@ -564,27 +566,63 @@ function carteDocument(personne, document) {
   </article>`;
 }
 
+function optionsTypesDocument() {
+  return [`<option value="">Choisir un type</option>`]
+    .concat(TYPES_DOCUMENT.map((type) => `<option value="${echapper(type.id)}">${echapper(type.libelle)}</option>`))
+    .join("");
+}
+
+function champFichier(id) {
+  return `<div class="field">
+    <span id="etiquette-${id}">Fichier</span>
+    <div class="choix-fichier">
+      <label class="btn choix-fichier-bouton">Choisir un fichier<input id="${id}" name="fichier" type="file" class="choix-fichier-input" aria-labelledby="etiquette-${id}"></label>
+      <span data-nom-fichier>Aucun fichier choisi</span>
+    </div>
+  </div>`;
+}
+
+function formulaireDepot(role) {
+  const membre = role === "membre";
+  const action = membre ? "document" : "document-intervenant";
+  const typeId = membre ? "type-document" : "type-document-intervenant";
+  const precisionId = membre ? "precision-document" : "precision-document-intervenant";
+  const erreurId = membre ? "erreur-document" : "erreur-document-intervenant";
+  const fichierId = membre ? "fichier-membre" : "fichier-intervenant";
+  const personnesOptions = personnes.map((personne) => `<option value="${echapper(personne.id)}"${personne.id === scenario.membreDemo ? " selected" : ""}>${echapper(nomComplet(personne))}</option>`).join("");
+  const choixPersonne = membre
+    ? ""
+    : `<div class="field"><label for="depot-personne">Personne</label><select id="depot-personne" name="personne">${personnesOptions}</select></div>`;
+  const partage = membre && membreDemo().consentements.partage
+    ? `<label class="ligne-choix"><input type="checkbox" name="partage"> Partager ce document avec l’équipe</label>`
+    : membre
+      ? `<p class="meta">Le document reste privé. Pour le montrer à l’équipe, ouvrez le partage dans Accès.</p>`
+      : `<p class="meta">Le document appartient à la personne. S’il a ouvert le partage, l’équipe le voit et il peut le retirer.</p>`;
+  const lede = membre
+    ? ""
+    : `<p class="lede">Déposez une pièce dans la banque de documents de la personne. Elle la voit tout de suite.</p>`;
+  return `${lede}
+    <form class="panel" id="depot-document" data-action="${action}" novalidate>
+      <h2>${membre ? "Déposer un document" : "Déposer dans sa banque de documents"}</h2>
+      ${choixPersonne}
+      ${champFichier(fichierId)}
+      <div class="field"><label for="${typeId}">Type de document</label><select id="${typeId}" name="type" data-type-document>${optionsTypesDocument()}</select></div>
+      <div class="field" data-precision hidden>
+        <label for="${precisionId}">Quel est ce document ?</label>
+        <input id="${precisionId}" name="precision" maxlength="120" placeholder="Carte d’autobus, lettre d’employeur, jugement…">
+      </div>
+      ${partage}
+      <span class="field-error" id="${erreurId}" hidden></span>
+      <div class="actions"><button class="btn primary" type="submit">Déposer le document</button></div>
+    </form>`;
+}
+
 function vueDocumentsMembre(personne) {
   const cartes = personne.documents.map((document) => carteDocument(personne, document)).join("");
-  const partagePossible = personne.consentements.partage
-    ? `<label class="ligne-choix"><input type="checkbox" name="partage"> Montrer ce document à ${echapper(scenario.intervenant.prenom)}</label>`
-    : `<p class="meta">Pour montrer un document, acceptez d’abord le partage dans Consentements.</p>`;
   return `${avisVerrou(personne)}
     <p class="lede">Vos documents vous appartiennent. Le courrier numérisé arrive ici. Un fichier choisi reste dans ce navigateur\u00a0: il n’est pas envoyé.</p>
     <section class="section"><div class="doc-grille">${cartes || `<p class="empty-state">Aucun document pour le moment. Vous pourrez en déposer un plus bas, si vous en avez un.</p>`}</div></section>
-    <form class="panel" data-action="document" novalidate>
-      <div class="field">
-        <span id="etiquette-fichier">Fichier</span>
-        <div class="choix-fichier">
-          <label class="btn choix-fichier-bouton">Choisir un fichier<input id="fichier" name="fichier" type="file" class="choix-fichier-input" aria-labelledby="etiquette-fichier"></label>
-          <span id="nom-fichier">Aucun fichier choisi</span>
-        </div>
-      </div>
-      <div class="field"><label for="classe">Classement</label><select id="classe" name="classe"><option value="">Choisir un classement</option><option value="courrier">Courrier</option><option value="piece">Pièce officielle</option><option value="autre">Autre</option></select></div>
-      ${partagePossible}
-      <span class="field-error" id="erreur-document" hidden></span>
-      <div class="actions"><button class="btn primary" type="submit">Déposer</button></div>
-    </form>`;
+    ${formulaireDepot("membre")}`;
 }
 
 function vueTelephone(personne) {
@@ -819,7 +857,9 @@ function vueDocumentsIntervenant() {
     }).join("");
     cartes.push(`<article class="panel">${pastilleAccesEquipe(personne)}<h2><a class="nom-lien" href="#/intervenant/personnes/${echapper(personne.id)}">${echapper(nomComplet(personne))}</a></h2>${corps}</article>`);
   }
-  return `<p class="lede">Le spécimen s’ouvre seulement si la personne a accepté le partage et a choisi ce document. Sinon, vous voyez le type, pas le contenu.</p><div class="pile">${cartes.join("") || `<p class="empty-state">Aucun document.</p>`}</div>`;
+  return `<p class="lede">Le spécimen s’ouvre seulement si la personne a accepté le partage et a choisi ce document. Sinon, vous voyez le type, pas le contenu.</p>
+    ${formulaireDepot("intervenant")}
+    <div class="pile">${cartes.join("") || `<p class="empty-state">Aucun document.</p>`}</div>`;
 }
 
 function avancement(demarche) {
@@ -1805,10 +1845,15 @@ function onClic(event) {
 }
 
 function onChangement(event) {
-  if (event.target.id === "fichier") {
+  if (event.target.matches("input[type=file]")) {
     const nom = event.target.files?.[0]?.name;
-    const zone = document.getElementById("nom-fichier");
+    const zone = event.target.closest(".choix-fichier")?.querySelector("[data-nom-fichier]");
     if (zone) zone.textContent = nom || "Aucun fichier choisi";
+    return;
+  }
+  if (event.target.matches("[data-type-document]")) {
+    const bloc = event.target.form?.querySelector("[data-precision]");
+    if (bloc) bloc.hidden = event.target.value !== "autre";
     return;
   }
   const caseConsentement = event.target.closest("[data-consentement]");
@@ -1866,6 +1911,53 @@ function onChangement(event) {
   }
 }
 
+function lireImage(fichier) {
+  return new Promise((resolve) => {
+    if (!fichier || !String(fichier.type).startsWith("image/") || fichier.size > 450000) {
+      resolve("");
+      return;
+    }
+    const lecteur = new FileReader();
+    lecteur.onload = () => resolve(typeof lecteur.result === "string" ? lecteur.result : "");
+    lecteur.onerror = () => resolve("");
+    lecteur.readAsDataURL(fichier);
+  });
+}
+
+async function deposerDocument(form, donnees, moment) {
+  const fichier = form.querySelector("input[type=file]")?.files?.[0];
+  const intervenant = form.dataset.action === "document-intervenant";
+  const personneId = intervenant ? String(donnees.get("personne") || "") : scenario.membreDemo;
+  const image = await lireImage(fichier);
+  const resultat = ajouterDocument(personnes, personneId, {
+    type: donnees.get("type"),
+    precision: donnees.get("precision"),
+    fichier: fichier?.name || "",
+    image,
+    partage: donnees.get("partage") === "on",
+    deposePar: intervenant ? "intervenant" : "membre",
+  }, moment);
+  if (!resultat.ok) {
+    const messages = {
+      type: "Choisissez un type de document.",
+      precision: "Précisez ce que c’est.",
+      fichier: "Choisissez un fichier.",
+      vide: "Choisissez un type de document et un fichier.",
+      consentement: "Le partage est fermé dans Accès.",
+    };
+    montrerErreur(form, messages[resultat.erreur] || "Le document n’a pas pu être déposé.");
+    return;
+  }
+  sauvegarder();
+  if (intervenant) {
+    afficher();
+    toast(`Document déposé dans la banque de ${resultat.personne.prenom}.`);
+    return;
+  }
+  afficher({ focus: `document-${resultat.document.id}` });
+  toast(resultat.document.partage ? "Document déposé et partagé." : "Document déposé. Il n’est pas partagé.");
+}
+
 function onEnvoyer(event) {
   const form = event.target;
   if (!(form instanceof HTMLFormElement) || !form.dataset.action) return;
@@ -1889,38 +1981,8 @@ function onEnvoyer(event) {
     else location.hash = ancre;
     return;
   }
-  if (form.dataset.action === "document") {
-    const fichier = form.querySelector("input[type=file]")?.files?.[0];
-    const classe = String(donnees.get("classe") || "");
-    if (!["courrier", "piece", "autre"].includes(classe)) {
-      const zone = form.querySelector(".field-error");
-      const select = form.querySelector("select");
-      if (zone) {
-        zone.hidden = false;
-        zone.setAttribute("role", "alert");
-        zone.textContent = "Choisissez un classement.";
-      }
-      if (select) {
-        select.setAttribute("aria-invalid", "true");
-        select.focus();
-      }
-      return;
-    }
-    const resultat = ajouterDocument(personnes, scenario.membreDemo, {
-      nom: fichier?.name || "",
-      classe,
-      partage: donnees.get("partage") === "on",
-    }, moment);
-    if (!resultat.ok) {
-      const message = resultat.erreur === "consentement"
-        ? "Acceptez d’abord le partage dans Consentements."
-        : "Choisissez un fichier à déposer. Vous pourrez revenir plus tard si vous ne l’avez pas sous la main.";
-      montrerErreur(form, message);
-      return;
-    }
-    sauvegarder();
-    afficher({ focus: `document-${resultat.document.id}` });
-    toast(resultat.document.partage ? "Document déposé et partagé." : "Document déposé. Il n’est pas partagé.");
+  if (form.dataset.action === "document" || form.dataset.action === "document-intervenant") {
+    deposerDocument(form, donnees, moment);
     return;
   }
   if (form.dataset.action === "demarche") {

@@ -117,29 +117,56 @@ export function ajouterCourriel(personnes, personneId, champs, moment) {
   return { ok: true, courriel };
 }
 
+export const TYPES_DOCUMENT = [
+  { id: "ramq", libelle: "Carte d’assurance maladie (RAMQ)", categorie: "identite", classe: "piece", genre: "f" },
+  { id: "permis", libelle: "Permis de conduire ou carte d’identité", categorie: "identite", classe: "piece", genre: "m" },
+  { id: "naissance", libelle: "Certificat de naissance", categorie: "identite", classe: "piece", genre: "m" },
+  { id: "impots", libelle: "Avis de cotisation (impôts)", categorie: "impots", classe: "courrier", genre: "m" },
+  { id: "aide-sociale", libelle: "Lettre d’aide sociale ou de solidarité sociale", categorie: "impots", classe: "courrier", genre: "f" },
+  { id: "logement", libelle: "Bail ou lettre de logement", categorie: "logement", classe: "courrier", genre: "m" },
+  { id: "domiciliation", libelle: "Attestation de domiciliation", categorie: "logement", classe: "courrier", genre: "f" },
+  { id: "medical", libelle: "Ordonnance ou document médical", categorie: "sante", classe: "courrier", genre: "f" },
+  { id: "revenu", libelle: "Relevé d’emploi ou preuve de revenu", categorie: "impots", classe: "courrier", genre: "m" },
+  { id: "organisme", libelle: "Lettre d’un organisme ou d’un service public", categorie: "logement", classe: "courrier", genre: "f" },
+  { id: "autre", libelle: "Autre", categorie: "autre", classe: "autre", genre: "m" },
+];
+
 export function ajouterDocument(personnes, personneId, champs, moment) {
   const personne = trouverPersonne(personnes, personneId);
   if (!personne) return { ok: false, erreur: "personne" };
-  const nom = String(champs.nom ?? "").trim();
-  if (!nom) return { ok: false, erreur: "vide" };
-  const classe = ["courrier", "piece", "autre"].includes(champs.classe) ? champs.classe : "autre";
-  const demandePartage = Boolean(champs.partage);
+  const type = TYPES_DOCUMENT.find((item) => item.id === champs.type);
+  const precision = String(champs.precision ?? "").trim();
+  const fichier = String(champs.fichier ?? "").trim();
+  if (!type && !fichier) return { ok: false, erreur: "vide" };
+  if (!type) return { ok: false, erreur: "type" };
+  if (type.id === "autre" && !precision) return { ok: false, erreur: "precision" };
+  if (!fichier) return { ok: false, erreur: "fichier" };
+  const parIntervenant = champs.deposePar === "intervenant";
+  const demandePartage = parIntervenant ? Boolean(personne.consentements.partage) : Boolean(champs.partage);
   if (demandePartage && !personne.consentements.partage) return { ok: false, erreur: "consentement" };
+  const titre = type.id === "autre" ? precision.slice(0, 120) : type.libelle;
+  const image = typeof champs.image === "string" && champs.image.startsWith("data:image/") ? champs.image : "";
   const document = {
     id: nouvelId("document"),
-    nom,
-    classe,
+    nom: titre,
+    fichier,
+    type: type.id,
+    classe: type.classe,
+    categorie: type.categorie,
+    genre: type.genre,
     origine: "televerse",
+    deposePar: parIntervenant ? "intervenant" : "membre",
     date: moment.date,
     heure: moment.heure,
-    apercu: "Fichier déposé par la personne.",
-    texte: "Fichier gardé dans ce navigateur. Rien n’a été envoyé.",
+    apercu: parIntervenant ? `${titre}. Déposé par l’intervenante.` : `${titre}. Déposé par la personne.`,
+    texte: `Fichier « ${fichier} » gardé dans ce navigateur. Rien n’a été envoyé.`,
+    image,
     partage: demandePartage,
     papier: "Aucun original papier.",
     consultations: [],
   };
   personne.documents.unshift(document);
-  return { ok: true, document };
+  return { ok: true, document, personne };
 }
 
 export function reglerPartageDocument(personnes, documentId, partage) {

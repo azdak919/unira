@@ -100,11 +100,37 @@ test("Aïcha garde son courrier fermé et sans texte", () => {
 test("un document déposé peut être partagé seulement si le consentement le permet", () => {
   const personnes = personnesInitiales(scenario);
   reglerConsentement(personnes, "mathieu", "partage", false);
-  const refuse = ajouterDocument(personnes, "mathieu", { nom: "note.pdf", classe: "autre", partage: true }, moment);
+  const refuse = ajouterDocument(personnes, "mathieu", { type: "ramq", fichier: "carte.pdf", partage: true }, moment);
   assert.equal(refuse.ok, false);
-  const garde = ajouterDocument(personnes, "mathieu", { nom: "note.pdf", classe: "autre", partage: false }, moment);
+  const garde = ajouterDocument(personnes, "mathieu", { type: "ramq", fichier: "carte.pdf", partage: false }, moment);
   assert.equal(garde.ok, true);
-  assert.equal(trouverPersonne(personnes, "mathieu").documents[0].nom, "note.pdf");
+  assert.equal(trouverPersonne(personnes, "mathieu").documents[0].nom, "Carte d’assurance maladie (RAMQ)");
+  assert.equal(trouverPersonne(personnes, "mathieu").documents[0].fichier, "carte.pdf");
+});
+
+test("le dépôt accepte un type québécois, exige une précision pour Autre, et se voit des deux côtés", () => {
+  const personnes = personnesInitiales(scenario);
+  const vide = ajouterDocument(personnes, "mathieu", {}, moment);
+  assert.equal(vide.ok, false);
+  const sansPrecision = ajouterDocument(personnes, "mathieu", { type: "autre", fichier: "scan.pdf" }, moment);
+  assert.equal(sansPrecision.erreur, "precision");
+  const autre = ajouterDocument(personnes, "mathieu", { type: "autre", precision: "Carte d’autobus", fichier: "photo.jpg" }, moment);
+  assert.equal(autre.ok, true);
+  assert.equal(autre.document.nom, "Carte d’autobus");
+  assert.equal(autre.document.categorie, "autre");
+  assert.equal(autre.document.fichier, "photo.jpg");
+  assert.equal(autre.document.deposePar, "membre");
+  const parEquipe = ajouterDocument(personnes, "mathieu", { type: "logement", fichier: "bail.pdf", deposePar: "intervenant" }, moment);
+  assert.equal(parEquipe.ok, true);
+  assert.equal(parEquipe.document.partage, true);
+  assert.equal(parEquipe.document.deposePar, "intervenant");
+  assert.equal(parEquipe.document.categorie, "logement");
+  const mathieu = trouverPersonne(personnes, "mathieu");
+  assert.equal(mathieu.documents[0].nom, "Bail ou lettre de logement");
+  reglerConsentement(personnes, "aicha", "partage", false);
+  const prive = ajouterDocument(personnes, "aicha", { type: "medical", fichier: "ordonnance.pdf", deposePar: "intervenant" }, moment);
+  assert.equal(prive.ok, true);
+  assert.equal(prive.document.partage, false);
 });
 
 test("la perte verrouille le dépôt puis la remise le rouvre, des deux côtés", () => {

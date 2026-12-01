@@ -276,7 +276,12 @@ export function renduSpecimen(document, personne) {
         <p>${echapper(document.detail || "La demande de logement est reçue. Aucune offre n’est confirmée.")}</p>
         <p>Cette lettre ne donne pas d’adresse de logement.</p>
       `);
-    default:
-      return feuille(document, personne, `<p>${echapper(document.texte || "Fichier déposé dans ce navigateur. Rien n’a été envoyé.")}</p>`);
+    default: {
+      const image = typeof document.image === "string" && document.image.startsWith("data:image/")
+        ? `<img class="specimen-image" alt="Aperçu du fichier déposé" src="${document.image.replace(/"/g, "")}">`
+        : "";
+      const fichier = document.fichier ? `<p class="meta">Fichier : ${echapper(document.fichier)}</p>` : "";
+      return feuille(document, personne, `${image}${fichier}<p>${echapper(document.texte || "Fichier déposé dans ce navigateur. Rien n’a été envoyé.")}</p>`);
+    }
   }
 }
