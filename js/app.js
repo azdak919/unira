@@ -128,7 +128,7 @@ const MOIS_FR = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet
 const JOURS_FR = ["lun.", "mar.", "mer.", "jeu.", "ven.", "sam.", "dim."];
 const ETATS_PLI = {
   numerise: "Numérisé et déposé",
-  "non-ouvert": "Fermé, à remettre en main propre",
+  "non-ouvert": "Fermée, à remettre en main propre",
   "a-retirer": "À retirer au comptoir",
   "scelle-casier": "Enveloppe rigide, au casier",
   "en-transit": "En transit",
@@ -563,6 +563,14 @@ function ligneTextoPli(pli) {
   return "Texto d’arrivée en attente de votre accord pour les textos.";
 }
 
+function phrasePliIntervenant(pli) {
+  if (pli.etat === "non-ouvert") return "Fermée, à remettre en main propre. Personne ne l’ouvre.";
+  if (/votre|vos/.test(pli.detail || "")) return "Ouverte avec l’accord de la personne, numérisée et déposée dans ses documents.";
+  const texto = ligneTextoPli(pli);
+  const etat = ETATS_PLI[pli.etat] || pli.etat;
+  return texto ? `${etat}. ${texto}` : `${etat}. ${pli.detail}`;
+}
+
 function panneauRecuperation(personne, role) {
   const relais = personne.relais || { organisme: "Lauberivière", confiance: "" };
   const rec = personne.recuperation;
@@ -576,7 +584,10 @@ function panneauRecuperation(personne, role) {
     : rec && rec.etat !== "confirmee"
       ? `<button type="button" class="btn primary" data-confirmer-recuperation="${echapper(personne.id)}">Confirmer la récupération accompagnée</button>`
       : "";
-  return `<section class="section" id="recuperation"><h2>Récupération sans appareil</h2><p>${echapper(etat)}</p><p class="meta">Un intervenant de ${echapper(relais.organisme)} peut vous accompagner sur place. ${echapper(relais.confiance || "Votre personne de confiance")} peut aussi être présente.</p>${actions ? `<div class="actions">${actions}</div>` : ""}</section>`;
+  const accompagnement = role === "membre"
+    ? `Un intervenant de ${relais.organisme} peut vous accompagner sur place. ${relais.confiance || "Votre personne de confiance"} peut aussi être présente.`
+    : `Un intervenant de ${relais.organisme} peut l’accompagner sur place. Sa personne de confiance peut aussi être présente.`;
+  return `<section class="section" id="recuperation"><h2>Récupération sans appareil</h2><p>${echapper(etat)}</p><p class="meta">${echapper(accompagnement)}</p>${actions ? `<div class="actions">${actions}</div>` : ""}</section>`;
 }
 
 function carnetContacts(personne) {
@@ -866,7 +877,7 @@ function vueCourrierIntervenant() {
     const protection = personne.domiciliation?.protection
       ? `<p><span class="pill pill-recue">Mode protection</span></p><p class="meta">Garder le lieu de vie confidentiel. L’adresse affichée est l’adresse de correspondance.</p>`
       : "";
-    const plis = personne.plis.map((pli) => `<p class="texte-libre"><strong>${echapper(pli.description)}</strong> — ${echapper(ETATS_PLI[pli.etat] || pli.etat)}. ${echapper(ligneTextoPli(pli) || pli.detail)}</p>`).join("");
+    const plis = personne.plis.map((pli) => `<p class="texte-libre"><strong>${echapper(pli.description)}</strong> — ${echapper(phrasePliIntervenant(pli))}</p>`).join("");
     return `<article class="panel"><h2><a class="nom-lien" href="#/intervenant/personnes/${echapper(personne.id)}">${echapper(nomComplet(personne))}</a></h2><p class="fait-valeur">${phraseEnveloppes(nombre)}</p>${protection}${ligneProcuration}${plis}<div class="actions"><button type="button" class="btn primary" data-lettre="${echapper(personne.id)}">Simuler l’arrivée d’une lettre</button></div></article>`;
   }).join("");
   return `<p class="lede">L’adresse de correspondance a l’apparence d’une adresse civique. Les enveloppes rigides ne sont pas ouvertes. Vous n’êtes pas la personne désignée au courrier.</p><div class="pile">${cartes}</div>`;
