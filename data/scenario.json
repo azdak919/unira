@@ -407,6 +407,71 @@
         "date": "2026-11-29",
         "heure": "09:00"
       },
+      "billets": [
+        {
+          "id": "UN-110",
+          "sujet": "acces",
+          "titre": "Question sur la Clinique du Quai",
+          "statut": "ouvert",
+          "urgent": false,
+          "date": "2026-11-28",
+          "heure": "16:10",
+          "messages": [
+            {
+              "de": "membre",
+              "texte": "La clinique demande l’accès pour la convocation du 2 décembre. Je veux comprendre ce qu’elle pourra voir.",
+              "date": "2026-11-28",
+              "heure": "16:10"
+            }
+          ]
+        },
+        {
+          "id": "UN-104",
+          "sujet": "courrier",
+          "titre": "Enveloppe rigide au casier",
+          "statut": "en-cours",
+          "urgent": false,
+          "date": "2026-11-26",
+          "heure": "10:20",
+          "messages": [
+            {
+              "de": "membre",
+              "texte": "L’enveloppe rigide est au casier 4. Je peux passer la chercher cette semaine.",
+              "date": "2026-11-26",
+              "heure": "10:20"
+            },
+            {
+              "de": "intervenant",
+              "texte": "Elle vous attend au comptoir jusqu’au 2026-12-25. Apportez une pièce d’identité.",
+              "date": "2026-11-26",
+              "heure": "14:05"
+            }
+          ]
+        },
+        {
+          "id": "UN-098",
+          "sujet": "aide",
+          "titre": "Message d’accueil de la boîte vocale",
+          "statut": "regle",
+          "urgent": false,
+          "date": "2026-11-12",
+          "heure": "09:40",
+          "messages": [
+            {
+              "de": "membre",
+              "texte": "Je veux réenregistrer le message d’accueil de ma boîte vocale.",
+              "date": "2026-11-12",
+              "heure": "09:40"
+            },
+            {
+              "de": "intervenant",
+              "texte": "C’est fait. Votre voix est de nouveau le message d’accueil. Le numéro reste le même.",
+              "date": "2026-11-12",
+              "heure": "11:15"
+            }
+          ]
+        }
+      ],
       "rappels": [
         {
           "id": "rappel-rencontre",

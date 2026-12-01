@@ -2,7 +2,7 @@
    Les deux écrans lisent les mêmes personnes. Le contenu d’un courriel
    ou d’un message vocal ne sort jamais vers l’intervenante. */
 
-export const CLE_STOCKAGE = "unira-demo-v5";
+export const CLE_STOCKAGE = "unira-demo-v6";
 export const QUOTA_ENVOIS = 15;
 export const QUOTA_DESTINATAIRES = 5;
 
@@ -25,7 +25,7 @@ export function lirePersonnes(scenario, stockage) {
       const brut = stockage.getItem(CLE_STOCKAGE);
       if (brut) {
         const lu = JSON.parse(brut);
-        if (lu && lu.version === 5 && Array.isArray(lu.personnes) && lu.personnes.length > 0) {
+        if (lu && lu.version === 6 && Array.isArray(lu.personnes) && lu.personnes.length > 0) {
           return lu.personnes;
         }
       }
@@ -38,7 +38,7 @@ export function lirePersonnes(scenario, stockage) {
 
 export function ecrirePersonnes(personnes, stockage) {
   try {
-    stockage.setItem(CLE_STOCKAGE, JSON.stringify({ version: 5, personnes }));
+    stockage.setItem(CLE_STOCKAGE, JSON.stringify({ version: 6, personnes }));
   } catch {
     /* le navigateur refuse le stockage : la visite en cours continue */
   }
@@ -820,4 +820,82 @@ export function envoyerMiniListe(personnes, personneId, identifiants, catalogue,
     ressources: ids,
   });
   return { ok: true, personne, choisis };
+}
+
+export const SUJETS_BILLET = {
+  perte: "Appareil perdu ou volé",
+  courrier: "Problème de courrier ou d’adresse",
+  acces: "Question sur mes accès ou documents",
+  aide: "Aide pour utiliser Unira",
+  autre: "Autre demande",
+};
+
+const STATUTS_BILLET_OK = ["ouvert", "en-cours", "regle"];
+
+function prochainNumeroBillet(personnes) {
+  let max = 110;
+  for (const personne of personnes) {
+    for (const billet of personne.billets || []) {
+      const numero = Number(String(billet.id).replace(/^UN-/, ""));
+      if (numero > max) max = numero;
+    }
+  }
+  return max + 1;
+}
+
+export function trouverBillet(personnes, billetId) {
+  for (const personne of personnes) {
+    const billet = (personne.billets || []).find((item) => item.id === billetId);
+    if (billet) return { personne, billet };
+  }
+  return null;
+}
+
+export function billetsPersonne(personne) {
+  return [...(personne?.billets || [])].sort((a, b) => `${b.date}T${b.heure}`.localeCompare(`${a.date}T${a.heure}`));
+}
+
+export function ouvrirBillet(personnes, personneId, champs, moment) {
+  const personne = trouverPersonne(personnes, personneId);
+  if (!personne) return { ok: false, erreur: "personne" };
+  const sujet = String(champs.sujet || "");
+  if (!SUJETS_BILLET[sujet]) return { ok: false, erreur: "sujet" };
+  const texte = String(champs.texte ?? "").trim();
+  if (!texte) return { ok: false, erreur: "vide" };
+  if (!personne.billets) personne.billets = [];
+  const billet = {
+    id: `UN-${prochainNumeroBillet(personnes)}`,
+    sujet,
+    titre: SUJETS_BILLET[sujet],
+    statut: "ouvert",
+    urgent: sujet === "perte",
+    date: moment.date,
+    heure: moment.heure,
+    messages: [{ de: champs.de === "intervenant" ? "intervenant" : "membre", texte: texte.slice(0, 2000), date: moment.date, heure: moment.heure }],
+  };
+  personne.billets.unshift(billet);
+  if (sujet === "perte") preparerRecuperation(personnes, personneId, "relais", moment);
+  return { ok: true, personne, billet };
+}
+
+export function repondreBillet(personnes, billetId, texte, moment, de) {
+  const trouve = trouverBillet(personnes, billetId);
+  if (!trouve) return { ok: false, erreur: "introuvable" };
+  const message = String(texte ?? "").trim();
+  if (!message) return { ok: false, erreur: "vide" };
+  trouve.billet.messages.push({
+    de: de === "intervenant" ? "intervenant" : "membre",
+    texte: message.slice(0, 2000),
+    date: moment.date,
+    heure: moment.heure,
+  });
+  return { ok: true, ...trouve };
+}
+
+export function changerStatutBillet(personnes, billetId, statut) {
+  if (!STATUTS_BILLET_OK.includes(statut)) return { ok: false, erreur: "statut" };
+  const trouve = trouverBillet(personnes, billetId);
+  if (!trouve) return { ok: false, erreur: "introuvable" };
+  trouve.billet.statut = statut;
+  return { ok: true, ...trouve };
 }

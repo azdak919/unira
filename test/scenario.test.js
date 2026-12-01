@@ -14,7 +14,9 @@ import {
   ajouterRendezVous,
   apercuIntervenant,
   basculerEtapeDemarche,
+  billetsPersonne,
   changerAcces,
+  changerStatutBillet,
   classerAcces,
   confirmerRecuperation,
   confirmerRendezVous,
@@ -41,7 +43,9 @@ import {
   reglerConsentement,
   reglerPartageDocument,
   reporterRendezVous,
+  ouvrirBillet,
   repondreAccesEquipe,
+  repondreBillet,
   resumeCourriel,
   signalerPerte,
   trouverPersonne,
@@ -349,6 +353,28 @@ test("les cinq ajouts restent portables, privés et synchronisés", () => {
   assert.match(attestation, /SPÉCIMEN — DONNÉES FICTIVES/);
   assert.match(attestation, /ne révèle pas le lieu de vie/);
   assert.match(attestation, /120, rue des Berges/);
+});
+
+test("un billet ouvert des deux côtés change de statut et reçoit une réponse", () => {
+  const personnes = personnesInitiales(scenario);
+  const camille = trouverPersonne(personnes, "camille");
+  const statuts = billetsPersonne(camille).map((billet) => billet.statut);
+  assert.equal(statuts.includes("ouvert"), true);
+  assert.equal(statuts.includes("en-cours"), true);
+  assert.equal(statuts.includes("regle"), true);
+  const cree = ouvrirBillet(personnes, "camille", { sujet: "perte", texte: "Mon téléphone a disparu ce matin." }, moment);
+  assert.equal(cree.ok, true);
+  assert.equal(cree.billet.urgent, true);
+  assert.equal(cree.billet.statut, "ouvert");
+  assert.equal(camille.recuperation.voie, "relais");
+  assert.equal(changerStatutBillet(personnes, cree.billet.id, "en-cours").billet.statut, "en-cours");
+  const reponse = repondreBillet(personnes, cree.billet.id, "On prépare la récupération à Lauberivière.", moment, "intervenant");
+  assert.equal(reponse.ok, true);
+  assert.equal(reponse.billet.messages.at(-1).de, "intervenant");
+  assert.equal(changerStatutBillet(personnes, cree.billet.id, "regle").billet.statut, "regle");
+  assert.equal(changerStatutBillet(personnes, cree.billet.id, "ouvert").billet.statut, "ouvert");
+  const compte = ouvrirBillet(personnes, "alexis", { sujet: "courrier", texte: "Alexis passe au comptoir sans téléphone.", de: "intervenant" }, moment);
+  assert.equal(compte.billet.messages[0].de, "intervenant");
 });
 
 test("le scénario ne contient pas de solde ni de carte de paiement", () => {
