@@ -8,13 +8,17 @@ import {
   ajouterCourriel,
   ajouterDemarche,
   ajouterDocument,
+  ajouterRendezVous,
   apercuIntervenant,
   basculerEtapeDemarche,
+  changerAcces,
+  classerAcces,
   confirmerRendezVous,
   contenuDocumentVisible,
   demanderAccesEquipe,
   envoyerRappelTexto,
   etatAccesEquipe,
+  evenementsAgenda,
   marquerRemise,
   mentionNonPartage,
   noterConsultation,
@@ -22,6 +26,7 @@ import {
   peutConfirmerRendezVous,
   reglerConsentement,
   reglerPartageDocument,
+  reporterRendezVous,
   repondreAccesEquipe,
   resumeCourriel,
   signalerPerte,
@@ -197,6 +202,70 @@ test("les trois correctifs et le flux d’accès à l’équipe de soins", () =>
   assert.equal(contenuDocumentVisible(camille, camille.documents.find((document) => document.id === "doc-convocation"), "intervenant"), true);
   assert.equal(repondreAccesEquipe(personnes, "camille", "retirer", moment).ok, true);
   assert.equal(contenuDocumentVisible(trouverPersonne(personnes, "camille"), trouverPersonne(personnes, "camille").documents.find((document) => document.id === "doc-convocation"), "intervenant"), false);
+});
+
+test("les accès actifs, en attente et inactifs se déplacent des deux côtés", () => {
+  const personnes = personnesInitiales(scenario);
+  const camille = trouverPersonne(personnes, "camille");
+  const depart = classerAcces(camille);
+  assert.equal(depart.actifs.some((acces) => acces.organisme === "Maison des Berges" && acces.contact === "Samira Nguyen"), true);
+  assert.equal(depart.attente.some((acces) => acces.organisme === "Clinique du Quai"), true);
+  const impot = depart.inactifs.find((acces) => acces.id === "acces-impot");
+  const logement = depart.inactifs.find((acces) => acces.id === "acces-logement");
+  assert.equal(impot.dateActivation, "2026-04-02");
+  assert.equal(impot.dateFin, "2026-05-01");
+  assert.equal(impot.motifDetail, "Retiré par Camille");
+  assert.equal(logement.dateActivation, "2026-07-10");
+  assert.equal(logement.dateFin, "2026-09-15");
+  assert.equal(logement.motif, "expire");
+
+  assert.equal(changerAcces(personnes, "camille", "acces-berges", "retirer", moment, "Retiré par Camille").ok, true);
+  assert.equal(classerAcces(camille).actifs.some((acces) => acces.id === "acces-berges"), false);
+  assert.equal(classerAcces(camille).inactifs.find((acces) => acces.id === "acces-berges").dateFin, moment.date);
+  assert.equal(camille.consentements.partage, false);
+
+  assert.equal(changerAcces(personnes, "camille", "acces-quai", "autoriser", moment).ok, true);
+  assert.equal(classerAcces(camille).actifs.some((acces) => acces.id === "acces-quai"), true);
+
+  assert.equal(changerAcces(personnes, "camille", "acces-logement", "demander", moment).ok, true);
+  assert.equal(classerAcces(camille).attente.some((acces) => acces.id === "acces-logement"), true);
+  assert.equal(changerAcces(personnes, "camille", "acces-logement", "annuler", moment).ok, true);
+  assert.equal(classerAcces(camille).inactifs.find((acces) => acces.id === "acces-logement").motif, "expire");
+
+  assert.equal(changerAcces(personnes, "camille", "acces-impot", "reactiver", moment).ok, true);
+  assert.equal(classerAcces(camille).actifs.some((acces) => acces.id === "acces-impot"), true);
+
+  const alexis = trouverPersonne(personnes, "alexis");
+  assert.equal(classerAcces(alexis).inactifs.some((acces) => acces.equipeSoins), true);
+  assert.equal(demanderAccesEquipe(personnes, "alexis", moment).ok, true);
+  assert.equal(classerAcces(alexis).attente.length, 1);
+  assert.equal(etatAccesEquipe(alexis), "en-attente");
+  assert.equal(repondreAccesEquipe(personnes, "alexis", "refuser", moment).ok, true);
+  assert.equal(classerAcces(alexis).inactifs.find((acces) => acces.equipeSoins).motif, "refuse");
+});
+
+test("l’agenda réunit les rendez-vous et les échéances, et suit un report", () => {
+  const personnes = personnesInitiales(scenario);
+  const camille = trouverPersonne(personnes, "camille");
+  const evenements = evenementsAgenda(camille);
+  assert.equal(evenements.some((evenement) => evenement.id === "rdv-clinique" && evenement.date === "2026-12-02"), true);
+  assert.equal(evenements.some((evenement) => evenement.id === "rdv-impot"), true);
+  assert.equal(evenements.some((evenement) => evenement.id === "rdv-passe" && evenement.organisme.includes("habitation")), true);
+  assert.equal(evenements.some((evenement) => evenement.id === "exp-doc-piece" && evenement.date === "2027-01-15"), true);
+  assert.equal(evenements.some((evenement) => evenement.id === "pli-pli-rigide" && evenement.date === "2026-12-25"), true);
+  assert.equal(confirmerRendezVous(personnes, "rdv-clinique").rdv.statut, "confirme");
+  assert.equal(evenementsAgenda(camille).find((evenement) => evenement.id === "rdv-clinique").statut, "confirme");
+  assert.equal(reporterRendezVous(personnes, "rdv-clinique").rdv.date, "2026-12-09");
+  assert.equal(evenementsAgenda(camille).find((evenement) => evenement.id === "rdv-clinique").date, "2026-12-09");
+  const ajoute = ajouterRendezVous(personnes, "camille", {
+    objet: "Suivi au téléphone",
+    organisme: "Maison des Berges",
+    date: "2026-12-16",
+    heure: "11:00",
+    lieu: "Au téléphone",
+  });
+  assert.equal(ajoute.ok, true);
+  assert.equal(evenementsAgenda(camille).some((evenement) => evenement.id === ajoute.rdv.id), true);
 });
 
 test("une adresse de courriel se coupe après @ ou un point", () => {

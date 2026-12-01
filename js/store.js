@@ -2,7 +2,7 @@
    Les deux écrans lisent les mêmes personnes. Le contenu d’un courriel
    ou d’un message vocal ne sort jamais vers l’intervenante. */
 
-export const CLE_STOCKAGE = "unira-demo-v3";
+export const CLE_STOCKAGE = "unira-demo-v4";
 export const QUOTA_ENVOIS = 15;
 export const QUOTA_DESTINATAIRES = 5;
 
@@ -25,7 +25,7 @@ export function lirePersonnes(scenario, stockage) {
       const brut = stockage.getItem(CLE_STOCKAGE);
       if (brut) {
         const lu = JSON.parse(brut);
-        if (lu && lu.version === 3 && Array.isArray(lu.personnes) && lu.personnes.length > 0) {
+        if (lu && lu.version === 4 && Array.isArray(lu.personnes) && lu.personnes.length > 0) {
           return lu.personnes;
         }
       }
@@ -38,7 +38,7 @@ export function lirePersonnes(scenario, stockage) {
 
 export function ecrirePersonnes(personnes, stockage) {
   try {
-    stockage.setItem(CLE_STOCKAGE, JSON.stringify({ version: 3, personnes }));
+    stockage.setItem(CLE_STOCKAGE, JSON.stringify({ version: 4, personnes }));
   } catch {
     /* le navigateur refuse le stockage : la visite en cours continue */
   }
@@ -159,29 +159,93 @@ export function reglerConsentement(personnes, personneId, cle, valeur) {
   if (!personne) return { ok: false, erreur: "personne" };
   personne.consentements[cle] = Boolean(valeur);
   if (cle === "partage") {
-    const acces = assurerAcces(personne);
-    if (valeur) acces.etat = "active";
-    else {
-      acces.etat = "desactive";
+    if (valeur) {
+      const equipe = assurerAccesEquipe(personne);
+      equipe.statut = "actif";
+      equipe.dateFin = null;
+      equipe.motif = null;
+      equipe.motifDetail = null;
+    } else {
+      const equipe = accesEquipeSoins(personne);
+      if (equipe && equipe.statut === "actif") {
+        equipe.statut = "inactif";
+        equipe.motif = "retire";
+        equipe.motifDetail = equipe.motifDetail || "Retiré par la personne";
+      }
       for (const document of personne.documents) document.partage = false;
     }
+    memoriserEtatEquipe(personne);
   }
   return { ok: true, personne };
 }
 
-function assurerAcces(personne) {
+const EQUIPE_SOINS = {
+  id: "acces-berges",
+  organisme: "Maison des Berges",
+  equipe: "équipe de soins",
+  contact: "Samira Nguyen",
+  portee: "Documents que la personne choisit, un à un, et le suivi administratif.",
+};
+
+export function listeAcces(personne) {
+  if (!Array.isArray(personne.acces)) personne.acces = [];
+  return personne.acces;
+}
+
+export function classerAcces(personne) {
+  const liste = listeAcces(personne);
+  const rang = (acces) => acces.dateFin || acces.dateActivation || acces.dateDemande || "";
+  const tri = (a, b) => rang(b).localeCompare(rang(a));
+  return {
+    actifs: liste.filter((acces) => acces.statut === "actif").sort(tri),
+    attente: liste.filter((acces) => acces.statut === "en-attente").sort(tri),
+    inactifs: liste.filter((acces) => acces.statut === "inactif" && (acces.dateActivation || acces.motif)).sort(tri),
+  };
+}
+
+export function accesEquipeSoins(personne) {
+  return listeAcces(personne).find((acces) => acces.equipeSoins) || null;
+}
+
+export function assurerAccesEquipe(personne, contexte = {}) {
+  const existant = accesEquipeSoins(personne);
+  if (existant) return existant;
+  const acces = {
+    ...EQUIPE_SOINS,
+    ...contexte,
+    id: EQUIPE_SOINS.id,
+    equipeSoins: true,
+    statut: "inactif",
+    dateActivation: null,
+    dateFin: null,
+    dateDemande: null,
+    motif: null,
+    motifDetail: null,
+  };
+  listeAcces(personne).unshift(acces);
+  return acces;
+}
+
+function memoriserEtatEquipe(personne) {
+  const equipe = accesEquipeSoins(personne);
+  const etat = !equipe
+    ? (personne.consentements.partage ? "active" : "desactive")
+    : equipe.statut === "actif"
+      ? "active"
+      : equipe.statut === "en-attente"
+        ? "en-attente"
+        : "desactive";
   if (!personne.accesEquipe || typeof personne.accesEquipe !== "object") {
-    personne.accesEquipe = {
-      etat: personne.consentements.partage ? "active" : "desactive",
-      journal: [],
-    };
+    personne.accesEquipe = { etat, journal: [] };
   }
   if (!Array.isArray(personne.accesEquipe.journal)) personne.accesEquipe.journal = [];
+  personne.accesEquipe.etat = etat;
   return personne.accesEquipe;
 }
 
 function noterAcces(personne, moment, action) {
-  assurerAcces(personne).journal.unshift({
+  if (!moment) return;
+  memoriserEtatEquipe(personne).journal.unshift({
     date: moment.date,
     heure: moment.heure,
     action,
@@ -189,9 +253,13 @@ function noterAcces(personne, moment, action) {
 }
 
 export function etatAccesEquipe(personne) {
-  const acces = assurerAcces(personne);
-  if (personne.consentements.partage) return "active";
-  return acces.etat === "en-attente" ? "en-attente" : "desactive";
+  const equipe = accesEquipeSoins(personne);
+  if (equipe) {
+    if (equipe.statut === "actif") return "active";
+    if (equipe.statut === "en-attente") return "en-attente";
+    return "desactive";
+  }
+  return personne.consentements?.partage ? "active" : "desactive";
 }
 
 export function mentionNonPartage(document) {
@@ -203,40 +271,103 @@ export function peutConfirmerRendezVous(rdv) {
   return rdv.statut !== "confirme";
 }
 
-export function demanderAccesEquipe(personnes, personneId, moment) {
+const PHRASES_ACCES = {
+  autoriser: "Accès donné à l’équipe de soins",
+  reactiver: "Accès donné à l’équipe de soins",
+  refuser: "Demande refusée par la personne",
+  retirer: "Accès retiré par la personne",
+  demander: "Demande envoyée par l’équipe de soins",
+  annuler: "Demande annulée par l’équipe de soins",
+};
+
+export function changerAcces(personnes, personneId, accesId, action, moment, detail) {
   const personne = trouverPersonne(personnes, personneId);
   if (!personne) return { ok: false, erreur: "personne" };
-  if (etatAccesEquipe(personne) === "active") return { ok: false, erreur: "deja", personne };
-  const acces = assurerAcces(personne);
-  if (acces.etat === "en-attente") return { ok: false, erreur: "attente", personne };
-  acces.etat = "en-attente";
-  noterAcces(personne, moment, "Demande envoyée par l’équipe de soins");
-  return { ok: true, personne };
+  const acces = listeAcces(personne).find((item) => item.id === accesId);
+  if (!acces) return { ok: false, erreur: "introuvable" };
+  const quand = moment?.date || "";
+
+  if (action === "autoriser") {
+    if (acces.statut !== "en-attente") return { ok: false, erreur: "etat", personne };
+    acces.statut = "actif";
+    acces.dateActivation = quand;
+    acces.dateFin = null;
+    acces.motif = null;
+    acces.motifDetail = null;
+    acces.motifAvant = null;
+    acces.detailAvant = null;
+    acces.finAvant = null;
+  } else if (action === "refuser") {
+    if (acces.statut !== "en-attente") return { ok: false, erreur: "etat", personne };
+    acces.statut = "inactif";
+    acces.motif = "refuse";
+    acces.motifDetail = detail || "Refusé";
+    if (!acces.dateActivation) acces.dateFin = quand;
+  } else if (action === "retirer") {
+    if (acces.statut !== "actif") return { ok: false, erreur: "etat", personne };
+    acces.statut = "inactif";
+    acces.motif = "retire";
+    acces.motifDetail = detail || "Retiré par la personne";
+    acces.dateFin = quand;
+  } else if (action === "reactiver") {
+    if (acces.statut !== "inactif") return { ok: false, erreur: "etat", personne };
+    acces.statut = "actif";
+    acces.dateActivation = quand;
+    acces.dateFin = null;
+    acces.motif = null;
+    acces.motifDetail = null;
+  } else if (action === "demander") {
+    if (acces.statut === "actif") return { ok: false, erreur: "deja", personne };
+    if (acces.statut === "en-attente") return { ok: false, erreur: "attente", personne };
+    acces.motifAvant = acces.motif;
+    acces.detailAvant = acces.motifDetail;
+    acces.finAvant = acces.dateFin;
+    acces.statut = "en-attente";
+    acces.dateDemande = quand;
+  } else if (action === "annuler") {
+    if (acces.statut !== "en-attente") return { ok: false, erreur: "etat", personne };
+    if (acces.dateActivation || acces.motifAvant) {
+      acces.statut = "inactif";
+      acces.motif = acces.motifAvant || "retire";
+      acces.motifDetail = acces.detailAvant || "Retiré par la personne";
+      acces.dateFin = acces.finAvant || acces.dateFin;
+    } else {
+      acces.statut = "ferme";
+    }
+  } else {
+    return { ok: false, erreur: "decision", personne };
+  }
+
+  if (acces.equipeSoins) {
+    personne.consentements.partage = acces.statut === "actif";
+    if (acces.statut !== "actif") {
+      for (const document of personne.documents || []) document.partage = false;
+    }
+    memoriserEtatEquipe(personne);
+    if (PHRASES_ACCES[action]) noterAcces(personne, moment, PHRASES_ACCES[action]);
+  }
+  return { ok: true, personne, acces };
+}
+
+export function demanderAccesEquipe(personnes, personneId, moment, contexte = {}) {
+  const personne = trouverPersonne(personnes, personneId);
+  if (!personne) return { ok: false, erreur: "personne" };
+  const equipe = assurerAccesEquipe(personne, contexte);
+  return changerAcces(personnes, personneId, equipe.id, "demander", moment);
 }
 
 export function repondreAccesEquipe(personnes, personneId, decision, moment) {
   const personne = trouverPersonne(personnes, personneId);
   if (!personne) return { ok: false, erreur: "personne" };
-  const acces = assurerAcces(personne);
-  if (decision === "donner") {
-    personne.consentements.partage = true;
-    acces.etat = "active";
-    noterAcces(personne, moment, "Accès donné à l’équipe de soins");
-    return { ok: true, personne };
+  const equipe = assurerAccesEquipe(personne);
+  const action = decision === "donner"
+    ? (equipe.statut === "en-attente" ? "autoriser" : "reactiver")
+    : decision;
+  if (!["autoriser", "reactiver", "refuser", "retirer"].includes(action)) {
+    return { ok: false, erreur: "decision", personne };
   }
-  if (decision === "refuser") {
-    acces.etat = "desactive";
-    noterAcces(personne, moment, "Demande refusée par la personne");
-    return { ok: true, personne };
-  }
-  if (decision === "retirer") {
-    personne.consentements.partage = false;
-    acces.etat = "desactive";
-    for (const document of personne.documents) document.partage = false;
-    noterAcces(personne, moment, "Accès retiré par la personne");
-    return { ok: true, personne };
-  }
-  return { ok: false, erreur: "decision" };
+  const detail = decision === "retirer" ? "Retiré par la personne" : decision === "refuser" ? "Refusé" : "";
+  return changerAcces(personnes, personneId, equipe.id, action, moment, detail);
 }
 
 export function reglerOriginaux(personnes, personneId, valeur) {
@@ -386,6 +517,66 @@ export function ajouterRendezVous(personnes, personneId, champs) {
   personne.rendezvous.push(rdv);
   personne.rendezvous.sort((a, b) => `${a.date}T${a.heure}`.localeCompare(`${b.date}T${b.heure}`));
   return { ok: true, rdv, personne };
+}
+
+export function evenementsAgenda(personne) {
+  const evenements = [];
+  for (const rdv of personne.rendezvous || []) {
+    evenements.push({
+      id: rdv.id,
+      type: "rendez-vous",
+      date: rdv.date,
+      heure: rdv.heure || "",
+      titre: rdv.objet,
+      organisme: rdv.organisme || "",
+      service: rdv.service || "",
+      lieu: rdv.lieu || "",
+      statut: rdv.statut || "",
+      documentId: rdv.documentId || null,
+      rappelTexto: rdv.rappelTexto?.libelle || "",
+      rappelVocal: rdv.rappelVocal?.libelle || "",
+      personneId: personne.id,
+    });
+  }
+  for (const document of personne.documents || []) {
+    if (!document.expiration) continue;
+    evenements.push({
+      id: `exp-${document.id}`,
+      type: "echeance",
+      date: document.expiration,
+      heure: "",
+      titre: `Expiration · ${document.nom}`,
+      organisme: document.organisme || "",
+      service: "",
+      lieu: "",
+      statut: document.validite || "echeance",
+      documentId: document.id,
+      rappelTexto: "",
+      rappelVocal: "",
+      personneId: personne.id,
+    });
+  }
+  for (const pli of personne.plis || []) {
+    if (!pli.limite) continue;
+    evenements.push({
+      id: `pli-${pli.id}`,
+      type: "echeance",
+      date: pli.limite,
+      heure: "",
+      titre: `Limite du casier · ${pli.description}`,
+      organisme: "Unira",
+      service: pli.casier ? `Casier ${pli.casier}` : "",
+      lieu: "Casier de correspondance",
+      statut: "echeance",
+      documentId: null,
+      rappelTexto: "",
+      rappelVocal: "",
+      detail: pli.detail || "",
+      personneId: personne.id,
+    });
+  }
+  evenements.sort((a, b) => `${a.date}T${a.heure || "99:99"}`.localeCompare(`${b.date}T${b.heure || "99:99"}`));
+  return evenements;
 }
 
 export function envoyerRappelTexto(personnes, rdvId, moment) {

@@ -631,6 +631,7 @@ fieldset legend { padding: 0 0.25rem; font-weight: 700; }
 .entity-list li + li { border-top: 1px solid var(--border); }
 
 .entity-list a,
+.entity-list .agenda-ligne,
 .ligne-statique {
   display: flex;
   flex-wrap: wrap;
@@ -644,11 +645,34 @@ fieldset legend { padding: 0 0.25rem; font-weight: 700; }
 
 .ligne-statique > div:first-child { flex: 1; min-width: 12rem; }
 
-.entity-list a:hover { background: color-mix(in oklab, var(--muted) 70%, transparent); }
+.entity-list a:hover,
+.entity-list .agenda-ligne:hover { background: color-mix(in oklab, var(--muted) 70%, transparent); }
+
+.agenda-ligne {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
 
 #admin-main a:link,
 #admin-main a:visited {
   color: var(--prune);
+}
+
+#admin-main a.btn:link,
+#admin-main a.btn:visited,
+#admin-main a.btn:hover {
+  color: var(--foreground);
+}
+
+#admin-main a.btn.primary:link,
+#admin-main a.btn.primary:visited,
+#admin-main a.btn.primary:hover {
+  color: #ffffff;
 }
 
 #admin-main a:hover {
@@ -659,6 +683,18 @@ html.dark #admin-main a:link,
 html.dark #admin-main a:visited,
 html.dark #admin-main a:hover {
   color: #f0c4e4;
+}
+
+html.dark #admin-main a.btn:link,
+html.dark #admin-main a.btn:visited,
+html.dark #admin-main a.btn:hover {
+  color: var(--foreground);
+}
+
+html.dark #admin-main a.btn.primary:link,
+html.dark #admin-main a.btn.primary:visited,
+html.dark #admin-main a.btn.primary:hover {
+  color: #ffffff;
 }
 
 .nom-lien {
@@ -978,6 +1014,8 @@ dialog p { margin: 0; }
     flex: 0 0 auto;
   }
 
+  .nav-badge { margin-left: 0.35rem; }
+
   .admin-nav svg { display: none; }
 
   .admin-sidebar-foot {
@@ -1064,6 +1102,133 @@ dialog p { margin: 0; }
 .acces-compact { margin-bottom: 0.85rem; }
 
 .acces-compact .actions { margin-top: 0.55rem; }
+
+.nav-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.25rem;
+  height: 1.25rem;
+  margin-left: auto;
+  padding: 0 0.35rem;
+  border-radius: 999px;
+  background: var(--prune);
+  color: #fff;
+  font-size: 0.72rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.admin-nav a[aria-current="page"] .nav-badge {
+  background: var(--prune);
+  color: #fff;
+}
+
+.acces-resume {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1rem;
+  margin: 0 0 1.15rem;
+  padding: 0.85rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: calc(var(--radius) + 0.1rem);
+  background: var(--card);
+}
+
+.acces-resume p { margin: 0; }
+
+.acces-section h2 { margin-bottom: 0.7rem; }
+
+.acces-carte h3 { margin: 0 0 0.35rem; }
+
+.agenda-barre {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin: 0 0 0.75rem;
+}
+
+.agenda-mois {
+  margin: 0;
+  font-weight: 700;
+}
+
+.agenda-grille {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 0.3rem;
+}
+
+.agenda-entete {
+  padding: 0.15rem 0;
+  color: var(--muted-foreground);
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-align: center;
+}
+
+.agenda-jour {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.15rem;
+  min-height: 2.75rem;
+  padding: 0.2rem;
+  border: 1px solid var(--border);
+  border-radius: 0.45rem;
+  background: var(--card);
+  color: inherit;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.agenda-jour.hors {
+  opacity: 0.45;
+}
+
+.agenda-jour.aujourdhui {
+  border-color: var(--prune);
+}
+
+.agenda-jour.choisi,
+.agenda-jour[aria-pressed="true"] {
+  background: var(--accent);
+  color: var(--accent-foreground);
+}
+
+.agenda-points {
+  display: flex;
+  gap: 0.15rem;
+  min-height: 0.4rem;
+}
+
+.agenda-point {
+  width: 0.4rem;
+  height: 0.4rem;
+  border-radius: 50%;
+  background: var(--prune);
+}
+
+.agenda-point.echeance { background: var(--muted-foreground); }
+
+.agenda-legende {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin-top: 0.55rem;
+}
+
+.agenda-legende .agenda-point { display: inline-block; }
+
+.filtre-agenda { max-width: 22rem; margin-bottom: 1rem; }
+
+.rdv-groupe h2 { font-size: 1.05rem; }
 
 .doc-grille {
   display: grid;

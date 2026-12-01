@@ -245,7 +245,8 @@
           "date": "2026-11-25",
           "etat": "scelle-casier",
           "casier": "4",
-          "detail": "Non ouverte. Elle reste au casier 4 jusqu’à ce que vous la récupériez."
+          "limite": "2026-12-25",
+          "detail": "Non ouverte. Elle reste au casier 4. Limite de conservation : 2026-12-25."
         }
       ],
       "rappels": [
@@ -490,7 +491,65 @@
             "action": "Accès donné à l’équipe de soins"
           }
         ]
-      }
+      },
+      "acces": [
+        {
+          "id": "acces-berges",
+          "organisme": "Maison des Berges",
+          "equipe": "équipe de soins",
+          "contact": "Samira Nguyen",
+          "portee": "Documents que vous choisissez, un à un, et le suivi administratif.",
+          "statut": "actif",
+          "equipeSoins": true,
+          "dateActivation": "2026-11-27",
+          "dateFin": null,
+          "dateDemande": "2026-11-27",
+          "motif": null,
+          "motifDetail": null
+        },
+        {
+          "id": "acces-quai",
+          "organisme": "Clinique du Quai",
+          "equipe": "Santé Québec / CIUSSS de la Capitale-Nationale",
+          "contact": "",
+          "portee": "Suivi de la convocation du 2 décembre.",
+          "statut": "en-attente",
+          "equipeSoins": false,
+          "dateActivation": null,
+          "dateFin": null,
+          "dateDemande": "2026-11-28",
+          "motif": null,
+          "motifDetail": null
+        },
+        {
+          "id": "acces-impot",
+          "organisme": "Clinique d’impôt communautaire",
+          "equipe": "",
+          "contact": "",
+          "portee": "Pièces d’impôt pour la déclaration.",
+          "statut": "inactif",
+          "equipeSoins": false,
+          "dateActivation": "2026-04-02",
+          "dateFin": "2026-05-01",
+          "dateDemande": "2026-04-01",
+          "motif": "retire",
+          "motifDetail": "Retiré par Camille"
+        },
+        {
+          "id": "acces-logement",
+          "organisme": "Aide au logement Cap-aux-Bouleaux",
+          "equipe": "",
+          "contact": "",
+          "portee": "Dossier de logement et pièces demandées par l’aide.",
+          "statut": "inactif",
+          "equipeSoins": false,
+          "dateActivation": "2026-07-10",
+          "dateFin": "2026-09-15",
+          "dateDemande": "2026-07-08",
+          "motif": "expire",
+          "motifDetail": "Expiré"
+        }
+      ]
     },
     {
       "id": "alexis",
@@ -592,7 +651,23 @@
       "accesEquipe": {
         "etat": "desactive",
         "journal": []
-      }
+      },
+      "acces": [
+        {
+          "id": "acces-berges",
+          "organisme": "Maison des Berges",
+          "equipe": "équipe de soins",
+          "contact": "Samira Nguyen",
+          "portee": "Documents choisis un à un et suivi administratif.",
+          "statut": "inactif",
+          "equipeSoins": true,
+          "dateActivation": "2026-10-01",
+          "dateFin": "2026-11-15",
+          "dateDemande": "2026-09-28",
+          "motif": "retire",
+          "motifDetail": "Retiré par la personne"
+        }
+      ]
     },
     {
       "id": "aicha",
