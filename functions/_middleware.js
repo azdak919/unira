@@ -25,6 +25,8 @@ export async function onRequest(contexte) {
     return traiterConnexion(request, env);
   }
 
+  if (estJeuNeutre(chemin)) return proteger(await next());
+
   const session = await lireSession(request, env);
   if (session) return proteger(await next());
 
@@ -34,6 +36,10 @@ export async function onRequest(contexte) {
 
 function identifiantsPresents(env) {
   return Boolean(String(env?.DEMO_USER ?? "").trim() && String(env?.DEMO_PASS ?? "").trim());
+}
+
+function estJeuNeutre(chemin) {
+  return chemin === "/jeu" || chemin === "/jeu/index.html";
 }
 
 function estNavigation(request, chemin) {

@@ -110,6 +110,11 @@ import {
   htmlBadgesPartage,
   htmlVisio,
 } from "./ecrans.js";
+import {
+  effacerEtatLocal,
+  interpreterEchap,
+  verrouillerSession,
+} from "./sortie-rapide.js";
 
 pdfjs.GlobalWorkerOptions.workerSrc = new URL("../vendor/pdfjs/pdf.worker.min.js", import.meta.url).href;
 const POLICE_PDF = new URL("../vendor/pdfjs/standard_fonts/", import.meta.url).href;
@@ -204,6 +209,8 @@ const ETAPES_PERTE = [
 let scenario = null;
 let personnes = [];
 let garderFocusSelecteur = false;
+let dernierEchap = 0;
+let sortieEnCours = false;
 let toastTimer = 0;
 
 function icone(nom) {
@@ -1689,6 +1696,7 @@ function afficherSortie() {
 }
 
 function afficher(options = {}) {
+  if (sortieEnCours) return;
   document.getElementById("apercu")?.close();
   majOutils();
   for (const bouton of document.querySelectorAll(".vue-switch [data-basculer]")) bouton.disabled = false;
@@ -2078,6 +2086,10 @@ function gererClicInterface(event) {
 }
 
 function onClic(event) {
+  if (event.target.closest("#quitter-rapidement")) {
+    quitterRapidement();
+    return;
+  }
   const radio = event.target.closest("[data-basculer]");
   if (radio) {
     if (sessionFermee()) return;
@@ -2832,16 +2844,57 @@ function cacherEcran() {
   afficher();
 }
 
+function masquerPourSortie() {
+  document.documentElement.classList.add("sortie-en-cours");
+  document.title = "2048 — Casse-tête";
+  for (const id of ["marque-laterale", "marque-mobile", "titre"]) {
+    const element = document.getElementById(id);
+    if (element) element.textContent = "";
+  }
+  for (const id of ["admin-nav", "admin-main"]) {
+    document.getElementById(id)?.replaceChildren();
+  }
+  for (const boite of document.querySelectorAll("dialog[open]")) {
+    try { boite.close(); } catch { /* déjà fermée */ }
+  }
+}
+
+async function quitterRapidement() {
+  if (sortieEnCours) return;
+  sortieEnCours = true;
+  masquerPourSortie();
+  try { effacerEtatLocal(sessionStorage, localStorage); } catch { /* la navigation continue */ }
+  personnes = [];
+  scenario = null;
+  const sortie = await verrouillerSession(fetch);
+  window.location.replace(sortie.replace);
+}
+
 function reprendreEcran() {
   try { sessionStorage.removeItem("unira-session-fermee"); } catch { /* on reprend quand même */ }
   afficher({ focus: "titre" });
 }
 
 function onEchap(event) {
-  if (event.key !== "Escape" || sessionFermee()) return;
-  if (document.querySelector("dialog[open]")) return;
-  event.preventDefault();
-  cacherEcran();
+  if (event.key !== "Escape" || sortieEnCours) return;
+  const decision = interpreterEchap({
+    touche: event.key,
+    repetition: event.repeat,
+    dialogueOuvert: Boolean(document.querySelector("dialog[open]")),
+    ecranCache: sessionFermee(),
+    dernier: dernierEchap,
+    maintenant: Date.now(),
+  });
+  dernierEchap = decision.dernier;
+  if (decision.action === "quitter") {
+    event.preventDefault();
+    quitterRapidement();
+    return;
+  }
+  if (decision.action === "cacher") {
+    event.preventDefault();
+    cacherEcran();
+  }
 }
 
 function onToucheSelecteur(event) {

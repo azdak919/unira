@@ -3,6 +3,21 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <script>
+    (function () {
+      function partir() {
+        try {
+          if (sessionStorage.getItem("unira-sortie-rapide") !== "1") return;
+        } catch (e) {
+          return;
+        }
+        document.documentElement.hidden = true;
+        location.replace("/jeu/");
+      }
+      partir();
+      window.addEventListener("pageshow", partir);
+    })();
+  </script>
   <meta name="description" content="Démo fictive d’Unira : courriel stable, dépôt de documents, numéro, adresse de correspondance et textos, pour une personne membre et son intervenante.">
   <meta name="theme-color" content="#6c2163">
   <title>Unira</title>
@@ -19,6 +34,9 @@
 </head>
 <body>
   <a class="admin-skip" href="#admin-main">Aller au contenu</a>
+  <button type="button" class="quitter-rapidement" id="quitter-rapidement" title="Échap deux fois de suite quitte tout de suite. Un seul Échap ferme une fenêtre ou cache l’écran.">
+    <span aria-hidden="true">✕</span> Quitter rapidement
+  </button>
   <div class="admin-app">
     <aside class="admin-sidebar">
       <div class="admin-brand">

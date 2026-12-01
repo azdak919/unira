@@ -21,7 +21,7 @@ Le sélecteur **Membre / Intervenant** est dans l’en-tête. Un clic, ou les fl
 - **Membre** : Mathieu Bérubé. Courriel, messagerie texte, coffre-fort, agenda, notes et accès.
 - **Intervenant** : Samira Nguyen. Personnes accompagnées, agenda, notes de suivi, courrier et documents partagés. Elle ne lit pas les courriels.
 
-**Cacher l’écran**, dans l’en-tête, masque tout de suite ce qui est personnel. La touche Échap fait la même chose quand aucun dialogue n’est ouvert. C’est prévu pour un téléphone partagé. **Reprendre** ramène exactement à la vue d’avant. **Alléger l’affichage**, à côté de Revenir au début, enlève les effets visuels. La recherche qui a mené à ces ajouts, et ce qui a été écarté, est dans [docs/meilleures-pratiques.md](docs/meilleures-pratiques.md).
+**Cacher l’écran**, dans l’en-tête, masque tout de suite ce qui est personnel. Un seul Échap fait la même chose quand aucun dialogue n’est ouvert. C’est prévu pour un téléphone partagé. **Reprendre** ramène exactement à la vue d’avant. **Quitter rapidement**, le bouton rouge fixé en bas à droite, ou Échap une deuxième fois tout de suite, ferme la session et remplace la page par un casse-tête neutre (`/jeu/`). Le bouton Précédent ne ramène pas à la démo. Le survol du bouton rappelle le raccourci. **Alléger l’affichage**, à côté de Revenir au début, enlève les effets visuels. La recherche qui a mené à ces ajouts, et ce qui a été écarté, est dans [docs/meilleures-pratiques.md](docs/meilleures-pratiques.md).
 
 Le même scénario est des deux côtés. La convocation du 2026-12-02 à 14 h 30 est dans le dépôt de Mathieu et sur le tableau de bord de Samira, parce que Mathieu a accepté le partage de ce document. Un courriel envoyé par Mathieu augmente le compteur que Samira voit, sans en montrer le texte. **Revenir au début**, en bas de l’écran sur un téléphone et dans la barre sur un grand écran, efface les ajouts de ce navigateur.
 
@@ -54,7 +54,7 @@ Dans le tableau de bord du projet Pages, sous **Settings → Environment variabl
 | `DEMO_PASS` | Mot de passe de la démonstration |
 | `SESSION_SECRET` | Facultatif. Secret qui signe le cookie. S’il est absent, un secret est dérivé par HMAC à partir de `DEMO_PASS`. |
 
-Si `DEMO_USER` ou `DEMO_PASS` manque, la démo reste fermée et répond 503. La page `/connexion` propose **Accès usager** ou **Accès intervenant**. **Se déconnecter**, dans le pied de la barre latérale, efface le cookie. Avec `python3 -m http.server`, il n’y a pas de session serveur : le bouton l’indique par un court message.
+Si `DEMO_USER` ou `DEMO_PASS` manque, la démo reste fermée et répond 503. La page `/connexion` propose **Accès usager** ou **Accès intervenant**. **Se déconnecter**, dans le pied de la barre latérale, efface le cookie. **Quitter rapidement** appelle la même déconnexion, puis ouvre `/jeu/` sans cookie. Cette route reste jouable ; `/` et les autres fichiers exigent toujours la session, avec `X-Robots-Tag: noindex, nofollow`. Avec `python3 -m http.server`, il n’y a pas de session serveur : **Se déconnecter** l’indique par un court message, et **Quitter rapidement** ouvre quand même le casse-tête.
 
 ## Publier
 

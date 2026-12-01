@@ -76,7 +76,7 @@ html.dark {
 *::before,
 *::after { box-sizing: border-box; }
 
-html { scroll-behavior: smooth; }
+html { scroll-behavior: smooth; scroll-padding-bottom: 5.5rem; }
 
 body {
   margin: 0;
@@ -350,7 +350,7 @@ body[data-vue="membre"] { font-size: 1.0625rem; }
   grid-area: main;
   min-width: 0;
   width: min(72rem, 100%);
-  padding: 1.5rem 1.5rem 3rem;
+  padding: 1.5rem 1.5rem 5.5rem;
 }
 
 #admin-main:focus { outline: none; }
@@ -949,7 +949,7 @@ html.dark .fil a { color: #f0c4e4; }
 #toast {
   position: fixed;
   right: 1rem;
-  bottom: 1rem;
+  bottom: calc(4.6rem + env(safe-area-inset-bottom));
   left: auto;
   z-index: 40;
   max-width: min(24rem, calc(100vw - 2rem));
@@ -964,6 +964,78 @@ html.dark .fil a { color: #f0c4e4; }
 }
 
 #toast.visible { opacity: 1; }
+
+.quitter-rapidement {
+  position: fixed;
+  right: max(0.75rem, env(safe-area-inset-right));
+  bottom: max(0.75rem, env(safe-area-inset-bottom));
+  z-index: 35;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  min-height: 2.75rem;
+  max-width: calc(100vw - 1.5rem);
+  padding: 0.45rem 0.95rem;
+  border: 0;
+  border-radius: 999px;
+  background: #c8281e;
+  color: #ffffff;
+  font: inherit;
+  font-size: 0.95rem;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  text-decoration: none;
+  box-shadow: 0 8px 18px rgb(80 12 8 / 0.28);
+  cursor: pointer;
+  touch-action: manipulation;
+  user-select: none;
+}
+
+.quitter-rapidement:hover { background: #b91c1c; }
+
+.quitter-rapidement:active { background: #991b1b; }
+
+.quitter-rapidement:focus-visible {
+  outline: 3px solid #ffffff;
+  outline-offset: 2px;
+  box-shadow: 0 0 0 5px #1c1917, 0 8px 18px rgb(80 12 8 / 0.28);
+}
+
+body:has(dialog[open]) .quitter-rapidement {
+  visibility: hidden;
+  pointer-events: none;
+}
+
+html.sortie-en-cours body { background: #faf8f5; }
+
+html.sortie-en-cours .admin-app,
+html.sortie-en-cours .quitter-rapidement,
+html.sortie-en-cours #toast,
+html.sortie-en-cours .admin-skip,
+html.sortie-en-cours dialog {
+  display: none !important;
+}
+
+@media (max-width: 40rem) {
+  .quitter-rapidement {
+    right: max(0.65rem, env(safe-area-inset-right));
+    bottom: max(0.65rem, env(safe-area-inset-bottom));
+    padding: 0.4rem 0.8rem;
+    font-size: 0.92rem;
+  }
+}
+
+@media (forced-colors: active) {
+  .quitter-rapidement {
+    background: ButtonFace;
+    color: ButtonText;
+    border: 2px solid ButtonText;
+    box-shadow: none;
+  }
+}
 
 dialog {
   width: min(28rem, calc(100vw - 2rem));
@@ -987,7 +1059,7 @@ dialog p { margin: 0; }
   .faits { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .accueil-haut { grid-template-columns: minmax(0, 1.15fr) minmax(16rem, 0.85fr); }
   .panel { padding: 1.35rem 1.45rem; }
-  #admin-main { padding: 1.75rem 2rem 3.5rem; }
+  #admin-main { padding: 1.75rem 2rem 5.5rem; }
   .admin-header { padding-inline: 2rem; }
 }
 
@@ -1048,7 +1120,7 @@ dialog p { margin: 0; }
   .admin-sidebar-foot {
     grid-area: foot;
     margin: 0;
-    padding: 0.25rem 1rem 1.25rem;
+    padding: 0.25rem 1rem calc(4.75rem + env(safe-area-inset-bottom));
     text-align: start;
   }
 
@@ -1630,7 +1702,7 @@ dialog p { margin: 0; }
   body:has(#apercu[open]) #apercu,
   body:has(#apercu[open]) #apercu * { visibility: visible; }
   #apercu[open] { position: absolute; inset: 0; width: 100%; max-width: none; height: auto; overflow: visible; border: 0; background: #fff; color: #1c1917; }
-  .apercu-barre, #toast, .demo-banner { display: none !important; }
+  .apercu-barre, #toast, .demo-banner, .quitter-rapidement { display: none !important; }
   #apercu-corps { overflow: visible; max-height: none; }
 }
 
