@@ -3,9 +3,12 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 
 import { formaterAdresse } from "../js/texte.js";
+import { renduAttestation } from "../js/specimens.js";
 import scenario from "../data/scenario.json" with { type: "json" };
 import {
+  ajouterContact,
   ajouterCourriel,
+  ajouterLettre,
   ajouterDemarche,
   ajouterDocument,
   ajouterRendezVous,
@@ -13,12 +16,23 @@ import {
   basculerEtapeDemarche,
   changerAcces,
   classerAcces,
+  confirmerRecuperation,
   confirmerRendezVous,
+  contactsPourRole,
+  dateRappelDomiciliation,
   contenuDocumentVisible,
   demanderAccesEquipe,
+  enregistrerFiche,
+  envoyerMiniListe,
   envoyerRappelTexto,
+  enveloppesARetirer,
   etatAccesEquipe,
   evenementsAgenda,
+  fichePourRole,
+  lierOrganisme,
+  preparerRecuperation,
+  quitterOrganisme,
+  reglerProcuration,
   marquerRemise,
   mentionNonPartage,
   noterConsultation,
@@ -275,6 +289,66 @@ test("une adresse de courriel se coupe après @ ou un point", () => {
   assert.equal(html.includes("-"), false);
   assert.match(html, /\u2011/);
   assert.match(html, /class="adr"/);
+});
+
+test("les cinq ajouts restent portables, privés et synchronisés", () => {
+  const personnes = personnesInitiales(scenario);
+  const camille = trouverPersonne(personnes, "camille");
+  const alexis = trouverPersonne(personnes, "alexis");
+  assert.equal(scenario.ressources.length >= 8 && scenario.ressources.length <= 10, true);
+  assert.match(JSON.stringify(scenario.ressources), /fin de semaine/i);
+  assert.equal(JSON.stringify(scenario).includes("tison.pro"), false);
+
+  const lie = lierOrganisme(personnes, "camille", { organisme: "Clinique communautaire du Littoral", equipe: "Santé communautaire" }, moment);
+  assert.equal(lie.ok, true);
+  assert.equal(classerAcces(camille).actifs.some((acces) => acces.organisme === "Clinique communautaire du Littoral"), true);
+  const avant = { courriel: camille.courriel, numero: camille.numero, adresse: camille.adresse, documents: camille.documents.map((document) => document.id) };
+  const quitte = quitterOrganisme(personnes, "camille", "Maison des Berges", moment, "Retiré par Camille");
+  assert.equal(quitte.ok, true);
+  assert.equal(classerAcces(camille).actifs.some((acces) => acces.organisme === "Maison des Berges"), false);
+  assert.deepEqual(camille.documents.map((document) => document.id), avant.documents);
+  assert.equal(camille.courriel, avant.courriel);
+  assert.equal(camille.numero, avant.numero);
+  assert.equal(camille.adresse, avant.adresse);
+
+  assert.equal(fichePourRole(camille, "intervenant").langue, "Français");
+  assert.equal(fichePourRole(alexis, "intervenant"), null);
+  assert.match(alexis.ficheVolontaire.accessibilite, /privée/);
+  enregistrerFiche(personnes, "camille", { partagee: false, langue: "Français" });
+  assert.equal(fichePourRole(camille, "intervenant"), null);
+  assert.equal(fichePourRole(camille, "membre").langue, "Français");
+
+  assert.equal(contactsPourRole(camille, "intervenant").length, 0);
+  assert.equal(contactsPourRole(camille, "membre").length, 3);
+  assert.equal(ajouterContact(personnes, "camille", { nom: "Nadia Pelletier", lien: "Proche", numero: "418 555-0101" }).ok, true);
+  assert.equal(contactsPourRole(camille, "membre").some((contact) => contact.nom === "Nadia Pelletier"), true);
+  assert.equal(contactsPourRole(camille, "intervenant").length, 0);
+
+  assert.equal(enveloppesARetirer(camille).length, 2);
+  const avantAlertes = camille.alertes.length;
+  const lettre = ajouterLettre(personnes, "camille", moment);
+  assert.equal(lettre.texto, true);
+  assert.equal(enveloppesARetirer(camille).length, 3);
+  assert.equal(camille.alertes.length, avantAlertes + 1);
+  assert.match(camille.alertes[0].texte, /enveloppe vous attend/);
+  assert.equal(dateRappelDomiciliation(camille.domiciliation.echeance), "2027-03-01");
+  assert.equal(reglerProcuration(personnes, "camille", { active: false, nom: "Louise Bérubé", jusqua: "2026-12-20" }).ok, true);
+  assert.equal(camille.domiciliation.procuration.active, false);
+  assert.equal(evenementsAgenda(camille).some((evenement) => evenement.id === "domiciliation"), true);
+
+  assert.equal(preparerRecuperation(personnes, "camille", "confiance", moment).personne.recuperation.voie, "confiance");
+  assert.equal(confirmerRecuperation(personnes, "camille", moment).personne.recuperation.etat, "confirmee");
+
+  const liste = envoyerMiniListe(personnes, "camille", ["res-soupe", "res-spot"], scenario.ressources, moment);
+  assert.equal(liste.ok, true);
+  assert.match(camille.alertes[0].texte, /Soupe populaire Lauberivière/);
+  assert.match(camille.alertes[0].texte, /Clinique SPOT/);
+  assert.equal(envoyerMiniListe(personnes, "camille", ["res-soupe", "res-spot", "res-cafe", "res-halte"], scenario.ressources, moment).ok, false);
+
+  const attestation = renduAttestation(camille, scenario.aujourdhui);
+  assert.match(attestation, /SPÉCIMEN — DONNÉES FICTIVES/);
+  assert.match(attestation, /ne révèle pas le lieu de vie/);
+  assert.match(attestation, /120, rue des Berges/);
 });
 
 test("le scénario ne contient pas de solde ni de carte de paiement", () => {

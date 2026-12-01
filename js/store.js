@@ -2,7 +2,7 @@
    Les deux écrans lisent les mêmes personnes. Le contenu d’un courriel
    ou d’un message vocal ne sort jamais vers l’intervenante. */
 
-export const CLE_STOCKAGE = "unira-demo-v4";
+export const CLE_STOCKAGE = "unira-demo-v5";
 export const QUOTA_ENVOIS = 15;
 export const QUOTA_DESTINATAIRES = 5;
 
@@ -25,7 +25,7 @@ export function lirePersonnes(scenario, stockage) {
       const brut = stockage.getItem(CLE_STOCKAGE);
       if (brut) {
         const lu = JSON.parse(brut);
-        if (lu && lu.version === 4 && Array.isArray(lu.personnes) && lu.personnes.length > 0) {
+        if (lu && lu.version === 5 && Array.isArray(lu.personnes) && lu.personnes.length > 0) {
           return lu.personnes;
         }
       }
@@ -38,7 +38,7 @@ export function lirePersonnes(scenario, stockage) {
 
 export function ecrirePersonnes(personnes, stockage) {
   try {
-    stockage.setItem(CLE_STOCKAGE, JSON.stringify({ version: 4, personnes }));
+    stockage.setItem(CLE_STOCKAGE, JSON.stringify({ version: 5, personnes }));
   } catch {
     /* le navigateur refuse le stockage : la visite en cours continue */
   }
@@ -575,6 +575,23 @@ export function evenementsAgenda(personne) {
       personneId: personne.id,
     });
   }
+  if (personne.domiciliation?.echeance) {
+    evenements.push({
+      id: "domiciliation",
+      type: "echeance",
+      date: personne.domiciliation.echeance,
+      heure: "",
+      titre: "Échéance de domiciliation",
+      organisme: "Unira",
+      service: "",
+      lieu: personne.adresse || "",
+      statut: "echeance",
+      documentId: null,
+      rappelTexto: `Rappel automatique le ${dateRappelDomiciliation(personne.domiciliation.echeance)}`,
+      rappelVocal: "",
+      personneId: personne.id,
+    });
+  }
   evenements.sort((a, b) => `${a.date}T${a.heure || "99:99"}`.localeCompare(`${b.date}T${b.heure || "99:99"}`));
   return evenements;
 }
@@ -595,4 +612,212 @@ export function envoyerRappelTexto(personnes, rdvId, moment) {
   });
   trouve.rdv.rappelTexto = { libelle: "Texto envoyé", envoye: true, date: moment.date, heure: moment.heure };
   return { ok: true, ...trouve };
+}
+
+const ETATS_A_RETIRER = new Set(["a-retirer", "scelle-casier", "non-ouvert"]);
+
+export function lierOrganisme(personnes, personneId, champs, moment) {
+  const personne = trouverPersonne(personnes, personneId);
+  if (!personne) return { ok: false, erreur: "personne" };
+  const organisme = String(champs.organisme ?? "").trim();
+  if (!organisme) return { ok: false, erreur: "vide" };
+  const deja = listeAcces(personne).some((acces) => acces.organisme === organisme && acces.statut === "actif");
+  if (deja) return { ok: false, erreur: "deja", personne };
+  const acces = {
+    id: nouvelId("acces"),
+    organisme,
+    equipe: String(champs.equipe ?? "").trim(),
+    contact: "",
+    portee: String(champs.portee ?? "").trim() || "Suivi administratif que vous choisissez, un à un.",
+    statut: "actif",
+    equipeSoins: false,
+    dateActivation: moment.date,
+    dateFin: null,
+    dateDemande: moment.date,
+    motif: null,
+    motifDetail: null,
+  };
+  listeAcces(personne).unshift(acces);
+  return { ok: true, personne, acces };
+}
+
+export function quitterOrganisme(personnes, personneId, organisme, moment, detail) {
+  const personne = trouverPersonne(personnes, personneId);
+  if (!personne) return { ok: false, erreur: "personne" };
+  const nom = String(organisme ?? "").trim();
+  const cibles = listeAcces(personne).filter((acces) => acces.organisme === nom && (acces.statut === "actif" || acces.statut === "en-attente"));
+  if (!cibles.length) return { ok: false, erreur: "introuvable", personne };
+  const avant = {
+    courriel: personne.courriel,
+    numero: personne.numero,
+    adresse: personne.adresse,
+    documents: personne.documents.map((document) => document.id),
+  };
+  for (const acces of cibles) {
+    const action = acces.statut === "en-attente" ? "refuser" : "retirer";
+    changerAcces(personnes, personneId, acces.id, action, moment, detail || "Retiré par la personne");
+  }
+  return { ok: true, personne, organisme: nom, intact: avant };
+}
+
+export function enregistrerFiche(personnes, personneId, champs) {
+  const personne = trouverPersonne(personnes, personneId);
+  if (!personne) return { ok: false, erreur: "personne" };
+  if (!personne.ficheVolontaire) personne.ficheVolontaire = { partagee: false, langue: "", joindre: "", accessibilite: "", demarches: "" };
+  const fiche = personne.ficheVolontaire;
+  if ("partagee" in champs) fiche.partagee = Boolean(champs.partagee);
+  for (const cle of ["langue", "joindre", "accessibilite", "demarches"]) {
+    if (cle in champs) fiche[cle] = String(champs[cle] ?? "").trim().slice(0, 280);
+  }
+  return { ok: true, personne, fiche };
+}
+
+export function fichePourRole(personne, role) {
+  const fiche = personne?.ficheVolontaire;
+  if (!fiche) return null;
+  if (role === "intervenant" && !fiche.partagee) return null;
+  return fiche;
+}
+
+export function contactsPourRole(personne, role) {
+  if (role !== "membre") return [];
+  return Array.isArray(personne?.contacts) ? personne.contacts : [];
+}
+
+export function ajouterContact(personnes, personneId, champs) {
+  const personne = trouverPersonne(personnes, personneId);
+  if (!personne) return { ok: false, erreur: "personne" };
+  const nom = String(champs.nom ?? "").trim();
+  const numero = String(champs.numero ?? "").trim();
+  if (!nom || !numero) return { ok: false, erreur: "vide" };
+  if (!personne.contacts) personne.contacts = [];
+  const contact = {
+    id: nouvelId("contact"),
+    nom: nom.slice(0, 80),
+    lien: String(champs.lien ?? "Proche").trim().slice(0, 80) || "Proche",
+    numero: numero.slice(0, 20),
+  };
+  personne.contacts.push(contact);
+  return { ok: true, personne, contact };
+}
+
+export function retirerContact(personnes, personneId, contactId) {
+  const personne = trouverPersonne(personnes, personneId);
+  if (!personne) return { ok: false, erreur: "personne" };
+  const avant = personne.contacts?.length || 0;
+  personne.contacts = (personne.contacts || []).filter((contact) => contact.id !== contactId);
+  if (personne.contacts.length === avant) return { ok: false, erreur: "introuvable" };
+  return { ok: true, personne };
+}
+
+export function enveloppesARetirer(personne) {
+  return (personne?.plis || []).filter((pli) => ETATS_A_RETIRER.has(pli.etat));
+}
+
+export function ajouterLettre(personnes, personneId, moment) {
+  const personne = trouverPersonne(personnes, personneId);
+  if (!personne) return { ok: false, erreur: "personne" };
+  if (!personne.plis) personne.plis = [];
+  const texto = Boolean(personne.consentements.textos);
+  const pli = {
+    id: nouvelId("pli"),
+    description: "Lettre",
+    date: moment.date,
+    etat: "a-retirer",
+    detail: "Arrivée au comptoir. Elle vous attend.",
+    texto: texto ? { envoye: true, date: moment.date, heure: moment.heure } : { envoye: false },
+  };
+  personne.plis.unshift(pli);
+  if (texto) {
+    if (!personne.alertes) personne.alertes = [];
+    personne.alertes.unshift({
+      id: nouvelId("alerte"),
+      objet: "Courrier reçu",
+      date: moment.date,
+      heure: moment.heure,
+      texte: "Une enveloppe vous attend au comptoir. Le contenu de la lettre n’est pas dans ce message.",
+      envoye: true,
+    });
+  }
+  return { ok: true, personne, pli, texto };
+}
+
+export function dateRappelDomiciliation(echeance) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(echeance || ""))) return "";
+  return ajouterJoursIso(echeance, -30);
+}
+
+export function reglerProcuration(personnes, personneId, champs) {
+  const personne = trouverPersonne(personnes, personneId);
+  if (!personne) return { ok: false, erreur: "personne" };
+  if (!personne.domiciliation) personne.domiciliation = {};
+  const active = Boolean(champs.active);
+  const nom = String(champs.nom ?? personne.domiciliation.procuration?.nom ?? "").trim();
+  if (active && !nom) return { ok: false, erreur: "vide" };
+  const jusqua = String(champs.jusqua ?? personne.domiciliation.procuration?.jusqua ?? "").trim();
+  if (active && !/^\d{4}-\d{2}-\d{2}$/.test(jusqua)) return { ok: false, erreur: "date" };
+  personne.domiciliation.procuration = {
+    active,
+    nom,
+    lien: String(champs.lien ?? personne.domiciliation.procuration?.lien ?? "Proche").trim() || "Proche",
+    jusqua,
+  };
+  return { ok: true, personne };
+}
+
+export function reglerProtection(personnes, personneId, valeur) {
+  const personne = trouverPersonne(personnes, personneId);
+  if (!personne) return { ok: false, erreur: "personne" };
+  if (!personne.domiciliation) personne.domiciliation = {};
+  personne.domiciliation.protection = Boolean(valeur);
+  return { ok: true, personne };
+}
+
+export function preparerRecuperation(personnes, personneId, voie, moment) {
+  const personne = trouverPersonne(personnes, personneId);
+  if (!personne) return { ok: false, erreur: "personne" };
+  if (voie !== "relais" && voie !== "confiance") return { ok: false, erreur: "voie" };
+  const relais = personne.relais || {};
+  personne.recuperation = {
+    voie,
+    organisme: relais.organisme || "Lauberivière",
+    confiance: relais.confiance || "",
+    etat: "prete",
+    date: moment.date,
+    heure: moment.heure,
+  };
+  return { ok: true, personne };
+}
+
+export function confirmerRecuperation(personnes, personneId, moment) {
+  const personne = trouverPersonne(personnes, personneId);
+  if (!personne?.recuperation || personne.recuperation.etat === "confirmee") {
+    return { ok: false, erreur: "etat" };
+  }
+  personne.recuperation.etat = "confirmee";
+  personne.recuperation.date = moment.date;
+  personne.recuperation.heure = moment.heure;
+  return { ok: true, personne };
+}
+
+export function envoyerMiniListe(personnes, personneId, identifiants, catalogue, moment) {
+  const personne = trouverPersonne(personnes, personneId);
+  if (!personne) return { ok: false, erreur: "personne" };
+  const ids = [...new Set((identifiants || []).map((id) => String(id)))];
+  if (ids.length < 1 || ids.length > 3) return { ok: false, erreur: "nombre" };
+  if (!personne.consentements.textos) return { ok: false, erreur: "textos" };
+  const choisis = ids.map((id) => (catalogue || []).find((ressource) => ressource.id === id)).filter(Boolean);
+  if (choisis.length !== ids.length) return { ok: false, erreur: "introuvable" };
+  if (!personne.alertes) personne.alertes = [];
+  const lignes = choisis.map((ressource) => `${ressource.nom} — ${ressource.lieu}`).join(" · ");
+  personne.alertes.unshift({
+    id: nouvelId("alerte"),
+    objet: "Aide près d’ici",
+    date: moment.date,
+    heure: moment.heure,
+    texte: `Mini-liste : ${lignes}. Le 211 confirme les horaires.`,
+    envoye: true,
+    ressources: ids,
+  });
+  return { ok: true, personne, choisis };
 }

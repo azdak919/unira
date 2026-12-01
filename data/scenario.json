@@ -12,6 +12,98 @@
     "role": "Intervenante communautaire"
   },
   "membreDemo": "camille",
+  "ressources": [
+    {
+      "id": "res-soupe",
+      "nom": "Soupe populaire Lauberivière",
+      "categorie": "Repas",
+      "public": "Adultes de 18 ans et plus",
+      "horaire": "Tous les jours, de 16 h à 18 h",
+      "apporter": "Rien à apporter",
+      "lieu": "485, rue du Pont, Québec",
+      "acces": "Autobus du RTC vers Saint-Roch, puis marche jusqu’à la rue du Pont"
+    },
+    {
+      "id": "res-halte",
+      "nom": "La Halte, Lauberivière",
+      "categorie": "Répi et douche",
+      "public": "Adultes, y compris avec un animal",
+      "horaire": "24 heures sur 24",
+      "apporter": "Rien à apporter",
+      "lieu": "485, rue du Pont, Québec",
+      "acces": "Même lieu que la soupe populaire. Entrée possible à toute heure"
+    },
+    {
+      "id": "res-cafe",
+      "nom": "Café Rencontre du Centre-ville",
+      "categorie": "Repas",
+      "public": "16 ans et plus. Les mineurs viennent avec un adulte",
+      "horaire": "Lundi au vendredi, 8 h à 19 h. Fin de semaine, 8 h à 15 h 30",
+      "apporter": "Rien à apporter pour le repas du matin ou du midi",
+      "lieu": "796, rue Saint-Joseph Est, Québec",
+      "acces": "Autobus du RTC sur Saint-Joseph"
+    },
+    {
+      "id": "res-friperie",
+      "nom": "Friperie du Café Rencontre",
+      "categorie": "Vêtements",
+      "public": "Personnes à faible revenu",
+      "horaire": "À confirmer au 418 266-0261",
+      "apporter": "Une pièce d’identité si on en a une",
+      "lieu": "810, rue Saint-Joseph Est, Québec",
+      "acces": "À côté du Café Rencontre"
+    },
+    {
+      "id": "res-spot",
+      "nom": "Clinique SPOT",
+      "categorie": "Soins",
+      "public": "Personnes peu rejointes par les cliniques habituelles",
+      "horaire": "Variable selon le milieu. Confirmer au 418 781-2668",
+      "apporter": "La carte d’assurance maladie si on l’a. Le service accueille aussi sans carte",
+      "lieu": "945, rue des Sœurs-de-la-Charité, bureau 225, Québec",
+      "acces": "Autobus du RTC vers Saint-Roch"
+    },
+    {
+      "id": "res-justice",
+      "nom": "Centre de justice de proximité de Québec",
+      "categorie": "Aide juridique",
+      "public": "Personnes qui ont une question de droit",
+      "horaire": "Jours de semaine. Confirmer au 418 614-2470",
+      "apporter": "Les papiers du dossier, si on les a",
+      "lieu": "400, boulevard Jean-Lesage, bureau 080, Québec",
+      "acces": "Près de la gare d’autocars et du palais de justice"
+    },
+    {
+      "id": "res-dauphine",
+      "nom": "Maison Dauphine",
+      "categorie": "Logement",
+      "public": "Jeunes de 18 à 35 ans en instabilité résidentielle",
+      "horaire": "Sur appel au 418 694-9616",
+      "apporter": "Rien pour un premier appel",
+      "lieu": "31, rue D’Auteuil, Québec",
+      "acces": "Vieux-Québec, autobus du RTC puis courte marche"
+    },
+    {
+      "id": "res-omh",
+      "nom": "Logement social à Québec",
+      "categorie": "Logement",
+      "public": "Personnes admissibles à un logement à loyer modique",
+      "horaire": "Le 211 indique le bureau qui reçoit la demande",
+      "apporter": "Une preuve de revenu si on en a une",
+      "lieu": "Office municipal d’habitation de Québec, adresse confirmée par le 211",
+      "acces": "Le 211 donne le trajet à jour"
+    },
+    {
+      "id": "res-sos",
+      "nom": "SOS violence conjugale",
+      "categorie": "Écoute",
+      "public": "Personnes concernées par la violence conjugale, et leurs proches",
+      "horaire": "24 heures sur 24",
+      "apporter": "Un téléphone, ou l’appareil d’un relais de confiance",
+      "lieu": "Ligne téléphonique, partout au Québec",
+      "acces": "1 800 363-9010. Aucun déplacement"
+    }
+  ],
   "quotaEnvois": 15,
   "quotaDestinataires": 5,
   "personnes": [
@@ -246,9 +338,75 @@
           "etat": "scelle-casier",
           "casier": "4",
           "limite": "2026-12-25",
-          "detail": "Non ouverte. Elle reste au casier 4. Limite de conservation : 2026-12-25."
+          "detail": "Non ouverte. Elle reste au casier 4. Limite de conservation : 2026-12-25.",
+          "texto": {
+            "envoye": true,
+            "date": "2026-11-25",
+            "heure": "11:05"
+          }
+        },
+        {
+          "id": "pli-comptoir",
+          "description": "Lettre de suivi",
+          "date": "2026-11-28",
+          "etat": "a-retirer",
+          "detail": "Fermée. Elle attend au comptoir.",
+          "texto": {
+            "envoye": true,
+            "date": "2026-11-28",
+            "heure": "09:10"
+          }
         }
       ],
+      "domiciliation": {
+        "echeance": "2027-03-31",
+        "protection": true,
+        "procuration": {
+          "active": true,
+          "nom": "Louise Bérubé",
+          "lien": "Proche",
+          "jusqua": "2026-12-20"
+        }
+      },
+      "ficheVolontaire": {
+        "partagee": true,
+        "langue": "Français",
+        "joindre": "Le matin, par texto",
+        "accessibilite": "Je me déplace avec une canne. Les escaliers étroits sont difficiles.",
+        "demarches": "Renouvellement de la carte d’assurance maladie. Dossier de logement en cours."
+      },
+      "contacts": [
+        {
+          "id": "ct-samira",
+          "nom": "Samira Nguyen",
+          "lien": "Intervenante, Maison des Berges",
+          "numero": "418 555-0108"
+        },
+        {
+          "id": "ct-louise",
+          "nom": "Louise Bérubé",
+          "lien": "Personne de confiance",
+          "numero": "418 555-0190"
+        },
+        {
+          "id": "ct-atelier",
+          "nom": "Atelier du Quai",
+          "lien": "Travail",
+          "numero": "418 555-0133"
+        }
+      ],
+      "relais": {
+        "organisme": "Lauberivière",
+        "confiance": "Louise Bérubé"
+      },
+      "recuperation": {
+        "voie": "relais",
+        "organisme": "Lauberivière",
+        "confiance": "Louise Bérubé",
+        "etat": "prete",
+        "date": "2026-11-29",
+        "heure": "09:00"
+      },
       "rappels": [
         {
           "id": "rappel-rencontre",
@@ -555,6 +713,13 @@
       "id": "alexis",
       "prenom": "Alexis",
       "nom": "Fortin",
+      "ficheVolontaire": {
+        "partagee": false,
+        "langue": "Français",
+        "joindre": "En après-midi",
+        "accessibilite": "Note privée d’Alexis.",
+        "demarches": ""
+      },
       "code": "U-1088",
       "courriel": "alexis.fortin@membres.exemple",
       "numero": "418 555-0177",

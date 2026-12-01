@@ -46,6 +46,23 @@ function lettre(document, personne, paragraphes) {
   </article>`;
 }
 
+export function renduAttestation(personne, aujourdhui) {
+  return `<article class="specimen specimen-lettre">
+    ${bandeau()}
+    <header class="specimen-entete">
+      <p class="specimen-org">Unira</p>
+      <p class="specimen-type">Attestation de domiciliation</p>
+    </header>
+    <p class="specimen-date">${echapper(formaterMoment(aujourdhui))}</p>
+    <p>${echapper(personne.prenom)} ${echapper(personne.nom)} reçoit son courrier à l’adresse suivante.</p>
+    ${ligne("Code", personne.code)}
+    <p><span>Adresse</span><br><strong>${echapper(personne.adresse)}</strong></p>
+    <p>Cette adresse de correspondance a l’apparence d’une adresse civique. Elle ne révèle pas le lieu de vie.</p>
+    <p>Maquette destinée à une demande auprès de la Régie de l’assurance maladie, de la Société de l’assurance automobile, de l’aide sociale ou d’une institution financière.</p>
+    <p class="specimen-note">Ce document est une maquette. Il ne prouve rien et ne remplace aucun original.</p>
+  </article>`;
+}
+
 export function renduSpecimen(document, personne) {
   const expiration = document.expiration ? formaterMoment(document.expiration) : "";
   switch (document.specimen) {
