@@ -1,0 +1,225 @@
+/* Démo Unira — AGPL-3.0-or-later. Copyright (C) 2026 Azdak.
+   Fragments d’interface : courriel, messagerie, notes, partage. */
+
+import { echapper, extrait, formaterAdresse, formaterHeure, formaterMoment } from "./texte.js";
+import {
+  TIERS,
+  chargeUtileJeton,
+  courrielNonLu,
+  demandesEnAttente,
+  dernierMessage,
+  estPartageEquipe,
+  filCourriel,
+  filtrerCourriels,
+  libelleTiers,
+  messagesNonLus,
+  svgQr,
+  texteDecompte,
+  titreElement,
+} from "./boite.js";
+
+const TROMBONE = `<svg class="icone-piece" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m8 13 6.2-6.2a2.8 2.8 0 0 1 4 4L9.2 19.8a4 4 0 0 1-5.6-5.6L12 5.8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>`;
+
+export function htmlBadgesPartage(personne, element) {
+  const equipe = estPartageEquipe(personne, element);
+  const tiers = Boolean(element?.partageTiers);
+  const badges = [];
+  if (equipe) badges.push(`<span class="pill pill-repondue">Partagé avec mon équipe de suivi</span>`);
+  if (tiers) badges.push(`<span class="pill pill-recue">Tiers autorisé · ${echapper(libelleTiers(element.tiersType))}</span>`);
+  if (!equipe && !tiers) badges.push(`<span class="pill pill-cours">Privé</span>`);
+  return badges.join("");
+}
+
+export function htmlControlesPartage(personne, element, type) {
+  if (!element) return "";
+  const equipe = estPartageEquipe(personne, element);
+  const tiers = Boolean(element.partageTiers);
+  const options = TIERS.map(([id, libelle]) => `<option value="${echapper(id)}"${element.tiersType === id ? " selected" : ""}>${echapper(libelle)}</option>`).join("");
+  const select = tiers
+    ? `<select data-tiers-type data-element-type="${echapper(type)}" data-element-id="${echapper(element.id)}" aria-label="Tiers autorisé">${options}</select>`
+    : "";
+  return `<div class="partage-controles">${htmlBadgesPartage(personne, element)}<label class="ligne-choix"><input type="checkbox" data-partage-cible="equipe" data-element-type="${echapper(type)}" data-element-id="${echapper(element.id)}"${equipe ? " checked" : ""}> Partager avec mon équipe de suivi</label><label class="ligne-choix"><input type="checkbox" data-partage-cible="tiers" data-element-type="${echapper(type)}" data-element-id="${echapper(element.id)}"${tiers ? " checked" : ""}> Tiers autorisé</label>${select}</div>`;
+}
+
+export function htmlDemandes(personne, type) {
+  const demandes = demandesEnAttente(personne, type || "");
+  if (!demandes.length) return "";
+  const lignes = demandes.map((demande) => {
+    const element = type === "note" || demande.elementType === "note"
+      ? (personne.notes || []).find((note) => note.id === demande.elementId)
+      : demande.elementType === "rendez-vous"
+        ? (personne.rendezvous || []).find((rdv) => rdv.id === demande.elementId)
+        : (personne.documents || []).find((document) => document.id === demande.elementId);
+    const qui = demande.demandeur === "tiers" ? `Tiers autorisé · ${libelleTiers(demande.tiersType)}` : "Mon équipe de suivi";
+    return `<li><span>Demande d’accès · ${echapper(titreElement(element, demande.elementType))} · ${echapper(qui)}</span><span class="actions"><button type="button" class="btn primary" data-reponse-demande="${echapper(demande.id)}" data-decision="accepter">Accepter</button><button type="button" class="btn" data-reponse-demande="${echapper(demande.id)}" data-decision="refuser">Refuser</button></span></li>`;
+  }).join("");
+  return `<ul class="demandes-acces">${lignes}</ul>`;
+}
+
+export function htmlNotifications(liste, nomDe) {
+  if (!liste.length) return "";
+  const lignes = liste.map((notification) => `<li><span>Partage · ${echapper(nomDe(notification.personneId))} · ${echapper(notification.titre)}</span><button type="button" class="btn" data-notification-vue="${echapper(notification.id)}">Vu</button></li>`).join("");
+  return `<ul class="notifications-partage">${lignes}</ul>`;
+}
+
+function ligneCourriel(courriel) {
+  const nonLu = courrielNonLu(courriel);
+  const qui = courriel.dossier === "envoyes" ? courriel.destinataire : courriel.auteurNom;
+  const piece = courriel.pieces?.length ? TROMBONE : "";
+  return `<li><a class="courriel-ligne${nonLu ? " non-lu" : ""}" href="#/membre/messages/courriel/${echapper(courriel.id)}"><span class="courriel-qui">${echapper(qui)}</span><span class="courriel-quand">${piece}${echapper(formaterMoment(courriel.date, courriel.heure))}</span><span class="courriel-objet">${echapper(courriel.objet)}</span><span class="courriel-apercu">${echapper(extrait(courriel.apercu || courriel.texte, 90))}</span>${nonLu ? `<span class="sr-only">Non lu</span>` : ""}</a></li>`;
+}
+
+function piecesJointes(pieces) {
+  if (!pieces?.length) return "";
+  const boutons = pieces.map((piece) => `<button type="button" class="btn" data-ouvrir-pdf="${echapper(piece.fichier)}" data-pdf-titre="${echapper(piece.nom)}">${TROMBONE}${echapper(piece.nom)}</button>`).join("");
+  return `<div class="pieces-jointes">${boutons}</div>`;
+}
+
+function formulaireCourriel(personne, composition, courriel) {
+  const reponse = composition?.mode === "reponse";
+  const destinataire = reponse ? (courriel?.dossier === "envoyes" ? courriel.destinataire : courriel?.expediteur) : "";
+  const objet = reponse ? `Re\u00a0: ${courriel?.objet || ""}` : "";
+  const fil = reponse ? (courriel?.fil || courriel?.id || "") : "";
+  const enReponseA = reponse ? (courriel?.id || "") : "";
+  return `<form class="courriel-composer" data-action="courriel" novalidate autocomplete="off">
+    <h2>${reponse ? "Répondre" : "Nouveau message"}</h2>
+    <input type="hidden" name="fil" value="${echapper(fil)}">
+    <input type="hidden" name="enReponseA" value="${echapper(enReponseA)}">
+    <div class="field"><label for="destinataire">À</label><input id="destinataire" name="destinataire" value="${echapper(destinataire)}" autocomplete="off"></div>
+    <div class="field"><label for="objet">Objet</label><input id="objet" name="objet" value="${echapper(objet)}"></div>
+    <div class="field"><label for="texte-courriel">Message</label><textarea id="texte-courriel" name="texte" maxlength="2000"></textarea><span class="field-error" id="erreur-courriel" hidden></span></div>
+    <div class="actions"><button class="btn" type="button" data-fermer-courriel>Annuler</button><button class="btn primary" type="submit">Envoyer</button></div>
+  </form>`;
+}
+
+export function htmlCourriel(personne, etat) {
+  const dossier = etat.dossier || "reception";
+  const courriels = personne.courriels || [];
+  const liste = filtrerCourriels(courriels, dossier, etat.recherche);
+  const choisi = courriels.find((courriel) => courriel.id === etat.id) || null;
+  const lecture = Boolean(etat.composition || choisi);
+  const dossiers = [
+    ["reception", "Boîte de réception"],
+    ["envoyes", "Envoyés"],
+    ["nonlus", "Non lus"],
+  ];
+  const boutons = dossiers.map(([id, libelle]) => `<button type="button" data-dossier-courriel="${id}" aria-pressed="${dossier === id ? "true" : "false"}">${libelle}</button>`).join("");
+  const lignes = liste.map(ligneCourriel).join("");
+  let panneau = `<p class="empty-state">Choisissez un message.</p>`;
+  if (etat.composition) panneau = formulaireCourriel(personne, etat.composition, choisi);
+  else if (etat.id && !choisi) panneau = `<p class="notice">Ce courriel n’est pas dans la démo.</p>`;
+  else if (choisi) {
+    const fil = filCourriel(courriels, choisi).map((courriel) => `<article class="courriel-message" id="courriel-${echapper(courriel.id)}"><header><strong>${echapper(courriel.auteurNom)}</strong><span>${courriel.dossier === "envoyes" ? formaterAdresse(courriel.destinataire) : formaterAdresse(courriel.expediteur)}</span><time>${echapper(formaterMoment(courriel.date, courriel.heure))}</time></header><h2>${echapper(courriel.objet)}</h2><p class="texte-libre">${echapper(courriel.texte)}</p>${piecesJointes(courriel.pieces)}</article>`).join("");
+    panneau = `<div class="courriel-fil"><p class="courriel-retour"><a href="#/membre/messages/courriel">Retour</a><button type="button" class="btn" data-repondre-courriel="${echapper(choisi.id)}">Répondre</button></p>${fil}</div>`;
+  }
+  return `<div class="courriel-app${lecture ? " est-lecture" : ""}">
+    <div class="courriel-dossiers"><button type="button" class="btn primary" data-nouveau-courriel>Nouveau message</button><div class="courriel-filtres" role="group" aria-label="Dossiers">${boutons}</div><p class="meta">Aujourd’hui ${etat.quota} / ${etat.plafond}</p></div>
+    <div class="courriel-liste"><label class="sr-only" for="recherche-courriel">Rechercher</label><input id="recherche-courriel" type="search" value="${echapper(etat.recherche || "")}" placeholder="Rechercher"><ul>${lignes || `<li><p class="empty-state">Aucun message.</p></li>`}</ul></div>
+    <div class="courriel-lecture">${panneau}</div>
+  </div>`;
+}
+
+function separateurDate(precedent, message) {
+  if (precedent?.date === message.date) return "";
+  return `<p class="separateur-date">${echapper(formaterMoment(message.date))}</p>`;
+}
+
+function bulle(message) {
+  const lien = message.lien?.href
+    ? `<a href="${echapper(message.lien.href)}">${echapper(message.lien.libelle || message.lien.href)}</a>`
+    : "";
+  const piece = message.piece?.fichier
+    ? `<button type="button" class="btn" data-ouvrir-pdf="${echapper(message.piece.fichier)}" data-pdf-titre="${echapper(message.piece.nom)}">${TROMBONE}${echapper(message.piece.nom)}</button>`
+    : "";
+  return `<div class="bulle ${message.de === "sortant" ? "sortante" : "entrante"}"><p>${echapper(message.texte)}</p>${lien}${piece}<time>${echapper(formaterHeure(message.heure))}</time></div>`;
+}
+
+export function htmlMessagerie(personne, conversationId) {
+  const conversations = [...(personne.conversations || [])].sort((a, b) => {
+    const gauche = dernierMessage(b);
+    const droite = dernierMessage(a);
+    return `${gauche?.date || ""}T${gauche?.heure || ""}`.localeCompare(`${droite?.date || ""}T${droite?.heure || ""}`);
+  });
+  const active = conversations.find((conversation) => conversation.id === conversationId) || null;
+  const lignes = conversations.map((conversation) => {
+    const dernier = dernierMessage(conversation);
+    const nonLus = messagesNonLus(conversation);
+    return `<li><a class="conversation-ligne${conversation.id === conversationId ? " active" : ""}" href="#/membre/messages/textos/${echapper(conversation.id)}"${conversation.id === conversationId ? ` aria-current="true"` : ""}><strong>${echapper(conversation.nom)}</strong>${nonLus ? `<span class="pastille-non-lu">${nonLus}<span class="sr-only"> non lu${nonLus > 1 ? "s" : ""}</span></span>` : ""}<small>${echapper(extrait(dernier?.texte || "", 72))}</small><time>${dernier ? echapper(formaterHeure(dernier.heure)) : ""}</time></a></li>`;
+  }).join("");
+  let fil = `<p class="empty-state">Choisissez une conversation.</p>`;
+  if (active) {
+    const tries = [...active.messages].sort((a, b) => `${a.date}T${a.heure}`.localeCompare(`${b.date}T${b.heure}`));
+    const bulles = tries.map((message, index) => `${separateurDate(tries[index - 1], message)}${bulle(message)}`).join("");
+    fil = `<div class="fil-texte"><p class="courriel-retour"><a href="#/membre/messages/textos">Retour</a></p><h2>${echapper(active.nom)}</h2><div class="bulles">${bulles}</div>
+      <form class="saisie-texte" data-action="texto" novalidate><input type="hidden" name="conversation" value="${echapper(active.id)}"><label class="sr-only" for="texte-message">Message</label><input id="texte-message" name="texte" maxlength="1000" autocomplete="off"><button class="btn primary" type="submit">Envoyer</button><span class="field-error" id="erreur-texto" hidden></span></form></div>`;
+  }
+  return `<div class="messagerie-app${active ? " est-lecture" : ""}"><ul class="conversations">${lignes || `<li><p class="empty-state">Aucun message.</p></li>`}</ul><div class="fil-zone">${fil}</div></div>`;
+}
+
+export function htmlNotes({ personne, role, notes, privees, recherche, selection, brouillon, choixPersonne }) {
+  const question = String(recherche || "").trim().toLocaleLowerCase("fr");
+  const visibles = notes.filter((note) => {
+    if (!question) return true;
+    return `${note.titre} ${note.texte}`.toLocaleLowerCase("fr").includes(question);
+  });
+  const lignes = visibles.map((note) => `<li><button type="button" class="note-ligne${note.id === selection ? " active" : ""}" data-note="${echapper(note.id)}" aria-pressed="${note.id === selection ? "true" : "false"}"><strong>${echapper(note.titre || "Sans titre")}${note.epingle ? " · Épinglée" : ""}</strong><small>${echapper(formaterMoment(note.date, note.heure))}</small><span>${echapper(extrait(note.texte, 80))}</span></button></li>`).join("");
+  const caches = role === "intervenant"
+    ? privees.map((note) => `<li class="note-privee"><span>Note privée · ${echapper(formaterMoment(note.date, note.heure))}</span><button type="button" class="btn" data-demander-acces="note" data-element-id="${echapper(note.id)}" data-personne="${echapper(personne.id)}">Demander l’accès</button></li>`).join("")
+    : "";
+  const note = notes.find((item) => item.id === selection) || null;
+  const lectureSeule = role === "intervenant" && note && note.auteur !== "intervenant";
+  const titre = brouillon ? "" : (note?.titre || "");
+  const texte = brouillon ? "" : (note?.texte || "");
+  const partage = role === "membre" && note && !brouillon ? htmlControlesPartage(personne, note, "note") : "";
+  const badge = lectureSeule ? htmlBadgesPartage(personne, note) : "";
+  const actions = lectureSeule || (!note && !brouillon)
+    ? ""
+    : `<div class="actions">${note && !brouillon ? `<button type="button" class="btn" data-epingler-note="${echapper(note.id)}" data-epingle="${note.epingle ? "non" : "oui"}">${note.epingle ? "Désépingler" : "Épingler"}</button><button type="button" class="btn" data-supprimer-note="${echapper(note.id)}">Supprimer</button>` : ""}<button class="btn primary" type="submit">Enregistrer</button></div>`;
+  const editeur = lectureSeule
+    ? `<article class="note-lecture"><h2>${echapper(note.titre || "Sans titre")}</h2>${badge}<p class="texte-libre">${echapper(note.texte)}</p><p class="meta">${echapper(formaterMoment(note.date, note.heure))}</p></article>`
+    : `<form class="note-editeur" data-action="note" novalidate><input type="hidden" name="id" value="${brouillon ? "" : echapper(note?.id || "")}"><div class="field"><label for="note-titre">Titre</label><input id="note-titre" name="titre" maxlength="120" value="${echapper(titre)}"></div><div class="field"><label for="note-texte">Texte</label><textarea id="note-texte" name="texte" maxlength="4000">${echapper(texte)}</textarea><span class="field-error" id="erreur-note" hidden></span></div>${partage}${actions}</form>`;
+  return `<div class="notes-app"><div class="notes-liste">${choixPersonne || ""}<div class="notes-outils"><label class="sr-only" for="recherche-notes">Rechercher</label><input id="recherche-notes" type="search" value="${echapper(recherche || "")}" placeholder="Rechercher"><button type="button" class="btn primary" data-nouvelle-note>Nouvelle note</button></div><ul>${lignes}${caches || (!lignes ? `<li><p class="empty-state">Aucune note.</p></li>` : "")}</ul></div><div class="notes-detail">${note || brouillon ? editeur : `<p class="empty-state">Choisissez une note.</p>`}</div></div>`;
+}
+
+export function htmlPlanifier(role, personnesHtml) {
+  const personne = role === "intervenant"
+    ? `<div class="field"><label for="rdv-personne">Personne</label><select id="rdv-personne" name="personne">${personnesHtml}</select></div>`
+    : "";
+  return `<form class="panel" id="planifier-rencontre" data-action="rendezvous" novalidate>
+    <h2>Planifier une rencontre</h2>
+    ${personne}
+    <div class="field"><label for="rdv-objet">Titre</label><input id="rdv-objet" name="objet" maxlength="120"></div>
+    <div class="grille-formulaire">
+      <div class="field"><label for="rdv-date">Date</label><input id="rdv-date" name="date" type="date"></div>
+      <div class="field"><label for="rdv-heure">Heure</label><input id="rdv-heure" name="heure" type="time" value="10:00"></div>
+      <div class="field"><label for="rdv-duree">Durée</label><select id="rdv-duree" name="duree"><option value="30">30 min</option><option value="60" selected>60 min</option><option value="90">90 min</option></select></div>
+    </div>
+    <div class="field"><label for="rdv-participant">Participant ou service</label><input id="rdv-participant" name="participant" maxlength="120"></div>
+    <label class="ligne-choix"><input type="checkbox" name="visio"> Ajouter une rencontre vidéo</label>
+    <span class="field-error" id="erreur-rdv" hidden></span>
+    <div class="actions"><button class="btn primary" type="submit">Planifier une rencontre</button></div>
+  </form>`;
+}
+
+export function htmlVisio(evenement) {
+  if (!evenement?.visio) return "";
+  const url = echapper(evenement.visio);
+  return `<p class="visio-ligne"><span class="meta">Visioconférence</span> <button type="button" class="lien-texte" data-rejoindre data-visio-url="${url}" data-visio-titre="${echapper(evenement.titre)}">${url}</button></p><div class="actions"><button type="button" class="btn primary" data-rejoindre data-visio-url="${url}" data-visio-titre="${echapper(evenement.titre)}">Rejoindre la rencontre</button></div>`;
+}
+
+export function htmlIdentite(etat, maintenant) {
+  if (!etat.ouvert) {
+    return `<div class="actions"><button type="button" class="btn" data-ouvrir-identite>Ajouter une pièce d’identité (code QR)</button></div>`;
+  }
+  if (etat.etape === 1 || etat.etape === 2) {
+    const face = etat.etape === 1 ? "Recto" : "Verso";
+    const image = etat.etape === 1 ? etat.recto : etat.verso;
+    return `<section class="identite-qr" id="identite"><h2>${face}</h2><div class="cadre-piece">${image ? `<img src="${image}" alt="Aperçu ${face}">` : `<span>${face}</span>`}</div><div class="field"><label class="btn choix-fichier-bouton" for="photo-identite">Choisir une image<input id="photo-identite" class="choix-fichier-input" type="file" accept="image/*"></label><button type="button" class="btn" data-specimen-identite="${face.toLowerCase()}">Utiliser l’image de démonstration</button></div><div class="actions"><button type="button" class="btn" data-identite-retour>Retour</button><button type="button" class="btn primary" data-identite-suite ${image ? "" : "disabled"}>Continuer</button></div></section>`;
+  }
+  if (etat.etape === 3) {
+    return `<section class="identite-qr" id="identite"><h2>Transfert</h2><div class="identite-apercus"><img src="${etat.recto}" alt="Recto"><img src="${etat.verso}" alt="Verso"></div><div class="actions"><button type="button" class="btn" data-identite-retour>Retour</button><button type="button" class="btn primary" data-identite-confirmer>Confirmer le transfert</button></div></section>`;
+  }
+  const decompte = texteDecompte(etat.jeton, maintenant);
+  const code = etat.jeton?.jeton ? svgQr(chargeUtileJeton(etat.jeton.jeton)) : "";
+  return `<section class="identite-qr" id="identite"><h2>Ajouter une pièce d’identité (code QR)</h2><p class="decompte" data-decompte>${decompte}</p>${code}<ul class="garanties"><li>Aucune copie dans la galerie du téléphone</li><li>Retrait des métadonnées</li><li>Chiffrement avant transfert</li><li>Destruction immédiate du jeton</li></ul><div class="actions"><button type="button" class="btn" data-fermer-identite>Fermer</button><button type="button" class="btn primary" data-simuler-identite>Simuler la capture sur téléphone</button></div></section>`;
+}

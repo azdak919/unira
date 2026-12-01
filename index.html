@@ -81,5 +81,33 @@
     </form>
   </dialog>
   <script type="module" src="js/app.js"></script>
+  <dialog id="visio" aria-labelledby="visio-titre">
+    <div class="visio-barre">
+      <h2 id="visio-titre">Salle d’attente</h2>
+      <button type="button" class="btn" data-visio-quitter>Quitter</button>
+    </div>
+    <p id="visio-lien" class="meta"></p>
+    <div class="visio-apercu" id="visio-apercu"><span>Aperçu</span></div>
+    <div class="actions">
+      <button type="button" class="btn" id="visio-micro" aria-pressed="true">Micro</button>
+      <button type="button" class="btn" id="visio-camera" aria-pressed="true">Caméra</button>
+    </div>
+  </dialog>
+  <dialog id="pdf" aria-labelledby="pdf-titre">
+    <div class="pdf-barre">
+      <h2 id="pdf-titre">Document</h2>
+      <div class="actions">
+        <button type="button" class="btn" data-pdf-prev>Page précédente</button>
+        <span id="pdf-page"></span>
+        <button type="button" class="btn" data-pdf-next>Page suivante</button>
+        <button type="button" class="btn" data-pdf-zoom-out>Réduire</button>
+        <button type="button" class="btn" data-pdf-zoom-in>Agrandir</button>
+        <a class="btn" id="pdf-telecharger" download>Télécharger</a>
+        <button type="button" class="btn" data-pdf-imprimer>Imprimer</button>
+        <button type="button" class="btn" data-pdf-fermer>Fermer</button>
+      </div>
+    </div>
+    <div id="pdf-cadre" class="pdf-cadre"><canvas id="pdf-canvas"></canvas></div>
+  </dialog>
 </body>
 </html>

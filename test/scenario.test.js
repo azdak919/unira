@@ -67,7 +67,7 @@ test("le courriel de Mathieu reste illisible pour l’intervenante, le document 
   assert.match(apercuIntervenant(mathieu, convocation), /14 h 30/);
   assert.equal(mathieu.courriels.some((courriel) => courriel.objet.includes("2026-12-03")), true);
   assert.doesNotMatch(apercuIntervenant(mathieu, convocation), /\bvous\b/i);
-  assert.equal(resumeCourriel(mathieu).recus, 2);
+  assert.equal(resumeCourriel(mathieu).recus, 3);
 });
 
 test("un courriel envoyé augmente le compteur commun, sans exposer le texte", () => {
@@ -524,7 +524,7 @@ test("la mini-liste reste discrète et donne le téléphone, et l’écran se ca
   assert.match(page, /Imprimer/);
   assert.match(app, /event\.key !== "Escape"/);
   assert.match(app, /dialog\[open\]/);
-  assert.match(app, /Partager avec mon organisme/);
+  assert.match(app, /Partager avec mon équipe de suivi/);
   assert.match(app, /Si elle a ouvert le partage/);
   assert.doesNotMatch(app, /carte prépayée/);
   assert.doesNotMatch(app, /Montrer à/);

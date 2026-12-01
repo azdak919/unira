@@ -135,7 +135,11 @@
           "objet": "Votre rencontre du 2026-12-03",
           "texte": "Bonjour Mathieu. Votre rencontre avec Samira Nguyen est confirmée le 2026-12-03 à 10 h 30, à la Maison des Berges.",
           "date": "2026-11-28",
-          "heure": "16:40"
+          "heure": "16:40",
+          "lu": true,
+          "fil": "courriel-rdv",
+          "pieces": [],
+          "apercu": "Bonjour Mathieu. Votre rencontre avec Samira Nguyen est confirmée le 2026-12-03 à 10 h 30, à la Maison des Berges."
         },
         {
           "id": "courriel-vocal",
@@ -146,7 +150,31 @@
           "objet": "Message vocal reçu",
           "texte": "L’Atelier du Quai a laissé un message : « Rappelez-nous pour les quarts de la semaine du 2026-12-07. »",
           "date": "2026-11-27",
-          "heure": "11:05"
+          "heure": "11:05",
+          "lu": false,
+          "fil": "courriel-vocal",
+          "pieces": [],
+          "apercu": "L’Atelier du Quai a laissé un message : « Rappelez-nous pour les quarts de la semaine du 2026-12-07. »"
+        },
+        {
+          "id": "courriel-logement",
+          "dossier": "recus",
+          "auteurNom": "Office municipal d’habitation",
+          "expediteur": "logement@omh.exemple",
+          "destinataire": "mathieu.berube@membres.exemple",
+          "objet": "Lettre concernant votre demande de logement",
+          "texte": "Bonjour. Votre demande est reçue. La lettre est jointe. Aucune offre de logement n’est confirmée.",
+          "apercu": "Votre demande est reçue. La lettre est jointe.",
+          "date": "2026-11-26",
+          "heure": "09:18",
+          "lu": false,
+          "fil": "courriel-logement",
+          "pieces": [
+            {
+              "nom": "Lettre de logement.pdf",
+              "fichier": "documents/lettre-logement.pdf"
+            }
+          ]
         }
       ],
       "documents": [
@@ -310,6 +338,49 @@
           "detail": "La demande est en attente d’un organisme.",
           "partage": false,
           "papier": "Original en main propre.",
+          "consultations": [],
+          "genre": "m",
+          "pdf": "documents/lettre-logement.pdf"
+        },
+        {
+          "id": "doc-attestation",
+          "nom": "Attestation de suivi",
+          "classe": "courrier",
+          "categorie": "logement",
+          "organisme": "Organisme communautaire",
+          "pdf": "documents/attestation-suivi.pdf",
+          "validite": "valide",
+          "conservation": "Copie chiffrée",
+          "origine": "numerisation",
+          "date": "2026-11-30",
+          "heure": "09:00",
+          "apercu": "Attestation administrative.",
+          "texte": "Attestation de suivi administratif. Elle ne constitue pas un dossier clinique.",
+          "partage": true,
+          "partageEquipe": true,
+          "partageTiers": false,
+          "papier": "Aucun original.",
+          "consultations": [],
+          "genre": "f"
+        },
+        {
+          "id": "doc-formulaire",
+          "nom": "Formulaire type",
+          "classe": "autre",
+          "categorie": "autre",
+          "organisme": "Organisme communautaire",
+          "pdf": "documents/formulaire-type.pdf",
+          "validite": "valide",
+          "conservation": "Copie chiffrée",
+          "origine": "numerisation",
+          "date": "2026-11-18",
+          "heure": "13:40",
+          "apercu": "Formulaire administratif.",
+          "texte": "Formulaire type, deux pages.",
+          "partage": false,
+          "partageEquipe": false,
+          "partageTiers": false,
+          "papier": "Aucun original.",
           "consultations": [],
           "genre": "m"
         }
@@ -663,7 +734,12 @@
           "rappelVocal": {
             "libelle": "Boîte vocale J-1 prévue",
             "envoye": false
-          }
+          },
+          "duree": 60,
+          "participant": "Suivi",
+          "partageEquipe": true,
+          "partageTiers": false,
+          "visio": "https://visio.unira.ca/rencontre-rdv-samira"
         },
         {
           "id": "rdv-clinique",
@@ -791,6 +867,148 @@
           "dateDemande": "2026-07-08",
           "motif": "expire",
           "motifDetail": "Expiré"
+        }
+      ],
+      "notes": [
+        {
+          "id": "note-rappel",
+          "titre": "Rappel",
+          "texte": "Apporter la convocation et une pièce d’identité.",
+          "date": "2026-11-28",
+          "heure": "18:05",
+          "modifie": "2026-11-28T18:05",
+          "epingle": true,
+          "auteur": "membre",
+          "partageEquipe": false,
+          "partageTiers": false,
+          "tiersType": ""
+        },
+        {
+          "id": "note-logement",
+          "titre": "Logement",
+          "texte": "Dossier transmis. Aucune offre confirmée.",
+          "date": "2026-11-20",
+          "heure": "11:12",
+          "modifie": "2026-11-20T11:12",
+          "epingle": false,
+          "auteur": "membre",
+          "partageEquipe": true,
+          "partageTiers": false,
+          "tiersType": ""
+        },
+        {
+          "id": "note-suivi",
+          "titre": "Suivi",
+          "texte": "Confirmer la rencontre du 3 décembre.",
+          "date": "2026-11-29",
+          "heure": "14:00",
+          "modifie": "2026-11-29T14:00",
+          "epingle": false,
+          "auteur": "intervenant",
+          "partageEquipe": false,
+          "partageTiers": false,
+          "tiersType": ""
+        }
+      ],
+      "demandesAcces": [
+        {
+          "id": "demande-note",
+          "elementType": "note",
+          "elementId": "note-rappel",
+          "demandeur": "equipe",
+          "tiersType": "",
+          "statut": "en-attente",
+          "date": "2026-11-30",
+          "heure": "09:40"
+        },
+        {
+          "id": "demande-tiers",
+          "elementType": "document",
+          "elementId": "doc-formulaire",
+          "demandeur": "tiers",
+          "tiersType": "aide-juridique",
+          "statut": "en-attente",
+          "date": "2026-11-30",
+          "heure": "10:05"
+        }
+      ],
+      "notificationsPartage": [
+        {
+          "id": "notif-logement",
+          "elementType": "note",
+          "elementId": "note-logement",
+          "titre": "Logement",
+          "date": "2026-11-20",
+          "heure": "11:12",
+          "lu": false
+        }
+      ],
+      "conversations": [
+        {
+          "id": "conv-suivi",
+          "nom": "Suivi",
+          "messages": [
+            {
+              "id": "msg-suivi-1",
+              "de": "entrant",
+              "texte": "Votre rencontre est confirmée.",
+              "date": "2026-11-28",
+              "heure": "16:42",
+              "lu": true,
+              "lien": {
+                "href": "#/membre/agenda",
+                "libelle": "Voir le rendez-vous"
+              }
+            },
+            {
+              "id": "msg-suivi-2",
+              "de": "sortant",
+              "texte": "Je serai là.",
+              "date": "2026-11-28",
+              "heure": "17:05",
+              "lu": true
+            }
+          ]
+        },
+        {
+          "id": "conv-logement",
+          "nom": "Logement",
+          "messages": [
+            {
+              "id": "msg-log-1",
+              "de": "entrant",
+              "texte": "La lettre de logement est disponible.",
+              "date": "2026-11-26",
+              "heure": "09:20",
+              "lu": false,
+              "piece": {
+                "nom": "Lettre de logement.pdf",
+                "fichier": "documents/lettre-logement.pdf"
+              }
+            }
+          ]
+        },
+        {
+          "id": "conv-unira",
+          "nom": "Unira",
+          "messages": [
+            {
+              "id": "alerte-courrier",
+              "de": "entrant",
+              "texte": "Nouveau courrier disponible dans votre dépôt.",
+              "date": "2026-11-28",
+              "heure": "15:12",
+              "lu": true
+            },
+            {
+              "id": "texto-48",
+              "de": "entrant",
+              "texte": "Rappel : rencontre le 2026-12-03 à 10 h 30.",
+              "date": "2026-12-01",
+              "heure": "10:30",
+              "lu": false
+            }
+          ]
         }
       ]
     },

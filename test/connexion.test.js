@@ -192,9 +192,11 @@ test("la connexion intervenant ouvre le tableau, puis la déconnexion et un cook
   assert.equal(apres.reponse.headers.get("location"), "/connexion");
   assert.equal(apres.aSuivi, false);
 
-  const valeur = cookie.split("=")[1];
-  const dernier = valeur.at(-1) === "a" ? "b" : "a";
-  const falsifie = `unira_session=${valeur.slice(0, -1)}${dernier}`;
+  const valeur = cookie.split("=").slice(1).join("=");
+  const point = valeur.lastIndexOf(".");
+  const indice = point + 1;
+  const remplace = valeur[indice] === "A" ? "B" : "A";
+  const falsifie = `unira_session=${valeur.slice(0, indice)}${remplace}${valeur.slice(indice + 1)}`;
   const forge = await appel("/", { cookie: falsifie });
   assert.equal(forge.reponse.status, 302);
   assert.equal(forge.aSuivi, false);

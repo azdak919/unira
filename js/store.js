@@ -119,8 +119,13 @@ export function ajouterCourriel(personnes, personneId, champs, moment) {
     destinataire,
     objet,
     texte,
+    apercu: texte.replace(/\s+/g, " ").slice(0, 140),
     date: moment.date,
     heure: moment.heure,
+    lu: true,
+    fil: String(champs.fil || "").trim() || nouvelId("fil"),
+    enReponseA: String(champs.enReponseA || "").trim() || null,
+    pieces: [],
   };
   personne.courriels.unshift(courriel);
   return { ok: true, courriel };
@@ -625,16 +630,25 @@ export function ajouterRendezVous(personnes, personneId, champs) {
     return { ok: false, erreur: "vide" };
   }
   if (!personne.rendezvous) personne.rendezvous = [];
+  const id = nouvelId("rdv");
+  const duree = [15, 30, 45, 60, 90].includes(Number(champs.duree)) ? Number(champs.duree) : 60;
+  const participant = String(champs.participant ?? champs.service ?? "").trim().slice(0, 120);
   const rdv = {
-    id: nouvelId("rdv"),
+    id,
     objet,
-    organisme: String(champs.organisme ?? "Maison des Berges").trim() || "Maison des Berges",
-    service: "",
+    organisme: String(champs.organisme ?? "").trim(),
+    service: participant,
+    participant,
     date,
     heure,
-    lieu: String(champs.lieu ?? "À préciser").trim() || "À préciser",
+    duree,
+    lieu: String(champs.lieu ?? "").trim(),
     statut: "a-confirmer",
     documentId: null,
+    visio: champs.visio ? `https://visio.unira.ca/rencontre-${id}` : "",
+    partageEquipe: false,
+    partageTiers: false,
+    tiersType: "",
     rappelTexto: { libelle: "Texto à envoyer", envoye: false },
     rappelVocal: { libelle: "Boîte vocale non prévue", envoye: false },
   };
@@ -651,12 +665,18 @@ export function evenementsAgenda(personne) {
       type: "rendez-vous",
       date: rdv.date,
       heure: rdv.heure || "",
+      duree: rdv.duree || 0,
       titre: rdv.objet,
       organisme: rdv.organisme || "",
-      service: rdv.service || "",
+      service: rdv.service || rdv.participant || "",
+      participant: rdv.participant || rdv.service || "",
       lieu: rdv.lieu || "",
       statut: rdv.statut || "",
       documentId: rdv.documentId || null,
+      visio: rdv.visio || "",
+      partageEquipe: Boolean(rdv.partageEquipe),
+      partageTiers: Boolean(rdv.partageTiers),
+      tiersType: rdv.tiersType || "",
       rappelTexto: rdv.rappelTexto?.libelle || "",
       rappelVocal: rdv.rappelVocal?.libelle || "",
       personneId: personne.id,
