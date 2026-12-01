@@ -1651,3 +1651,33 @@ dialog p { margin: 0; }
   html { scroll-behavior: auto; }
   #toast { transition: none; }
 }
+
+/* Formulaires repliés : on les ouvre au besoin, l’écran reste court. */
+details.replie > summary {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+  margin: -0.4rem 0;
+  font-weight: 600;
+  color: var(--prune);
+  cursor: pointer;
+  list-style: none;
+}
+details.replie > summary::-webkit-details-marker { display: none; }
+details.replie > summary::before { content: "+"; font-size: 1.25rem; line-height: 1; width: 1rem; }
+details.replie[open] > summary::before { content: "−"; }
+details.replie[open] > summary { margin-bottom: 0.75rem; }
+html.dark details.replie > summary { color: var(--foreground); }
+
+#admin-main > .panel + .panel,
+#admin-main > .section + .panel,
+#admin-main > .pile + .panel,
+#admin-main > .panel + .section,
+#admin-main > .notice + .meta,
+#admin-main > .lede + .pile,
+#admin-main .section + details.panel,
+#admin-main details.panel + details.panel { margin-top: 1rem; }
+
+.coup-oeil-liste.panel { list-style: none; padding: 1rem 1.2rem; margin: 0.75rem 0 0; display: grid; gap: 0.4rem; }
+.ligne-statique small { display: block; }

@@ -29,6 +29,31 @@ export function formaterMoment(date, heure) {
   return `${jour} à ${formaterHeure(heure)}`;
 }
 
+const MOIS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
+const JOURS = ["dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"];
+
+/** Date pour l’écran : « lundi 30 novembre », avec l’année seulement si elle diffère de l’année courante. */
+export function dateLisible(iso, aujourdhui = "") {
+  const morceaux = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(iso ?? ""));
+  if (!morceaux) return String(iso ?? "");
+  const [, annee, mois, jour] = morceaux;
+  const date = new Date(Date.UTC(Number(annee), Number(mois) - 1, Number(jour)));
+  const memeAnnee = String(aujourdhui).slice(0, 4) === annee;
+  const base = `${Number(jour) === 1 ? "1er" : Number(jour)} ${MOIS[Number(mois) - 1]}`;
+  return memeAnnee ? `${JOURS[date.getUTCDay()]} ${base}` : `${base} ${annee}`;
+}
+
+/** Heure pour l’écran : « 16 h » ou « 14 h 30 ». */
+export function heureLisible(heure) {
+  const [heures, minutes] = String(heure).split(":");
+  return minutes === "00" ? `${Number(heures)} h` : `${Number(heures)} h ${minutes}`;
+}
+
+export function momentLisible(date, heure, aujourdhui = "") {
+  const jour = dateLisible(date, aujourdhui);
+  return heure ? `${jour} à ${heureLisible(heure)}` : jour;
+}
+
 export function extrait(texte, max = 110) {
   const propre = String(texte ?? "").replace(/\s+/g, " ").trim();
   if (propre.length <= max) return propre;

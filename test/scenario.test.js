@@ -524,8 +524,9 @@ test("la mini-liste reste discrète et donne le téléphone, et l’écran se ca
   assert.match(page, /Imprimer/);
   assert.match(app, /event\.key !== "Escape"/);
   assert.match(app, /dialog\[open\]/);
-  assert.match(app, /Partager avec mon organisme/);
-  assert.match(app, /Si elle a ouvert le partage/);
+  assert.match(app, /Partager avec \$\{echapper\(prenom\)\}/);
+  assert.match(app, /Le document appartient à la personne/);
+  assert.match(page, /id="boite-perte"/);
   assert.doesNotMatch(app, /carte prépayée/);
   assert.doesNotMatch(app, /Montrer à/);
   assert.doesNotMatch(app, /#\/ferme/);

@@ -28,6 +28,7 @@
       <nav class="admin-nav" id="admin-nav" aria-label="Sections"></nav>
       <p class="admin-sidebar-foot">
         <span class="foot-long">Les changements restent dans ce navigateur.</span>
+        <button type="button" class="lien-texte" id="theme">Thème sombre</button>
         <button type="button" class="lien-texte" id="alleger" aria-pressed="false">Alléger l’affichage</button>
         <button type="button" class="lien-texte" id="revenir">Revenir au début</button>
         <button type="button" class="lien-texte" id="deconnecter">Se déconnecter</button>
@@ -46,7 +47,6 @@
         </div>
         <div class="outils">
           <button type="button" class="btn" id="quitter">Cacher l’écran</button>
-          <button type="button" class="btn" id="theme">Thème</button>
         </div>
       </div>
     </header>
@@ -77,6 +77,16 @@
       <div class="actions">
         <button type="submit" class="btn" value="cancel">Annuler</button>
         <button type="submit" class="btn primary" value="ok">Effacer et revenir</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="boite-perte">
+    <form method="dialog">
+      <h2 id="boite-perte-titre">Signaler un appareil perdu&nbsp;?</h2>
+      <p>La ligne est suspendue et le dépôt se verrouille sur l’appareil perdu. Le numéro ne change pas. Vous pourrez marquer l’appareil comme remis.</p>
+      <div class="actions">
+        <button type="submit" class="btn" value="cancel">Annuler</button>
+        <button type="submit" class="btn primary" value="ok">Signaler la perte</button>
       </div>
     </form>
   </dialog>
