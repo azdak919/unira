@@ -396,7 +396,7 @@ function pageConnexion({ statut, erreur = false, espace = "membre" }) {
         <h4>Déjà établi</h4>
         <p>Unira ne gère pas d’argent et ne tient pas de dossier clinique. L’accès à cette démonstration repose sur un identifiant, un mot de passe et un cookie signé.</p>
         <h4>Cadre visé</h4>
-        <p>Référence de travail OWASP ASVS, chiffrement TLS en transit, chiffrement au repos, moindre privilège. Aucune certification ISO n’est revendiquée.</p>
+        <p>Référence de travail OWASP ASVS, chiffrement des données en transit (TLS) et au repos, moindre privilège. La récupération d’un accès reposerait sur une double clé : deux intervenants devraient la co-valider. Aucun intervenant, seul, ne pourrait récupérer ni déverrouiller un dossier, ce qui écarte une fraude ou un accès unilatéral. Aucune certification ISO n’est revendiquée.</p>
       </article>
       <article>
         <h3>Accessibilité et langue</h3>

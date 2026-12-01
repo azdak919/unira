@@ -90,6 +90,15 @@ test("les repères pour les partenaires sont sous la carte, sans certification i
   assert.match(html, /Fraunces/);
   assert.match(html, /Loi 25 \(Québec\)/);
   assert.match(html, /OWASP ASVS/);
+  const securite = html.slice(html.indexOf("Sécurité de l’information"), html.indexOf("Accessibilité et langue"));
+  const cadreVise = securite.slice(securite.indexOf("Cadre visé"));
+  const dejaEtabli = securite.slice(0, securite.indexOf("Cadre visé"));
+  assert.match(cadreVise, /chiffrement des données en transit \(TLS\) et au repos/);
+  assert.match(cadreVise, /double clé/);
+  assert.match(cadreVise, /deux intervenants devraient la co-valider/);
+  assert.match(cadreVise, /Aucun intervenant, seul, ne pourrait récupérer ni déverrouiller un dossier/);
+  assert.doesNotMatch(dejaEtabli, /double clé/);
+  assert.doesNotMatch(html, /encrypt/i);
   assert.match(html, /WCAG 2\.1 niveau AA/);
   assert.match(html, /SGQRI 008/);
   assert.match(html, /ne gère pas d’argent/);
