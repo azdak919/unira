@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import test from "node:test";
-import vm from "node:vm";
 
 import { onRequest } from "../functions/_middleware.js";
 import { CLE_STOCKAGE } from "../js/store.js";
@@ -9,7 +8,7 @@ import {
   ATTENTE_DECONNEXION_MS,
   CLE_SORTIE,
   DELAI_DOUBLE_ECHAP_MS,
-  URL_JEU,
+  URL_SORTIE,
   effacerEtatLocal,
   interpreterEchap,
   verrouillerSession,
@@ -59,15 +58,6 @@ function contraste(avant, arriere) {
   return (haut + 0.05) / (bas + 0.05);
 }
 
-function moteurDuJeu() {
-  const html = readFileSync(new URL("../jeu/index.html", import.meta.url), "utf8");
-  const source = html.match(/<script id="moteur-2048">([\s\S]*?)<\/script>/)[1];
-  const bac = {};
-  vm.createContext(bac);
-  vm.runInContext(source, bac);
-  return bac.Moteur2048;
-}
-
 test("le bouton Quitter rapidement est dans la coquille des écrans membre et intervenant", () => {
   const page = readFileSync(new URL("../index.html", import.meta.url), "utf8");
   const css = readFileSync(new URL("../css/unira.css", import.meta.url), "utf8");
@@ -83,7 +73,8 @@ test("le bouton Quitter rapidement est dans la coquille des écrans membre et in
   assert.match(page, /aria-hidden="true">✕<\/span>\s*Quitter rapidement/);
   assert.match(page, /title="Échap deux fois de suite quitte tout de suite\. Un seul Échap ferme une fenêtre ou cache l’écran\."/);
   assert.match(page, /unira-sortie-rapide/);
-  assert.match(page, /location\.replace\("\/jeu\/"\)/);
+  assert.match(page, /location\.replace\("\/sortie\/"\)/);
+  assert.match(app, /document\.title = "Session fermée"/);
   assert.match(app, /document\.body\.dataset\.vue = route\.role/);
   assert.match(app, /from "\.\/sortie-rapide\.js"/);
 
@@ -163,8 +154,8 @@ test("un seul Échap ne quitte pas, deux Échap rapprochés oui", () => {
   assert.equal(quitteEcranCache.dernier, 0);
 });
 
-test("la sortie rapide efface l’état local et remplace la page par le jeu", async () => {
-  assert.equal(URL_JEU, "/jeu/");
+test("la sortie rapide efface l’état local et remplace la page par la confirmation", async () => {
+  assert.equal(URL_SORTIE, "/sortie/");
   const session = memoire({ "unira-session-fermee": "1", [CLE_SORTIE]: "" });
   const local = memoire({ [CLE_STOCKAGE]: "{\"personnes\":[]}" });
   effacerEtatLocal(session, local);
@@ -193,34 +184,39 @@ test("la sortie rapide efface l’état local et remplace la page par le jeu", a
       keepalive: true,
     },
   }]);
-  assert.equal(resultat.replace, "/jeu/");
+  assert.equal(resultat.replace, "/sortie/");
   assert.equal(resultat.deconnexionTerminee, true);
 
   const copieLocale = await verrouillerSession(async () => ({ status: 501 }));
-  assert.equal(copieLocale.replace, "/jeu/");
+  assert.equal(copieLocale.replace, "/sortie/");
   assert.equal(copieLocale.deconnexionTerminee, true);
 
   const debut = Date.now();
   const lent = await verrouillerSession(() => new Promise(() => {}), 50);
-  assert.equal(lent.replace, "/jeu/");
+  assert.equal(lent.replace, "/sortie/");
   assert.equal(lent.deconnexionTerminee, false);
   assert.ok(Date.now() - debut < ATTENTE_DECONNEXION_MS);
 });
 
-test("le jeu s’ouvre sans cookie et le reste de la démo reste fermé", async () => {
-  const jeu = await appel("/jeu");
-  assert.equal(jeu.reponse.status, 200);
-  assert.equal(jeu.suivi, true);
-  assert.equal(jeu.texte, "demo ouverte");
-  assert.match(jeu.reponse.headers.get("x-robots-tag"), /noindex, nofollow/);
-  assert.match(jeu.reponse.headers.get("cache-control"), /no-store/);
-  assert.match(jeu.reponse.headers.get("x-content-type-options"), /nosniff/);
+test("la confirmation de sortie s’ouvre sans cookie et le reste de la démo reste fermé", async () => {
+  const sortie = await appel("/sortie");
+  assert.equal(sortie.reponse.status, 200);
+  assert.equal(sortie.suivi, true);
+  assert.equal(sortie.texte, "demo ouverte");
+  assert.match(sortie.reponse.headers.get("x-robots-tag"), /noindex, nofollow/);
+  assert.match(sortie.reponse.headers.get("cache-control"), /no-store/);
+  assert.match(sortie.reponse.headers.get("x-content-type-options"), /nosniff/);
 
-  const avecBarre = await appel("/jeu/");
+  const avecBarre = await appel("/sortie/");
   assert.equal(avecBarre.suivi, true);
   assert.equal(avecBarre.reponse.status, 200);
-  const indexJeu = await appel("/jeu/index.html");
-  assert.equal(indexJeu.suivi, true);
+  const indexSortie = await appel("/sortie/index.html");
+  assert.equal(indexSortie.suivi, true);
+
+  const ancienJeu = await appel("/jeu");
+  assert.equal(ancienJeu.reponse.status, 302);
+  assert.equal(ancienJeu.reponse.headers.get("location"), "/connexion");
+  assert.equal(ancienJeu.suivi, false);
 
   const accueil = await appel("/");
   assert.equal(accueil.reponse.status, 302);
@@ -239,10 +235,10 @@ test("le jeu s’ouvre sans cookie et le reste de la démo reste fermé", async 
   assert.equal(style.reponse.status, 401);
   assert.equal(style.suivi, false);
 
-  const voisin = await appel("/jeux");
+  const voisin = await appel("/sorties");
   assert.equal(voisin.reponse.status, 302);
   assert.equal(voisin.reponse.headers.get("location"), "/connexion");
-  const remontee = await appel("/jeu/../js/app.js");
+  const remontee = await appel("/sortie/../js/app.js");
   assert.equal(remontee.suivi, false);
   assert.equal(remontee.reponse.status, 401);
 
@@ -251,111 +247,31 @@ test("le jeu s’ouvre sans cookie et le reste de la démo reste fermé", async 
   assert.doesNotMatch(connexion.texte, /Quitter rapidement/);
   assert.equal(connexion.suivi, false);
 
-  const nonConfigure = await appel("/jeu", { milieu: {} });
+  const nonConfigure = await appel("/sortie", { milieu: {} });
   assert.equal(nonConfigure.reponse.status, 503);
   assert.equal(nonConfigure.suivi, false);
 });
 
-test("le casse-tête 2048 se joue sans aucune marque", () => {
-  const html = readFileSync(new URL("../jeu/index.html", import.meta.url), "utf8");
-  assert.match(html, /<title>2048 — Casse-tête<\/title>/);
+test("la page de confirmation est calme, sans marque et sans retour", () => {
+  assert.equal(existsSync(new URL("../jeu/index.html", import.meta.url)), false);
+  const html = readFileSync(new URL("../sortie/index.html", import.meta.url), "utf8");
+  assert.match(html, /<title>Session fermée<\/title>/);
   assert.match(html, /lang="fr-CA"/);
   assert.match(html, /noindex, nofollow/);
-  assert.match(html, /id="nouvelle-partie"/);
-  assert.match(html, />Nouvelle partie</);
-  assert.match(html, /Glissez les tuiles, ou utilisez les flèches du clavier/);
-  assert.match(html, /Pointage/);
-  assert.match(html, /ArrowLeft/);
-  assert.match(html, /pointerdown/);
+  assert.match(html, /<h1>Vous avez quitté de façon sécuritaire<\/h1>/);
+  assert.match(html, /Votre session est fermée\. Vous pouvez fermer cet onglet en toute sécurité\./);
+  assert.match(html, /Le bouton Précédent du navigateur ne rouvre pas la session\./);
   assert.match(html, /popstate/);
   assert.match(html, /rel="icon"/);
+  assert.doesNotMatch(html, /2048|casse-tête|Nouvelle partie/i);
   assert.doesNotMatch(html, /unira/i);
   assert.doesNotMatch(html, /Retour/);
   assert.doesNotMatch(html, /connexion/i);
   assert.doesNotMatch(html, /intervenant|Mathieu|Samira|tison\.pro/i);
   assert.doesNotMatch(html, /<a\b/i);
   assert.doesNotMatch(html, /favicon\.svg/);
-
-  const moteur = moteurDuJeu();
-  const copie = (valeur) => JSON.parse(JSON.stringify(valeur));
-  const fixe = () => 0;
-  const depart = moteur.nouvellePartie(fixe);
-  assert.deepEqual(copie(depart.grille[0]), [2, 2, 0, 0]);
-  assert.equal(depart.grille.flat().filter(Boolean).length, 2);
-
-  const gauche = moteur.jouerCoup(depart.grille, "gauche", fixe);
-  assert.equal(gauche.change, true);
-  assert.equal(gauche.points, 4);
-  assert.equal(gauche.grille[0][0], 4);
-  assert.deepEqual(copie(gauche.place), [0, 1]);
-
-  const ligne = moteur.deplacer([
-    [2, 2, 2, 2],
-    [0, 0, 4, 4],
-    [0, 0, 0, 0],
-    [0, 0, 0, 0],
-  ], "droite");
-  assert.deepEqual(copie(ligne.grille[0]), [0, 0, 4, 4]);
-  assert.deepEqual(copie(ligne.grille[1]), [0, 0, 0, 8]);
-  assert.equal(ligne.points, 16);
-
-  const haut = moteur.deplacer([
-    [2, 0, 0, 0],
-    [2, 0, 0, 0],
-    [0, 0, 0, 0],
-    [0, 0, 0, 0],
-  ], "haut");
-  assert.equal(haut.grille[0][0], 4);
-  const bas = moteur.deplacer([
-    [0, 0, 0, 2],
-    [0, 0, 0, 0],
-    [0, 0, 0, 0],
-    [0, 0, 0, 2],
-  ], "bas");
-  assert.equal(bas.grille[3][3], 4);
-
-  const immobile = moteur.jouerCoup([
-    [2, 4, 8, 16],
-    [0, 0, 0, 0],
-    [0, 0, 0, 0],
-    [0, 0, 0, 0],
-  ], "gauche", fixe);
-  assert.equal(immobile.change, false);
-  assert.equal(immobile.ajoute, false);
-
-  assert.equal(moteur.contient2048([[0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0], [2048, 0, 0, 0]]), true);
-  assert.equal(moteur.peutJouer([
-    [2, 4, 2, 4],
-    [4, 2, 4, 2],
-    [2, 4, 2, 4],
-    [4, 2, 4, 2],
-  ]), false);
-  assert.equal(moteur.peutJouer([
-    [2, 2, 4, 8],
-    [4, 2, 4, 2],
-    [2, 4, 2, 4],
-    [4, 2, 4, 2],
-  ]), true);
-  assert.equal(moteur.directionTouche("ArrowLeft"), "gauche");
-  assert.equal(moteur.directionTouche("ArrowRight"), "droite");
-  assert.equal(moteur.directionTouche("ArrowUp"), "haut");
-  assert.equal(moteur.directionTouche("ArrowDown"), "bas");
-  assert.equal(moteur.directionTouche("a"), "");
-  assert.equal(moteur.directionGlissement(80, 10), "droite");
-  assert.equal(moteur.directionGlissement(-80, 4), "gauche");
-  assert.equal(moteur.directionGlissement(6, 90), "bas");
-  assert.equal(moteur.directionGlissement(6, -90), "haut");
-  assert.equal(moteur.directionGlissement(8, 8), "");
-
-  let grille = moteur.nouvellePartie().grille;
-  let points = 0;
-  for (const direction of ["gauche", "haut", "droite", "bas", "gauche"]) {
-    const coup = moteur.jouerCoup(grille, direction);
-    if (!coup.change) continue;
-    grille = coup.grille;
-    points += coup.points;
-  }
-  assert.equal(grille.length, 4);
-  assert.equal(grille.flat().filter((valeur) => valeur > 0).length >= 2, true);
-  assert.equal(points >= 0, true);
+  assert.doesNotMatch(html, /http-equiv="refresh"/i);
+  assert.doesNotMatch(html, /location\.(?:replace|assign|href)/);
+  assert.ok(contraste("#1c1917", "#f6f4f1") >= 4.5);
+  assert.ok(contraste("#44403c", "#f6f4f1") >= 4.5);
 });

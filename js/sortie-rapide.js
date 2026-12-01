@@ -4,7 +4,7 @@
 
 import { CLE_STOCKAGE } from "./store.js";
 
-export const URL_JEU = "/jeu/";
+export const URL_SORTIE = "/sortie/";
 export const DELAI_DOUBLE_ECHAP_MS = 700;
 export const ATTENTE_DECONNEXION_MS = 400;
 export const CLE_SORTIE = "unira-sortie-rapide";
@@ -47,5 +47,5 @@ export async function verrouillerSession(envoyer, attenteMs = ATTENTE_DECONNEXIO
     envoi,
     new Promise((resoudre) => { setTimeout(resoudre, attenteMs); }),
   ]);
-  return { replace: URL_JEU, deconnexionTerminee };
+  return { replace: URL_SORTIE, deconnexionTerminee };
 }

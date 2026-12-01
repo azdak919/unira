@@ -25,7 +25,7 @@ export async function onRequest(contexte) {
     return traiterConnexion(request, env);
   }
 
-  if (estJeuNeutre(chemin)) return proteger(await next());
+  if (estPageSortie(chemin)) return proteger(await next());
 
   const session = await lireSession(request, env);
   if (session) return proteger(await next());
@@ -38,8 +38,8 @@ function identifiantsPresents(env) {
   return Boolean(String(env?.DEMO_USER ?? "").trim() && String(env?.DEMO_PASS ?? "").trim());
 }
 
-function estJeuNeutre(chemin) {
-  return chemin === "/jeu" || chemin === "/jeu/index.html";
+function estPageSortie(chemin) {
+  return chemin === "/sortie" || chemin === "/sortie/index.html";
 }
 
 function estNavigation(request, chemin) {

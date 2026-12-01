@@ -9,7 +9,7 @@ Recherche du 29 novembre 2026. Chaque piste a été vérifiée à une source pub
 | Numéro stable, message d’accueil à soi, utilisable depuis un téléphone qui n’est pas le sien | Community Voice Mail, au Canada | La phrase du numéro le dit déjà pour le téléphone partagé. On ajoute que le message d’accueil est la voix de la personne. |
 | La personne voit qui a accès à un document et peut retirer cet accès | Coffre One Degree | Le partage reste par document. Le bouton « Retirer le partage » est accompagné d’une phrase claire. Un journal « Qui l’a vu » liste le nom, la date et l’heure. Retirer le partage n’efface pas le journal. |
 | Ne pas exiger des papiers que la personne n’a pas, et le dire sans la blâmer | GetCalFresh, Code for America | L’erreur de dépôt dit qu’on peut revenir plus tard. Les listes vides disent « pour le moment ». |
-| Sortie rapide sur un appareil partagé | GOV.UK « Exit this page », principes de Chayn, bouton rouge des sites d’aide au Québec, adaptés | **Cacher l’écran** masque noms, menu et contenu. Un seul Échap fait la même chose. **Quitter rapidement**, rouge et fixé en bas à droite, ou Échap deux fois de suite, ferme la session et ouvre un casse-tête neutre. On n’a pas repris le composant GOV.UK ni un renvoi vers un site externe. |
+| Sortie rapide sur un appareil partagé | GOV.UK « Exit this page », principes de Chayn, bouton rouge des sites d’aide au Québec, adaptés | **Cacher l’écran** masque noms, menu et contenu. Un seul Échap fait la même chose. **Quitter rapidement**, rouge et fixé en bas à droite, ou Échap deux fois de suite, ferme la session et ouvre une confirmation neutre. On n’a pas repris le composant GOV.UK ni un renvoi vers un site externe. |
 | Page légère quand la connexion est mauvaise | GOV.UK : le lieu et l’équipement changent l’usage | **Alléger l’affichage** retire le flou et le dégradé. Les polices SIL OFL restent locales. |
 | Contraste, cibles assez grandes, focus visible au clavier, langue déclarée | WCAG 2.2 AA, SGQRI 008 3.0, système de design du Québec | Les couleurs du texte passent 4,5:1 dans les tests. Les boutons font au moins 2,75 rem. `lang="fr-CA"`. Le titre reçoit le focus sans contour, parce qu’il a `tabindex="-1"`. |
 | Consentement demandé à part, en mots simples, et retirable | Loi sur le privé, articles 8 et 14 | Déjà en place : cases séparées, partage par document, retrait. Le texte du dépôt le rappelle. |
@@ -56,7 +56,7 @@ Les principes commencent par le besoin des personnes, et disent que le service e
 
 Le composant **Exit this page** sert quand une page peut mettre quelqu’un en danger, par exemple face à une personne violente. Il est rouge, en haut, et envoie par défaut vers la météo de la BBC. Le guide dit de ne pas l’utiliser si le service ne crée pas ce risque, parce que le bouton peut faire croire que le service n’est pas pour soi. [Composant](https://design-system.service.gov.uk/components/exit-this-page/), [recherche](https://designnotes.blog.gov.uk/2023/08/14/exit-this-page-fast-with-the-design-systems-new-component/)
 
-**Appliqué :** une sortie calme, nommée **Cacher l’écran**, qui vide l’écran. Un seul Échap fait la même chose. **Ajouté ensuite :** le bouton rouge **Quitter rapidement**, qui ferme la session et remplace la page par un casse-tête sans marque. Échap deux fois de suite fait la même chose, pour qu’un seul Échap ne ferme pas une fenêtre en expulsant la personne. **Écarté :** le raccourci Maj trois fois, et le renvoi vers un autre site. Aucun code GOV.UK n’a été copié.
+**Appliqué :** une sortie calme, nommée **Cacher l’écran**, qui vide l’écran. Un seul Échap fait la même chose. **Ajouté ensuite :** le bouton rouge **Quitter rapidement**, qui ferme la session et remplace la page par une confirmation sans marque. Échap deux fois de suite fait la même chose, pour qu’un seul Échap ne ferme pas une fenêtre en expulsant la personne. **Écarté :** le raccourci Maj trois fois, et le renvoi vers un autre site. Aucun code GOV.UK n’a été copié.
 
 ### Système de design du gouvernement du Québec
 
@@ -79,7 +79,7 @@ La liste des ajouts est sur [What’s new in WCAG 2.2](https://www.w3.org/WAI/st
 
 Chayn énonce huit principes : sécurité, pouvoir d’agir, équité, vie privée, responsabilité, pluralité, partage du pouvoir, espoir. Leur bouton « Leave this site » est rouge pour être trouvé tout de suite dans un contexte de violence. Ils notent que le rouge ne veut pas dire danger partout. [Questions de Chayn](https://blog.chayn.co/q-a-12-questions-on-trauma-informed-design-at-chayn-56f60202b3ab)
 
-**Appliqué :** écran prévisible, phrases courtes, sortie toujours au même endroit, contrôle du partage. Le bouton rouge **Quitter rapidement** mène à un casse-tête neutre : il ne nomme pas un danger et ne renvoie pas vers une ressource d’urgence. Le risque traité est qu’une personne regarde par-dessus l’épaule, sur un téléphone partagé.
+**Appliqué :** écran prévisible, phrases courtes, sortie toujours au même endroit, contrôle du partage. Le bouton rouge **Quitter rapidement** mène à une confirmation neutre : il ne nomme pas un danger et ne renvoie pas vers une ressource d’urgence. Le risque traité est qu’une personne regarde par-dessus l’épaule, sur un téléphone partagé.
 
 ### Consentement et journal (Loi 25)
 

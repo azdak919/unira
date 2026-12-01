@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="fr-CA">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="referrer" content="no-referrer">
+  <meta name="description" content="La session est fermée.">
+  <meta name="theme-color" content="#f6f4f1">
+  <title>Session fermée</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23e7e2da'/%3E%3Cpath d='M9 16.5 14 21.5 23 11' fill='none' stroke='%231c1917' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" type="image/svg+xml">
+  <script>
+    history.replaceState({ sortie: 1 }, "", location.pathname);
+    history.pushState({ sortie: 2 }, "", location.pathname);
+    addEventListener("popstate", function () {
+      history.pushState({ sortie: 2 }, "", location.pathname);
+    });
+  </script>
+  <style>
+    :root { color-scheme: light; }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100dvh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding:
+        max(1.5rem, env(safe-area-inset-top))
+        max(1.25rem, env(safe-area-inset-right))
+        max(1.5rem, env(safe-area-inset-bottom))
+        max(1.25rem, env(safe-area-inset-left));
+      background: #f6f4f1;
+      color: #1c1917;
+      font-family: "Segoe UI", "Helvetica Neue", system-ui, sans-serif;
+      line-height: 1.5;
+    }
+    main { width: min(100%, 34rem); }
+    .sceau {
+      display: grid;
+      place-items: center;
+      width: 3rem;
+      height: 3rem;
+      margin: 0 0 1.1rem;
+      border-radius: 999px;
+      background: #e7f2ea;
+      color: #14532d;
+      font-size: 1.35rem;
+      font-weight: 700;
+    }
+    h1 {
+      margin: 0 0 0.85rem;
+      font-size: clamp(1.65rem, 4vw, 2.1rem);
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      line-height: 1.2;
+    }
+    p { margin: 0; font-size: 1.125rem; }
+    .rappel { margin-top: 0.85rem; color: #44403c; font-size: 1rem; }
+  </style>
+</head>
+<body>
+  <main>
+    <p class="sceau" aria-hidden="true">✓</p>
+    <h1>Vous avez quitté de façon sécuritaire</h1>
+    <p>Votre session est fermée. Vous pouvez fermer cet onglet en toute sécurité.</p>
+    <p class="rappel">Le bouton Précédent du navigateur ne rouvre pas la session.</p>
+  </main>
+</body>
+</html>

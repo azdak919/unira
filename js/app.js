@@ -2846,7 +2846,7 @@ function cacherEcran() {
 
 function masquerPourSortie() {
   document.documentElement.classList.add("sortie-en-cours");
-  document.title = "2048 — Casse-tête";
+  document.title = "Session fermée";
   for (const id of ["marque-laterale", "marque-mobile", "titre"]) {
     const element = document.getElementById(id);
     if (element) element.textContent = "";
