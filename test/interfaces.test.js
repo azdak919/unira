@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 
+import { formaterDateCourte, retirerPrefixe } from "../js/texte.js";
 import { getDocument, GlobalWorkerOptions } from "../vendor/pdfjs/pdf.min.js";
 import scenario from "../data/scenario.json" with { type: "json" };
 import { ajouterCourriel, ajouterRendezVous, personnesInitiales, trouverPersonne } from "../js/store.js";
@@ -228,4 +229,21 @@ test("l’interface nomme les nouveaux écrans sans anglicisme ni terme clinique
   assert.match(readFileSync(new URL("../functions/_middleware.js", import.meta.url), "utf8"), /DEMO_USER/);
   assert.match(readFileSync(new URL("../functions/_middleware.js", import.meta.url), "utf8"), /Autres types de connexion/);
   assert.match(readFileSync(new URL("../functions/_middleware.js", import.meta.url), "utf8"), /Normes, sécurité et licences libres/);
+});
+
+test("la liste de courriel raccourcit la date et l’agenda n’alourdit pas les rappels", () => {
+  assert.equal(formaterDateCourte("2026-11-28"), "28 nov.");
+  assert.equal(formaterDateCourte("2026-12-03"), "3 déc.");
+  assert.equal(retirerPrefixe("Texto", "Texto J-2 envoyé"), "J-2 envoyé");
+  assert.equal(retirerPrefixe("Boîte vocale", "Boîte vocale J-1 envoyée"), "J-1 envoyée");
+  assert.equal(retirerPrefixe("Boîte vocale", "Boîte vocale J-1 prévue"), "J-1 prévue");
+  const ecrans = readFileSync(new URL("../js/ecrans.js", import.meta.url), "utf8");
+  const app = readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
+  const css = readFileSync(new URL("../css/unira.css", import.meta.url), "utf8");
+  assert.match(ecrans, /formaterDateCourte\(courriel\.date\)/);
+  assert.match(ecrans, /formaterMoment\(courriel\.date, courriel\.heure\)/);
+  assert.match(app, /retirerPrefixe\("Texto"/);
+  assert.match(app, /retirerPrefixe\("Boîte vocale"/);
+  assert.match(css, /\.courriel-quand \{ white-space: nowrap; flex-shrink: 0; \}/);
+  assert.match(css, /\.courriel-lecture \.courriel-retour > a \{ display: none; \}/);
 });

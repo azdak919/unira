@@ -1728,8 +1728,21 @@ dialog p { margin: 0; }
   white-space: nowrap;
 }
 
-.courriel-qui { white-space: normal; overflow: visible; text-overflow: clip; }
-.courriel-quand,
+.courriel-entete {
+  display: flex;
+  align-items: baseline;
+  gap: 0.75rem;
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+.courriel-qui {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.courriel-quand { white-space: nowrap; flex-shrink: 0; }
 .conversation-ligne time { white-space: nowrap; }
 
 .courriel-apercu,
@@ -1908,7 +1921,8 @@ dialog p { margin: 0; }
 }
 
 @media (min-width: 64rem) {
-  .courriel-app { grid-template-columns: 11.5rem minmax(15rem, 19rem) minmax(0, 1fr); }
+  .courriel-app { grid-template-columns: 11.5rem minmax(18rem, 24rem) minmax(0, 1fr); }
+  .courriel-lecture .courriel-retour > a { display: none; }
 }
 
 @media (max-width: 63.99rem) {

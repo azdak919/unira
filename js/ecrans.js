@@ -1,7 +1,7 @@
 /* Démo Unira — AGPL-3.0-or-later. Copyright (C) 2026 Azdak.
    Fragments d’interface : courriel, messagerie, notes, partage. */
 
-import { echapper, extrait, formaterAdresse, formaterHeure, formaterMoment } from "./texte.js";
+import { echapper, extrait, formaterAdresse, formaterDateCourte, formaterHeure, formaterMoment } from "./texte.js";
 import {
   TIERS,
   chargeUtileJeton,
@@ -66,7 +66,7 @@ function ligneCourriel(courriel) {
   const nonLu = courrielNonLu(courriel);
   const qui = courriel.dossier === "envoyes" ? courriel.destinataire : courriel.auteurNom;
   const piece = courriel.pieces?.length ? TROMBONE : "";
-  return `<li><a class="courriel-ligne${nonLu ? " non-lu" : ""}" href="#/membre/messages/courriel/${echapper(courriel.id)}"><span class="courriel-qui">${echapper(qui)}</span><span class="courriel-quand">${piece}${echapper(formaterMoment(courriel.date, courriel.heure))}</span><span class="courriel-objet">${echapper(courriel.objet)}</span><span class="courriel-apercu">${echapper(extrait(courriel.apercu || courriel.texte, 90))}</span>${nonLu ? `<span class="sr-only">Non lu</span>` : ""}</a></li>`;
+  return `<li><a class="courriel-ligne${nonLu ? " non-lu" : ""}" href="#/membre/messages/courriel/${echapper(courriel.id)}"><span class="courriel-entete"><span class="courriel-qui">${echapper(qui)}</span><span class="courriel-quand">${piece}${echapper(formaterDateCourte(courriel.date))}</span></span><span class="courriel-objet">${echapper(courriel.objet)}</span><span class="courriel-apercu">${echapper(extrait(courriel.apercu || courriel.texte, 90))}</span>${nonLu ? `<span class="sr-only">Non lu</span>` : ""}</a></li>`;
 }
 
 function piecesJointes(pieces) {

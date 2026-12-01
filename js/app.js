@@ -6,6 +6,7 @@ import {
   echapper,
   formaterAdresse,
   formaterMoment,
+  retirerPrefixe,
 } from "./texte.js";
 import {
   QUOTA_DESTINATAIRES,
@@ -1185,8 +1186,8 @@ function carteEvenement(evenement, role) {
     ? `<p><a class="nom-lien" href="#/intervenant/personnes/${echapper(personne.id)}">${echapper(nomComplet(personne))}</a></p>`
     : "";
   const lieu = evenement.lieu ? `<p>${echapper(evenement.lieu)}</p>` : "";
-  const texto = evenement.rappelTexto ? `<p class="meta">Texto : ${echapper(evenement.rappelTexto)}</p>` : "";
-  const vocal = evenement.rappelVocal ? `<p class="meta">Boîte vocale : ${echapper(evenement.rappelVocal)}</p>` : "";
+  const texto = evenement.rappelTexto ? `<p class="meta">Texto : ${echapper(retirerPrefixe("Texto", evenement.rappelTexto))}</p>` : "";
+  const vocal = evenement.rappelVocal ? `<p class="meta">Boîte vocale : ${echapper(retirerPrefixe("Boîte vocale", evenement.rappelVocal))}</p>` : "";
   let voir = "";
   if (evenement.documentId && role === "membre" && !depotVerrouille(personne)) {
     voir = `<button type="button" class="btn" data-voir="${echapper(evenement.documentId)}">Voir le spécimen</button>`;
