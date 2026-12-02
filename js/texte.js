@@ -30,11 +30,20 @@ export function formaterMoment(date, heure) {
 }
 
 const MOIS_COURT = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juill.", "août", "sept.", "oct.", "nov.", "déc."];
+const MOIS_LONG = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
 
 export function formaterDateCourte(date) {
   const morceaux = String(date ?? "").match(/^(\d{4})-(\d{2})-(\d{2})/);
   if (!morceaux) return String(date ?? "");
   return `${Number(morceaux[3])} ${MOIS_COURT[Number(morceaux[2]) - 1] || ""}`;
+}
+
+export function formaterDateLongue(date, heure) {
+  const morceaux = String(date ?? "").match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (!morceaux) return formaterMoment(date, heure);
+  const base = `${Number(morceaux[3])} ${MOIS_LONG[Number(morceaux[2]) - 1] || ""} ${morceaux[1]}`;
+  if (!heure) return base;
+  return `${base} à ${formaterHeure(heure)}`;
 }
 
 export function retirerPrefixe(prefixe, libelle) {

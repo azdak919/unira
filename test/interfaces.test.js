@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 
-import { formaterDateCourte, retirerPrefixe } from "../js/texte.js";
+import { formaterDateCourte, formaterDateLongue, retirerPrefixe } from "../js/texte.js";
 import { getDocument, GlobalWorkerOptions } from "../vendor/pdfjs/pdf.min.js";
 import scenario from "../data/scenario.json" with { type: "json" };
 import { ajouterCourriel, ajouterRendezVous, personnesInitiales, trouverPersonne } from "../js/store.js";
@@ -14,6 +14,7 @@ import {
   creerJetonIdentite,
   demanderAccesElement,
   envoyerMessageTexte,
+  preparerConversation,
   estPartageEquipe,
   filCourriel,
   filtrerCourriels,
@@ -26,6 +27,7 @@ import {
   svgQr,
   urlVisio,
 } from "../js/boite.js";
+import { htmlCourriel, htmlMessagerie } from "../js/ecrans.js";
 
 const moment = { date: "2026-11-30", heure: "11:00" };
 
@@ -64,6 +66,64 @@ test("la messagerie texte enregistre un envoi dans la conversation", () => {
   const logement = trouverPersonne(personnes, "mathieu").conversations.find((conversation) => conversation.id === "conv-logement");
   assert.equal(logement.messages[0].piece.fichier.endsWith(".pdf"), true);
   assert.equal(trouverPersonne(personnes, "mathieu").conversations[0].messages.some((message) => message.lien?.href === "#/membre/agenda"), true);
+});
+
+test("un nouveau message texte réutilise un contact ou ouvre une conversation", () => {
+  const personnes = personnesInitiales(scenario);
+  const mathieu = trouverPersonne(personnes, "mathieu");
+  assert.equal(mathieu.conversations.some((conversation) => conversation.id === "conv-louise"), true);
+  assert.match(mathieu.conversations.find((conversation) => conversation.id === "conv-louise").messages.at(-1).texte, /fin de semaine/);
+  const samira = preparerConversation(personnes, "mathieu", { contactId: "ct-samira", libelle: "Samira Nguyen" });
+  assert.equal(samira.ok, true);
+  assert.equal(samira.creee, false);
+  assert.equal(samira.conversation.id, "conv-suivi");
+  const avant = mathieu.conversations.length;
+  const neuf = preparerConversation(personnes, "mathieu", { libelle: "418 555-0166" });
+  assert.equal(neuf.ok, true);
+  assert.equal(neuf.creee, true);
+  assert.equal(mathieu.conversations.length, avant + 1);
+  const envoi = envoyerMessageTexte(personnes, "mathieu", neuf.conversation.id, "Bonjour.", moment);
+  assert.equal(envoi.ok, true);
+  assert.equal(preparerConversation(personnes, "mathieu", {}).erreur, "destinataire");
+});
+
+test("le courriel et la messagerie texte montrent une lecture et une rédaction claires", () => {
+  const mathieu = trouverPersonne(personnesInitiales(scenario), "mathieu");
+  const lecture = htmlCourriel(mathieu, {
+    dossier: "reception",
+    recherche: "",
+    id: "courriel-rdv",
+    composition: null,
+    quota: 0,
+    plafond: 15,
+  });
+  assert.match(lecture, /Nouveau courriel/);
+  assert.match(lecture, /Boîte de réception/);
+  assert.match(lecture, /De/);
+  assert.match(lecture, /Objet/);
+  assert.match(lecture, /novembre/);
+  assert.match(lecture, /Répondre/);
+  const redaction = htmlCourriel(mathieu, {
+    dossier: "reception",
+    recherche: "",
+    id: null,
+    composition: { mode: "nouveau" },
+    quota: 0,
+    plafond: 15,
+  });
+  assert.match(redaction, /Nouveau courriel/);
+  assert.match(redaction, /id="destinataire"/);
+  assert.match(redaction, /id="texte-courriel"/);
+  const fil = htmlMessagerie(mathieu, { id: "conv-suivi", contacts: mathieu.contacts });
+  assert.match(fil, /Nouveau message/);
+  assert.match(fil, /Samira Nguyen/);
+  assert.match(fil, /Louise Bérubé/);
+  assert.match(fil, /Atelier du Quai/);
+  const nouveau = htmlMessagerie(mathieu, { nouveau: { contactId: "ct-louise" }, contacts: mathieu.contacts });
+  assert.match(nouveau, /id="dest-texte"/);
+  assert.match(nouveau, /value="Louise Bérubé"/);
+  assert.match(nouveau, /id="texte-nouveau"/);
+  assert.match(nouveau, /aria-pressed="true"/);
 });
 
 test("une rencontre vidéo reçoit un lien auto-hébergé", () => {
@@ -216,6 +276,8 @@ test("l’interface nomme les nouveaux écrans sans anglicisme ni terme clinique
     "Demander l’accès",
     "Nouvelle note",
     "Coffre-fort",
+    "autorisations demandées",
+    "casque d’écoute avec micro",
   ]) {
     assert.match(tout, new RegExp(attendu.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
   }
@@ -234,6 +296,7 @@ test("l’interface nomme les nouveaux écrans sans anglicisme ni terme clinique
 test("la liste de courriel raccourcit la date et l’agenda n’alourdit pas les rappels", () => {
   assert.equal(formaterDateCourte("2026-11-28"), "28 nov.");
   assert.equal(formaterDateCourte("2026-12-03"), "3 déc.");
+  assert.equal(formaterDateLongue("2026-11-28", "16:40"), "28 novembre 2026 à 16\u00a0h\u00a040");
   assert.equal(retirerPrefixe("Texto", "Texto J-2 envoyé"), "J-2 envoyé");
   assert.equal(retirerPrefixe("Boîte vocale", "Boîte vocale J-1 envoyée"), "J-1 envoyée");
   assert.equal(retirerPrefixe("Boîte vocale", "Boîte vocale J-1 prévue"), "J-1 prévue");

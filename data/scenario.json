@@ -129,17 +129,48 @@
         {
           "id": "courriel-rdv",
           "dossier": "recus",
-          "auteurNom": "Maison des Berges",
-          "expediteur": "accueil@maison-des-berges.exemple",
+          "auteurNom": "Samira Nguyen",
+          "expediteur": "samira.nguyen@maison-des-berges.exemple",
           "destinataire": "mathieu.berube@membres.exemple",
           "objet": "Votre rencontre du 2026-12-03",
-          "texte": "Bonjour Mathieu. Votre rencontre avec Samira Nguyen est confirmée le 2026-12-03 à 10 h 30, à la Maison des Berges.",
+          "texte": "Bonjour Mathieu,\n\nNotre rencontre est confirmée : jeudi 3 décembre, à 10 h 30, à la Maison des Berges, bureau 2.\n\nVous pouvez venir directement. Si vous avez la lettre de l’office, apportez-la. Nous pourrons la regarder ensemble. Ce n’est pas une obligation.\n\nSi vous devez reporter, répondez à ce courriel ou écrivez-moi dans la messagerie texte.\n\nÀ jeudi,\n\nSamira Nguyen\nIntervenante communautaire\nMaison des Berges",
           "date": "2026-11-28",
           "heure": "16:40",
           "lu": true,
           "fil": "courriel-rdv",
           "pieces": [],
-          "apercu": "Bonjour Mathieu. Votre rencontre avec Samira Nguyen est confirmée le 2026-12-03 à 10 h 30, à la Maison des Berges."
+          "apercu": "Notre rencontre est confirmée jeudi 3 décembre, à 10 h 30, bureau 2."
+        },
+        {
+          "id": "courriel-rdv-reponse",
+          "dossier": "envoyes",
+          "auteurNom": "Mathieu Bérubé",
+          "expediteur": "mathieu.berube@membres.exemple",
+          "destinataire": "samira.nguyen@maison-des-berges.exemple",
+          "objet": "Re : Votre rencontre du 2026-12-03",
+          "texte": "Bonjour Samira,\n\nJe serai là le 3 décembre, à 10 h 30. J’apporte la lettre de l’office.\n\nMerci,\n\nMathieu Bérubé",
+          "date": "2026-11-28",
+          "heure": "17:22",
+          "lu": true,
+          "fil": "courriel-rdv",
+          "enReponseA": "courriel-rdv",
+          "pieces": [],
+          "apercu": "Je serai là le 3 décembre, à 10 h 30."
+        },
+        {
+          "id": "courriel-clinique",
+          "dossier": "recus",
+          "auteurNom": "Clinique du Quai",
+          "expediteur": "rendez-vous@clinique-du-quai.exemple",
+          "destinataire": "mathieu.berube@membres.exemple",
+          "objet": "Convocation du 2 décembre",
+          "texte": "Bonjour,\n\nVous êtes attendu le 2 décembre 2026, à 14 h 30, à la Clinique du Quai, local 12.\n\nApportez cette convocation et une pièce d’identité si vous en avez une. Aucun jeûne n’est demandé.\n\nLa lettre est aussi dans votre coffre-fort. Votre intervenante peut la voir, parce que vous avez accepté de la partager.\n\nClinique du Quai\nCIUSSS de la Capitale-Nationale",
+          "date": "2026-11-28",
+          "heure": "15:40",
+          "lu": false,
+          "fil": "courriel-clinique",
+          "pieces": [],
+          "apercu": "Vous êtes attendu le 2 décembre, à 14 h 30, local 12."
         },
         {
           "id": "courriel-vocal",
@@ -147,14 +178,29 @@
           "auteurNom": "Boîte vocale Unira",
           "expediteur": "vocale@membres.exemple",
           "destinataire": "mathieu.berube@membres.exemple",
-          "objet": "Message vocal reçu",
-          "texte": "L’Atelier du Quai a laissé un message : « Rappelez-nous pour les quarts de la semaine du 2026-12-07. »",
+          "objet": "Message vocal de l’Atelier du Quai",
+          "texte": "Bonjour Mathieu,\n\nL’Atelier du Quai a laissé un message dans votre boîte vocale aujourd’hui, à 11 h 05.\n\nLe message dit : « Rappelez-nous pour les quarts de la semaine du 7 décembre. »\n\nVous pouvez rappeler au 418 555-0133, depuis votre numéro Unira. Le message reste dans la boîte vocale. Il n’est pas transmis à votre intervenante.\n\nUnira",
           "date": "2026-11-27",
           "heure": "11:05",
           "lu": false,
           "fil": "courriel-vocal",
           "pieces": [],
-          "apercu": "L’Atelier du Quai a laissé un message : « Rappelez-nous pour les quarts de la semaine du 2026-12-07. »"
+          "apercu": "L’Atelier du Quai a laissé un message vocal à 11 h 05."
+        },
+        {
+          "id": "courriel-atelier",
+          "dossier": "envoyes",
+          "auteurNom": "Mathieu Bérubé",
+          "expediteur": "mathieu.berube@membres.exemple",
+          "destinataire": "quarts@atelier-du-quai.exemple",
+          "objet": "Quarts de la semaine du 7 décembre",
+          "texte": "Bonjour,\n\nJe suis disponible lundi et mardi matin, la semaine du 7 décembre. Mercredi, j’ai un rendez-vous à 10 h 30.\n\nMerci,\n\nMathieu Bérubé",
+          "date": "2026-11-27",
+          "heure": "12:48",
+          "lu": true,
+          "fil": "courriel-atelier",
+          "pieces": [],
+          "apercu": "Disponible lundi et mardi matin."
         },
         {
           "id": "courriel-logement",
@@ -163,7 +209,7 @@
           "expediteur": "logement@omh.exemple",
           "destinataire": "mathieu.berube@membres.exemple",
           "objet": "Lettre concernant votre demande de logement",
-          "texte": "Bonjour. Votre demande est reçue. La lettre est jointe. Aucune offre de logement n’est confirmée.",
+          "texte": "Bonjour,\n\nVotre demande est reçue. La lettre est jointe à ce courriel, et elle est aussi dans votre coffre-fort.\n\nAucune offre n’est confirmée. Cette lettre ne réserve pas de place et ne donne pas d’adresse.\n\nOffice municipal d’habitation de Québec",
           "apercu": "Votre demande est reçue. La lettre est jointe.",
           "date": "2026-11-26",
           "heure": "09:18",
@@ -175,6 +221,36 @@
               "fichier": "documents/lettre-logement.pdf"
             }
           ]
+        },
+        {
+          "id": "courriel-carte",
+          "dossier": "recus",
+          "auteurNom": "Unira",
+          "expediteur": "rappels@membres.exemple",
+          "destinataire": "mathieu.berube@membres.exemple",
+          "objet": "Votre carte d’assurance maladie expire bientôt",
+          "texte": "Bonjour Mathieu,\n\nLa copie de votre carte d’assurance maladie, dans le coffre-fort, indique une expiration au 15 janvier 2027.\n\nVous pouvez prendre rendez-vous pour la renouveler quand vous serez prêt. Rien n’est transmis à un organisme tant que vous ne partagez pas la pièce.\n\nUnira",
+          "date": "2026-11-20",
+          "heure": "09:12",
+          "lu": true,
+          "fil": "courriel-carte",
+          "pieces": [],
+          "apercu": "La copie dans le coffre-fort expire le 15 janvier 2027."
+        },
+        {
+          "id": "courriel-adresse",
+          "dossier": "recus",
+          "auteurNom": "Unira",
+          "expediteur": "info@membres.exemple",
+          "destinataire": "mathieu.berube@membres.exemple",
+          "objet": "Votre adresse de correspondance",
+          "texte": "Bonjour Mathieu,\n\nVotre adresse de correspondance est active :\n\n120, rue des Berges, bureau 2, Québec\n\nCette adresse ne révèle pas votre lieu de vie. Elle reste la même si vous déménagez. Le courrier ordinaire peut être ouvert et numérisé, selon votre choix. Les enveloppes rigides vous sont remises fermées.\n\nLouise Bérubé peut récupérer le courrier avec la procuration, jusqu’au 20 décembre 2026.\n\nUnira",
+          "date": "2026-09-04",
+          "heure": "10:00",
+          "lu": true,
+          "fil": "courriel-adresse",
+          "pieces": [],
+          "apercu": "Votre adresse de correspondance est active. Elle ne révèle pas votre lieu de vie."
         }
       ],
       "documents": [
@@ -946,12 +1022,15 @@
       "conversations": [
         {
           "id": "conv-suivi",
-          "nom": "Suivi",
+          "nom": "Samira Nguyen",
+          "contactId": "ct-samira",
+          "numero": "418 555-0108",
+          "lien": "Intervenante, Maison des Berges",
           "messages": [
             {
               "id": "msg-suivi-1",
               "de": "entrant",
-              "texte": "Votre rencontre est confirmée.",
+              "texte": "Bonjour Mathieu. Votre rencontre est confirmée jeudi 3 décembre, à 10 h 30, à la Maison des Berges, bureau 2. Vous pouvez venir directement.",
               "date": "2026-11-28",
               "heure": "16:42",
               "lu": true,
@@ -963,21 +1042,104 @@
             {
               "id": "msg-suivi-2",
               "de": "sortant",
-              "texte": "Je serai là.",
+              "texte": "Je serai là. J’apporte la lettre de l’office.",
               "date": "2026-11-28",
               "heure": "17:05",
+              "lu": true
+            },
+            {
+              "id": "msg-suivi-3",
+              "de": "entrant",
+              "texte": "Parfait. Si vous êtes en retard, écrivez-moi ici. Le rendez-vous est aussi dans votre agenda.",
+              "date": "2026-11-28",
+              "heure": "17:18",
+              "lu": true
+            },
+            {
+              "id": "msg-suivi-4",
+              "de": "entrant",
+              "texte": "Rappel : jeudi, 10 h 30. Une pièce d’identité est utile si vous en avez une sous la main. Ce n’est pas obligatoire.",
+              "date": "2026-12-01",
+              "heure": "10:36",
+              "lu": false
+            }
+          ]
+        },
+        {
+          "id": "conv-louise",
+          "nom": "Louise Bérubé",
+          "contactId": "ct-louise",
+          "numero": "418 555-0190",
+          "lien": "Personne de confiance",
+          "messages": [
+            {
+              "id": "msg-louise-1",
+              "de": "entrant",
+              "texte": "Salut Mathieu. Ta procuration est bonne jusqu’au 20 décembre. Tu veux que je passe chercher la lettre de suivi au comptoir?",
+              "date": "2026-11-27",
+              "heure": "18:40",
+              "lu": true
+            },
+            {
+              "id": "msg-louise-2",
+              "de": "sortant",
+              "texte": "Oui, merci. Elle est fermée, au comptoir. Tu n’as rien à ouvrir.",
+              "date": "2026-11-27",
+              "heure": "19:02",
+              "lu": true
+            },
+            {
+              "id": "msg-louise-3",
+              "de": "entrant",
+              "texte": "C’est fait, je l’ai. Je te la remets en fin de semaine, si ça te va.",
+              "date": "2026-11-28",
+              "heure": "11:15",
+              "lu": false
+            }
+          ]
+        },
+        {
+          "id": "conv-atelier",
+          "nom": "Atelier du Quai",
+          "contactId": "ct-atelier",
+          "numero": "418 555-0133",
+          "lien": "Travail",
+          "messages": [
+            {
+              "id": "msg-atelier-1",
+              "de": "entrant",
+              "texte": "Bonjour Mathieu. Des quarts sont ouverts la semaine du 7 décembre, du lundi au jeudi, le matin. Êtes-vous disponible?",
+              "date": "2026-11-27",
+              "heure": "11:10",
+              "lu": true
+            },
+            {
+              "id": "msg-atelier-2",
+              "de": "sortant",
+              "texte": "Oui pour lundi et mardi matin. Mercredi, j’ai un rendez-vous à 10 h 30.",
+              "date": "2026-11-27",
+              "heure": "12:40",
+              "lu": true
+            },
+            {
+              "id": "msg-atelier-3",
+              "de": "entrant",
+              "texte": "C’est noté pour lundi et mardi. Un message a aussi été laissé dans votre boîte vocale.",
+              "date": "2026-11-27",
+              "heure": "14:05",
               "lu": true
             }
           ]
         },
         {
           "id": "conv-logement",
-          "nom": "Logement",
+          "nom": "Lettre numérisée",
+          "lien": "Coffre-fort",
           "messages": [
             {
               "id": "msg-log-1",
               "de": "entrant",
-              "texte": "La lettre de logement est disponible.",
+              "texte": "La lettre de l’office est dans votre coffre-fort. Aucune offre n’est confirmée. Vous pouvez l’ouvrir ici.",
               "date": "2026-11-26",
               "heure": "09:20",
               "lu": false,
@@ -985,17 +1147,34 @@
                 "nom": "Lettre de logement.pdf",
                 "fichier": "documents/lettre-logement.pdf"
               }
+            },
+            {
+              "id": "msg-log-2",
+              "de": "sortant",
+              "texte": "Je l’ai ouverte. Merci.",
+              "date": "2026-11-26",
+              "heure": "18:04",
+              "lu": true
             }
           ]
         },
         {
           "id": "conv-unira",
           "nom": "Unira",
+          "lien": "Rappels",
           "messages": [
+            {
+              "id": "msg-unira-numero",
+              "de": "entrant",
+              "texte": "Votre numéro 418 555-0142 est actif. Les rappels de rendez-vous et de courrier arrivent ici.",
+              "date": "2026-09-04",
+              "heure": "10:05",
+              "lu": true
+            },
             {
               "id": "alerte-courrier",
               "de": "entrant",
-              "texte": "Nouveau courrier disponible dans votre dépôt.",
+              "texte": "Nouveau courrier au comptoir : une lettre de suivi, fermée. Vous pouvez la retirer, ou laisser Louise Bérubé la prendre avec la procuration.",
               "date": "2026-11-28",
               "heure": "15:12",
               "lu": true
@@ -1003,7 +1182,7 @@
             {
               "id": "texto-48",
               "de": "entrant",
-              "texte": "Rappel : rencontre le 2026-12-03 à 10 h 30.",
+              "texte": "Rappel : rencontre le 2026-12-03 à 10 h 30, à la Maison des Berges.",
               "date": "2026-12-01",
               "heure": "10:30",
               "lu": false

@@ -83,6 +83,7 @@ import {
   demanderAccesElement,
   demandeEnAttente,
   envoyerMessageTexte,
+  preparerConversation,
   epinglerNote,
   estPartageEquipe,
   jetonValide,
@@ -186,6 +187,10 @@ let filtreBillet = "tous";
 let filtreDocument = "tous";
 let agenda = { mois: "", jour: "", evenement: "", personne: "" };
 let courrielUi = { dossier: "reception", recherche: "", composition: null };
+let texteUi = { contactId: "" };
+let appelUi = null;
+let numeroCompose = "";
+let focusDiffere = "";
 let notesUi = { recherche: "", selection: "", brouillon: false, personne: "" };
 let identiteUi = { ouvert: false, etape: 0, jeton: null, recto: "", verso: "" };
 let pdfEtat = { doc: null, page: 1, zoom: 1.15, url: "" };
@@ -531,19 +536,22 @@ function vueAccueil(personne) {
 }
 
 function vueCourrielMembre(personne, id) {
+  const nouveau = id === "nouveau";
+  const identifiant = nouveau ? null : id;
   const quota = personne.courriels.filter((courriel) => courriel.dossier === "envoyes" && courriel.date === scenario.aujourdhui).length;
-  if (id && !courrielUi.composition) {
-    const trouve = personne.courriels.find((courriel) => courriel.id === id);
+  if (identifiant && !courrielUi.composition) {
+    const trouve = personne.courriels.find((courriel) => courriel.id === identifiant);
     if (trouve && courrielNonLu(trouve)) {
-      const marque = marquerCourrielLu(personnes, personne.id, id);
+      const marque = marquerCourrielLu(personnes, personne.id, identifiant);
       if (marque.change) sauvegarder();
     }
   }
+  const composition = nouveau ? { mode: "nouveau" } : courrielUi.composition;
   return htmlCourriel(personne, {
     dossier: courrielUi.dossier,
     recherche: courrielUi.recherche,
-    id,
-    composition: courrielUi.composition,
+    id: identifiant,
+    composition,
     quota,
     plafond: QUOTA_ENVOIS,
   });
@@ -692,18 +700,42 @@ function vueDocumentsMembre(personne) {
     ${formulaireDepot("membre")}`;
 }
 
+function clavierTelephone(suspendu) {
+  const touches = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "*", "0", "#"];
+  const bloque = suspendu ? " disabled" : "";
+  const boutons = touches.map((touche) => `<button type="button" class="btn touche" data-touche="${echapper(touche)}"${bloque}>${echapper(touche)}</button>`).join("");
+  return `<section class="composeur panel" id="composeur"><h2>Composer un numéro</h2>
+    <div class="field"><label for="numero-compose">Numéro à appeler</label><div class="compose-ligne"><input id="numero-compose" inputmode="tel" autocomplete="off" maxlength="20" value="${echapper(numeroCompose)}"${bloque}><button type="button" class="btn" data-effacer-touche${bloque}>Effacer</button></div></div>
+    <div class="clavier" role="group" aria-label="Clavier téléphonique">${boutons}</div>
+    <div class="actions"><button type="button" class="btn primary" data-appeler-numero${bloque}>Appeler</button></div>
+  </section>`;
+}
+
+function panneauAppel() {
+  if (!appelUi) return "";
+  return `<section class="appel-encours panel" id="appel-encours"><p class="etiquette">Appel en cours</p><h2>${echapper(appelUi.nom)}</h2><p class="fait-valeur">${echapper(appelUi.numero)}</p><div class="actions"><button type="button" class="btn" data-raccrocher>Raccrocher</button></div></section>`;
+}
+
 function vueTelephone(personne) {
+  const suspendu = depotVerrouille(personne);
   const liste = personne.vocaux.length
-    ? personne.vocaux.map((vocal) => `<article class="panel"><h2>${echapper(vocal.de)}</h2><p class="texte-libre">${echapper(vocal.texte)}</p><p class="meta">${echapper(vocal.duree)} · ${echapper(formaterMoment(vocal.date, vocal.heure))}</p></article>`).join("")
+    ? personne.vocaux.map((vocal) => `<article class="panel vocal"><h3>${echapper(vocal.de)}</h3><p class="meta">${echapper(vocal.duree)} · ${echapper(formaterMoment(vocal.date, vocal.heure))}</p><p class="texte-libre">${echapper(vocal.texte)}</p></article>`).join("")
     : `<p class="empty-state">Aucun message vocal pour le moment.</p>`;
-  const ligne = depotVerrouille(personne)
+  const suspension = suspendu
     ? `<p class="notice">La ligne est suspendue sur l’appareil perdu. Le numéro ${echapper(personne.numero)} reste le vôtre.</p>`
     : "";
-  return `<article class="panel"><p class="etiquette">Votre numéro</p><p class="fait-valeur">${echapper(personne.numero)}</p><p class="meta">Il fonctionne depuis n’importe quel téléphone, même celui de l’accueil. Le message d’accueil est votre voix. Votre NIP n’est pas affiché.</p></article>
-    ${ligne}
-    ${panneauRecuperation(personne, "membre")}
+  return `<div class="telephone-app">
+    <aside class="avis-appareil" role="note"><p><strong>Téléphoner d’ici</strong></p><p>Le téléphone fonctionne sur un téléphone, en acceptant les autorisations demandées, comme le micro. Il fonctionne aussi sur un ordinateur muni d’un casque d’écoute avec micro branché.</p></aside>
+    ${panneauAppel()}
+    <div class="telephone-haut">
+      <article class="panel numero-carte"><p class="etiquette">Votre numéro</p><p class="fait-valeur">${echapper(personne.numero)}</p><p>Ce numéro reste le vôtre, même depuis le téléphone de l’accueil. Le message d’accueil est votre voix. Le NIP n’est pas affiché.</p></article>
+      ${clavierTelephone(suspendu)}
+    </div>
+    ${suspension}
+    ${carnetContacts(personne)}
     <section class="section"><h2>Boîte vocale</h2><div class="pile">${liste}</div></section>
-    ${carnetContacts(personne)}`;
+    ${panneauRecuperation(personne, "membre")}
+  </div>`;
 }
 
 function phraseEnveloppes(nombre) {
@@ -748,7 +780,7 @@ function panneauRecuperation(personne, role) {
 
 function carnetContacts(personne) {
   const contacts = contactsPourRole(personne, "membre");
-  const cartes = contacts.map((contact) => `<article class="panel"><h3>${echapper(contact.nom)}</h3><p class="meta">${echapper(contact.lien)} · ${echapper(contact.numero)}</p><div class="actions"><button type="button" class="btn" data-appel="${echapper(contact.id)}">Appeler</button><button type="button" class="btn" data-texto-contact="${echapper(contact.id)}">Texto</button><button type="button" class="btn" data-retirer-contact="${echapper(contact.id)}">Retirer</button></div></article>`).join("");
+  const cartes = contacts.map((contact) => `<article class="panel contact-carte"><div class="contact-identite"><h3>${echapper(contact.nom)}</h3><p class="meta">${echapper(contact.lien)} · ${echapper(contact.numero)}</p></div><div class="actions"><button type="button" class="btn primary" data-appel="${echapper(contact.id)}">Appeler</button><button type="button" class="btn" data-texto-contact="${echapper(contact.id)}">Texto</button><button type="button" class="btn" data-retirer-contact="${echapper(contact.id)}">Retirer</button></div></article>`).join("");
   return `<section class="section" id="contacts-utiles"><h2>Mes contacts utiles</h2><p class="meta">Ce carnet vous appartient. L’équipe ne voit pas ces numéros.</p><div class="pile">${cartes || `<p class="empty-state">Aucun contact pour le moment.</p>`}</div>
     <form class="panel" data-action="contact" novalidate>
       <div class="field"><label for="contact-nom">Nom</label><input id="contact-nom" name="nom" maxlength="80"></div>
@@ -799,11 +831,16 @@ function vueTextos(personne) {
   }
   assurerConversations(personne);
   const route = lireRoute();
-  if (route.id) {
+  const redige = route.id === "nouveau";
+  if (route.id && !redige) {
     const marque = marquerConversationLue(personnes, personne.id, route.id);
     if (marque.change) sauvegarder();
   }
-  return htmlMessagerie(personne, route.id);
+  return htmlMessagerie(personne, {
+    id: redige ? null : route.id,
+    nouveau: redige ? { contactId: texteUi.contactId || "" } : null,
+    contacts: contactsPourRole(personne, "membre"),
+  });
 }
 
 function vueConsentements(personne) {
@@ -1682,6 +1719,7 @@ function majOutils() {
 
 function afficherSortie() {
   document.body.dataset.vue = "fermee";
+  document.body.dataset.ecran = "";
   const titreEl = document.getElementById("titre");
   titreEl.textContent = "Session fermée";
   titreEl.classList.remove("titre-accueil", "titre-comme-menu");
@@ -1708,6 +1746,7 @@ function afficher(options = {}) {
   journaliserVues(route);
   const titre = titreDe(route);
   document.body.dataset.vue = route.role;
+  document.body.dataset.ecran = routeValide(route) ? route.vue : "";
   const titreEl = document.getElementById("titre");
   titreEl.textContent = titre;
   titreEl.classList.toggle("titre-accueil", route.role === "membre" && route.vue === "accueil");
@@ -1720,11 +1759,14 @@ function afficher(options = {}) {
   majSelecteur(route.role);
   remplirNavigation(route);
   document.getElementById("admin-main").innerHTML = figerDates(corpsDe(route));
+  const bulles = document.querySelector(".bulles");
+  if (bulles) bulles.scrollTop = bulles.scrollHeight;
   const focus = options.focus || (route.sous === "consentements" ? "qui-voit-quoi" : "");
   if (focus && !garderFocusSelecteur) {
     const cible = document.getElementById(focus);
     if (cible) {
-      cible.tabIndex = -1;
+      const naturel = /^(A|BUTTON|INPUT|TEXTAREA|SELECT)$/.test(cible.tagName);
+      if (!naturel) cible.tabIndex = -1;
       cible.focus({ preventScroll: true });
       if (focus === "titre") window.scrollTo({ top: 0, behavior: reduitMouvement() ? "auto" : "smooth" });
       else cible.scrollIntoView({ block: "center", behavior: reduitMouvement() ? "auto" : "smooth" });
@@ -1737,9 +1779,9 @@ function sauvegarder() {
   ecrirePersonnes(personnes, localStorage);
 }
 
-function montrerErreur(form, message) {
+function montrerErreur(form, message, selecteur) {
   const zone = form.querySelector(".field-error");
-  const champ = form.querySelector("textarea, input");
+  const champ = form.querySelector(selecteur || "textarea, input");
   if (zone) {
     zone.hidden = false;
     zone.setAttribute("role", "alert");
@@ -1883,6 +1925,23 @@ function basculerMedia(bouton, cible) {
   if (cible) cible.classList.toggle("fermee", !actif);
 }
 
+function lancerAppel(nom, numero) {
+  const propre = String(numero || "").trim();
+  if (!propre) {
+    toast("Indiquez un numéro.");
+    document.getElementById("numero-compose")?.focus();
+    return;
+  }
+  if (depotVerrouille(membreDemo())) {
+    toast("La ligne est suspendue.");
+    return;
+  }
+  numeroCompose = propre;
+  appelUi = { nom: String(nom || propre).trim() || propre, numero: propre };
+  afficher({ focus: "appel-encours" });
+  toast(`Appel en cours avec ${appelUi.nom}.`);
+}
+
 function gererClicInterface(event) {
   const dossier = event.target.closest("[data-dossier-courriel]");
   if (dossier) {
@@ -1894,8 +1953,11 @@ function gererClicInterface(event) {
   }
   if (event.target.closest("[data-nouveau-courriel]")) {
     courrielUi.composition = { mode: "nouveau" };
-    afficher();
-    document.getElementById("destinataire")?.focus();
+    const ancre = "#/membre/messages/courriel/nouveau";
+    if (location.hash !== ancre) {
+      focusDiffere = "destinataire";
+      location.hash = ancre;
+    } else afficher({ focus: "destinataire" });
     return true;
   }
   const repondre = event.target.closest("[data-repondre-courriel]");
@@ -1907,7 +1969,70 @@ function gererClicInterface(event) {
   }
   if (event.target.closest("[data-fermer-courriel]")) {
     courrielUi.composition = null;
-    afficher();
+    if (location.hash === "#/membre/messages/courriel/nouveau") location.hash = "#/membre/messages/courriel";
+    else afficher();
+    return true;
+  }
+  if (event.target.closest("[data-nouveau-texto]")) {
+    const ancre = "#/membre/messages/textos/nouveau";
+    if (location.hash === ancre) {
+      texteUi.contactId = "";
+      location.hash = "#/membre/messages/textos";
+      return true;
+    }
+    texteUi.contactId = "";
+    focusDiffere = "dest-texte";
+    location.hash = ancre;
+    return true;
+  }
+  if (event.target.closest("[data-fermer-texto]")) {
+    texteUi.contactId = "";
+    if (location.hash !== "#/membre/messages/textos") location.hash = "#/membre/messages/textos";
+    else afficher();
+    return true;
+  }
+  const touche = event.target.closest("[data-touche]");
+  if (touche && !touche.disabled) {
+    if (numeroCompose.length < 20) numeroCompose += touche.dataset.touche;
+    const champ = document.getElementById("numero-compose");
+    if (champ) {
+      champ.value = numeroCompose;
+      champ.focus();
+    }
+    return true;
+  }
+  if (event.target.closest("[data-effacer-touche]")) {
+    numeroCompose = numeroCompose.slice(0, -1);
+    const champ = document.getElementById("numero-compose");
+    if (champ) {
+      champ.value = numeroCompose;
+      champ.focus();
+    }
+    return true;
+  }
+  if (event.target.closest("[data-appeler-numero]")) {
+    lancerAppel(numeroCompose, numeroCompose);
+    return true;
+  }
+  if (event.target.closest("[data-raccrocher]")) {
+    appelUi = null;
+    afficher({ focus: "composeur" });
+    toast("Appel terminé.");
+    return true;
+  }
+  const choisirContact = event.target.closest("[data-choisir-contact]");
+  if (choisirContact) {
+    const input = document.getElementById("dest-texte");
+    const hidden = document.getElementById("contact-choisi");
+    if (input && hidden) {
+      const deja = hidden.value === choisirContact.dataset.choisirContact;
+      hidden.value = deja ? "" : choisirContact.dataset.choisirContact;
+      input.value = deja ? "" : (choisirContact.dataset.contactNom || "");
+      for (const puce of document.querySelectorAll("[data-choisir-contact]")) {
+        puce.setAttribute("aria-pressed", puce === choisirContact && !deja ? "true" : "false");
+      }
+      (deja ? input : document.getElementById("texte-nouveau"))?.focus();
+    }
     return true;
   }
   const pdf = event.target.closest("[data-ouvrir-pdf]");
@@ -2299,13 +2424,19 @@ function onClic(event) {
   const appel = event.target.closest("[data-appel]");
   if (appel) {
     const contact = contactsPourRole(membreDemo(), "membre").find((item) => item.id === appel.dataset.appel);
-    if (contact) toast(`Appel simulé vers ${contact.nom}.`);
+    if (contact) lancerAppel(contact.nom, contact.numero);
     return;
   }
   const textoContact = event.target.closest("[data-texto-contact]");
   if (textoContact) {
     const contact = contactsPourRole(membreDemo(), "membre").find((item) => item.id === textoContact.dataset.textoContact);
-    if (contact) toast(`Texto simulé vers ${contact.nom}.`);
+    if (!contact) return;
+    texteUi.contactId = contact.id;
+    const hash = "#/membre/messages/textos/nouveau";
+    if (location.hash !== hash) {
+      focusDiffere = "texte-nouveau";
+      location.hash = hash;
+    } else afficher({ focus: "texte-nouveau" });
     return;
   }
   const retirerContactBtn = event.target.closest("[data-retirer-contact]");
@@ -2631,14 +2762,44 @@ function onEnvoyer(event) {
     toast("Rencontre ajoutée.");
     return;
   }
+  if (form.dataset.action === "texto-nouveau") {
+    const texte = String(donnees.get("texte") || "");
+    if (!texte.trim()) {
+      montrerErreur(form, "Écrivez un message.", "#texte-nouveau");
+      return;
+    }
+    const prep = preparerConversation(personnes, scenario.membreDemo, {
+      contactId: donnees.get("contact"),
+      libelle: donnees.get("destinataire"),
+    });
+    if (!prep.ok) {
+      montrerErreur(form, "Choisissez un destinataire, ou écrivez un nom ou un numéro.", "#dest-texte");
+      return;
+    }
+    const resultat = envoyerMessageTexte(personnes, scenario.membreDemo, prep.conversation.id, texte, moment);
+    if (!resultat.ok) {
+      montrerErreur(form, "Écrivez un message.", "#texte-nouveau");
+      return;
+    }
+    texteUi.contactId = "";
+    sauvegarder();
+    toast("Message envoyé.");
+    const ancre = `#/membre/messages/textos/${resultat.conversation.id}`;
+    if (location.hash === ancre) afficher({ focus: "texte-message" });
+    else {
+      focusDiffere = "texte-message";
+      location.hash = ancre;
+    }
+    return;
+  }
   if (form.dataset.action === "texto") {
     const resultat = envoyerMessageTexte(personnes, scenario.membreDemo, String(donnees.get("conversation") || ""), donnees.get("texte"), moment);
     if (!resultat.ok) {
-      montrerErreur(form, "Écrivez un message.");
+      montrerErreur(form, "Écrivez un message.", "#texte-message");
       return;
     }
     sauvegarder();
-    afficher();
+    afficher({ focus: "texte-message" });
     toast("Message envoyé.");
     return;
   }
@@ -2926,6 +3087,18 @@ function demarrer() {
   document.body.addEventListener("change", onChangement);
   document.body.addEventListener("submit", onEnvoyer);
   document.addEventListener("keydown", onEchap);
+  document.addEventListener("keydown", (event) => {
+    if (event.key !== "Enter" || event.shiftKey || event.altKey || event.ctrlKey || event.metaKey || event.isComposing) return;
+    if (event.target.id === "numero-compose") {
+      event.preventDefault();
+      lancerAppel(numeroCompose, numeroCompose);
+      return;
+    }
+    const zone = event.target.closest?.(".saisie-texte, .nouveau-texte");
+    if (!zone || event.target.tagName !== "TEXTAREA") return;
+    event.preventDefault();
+    zone.requestSubmit();
+  });
   document.querySelector(".vue-switch").addEventListener("keydown", onToucheSelecteur);
   document.getElementById("boite-revenir").addEventListener("close", (event) => {
     if (event.target.returnValue !== "ok") return;
@@ -2933,6 +3106,9 @@ function demarrer() {
     personnes = personnesInitiales(scenario);
     agenda = { mois: "", jour: "", evenement: "", personne: "" };
     courrielUi = { dossier: "reception", recherche: "", composition: null };
+    texteUi = { contactId: "" };
+    appelUi = null;
+    numeroCompose = "";
     notesUi = { recherche: "", selection: "", brouillon: false, personne: "" };
     identiteUi = { ouvert: false, etape: 0, jeton: null, recto: "", verso: "" };
     afficher({ focus: "titre" });
@@ -2941,7 +3117,12 @@ function demarrer() {
   document.body.addEventListener("input", onSaisie);
   window.addEventListener("hashchange", () => {
     courrielUi.composition = null;
-    afficher({ focus: "titre" });
+    const route = lireRoute();
+    const gardeContact = route.vue === "messages" && route.sous === "textos" && route.id === "nouveau";
+    if (!gardeContact) texteUi.contactId = "";
+    const focus = focusDiffere || "titre";
+    focusDiffere = "";
+    afficher({ focus });
   });
   setInterval(() => {
     const decompte = document.querySelector("[data-decompte]");
@@ -2951,6 +3132,11 @@ function demarrer() {
 }
 
 function onSaisie(event) {
+  if (event.target.id === "numero-compose") {
+    numeroCompose = String(event.target.value || "").replace(/[^\d*#+\- ]/g, "").slice(0, 20);
+    if (event.target.value !== numeroCompose) event.target.value = numeroCompose;
+    return;
+  }
   if (event.target.id !== "recherche-courriel" && event.target.id !== "recherche-notes") return;
   const pos = event.target.selectionStart;
   const id = event.target.id;

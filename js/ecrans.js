@@ -1,7 +1,7 @@
 /* Démo Unira — AGPL-3.0-or-later. Copyright (C) 2026 Azdak.
    Fragments d’interface : courriel, messagerie, notes, partage. */
 
-import { echapper, extrait, formaterAdresse, formaterDateCourte, formaterHeure, formaterMoment } from "./texte.js";
+import { echapper, extrait, formaterAdresse, formaterDateCourte, formaterDateLongue, formaterHeure, formaterMoment } from "./texte.js";
 import {
   TIERS,
   chargeUtileJeton,
@@ -62,17 +62,29 @@ export function htmlNotifications(liste, nomDe) {
   return `<ul class="notifications-partage">${lignes}</ul>`;
 }
 
-function ligneCourriel(courriel) {
+function ligneCourriel(courriel, actif) {
   const nonLu = courrielNonLu(courriel);
   const qui = courriel.dossier === "envoyes" ? courriel.destinataire : courriel.auteurNom;
   const piece = courriel.pieces?.length ? TROMBONE : "";
-  return `<li><a class="courriel-ligne${nonLu ? " non-lu" : ""}" href="#/membre/messages/courriel/${echapper(courriel.id)}"><span class="courriel-entete"><span class="courriel-qui">${echapper(qui)}</span><span class="courriel-quand">${piece}${echapper(formaterDateCourte(courriel.date))}</span></span><span class="courriel-objet">${echapper(courriel.objet)}</span><span class="courriel-apercu">${echapper(extrait(courriel.apercu || courriel.texte, 90))}</span>${nonLu ? `<span class="sr-only">Non lu</span>` : ""}</a></li>`;
+  const point = nonLu ? `<span class="point-non-lu" aria-hidden="true"></span>` : "";
+  return `<li><a class="courriel-ligne${nonLu ? " non-lu" : ""}${actif ? " active" : ""}" href="#/membre/messages/courriel/${echapper(courriel.id)}"${actif ? ` aria-current="page"` : ""}><span class="courriel-entete">${point}<span class="courriel-qui">${echapper(qui)}</span><span class="courriel-quand">${piece}${echapper(formaterDateCourte(courriel.date))}</span></span><span class="courriel-objet">${echapper(courriel.objet)}</span><span class="courriel-apercu">${echapper(extrait(courriel.apercu || courriel.texte, 120))}</span>${nonLu ? `<span class="sr-only">Non lu</span>` : ""}</a></li>`;
 }
 
 function piecesJointes(pieces) {
   if (!pieces?.length) return "";
   const boutons = pieces.map((piece) => `<button type="button" class="btn" data-ouvrir-pdf="${echapper(piece.fichier)}" data-pdf-titre="${echapper(piece.nom)}">${TROMBONE}${echapper(piece.nom)}</button>`).join("");
-  return `<div class="pieces-jointes">${boutons}</div>`;
+  const libelle = pieces.length > 1 ? "Pièces jointes" : "Pièce jointe";
+  return `<div class="pieces-jointes"><p class="meta">${libelle}</p>${boutons}</div>`;
+}
+
+function corpsCourriel(texte) {
+  const blocs = String(texte ?? "").split(/\n{2,}/).map((bloc) => bloc.trim()).filter(Boolean);
+  if (!blocs.length) return "";
+  return `<div class="corps-courriel">${blocs.map((bloc) => `<p>${echapper(bloc).replace(/\n/g, "<br>")}</p>`).join("")}</div>`;
+}
+
+function champCourriel(libelle, valeur) {
+  return `<p><span class="champ-libelle">${libelle}</span> <span class="champ-valeur">${valeur}</span></p>`;
 }
 
 function formulaireCourriel(personne, composition, courriel) {
@@ -81,15 +93,24 @@ function formulaireCourriel(personne, composition, courriel) {
   const objet = reponse ? `Re\u00a0: ${courriel?.objet || ""}` : "";
   const fil = reponse ? (courriel?.fil || courriel?.id || "") : "";
   const enReponseA = reponse ? (courriel?.id || "") : "";
+  const origine = reponse && courriel
+    ? `<details class="origine-courriel"><summary>Message d’origine</summary><p class="meta">${echapper(courriel.auteurNom)} · ${echapper(formaterDateLongue(courriel.date, courriel.heure))}</p>${corpsCourriel(courriel.texte)}</details>`
+    : "";
   return `<form class="courriel-composer" data-action="courriel" novalidate autocomplete="off">
-    <h2>${reponse ? "Répondre" : "Nouveau message"}</h2>
+    <div class="composer-barre"><h2>${reponse ? "Répondre" : "Nouveau courriel"}</h2><div class="actions"><button class="btn" type="button" data-fermer-courriel>Annuler</button><button class="btn primary" type="submit">Envoyer</button></div></div>
     <input type="hidden" name="fil" value="${echapper(fil)}">
     <input type="hidden" name="enReponseA" value="${echapper(enReponseA)}">
-    <div class="field"><label for="destinataire">À</label><input id="destinataire" name="destinataire" value="${echapper(destinataire)}" autocomplete="off"></div>
-    <div class="field"><label for="objet">Objet</label><input id="objet" name="objet" value="${echapper(objet)}"></div>
-    <div class="field"><label for="texte-courriel">Message</label><textarea id="texte-courriel" name="texte" maxlength="2000"></textarea><span class="field-error" id="erreur-courriel" hidden></span></div>
-    <div class="actions"><button class="btn" type="button" data-fermer-courriel>Annuler</button><button class="btn primary" type="submit">Envoyer</button></div>
+    <div class="field field-ligne"><label for="destinataire">À</label><input id="destinataire" name="destinataire" type="text" inputmode="email" value="${echapper(destinataire)}" autocomplete="email" placeholder="adresse@exemple"></div>
+    <div class="field field-ligne"><label for="objet">Objet</label><input id="objet" name="objet" value="${echapper(objet)}" placeholder="Sujet du courriel"></div>
+    <div class="field field-corps"><label class="sr-only" for="texte-courriel">Message</label><textarea id="texte-courriel" name="texte" maxlength="2000" placeholder="Écrire votre courriel"></textarea><span class="field-error" id="erreur-courriel" hidden></span></div>
+    ${origine}
   </form>`;
+}
+
+function compteDossier(courriels, id) {
+  if (id === "envoyes") return courriels.filter((courriel) => courriel.dossier === "envoyes").length;
+  if (id === "nonlus") return courriels.filter(courrielNonLu).length;
+  return courriels.filter((courriel) => courriel.dossier !== "envoyes").length;
 }
 
 export function htmlCourriel(personne, etat) {
@@ -100,28 +121,41 @@ export function htmlCourriel(personne, etat) {
   const lecture = Boolean(etat.composition || choisi);
   const dossiers = [
     ["reception", "Boîte de réception"],
-    ["envoyes", "Envoyés"],
     ["nonlus", "Non lus"],
+    ["envoyes", "Envoyés"],
   ];
-  const boutons = dossiers.map(([id, libelle]) => `<button type="button" data-dossier-courriel="${id}" aria-pressed="${dossier === id ? "true" : "false"}">${libelle}</button>`).join("");
-  const lignes = liste.map(ligneCourriel).join("");
-  let panneau = `<p class="empty-state">Choisissez un message.</p>`;
+  const boutons = dossiers.map(([id, libelle]) => `<button type="button" data-dossier-courriel="${id}" aria-pressed="${dossier === id ? "true" : "false"}">${libelle} <span class="compte-dossier">${compteDossier(courriels, id)}</span></button>`).join("");
+  const lignes = liste.map((courriel) => ligneCourriel(courriel, courriel.id === choisi?.id && !etat.composition)).join("");
+  let panneau = `<p class="empty-state">Choisissez un courriel.</p>`;
   if (etat.composition) panneau = formulaireCourriel(personne, etat.composition, choisi);
   else if (etat.id && !choisi) panneau = `<p class="notice">Ce courriel n’est pas dans la démo.</p>`;
   else if (choisi) {
-    const fil = filCourriel(courriels, choisi).map((courriel) => `<article class="courriel-message" id="courriel-${echapper(courriel.id)}"><header><strong>${echapper(courriel.auteurNom)}</strong><span>${courriel.dossier === "envoyes" ? formaterAdresse(courriel.destinataire) : formaterAdresse(courriel.expediteur)}</span><time>${echapper(formaterMoment(courriel.date, courriel.heure))}</time></header><h2>${echapper(courriel.objet)}</h2><p class="texte-libre">${echapper(courriel.texte)}</p>${piecesJointes(courriel.pieces)}</article>`).join("");
-    panneau = `<div class="courriel-fil"><p class="courriel-retour"><a href="#/membre/messages/courriel">Retour</a><button type="button" class="btn" data-repondre-courriel="${echapper(choisi.id)}">Répondre</button></p>${fil}</div>`;
+    const fil = filCourriel(courriels, choisi).map((courriel) => {
+      const titre = courriel.id === choisi.id ? "h2" : "h3";
+      const de = `<strong>${echapper(courriel.auteurNom)}</strong> ${formaterAdresse(courriel.expediteur)}`;
+      const quand = formaterDateLongue(courriel.date, courriel.heure) || formaterMoment(courriel.date, courriel.heure);
+      return `<article class="courriel-message" id="courriel-${echapper(courriel.id)}"><header class="entete-courriel"><${titre}><span class="champ-libelle">Objet</span> <span class="champ-valeur">${echapper(courriel.objet)}</span></${titre}>${champCourriel("De", de)}${champCourriel("À", formaterAdresse(courriel.destinataire))}${champCourriel("Date", `<time datetime="${echapper(courriel.date)}T${echapper(courriel.heure)}">${echapper(quand)}</time>`)}</header>${corpsCourriel(courriel.texte)}${piecesJointes(courriel.pieces)}</article>`;
+    }).join("");
+    panneau = `<div class="courriel-fil"><p class="courriel-retour"><a href="#/membre/messages/courriel">Retour aux courriels</a><button type="button" class="btn" data-repondre-courriel="${echapper(choisi.id)}">Répondre</button></p>${fil}</div>`;
   }
   return `<div class="courriel-app${lecture ? " est-lecture" : ""}">
-    <div class="courriel-dossiers"><button type="button" class="btn primary" data-nouveau-courriel>Nouveau message</button><div class="courriel-filtres" role="group" aria-label="Dossiers">${boutons}</div><p class="meta">Aujourd’hui ${etat.quota} / ${etat.plafond}</p></div>
-    <div class="courriel-liste"><label class="sr-only" for="recherche-courriel">Rechercher</label><input id="recherche-courriel" type="search" value="${echapper(etat.recherche || "")}" placeholder="Rechercher"><ul>${lignes || `<li><p class="empty-state">Aucun message.</p></li>`}</ul></div>
-    <div class="courriel-lecture">${panneau}</div>
+    <div class="courriel-barre"><button type="button" class="btn primary" data-nouveau-courriel>Nouveau courriel</button><div class="courriel-filtres" role="group" aria-label="Dossiers">${boutons}</div><p class="meta courriel-quota">Envois aujourd’hui : ${etat.quota} sur ${etat.plafond}</p></div>
+    <div class="courriel-corps">
+      <div class="courriel-liste"><label class="sr-only" for="recherche-courriel">Rechercher un courriel</label><input id="recherche-courriel" type="search" value="${echapper(etat.recherche || "")}" placeholder="Rechercher un courriel"><ul aria-label="Courriels">${lignes || `<li><p class="empty-state">Aucun courriel.</p></li>`}</ul></div>
+      <div class="courriel-lecture">${panneau}</div>
+    </div>
   </div>`;
 }
 
 function separateurDate(precedent, message) {
   if (precedent?.date === message.date) return "";
-  return `<p class="separateur-date">${echapper(formaterMoment(message.date))}</p>`;
+  return `<p class="separateur-date">${echapper(formaterDateLongue(message.date))}</p>`;
+}
+
+function initiales(nom) {
+  const mots = String(nom ?? "").split(/\s+/).filter(Boolean);
+  const lettres = `${mots[0]?.[0] || ""}${mots.length > 1 ? mots.at(-1)[0] : ""}`;
+  return lettres.toLocaleUpperCase("fr");
 }
 
 function bulle(message) {
@@ -131,29 +165,49 @@ function bulle(message) {
   const piece = message.piece?.fichier
     ? `<button type="button" class="btn" data-ouvrir-pdf="${echapper(message.piece.fichier)}" data-pdf-titre="${echapper(message.piece.nom)}">${TROMBONE}${echapper(message.piece.nom)}</button>`
     : "";
-  return `<div class="bulle ${message.de === "sortant" ? "sortante" : "entrante"}"><p>${echapper(message.texte)}</p>${lien}${piece}<time>${echapper(formaterHeure(message.heure))}</time></div>`;
+  const texte = echapper(message.texte).replace(/\n/g, "<br>");
+  return `<div class="bulle ${message.de === "sortant" ? "sortante" : "entrante"}"><p>${texte}</p>${lien}${piece}<time>${echapper(formaterHeure(message.heure))}</time></div>`;
 }
 
-export function htmlMessagerie(personne, conversationId) {
+function formulaireNouveauMessage(contacts, contactId) {
+  const choisi = (contacts || []).find((contact) => contact.id === contactId) || null;
+  const puces = (contacts || []).map((contact) => `<button type="button" class="puce-contact" data-choisir-contact="${echapper(contact.id)}" data-contact-nom="${echapper(contact.nom)}" aria-pressed="${contact.id === contactId ? "true" : "false"}"><strong>${echapper(contact.nom)}</strong><small>${echapper(contact.lien || contact.numero || "")}</small></button>`).join("");
+  return `<form class="nouveau-texte" data-action="texto-nouveau" novalidate autocomplete="off">
+    <div class="composer-barre"><h2>Nouveau message</h2><div class="actions"><button class="btn" type="button" data-fermer-texto>Annuler</button><button class="btn primary" type="submit">Envoyer</button></div></div>
+    <div class="field"><label for="dest-texte">À</label><input id="dest-texte" name="destinataire" value="${echapper(choisi?.nom || "")}" maxlength="80" autocomplete="off" placeholder="Nom, numéro, ou un contact ci-dessous"><input type="hidden" name="contact" id="contact-choisi" value="${echapper(choisi?.id || "")}"></div>
+    <div class="pastilles-contacts" role="group" aria-label="Contacts">${puces}</div>
+    <div class="field field-corps"><label for="texte-nouveau">Message</label><textarea id="texte-nouveau" name="texte" maxlength="1000" placeholder="Écrire un message"></textarea><span class="field-error" id="erreur-texto-nouveau" hidden></span></div>
+  </form>`;
+}
+
+export function htmlMessagerie(personne, etat) {
+  const conversationId = typeof etat === "string" ? etat : etat?.id || null;
+  const nouveau = typeof etat === "object" && etat ? etat.nouveau : null;
+  const contacts = (typeof etat === "object" && etat?.contacts) || personne.contacts || [];
   const conversations = [...(personne.conversations || [])].sort((a, b) => {
     const gauche = dernierMessage(b);
     const droite = dernierMessage(a);
     return `${gauche?.date || ""}T${gauche?.heure || ""}`.localeCompare(`${droite?.date || ""}T${droite?.heure || ""}`);
   });
-  const active = conversations.find((conversation) => conversation.id === conversationId) || null;
+  const active = nouveau ? null : conversations.find((conversation) => conversation.id === conversationId) || null;
   const lignes = conversations.map((conversation) => {
     const dernier = dernierMessage(conversation);
     const nonLus = messagesNonLus(conversation);
-    return `<li><a class="conversation-ligne${conversation.id === conversationId ? " active" : ""}" href="#/membre/messages/textos/${echapper(conversation.id)}"${conversation.id === conversationId ? ` aria-current="true"` : ""}><strong>${echapper(conversation.nom)}</strong>${nonLus ? `<span class="pastille-non-lu">${nonLus}<span class="sr-only"> non lu${nonLus > 1 ? "s" : ""}</span></span>` : ""}<small>${echapper(extrait(dernier?.texte || "", 72))}</small><time>${dernier ? echapper(formaterHeure(dernier.heure)) : ""}</time></a></li>`;
+    const apercu = echapper(extrait(dernier?.texte || "", 110));
+    const badge = nonLus ? `<span class="pastille-non-lu">${nonLus}<span class="sr-only"> non lu${nonLus > 1 ? "s" : ""}</span></span>` : "";
+    return `<li><a class="conversation-ligne${conversation.id === active?.id ? " active" : ""}" href="#/membre/messages/textos/${echapper(conversation.id)}"${conversation.id === active?.id ? ` aria-current="true"` : ""}><span class="avatar" aria-hidden="true">${echapper(initiales(conversation.nom))}</span><span class="conversation-nom"><strong>${echapper(conversation.nom)}</strong><time>${dernier ? echapper(formaterDateCourte(dernier.date)) : ""}</time></span><span class="conversation-bas"><small class="conversation-apercu">${apercu}</small>${badge}</span></a></li>`;
   }).join("");
-  let fil = `<p class="empty-state">Choisissez une conversation.</p>`;
-  if (active) {
+  let fil = `<p class="empty-state">Choisissez une conversation, ou écrivez un nouveau message.</p>`;
+  if (nouveau) fil = formulaireNouveauMessage(contacts, nouveau.contactId || "");
+  else if (active) {
     const tries = [...active.messages].sort((a, b) => `${a.date}T${a.heure}`.localeCompare(`${b.date}T${b.heure}`));
     const bulles = tries.map((message, index) => `${separateurDate(tries[index - 1], message)}${bulle(message)}`).join("");
-    fil = `<div class="fil-texte"><p class="courriel-retour"><a href="#/membre/messages/textos">Retour</a></p><h2>${echapper(active.nom)}</h2><div class="bulles">${bulles}</div>
-      <form class="saisie-texte" data-action="texto" novalidate><input type="hidden" name="conversation" value="${echapper(active.id)}"><label class="sr-only" for="texte-message">Message</label><input id="texte-message" name="texte" maxlength="1000" autocomplete="off"><button class="btn primary" type="submit">Envoyer</button><span class="field-error" id="erreur-texto" hidden></span></form></div>`;
+    const detail = [active.lien, active.numero].filter(Boolean).join(" · ");
+    fil = `<div class="fil-texte"><p class="courriel-retour"><a href="#/membre/messages/textos">Retour aux messages</a></p><header class="fil-entete"><h2>${echapper(active.nom)}</h2>${detail ? `<p class="meta">${echapper(detail)}</p>` : ""}</header><div class="bulles">${bulles}</div>
+      <form class="saisie-texte" data-action="texto" novalidate><input type="hidden" name="conversation" value="${echapper(active.id)}"><label class="sr-only" for="texte-message">Message</label><textarea id="texte-message" name="texte" rows="2" maxlength="1000" autocomplete="off" placeholder="Écrire un message"></textarea><button class="btn primary" type="submit">Envoyer</button><span class="field-error" id="erreur-texto" hidden></span></form></div>`;
   }
-  return `<div class="messagerie-app${active ? " est-lecture" : ""}"><ul class="conversations">${lignes || `<li><p class="empty-state">Aucun message.</p></li>`}</ul><div class="fil-zone">${fil}</div></div>`;
+  const ouvert = Boolean(active || nouveau);
+  return `<div class="messagerie-cadre"><div class="messagerie-app${ouvert ? " est-lecture" : ""}"><div class="conversations-colonne"><div class="messagerie-outils"><button type="button" class="btn primary" data-nouveau-texto aria-pressed="${nouveau ? "true" : "false"}">Nouveau message</button></div><ul class="conversations" aria-label="Conversations">${lignes || `<li><p class="empty-state">Aucun message.</p></li>`}</ul></div><div class="fil-zone">${fil}</div></div></div>`;
 }
 
 export function htmlNotes({ personne, role, notes, privees, recherche, selection, brouillon, choixPersonne }) {
