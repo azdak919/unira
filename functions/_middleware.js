@@ -1,10 +1,13 @@
 /* Démo Unira — AGPL-3.0-or-later. Copyright (C) 2026 Azdak.
-   Porte d’entrée Cloudflare Pages : identifiant, mot de passe, cookie signé.
-   Aucune base, aucun secret dans le dépôt. */
+   Porte d’entrée Cloudflare Pages : identifiant, mot de passe, cookie signé,
+   et lien d’accès temporaire signé. Aucune base, aucun secret dans le dépôt. */
 
 const NOM_COOKIE = "unira_session";
 const DUREE_SECONDES = 12 * 60 * 60;
 const CONTEXTE_HMAC = "unira-demo-session-v1";
+const CONTEXTE_LIEN = "lien-acces-v1";
+const DUREE_LIEN_DEFAUT_HEURES = 12;
+const DUREE_LIEN_MAX_MS = 366 * 24 * 60 * 60 * 1000;
 
 export async function onRequest(contexte) {
   const { request, env, next } = contexte;
@@ -18,7 +21,7 @@ export async function onRequest(contexte) {
   }
 
   if (chemin === "/connexion" && request.method === "GET") {
-    return pageConnexion({ statut: 200 });
+    return traiterArrivee(url, env);
   }
 
   if (chemin === "/connexion" && request.method === "POST") {
@@ -49,6 +52,22 @@ function estNavigation(request, chemin) {
   if (request.method !== "GET" && request.method !== "HEAD") return false;
   if (chemin === "/" || chemin === "/index.html") return true;
   return !/\.[a-z0-9]+$/i.test(chemin);
+}
+
+async function traiterArrivee(url, env) {
+  if (url.searchParams.has("jeton")) {
+    const maintenant = Date.now();
+    const acces = await verifierJetonAcces(url.searchParams.get("jeton"), env, maintenant);
+    const session = acces ? expirationSession(acces.expiration, maintenant) : null;
+    if (!acces || session.maxAge < 1) return redirection("/connexion?lien=expire", null, 302);
+    const cookie = await emettreCookie(env, acces.espace, session);
+    const lieu = acces.espace === "intervenant" ? "/#/intervenant/tableau" : "/#/membre/accueil";
+    return redirection(lieu, cookie, 302);
+  }
+  return pageConnexion({
+    statut: 200,
+    lienInvalide: url.searchParams.get("lien") === "expire",
+  });
 }
 
 async function traiterConnexion(request, env) {
@@ -117,13 +136,77 @@ async function signer(cleBrute, texte) {
   return new Uint8Array(await crypto.subtle.sign("HMAC", cle, new TextEncoder().encode(texte)));
 }
 
-async function emettreCookie(env, espace) {
+async function emettreCookie(env, espace, session = null) {
+  const exp = session?.exp ?? (Date.now() + DUREE_SECONDES * 1000);
+  const maxAge = session?.maxAge ?? DUREE_SECONDES;
   const charge = versBase64Url(new TextEncoder().encode(JSON.stringify({
-    exp: Date.now() + DUREE_SECONDES * 1000,
+    exp,
     espace,
   })));
   const signature = versBase64Url(await signer(await cleSession(env), charge));
-  return enteteCookie(`${charge}.${signature}`, DUREE_SECONDES);
+  return enteteCookie(`${charge}.${signature}`, maxAge);
+}
+
+export function expirationSession(expirationLien, maintenant = Date.now()) {
+  const plafond = maintenant + DUREE_SECONDES * 1000;
+  const exp = Math.min(plafond, expirationLien);
+  return { exp, maxAge: Math.floor((exp - maintenant) / 1000) };
+}
+
+export async function genererJetonAcces(env, {
+  heures = DUREE_LIEN_DEFAUT_HEURES,
+  espace = "membre",
+  maintenant = Date.now(),
+  nonce,
+} = {}) {
+  if (espace !== "membre" && espace !== "intervenant") throw new Error("Espace inconnu.");
+  if (nonce != null && (typeof nonce !== "string" || nonce.length < 8 || nonce.length > 128)) {
+    throw new Error("Identifiant invalide.");
+  }
+  if (!Number.isFinite(heures) || heures <= 0) throw new Error("Durée invalide.");
+  const dureeMs = Math.round(heures * 60 * 60 * 1000);
+  if (dureeMs < 1000 || dureeMs > DUREE_LIEN_MAX_MS) throw new Error("Durée invalide.");
+  const identifiant = nonce ?? versBase64Url(crypto.getRandomValues(new Uint8Array(16)));
+  const expiration = maintenant + dureeMs;
+  const charge = versBase64Url(new TextEncoder().encode(JSON.stringify({
+    exp: expiration,
+    n: identifiant,
+    espace,
+  })));
+  const signature = versBase64Url(await signer(await cleSession(env), `${CONTEXTE_LIEN}.${charge}`));
+  return { jeton: `${charge}.${signature}`, expiration, espace };
+}
+
+export async function verifierJetonAcces(jeton, env, maintenant = Date.now()) {
+  if (typeof jeton !== "string" || jeton.length < 16 || jeton.length > 2000) return null;
+  const point = jeton.lastIndexOf(".");
+  const forme = point > 0 && point < jeton.length - 1;
+  const charge = forme ? jeton.slice(0, point) : jeton;
+  let signatureRecue = new Uint8Array();
+  if (forme) {
+    try {
+      signatureRecue = depuisBase64Url(jeton.slice(point + 1));
+    } catch {
+      signatureRecue = new Uint8Array();
+    }
+  }
+  const attendue = await signer(await cleSession(env), `${CONTEXTE_LIEN}.${charge}`);
+  const signatureOk = identique(signatureRecue, attendue);
+  if (!forme || !signatureOk) return null;
+  let donnees;
+  try {
+    donnees = JSON.parse(new TextDecoder().decode(depuisBase64Url(charge)));
+  } catch {
+    return null;
+  }
+  if (!donnees || typeof donnees.n !== "string" || donnees.n.length < 8 || donnees.n.length > 128) return null;
+  if (donnees.espace != null && donnees.espace !== "membre" && donnees.espace !== "intervenant") return null;
+  if (!Number.isFinite(donnees.exp) || donnees.exp <= maintenant) return null;
+  return {
+    expiration: donnees.exp,
+    espace: donnees.espace === "intervenant" ? "intervenant" : "membre",
+    nonce: donnees.n,
+  };
 }
 
 async function lireSession(request, env) {
@@ -217,11 +300,13 @@ function echapper(valeur) {
   }[caractere]));
 }
 
-function pageConnexion({ statut, erreur = false, espace = "membre" }) {
+function pageConnexion({ statut, erreur = false, espace = "membre", lienInvalide = false }) {
   const membre = espace !== "intervenant";
-  const alerte = erreur
-    ? `<p class="erreur" role="alert">Identifiant ou mot de passe incorrect.</p>`
-    : "";
+  const alerte = lienInvalide
+    ? `<p class="erreur" role="alert">Ce lien d’accès temporaire a expiré ou n’est plus valide. Demandez-en un nouveau, ou connectez-vous avec l’identifiant de la démonstration.</p>`
+    : erreur
+      ? `<p class="erreur" role="alert">Identifiant ou mot de passe incorrect.</p>`
+      : "";
   const html = `<!doctype html>
 <html lang="fr-CA">
 <head>

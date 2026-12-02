@@ -56,6 +56,19 @@ Dans le tableau de bord du projet Pages, sous **Settings → Environment variabl
 
 Si `DEMO_USER` ou `DEMO_PASS` manque, la démo reste fermée et répond 503. La page `/connexion` propose **Accès usager** ou **Accès intervenant**. **Se déconnecter**, dans le pied de la barre latérale, efface le cookie. **Quitter rapidement** appelle la même déconnexion, puis ouvre `/sortie/` sans cookie. Cette page confirme que la session est fermée. `/` et les autres fichiers exigent toujours la session, avec `X-Robots-Tag: noindex, nofollow`. Avec `python3 -m http.server`, il n’y a pas de session serveur : **Se déconnecter** l’indique par un court message, et **Quitter rapidement** ouvre quand même la confirmation.
 
+### Lien d’accès temporaire
+
+Pour ouvrir la démo sans transmettre le mot de passe permanent, générez un lien signé. Il est valable 12 heures par défaut. Rien n’est enregistré : à l’ouverture, Pages vérifie la signature et la date d’expiration, pose le cookie de session, puis redirige vers l’application. Le jeton disparaît de l’adresse. La session se termine au plus tard à l’expiration du lien. S’il reste 3 heures, la session dure 3 heures.
+
+Le script reprend le secret des sessions, déjà présent dans l’environnement du shell : `SESSION_SECRET` s’il est défini sur Pages, sinon la même dérivation à partir de `DEMO_PASS`. Il n’écrit ce secret nulle part.
+
+```bash
+node scripts/generer-lien-demo.mjs
+node scripts/generer-lien-demo.mjs --heures 6 --espace intervenant
+```
+
+Il affiche une adresse `https://unira.le-radar.ca/connexion?jeton=…` et l’heure d’expiration à Montréal (`America/Toronto`). `--espace` vaut `membre` par défaut, ou `intervenant`. `--origine` change seulement l’adresse affichée. Un lien expiré ou modifié ramène à `/connexion` avec un message clair, sans détail technique. Le lien peut être rouvert tant qu’il n’est pas expiré. L’identifiant, le mot de passe, la page `/sortie` et **Quitter rapidement** restent les mêmes.
+
 ## Publier
 
 Le workflow [`.github/workflows/pages.yml`](.github/workflows/pages.yml) déploie la page seulement depuis `main`. Il faut ensuite activer GitHub Pages avec la source « GitHub Actions ». Un dépôt privé peut exiger une offre qui inclut Pages.
