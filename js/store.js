@@ -2,7 +2,7 @@
    Les deux écrans lisent les mêmes personnes. Le contenu d’un courriel
    ou d’un message vocal ne sort jamais vers l’intervenante. */
 
-export const CLE_STOCKAGE = "unira-demo-v8";
+export const CLE_STOCKAGE = "unira-demo-v9";
 export const QUOTA_ENVOIS = 15;
 export const QUOTA_DESTINATAIRES = 5;
 
@@ -25,7 +25,7 @@ export function lirePersonnes(scenario, stockage) {
       const brut = stockage.getItem(CLE_STOCKAGE);
       if (brut) {
         const lu = JSON.parse(brut);
-        if (lu && lu.version === 8 && Array.isArray(lu.personnes) && lu.personnes.length > 0) {
+        if (lu && lu.version === 9 && Array.isArray(lu.personnes) && lu.personnes.length > 0) {
           return lu.personnes;
         }
       }
@@ -38,7 +38,7 @@ export function lirePersonnes(scenario, stockage) {
 
 export function ecrirePersonnes(personnes, stockage) {
   try {
-    stockage.setItem(CLE_STOCKAGE, JSON.stringify({ version: 8, personnes }));
+    stockage.setItem(CLE_STOCKAGE, JSON.stringify({ version: 9, personnes }));
   } catch {
     /* le navigateur refuse le stockage : la visite en cours continue */
   }

@@ -104,6 +104,60 @@ export function messagesNonLus(conversation) {
   return (conversation?.messages || []).filter((message) => message.de === "entrant" && message.lu === false).length;
 }
 
+export function preparerConversation(personnes, personneId, champs) {
+  const personne = trouverPersonne(personnes, personneId);
+  if (!personne) return { ok: false, erreur: "personne" };
+  const conversations = assurerConversations(personne);
+  const libelle = String(champs?.libelle ?? "").trim();
+  let contactId = String(champs?.contactId ?? "").trim();
+  const contacts = personne.contacts || [];
+  if (contactId) {
+    const contact = contacts.find((item) => item.id === contactId);
+    if (!contact) return { ok: false, erreur: "contact" };
+    const saisie = libelle.toLocaleLowerCase("fr");
+    const nom = contact.nom.toLocaleLowerCase("fr");
+    if (libelle && saisie !== nom && libelle !== contact.numero) contactId = "";
+  }
+  if (!contactId && libelle) {
+    const contact = contacts.find((item) => item.nom.toLocaleLowerCase("fr") === libelle.toLocaleLowerCase("fr") || item.numero === libelle);
+    if (contact) contactId = contact.id;
+  }
+  if (contactId) {
+    const contact = contacts.find((item) => item.id === contactId);
+    let conversation = conversations.find((item) => item.contactId === contactId)
+      || conversations.find((item) => item.nom === contact.nom);
+    if (conversation) {
+      conversation.contactId = contactId;
+      if (!conversation.numero) conversation.numero = contact.numero;
+      if (!conversation.lien) conversation.lien = contact.lien;
+      return { ok: true, personne, conversation, creee: false };
+    }
+    conversation = {
+      id: nouvelId("conv"),
+      nom: contact.nom,
+      contactId,
+      numero: contact.numero,
+      lien: contact.lien,
+      messages: [],
+    };
+    conversations.unshift(conversation);
+    return { ok: true, personne, conversation, creee: true };
+  }
+  if (!libelle) return { ok: false, erreur: "destinataire" };
+  const cle = libelle.toLocaleLowerCase("fr");
+  const existante = conversations.find((item) => item.nom.toLocaleLowerCase("fr") === cle || item.numero === libelle);
+  if (existante) return { ok: true, personne, conversation: existante, creee: false };
+  const conversation = {
+    id: nouvelId("conv"),
+    nom: libelle.slice(0, 80),
+    numero: /\d/.test(libelle) && libelle.length <= 20 ? libelle : "",
+    lien: "",
+    messages: [],
+  };
+  conversations.unshift(conversation);
+  return { ok: true, personne, conversation, creee: true };
+}
+
 export function envoyerMessageTexte(personnes, personneId, conversationId, texte, moment) {
   const personne = trouverPersonne(personnes, personneId);
   if (!personne) return { ok: false, erreur: "personne" };

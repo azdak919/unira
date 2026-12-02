@@ -67,11 +67,13 @@ test("le courriel de Mathieu reste illisible pour l’intervenante, le document 
   assert.match(apercuIntervenant(mathieu, convocation), /14 h 30/);
   assert.equal(mathieu.courriels.some((courriel) => courriel.objet.includes("2026-12-03")), true);
   assert.doesNotMatch(apercuIntervenant(mathieu, convocation), /\bvous\b/i);
-  assert.equal(resumeCourriel(mathieu).recus, 3);
+  assert.equal(resumeCourriel(mathieu).recus, 6);
+  assert.equal(resumeCourriel(mathieu).envoyes, 2);
 });
 
 test("un courriel envoyé augmente le compteur commun, sans exposer le texte", () => {
   const personnes = personnesInitiales(scenario);
+  const avant = resumeCourriel(trouverPersonne(personnes, "mathieu")).envoyes;
   const resultat = ajouterCourriel(personnes, "mathieu", {
     destinataire: "accueil@maison-des-berges.exemple",
     objet: "Je serai là",
@@ -79,7 +81,7 @@ test("un courriel envoyé augmente le compteur commun, sans exposer le texte", (
   }, moment);
   assert.equal(resultat.ok, true);
   const mathieu = trouverPersonne(personnes, "mathieu");
-  assert.equal(resumeCourriel(mathieu).envoyes, 1);
+  assert.equal(resumeCourriel(mathieu).envoyes, avant + 1);
   assert.equal(mathieu.courriels[0].texte.includes("rencontre"), true);
 });
 
