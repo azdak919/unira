@@ -1,6 +1,6 @@
 /* Démo Unira — AGPL-3.0-or-later. Copyright (C) 2026 Azdak.
    Infrastructure commune : courriel, documents, numéro, courrier, textos.
-   Unira ne touche pas à l’argent. L’intervenante ne lit pas les courriels. */
+   Unira ne touche pas à l’argent. L’équipe d’accompagnement ne lit pas les courriels. */
 
 import {
   echapper,
@@ -389,18 +389,17 @@ function carteAcces(acces, personne, role) {
 }
 
 function blocAideGenerale(personne) {
-  const prenom = scenario.intervenant.prenom;
   if (aideGeneraliseeActive(personne)) {
     return `<section class="panel aide-generale" id="aide-generale">
       <h2>Aide généralisée</h2>
       <p><span class="pill pill-repondue">Accès complet activé</span></p>
-      <p>${echapper(prenom)} voit votre courrier, vos papiers, votre agenda et vos démarches, pour vous aider.</p>
+      <p>Votre équipe d’accompagnement voit votre courrier, vos papiers, votre agenda et vos démarches, pour vous aider.</p>
       <p class="meta">Durée : jusqu’à ce que vous le retiriez.</p>
     </section>`;
   }
   return `<section class="panel aide-generale" id="aide-generale">
     <h2>Aide généralisée</h2>
-    <p>${echapper(prenom)} pourra voir votre courrier, vos papiers, votre agenda et vos démarches, pour vous aider.</p>
+    <p>Votre équipe d’accompagnement pourra voir votre courrier, vos papiers, votre agenda et vos démarches, pour vous aider.</p>
     <p class="meta">Durée : jusqu’à ce que vous le retiriez.</p>
     <div class="actions"><button type="button" class="btn primary" data-aide-generale>Donner un accès complet pour m’aider</button></div>
   </section>`;
@@ -511,7 +510,7 @@ function vueAccesIntervenant() {
     if (!fiche) return `<article class="panel">${titre}<p class="meta">Fiche non partagée.</p></article>`;
     return `<article class="panel">${titre}<p>${echapper(fiche.langue)}. ${echapper(fiche.joindre)}</p><p class="texte-libre">${echapper(fiche.accessibilite)}</p><p class="meta">${echapper(fiche.demarches)}</p></article>`;
   }).join("");
-  return `<p class="lede">Les mêmes demandes que la personne. Vous voyez qui, pour quoi, et pour combien de temps. C’est elle qui accepte.</p>
+  return `<p class="lede">Les mêmes demandes que la personne. Vous voyez qui, pour quoi, et pour combien de temps. C’est la personne qui accepte.</p>
     ${sectionAcces("Demandes", lignes.attente.join(""), "Aucune demande.")}
     ${sectionAcces("Accès en cours", lignes.actifs.join(""), "Aucun accès en cours.")}
     ${sectionAcces("Accès passés", lignes.inactifs.join(""), "Aucun accès passé.")}
@@ -669,7 +668,7 @@ function carteDocument(personne, document) {
     <div>
       <h2>${echapper(document.nom)}</h2>
       <p class="meta">${echapper(categorie)}${document.organisme ? ` · ${echapper(document.organisme)}` : ""}${document.fichier ? ` · ${echapper(document.fichier)}` : ""}${document.expiration ? ` · expire le ${echapper(formaterMoment(document.expiration))}` : ""}</p>
-      ${document.deposePar === "intervenant" ? `<p class="meta">Déposé par l’intervenante · ${echapper(scenario.organisme.nom)}</p>` : ""}
+      ${document.deposePar === "intervenant" ? `<p class="meta">Déposé par l’équipe d’accompagnement · ${echapper(scenario.organisme.nom)}</p>` : ""}
       <div class="doc-badges">${badgeValidite(document)}<span class="pill pill-cours">${echapper(document.conservation || document.papier || "Original à confirmer")}</span></div>
       ${voir}
       ${journalDocument(document)}
@@ -706,8 +705,8 @@ function formulaireDepot(role) {
     ? ""
     : `<div class="field"><label for="depot-personne">Personne</label><select id="depot-personne" name="personne">${personnesOptions}</select></div>`;
   const partage = membre
-    ? `<label class="ligne-choix"><input type="checkbox" name="partage"> Partager avec mon équipe de suivi</label>`
-    : `<p class="meta">Si elle a ouvert le partage, l’équipe le voit et elle peut le retirer.</p>`;
+    ? `<label class="ligne-choix"><input type="checkbox" name="partage"> Partager avec mon équipe d’accompagnement</label>`
+    : `<p class="meta">Si la personne a ouvert le partage, l’équipe le voit et la personne peut le retirer.</p>`;
   const lede = membre
     ? ""
     : `<p class="lede">Déposez une pièce dans la banque de documents de la personne. Elle la voit tout de suite.</p>`;
@@ -824,8 +823,8 @@ function panneauRecuperation(personne, role) {
       ? `<button type="button" class="btn primary" data-confirmer-recuperation="${echapper(personne.id)}">Confirmer la récupération accompagnée</button>`
       : "";
   const accompagnement = role === "membre"
-    ? `Un intervenant de ${relais.organisme} peut vous accompagner sur place. ${relais.confiance || "Votre personne de confiance"} peut aussi être présente.`
-    : `Un intervenant de ${relais.organisme} peut l’accompagner sur place. Sa personne de confiance peut aussi être présente.`;
+    ? `Une personne de ${relais.organisme} peut vous accompagner sur place. ${relais.confiance || "Votre personne de confiance"} peut aussi être présente.`
+    : `Une personne de ${relais.organisme} peut l’accompagner sur place. Sa personne de confiance peut aussi être présente.`;
   return `<section class="section" id="recuperation"><h2>Récupération sans appareil</h2><p>${echapper(etat)}</p><p class="meta">${echapper(accompagnement)}</p>${actions ? `<div class="actions">${actions}</div>` : ""}</section>`;
 }
 
@@ -835,7 +834,7 @@ function carnetContacts(personne) {
   return `<section class="section" id="contacts-utiles"><h2>Mes contacts utiles</h2><p class="meta">Ce carnet vous appartient. L’équipe ne voit pas ces numéros.</p><div class="pile">${cartes || `<p class="empty-state">Aucun contact pour le moment.</p>`}</div>
     <form class="panel" data-action="contact" novalidate>
       <div class="field"><label for="contact-nom">Nom</label><input id="contact-nom" name="nom" maxlength="80"></div>
-      <div class="field"><label for="contact-lien">Lien</label><input id="contact-lien" name="lien" maxlength="80" placeholder="Proche, intervenant, ressource"></div>
+      <div class="field"><label for="contact-lien">Lien</label><input id="contact-lien" name="lien" maxlength="80" placeholder="Proche, équipe, ressource"></div>
       <div class="field"><label for="contact-numero">Numéro</label><input id="contact-numero" name="numero" maxlength="20"></div>
       <span class="field-error" id="erreur-contact" hidden></span>
       <div class="actions"><button class="btn primary" type="submit">Ajouter le contact</button></div>
@@ -849,7 +848,7 @@ function blocProcuration(personne) {
   }
   return `<form class="panel" data-action="procuration" novalidate>
     <h3>Procuration temporaire</h3>
-    <p class="meta">Une personne proche ou une intervenante peut récupérer le courrier jusqu’à une date que vous choisissez.</p>
+    <p class="meta">Une personne proche, ou une personne de votre équipe, peut récupérer le courrier jusqu’à une date que vous choisissez.</p>
     <div class="field"><label for="procuration-nom">Nom</label><input id="procuration-nom" name="nom" maxlength="80"></div>
     <div class="field"><label for="procuration-lien">Lien</label><input id="procuration-lien" name="lien" maxlength="80" value="Proche"></div>
     <div class="field"><label for="procuration-date">Jusqu’au</label><input id="procuration-date" name="jusqua" type="date"></div>
@@ -870,7 +869,7 @@ function vueCourrierMembre(personne) {
     <label class="ligne-choix"><input type="checkbox" data-protection${protection}> Mode protection</label>
     <p class="meta">Le mode protection rappelle à l’équipe de garder le lieu de vie confidentiel.</p>
     <div class="actions"><button type="button" class="btn primary" data-attestation>Voir l’attestation de domiciliation</button></div></article>
-    <p class="lede">${echapper(suite)} L’ouverture est faite par une personne désignée au courrier, pas par ${echapper(scenario.intervenant.prenom)}.</p>
+    <p class="lede">${echapper(suite)} L’ouverture est faite par une personne désignée au courrier, pas par votre équipe d’accompagnement.</p>
     <article class="panel fait"><p class="etiquette">Au comptoir</p><p class="fait-valeur">${phraseEnveloppes(nombre)}</p>${rappel ? `<p class="meta">Domiciliation à renouveler le ${echapper(formaterMoment(personne.domiciliation.echeance))}. Rappel automatique le ${echapper(formaterMoment(rappel))}.</p>` : ""}</article>
     <section class="section"><h2>Enveloppes</h2><div class="pile">${plis || `<p class="empty-state">Aucune enveloppe pour le moment.</p>`}</div></section>
     ${blocProcuration(personne)}`;
@@ -900,7 +899,7 @@ function vueConsentements(personne) {
     ["numerisation", "Numériser et classer mon courrier. Une personne peut vérifier si le classement est incertain."],
     ["textos", "Recevoir des textos de rappel, 48 h et 2 h avant un rendez-vous, et quand du courrier arrive."],
     ["sauvegarde", "Sauvegarder mes contacts pour remettre le téléphone en état si je le perds."],
-    ["partage", `Permettre à ${scenario.intervenant.prenom} de voir les documents que je choisis, un à un.`],
+    ["partage", "Permettre à mon équipe d’accompagnement de voir les documents que je choisis, un à un."],
     ["statistiques", "Compter des statistiques anonymes, sans mon nom, pour le bilan du projet."],
   ];
   const boutons = cases.map(([cle, libelle]) => `<label><input type="checkbox" data-consentement="${cle}"${c[cle] ? " checked" : ""}> ${echapper(libelle)}</label>`).join("");
@@ -1420,7 +1419,7 @@ function filBillet(billet, role) {
   const messages = billet.messages.map((message) => {
     const libelle = role === "intervenant"
       ? (message.de === "intervenant" ? "Équipe" : "La personne")
-      : (message.de === "intervenant" ? nomIntervenant() : "Vous");
+      : (message.de === "intervenant" ? "Équipe d’accompagnement" : "Vous");
     return `<article class="panel"><p class="meta">${echapper(libelle)} · ${echapper(formaterMoment(message.date, message.heure))}</p><p class="texte-libre">${echapper(message.texte)}</p></article>`;
   }).join("");
   const actions = role === "membre"
@@ -2526,7 +2525,7 @@ function onClic(event) {
     }
     sauvegarder();
     afficher({ focus: `document-${resultat.document.id}` });
-    toast(resultat.document.partage ? `${scenario.intervenant.prenom} peut voir ce document.` : "Partage retiré.");
+    toast(resultat.document.partage ? "Votre équipe d’accompagnement peut voir ce document." : "Partage retiré.");
     return;
   }
   const recuperation = event.target.closest("[data-recuperation]");

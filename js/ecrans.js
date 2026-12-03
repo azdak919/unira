@@ -24,7 +24,7 @@ export function htmlBadgesPartage(personne, element) {
   const equipe = estPartageEquipe(personne, element);
   const tiers = Boolean(element?.partageTiers);
   const badges = [];
-  if (equipe) badges.push(`<span class="pill pill-repondue">Partagé avec mon équipe de suivi</span>`);
+  if (equipe) badges.push(`<span class="pill pill-repondue">Partagé avec mon équipe d’accompagnement</span>`);
   if (tiers) badges.push(`<span class="pill pill-recue">Tiers autorisé · ${echapper(libelleTiers(element.tiersType))}</span>`);
   if (!equipe && !tiers) badges.push(`<span class="pill pill-cours">Privé</span>`);
   return badges.join("");
@@ -38,7 +38,7 @@ export function htmlControlesPartage(personne, element, type) {
   const select = tiers
     ? `<select data-tiers-type data-element-type="${echapper(type)}" data-element-id="${echapper(element.id)}" aria-label="Tiers autorisé">${options}</select>`
     : "";
-  return `<div class="partage-controles">${htmlBadgesPartage(personne, element)}<label class="ligne-choix"><input type="checkbox" data-partage-cible="equipe" data-element-type="${echapper(type)}" data-element-id="${echapper(element.id)}"${equipe ? " checked" : ""}> Partager avec mon équipe de suivi</label><label class="ligne-choix"><input type="checkbox" data-partage-cible="tiers" data-element-type="${echapper(type)}" data-element-id="${echapper(element.id)}"${tiers ? " checked" : ""}> Tiers autorisé</label>${select}</div>`;
+  return `<div class="partage-controles">${htmlBadgesPartage(personne, element)}<label class="ligne-choix"><input type="checkbox" data-partage-cible="equipe" data-element-type="${echapper(type)}" data-element-id="${echapper(element.id)}"${equipe ? " checked" : ""}> Partager avec mon équipe d’accompagnement</label><label class="ligne-choix"><input type="checkbox" data-partage-cible="tiers" data-element-type="${echapper(type)}" data-element-id="${echapper(element.id)}"${tiers ? " checked" : ""}> Tiers autorisé</label>${select}</div>`;
 }
 
 export function htmlDemandes(personne, type) {

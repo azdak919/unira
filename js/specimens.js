@@ -279,7 +279,7 @@ function ficheNeutre(document) {
   const image = typeof document.image === "string" && document.image.startsWith("data:image/")
     ? `<img class="specimen-image" alt="Aperçu du fichier déposé" src="${document.image.replace(/"/g, "")}">`
     : `<svg class="icone-document" viewBox="0 0 64 80" aria-hidden="true"><path d="M8 4h32l16 16v56H8z" fill="#f5f5f4" stroke="#44403c" stroke-width="2"/><path d="M40 4v16h16" fill="none" stroke="#44403c" stroke-width="2"/></svg>`;
-  const par = document.deposePar === "intervenant" ? "Déposé par l’intervenante" : "Déposé par la personne";
+  const par = document.deposePar === "intervenant" ? "Déposé par l’équipe d’accompagnement" : "Déposé par la personne";
   const types = { identite: "Identité", impots: "Impôts", sante: "Santé", logement: "Logement", autre: "Autre" };
   const type = types[document.categorie] || "Document";
   return `<article class="specimen fiche-neutre">

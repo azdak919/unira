@@ -159,7 +159,10 @@ test("l’écran Accès explique la demande et confirme le retrait deux fois", (
   assert.match(page, /Je comprends/);
   assert.match(page, /id="retirer-confirmer" disabled/);
   assert.match(page, /Oui, retirer les accès maintenant/);
-  assert.match(page, /ne verra plus vos papiers, votre agenda ni vos démarches en cours/);
+  assert.match(page, /Votre équipe d’accompagnement ne verra plus vos papiers/);
+  assert.doesNotMatch(page, /Votre intervenante/);
+  assert.match(app, /Votre équipe d’accompagnement pourra voir votre courrier/);
+  assert.doesNotMatch(app, /\$\{echapper\(prenom\)\} pourra voir/);
   assert.match(page, /Vos rendez-vous ne sont pas effacés/);
   assert.match(app, /Donner un accès complet pour m’aider/);
   assert.match(app, /Aide généralisée/);

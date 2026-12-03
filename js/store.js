@@ -1,6 +1,6 @@
 /* Démo Unira — AGPL-3.0-or-later. Copyright (C) 2026 Azdak.
    Les deux écrans lisent les mêmes personnes. Le contenu d’un courriel
-   ou d’un message vocal ne sort jamais vers l’intervenante. */
+   ou d’un message vocal ne sort jamais vers l’équipe d’accompagnement. */
 
 export const CLE_STOCKAGE = "unira-demo-v9";
 export const QUOTA_ENVOIS = 15;
@@ -175,7 +175,7 @@ export function ajouterDocument(personnes, personneId, champs, moment) {
     deposePar: parIntervenant ? "intervenant" : "membre",
     date: moment.date,
     heure: moment.heure,
-    apercu: parIntervenant ? `${titre}. Déposé par l’intervenante.` : `${titre}. Déposé par la personne.`,
+    apercu: parIntervenant ? `${titre}. Déposé par l’équipe d’accompagnement.` : `${titre}. Déposé par la personne.`,
     texte: `Fichier « ${fichier} » gardé dans ce navigateur. Rien n’a été envoyé.`,
     image,
     partage: demandePartage,

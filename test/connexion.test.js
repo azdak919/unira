@@ -120,8 +120,8 @@ test("le tiroir des normes est fermé sous la carte et explique chaque repère",
   assert.match(asvs, /Cadre visé/);
   assert.match(asvs, /chiffrement des données en transit \(TLS\) et au repos/);
   assert.match(asvs, /double clé/);
-  assert.match(asvs, /deux intervenants devraient la co-valider/);
-  assert.match(asvs, /aucun intervenant, seul, ne puisse récupérer ni déverrouiller un dossier/);
+  assert.match(asvs, /deux personnes de l’équipe devraient la co-valider/);
+  assert.match(asvs, /aucune personne, seule, ne puisse récupérer ni déverrouiller un dossier/);
   assert.match(asvs, /ne gère pas d’argent/);
   assert.match(asvs, /dossier clinique/);
   assert.match(html, /Inter/);
