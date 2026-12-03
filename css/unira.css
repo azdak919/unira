@@ -1453,6 +1453,13 @@ dialog p { margin: 0; }
 }
 
 .segmente-piste [role="tab"] {
+  --r-propre: var(--rayon-controle);
+  --rayon-imbrique: calc(
+    (1 - clamp(0, (var(--ecart) - var(--r-ext)) / var(--r-ext), 1))
+      * max(var(--r-ext) - var(--ecart), var(--r-ext) / 2)
+    + clamp(0, (var(--ecart) - var(--r-ext)) / var(--r-ext), 1)
+      * var(--r-propre)
+  );
   display: inline-flex;
   align-items: center;
   justify-content: center;
