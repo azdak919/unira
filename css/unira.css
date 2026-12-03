@@ -1689,6 +1689,291 @@ html.dark .segmente-piste [role="tab"][aria-selected="true"] {
 
 .agenda-legende .agenda-point { display: inline-block; }
 
+.calendrier-apercu {
+  --r-ext: var(--rayon-carte);
+  --ecart: var(--remplissage-carte);
+  min-width: 0;
+  max-width: 100%;
+  margin: 0 0 1.15rem;
+  scroll-margin-top: 5.5rem;
+}
+
+.calendrier-entete {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.2rem 1rem;
+  margin-bottom: 0.85rem;
+}
+
+.calendrier-entete h2 { margin: 0; }
+
+.calendrier-entete .etiquette { margin: 0.15rem 0 0; }
+
+.calendrier-entete .lien-texte { flex: none; }
+
+.calendrier-portee {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.35rem;
+  margin: 0 0 0.75rem;
+}
+
+.calendrier-puce {
+  --hauteur-pilule: 2.75rem;
+  --rayon-visuel: calc(var(--hauteur-pilule) / 2);
+  --compense-pilule: calc(var(--rayon-visuel) * (1 - pi / 4));
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  min-height: var(--hauteur-pilule);
+  padding: 0.3rem 0.35rem;
+  border: 1px solid var(--border);
+  border-radius: var(--rayon-pilule);
+  background: var(--background);
+  color: var(--foreground);
+  font: inherit;
+  font-size: 0.92rem;
+  font-weight: 700;
+  line-height: 1.15;
+  text-align: center;
+  cursor: pointer;
+}
+
+.calendrier-puce > span {
+  min-width: 0;
+  margin-inline: var(--compense-pilule);
+}
+
+.calendrier-puce[aria-pressed="true"] {
+  background: var(--accent);
+  color: var(--accent-foreground);
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--prune) 42%, var(--border));
+}
+
+.calendrier-ruban {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 0.25rem;
+  min-width: 0;
+}
+
+.calendrier-jour {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.08rem;
+  min-width: 0;
+  min-height: 3.35rem;
+  padding: 0.2rem 0.05rem 0.28rem;
+  border: 1px solid var(--border);
+  border-radius: var(--rayon-serre);
+  background: var(--background);
+  color: var(--foreground);
+  font: inherit;
+  cursor: pointer;
+}
+
+.calendrier-jour-nom {
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--muted-foreground);
+  font-size: 0.68rem;
+  font-weight: 700;
+  line-height: 1.1;
+}
+
+.calendrier-jour-num {
+  font-size: 0.95rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+}
+
+.calendrier-pastille {
+  width: 0.4rem;
+  height: 0.4rem;
+  border-radius: 50%;
+  background: transparent;
+}
+
+.calendrier-jour.a-rendez-vous .calendrier-pastille { background: var(--prune); }
+
+.calendrier-jour.aujourdhui { box-shadow: inset 0 0 0 1.5px var(--prune); }
+
+.calendrier-jour[aria-pressed="true"] {
+  background: var(--accent);
+  color: var(--accent-foreground);
+}
+
+.calendrier-jour[aria-pressed="true"] .calendrier-jour-nom { color: var(--accent-foreground); }
+
+.calendrier-liste {
+  --r-propre: var(--rayon-compact);
+  --rayon-imbrique: calc(
+    (1 - clamp(0, (var(--ecart) - var(--r-ext)) / var(--r-ext), 1))
+      * max(var(--r-ext) - var(--ecart), var(--r-ext) / 2)
+    + clamp(0, (var(--ecart) - var(--r-ext)) / var(--r-ext), 1)
+      * var(--r-propre)
+  );
+  list-style: none;
+  margin: 0.85rem 0 0;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--rayon-imbrique);
+  overflow: hidden;
+}
+
+.calendrier-liste li + li { border-top: 1px solid var(--border); }
+
+.calendrier-rdv {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    "quand heure"
+    "objet objet"
+    "lieu lieu";
+  gap: 0.08rem 0.75rem;
+  width: 100%;
+  min-width: 0;
+  padding: 0.75rem 0.85rem;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.calendrier-quand {
+  grid-area: quand;
+  color: var(--muted-foreground);
+  font-size: 0.86rem;
+  font-weight: 700;
+}
+
+.calendrier-heure {
+  grid-area: heure;
+  color: var(--foreground);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.calendrier-objet {
+  grid-area: objet;
+  min-width: 0;
+  font-weight: 700;
+  line-height: 1.3;
+  overflow-wrap: break-word;
+}
+
+.calendrier-lieu {
+  grid-area: lieu;
+  min-width: 0;
+  color: var(--muted-foreground);
+  font-size: 0.92rem;
+  overflow-wrap: break-word;
+}
+
+.calendrier-rdv.passe .calendrier-quand,
+.calendrier-rdv.passe .calendrier-heure { color: var(--muted-foreground); }
+
+.calendrier-rdv,
+.calendrier-detail,
+.calendrier-ajout,
+.calendrier-pied {
+  scroll-margin-bottom: calc(var(--reserve-quitter) + 0.75rem);
+}
+
+.calendrier-detail {
+  padding: 0 0.85rem 0.85rem;
+}
+
+.calendrier-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 0.55rem;
+  margin: 0.35rem 0 0;
+  color: var(--muted-foreground);
+}
+
+.calendrier-detail p { margin: 0.35rem 0 0; overflow-wrap: break-word; }
+
+.calendrier-detail a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+}
+
+.calendrier-pied { margin: 0.35rem 0 0; }
+
+.calendrier-ajout {
+  --r-propre: var(--rayon-compact);
+  --rayon-imbrique: calc(
+    (1 - clamp(0, (var(--ecart) - var(--r-ext)) / var(--r-ext), 1))
+      * max(var(--r-ext) - var(--ecart), var(--r-ext) / 2)
+    + clamp(0, (var(--ecart) - var(--r-ext)) / var(--r-ext), 1)
+      * var(--r-propre)
+  );
+  display: grid;
+  gap: 0.75rem;
+  min-width: 0;
+  margin-top: 0.35rem;
+  padding: 0.85rem;
+  border: 1px solid var(--border);
+  border-radius: var(--rayon-imbrique);
+  background: var(--background);
+}
+
+.calendrier-ajout-ligne {
+  display: grid;
+  gap: 0.65rem;
+  min-width: 0;
+}
+
+.calendrier-ajout .field,
+.calendrier-ajout input { min-width: 0; }
+
+html.dark .calendrier-puce[aria-pressed="true"] {
+  box-shadow: inset 0 0 0 1px #f0c4e4;
+}
+
+html.dark .calendrier-jour.aujourdhui { box-shadow: inset 0 0 0 1.5px #e7b4d8; }
+
+html.dark .calendrier-jour.a-rendez-vous .calendrier-pastille { background: #f0c4e4; }
+
+@media (min-width: 30rem) {
+  .calendrier-ajout-ligne { grid-template-columns: minmax(0, 1.2fr) minmax(0, 0.8fr); }
+}
+
+@media (hover: hover) {
+  .calendrier-puce:hover,
+  .calendrier-jour:hover,
+  .calendrier-rdv:hover { background: var(--muted); }
+  .calendrier-puce[aria-pressed="true"]:hover,
+  .calendrier-jour[aria-pressed="true"]:hover { background: var(--accent); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .calendrier-puce,
+  .calendrier-jour,
+  .calendrier-rdv { transition: none; }
+}
+
+@media (forced-colors: active) {
+  .calendrier-puce[aria-pressed="true"],
+  .calendrier-jour[aria-pressed="true"],
+  .calendrier-jour.aujourdhui {
+    outline: 2px solid CanvasText;
+  }
+  .calendrier-jour.a-rendez-vous .calendrier-pastille { background: CanvasText; }
+}
+
 .filtre-agenda { max-width: 22rem; margin-bottom: 1rem; }
 
 .rdv-groupe h2 { font-size: 1.05rem; }

@@ -956,6 +956,72 @@
           "visio": "https://visio.unira.ca/rencontre-rdv-samira"
         },
         {
+          "id": "rdv-clsc",
+          "objet": "Rendez-vous en clinique de proximité",
+          "organisme": "CLSC de la Haute-Ville",
+          "service": "Clinique de proximité",
+          "date": "2026-12-04",
+          "heure": "09:15",
+          "lieu": "CLSC de la Haute-Ville, local 2, Québec",
+          "statut": "a-confirmer",
+          "documentId": null,
+          "rappelTexto": {
+            "libelle": "Texto J-2",
+            "envoye": false
+          },
+          "rappelVocal": {
+            "libelle": "Boîte vocale J-1 prévue",
+            "envoye": false
+          },
+          "duree": 30,
+          "partageEquipe": true,
+          "partageTiers": false
+        },
+        {
+          "id": "rdv-identite",
+          "objet": "Suivi pour le renouvellement de la carte d’assurance maladie",
+          "organisme": "Régie de l’assurance maladie du Québec",
+          "service": "Pièce d’identité",
+          "date": "2026-12-04",
+          "heure": "11:00",
+          "lieu": "Point de service, Québec",
+          "statut": "a-confirmer",
+          "documentId": "doc-piece",
+          "rappelTexto": {
+            "libelle": "Texto J-2",
+            "envoye": false
+          },
+          "rappelVocal": {
+            "libelle": "Boîte vocale J-1 prévue",
+            "envoye": false
+          },
+          "duree": 30,
+          "partageEquipe": true,
+          "partageTiers": false
+        },
+        {
+          "id": "rdv-comptoir",
+          "objet": "Récupération du courrier au comptoir",
+          "organisme": "Unira",
+          "service": "Comptoir postal",
+          "date": "2026-12-05",
+          "heure": "10:00",
+          "lieu": "Comptoir postal, Québec",
+          "statut": "confirme",
+          "documentId": null,
+          "rappelTexto": {
+            "libelle": "Texto J-2",
+            "envoye": false
+          },
+          "rappelVocal": {
+            "libelle": "Boîte vocale J-1 prévue",
+            "envoye": false
+          },
+          "duree": 15,
+          "partageEquipe": true,
+          "partageTiers": false
+        },
+        {
           "id": "rdv-clinique",
           "objet": "Convocation clinique",
           "organisme": "Santé Québec",

@@ -1,0 +1,237 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+
+import scenario from "../data/scenario.json" with { type: "json" };
+import {
+  appliquerFiltreCalendrier,
+  destinationRendezVous,
+  etatCalendrierInitial,
+  htmlCalendrierApercu,
+  lieuCourt,
+  rendezVousTries,
+  selectionRendezVous,
+  semaineCivile,
+} from "../js/calendrier-apercu.js";
+import { ajouterRendezVous, personnesInitiales, trouverPersonne } from "../js/store.js";
+
+const css = readFileSync(new URL("../css/unira.css", import.meta.url), "utf8");
+const app = readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
+const source = readFileSync(new URL("../js/calendrier-apercu.js", import.meta.url), "utf8");
+const reglages = readFileSync(new URL("../js/reglages-demo.js", import.meta.url), "utf8");
+
+function mathieu() {
+  return trouverPersonne(personnesInitiales(scenario), "mathieu");
+}
+
+function apercu(etat, rendezvous = mathieu().rendezvous) {
+  return htmlCalendrierApercu({
+    rendezvous,
+    aujourdhui: scenario.aujourdhui,
+    etat,
+  });
+}
+
+function boutonJour(html, iso) {
+  const motif = new RegExp(`<button[^>]*data-cal-jour="${iso}"[\\s\\S]*?</button>`);
+  const trouve = html.match(motif);
+  assert.ok(trouve, iso);
+  return trouve[0];
+}
+
+function contraste(avant, arriere) {
+  const canal = (valeur) => {
+    const c = valeur / 255;
+    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  };
+  const luminance = (hex) => {
+    const n = Number.parseInt(hex.slice(1), 16);
+    const r = canal((n >> 16) & 255);
+    const g = canal((n >> 8) & 255);
+    const b = canal(n & 255);
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  const haut = Math.max(luminance(avant), luminance(arriere));
+  const bas = Math.min(luminance(avant), luminance(arriere));
+  return (haut + 0.05) / (bas + 0.05);
+}
+
+test("le ruban montre les sept jours et une pastille sur les jours occupés", () => {
+  assert.deepEqual(semaineCivile("2026-12-03"), [
+    "2026-11-30",
+    "2026-12-01",
+    "2026-12-02",
+    "2026-12-03",
+    "2026-12-04",
+    "2026-12-05",
+    "2026-12-06",
+  ]);
+  const html = apercu(etatCalendrierInitial());
+  assert.equal(html.match(/data-cal-jour="/g).length, 7);
+  assert.match(html, /id="calendrier-titre">Calendrier</);
+  assert.match(html, /Prochains rendez-vous/);
+  assert.match(html, /aria-label="Semaine du 30 novembre 2026 au 6 décembre 2026"/);
+  const jeudi = boutonJour(html, "2026-12-03");
+  assert.match(jeudi, /aujourdhui/);
+  assert.match(jeudi, /a-rendez-vous/);
+  assert.match(jeudi, /aujourd’hui/);
+  assert.match(jeudi, />3</);
+  assert.doesNotMatch(boutonJour(html, "2026-12-01"), /a-rendez-vous/);
+  const samedi = boutonJour(html, "2026-12-05");
+  assert.match(samedi, /fin de semaine/);
+  assert.match(samedi, /a-rendez-vous/);
+  assert.match(boutonJour(html, "2026-12-06"), /fin de semaine/);
+  assert.match(html, /aria-pressed="true"/);
+  assert.match(html, /id="cal-portee-prochains"[^>]*aria-pressed="true"/);
+});
+
+test("l’accueil montre les trois prochains rendez-vous, puis le filtre du jour, de la semaine et de tous", () => {
+  const personne = mathieu();
+  const prochains = selectionRendezVous(personne.rendezvous, scenario.aujourdhui, etatCalendrierInitial());
+  assert.deepEqual(prochains.map((rdv) => rdv.id), ["rdv-samira", "rdv-clsc", "rdv-identite"]);
+  const html = apercu(etatCalendrierInitial());
+  assert.equal(html.match(/data-cal-detail="/g).length, 3);
+  assert.match(html, /Rencontre avec Samira Nguyen/);
+  assert.match(html, /Rendez-vous en clinique de proximité/);
+  assert.match(html, /Suivi pour le renouvellement de la carte d’assurance maladie/);
+  assert.match(html, /10\u00a0h\u00a030/);
+  assert.match(html, /9\u00a0h\u00a015/);
+  assert.match(html, /CLSC de la Haute-Ville/);
+  assert.match(html, /Point de service/);
+  assert.doesNotMatch(html, /Récupération du courrier au comptoir/);
+  assert.doesNotMatch(html, /Appel de suivi/);
+  assert.equal(lieuCourt("CLSC de la Haute-Ville, local 2, Québec"), "CLSC de la Haute-Ville");
+
+  let etat = appliquerFiltreCalendrier(etatCalendrierInitial(), { type: "jour", jour: "2026-12-04" });
+  assert.equal(etat.portee, "jour");
+  assert.equal(etat.jour, "2026-12-04");
+  const vendredi = apercu(etat);
+  assert.match(vendredi, /data-cal-jour="2026-12-04"[^>]*aria-pressed="true"/);
+  assert.match(vendredi, /Rendez-vous en clinique de proximité/);
+  assert.match(vendredi, /carte d’assurance maladie/);
+  assert.doesNotMatch(vendredi, /Rencontre avec Samira Nguyen/);
+  etat = appliquerFiltreCalendrier(etat, { type: "jour", jour: "2026-12-04" });
+  assert.equal(etat.portee, "prochains");
+  assert.equal(etat.jour, "");
+
+  etat = appliquerFiltreCalendrier(etatCalendrierInitial(), { type: "jour", jour: "2026-12-05" });
+  const samedi = apercu(etat);
+  assert.match(samedi, /Récupération du courrier au comptoir/);
+  assert.match(samedi, /Comptoir postal/);
+  assert.equal(samedi.match(/data-cal-detail="/g).length, 1);
+
+  etat = appliquerFiltreCalendrier(etatCalendrierInitial(), { type: "portee", portee: "semaine" });
+  const semaine = apercu(etat);
+  assert.match(semaine, /Appel de suivi/);
+  assert.match(semaine, /calendrier-rdv passe/);
+  assert.match(semaine, /Récupération du courrier au comptoir/);
+
+  etat = appliquerFiltreCalendrier(etat, { type: "portee", portee: "tous" });
+  const tous = apercu(etat);
+  assert.match(tous, /Dépôt de pièces à Services Québec/);
+  assert.match(tous, /Suivi du dossier d’aide sociale|carte d’assurance maladie|Clinique d’impôt/);
+  assert.doesNotMatch(tous, /Appel de suivi/);
+  assert.ok(selectionRendezVous(personne.rendezvous, scenario.aujourdhui, etat).length > 3);
+
+  const vide = apercu(appliquerFiltreCalendrier(etatCalendrierInitial(), { type: "jour", jour: "2026-12-01" }));
+  assert.match(vide, /Rien à cette date/);
+});
+
+test("le détail s’ouvre au clic et mène à la section pertinente", () => {
+  const personne = mathieu();
+  const clsc = personne.rendezvous.find((rdv) => rdv.id === "rdv-clsc");
+  const identite = personne.rendezvous.find((rdv) => rdv.id === "rdv-identite");
+  const comptoir = personne.rendezvous.find((rdv) => rdv.id === "rdv-comptoir");
+  assert.equal(destinationRendezVous(clsc).libelle, "Ouvrir dans l’agenda");
+  assert.equal(destinationRendezVous(clsc).jour, "2026-12-04");
+  assert.equal(destinationRendezVous(identite).href, "#/membre/papiers/documents");
+  assert.equal(destinationRendezVous(comptoir).href, "#/membre/papiers/courrier");
+
+  let etat = appliquerFiltreCalendrier(etatCalendrierInitial(), { type: "detail", id: "rdv-clsc" });
+  let html = apercu(etat);
+  assert.match(html, /id="cal-rdv-rdv-clsc"[^>]*aria-expanded="true"/);
+  assert.match(html, /CLSC de la Haute-Ville, local 2, Québec/);
+  assert.match(html, /data-cal-ouvrir="2026-12-04"/);
+  assert.match(html, /À confirmer/);
+  etat = appliquerFiltreCalendrier(etat, { type: "detail", id: "rdv-clsc" });
+  assert.equal(etat.detail, "");
+  assert.doesNotMatch(apercu(etat), /aria-expanded="true"/);
+
+  etat = appliquerFiltreCalendrier(
+    appliquerFiltreCalendrier(etatCalendrierInitial(), { type: "jour", jour: "2026-12-05" }),
+    { type: "detail", id: "rdv-comptoir" },
+  );
+  html = apercu(etat);
+  assert.match(html, /href="#\/membre\/papiers\/courrier"/);
+  assert.match(html, /Voir le courrier/);
+  assert.match(html, /Confirmé/);
+});
+
+test("un rappel ajouté dans la démo reste dans l’état local et réapparaît dans l’aperçu", () => {
+  const personnes = personnesInitiales(scenario);
+  const avant = rendezVousTries(trouverPersonne(personnes, "mathieu").rendezvous).length;
+  const resultat = ajouterRendezVous(personnes, "mathieu", {
+    objet: "Rappel : passer au comptoir",
+    date: "2026-12-06",
+    heure: "11:00",
+    lieu: "Comptoir postal, Québec",
+    organisme: "Unira",
+  });
+  assert.equal(resultat.ok, true);
+  assert.equal(rendezVousTries(resultat.personne.rendezvous).length, avant + 1);
+  const etat = appliquerFiltreCalendrier(etatCalendrierInitial(), { type: "jour", jour: "2026-12-06" });
+  const html = apercu(etat, resultat.personne.rendezvous);
+  assert.match(html, /Rappel : passer au comptoir/);
+  assert.match(html, /11\u00a0h\u00a000/);
+  assert.match(html, /Comptoir postal/);
+  const ajout = appliquerFiltreCalendrier(etatCalendrierInitial(), { type: "ajout" });
+  assert.equal(ajout.ajout, true);
+  const formulaire = apercu(ajout);
+  assert.match(formulaire, /id="rappel-accueil"/);
+  assert.match(formulaire, /Enregistrer le rappel/);
+  assert.match(formulaire, /Fermer le formulaire/);
+  assert.match(formulaire, /value="2026-12-03"/);
+  assert.equal(appliquerFiltreCalendrier(ajout, { type: "ajout" }).ajout, false);
+  assert.equal(ajouterRendezVous(personnes, "mathieu", { objet: "", date: "2026-12-06", heure: "11:00" }).ok, false);
+});
+
+test("l’aperçu reste sur l’accueil sans nouveau module dans les réglages", () => {
+  const debut = app.indexOf("function vueAccueil");
+  const fin = app.indexOf("function vueCourrielMembre");
+  const accueil = app.slice(debut, fin);
+  assert.match(accueil, /htmlCalendrierApercu/);
+  assert.doesNotMatch(accueil, /reglagesDemo\.calendrier/);
+  assert.match(app, /form\.dataset\.action === "rappel-accueil"/);
+  assert.match(app, /appliquerFiltreCalendrier\(apercuCal, \{ type: "jour"/);
+  assert.match(app, /ajouterRendezVous\(personnes, scenario\.membreDemo/);
+  assert.doesNotMatch(reglages, /calendrier/);
+  assert.doesNotMatch(`${source}\n${accueil}`, /weekend|e-mail|courriel électronique|\bSMS\b|\bemail\b/i);
+  assert.match(source, /fin de semaine/);
+  assert.match(source, /Ajouter un rappel/);
+  assert.match(source, /Voir l’agenda/);
+});
+
+test("le ruban, les pilules et les heures restent alignés dans les deux thèmes", () => {
+  assert.match(css, /\.calendrier-ruban[\s\S]*grid-template-columns:\s*repeat\(7,\s*minmax\(0,\s*1fr\)\)/);
+  assert.match(css, /\.calendrier-heure[\s\S]*font-variant-numeric:\s*tabular-nums/);
+  assert.match(css, /\.calendrier-jour-num[\s\S]*font-variant-numeric:\s*tabular-nums/);
+  assert.match(css, /\.calendrier-liste[\s\S]*--rayon-imbrique:/);
+  assert.match(css, /\.calendrier-ajout[\s\S]*--rayon-imbrique:/);
+  assert.match(css, /\.calendrier-puce[\s\S]*--compense-pilule:/);
+  assert.match(css, /\.calendrier-puce > span[\s\S]*margin-inline:\s*var\(--compense-pilule\)/);
+  assert.match(css, /html\.dark \.calendrier-jour\.a-rendez-vous \.calendrier-pastille[\s\S]*#f0c4e4/);
+  assert.match(css, /html\.dark \.calendrier-jour\.aujourdhui[\s\S]*#e7b4d8/);
+  assert.match(css, /@media \(forced-colors: active\)[\s\S]*\.calendrier-jour\.a-rendez-vous \.calendrier-pastille/);
+  assert.match(css, /\.calendrier-ajout input \{ min-width: 0; \}/);
+  assert.ok(contraste("#1c1917", "#ffffff") >= 4.5);
+  assert.ok(contraste("#5c5460", "#ffffff") >= 4.5);
+  assert.ok(contraste("#faf7f8", "#241c22") >= 4.5);
+  assert.ok(contraste("#c9c0c6", "#241c22") >= 4.5);
+  assert.ok(contraste("#4a1544", "#f7eef5") >= 4.5);
+  assert.ok(contraste("#f6e9f3", "#3a2a38") >= 4.5);
+  assert.ok(contraste("#6c2163", "#ffffff") >= 3);
+  assert.ok(contraste("#6c2163", "#f7eef5") >= 3);
+  assert.ok(contraste("#f0c4e4", "#241c22") >= 3);
+  assert.ok(contraste("#f0c4e4", "#3a2a38") >= 3);
+  assert.ok(contraste("#e7b4d8", "#241c22") >= 3);
+});

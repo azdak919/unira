@@ -134,6 +134,11 @@ import {
   ongletsPapiersVisibles,
   reglagesDemoParDefaut,
 } from "./reglages-demo.js";
+import {
+  appliquerFiltreCalendrier,
+  etatCalendrierInitial,
+  htmlCalendrierApercu,
+} from "./calendrier-apercu.js";
 
 pdfjs.GlobalWorkerOptions.workerSrc = new URL("../vendor/pdfjs/pdf.worker.min.js", import.meta.url).href;
 const POLICE_PDF = new URL("../vendor/pdfjs/standard_fonts/", import.meta.url).href;
@@ -206,6 +211,7 @@ let filtreDemarche = { personne: "", statut: "" };
 let filtreBillet = "tous";
 let filtreDocument = "tous";
 let agenda = { mois: "", jour: "", evenement: "", personne: "" };
+let apercuCal = etatCalendrierInitial();
 let courrielUi = { dossier: "reception", recherche: "", composition: null };
 let texteUi = { contactId: "" };
 let appelUi = null;
@@ -610,7 +616,11 @@ function vueAccueil(personne) {
   const carteMessages = reglagesDemo.messagerie
     ? `<a class="carte-action" href="#/membre/messages/courriel"><strong>Voir mes messages</strong><small>Courriel et messagerie texte</small></a>`
     : "";
-  return `${htmlDemandes(personne)}${apercuDemandesQuebec(personne)}<p class="lede">${echapper(lede)}</p>
+  return `${htmlCalendrierApercu({
+    rendezvous: personne.rendezvous,
+    aujourdhui: scenario.aujourdhui,
+    etat: apercuCal,
+  })}${htmlDemandes(personne)}${apercuDemandesQuebec(personne)}<p class="lede">${echapper(lede)}</p>
     <div class="cartes-action">
       ${carteAide}
       <a class="carte-action" href="#/membre/papiers/courrier"><strong>Lire mon courrier</strong><small>${phraseEnveloppes(enveloppes)}</small></a>
@@ -2188,7 +2198,48 @@ function lancerAppel(nom, numero) {
   toast(`Appel en cours avec ${appelUi.nom}.`);
 }
 
+function gererCalendrier(event) {
+  const ouvrir = event.target.closest("[data-cal-ouvrir]");
+  if (ouvrir) {
+    const jour = ouvrir.dataset.calOuvrir || "";
+    if (jour) {
+      agenda.jour = jour;
+      agenda.mois = jour.slice(0, 7);
+      agenda.evenement = ouvrir.dataset.calEvent || "";
+    }
+    return true;
+  }
+  const portee = event.target.closest("[data-cal-portee]");
+  if (portee) {
+    apercuCal = appliquerFiltreCalendrier(apercuCal, { type: "portee", portee: portee.dataset.calPortee });
+    afficher({ focus: portee.id });
+    return true;
+  }
+  const jour = event.target.closest("[data-cal-jour]");
+  if (jour) {
+    apercuCal = appliquerFiltreCalendrier(apercuCal, { type: "jour", jour: jour.dataset.calJour });
+    const cible = apercuCal.portee === "jour" ? `cal-jour-${apercuCal.jour}` : "cal-portee-prochains";
+    afficher({ focus: cible });
+    return true;
+  }
+  const detail = event.target.closest("[data-cal-detail]");
+  if (detail) {
+    const idDetail = detail.dataset.calDetail;
+    apercuCal = appliquerFiltreCalendrier(apercuCal, { type: "detail", id: idDetail });
+    afficher({ focus: apercuCal.detail ? `cal-detail-${idDetail}` : `cal-rdv-${idDetail}` });
+    return true;
+  }
+  if (event.target.closest("[data-cal-ajout]")) {
+    const ouvre = !apercuCal.ajout;
+    apercuCal = appliquerFiltreCalendrier(apercuCal, { type: "ajout" });
+    afficher({ focus: ouvre ? "rappel-objet" : "cal-ajout" });
+    return true;
+  }
+  return false;
+}
+
 function gererClicInterface(event) {
+  if (gererCalendrier(event)) return true;
   const dossier = event.target.closest("[data-dossier-courriel]");
   if (dossier) {
     courrielUi.dossier = dossier.dataset.dossierCourriel;
@@ -3008,6 +3059,34 @@ function onEnvoyer(event) {
     }
     return;
   }
+  if (form.dataset.action === "rappel-accueil") {
+    const lieu = String(donnees.get("lieu") || "").trim();
+    const resultat = ajouterRendezVous(personnes, scenario.membreDemo, {
+      objet: donnees.get("objet"),
+      date: donnees.get("date"),
+      heure: donnees.get("heure"),
+      lieu,
+      organisme: lieu || "Rappel",
+      duree: 30,
+    });
+    if (!resultat.ok) {
+      montrerErreur(form, "Indiquez le rappel, la date et l’heure.", "#rappel-objet");
+      return;
+    }
+    apercuCal = {
+      portee: "jour",
+      jour: resultat.rdv.date,
+      detail: resultat.rdv.id,
+      ajout: false,
+    };
+    agenda.jour = resultat.rdv.date;
+    agenda.mois = resultat.rdv.date.slice(0, 7);
+    agenda.evenement = resultat.rdv.id;
+    sauvegarder();
+    afficher({ focus: `cal-rdv-${resultat.rdv.id}` });
+    toast("Rappel ajouté dans ce navigateur.");
+    return;
+  }
   if (form.dataset.action === "rendezvous") {
     const participant = String(donnees.get("participant") || donnees.get("organisme") || "").trim();
     const resultat = ajouterRendezVous(personnes, String(donnees.get("personne") || scenario.membreDemo), {
@@ -3440,6 +3519,7 @@ function demarrer() {
     effacerPersonnes(localStorage);
     personnes = personnesInitiales(scenario);
     agenda = { mois: "", jour: "", evenement: "", personne: "" };
+    apercuCal = etatCalendrierInitial();
     courrielUi = { dossier: "reception", recherche: "", composition: null };
     texteUi = { contactId: "" };
     appelUi = null;
