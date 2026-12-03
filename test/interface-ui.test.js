@@ -101,7 +101,10 @@ test("le survol est réservé aux pointeurs précis et les transitions restent c
   assert.match(css, /--ombre-bouton:/);
   assert.match(css, /--ombre-panneau:/);
   assert.match(css, /--ombre-dialogue:/);
-  assert.match(css, /height: calc\(100dvh - var\(--reserve-quitter\)\)/);
+  assert.match(css, /\.admin-cadre \{[\s\S]*height: calc\(100dvh - var\(--reserve-quitter\)\)/);
+  assert.match(css, /scroll-padding-bottom: var\(--reserve-quitter\)/);
+  assert.match(css, /\.vue-switch button \{[\s\S]*border-radius: var\(--rayon-pilule\)/);
+  assert.match(css, /\.vue-switch \{[\s\S]*overflow: hidden/);
   assert.match(css, /scroll-margin-bottom: 1\.25rem/);
   const sansMedia = css.replace(/@media \(hover: hover\) \{[\s\S]*?\n\}/g, "");
   assert.doesNotMatch(sansMedia, /:hover[^{]*\{[^}]*font-weight/);
