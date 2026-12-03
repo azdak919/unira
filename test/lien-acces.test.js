@@ -171,7 +171,8 @@ test("un lien expiré ou modifié affiche un message clair, sans détail techniq
   assert.equal(refus.aSuivi, false);
 
   const falsifie = await genererJetonAcces(env, { heures: 1, nonce: "nonce-demo-stable" });
-  const casse = `${falsifie.jeton.slice(0, -1)}${falsifie.jeton.at(-1) === "A" ? "B" : "A"}`;
+  const coupure = falsifie.jeton.lastIndexOf(".") + 1;
+  const casse = `${falsifie.jeton.slice(0, coupure)}${falsifie.jeton[coupure] === "A" ? "B" : "A"}${falsifie.jeton.slice(coupure + 1)}`;
   const altere = await appel(`/connexion?jeton=${encodeURIComponent(casse)}`);
   assert.equal(altere.reponse.headers.get("location"), "/connexion?lien=expire");
   assert.equal(altere.reponse.headers.get("set-cookie"), null);

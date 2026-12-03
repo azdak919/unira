@@ -127,6 +127,13 @@ import {
 import { blocSegments, prochainIndexOnglet } from "./segments.js";
 import { FORMULAIRES_QC } from "./formulaires.js";
 import { couleurNavigateur, libelleTheme, themeEnregistre, themeSombre } from "./theme.js";
+import {
+  avisModule,
+  chargerReglagesDemo,
+  navigationVisible,
+  ongletsPapiersVisibles,
+  reglagesDemoParDefaut,
+} from "./reglages-demo.js";
 
 pdfjs.GlobalWorkerOptions.workerSrc = new URL("../vendor/pdfjs/pdf.worker.min.js", import.meta.url).href;
 const POLICE_PDF = new URL("../vendor/pdfjs/standard_fonts/", import.meta.url).href;
@@ -225,6 +232,7 @@ const ETAPES_PERTE = [
 ];
 
 let scenario = null;
+let reglagesDemo = reglagesDemoParDefaut();
 let personnes = [];
 let garderFocusSelecteur = false;
 let focusOngletClavier = false;
@@ -591,15 +599,23 @@ function vueAccueil(personne) {
     ? `${prochain.objet}, le ${formaterMoment(prochain.date, prochain.heure)}`
     : "Aucun rendez-vous à venir";
   const lede = "Choisissez par où commencer.";
-  const carteAide = aideGeneraliseeActive(personne)
-    ? `<a class="carte-action aide" href="#/membre/acces"><strong>Accès complet activé</strong><small>Vous pouvez le retirer dans Accès</small></a>`
-    : `<a class="carte-action aide" href="#/membre/acces"><strong>Donner un accès complet</strong><small>Pour qu’on puisse vous aider</small></a>`;
+  const carteAide = !reglagesDemo.demandes
+    ? ""
+    : aideGeneraliseeActive(personne)
+      ? `<a class="carte-action aide" href="#/membre/acces"><strong>Accès complet activé</strong><small>Vous pouvez le retirer dans Accès</small></a>`
+      : `<a class="carte-action aide" href="#/membre/acces"><strong>Donner un accès complet</strong><small>Pour qu’on puisse vous aider</small></a>`;
+  const carteDocuments = reglagesDemo.documents
+    ? `<a class="carte-action" href="#/membre/papiers/documents"><strong>Ouvrir le coffre-fort</strong><small>Pièces et lettres</small></a>`
+    : "";
+  const carteMessages = reglagesDemo.messagerie
+    ? `<a class="carte-action" href="#/membre/messages/courriel"><strong>Voir mes messages</strong><small>Courriel et messagerie texte</small></a>`
+    : "";
   return `${htmlDemandes(personne)}${apercuDemandesQuebec(personne)}<p class="lede">${echapper(lede)}</p>
     <div class="cartes-action">
       ${carteAide}
       <a class="carte-action" href="#/membre/papiers/courrier"><strong>Lire mon courrier</strong><small>${phraseEnveloppes(enveloppes)}</small></a>
-      <a class="carte-action" href="#/membre/papiers/documents"><strong>Ouvrir le coffre-fort</strong><small>Pièces et lettres</small></a>
-      <a class="carte-action" href="#/membre/messages/courriel"><strong>Voir mes messages</strong><small>Courriel et messagerie texte</small></a>
+      ${carteDocuments}
+      ${carteMessages}
       <a class="carte-action" href="#/membre/agenda"><strong>Mon prochain rendez-vous</strong><small>${echapper(phraseRdv)}</small></a>
       <a class="carte-action principal" href="#/membre/support"><strong>Demander de l’aide</strong><small>Ouvrir un billet au support</small></a>
     </div>
@@ -1606,7 +1622,7 @@ function vueMessages(personne, sous, id) {
 
 function vuePapiers(role, sous) {
   const base = role === "membre" ? "#/membre/papiers" : "#/intervenant/papiers";
-  const onglets = role === "membre"
+  const bruts = role === "membre"
     ? [
       ongletSegment("documents", "Coffre-fort", `${base}/documents`, "documents"),
       ongletSegment("courrier", "Courrier", `${base}/courrier`, "courrier"),
@@ -1618,7 +1634,9 @@ function vuePapiers(role, sous) {
       ongletSegment("formulaires", "Formulaires", `${base}/formulaires`, "demarches"),
       ongletSegment("courriel", "Courriels", `${base}/courriel`, "courriel"),
     ];
-  const courant = sous || onglets[0].id;
+  const onglets = ongletsPapiersVisibles(bruts, reglagesDemo);
+  if (!onglets.length) return `<p class="notice">Ces modules sont masqués pour cette démonstration.</p>`;
+  const courant = onglets.some((onglet) => onglet.id === sous) ? sous : onglets[0].id;
   let corps = "";
   if (courant === "formulaires") corps = vueFormulaires();
   else if (role === "membre") corps = courant === "courrier" ? vueCourrierMembre(membreDemo()) : vueDocumentsMembre(membreDemo());
@@ -1701,6 +1719,8 @@ function titreDe(route) {
 
 function corpsDe(route) {
   if (!routeValide(route)) return vueInconnue(route.role);
+  const masque = avisModule(route.vue, reglagesDemo);
+  if (masque) return `<p class="notice">${masque}</p>`;
   if (route.role === "membre") {
     const personne = membreDemo();
     if (route.vue === "accueil") return vueAccueil(personne);
@@ -1815,7 +1835,7 @@ function nombreDemandesAcces(role) {
 function remplirNavigation(route) {
   const courant = routeValide(route) ? route.vue : "";
   const navigation = document.getElementById("admin-nav");
-  navigation.innerHTML = NAV[route.role].map(([vue, libelle, symbole]) => {
+  navigation.innerHTML = navigationVisible(NAV[route.role], reglagesDemo).map(([vue, libelle, symbole]) => {
     const actuel = vue === courant ? ' aria-current="page"' : "";
     const attente = vue === "acces" ? nombreDemandesAcces(route.role) : vue === "support" ? nombreBilletsOuverts(route.role) : 0;
     const etiquette = vue === "support"
@@ -3375,6 +3395,18 @@ function afficherErreurLecture() {
   document.getElementById("admin-main").innerHTML = `<div class="panel lecture-impossible"><h2>La démo n’a pas pu lire les données.</h2><p>Ouvrez-la avec un petit serveur, puis allez à l’adresse affichée. Par exemple&nbsp;: <code>python3 -m http.server 8765</code></p></div>`;
 }
 
+function appliquerBandeauReglage() {
+  const zone = document.getElementById("bandeau-reglage");
+  if (!zone) return;
+  if (!reglagesDemo.bandeauActif || !reglagesDemo.bandeauTexte) {
+    zone.hidden = true;
+    zone.textContent = "";
+    return;
+  }
+  zone.hidden = false;
+  zone.textContent = reglagesDemo.bandeauTexte;
+}
+
 function demarrer() {
   if (!/^#\/(membre|intervenant)\//.test(location.hash)) {
     history.replaceState(null, "", "#/membre/accueil");
@@ -3458,6 +3490,8 @@ try {
   if (!reponseScenario.ok) throw new Error("lecture");
   scenario = await reponseScenario.json();
   personnes = lirePersonnes(scenario, localStorage);
+  reglagesDemo = await chargerReglagesDemo(fetch);
+  appliquerBandeauReglage();
   demarrer();
 } catch {
   afficherErreurLecture();

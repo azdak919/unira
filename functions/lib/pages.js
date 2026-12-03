@@ -1,5 +1,5 @@
 /* Démo Unira — AGPL-3.0-or-later. Copyright (C) 2026 Azdak.
-   Pages de connexion, de demande de compte et d’approbation. */
+   Pages de connexion et de demande de compte. */
 
 const CHAINES_ALTCHA = {
   label: "Je ne suis pas un robot",
@@ -27,19 +27,6 @@ function echapper(valeur) {
     '"': "&quot;",
     "'": "&#39;",
   }[caractere]));
-}
-
-function formaterDate(ms) {
-  if (!Number.isFinite(ms)) return "";
-  return new Intl.DateTimeFormat("fr-CA", {
-    dateStyle: "medium",
-    timeStyle: "short",
-    timeZone: "America/Toronto",
-  }).format(new Date(ms));
-}
-
-function libelleRole(role) {
-  return role === "intervenant" ? "Intervenant" : "Membre";
 }
 
 const STYLE = `
@@ -319,14 +306,15 @@ const STYLE = `
     .erreur, [data-retour]:not(:empty) { background: var(--erreur-fond); color: var(--erreur-texte); }
     .succes { background: var(--succes-fond); color: var(--succes-texte); }
     [data-retour]:empty { display: none; }
-    .bandeau {
+    .bandeau, .avis {
       margin: 1rem 0 0;
       padding: 0.5rem 0.7rem;
       border-radius: var(--rayon-champ);
       background: var(--muted);
-      font-size: 0.82rem;
+      font-size: 0.92rem;
       font-weight: 450;
     }
+    .avis { margin: 0 0 0.85rem; font-weight: 700; }
     .note { margin: 0.8rem 0 0; font-size: 0.86rem; }
     altcha-widget { display: block; width: 100%; margin: 0 0 0.9rem; }
     .altcha { max-width: 100%; width: 100%; border-radius: 0.75rem; }
@@ -528,6 +516,7 @@ export function htmlConnexion({
   valeurs = {},
   origine = "",
   stockageTemporaire = false,
+  inscriptionsOuvertes = true,
 } = {}) {
   const vueDemande = vue === "demande";
   const membre = espace !== "intervenant";
@@ -541,6 +530,40 @@ export function htmlConnexion({
     : "";
   const chaines = echapper(JSON.stringify(CHAINES_ALTCHA));
   const worker = echapper(`${origine}/vendor/altcha/worker.js`);
+  const formulaireDemande = inscriptionsOuvertes
+    ? `<form id="formulaire-demande" method="post" action="/connexion/demande">
+        <label class="champ">Nom d’affichage
+          <input id="nom-demande" name="nom" type="text" autocomplete="name" maxlength="80" value="${echapper(valeurs.nom ?? "")}" required>
+        </label>
+        <label class="champ">Identifiant ou courriel
+          <input id="identifiant-demande" name="identifiant" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="120" value="${echapper(valeurs.identifiant ?? "")}" required>
+        </label>
+        <fieldset>
+          <legend>Type d’accès demandé</legend>
+          <label class="choix">
+            <input type="radio" name="role" value="membre"${role === "membre" ? " checked" : ""} required>
+            <span><strong>Membre</strong></span>
+          </label>
+          <label class="choix">
+            <input type="radio" name="role" value="intervenant"${role === "intervenant" ? " checked" : ""} required>
+            <span><strong>Intervenant</strong></span>
+          </label>
+        </fieldset>
+        <label class="champ">Mot de passe choisi
+          <input id="mot-demande" type="password" autocomplete="new-password" minlength="10" required>
+          <span class="aide">Au moins 10 caractères.</span>
+        </label>
+        <label class="champ">Confirmer le mot de passe
+          <input id="confirmation-demande" type="password" autocomplete="new-password" minlength="10" required>
+        </label>
+        <label class="champ">Motif ou organisme <span class="aide">Facultatif</span>
+          <textarea name="motif" maxlength="400">${echapper(valeurs.motif ?? "")}</textarea>
+        </label>
+        <altcha-widget challengeurl="/captcha" workerurl="${worker}" workers="1" hidefooter hidelogo name="altcha" strings="${chaines}"></altcha-widget>
+        <p data-retour role="status"></p>
+        <button type="submit">Envoyer la demande</button>
+      </form>`
+    : `<p class="avis" role="status">Les demandes de compte sont temporairement fermées.</p><p class="aide">Vous pourrez envoyer une demande lorsque l’ouverture sera rétablie.</p>`;
   const corps = `<main class="carte">
     <p class="marque">Unira</p>
     <p class="mention">Démonstration protégée — données fictives</p>
@@ -589,38 +612,7 @@ export function htmlConnexion({
       <noscript><p class="note">La demande de compte a besoin de JavaScript. Le compte de démonstration se connecte sans.</p></noscript>
     </div>
     <div id="panneau-demande" role="tabpanel" aria-labelledby="onglet-demande"${vueDemande ? "" : " hidden"}>
-      <form id="formulaire-demande" method="post" action="/connexion/demande">
-        <label class="champ">Nom d’affichage
-          <input id="nom-demande" name="nom" type="text" autocomplete="name" maxlength="80" value="${echapper(valeurs.nom ?? "")}" required>
-        </label>
-        <label class="champ">Identifiant ou courriel
-          <input id="identifiant-demande" name="identifiant" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="120" value="${echapper(valeurs.identifiant ?? "")}" required>
-        </label>
-        <fieldset>
-          <legend>Type d’accès demandé</legend>
-          <label class="choix">
-            <input type="radio" name="role" value="membre"${role === "membre" ? " checked" : ""} required>
-            <span><strong>Membre</strong></span>
-          </label>
-          <label class="choix">
-            <input type="radio" name="role" value="intervenant"${role === "intervenant" ? " checked" : ""} required>
-            <span><strong>Intervenant</strong></span>
-          </label>
-        </fieldset>
-        <label class="champ">Mot de passe choisi
-          <input id="mot-demande" type="password" autocomplete="new-password" minlength="10" required>
-          <span class="aide">Au moins 10 caractères.</span>
-        </label>
-        <label class="champ">Confirmer le mot de passe
-          <input id="confirmation-demande" type="password" autocomplete="new-password" minlength="10" required>
-        </label>
-        <label class="champ">Motif ou organisme <span class="aide">Facultatif</span>
-          <textarea name="motif" maxlength="400">${echapper(valeurs.motif ?? "")}</textarea>
-        </label>
-        <altcha-widget challengeurl="/captcha" workerurl="${worker}" workers="1" hidefooter hidelogo name="altcha" strings="${chaines}"></altcha-widget>
-        <p data-retour role="status"></p>
-        <button type="submit">Envoyer la demande</button>
-      </form>
+      ${formulaireDemande}
     </div>
     ${bandeau(stockageTemporaire)}
   </main>
@@ -632,99 +624,6 @@ export function htmlConnexion({
     scripts: `<script type="module" src="/vendor/altcha/altcha.js"></script>
   <script type="module" src="/js/connexion-compte.js"></script>`,
   });
-}
-
-function fiche(compte, jeton, actions) {
-  const motif = compte.motif ? ` · ${echapper(compte.motif)}` : "";
-  return `<article class="fiche">
-    <div class="fiche-texte">
-      <strong>${echapper(compte.nom)}</strong>
-      <span class="identifiant">${echapper(compte.identifiant)}</span>
-      <span class="meta">${libelleRole(compte.role)}${motif}</span>
-      <time class="meta">${echapper(formaterDate(compte.cree_le))}</time>
-    </div>
-    <form class="actions" method="post" action="/approbation">
-      <input type="hidden" name="jeton" value="${echapper(jeton)}">
-      <input type="hidden" name="id" value="${echapper(compte.id)}">
-      ${actions}
-    </form>
-  </article>`;
-}
-
-function listeOuVide(comptes, rendu) {
-  if (!comptes.length) return `<p class="vide">Aucun compte dans cette liste.</p>`;
-  return comptes.map(rendu).join("");
-}
-
-export function htmlApprobation({
-  session = null,
-  erreur = "",
-  comptes = [],
-  stockageTemporaire = false,
-} = {}) {
-  if (!session) {
-    const alerte = erreur === "limite"
-      ? `<p class="erreur" role="alert">Trop de tentatives. Réessayez dans quelques minutes.</p>`
-      : erreur
-        ? `<p class="erreur" role="alert">Mot de passe incorrect.</p>`
-        : "";
-    const corps = `<main class="carte">
-      <p class="marque">Unira</p>
-      <p class="mention">Réservé à la personne responsable des comptes</p>
-      <h1>Approbation des comptes</h1>
-      <form method="post" action="/approbation">
-        <label class="champ">Mot de passe d’approbation
-          <input name="mot_de_passe" type="password" autocomplete="current-password" required>
-        </label>
-        ${alerte}
-        <button type="submit">Ouvrir</button>
-      </form>
-      ${bandeau(stockageTemporaire)}
-    </main>`;
-    return coquille({ titre: "Approbation des comptes — Unira", corps });
-  }
-
-  const attente = comptes.filter((compte) => compte.statut === "en_attente");
-  const approuves = comptes.filter((compte) => compte.statut === "approuve");
-  const archives = comptes.filter((compte) => compte.statut === "refuse" || compte.statut === "revoque");
-  const jeton = session.csrf;
-  const corps = `<main class="carte large">
-    <div class="entete">
-      <div>
-        <p class="marque">Unira</p>
-        <h1>Approbation des comptes</h1>
-      </div>
-      <form method="post" action="/approbation">
-        <input type="hidden" name="jeton" value="${echapper(jeton)}">
-        <button class="secondaire" type="submit" name="action" value="deconnexion">Se déconnecter</button>
-      </form>
-    </div>
-    <p class="mention">Les mots de passe ne sont pas visibles. Seuls le nom, l’identifiant et le motif servent à décider.</p>
-    ${bandeau(stockageTemporaire)}
-    <h2>Demandes en attente</h2>
-    ${listeOuVide(attente, (compte) => fiche(compte, jeton, `
-      <button type="submit" name="action" value="approuver">Approuver</button>
-      <button class="secondaire" type="submit" name="action" value="refuser">Refuser</button>
-    `))}
-    <h2>Comptes approuvés</h2>
-    ${listeOuVide(approuves, (compte) => fiche(compte, jeton, `
-      <details class="confirmer">
-        <summary>Révoquer</summary>
-        <p>Cette personne ne pourra plus ouvrir son espace.</p>
-        <button class="danger" type="submit" name="action" value="revoquer">Confirmer la révocation</button>
-      </details>
-    `))}
-    <details class="repli large">
-      <summary>
-        <span>Refusés ou révoqués <span class="compte-pastille">${archives.length}</span></span>
-        <svg class="chevron" viewBox="0 0 20 20" aria-hidden="true"><path d="M5 7.5 10 12.5 15 7.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
-      </summary>
-      ${listeOuVide(archives, (compte) => fiche(compte, jeton, `
-        <button type="submit" name="action" value="reapprouver">Approuver de nouveau</button>
-      `))}
-    </details>
-  </main>`;
-  return coquille({ titre: "Approbation des comptes — Unira", corps });
 }
 
 export function htmlMessage({ titre, message, lien, libelleLien }) {

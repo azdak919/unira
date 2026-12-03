@@ -1,0 +1,110 @@
+/* Démo Unira — AGPL-3.0-or-later. Copyright (C) 2026 Azdak.
+   Migration idempotente de l’espace d’administration.
+   Le texte suit schema/002_admin.sql. Aucun secret n’y figure. */
+
+import { baseReliee } from "./stockage.js";
+
+export const ENONCES_ADMIN = [
+  `CREATE TABLE IF NOT EXISTS liens_temporaires (
+  id TEXT PRIMARY KEY,
+  libelle TEXT,
+  cree_le INTEGER NOT NULL,
+  expire_le INTEGER NOT NULL,
+  revoque_le INTEGER,
+  utilisations INTEGER NOT NULL DEFAULT 0,
+  derniere_utilisation_le INTEGER
+)`,
+  `CREATE INDEX IF NOT EXISTS idx_liens_expire ON liens_temporaires (expire_le)`,
+  `CREATE TABLE IF NOT EXISTS journal_activite (
+  id TEXT PRIMARY KEY,
+  cree_le INTEGER NOT NULL,
+  categorie TEXT NOT NULL,
+  evenement TEXT NOT NULL,
+  sujet TEXT,
+  detail TEXT
+)`,
+  `CREATE INDEX IF NOT EXISTS idx_journal_cree ON journal_activite (cree_le)`,
+  `CREATE TABLE IF NOT EXISTS reglages_demo (
+  cle TEXT PRIMARY KEY,
+  valeur TEXT NOT NULL
+)`,
+  `ALTER TABLE comptes ADD COLUMN derniere_connexion_le INTEGER`,
+];
+
+const MODES = new WeakMap();
+
+function message(erreur) {
+  return String(erreur?.message || erreur || "");
+}
+
+function lignesDe(resultat) {
+  if (Array.isArray(resultat?.results)) return resultat.results;
+  if (Array.isArray(resultat)) return resultat;
+  return [];
+}
+
+async function colonnes(db, table) {
+  const info = await db.prepare(`PRAGMA table_info(${table})`).all();
+  const noms = new Set();
+  for (const ligne of lignesDe(info)) {
+    if (ligne && typeof ligne.name === "string") noms.add(ligne.name);
+  }
+  return noms;
+}
+
+export async function appliquerEnonces(db, enonces = ENONCES_ADMIN) {
+  let comptes = null;
+  try {
+    comptes = await colonnes(db, "comptes");
+  } catch {
+    comptes = null;
+  }
+  for (const statement of enonces) {
+    if (/^CREATE INDEX/i.test(statement)) {
+      try {
+        await db.prepare(statement).run();
+      } catch {
+        // L’index accélère le ménage. Son absence ne bloque pas la démo.
+      }
+      continue;
+    }
+    if (/^ALTER TABLE\s+comptes\s+ADD COLUMN\s+derniere_connexion_le\b/i.test(statement)) {
+      if (comptes?.has("derniere_connexion_le")) continue;
+      try {
+        await db.prepare(statement).run();
+      } catch (erreur) {
+        if (/duplicate column/i.test(message(erreur))) continue;
+        throw erreur;
+      }
+      continue;
+    }
+    await db.prepare(statement).run();
+  }
+}
+
+export async function modeStockageAdmin(env) {
+  if (!baseReliee(env)) return "memoire";
+  const db = env.UNIRA_DB;
+  const connu = MODES.get(db);
+  if (connu) return connu;
+  try {
+    await appliquerEnonces(db);
+    MODES.set(db, "d1");
+    return "d1";
+  } catch {
+    MODES.set(db, "degrade");
+    return "degrade";
+  }
+}
+
+export function libelleMode(mode) {
+  return mode === "d1" ? "Connexion D1 active" : "Repli mémoire";
+}
+
+export function precisionMode(mode) {
+  if (mode === "degrade") {
+    return "La migration n’est pas encore appliquée. Les volets nouveaux restent dans cette instance.";
+  }
+  if (mode === "memoire") return "Aucune base D1 n’est reliée. Les données restent dans cette instance.";
+  return "";
+}

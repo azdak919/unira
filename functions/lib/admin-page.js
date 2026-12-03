@@ -1,0 +1,850 @@
+/* Démo Unira — AGPL-3.0-or-later. Copyright (C) 2026 Azdak.
+   Espace d’administration : comptes, liens, journal et réglages. */
+
+import { DUREES_LIEN } from "./liens.js";
+import { libelleMode, precisionMode } from "./migration-admin.js";
+import { REGLAGES_DEFAUT } from "./reglages.js";
+import { libelleRole, ROLES_ASSIGNABLES } from "./roles.js";
+
+const LIBELLES_EVENEMENT = {
+  demande_compte: "Demande de compte",
+  connexion_reussie: "Connexion réussie",
+  connexion_echouee: "Échec de connexion",
+  lien_cree: "Lien temporaire créé",
+  lien_revoque: "Lien temporaire révoqué",
+  approbation: "Compte approuvé",
+  refus: "Demande refusée",
+  revocation: "Compte révoqué",
+  reactivation: "Compte réactivé",
+  changement_role: "Rôle modifié",
+  reglages_modifies: "Réglages modifiés",
+  reglages_reinitialises: "Réglages rétablis",
+};
+
+const LIBELLES_CATEGORIE = {
+  compte: "Comptes",
+  connexion: "Connexions",
+  lien: "Liens",
+  reglages: "Réglages",
+};
+
+const ONGLET = {
+  comptes: "Comptes",
+  liens: "Liens temporaires",
+  journal: "Journal",
+  reglages: "Réglages",
+};
+
+function echapper(valeur) {
+  return String(valeur ?? "").replace(/[&<>"']/g, (caractere) => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;",
+  }[caractere]));
+}
+
+function formaterDate(ms) {
+  if (!Number.isFinite(ms)) return "";
+  return new Intl.DateTimeFormat("fr-CA", {
+    dateStyle: "medium",
+    timeStyle: "short",
+    timeZone: "America/Toronto",
+  }).format(new Date(ms));
+}
+
+function formaterNombre(valeur) {
+  if (valeur == null || valeur === "") return "—";
+  return new Intl.NumberFormat("fr-CA").format(valeur);
+}
+
+const STYLE = `
+    :root {
+      color-scheme: light;
+      --prune: #6c2163;
+      --prune-fonce: #581a52;
+      --background: #fffcfd;
+      --foreground: #1c1917;
+      --card: #ffffff;
+      --muted: #f4f1f3;
+      --muted-foreground: #57534e;
+      --border: #e4dce2;
+      --input: #d9d0d6;
+      --ring: #8a3d7e;
+      --destructive: #9f1239;
+      --succes-fond: #ecfdf3;
+      --succes-texte: #14532d;
+      --erreur-fond: #fde8ee;
+      --erreur-texte: #9f1239;
+      --r-ext: 1.125rem;
+      --ecart: 1rem;
+      --rayon-carte: var(--r-ext);
+      --rayon-interne: max(calc(var(--r-ext) - var(--ecart)), calc(var(--r-ext) / 2));
+      --rayon-champ: max(calc(var(--rayon-interne) - 0.15rem), 0.5rem);
+      --ombre: 0 1px 2px rgb(28 25 23 / 6%), 0 12px 32px rgb(88 26 82 / 8%);
+      --font-sans: Inter, "Segoe UI", sans-serif;
+      --font-serif: Fraunces, Georgia, "Times New Roman", serif;
+      --hauteur-pilule: 2.75rem;
+      --compense-pilule: calc(var(--hauteur-pilule) / 2 * (1 - 3.14159265 / 4));
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        color-scheme: dark;
+        --background: #1a1418;
+        --foreground: #faf7f8;
+        --card: #241c22;
+        --muted: #2e2630;
+        --muted-foreground: #e7e5e4;
+        --border: rgb(255 255 255 / 14%);
+        --input: rgb(255 255 255 / 22%);
+        --ring: #e7b4d8;
+        --destructive: #fecdd3;
+        --succes-fond: #14532d;
+        --succes-texte: #d1fae5;
+        --erreur-fond: #4c1d2a;
+        --erreur-texte: #fecdd3;
+        --ombre: 0 1px 2px rgb(0 0 0 / 40%), 0 12px 32px rgb(0 0 0 / 35%);
+      }
+    }
+    html.clair {
+      color-scheme: light;
+      --background: #fffcfd;
+      --foreground: #1c1917;
+      --card: #ffffff;
+      --muted: #f4f1f3;
+      --muted-foreground: #57534e;
+      --border: #e4dce2;
+      --input: #d9d0d6;
+      --ring: #8a3d7e;
+      --destructive: #9f1239;
+      --succes-fond: #ecfdf3;
+      --succes-texte: #14532d;
+      --erreur-fond: #fde8ee;
+      --erreur-texte: #9f1239;
+      --ombre: 0 1px 2px rgb(28 25 23 / 6%), 0 12px 32px rgb(88 26 82 / 8%);
+    }
+    html.dark {
+      color-scheme: dark;
+      --background: #1a1418;
+      --foreground: #faf7f8;
+      --card: #241c22;
+      --muted: #2e2630;
+      --muted-foreground: #e7e5e4;
+      --border: rgb(255 255 255 / 14%);
+      --input: rgb(255 255 255 / 22%);
+      --ring: #e7b4d8;
+      --destructive: #fecdd3;
+      --succes-fond: #14532d;
+      --succes-texte: #d1fae5;
+      --erreur-fond: #4c1d2a;
+      --erreur-texte: #fecdd3;
+      --ombre: 0 1px 2px rgb(0 0 0 / 40%), 0 12px 32px rgb(0 0 0 / 35%);
+    }
+    @font-face {
+      font-family: Inter;
+      font-style: normal;
+      font-weight: 400;
+      font-display: swap;
+      src: url("/fonts/inter-latin-400-normal.woff2") format("woff2");
+    }
+    @font-face {
+      font-family: Inter;
+      font-style: normal;
+      font-weight: 600;
+      font-display: swap;
+      src: url("/fonts/inter-latin-600-normal.woff2") format("woff2");
+    }
+    @font-face {
+      font-family: Inter;
+      font-style: normal;
+      font-weight: 700;
+      font-display: swap;
+      src: url("/fonts/inter-latin-700-normal.woff2") format("woff2");
+    }
+    @font-face {
+      font-family: Fraunces;
+      font-style: normal;
+      font-weight: 600;
+      font-display: swap;
+      src: url("/fonts/fraunces-latin-600-normal.woff2") format("woff2");
+    }
+    * { box-sizing: border-box; }
+    html { overflow-x: clip; }
+    body {
+      margin: 0;
+      min-height: 100dvh;
+      padding: 1.25rem 1rem 2rem;
+      background: var(--background);
+      color: var(--foreground);
+      font-family: var(--font-sans);
+      font-size: 1rem;
+      line-height: 1.45;
+    }
+    body.porte {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .cadre { width: min(72rem, 100%); margin: 0 auto; min-width: 0; }
+    .carte, .porte-carte {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--rayon-carte);
+      box-shadow: var(--ombre);
+    }
+    .porte-carte { width: min(28rem, 100%); padding: 1.5rem 1.35rem 1.25rem; }
+    .carte { padding: var(--ecart); margin-top: 1rem; }
+    .marque {
+      margin: 0;
+      color: var(--prune);
+      font-family: var(--font-serif);
+      font-size: 1.85rem;
+      font-weight: 600;
+      letter-spacing: -0.03em;
+    }
+    h1 { margin: 0.15rem 0 0; font-size: 1.35rem; font-weight: 700; letter-spacing: -0.02em; }
+    h2 { margin: 1.15rem 0 0.35rem; font-size: 1.05rem; }
+    .mention, .aide, .precision { color: var(--muted-foreground); }
+    .mention { margin: 0.35rem 0 0; font-size: 0.92rem; }
+    .entete {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 0.75rem 1rem;
+    }
+    .entete-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.45rem; }
+    .entete form { margin: 0; }
+    .etat {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 0.5rem;
+      margin: 1rem 0 0;
+      padding: 0;
+      list-style: none;
+    }
+    .etat li {
+      min-width: 0;
+      padding: 0.7rem 0.8rem;
+      border: 1px solid var(--border);
+      border-radius: var(--rayon-interne);
+      background: var(--muted);
+    }
+    .etat span, .etat strong { display: block; }
+    .etat span { color: var(--muted-foreground); font-size: 0.82rem; }
+    .etat strong, .nombre, time, .compte-pastille { font-variant-numeric: tabular-nums; }
+    .etat strong { margin-top: 0.15rem; font-size: 1.15rem; overflow-wrap: anywhere; }
+    .precision { margin: 0.45rem 0 0; font-size: 0.86rem; }
+    .onglets-admin {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 0.4rem;
+      margin: 1rem 0 0;
+    }
+    .onglets-admin a {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 0;
+      min-height: var(--hauteur-pilule);
+      padding: 0.4rem calc(0.55rem + var(--compense-pilule));
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      background: transparent;
+      color: var(--foreground);
+      font-weight: 700;
+      font-size: 0.92rem;
+      line-height: 1.2;
+      text-align: center;
+      text-decoration: none;
+      overflow-wrap: anywhere;
+    }
+    .onglets-admin a[aria-current="page"] {
+      background: var(--prune);
+      border-color: var(--prune);
+      color: #fff;
+    }
+    label.champ, .champ { display: grid; gap: 0.3rem; margin: 0 0 0.8rem; font-weight: 700; min-width: 0; }
+    .aide { font-size: 0.82rem; font-weight: 450; }
+    input[type="text"], input[type="password"], input[type="search"], textarea, select {
+      width: 100%;
+      max-width: 100%;
+      min-width: 0;
+      min-height: 2.75rem;
+      padding: 0.45rem 0.7rem;
+      border: 1px solid var(--input);
+      border-radius: var(--rayon-champ);
+      background: var(--card);
+      color: inherit;
+      font: inherit;
+      font-weight: 450;
+    }
+    textarea { min-height: 5.5rem; resize: vertical; padding-top: 0.55rem; }
+    button, .lien-bouton {
+      min-height: var(--hauteur-pilule);
+      border: 0;
+      border-radius: 999px;
+      background: var(--prune);
+      color: #fff;
+      font: inherit;
+      font-weight: 700;
+      line-height: 1.25;
+      padding: 0.55rem calc(0.85rem + var(--compense-pilule));
+      cursor: pointer;
+      text-align: center;
+      text-decoration: none;
+    }
+    button:hover, .lien-bouton:hover { background: var(--prune-fonce); }
+    button.secondaire, button.danger, .pilule {
+      background: transparent;
+      color: var(--prune);
+      border: 1px solid var(--prune);
+    }
+    button.danger { color: var(--destructive); border-color: var(--destructive); }
+    button.secondaire:hover, .pilule:hover { background: color-mix(in srgb, var(--prune) 8%, var(--card)); }
+    button.danger:hover { background: var(--erreur-fond); }
+    button.icone {
+      width: var(--hauteur-pilule);
+      min-width: var(--hauteur-pilule);
+      padding: 0;
+      background: transparent;
+      color: var(--foreground);
+      border: 1px solid var(--border);
+    }
+    button.icone:hover { background: var(--muted); }
+    .icone-theme { width: 1.25rem; height: 1.25rem; display: block; margin: 0 auto; }
+    .icone-soleil { display: none; }
+    @media (prefers-color-scheme: dark) {
+      html:not(.clair) .icone-lune { display: none; }
+      html:not(.clair) .icone-soleil { display: block; }
+    }
+    html.dark .icone-lune { display: none; }
+    html.dark .icone-soleil { display: block; }
+    html.clair .icone-lune { display: block; }
+    html.clair .icone-soleil { display: none; }
+    .erreur, .succes, .avis {
+      margin: 0 0 0.85rem;
+      padding: 0.65rem 0.75rem;
+      border-radius: var(--rayon-champ);
+      overflow-wrap: anywhere;
+    }
+    .erreur { background: var(--erreur-fond); color: var(--erreur-texte); font-weight: 700; }
+    .succes { background: var(--succes-fond); color: var(--succes-texte); }
+    .avis { background: var(--muted); }
+    .lien-brut {
+      margin: 0.45rem 0;
+      overflow-wrap: anywhere;
+      word-break: break-word;
+      font-size: 0.86rem;
+      font-weight: 450;
+    }
+    .filtre, .ligne-form {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.55rem 0.75rem;
+      align-items: end;
+      margin: 0 0 0.4rem;
+    }
+    .filtre .champ, .ligne-form .champ { flex: 1 1 12rem; margin: 0; }
+    .filtre button, .ligne-form button { width: auto; }
+    .fiche {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 0.75rem 1.25rem;
+      padding: 0.95rem 0;
+      border-top: 1px solid var(--border);
+      min-width: 0;
+    }
+    .fiche-texte { min-width: 0; flex: 1 1 16rem; }
+    .fiche-texte strong { display: block; overflow-wrap: anywhere; }
+    .identifiant, .meta { display: block; overflow-wrap: anywhere; }
+    .identifiant { font-weight: 450; }
+    .meta { color: var(--muted-foreground); font-size: 0.88rem; margin-top: 0.15rem; }
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.45rem;
+      margin: 0;
+      flex: 1 1 16rem;
+      justify-content: flex-end;
+      align-items: center;
+      min-width: 0;
+    }
+    .actions button, .actions select { width: auto; flex: 1 1 8rem; margin: 0; max-width: 14rem; }
+    .actions select { min-width: 0; }
+    .confirmer { flex: 0 0 auto; margin: 0; min-width: 0; }
+    .confirmer summary {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: var(--hauteur-pilule);
+      padding: 0.55rem calc(0.85rem + var(--compense-pilule));
+      border: 1px solid var(--destructive);
+      border-radius: 999px;
+      color: var(--destructive);
+      font-weight: 700;
+      list-style: none;
+      cursor: pointer;
+    }
+    .confirmer summary::-webkit-details-marker { display: none; }
+    .confirmer summary::marker { content: ""; }
+    .confirmer[open] { flex-basis: 100%; }
+    .confirmer p { margin: 0.35rem 0; color: var(--muted-foreground); font-size: 0.88rem; font-weight: 450; }
+    .vide { margin: 0.4rem 0 0.8rem; color: var(--muted-foreground); }
+    .compte-pastille {
+      display: inline-block;
+      margin-left: 0.35rem;
+      padding: 0.05rem 0.45rem;
+      border-radius: 999px;
+      background: var(--card);
+      font-size: 0.78rem;
+    }
+    .repli { margin-top: 0.8rem; border: 1px solid var(--border); border-radius: var(--rayon-interne); padding: 0 0.9rem 0.2rem; }
+    .repli summary {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      min-height: 2.75rem;
+      cursor: pointer;
+      font-weight: 700;
+      list-style: none;
+    }
+    .repli summary::-webkit-details-marker { display: none; }
+    .repli summary::marker { content: ""; }
+    .durees {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 0.25rem;
+      margin: 0 0 0.9rem;
+      padding: 0.2rem;
+      border: 2px solid var(--prune);
+      border-radius: 999px;
+      background: var(--card);
+    }
+    .durees label {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 0;
+      min-height: var(--hauteur-pilule);
+      border-radius: 999px;
+      font-weight: 700;
+      cursor: pointer;
+      overflow: hidden;
+    }
+    .durees input {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      opacity: 0;
+      cursor: pointer;
+    }
+    .durees span { padding-inline: var(--compense-pilule); }
+    .durees label:has(input:checked) { background: var(--prune); color: #fff; }
+    .durees label:focus-within { outline: 3px solid var(--ring); outline-offset: 2px; }
+    .choix {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr);
+      gap: 0.7rem;
+      align-items: center;
+      margin: 0 0 0.45rem;
+      padding: 0.7rem 0.8rem;
+      border: 1px solid var(--border);
+      border-radius: var(--rayon-interne);
+      background: var(--card);
+    }
+    .choix:has(input:checked) { border-color: var(--prune); background: color-mix(in srgb, var(--prune) 8%, var(--card)); }
+    .choix span { min-width: 0; }
+    .choix strong, .choix .aide { display: block; }
+    .choix .aide { margin-top: 0.15rem; }
+    fieldset { margin: 0 0 0.8rem; padding: 0; border: 0; min-width: 0; }
+    legend { margin-bottom: 0.4rem; font-weight: 700; }
+    .pistes { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0 0 0.8rem; }
+    .pistes a {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 2.4rem;
+      padding: 0.3rem calc(0.7rem + var(--compense-pilule));
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      color: inherit;
+      font-weight: 700;
+      font-size: 0.88rem;
+      text-decoration: none;
+    }
+    .pistes a[aria-current="page"] { background: var(--prune); border-color: var(--prune); color: #fff; }
+    .journal { list-style: none; margin: 0; padding: 0; }
+    .journal li {
+      display: grid;
+      gap: 0.15rem;
+      padding: 0.75rem 0;
+      border-top: 1px solid var(--border);
+      min-width: 0;
+    }
+    .journal strong, .journal span { overflow-wrap: anywhere; }
+    .pastille {
+      display: inline-block;
+      margin-right: 0.35rem;
+      padding: 0.05rem 0.45rem;
+      border-radius: 999px;
+      background: color-mix(in srgb, var(--prune) 14%, var(--card));
+      color: var(--prune);
+      font-size: 0.75rem;
+      font-weight: 700;
+    }
+    :focus-visible { outline: 3px solid var(--ring); outline-offset: 2px; }
+    @media (max-width: 40rem) {
+      body { padding: 0.75rem 0.75rem 1.5rem; }
+      .etat, .onglets-admin, .durees { grid-template-columns: 1fr 1fr; }
+      .durees { border-radius: var(--rayon-carte); }
+      .entete-actions { width: 100%; }
+      .entete-actions form { flex: 1 1 auto; }
+      .entete-actions form button { width: 100%; }
+      .entete-actions .icone { flex: none; width: var(--hauteur-pilule); }
+      .actions button, .actions select, .confirmer, .confirmer summary, .filtre button {
+        width: 100%;
+        max-width: none;
+        flex-basis: 100%;
+      }
+      .confirmer { flex-basis: 100%; }
+    }
+    @media (max-width: 22rem) {
+      .onglets-admin { grid-template-columns: 1fr; }
+    }
+`;
+
+function coquille({ titre, corps, porte = false }) {
+  return `<!doctype html>
+<html lang="fr-CA">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#fffcfd" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#1a1418" media="(prefers-color-scheme: dark)">
+  <title>${echapper(titre)}</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <script src="/js/admin.js"></script>
+  <style>${STYLE}</style>
+</head>
+<body class="${porte ? "porte" : ""}">
+  ${corps}
+</body>
+</html>`;
+}
+
+function themeBouton() {
+  return `<button type="button" class="icone" id="theme-admin" aria-pressed="false" aria-label="Activer le thème sombre">
+    <svg class="icone-theme icone-lune" viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+    <svg class="icone-theme icone-soleil" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="2"/><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M12 2.4v2.2M12 19.4v2.2M4.7 4.7l1.6 1.6M17.7 17.7l1.6 1.6M2.4 12h2.2M19.4 12h2.2M4.7 19.3l1.6-1.6M17.7 6.3l1.6-1.6"/></svg>
+  </button>`;
+}
+
+function messageErreur(code) {
+  if (code === "limite") return "Trop de tentatives. Réessayez dans quelques minutes.";
+  if (code === "identifiants") return "Mot de passe incorrect.";
+  if (code === "indisponible") return "L’action n’a pas pu être enregistrée. Réessayez dans un instant.";
+  if (code === "introuvable") return "Ce compte ou ce lien est introuvable.";
+  if (code === "role") return "Ce rôle ne peut pas être attribué.";
+  if (code === "duree") return "Choisissez une durée parmi celles proposées.";
+  if (code === "libelle") return "Le libellé doit rester court, sans caractère de contrôle.";
+  if (code === "comptes") return "Les comptes ne peuvent pas être lus pour le moment.";
+  return "";
+}
+
+function onglets(courant) {
+  return `<nav class="onglets-admin" aria-label="Volets de l’espace d’administration">${Object.entries(ONGLET).map(([id, libelle]) => {
+    const actuel = id === courant ? ` aria-current="page"` : "";
+    return `<a href="/admin?onglet=${id}"${actuel}>${libelle}</a>`;
+  }).join("")}</nav>`;
+}
+
+function etatSynthese({ mode, comptesActifs, liensActifs, comptesIndisponibles }) {
+  const precision = precisionMode(mode);
+  return `<ul class="etat">
+    <li><span>Données</span><strong>${echapper(libelleMode(mode))}</strong></li>
+    <li><span>Comptes actifs</span><strong class="nombre">${echapper(comptesIndisponibles ? "—" : formaterNombre(comptesActifs))}</strong></li>
+    <li><span>Liens temporaires actifs</span><strong class="nombre">${echapper(formaterNombre(liensActifs))}</strong></li>
+  </ul>
+  ${precision ? `<p class="precision">${echapper(precision)}</p>` : ""}`;
+}
+
+function champsCaches(jeton, extra = "") {
+  return `<input type="hidden" name="jeton" value="${echapper(jeton)}">${extra}`;
+}
+
+function ficheCompte(compte, jeton, corpsActions) {
+  const motif = compte.motif ? ` · ${echapper(compte.motif)}` : "";
+  const connexion = compte.derniere_connexion_le
+    ? `Dernière connexion : ${echapper(formaterDate(compte.derniere_connexion_le))}`
+    : "Aucune connexion enregistrée";
+  return `<article class="fiche">
+    <div class="fiche-texte">
+      <strong>${echapper(compte.nom)}</strong>
+      <span class="identifiant">${echapper(compte.identifiant)}</span>
+      <span class="meta">${echapper(libelleRole(compte.role))}${motif}</span>
+      <time class="meta" datetime="${Number.isFinite(compte.cree_le) ? new Date(compte.cree_le).toISOString() : ""}">${echapper(formaterDate(compte.cree_le))}</time>
+      <span class="meta">${connexion}</span>
+    </div>
+    <form class="actions" method="post" action="/admin">
+      ${champsCaches(jeton, `<input type="hidden" name="onglet" value="comptes"><input type="hidden" name="id" value="${echapper(compte.id)}">`)}
+      ${corpsActions}
+    </form>
+  </article>`;
+}
+
+function optionsRole(compte) {
+  const roles = compte.role === "membre" ? ["membre", ...ROLES_ASSIGNABLES] : ROLES_ASSIGNABLES;
+  return roles.map((role) => {
+    const choisi = role === compte.role ? " selected" : "";
+    return `<option value="${role}"${choisi}>${echapper(libelleRole(role))}</option>`;
+  }).join("");
+}
+
+function listeOuVide(comptes, rendu) {
+  if (!comptes.length) return `<p class="vide">Aucun compte dans cette liste.</p>`;
+  return comptes.map(rendu).join("");
+}
+
+function correspond(compte, texte) {
+  if (!texte) return true;
+  const cherche = texte.toLocaleLowerCase("fr-CA");
+  const brut = `${compte.nom} ${compte.identifiant} ${compte.motif} ${compte.role} ${libelleRole(compte.role)}`.toLocaleLowerCase("fr-CA");
+  return brut.includes(cherche);
+}
+
+function panneauComptes({ comptes, jeton, filtre, comptesIndisponibles }) {
+  if (comptesIndisponibles) return `<p class="erreur" role="alert">${messageErreur("comptes")}</p>`;
+  const texte = String(filtre.q ?? "").trim().slice(0, 80);
+  const statut = ["en_attente", "approuve", "refuse", "revoque"].includes(filtre.statut) ? filtre.statut : "";
+  const gardes = comptes.filter((compte) => correspond(compte, texte));
+  const attente = gardes.filter((compte) => compte.statut === "en_attente");
+  const approuves = gardes.filter((compte) => compte.statut === "approuve");
+  const archives = gardes.filter((compte) => compte.statut === "refuse" || compte.statut === "revoque");
+  const voir = (id) => !statut || statut === id;
+  const option = (valeur, libelle) => `<option value="${valeur}"${statut === valeur ? " selected" : ""}>${libelle}</option>`;
+  return `<form class="filtre" method="get" action="/admin">
+      <input type="hidden" name="onglet" value="comptes">
+      <label class="champ">Recherche
+        <input name="q" type="search" value="${echapper(texte)}" maxlength="80" autocomplete="off">
+      </label>
+      <label class="champ">Statut
+        <select name="statut">
+          ${option("", "Tous")}
+          ${option("en_attente", "En attente")}
+          ${option("approuve", "Approuvés")}
+          ${option("refuse", "Refusés")}
+          ${option("revoque", "Révoqués")}
+        </select>
+      </label>
+      <button class="secondaire" type="submit">Filtrer</button>
+    </form>
+    ${voir("en_attente") ? `<h2>Demandes en attente</h2>${listeOuVide(attente, (compte) => ficheCompte(compte, jeton, `
+      <button type="submit" name="action" value="approuver">Approuver</button>
+      <button class="secondaire" type="submit" name="action" value="refuser">Refuser</button>
+    `))}` : ""}
+    ${voir("approuve") ? `<h2>Comptes approuvés</h2>${listeOuVide(approuves, (compte) => ficheCompte(compte, jeton, `
+      <label class="champ">Rôle
+        <select name="role">${optionsRole(compte)}</select>
+      </label>
+      <button class="secondaire" type="submit" name="action" value="role">Enregistrer le rôle</button>
+      <details class="confirmer">
+        <summary>Révoquer</summary>
+        <p>Cette personne ne pourra plus ouvrir son espace.</p>
+        <button class="danger" type="submit" name="action" value="revoquer">Confirmer la révocation</button>
+      </details>
+    `))}` : ""}
+    ${voir("refuse") || voir("revoque") ? `<details class="repli" open>
+      <summary>Refusés ou révoqués <span class="compte-pastille">${(voir("refuse") && voir("revoque") ? archives : archives.filter((compte) => compte.statut === statut)).length}</span></summary>
+      ${listeOuVide(archives.filter((compte) => voir(compte.statut)), (compte) => ficheCompte(compte, jeton, `
+        <button type="submit" name="action" value="reactiver">Réactiver</button>
+      `))}
+    </details>` : ""}`;
+}
+
+function ficheLien(lien, jeton, maintenant) {
+  const actif = !lien.revoque_le && lien.expire_le > maintenant;
+  const etat = lien.revoque_le ? "Révoqué" : lien.expire_le <= maintenant ? "Expiré" : "Actif";
+  const action = actif
+    ? `<button class="danger" type="submit" name="action" value="revoquer_lien">Révoquer</button>`
+    : "";
+  return `<article class="fiche">
+    <div class="fiche-texte">
+      <strong>${echapper(lien.libelle || "Sans libellé")}</strong>
+      <span class="meta">${etat} · ${lien.utilisations === 0 ? "Aucune utilisation" : `${echapper(formaterNombre(lien.utilisations))} utilisation${lien.utilisations > 1 ? "s" : ""}`}</span>
+      <time class="meta">Créé le ${echapper(formaterDate(lien.cree_le))}</time>
+      <time class="meta">${lien.revoque_le ? `Révoqué le ${echapper(formaterDate(lien.revoque_le))}` : `Expire le ${echapper(formaterDate(lien.expire_le))}`}</time>
+      ${lien.derniere_utilisation_le ? `<span class="meta">Dernière utilisation : ${echapper(formaterDate(lien.derniere_utilisation_le))}</span>` : ""}
+    </div>
+    ${action ? `<form class="actions" method="post" action="/admin">
+      ${champsCaches(jeton, `<input type="hidden" name="onglet" value="liens"><input type="hidden" name="id" value="${echapper(lien.id)}">`)}
+      ${action}
+    </form>` : ""}
+  </article>`;
+}
+
+function panneauLiens({ liens, jeton, lienCree, maintenant }) {
+  const actifs = [];
+  const expires = [];
+  const revoques = [];
+  for (const lien of liens) {
+    if (lien.revoque_le) revoques.push(lien);
+    else if (lien.expire_le <= maintenant) expires.push(lien);
+    else actifs.push(lien);
+  }
+  const bloc = (titre, liste) => `<h2>${titre}</h2>${liste.length ? liste.map((lien) => ficheLien(lien, jeton, maintenant)).join("") : `<p class="vide">Aucun lien dans cette liste.</p>`}`;
+  const cree = lienCree ? `<div class="succes" role="status">
+      <p><strong>Lien créé.</strong> Il n’est affiché qu’une fois. Copiez-le maintenant.</p>
+      <p class="lien-brut" id="lien-cree">${echapper(lienCree.url)}</p>
+      <button type="button" data-copier="${echapper(lienCree.url)}">Copier le lien</button>
+      <p id="retour-copie" role="status"></p>
+    </div>` : "";
+  const durees = DUREES_LIEN.map((duree, index) => `<label><input type="radio" name="duree" value="${duree.heures}"${index === 0 ? " checked" : ""} required><span>${duree.libelle}</span></label>`).join("");
+  return `${cree}
+    <form method="post" action="/admin">
+      ${champsCaches(jeton, `<input type="hidden" name="onglet" value="liens"><input type="hidden" name="action" value="creer_lien">`)}
+      <fieldset>
+        <legend>Durée</legend>
+        <div class="durees" role="radiogroup" aria-label="Durée du lien">${durees}</div>
+      </fieldset>
+      <label class="champ">Libellé du destinataire <span class="aide">Facultatif, par exemple Organisme X</span>
+        <input name="libelle" type="text" maxlength="80" autocomplete="off">
+      </label>
+      <fieldset>
+        <legend>Type d’accès</legend>
+        <label class="choix"><input type="radio" name="espace" value="membre" checked><span>Accès usager</span></label>
+        <label class="choix"><input type="radio" name="espace" value="intervenant"><span>Accès intervenant</span></label>
+      </fieldset>
+      <button type="submit">Créer le lien</button>
+    </form>
+    ${bloc("Liens actifs", actifs)}
+    ${bloc("Liens expirés", expires)}
+    ${bloc("Liens révoqués", revoques)}`;
+}
+
+function panneauJournal({ journal, categorie }) {
+  const liens = [["", "Toutes"], ...Object.entries(LIBELLES_CATEGORIE)];
+  const pistes = liens.map(([id, libelle]) => {
+    const href = id ? `/admin?onglet=journal&categorie=${id}` : "/admin?onglet=journal";
+    const actuel = categorie === id ? ` aria-current="page"` : "";
+    return `<a href="${href}"${actuel}>${libelle}</a>`;
+  }).join("");
+  const lignes = journal.length ? `<ol class="journal">${journal.map((entree) => `<li>
+      <span><span class="pastille">${echapper(LIBELLES_CATEGORIE[entree.categorie] || entree.categorie)}</span><strong>${echapper(LIBELLES_EVENEMENT[entree.evenement] || entree.evenement)}</strong></span>
+      <span>${echapper(entree.sujet)}${entree.detail ? ` · ${echapper(entree.detail)}` : ""}</span>
+      <time class="meta" datetime="${Number.isFinite(entree.cree_le) ? new Date(entree.cree_le).toISOString() : ""}">${echapper(formaterDate(entree.cree_le))}</time>
+    </li>`).join("")}</ol>` : `<p class="vide">Aucun événement dans cette catégorie.</p>`;
+  return `<nav class="pistes" aria-label="Catégorie d’événement">${pistes}</nav>${lignes}`;
+}
+
+function caseReglage(nom, libelle, coche, aide = "") {
+  return `<label class="choix"><input type="checkbox" name="${nom}" value="1"${coche ? " checked" : ""}><span><strong>${libelle}</strong>${aide ? `<small class="aide">${aide}</small>` : ""}</span></label>`;
+}
+
+function panneauReglages({ reglages, jeton }) {
+  const source = { ...REGLAGES_DEFAUT, ...reglages };
+  return `<form method="post" action="/admin">
+      ${champsCaches(jeton, `<input type="hidden" name="onglet" value="reglages"><input type="hidden" name="action" value="enregistrer_reglages">`)}
+      <fieldset>
+        <legend>Bandeau d’accueil</legend>
+        ${caseReglage("bandeau_actif", "Afficher un bandeau dans la démo", source.bandeau_actif === "1", "Texte court, en plus du rappel « données fictives ».")}
+        <label class="champ">Texte du bandeau
+          <textarea name="bandeau_texte" maxlength="180">${echapper(source.bandeau_texte)}</textarea>
+        </label>
+      </fieldset>
+      <fieldset>
+        <legend>Demandes de compte</legend>
+        ${caseReglage("inscriptions_ouvertes", "Accepter les nouvelles demandes", source.inscriptions_ouvertes === "1", "Si la case est vide, l’onglet « Demander un compte » indique que les demandes sont fermées.")}
+      </fieldset>
+      <fieldset>
+        <legend>Modules de démonstration</legend>
+        ${caseReglage("module_messagerie", "Messagerie", source.module_messagerie === "1", "Courriel et messagerie texte.")}
+        ${caseReglage("module_documents", "Documents", source.module_documents === "1")}
+        ${caseReglage("module_demandes", "Demandes d’accès", source.module_demandes === "1")}
+        ${caseReglage("module_formulaires", "Formulaires", source.module_formulaires === "1")}
+      </fieldset>
+      <button type="submit">Enregistrer</button>
+    </form>
+    <form method="post" action="/admin">
+      ${champsCaches(jeton, `<input type="hidden" name="onglet" value="reglages">`)}
+      <p class="aide">Le rétablissement efface le bandeau, rouvre les demandes et réaffiche les modules.</p>
+      <button class="secondaire" type="submit" name="action" value="reinitialiser_reglages">Rétablir les valeurs par défaut</button>
+    </form>`;
+}
+
+export function htmlEspaceAdmin({
+  session = null,
+  erreur = "",
+  onglet = "comptes",
+  comptes = [],
+  liens = [],
+  journal = [],
+  reglages = REGLAGES_DEFAUT,
+  filtre = {},
+  lienCree = null,
+  mode = "memoire",
+  comptesIndisponibles = false,
+  categorie = "",
+  maintenant = Date.now(),
+} = {}) {
+  if (!session) {
+    const texte = messageErreur(erreur);
+    const alerte = texte ? `<p class="erreur" role="alert">${texte}</p>` : "";
+    const corps = `<main class="porte-carte">
+      <p class="marque">Unira</p>
+      <p class="mention">Espace d’administration</p>
+      <h1>Ouverture</h1>
+      <form method="post" action="/admin">
+        <label class="champ">Mot de passe d’approbation
+          <input name="mot_de_passe" type="password" autocomplete="current-password" required>
+        </label>
+        ${alerte}
+        <button type="submit">Ouvrir</button>
+      </form>
+      <p class="entete-actions" style="margin-top:0.8rem">${themeBouton()}</p>
+    </main>`;
+    return coquille({ titre: "Espace d’administration — Unira", corps, porte: true });
+  }
+
+  const courant = ONGLET[onglet] ? onglet : "comptes";
+  const comptesActifs = comptes.filter((compte) => compte.statut === "approuve").length;
+  const liensActifs = liens.filter((lien) => !lien.revoque_le && lien.expire_le > maintenant).length;
+  const texte = messageErreur(erreur);
+  const alerte = texte ? `<p class="erreur" role="alert">${texte}</p>` : "";
+  let panneau = "";
+  if (courant === "liens") panneau = panneauLiens({ liens, jeton: session.csrf, lienCree, maintenant });
+  else if (courant === "journal") panneau = panneauJournal({ journal, categorie });
+  else if (courant === "reglages") panneau = panneauReglages({ reglages, jeton: session.csrf });
+  else panneau = panneauComptes({ comptes, jeton: session.csrf, filtre, comptesIndisponibles });
+  const corps = `<div class="cadre">
+    <header class="entete">
+      <div>
+        <p class="marque">Unira</p>
+        <h1>Espace d’administration</h1>
+        <p class="mention">Les mots de passe et les jetons ne sont pas affichés. La révocation d’un lien est immédiate.</p>
+      </div>
+      <div class="entete-actions">
+        ${themeBouton()}
+        <form method="post" action="/admin">
+          ${champsCaches(session.csrf)}
+          <button class="secondaire" type="submit" name="action" value="deconnexion">Se déconnecter</button>
+        </form>
+      </div>
+    </header>
+    ${etatSynthese({ mode, comptesActifs, liensActifs, comptesIndisponibles })}
+    ${onglets(courant)}
+    <section class="carte" aria-label="${echapper(ONGLET[courant])}">
+      ${alerte}
+      ${panneau}
+    </section>
+  </div>`;
+  return coquille({ titre: "Espace d’administration — Unira", corps });
+}

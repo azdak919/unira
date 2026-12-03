@@ -8,6 +8,9 @@ function creer() {
     comptes: new Map(),
     limites: new Map(),
     rejeux: new Map(),
+    liens: new Map(),
+    journal: [],
+    reglages: new Map(),
   };
 }
 

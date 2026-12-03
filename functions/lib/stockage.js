@@ -14,10 +14,12 @@ export const REQUETE_CREATION = `CREATE TABLE IF NOT EXISTS comptes (
   passe_hmac TEXT NOT NULL,
   statut TEXT NOT NULL,
   cree_le INTEGER NOT NULL,
-  decide_le INTEGER
+  decide_le INTEGER,
+  derniere_connexion_le INTEGER
 )`;
 
 const SCHEMAS = new WeakMap();
+const SANS_COLONNE = new WeakMap();
 
 export function baseReliee(env) {
   return typeof env?.UNIRA_DB?.prepare === "function";
@@ -37,7 +39,14 @@ function normaliser(ligne) {
     statut: String(ligne.statut),
     cree_le: Number(ligne.cree_le),
     decide_le: ligne.decide_le == null || ligne.decide_le === "" ? null : Number(ligne.decide_le),
+    derniere_connexion_le: ligne.derniere_connexion_le == null || ligne.derniere_connexion_le === ""
+      ? null
+      : Number(ligne.derniere_connexion_le),
   };
+}
+
+function messageErreur(erreur) {
+  return String(erreur?.message || erreur || "");
 }
 
 function stockageMemoire(map) {
@@ -57,13 +66,29 @@ function stockageMemoire(map) {
         erreur.code = "UNIQUE";
         throw erreur;
       }
-      map.set(compte.id, { ...compte, motif: compte.motif || null, decide_le: compte.decide_le ?? null });
+      map.set(compte.id, {
+        ...compte,
+        motif: compte.motif || null,
+        decide_le: compte.decide_le ?? null,
+        derniere_connexion_le: compte.derniere_connexion_le ?? null,
+      });
     },
     async decider(id, statut, decideLe) {
       const ligne = map.get(id);
       if (!ligne) return;
       ligne.statut = statut;
       ligne.decide_le = decideLe;
+    },
+    async changerRole(id, role, decideLe) {
+      const ligne = map.get(id);
+      if (!ligne) return;
+      ligne.role = role;
+      ligne.decide_le = decideLe;
+    },
+    async noterConnexion(id, quand) {
+      const ligne = map.get(id);
+      if (!ligne) return;
+      ligne.derniere_connexion_le = quand;
     },
     async rouvrir(compte) {
       const ligne = map.get(compte.id);
@@ -101,16 +126,38 @@ function stockageD1(db) {
 
   const colonnes = "id, nom, identifiant, role, motif, sel, iterations, passe_hmac, statut, cree_le, decide_le";
 
+  async function lire(suite, params, plusieurs) {
+    await assurer();
+    const executer = async (avecColonne) => {
+      const liste = avecColonne ? `${colonnes}, derniere_connexion_le` : colonnes;
+      const requete = db.prepare(`SELECT ${liste} FROM comptes ${suite}`);
+      const lie = params.length ? requete.bind(...params) : requete;
+      return plusieurs ? lie.all() : lie.first();
+    };
+    const rendre = (brut) => (plusieurs
+      ? (brut?.results ?? []).map(normaliser)
+      : normaliser(brut));
+    if (SANS_COLONNE.get(db)) return rendre(await executer(false));
+    try {
+      return rendre(await executer(true));
+    } catch (erreur) {
+      if (!/no such column/i.test(messageErreur(erreur))) throw erreur;
+      try {
+        await db.prepare("ALTER TABLE comptes ADD COLUMN derniere_connexion_le INTEGER").run();
+      } catch (alteration) {
+        if (!/duplicate column/i.test(messageErreur(alteration))) SANS_COLONNE.set(db, true);
+      }
+      if (SANS_COLONNE.get(db)) return rendre(await executer(false));
+      return rendre(await executer(true));
+    }
+  }
+
   return {
     async parIdentifiant(identifiant) {
-      await assurer();
-      const ligne = await db.prepare(`SELECT ${colonnes} FROM comptes WHERE identifiant = ?`).bind(identifiant).first();
-      return normaliser(ligne);
+      return lire("WHERE identifiant = ?", [identifiant], false);
     },
     async parId(id) {
-      await assurer();
-      const ligne = await db.prepare(`SELECT ${colonnes} FROM comptes WHERE id = ?`).bind(id).first();
-      return normaliser(ligne);
+      return lire("WHERE id = ?", [id], false);
     },
     async inserer(compte) {
       await assurer();
@@ -134,6 +181,24 @@ function stockageD1(db) {
       await assurer();
       await db.prepare("UPDATE comptes SET statut = ?, decide_le = ? WHERE id = ?").bind(statut, decideLe, id).run();
     },
+    async changerRole(id, role, decideLe) {
+      await assurer();
+      await db.prepare("UPDATE comptes SET role = ?, decide_le = ? WHERE id = ?").bind(role, decideLe, id).run();
+    },
+    async noterConnexion(id, quand) {
+      await assurer();
+      try {
+        await db.prepare("UPDATE comptes SET derniere_connexion_le = ? WHERE id = ?").bind(quand, id).run();
+      } catch (erreur) {
+        if (!/no such column/i.test(messageErreur(erreur))) return;
+        try {
+          await db.prepare("ALTER TABLE comptes ADD COLUMN derniere_connexion_le INTEGER").run();
+          await db.prepare("UPDATE comptes SET derniere_connexion_le = ? WHERE id = ?").bind(quand, id).run();
+        } catch {
+          // La connexion reste valable même si l’horodatage ne peut pas être écrit.
+        }
+      }
+    },
     async rouvrir(compte) {
       await assurer();
       await db.prepare(
@@ -152,9 +217,7 @@ function stockageD1(db) {
       ).run();
     },
     async lister() {
-      await assurer();
-      const resultat = await db.prepare(`SELECT ${colonnes} FROM comptes ORDER BY cree_le DESC`).all();
-      return (resultat?.results ?? []).map(normaliser);
+      return lire("ORDER BY cree_le DESC", [], true);
     },
   };
 }

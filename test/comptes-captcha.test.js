@@ -371,19 +371,29 @@ test("une demande sans captcha ou avec un captcha invalide est refusée, et le d
   assert.doesNotMatch(mauvais.texte, /en attente d’approbation/);
 });
 
+test("l’ancienne adresse d’approbation redirige vers l’espace d’administration", async () => {
+  const env = milieu();
+  const redir = await appel("/approbation", { env });
+  assert.equal(redir.reponse.status, 302);
+  assert.equal(redir.reponse.headers.get("location"), "/admin");
+  const avec = await appel("/approbation?onglet=journal", { env });
+  assert.equal(avec.reponse.status, 302);
+  assert.equal(avec.reponse.headers.get("location"), "/admin?onglet=journal");
+});
+
 test("l’approbation refuse l’absence de secret et le mot de passe de démonstration", async () => {
-  const sans = await appel("/approbation", { env: milieu({ ADMIN_PASS: "" }) });
+  const sans = await appel("/admin", { env: milieu({ ADMIN_PASS: "" }) });
   assert.equal(sans.reponse.status, 503);
   assert.match(sans.texte, /n’est pas encore activée/);
   assert.doesNotMatch(sans.texte, /Ouvrir|phrase-secrete/);
 
-  const pareil = await appel("/approbation", {
+  const pareil = await appel("/admin", {
     env: milieu({ ADMIN_PASS: "phrase-secrete-de-demonstration" }),
   });
   assert.equal(pareil.reponse.status, 503);
 
   const env = milieu();
-  const demo = await appel("/approbation", {
+  const demo = await appel("/admin", {
     env,
     method: "POST",
     champs: { mot_de_passe: env.DEMO_PASS },
@@ -393,7 +403,7 @@ test("l’approbation refuse l’absence de secret et le mot de passe de démons
   assert.equal(demo.reponse.headers.get("set-cookie"), null);
   assert.doesNotMatch(demo.texte, /Demandes en attente/);
 
-  const politique = (await appel("/approbation", { env })).reponse.headers.get("content-security-policy");
+  const politique = (await appel("/admin", { env })).reponse.headers.get("content-security-policy");
   assert.match(politique, /script-src 'self'/);
   assert.match(politique, /form-action 'self'/);
   assert.match(politique, /frame-ancestors 'none'/);
@@ -416,7 +426,7 @@ test("le propriétaire approuve, refuse, révoque, et la session du compte suit 
   assert.equal(membre.reponse.status, 200);
   assert.equal(intervenant.reponse.status, 200);
 
-  const entree = await appel("/approbation", {
+  const entree = await appel("/admin", {
     env,
     method: "POST",
     champs: { mot_de_passe: env.ADMIN_PASS },
@@ -428,9 +438,9 @@ test("le propriétaire approuve, refuse, révoque, et la session du compte suit 
   assert.match(pose, /HttpOnly/);
   assert.match(pose, /Secure/);
   assert.match(pose, /SameSite=Lax/);
-  assert.match(pose, /Path=\/approbation/);
+  assert.match(pose, /Path=\/admin/);
 
-  const consoleVide = await appel("/approbation", { env, cookie: cookieAdmin });
+  const consoleVide = await appel("/admin", { env, cookie: cookieAdmin });
   assert.equal(consoleVide.reponse.status, 200);
   assert.match(consoleVide.texte, /Demandes en attente/);
   assert.match(consoleVide.texte, /Louise Martin/);
@@ -450,11 +460,11 @@ test("le propriétaire approuve, refuse, révoque, et la session du compte suit 
   assert.match(avant.texte, /en attente d’approbation/);
 
   async function agir(id, action) {
-    const page = await appel("/approbation", { env, cookie: cookieAdmin });
+    const page = await appel("/admin", { env, cookie: cookieAdmin });
     const ici = page.texte.indexOf(`value="${id}"`);
     const bloc = page.texte.slice(Math.max(0, ici - 240), ici + 40);
     assert.match(bloc, new RegExp(`value="${jeton}"`));
-    return appel("/approbation", {
+    return appel("/admin", {
       env,
       method: "POST",
       cookie: cookieAdmin,
@@ -468,7 +478,7 @@ test("le propriétaire approuve, refuse, révoque, et la session du compte suit 
   const approuve = await agir(idLouise, "approuver");
   assert.equal(approuve.reponse.status, 303);
 
-  const apres = await appel("/approbation", { env, cookie: cookieAdmin });
+  const apres = await appel("/admin", { env, cookie: cookieAdmin });
   assert.match(apres.texte, /Louise Martin/);
   assert.match(apres.texte, /Confirmer la révocation/);
   assert.doesNotMatch(apres.texte.slice(apres.texte.indexOf("Demandes en attente"), apres.texte.indexOf("Comptes approuvés")), /louise\.martin/);
@@ -528,16 +538,16 @@ test("le propriétaire approuve, refuse, révoque, et la session du compte suit 
   assert.equal(decoderCookie(cookieEmis(retour.reponse)).espace, "intervenant");
   assert.equal(decoderCookie(cookieEmis(retour.reponse)).compte, idSamir);
 
-  const sortie = await appel("/approbation", {
+  const sortie = await appel("/admin", {
     env,
     method: "POST",
     cookie: cookieAdmin,
     champs: { jeton, action: "deconnexion" },
   });
   assert.equal(sortie.reponse.status, 303);
-  assert.match(sortie.reponse.headers.get("set-cookie"), /Path=\/approbation/);
+  assert.match(sortie.reponse.headers.get("set-cookie"), /Path=\/admin/);
   assert.match(sortie.reponse.headers.get("set-cookie"), /Max-Age=0/);
-  const ferme = await appel("/approbation", { env, cookie: cookieEmis(sortie.reponse, "unira_admin") });
+  const ferme = await appel("/admin", { env, cookie: cookieEmis(sortie.reponse, "unira_admin") });
   assert.match(ferme.texte, /Mot de passe d’approbation/);
 });
 
@@ -569,7 +579,7 @@ test("D1 conserve le HMAC, prévient le propriétaire et masque le bandeau", asy
   assert.equal(avis.evenement, "demande_compte");
   assert.equal(avis.nom, "Noémie Gagnon");
   assert.equal(avis.role, "membre");
-  assert.equal(avis.lien, `${ORIGINE}/approbation`);
+  assert.equal(avis.lien, `${ORIGINE}/admin`);
   assert.equal(avis.identifiant, undefined);
   assert.doesNotMatch(appels[0].body, new RegExp(MOT));
   assert.doesNotMatch(appels[0].body, /passe_hmac|empreinte/);

@@ -13,5 +13,6 @@ CREATE TABLE IF NOT EXISTS comptes (
   passe_hmac TEXT NOT NULL,
   statut TEXT NOT NULL,
   cree_le INTEGER NOT NULL,
-  decide_le INTEGER
+  decide_le INTEGER,
+  derniere_connexion_le INTEGER
 );

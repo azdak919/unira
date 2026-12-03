@@ -1,0 +1,36 @@
+-- Espace d’administration Unira.
+-- Idempotent lorsque le Worker l’applique : CREATE TABLE IF NOT EXISTS,
+-- et la colonne derniere_connexion_le n’est ajoutée que si elle manque.
+-- La table comptes vient de schema/comptes.sql. Ce fichier ne la recrée pas.
+-- Un second passage brut dans Wrangler peut signaler « duplicate column » :
+-- les tables sont déjà en place, et le Worker ignore cette erreur.
+
+CREATE TABLE IF NOT EXISTS liens_temporaires (
+  id TEXT PRIMARY KEY,
+  libelle TEXT,
+  cree_le INTEGER NOT NULL,
+  expire_le INTEGER NOT NULL,
+  revoque_le INTEGER,
+  utilisations INTEGER NOT NULL DEFAULT 0,
+  derniere_utilisation_le INTEGER
+);
+
+CREATE INDEX IF NOT EXISTS idx_liens_expire ON liens_temporaires (expire_le);
+
+CREATE TABLE IF NOT EXISTS journal_activite (
+  id TEXT PRIMARY KEY,
+  cree_le INTEGER NOT NULL,
+  categorie TEXT NOT NULL,
+  evenement TEXT NOT NULL,
+  sujet TEXT,
+  detail TEXT
+);
+
+CREATE INDEX IF NOT EXISTS idx_journal_cree ON journal_activite (cree_le);
+
+CREATE TABLE IF NOT EXISTS reglages_demo (
+  cle TEXT PRIMARY KEY,
+  valeur TEXT NOT NULL
+);
+
+ALTER TABLE comptes ADD COLUMN derniere_connexion_le INTEGER;

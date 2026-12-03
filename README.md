@@ -69,13 +69,15 @@ node scripts/generer-lien-demo.mjs --heures 6 --espace intervenant
 
 Il affiche une adresse `https://unira.le-radar.ca/connexion?jeton=…` et l’heure d’expiration à Montréal (`America/Toronto`). `--espace` vaut `membre` par défaut, ou `intervenant`. `--origine` change seulement l’adresse affichée. Un lien expiré ou modifié ramène à `/connexion` avec un message clair, sans détail technique. Le lien peut être rouvert tant qu’il n’est pas expiré. L’identifiant, le mot de passe, la page `/sortie` et **Quitter rapidement** restent les mêmes.
 
+Les liens créés par ce script n’ont pas d’identifiant en base : ils ne peuvent pas être révoqués avant l’expiration. Ceux créés dans l’espace d’administration, eux, le peuvent.
+
 ## Demander un compte
 
 La page `/connexion` propose aussi **Demander un compte**. La personne indique un nom, un identifiant ou un courriel, le type d’accès (membre ou intervenant), un mot de passe d’au moins 10 caractères et, au besoin, un motif. Un captcha [ALTCHA](https://altcha.org/) auto-hébergé (`vendor/altcha/`, licence MIT) confirme qu’il ne s’agit pas d’un robot. Aucun appel n’est fait à un service externe, et aucun témoin tiers n’est déposé.
 
 Le mot de passe n’arrive jamais en clair. Le navigateur calcule PBKDF2-SHA256 (100 000 itérations, sel aléatoire de 16 octets) avec l’API Web Crypto. Le serveur ne conserve qu’un HMAC-SHA256 de ce résultat, poivré avec `PASSWORD_PEPPER` ou un secret dérivé. Ce partage laisse le calcul lourd hors du plafond de 10 ms de temps processeur du forfait gratuit.
 
-La demande est enregistrée au statut `en_attente`. La personne ne peut pas ouvrir la démo tant qu’elle n’est pas approuvée. Si l’identifiant existe déjà, le message reste le même. Si `ADMIN_WEBHOOK_URL` est défini, une notification JSON part vers cette adresse avec le nom, le rôle et le lien `/approbation`. Le mot de passe et le HMAC n’y figurent pas.
+La demande est enregistrée au statut `en_attente`. La personne ne peut pas ouvrir la démo tant qu’elle n’est pas approuvée. Si l’identifiant existe déjà, le message reste le même. Si `ADMIN_WEBHOOK_URL` est défini, une notification JSON part vers cette adresse avec le nom, le rôle et le lien `/admin`. Le mot de passe et le HMAC n’y figurent pas. Si les inscriptions sont fermées dans l’espace d’administration, l’onglet **Demander un compte** le dit clairement et le serveur refuse la demande.
 
 Sans liaison D1, les demandes restent dans la mémoire de l’instance et un bandeau l’indique. Elles disparaissent au redémarrage.
 
@@ -85,24 +87,32 @@ Dans **Settings → Environment variables** du projet Pages :
 
 | Variable | Rôle |
 | --- | --- |
-| `ADMIN_PASS` | Mot de passe d’approbation, distinct de `DEMO_PASS`. Sans lui, `/approbation` répond 503. |
+| `ADMIN_PASS` | Mot de passe de l’espace d’administration, distinct de `DEMO_PASS`. Sans lui, `/admin` répond 503. |
 | `UNIRA_DB` | Liaison D1 nommée ainsi. Absente, le stockage est temporaire. |
 | `SESSION_SECRET` | Secret des cookies de session. Facultatif : à défaut, il est dérivé de `DEMO_PASS`. |
 | `PASSWORD_PEPPER` | Facultatif. Poivre du HMAC. Sinon, dérivé de `SESSION_SECRET` ou de `DEMO_PASS`. |
 | `ALTCHA_SECRET` | Facultatif. Signature des défis. Sinon, dérivé de `SESSION_SECRET` ou de `DEMO_PASS`. |
 | `ADMIN_WEBHOOK_URL` | Facultatif. Adresse qui reçoit l’avis d’une nouvelle demande. |
 
-La table se crée toute seule au premier usage. On peut aussi l’appliquer explicitement :
+Les tables se créent toutes seules au premier usage. On peut aussi les appliquer explicitement, dans cet ordre :
 
 ```bash
 npx wrangler d1 execute NOM_DE_LA_BASE --remote --file=schema/comptes.sql
+npx wrangler d1 execute NOM_DE_LA_BASE --remote --file=schema/002_admin.sql
 ```
 
-`NOM_DE_LA_BASE` est le nom de la base dans Wrangler. Dans Pages, la liaison doit s’appeler `UNIRA_DB`.
+`NOM_DE_LA_BASE` est le nom de la base dans Wrangler. Dans Pages, la liaison doit s’appeler `UNIRA_DB`. `schema/002_admin.sql` est idempotent quand le Worker l’applique : les tables utilisent `IF NOT EXISTS`, et la colonne `derniere_connexion_le` n’est ajoutée que si elle manque. Sans D1, ou si la migration n’est pas encore appliquée, l’espace d’administration reste utilisable en repli mémoire.
 
-### Approuver
+### Espace d’administration
 
-`/approbation` est réservé à la personne responsable. Le mot de passe de démonstration n’y est pas accepté. Le cookie `unira_admin` est `HttpOnly`, `Secure`, `SameSite=Lax`, et limité au chemin `/approbation`. On peut approuver, refuser ou révoquer. Un compte révoqué ou refusé perd sa session à la prochaine ouverture de page.
+`/admin` est réservé à la personne responsable. Le mot de passe de démonstration n’y est pas accepté. Le cookie `unira_admin` est `HttpOnly`, `Secure`, `SameSite=Lax`, et limité au chemin `/admin`. `/approbation` redirige vers `/admin`.
+
+Quatre volets :
+
+- **Comptes** : approuver, refuser, révoquer, réactiver, et modifier le rôle (`visiteur`, `intervenant`, `organisme`). La date de dernière connexion est enregistrée à chaque connexion réussie.
+- **Liens temporaires** : créer un lien signé (`?jeton=`) pour 2 h, 4 h, 24 h ou 7 jours, avec un libellé facultatif. Le secret n’est pas stocké. **Révoquer** l’invalide tout de suite. Les anciens liens sans identifiant `jti` restent valides jusqu’à leur expiration.
+- **Journal** : demandes, connexions, liens et réglages. Jamais de mot de passe ni de jeton brut. Le journal est borné pour rester léger.
+- **Réglages** : bandeau d’accueil, ouverture des demandes, affichage de la messagerie, des documents, des demandes d’accès et des formulaires. Un bouton rétablit les valeurs par défaut.
 
 Le compte de démonstration partagé et les liens `?jeton=` continuent de fonctionner, y compris sans JavaScript pour le compte partagé.
 

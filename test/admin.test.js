@@ -1,0 +1,540 @@
+import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { DatabaseSync } from "node:sqlite";
+import test from "node:test";
+
+import { onRequest, genererJetonAcces, verifierJetonAcces } from "../functions/_middleware.js";
+import { etatLocal } from "../functions/lib/etat.js";
+import { ENONCES_ADMIN, appliquerEnonces } from "../functions/lib/migration-admin.js";
+import { lireJournal, noterJournal } from "../functions/lib/journal.js";
+import { stockLiens } from "../functions/lib/liens.js";
+import {
+  navigationVisible,
+  normaliserReglagesPublics,
+  ongletsPapiersVisibles,
+} from "../js/reglages-demo.js";
+
+const ORIGINE = "https://unira.exemple";
+const MOT = "phrase-de-compte-solide";
+
+function milieu(extra = {}) {
+  return {
+    DEMO_USER: "porte-demo",
+    DEMO_PASS: "phrase-secrete-de-demonstration",
+    SESSION_SECRET: "secret-de-session-pour-les-tests",
+    ALTCHA_SECRET: "secret-altcha-pour-les-tests",
+    PASSWORD_PEPPER: "poivre-de-test-distinct",
+    ADMIN_PASS: "phrase-administration-distincte",
+    ...extra,
+  };
+}
+
+function contexte(chemin, {
+  method = "GET",
+  env = milieu(),
+  cookie = "",
+  champs,
+  headers = {},
+  origine = true,
+} = {}) {
+  const entetes = new Headers(headers);
+  if (cookie) entetes.set("Cookie", cookie);
+  if (origine && !entetes.has("Origin")) entetes.set("Origin", ORIGINE);
+  let body;
+  if (champs) {
+    body = new URLSearchParams(champs);
+    entetes.set("Content-Type", "application/x-www-form-urlencoded");
+  }
+  const request = new Request(`${ORIGINE}${chemin}`, { method, headers: entetes, body });
+  let suivi = false;
+  const next = async () => {
+    suivi = true;
+    return new Response("demo ouverte", { status: 200 });
+  };
+  return { contexte: { request, env, next }, aSuivi: () => suivi };
+}
+
+async function appel(chemin, options = {}) {
+  const prepare = contexte(chemin, options);
+  const reponse = await onRequest(prepare.contexte);
+  return { reponse, texte: await reponse.text(), aSuivi: prepare.aSuivi(), env: options.env || milieu() };
+}
+
+function cookieEmis(reponse, nom = "") {
+  const tous = reponse.headers.getSetCookie?.() ?? [reponse.headers.get("set-cookie") || ""];
+  const brut = nom ? tous.find((ligne) => ligne.startsWith(`${nom}=`)) : tous[0];
+  return (brut || "").split(";")[0];
+}
+
+function decoderCookie(cookie) {
+  const valeur = cookie.includes("=") ? cookie.split("=").slice(1).join("=") : cookie;
+  const charge = valeur.slice(0, valeur.lastIndexOf("."));
+  const remplissage = charge.length % 4 === 0 ? "" : "=".repeat(4 - (charge.length % 4));
+  const json = Buffer.from(charge.replaceAll("-", "+").replaceAll("_", "/") + remplissage, "base64").toString();
+  return JSON.parse(json);
+}
+
+function sha256(texte) {
+  return createHash("sha256").update(String(texte)).digest("hex");
+}
+
+function resoudre(defi) {
+  for (let nombre = 0; nombre <= defi.maxnumber; nombre += 1) {
+    if (sha256(defi.salt + String(nombre)) === defi.challenge) return nombre;
+  }
+  throw new Error("Défi sans solution.");
+}
+
+function payload(defi, nombre) {
+  return Buffer.from(JSON.stringify({
+    algorithm: defi.algorithm,
+    challenge: defi.challenge,
+    number: nombre,
+    salt: defi.salt,
+    signature: defi.signature,
+  })).toString("base64");
+}
+
+async function defiHttp(env) {
+  const recu = await appel("/captcha", { env });
+  const defi = JSON.parse(recu.texte);
+  return payload(defi, resoudre(defi));
+}
+
+async function deriver(motDePasse, selBase64, iterations = 100_000) {
+  const sel = Buffer.from(selBase64, "base64");
+  const cle = await crypto.subtle.importKey("raw", new TextEncoder().encode(motDePasse), "PBKDF2", false, ["deriveBits"]);
+  const bits = await crypto.subtle.deriveBits({
+    name: "PBKDF2",
+    hash: "SHA-256",
+    salt: sel,
+    iterations,
+  }, cle, 256);
+  return Buffer.from(bits).toString("hex");
+}
+
+function selAleatoire() {
+  return Buffer.from(crypto.getRandomValues(new Uint8Array(16))).toString("base64");
+}
+
+async function demander(env, champs) {
+  const sel = selAleatoire();
+  const empreinte = await deriver(champs.mot || MOT, sel);
+  return appel("/connexion/demande", {
+    env,
+    method: "POST",
+    champs: {
+      nom: champs.nom,
+      identifiant: champs.identifiant,
+      role: champs.role,
+      motif: champs.motif ?? "",
+      sel,
+      empreinte,
+      iterations: "100000",
+      altcha: await defiHttp(env),
+    },
+  });
+}
+
+async function ouvrirAdmin(env) {
+  const entree = await appel("/admin", {
+    env,
+    method: "POST",
+    champs: { mot_de_passe: env.ADMIN_PASS },
+  });
+  assert.equal(entree.reponse.status, 303);
+  const cookie = cookieEmis(entree.reponse, "unira_admin");
+  assert.match(entree.reponse.headers.get("set-cookie"), /Path=\/admin/);
+  return { cookie, jeton: decoderCookie(cookie).csrf };
+}
+
+function decoderCompte(html, identifiant) {
+  const indice = html.indexOf(identifiant);
+  assert.ok(indice > 0, identifiant);
+  const voisin = html.slice(indice, indice + 1200);
+  const trouve = voisin.match(/name="id" value="([^"]+)"/);
+  assert.ok(trouve, voisin);
+  return trouve[1];
+}
+
+function compacter(sql) {
+  return sql.replace(/--[^\n]*/g, "").replace(/\s+/g, " ").trim();
+}
+
+function emballerSqlite(db) {
+  return {
+    prepare(sql) {
+      const fabriquer = (params) => ({
+        bind(...nouveaux) {
+          return fabriquer(nouveaux);
+        },
+        async run() {
+          const info = db.prepare(sql).run(...params);
+          return { success: true, meta: { changes: info.changes } };
+        },
+        async first() {
+          return db.prepare(sql).get(...params) ?? null;
+        },
+        async all() {
+          return { results: db.prepare(sql).all(...params) };
+        },
+      });
+      return fabriquer([]);
+    },
+  };
+}
+
+test("la migration d’administration est idempotente, avec ou sans la colonne", async () => {
+  const fichier = readFileSync(new URL("../schema/002_admin.sql", import.meta.url), "utf8");
+  const comptes = readFileSync(new URL("../schema/comptes.sql", import.meta.url), "utf8");
+  assert.match(comptes, /derniere_connexion_le INTEGER/);
+  const compact = compacter(fichier);
+  for (const enonce of ENONCES_ADMIN) {
+    assert.ok(compact.includes(compacter(enonce)), enonce.slice(0, 40));
+  }
+  assert.match(fichier, /CREATE TABLE IF NOT EXISTS liens_temporaires/);
+  assert.match(fichier, /CREATE TABLE IF NOT EXISTS journal_activite/);
+  assert.match(fichier, /CREATE TABLE IF NOT EXISTS reglages_demo/);
+
+  const ancien = new DatabaseSync(":memory:");
+  ancien.exec(`CREATE TABLE comptes (
+    id TEXT PRIMARY KEY,
+    nom TEXT NOT NULL,
+    identifiant TEXT NOT NULL UNIQUE,
+    role TEXT NOT NULL,
+    motif TEXT,
+    sel TEXT NOT NULL,
+    iterations INTEGER NOT NULL,
+    passe_hmac TEXT NOT NULL,
+    statut TEXT NOT NULL,
+    cree_le INTEGER NOT NULL,
+    decide_le INTEGER
+  )`);
+  const baseAncienne = emballerSqlite(ancien);
+  await appliquerEnonces(baseAncienne);
+  await appliquerEnonces(baseAncienne);
+  const colonnes = ancien.prepare("PRAGMA table_info(comptes)").all().map((ligne) => ligne.name);
+  assert.equal(colonnes.filter((nom) => nom === "derniere_connexion_le").length, 1);
+  assert.ok(ancien.prepare("SELECT name FROM sqlite_master WHERE name = 'liens_temporaires'").get());
+  assert.ok(ancien.prepare("SELECT name FROM sqlite_master WHERE name = 'journal_activite'").get());
+  assert.ok(ancien.prepare("SELECT name FROM sqlite_master WHERE name = 'reglages_demo'").get());
+
+  const frais = new DatabaseSync(":memory:");
+  frais.exec(comptes);
+  const baseFraiche = emballerSqlite(frais);
+  await appliquerEnonces(baseFraiche);
+  await appliquerEnonces(baseFraiche);
+  const apres = frais.prepare("PRAGMA table_info(comptes)").all().map((ligne) => ligne.name);
+  assert.equal(apres.filter((nom) => nom === "derniere_connexion_le").length, 1);
+});
+
+test("les rôles, la dernière connexion et le filtre tiennent sans D1", async () => {
+  const env = milieu();
+  const cree = await demander(env, {
+    nom: "Louise Martin",
+    identifiant: "louise.martin",
+    role: "membre",
+    motif: "Comité logement",
+  });
+  assert.equal(cree.reponse.status, 200);
+  const { cookie, jeton } = await ouvrirAdmin(env);
+  const avant = await appel("/admin?onglet=comptes", { env, cookie });
+  assert.match(avant.texte, /Espace d’administration/);
+  assert.match(avant.texte, /Repli mémoire/);
+  assert.match(avant.texte, /Aucune connexion enregistrée/);
+  const id = decoderCompte(avant.texte, "louise.martin");
+
+  assert.equal((await appel("/admin", {
+    env, method: "POST", cookie, champs: { jeton, id, action: "approuver", onglet: "comptes" },
+  })).reponse.status, 303);
+
+  const connexion = await appel("/connexion", {
+    env,
+    method: "POST",
+    champs: { identifiant: "louise.martin", empreinte: "ab".repeat(32), derivation: "pbkdf2", espace: "membre" },
+  });
+  assert.equal(connexion.reponse.status, 401);
+
+  const sel = JSON.parse((await appel("/connexion/sel?identifiant=louise.martin", { env })).texte).sel;
+  const empreinte = await deriver(MOT, sel);
+  const ouverte = await appel("/connexion", {
+    env,
+    method: "POST",
+    champs: { identifiant: "louise.martin", empreinte, derivation: "pbkdf2", espace: "membre" },
+  });
+  assert.equal(ouverte.reponse.status, 303);
+  assert.equal(ouverte.reponse.headers.get("location"), "/#/membre/accueil");
+  const session = cookieEmis(ouverte.reponse, "unira_session");
+
+  const apres = await appel("/admin", { env, cookie });
+  assert.match(apres.texte, /Dernière connexion/);
+  assert.match(apres.texte, /value="visiteur"/);
+  assert.match(apres.texte, /value="organisme"/);
+  assert.doesNotMatch(apres.texte, /Aucune connexion enregistrée/);
+  assert.doesNotMatch(apres.texte, new RegExp(MOT));
+  assert.doesNotMatch(apres.texte, /phrase-administration/);
+
+  const organisme = await appel("/admin", {
+    env, method: "POST", cookie, champs: { jeton, id, action: "role", role: "organisme", onglet: "comptes" },
+  });
+  assert.equal(organisme.reponse.status, 303);
+  const coupe = await appel("/", { env, cookie: session, headers: { Accept: "text/html" } });
+  assert.equal(coupe.reponse.status, 302);
+
+  const retour = await appel("/connexion", {
+    env,
+    method: "POST",
+    champs: { identifiant: "louise.martin", empreinte, derivation: "pbkdf2", espace: "membre" },
+  });
+  assert.equal(retour.reponse.headers.get("location"), "/#/intervenant/tableau");
+  assert.equal(decoderCookie(cookieEmis(retour.reponse)).espace, "intervenant");
+
+  await appel("/admin", {
+    env, method: "POST", cookie, champs: { jeton, id, action: "role", role: "visiteur", onglet: "comptes" },
+  });
+  const visiteur = await appel("/connexion", {
+    env,
+    method: "POST",
+    champs: { identifiant: "louise.martin", empreinte, derivation: "pbkdf2", espace: "intervenant" },
+  });
+  assert.equal(visiteur.reponse.headers.get("location"), "/#/membre/accueil");
+
+  const autre = await demander(env, { nom: "Samir Benali", identifiant: "samir.benali", role: "intervenant" });
+  assert.equal(autre.reponse.status, 200);
+  const filtre = await appel("/admin?onglet=comptes&q=samir", { env, cookie });
+  assert.match(filtre.texte, /samir\.benali/);
+  assert.doesNotMatch(filtre.texte, /louise\.martin/);
+  const statut = await appel("/admin?onglet=comptes&statut=en_attente", { env, cookie });
+  assert.match(statut.texte, /samir\.benali/);
+  assert.doesNotMatch(statut.texte.slice(statut.texte.indexOf("Demandes en attente")), /louise\.martin/);
+});
+
+test("un lien temporaire se crée, se révoque, et les anciens jetons restent valides", async () => {
+  const env = milieu();
+  const { cookie, jeton } = await ouvrirAdmin(env);
+  const cree = await appel("/admin", {
+    env,
+    method: "POST",
+    cookie,
+    champs: { jeton, action: "creer_lien", duree: "2", libelle: "Organisme X", espace: "membre", onglet: "liens" },
+  });
+  assert.equal(cree.reponse.status, 200);
+  assert.match(cree.texte, /Copier le lien/);
+  assert.match(cree.texte, /Organisme X/);
+  assert.match(cree.texte, /Liens actifs/);
+  const url = cree.texte.match(/id="lien-cree">([^<]+)</)[1];
+  const jetonLien = new URL(url).searchParams.get("jeton");
+  assert.ok(jetonLien);
+  const charge = decoderCookie(jetonLien);
+  assert.equal(typeof charge.jti, "string");
+  assert.doesNotMatch(JSON.stringify(etatLocal(env).liens), new RegExp(jetonLien.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
+
+  const ouvre = await appel(`/connexion?jeton=${encodeURIComponent(jetonLien)}`, { env });
+  assert.equal(ouvre.reponse.status, 302);
+  assert.equal(ouvre.reponse.headers.get("location"), "/#/membre/accueil");
+
+  const journal = await appel("/admin?onglet=journal&categorie=lien", { env, cookie });
+  assert.match(journal.texte, /Lien temporaire créé/);
+  assert.doesNotMatch(journal.texte, new RegExp(jetonLien.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
+  assert.doesNotMatch(journal.texte, /phrase-administration|phrase-secrete/);
+  assert.doesNotMatch(journal.texte, /Demande de compte/);
+
+  const encore = await appel("/admin?onglet=liens", { env, cookie });
+  assert.doesNotMatch(encore.texte, new RegExp(jetonLien.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
+  assert.match(encore.texte, /1 utilisation/);
+  const idLien = decoderCompte(encore.texte, "Organisme X");
+  const revoque = await appel("/admin", {
+    env, method: "POST", cookie, champs: { jeton, id: idLien, action: "revoquer_lien", onglet: "liens" },
+  });
+  assert.equal(revoque.reponse.status, 303);
+  const ferme = await appel(`/connexion?jeton=${encodeURIComponent(jetonLien)}`, { env });
+  assert.equal(ferme.reponse.status, 302);
+  assert.equal(ferme.reponse.headers.get("location"), "/connexion?lien=expire");
+
+  const ancien = await genererJetonAcces(env, { heures: 2, espace: "membre" });
+  assert.equal(JSON.parse(Buffer.from(ancien.jeton.slice(0, ancien.jeton.indexOf(".")), "base64url").toString()).jti, undefined);
+  const toujours = await appel(`/connexion?jeton=${encodeURIComponent(ancien.jeton)}`, { env });
+  assert.equal(toujours.reponse.status, 302);
+  assert.equal(toujours.reponse.headers.get("location"), "/#/membre/accueil");
+  assert.equal((await verifierJetonAcces(ancien.jeton, env, Date.now())).jti, null);
+
+  const acces = await stockLiens(env);
+  const passe = crypto.randomUUID();
+  await acces.stock.inserer({
+    id: passe,
+    libelle: "Déjà fini",
+    cree_le: Date.now() - 10_000,
+    expire_le: Date.now() - 1000,
+  });
+  const classes = await appel("/admin?onglet=liens", { env, cookie });
+  assert.match(classes.texte, /Liens expirés/);
+  assert.match(classes.texte, /Déjà fini/);
+  assert.match(classes.texte, /Liens révoqués/);
+});
+
+test("le journal masque les secrets et reste borné", async () => {
+  const env = milieu();
+  await noterJournal(env, {
+    categorie: "connexion",
+    evenement: "connexion_echouee",
+    sujet: env.ADMIN_PASS,
+    detail: `jeton=${"a".repeat(40)}`,
+  });
+  const lignes = await lireJournal(env, "connexion");
+  assert.equal(lignes[0].sujet, "(masqué)");
+  assert.match(lignes[0].detail, /jeton=\(omis\)/);
+  assert.doesNotMatch(JSON.stringify(lignes), new RegExp(env.ADMIN_PASS));
+
+  for (let i = 0; i < 310; i += 1) {
+    await noterJournal(env, {
+      categorie: "compte",
+      evenement: "approbation",
+      sujet: `personne-${i}`,
+      detail: "lot",
+      cree_le: 1_000 + i,
+    });
+  }
+  assert.ok(etatLocal(env).journal.length <= 300);
+  const vue = await lireJournal(env, "");
+  assert.ok(vue.length <= 80);
+});
+
+test("les réglages ferment les inscriptions et pilotent la démo", async () => {
+  const env = milieu();
+  const { cookie, jeton } = await ouvrirAdmin(env);
+  const ferme = await appel("/admin", {
+    env,
+    method: "POST",
+    cookie,
+    champs: {
+      jeton,
+      action: "enregistrer_reglages",
+      onglet: "reglages",
+      bandeau_actif: "1",
+      bandeau_texte: "Bienvenue à l’organisme",
+      module_documents: "1",
+      module_formulaires: "1",
+    },
+  });
+  assert.equal(ferme.reponse.status, 303);
+  const page = await appel("/connexion?vue=demande", { env });
+  assert.match(page.texte, /Demander un compte/);
+  assert.match(page.texte, /Les demandes de compte sont temporairement fermées/);
+  assert.doesNotMatch(page.texte, /id="formulaire-demande"/);
+
+  const refusee = await demander(env, { nom: "Camille Roy", identifiant: "camille.roy", role: "membre" });
+  assert.equal(refusee.reponse.status, 403);
+  assert.match(refusee.texte, /temporairement fermées/);
+  assert.doesNotMatch(refusee.texte, /Demande enregistrée/);
+
+  const demo = await appel("/connexion", {
+    env,
+    method: "POST",
+    champs: { identifiant: env.DEMO_USER, mot_de_passe: env.DEMO_PASS, espace: "membre" },
+  });
+  const session = cookieEmis(demo.reponse, "unira_session");
+  const publics = await appel("/demo/reglages", { env, cookie: session });
+  const json = JSON.parse(publics.texte);
+  assert.equal(json.bandeauActif, true);
+  assert.equal(json.bandeauTexte, "Bienvenue à l’organisme");
+  assert.equal(json.modules.messagerie, false);
+  assert.equal(json.modules.demandes, false);
+  assert.equal(json.modules.documents, true);
+  const sansSession = await appel("/demo/reglages", { env });
+  assert.equal(sansSession.reponse.status, 401);
+
+  const navigation = navigationVisible([
+    ["accueil", "Accueil"],
+    ["messages", "Messages"],
+    ["acces", "Accès"],
+    ["papiers", "Papiers"],
+  ], normaliserReglagesPublics(json));
+  assert.deepEqual(navigation.map(([vue]) => vue), ["accueil", "papiers"]);
+  const onglets = ongletsPapiersVisibles([
+    { id: "documents" },
+    { id: "courrier" },
+    { id: "formulaires" },
+  ], { ...normaliserReglagesPublics(json), formulaires: false });
+  assert.deepEqual(onglets.map((onglet) => onglet.id), ["documents", "courrier"]);
+
+  const journal = await appel("/admin?onglet=journal&categorie=reglages", { env, cookie });
+  assert.match(journal.texte, /Inscriptions fermées/);
+  assert.match(journal.texte, /Messagerie masqué/);
+  assert.doesNotMatch(journal.texte, /Bienvenue à l’organisme/);
+
+  const reset = await appel("/admin", {
+    env, method: "POST", cookie, champs: { jeton, action: "reinitialiser_reglages", onglet: "reglages" },
+  });
+  assert.equal(reset.reponse.status, 303);
+  const rouverte = await appel("/connexion", { env });
+  assert.match(rouverte.texte, /id="formulaire-demande"/);
+  assert.doesNotMatch(rouverte.texte, /temporairement fermées/);
+});
+
+test("D1 conserve les métadonnées sans le jeton, et un repli reste lisible", async () => {
+  const db = new DatabaseSync(":memory:");
+  db.exec(readFileSync(new URL("../schema/comptes.sql", import.meta.url), "utf8"));
+  const env = milieu({ UNIRA_DB: emballerSqlite(db) });
+  const { cookie, jeton } = await ouvrirAdmin(env);
+  assert.match((await appel("/admin", { env, cookie })).texte, /Connexion D1 active/);
+  const cree = await appel("/admin", {
+    env,
+    method: "POST",
+    cookie,
+    champs: { jeton, action: "creer_lien", duree: "4", libelle: "Halte", espace: "intervenant" },
+  });
+  const url = cree.texte.match(/id="lien-cree">([^<]+)</)[1];
+  const jetonLien = new URL(url).searchParams.get("jeton");
+  const ligne = db.prepare("SELECT * FROM liens_temporaires").get();
+  assert.equal(ligne.libelle, "Halte");
+  assert.equal(ligne.utilisations, 0);
+  assert.equal(ligne.revoque_le, null);
+  assert.doesNotMatch(JSON.stringify(ligne), new RegExp(jetonLien.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
+  const journal = db.prepare("SELECT sujet, detail FROM journal_activite").all();
+  assert.equal(journal.some((entree) => entree.sujet === "Halte"), true);
+  assert.doesNotMatch(JSON.stringify(journal), /jeton|phrase-administration/);
+
+  await appel(`/connexion?jeton=${encodeURIComponent(jetonLien)}`, { env });
+  assert.equal(db.prepare("SELECT utilisations FROM liens_temporaires").get().utilisations, 1);
+
+  const compte = await demander(env, { nom: "Noémie Gagnon", identifiant: "noemie.gagnon", role: "membre" });
+  assert.equal(compte.reponse.status, 200);
+  const liste = await appel("/admin", { env, cookie });
+  const id = decoderCompte(liste.texte, "noemie.gagnon");
+  await appel("/admin", {
+    env, method: "POST", cookie, champs: { jeton, id, action: "approuver" },
+  });
+  const sel = JSON.parse((await appel("/connexion/sel?identifiant=noemie.gagnon", { env })).texte).sel;
+  const empreinte = await deriver(MOT, sel);
+  await appel("/connexion", {
+    env,
+    method: "POST",
+    champs: { identifiant: "noemie.gagnon", empreinte, derivation: "pbkdf2", espace: "membre" },
+  });
+  const stocke = db.prepare("SELECT derniere_connexion_le, passe_hmac FROM comptes WHERE identifiant = ?").get("noemie.gagnon");
+  assert.ok(stocke.derniere_connexion_le > 0);
+  assert.notEqual(stocke.passe_hmac, MOT);
+  assert.doesNotMatch(stocke.passe_hmac, new RegExp(MOT));
+
+  const casse = milieu({
+    UNIRA_DB: {
+      prepare() {
+        throw new Error("migration absente");
+      },
+    },
+  });
+  const secours = await ouvrirAdmin(casse);
+  const page = await appel("/admin", { env: casse, cookie: secours.cookie });
+  assert.equal(page.reponse.status, 200);
+  assert.match(page.texte, /Repli mémoire/);
+  assert.match(page.texte, /n’est pas encore appliquée/);
+  const lienMemoire = await appel("/admin", {
+    env: casse,
+    method: "POST",
+    cookie: secours.cookie,
+    champs: { jeton: secours.jeton, action: "creer_lien", duree: "24", libelle: "Secours", espace: "membre" },
+  });
+  assert.equal(lienMemoire.reponse.status, 200);
+  assert.match(lienMemoire.texte, /Copier le lien/);
+});

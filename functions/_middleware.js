@@ -2,10 +2,17 @@
    Porte d’entrée Cloudflare Pages : compte de démonstration, lien temporaire,
    demandes de compte et approbation. Aucun secret dans le dépôt. */
 
+import { appliquerActionAdmin } from "./lib/admin-actions.js";
+import { htmlEspaceAdmin } from "./lib/admin-page.js";
 import { creerDefi, verifierSolution } from "./lib/altcha.js";
+import { lireJournal, noterJournal, sujetIdentifiable } from "./lib/journal.js";
+import { autoriserLien, lireLiens } from "./lib/liens.js";
 import { creerAntiRejeu, creerLimiteur } from "./lib/limite.js";
+import { modeStockageAdmin } from "./lib/migration-admin.js";
 import { comparerHmac, normaliserIdentifiant, scellerEmpreinte, selFactice, validerDemande, ITERATIONS } from "./lib/mots-de-passe.js";
-import { htmlApprobation, htmlConnexion, htmlMessage } from "./lib/pages.js";
+import { htmlConnexion, htmlMessage } from "./lib/pages.js";
+import { demandesOuvertes, reglagesPublics, lireReglages } from "./lib/reglages.js";
+import { espaceDuRole } from "./lib/roles.js";
 import { baseReliee, creerStockage } from "./lib/stockage.js";
 
 const NOM_COOKIE = "unira_session";
@@ -35,7 +42,7 @@ export async function onRequest(contexte) {
 
   const url = new URL(request.url);
   const chemin = url.pathname.replace(/\/+$/, "") || "/";
-  const page = (extra) => pageConnexion({ ...optionsPage(request, env), ...extra });
+  const pageCompte = async (extra) => pageConnexion({ ...(await contextePage(request, env)), ...extra });
 
   if (chemin === "/deconnexion" && (request.method === "POST" || request.method === "GET")) {
     return reponseDeconnexion();
@@ -52,13 +59,17 @@ export async function onRequest(contexte) {
   }
 
   if (chemin === "/connexion/demande") {
-    if (request.method !== "POST") return page({ statut: 405 });
+    if (request.method !== "POST") return pageCompte({ statut: 405 });
     return traiterDemande(contexte);
   }
 
   if (chemin === "/connexion" && request.method === "GET") return traiterArrivee(url, request, env);
   if (chemin === "/connexion" && request.method === "POST") return traiterConnexion(request, env);
-  if (chemin === "/approbation") return traiterApprobation(contexte);
+  if (chemin === "/approbation") {
+    return redirection(`/admin${url.search}`, null, 302);
+  }
+  if (chemin === "/admin") return traiterAdmin(contexte);
+  if (chemin === "/demo/reglages") return reponseReglagesDemo(request, env);
 
   if (estActifPublic(chemin) || estPageSortie(chemin)) return proteger(await next());
 
@@ -72,12 +83,12 @@ export async function onRequest(contexte) {
   if (lecture.revoque) {
     const cookie = enteteCookie("", 0);
     if (estNavigation(request, chemin)) return redirection("/connexion", cookie, 302);
-    return page({ statut: 401, cookie });
+    return pageCompte({ statut: 401, cookie });
   }
   if (lecture.session) return proteger(await next());
 
   if (estNavigation(request, chemin)) return redirection("/connexion", null, 302);
-  return page({ statut: 401 });
+  return pageCompte({ statut: 401 });
 }
 
 function identifiantsPresents(env) {
@@ -90,7 +101,7 @@ function estPageSortie(chemin) {
 
 function estActifPublic(chemin) {
   if (chemin.includes("..") || chemin.includes("%") || chemin.includes("\\")) return false;
-  if (chemin === "/js/connexion-compte.js" || chemin === "/favicon.svg") return true;
+  if (chemin === "/js/connexion-compte.js" || chemin === "/js/admin.js" || chemin === "/favicon.svg") return true;
   if (/^\/vendor\/altcha\/[a-z0-9.-]+$/i.test(chemin)) return true;
   if (/^\/fonts\/[a-z0-9.-]+$/i.test(chemin)) return true;
   return false;
@@ -111,6 +122,16 @@ function optionsPage(request, env) {
     origine: new URL(request.url).origin,
     stockageTemporaire: !baseReliee(env),
   };
+}
+
+async function contextePage(request, env) {
+  let inscriptionsOuvertes = true;
+  try {
+    inscriptionsOuvertes = await demandesOuvertes(env);
+  } catch {
+    inscriptionsOuvertes = true;
+  }
+  return { ...optionsPage(request, env), inscriptionsOuvertes };
 }
 
 function origineFiable(request) {
@@ -151,12 +172,12 @@ async function traiterArrivee(url, request, env) {
     statut: 200,
     lienInvalide: url.searchParams.get("lien") === "expire",
     demandeEnregistree: url.searchParams.get("demande") === "enregistree",
-    ...optionsPage(request, env),
+    ...(await contextePage(request, env)),
   });
 }
 
 async function traiterConnexion(request, env) {
-  const page = (extra) => pageConnexion({ ...optionsPage(request, env), ...extra });
+  const page = async (extra) => pageConnexion({ ...(await contextePage(request, env)), ...extra });
   let formulaire;
   try {
     formulaire = await request.formData();
@@ -176,17 +197,46 @@ async function traiterConnexion(request, env) {
   const identifiantOk = await empreintesEgales(identifiant, env.DEMO_USER);
   const motDePasseOk = await empreintesEgales(motDePasse, env.DEMO_PASS);
   if (identifiantOk && motDePasseOk && choixValide) {
+    await noterJournal(env, {
+      categorie: "connexion",
+      evenement: "connexion_reussie",
+      sujet: "Compte de démonstration",
+      detail: espace === "intervenant" ? "Accès intervenant" : "Accès usager",
+    });
     const cookie = await emettreCookie(env, espace);
     return redirection(espace === "intervenant" ? "/#/intervenant/tableau" : "/#/membre/accueil", cookie);
   }
   const resultat = await verifierCompte(env, identifiant, empreinte);
   if (resultat.ok) {
+    try {
+      await creerStockage(env).noterConnexion(resultat.id, Date.now());
+    } catch {
+      // L’horodatage manque si la colonne n’est pas encore là. La session reste ouverte.
+    }
+    await noterJournal(env, {
+      categorie: "connexion",
+      evenement: "connexion_reussie",
+      sujet: sujetIdentifiable(env, identifiant),
+      detail: resultat.espace === "intervenant" ? "Accès intervenant" : "Accès usager",
+    });
     const cookie = await emettreCookie(env, resultat.espace, null, resultat.id);
     const lieu = resultat.espace === "intervenant" ? "/#/intervenant/tableau" : "/#/membre/accueil";
     return redirection(lieu, cookie);
   }
   await limiteur.noter("connexion", request);
+  await noterJournal(env, {
+    categorie: "connexion",
+    evenement: "connexion_echouee",
+    sujet: sujetIdentifiable(env, identifiant),
+    detail: detailEchec(resultat.erreur),
+  });
   return page({ statut: 401, erreur: resultat.erreur, espace });
+}
+
+function detailEchec(erreur) {
+  if (erreur === "attente") return "Compte en attente";
+  if (erreur === "retire") return "Accès retiré";
+  return "Identifiant ou mot de passe refusé";
 }
 
 async function verifierCompte(env, identifiant, empreinte) {
@@ -199,10 +249,9 @@ async function verifierCompte(env, identifiant, empreinte) {
   const motOk = comparerHmac(scelle, cible) && Boolean(compte) && empreinteValide;
   if (!motOk) return { ok: false, erreur: "identifiants" };
   if (compte.statut === "en_attente") return { ok: false, erreur: "attente" };
-  if (compte.statut !== "approuve" || (compte.role !== "membre" && compte.role !== "intervenant")) {
-    return { ok: false, erreur: "retire" };
-  }
-  return { ok: true, espace: compte.role, id: compte.id };
+  const espaceCompte = espaceDuRole(compte.role);
+  if (compte.statut !== "approuve" || !espaceCompte) return { ok: false, erreur: "retire" };
+  return { ok: true, espace: espaceCompte, id: compte.id };
 }
 
 async function reponseSel(url, env) {
@@ -220,8 +269,9 @@ async function reponseSel(url, env) {
 
 async function traiterDemande(contexte) {
   const { request, env } = contexte;
-  const page = (extra) => pageConnexion({ ...optionsPage(request, env), vue: "demande", ...extra });
+  const page = async (extra) => pageConnexion({ ...(await contextePage(request, env)), vue: "demande", ...extra });
   if (!origineFiable(request)) return page({ statut: 403, erreur: "origine" });
+  if (!(await demandesOuvertes(env))) return page({ statut: 403 });
   const limiteur = creerLimiteur(env);
   if (await limiteur.sature("demande", request)) return page({ statut: 429, erreur: "limite" });
   await limiteur.noter("demande", request);
@@ -276,6 +326,12 @@ async function traiterDemande(contexte) {
       cree_le: maintenant,
     });
     notifierDemande(contexte, valeurs);
+    await noterJournal(env, {
+      categorie: "compte",
+      evenement: "demande_compte",
+      sujet: valeurs.identifiant,
+      detail: valeurs.nom,
+    });
     return succes();
   }
   try {
@@ -298,6 +354,12 @@ async function traiterDemande(contexte) {
     return page({ statut: 503, erreur: "champs", valeurs });
   }
   notifierDemande(contexte, valeurs);
+  await noterJournal(env, {
+    categorie: "compte",
+    evenement: "demande_compte",
+    sujet: valeurs.identifiant,
+    detail: valeurs.nom,
+  });
   return succes();
 }
 
@@ -305,7 +367,7 @@ function notifierDemande(contexte, valeurs) {
   const url = String(contexte.env?.ADMIN_WEBHOOK_URL ?? "").trim();
   if (!url) return;
   const effectuer = typeof contexte.fetch === "function" ? contexte.fetch : globalThis.fetch;
-  const lien = new URL("/approbation", contexte.request.url).href;
+  const lien = new URL("/admin", contexte.request.url).href;
   const tache = Promise.resolve().then(() => effectuer(url, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -329,13 +391,13 @@ async function sessionActive(request, env) {
   } catch {
     return { session: null, indisponible: true };
   }
-  if (!compte || compte.statut !== "approuve" || compte.role !== session.espace) {
+  if (!compte || compte.statut !== "approuve" || espaceDuRole(compte.role) !== session.espace) {
     return { session: null, revoque: true };
   }
   return { session };
 }
 
-async function traiterApprobation(contexte) {
+async function traiterAdmin(contexte) {
   const { request, env } = contexte;
   if (!adminActif(env)) {
     return reponseHtml(htmlMessage({
@@ -345,8 +407,9 @@ async function traiterApprobation(contexte) {
       libelleLien: "Retour à la connexion",
     }), 503);
   }
+  const url = new URL(request.url);
   const session = await lireSessionAdmin(request, env);
-  if (request.method === "GET" || request.method === "HEAD") return renduAdmin(env, session);
+  if (request.method === "GET" || request.method === "HEAD") return renduAdmin(env, session, url);
   if (request.method !== "POST") {
     return reponseHtml(htmlMessage({ titre: "Méthode refusée", message: "Cette action n’est pas disponible." }), 405);
   }
@@ -355,70 +418,108 @@ async function traiterApprobation(contexte) {
   try {
     formulaire = await request.formData();
   } catch {
-    return renduAdmin(env, session, "identifiants");
+    return renduAdmin(env, session, url, { erreur: "identifiants" });
   }
   if (!session) return connecterAdmin(request, env, formulaire);
   const jetonOk = await empreintesEgales(String(formulaire.get("jeton") ?? ""), session.csrf);
   if (!jetonOk) return pageAdminRefusee();
-  const action = String(formulaire.get("action") ?? "");
-  if (action === "deconnexion") return deconnexionAdmin();
-  const id = String(formulaire.get("id") ?? "");
-  const stockage = creerStockage(env);
-  const compte = id ? await stockage.parId(id) : null;
-  const maintenant = Date.now();
-  if (compte && action === "approuver" && compte.statut === "en_attente") {
-    await stockage.decider(id, "approuve", maintenant);
-  } else if (compte && action === "refuser" && compte.statut === "en_attente") {
-    await stockage.decider(id, "refuse", maintenant);
-  } else if (compte && action === "revoquer" && compte.statut === "approuve") {
-    await stockage.decider(id, "revoque", maintenant);
-  } else if (compte && action === "reapprouver" && (compte.statut === "refuse" || compte.statut === "revoque")) {
-    await stockage.decider(id, "approuve", maintenant);
+  if (String(formulaire.get("action") ?? "") === "deconnexion") return deconnexionAdmin();
+  const resultat = await appliquerActionAdmin(env, formulaire, {
+    origine: url.origin,
+    genererJeton: genererJetonAcces,
+  });
+  if (resultat.lienCree || resultat.erreur) {
+    const statut = resultat.erreur && resultat.erreur !== "indisponible" ? 400 : 200;
+    return renduAdmin(env, session, url, { ...resultat, statut });
   }
-  return redirection("/approbation", null, 303);
+  const onglet = ["comptes", "liens", "journal", "reglages"].includes(resultat.onglet) ? resultat.onglet : "comptes";
+  return redirection(`/admin?onglet=${onglet}`, null, 303);
+}
+
+async function reponseReglagesDemo(request, env) {
+  if (request.method !== "GET" && request.method !== "HEAD") {
+    return reponseJson({ erreur: "Méthode refusée." }, 405);
+  }
+  const lecture = await sessionActive(request, env);
+  if (lecture.indisponible) return reponseJson({ erreur: "Comptes indisponibles." }, 503);
+  if (!lecture.session) return reponseJson({ erreur: "Connexion requise." }, 401);
+  const reglages = await lireReglages(env);
+  return reponseJson(reglagesPublics(reglages));
 }
 
 function pageAdminRefusee() {
   return reponseHtml(htmlMessage({
     titre: "Session expirée",
-    message: "La session d’approbation a expiré ou la page d’origine ne correspond pas. Reconnectez-vous.",
-    lien: "/approbation",
-    libelleLien: "Revenir à l’approbation",
+    message: "La session d’administration a expiré ou la page d’origine ne correspond pas. Reconnectez-vous.",
+    lien: "/admin",
+    libelleLien: "Revenir à l’espace d’administration",
   }), 403);
 }
 
-async function renduAdmin(env, session, erreur = "") {
+function ongletDemande(url, impose) {
+  const valeur = impose || url.searchParams.get("onglet") || "comptes";
+  return ["comptes", "liens", "journal", "reglages"].includes(valeur) ? valeur : "comptes";
+}
+
+async function renduAdmin(env, session, url, extra = {}) {
+  const erreur = extra.erreur || "";
   if (!session) {
-    const statut = erreur === "limite" ? 429 : erreur ? 401 : 200;
-    return reponseHtml(htmlApprobation({
-      erreur,
-      stockageTemporaire: !baseReliee(env),
-    }), statut);
+    const statut = extra.statut || (erreur === "limite" ? 429 : erreur ? 401 : 200);
+    return reponseHtml(htmlEspaceAdmin({ erreur }), statut);
   }
-  const comptes = await creerStockage(env).lister();
-  return reponseHtml(htmlApprobation({
+  const onglet = ongletDemande(url, extra.onglet);
+  const categorie = ["compte", "connexion", "lien", "reglages"].includes(url.searchParams.get("categorie"))
+    ? url.searchParams.get("categorie")
+    : "";
+  let comptes = [];
+  let comptesIndisponibles = false;
+  try {
+    comptes = await creerStockage(env).lister();
+  } catch {
+    comptesIndisponibles = true;
+  }
+  const [liens, journal, reglages, mode] = await Promise.all([
+    lireLiens(env),
+    lireJournal(env, onglet === "journal" ? categorie : ""),
+    lireReglages(env),
+    modeStockageAdmin(env),
+  ]);
+  const statut = extra.statut || 200;
+  return reponseHtml(htmlEspaceAdmin({
     session,
+    erreur,
+    onglet,
     comptes,
-    stockageTemporaire: !baseReliee(env),
-  }), 200);
+    liens,
+    journal,
+    reglages,
+    filtre: {
+      q: url.searchParams.get("q") || "",
+      statut: url.searchParams.get("statut") || "",
+    },
+    lienCree: extra.lienCree || null,
+    mode,
+    comptesIndisponibles,
+    categorie: onglet === "journal" ? categorie : "",
+  }), statut);
 }
 
 async function connecterAdmin(request, env, formulaire) {
   const limiteur = creerLimiteur(env);
-  if (await limiteur.sature("admin", request)) return renduAdmin(env, null, "limite");
+  if (await limiteur.sature("admin", request)) return renduAdmin(env, null, new URL(request.url), { erreur: "limite" });
   const saisi = String(formulaire.get("mot_de_passe") ?? "");
   const estDemo = await empreintesEgales(saisi, env.DEMO_PASS);
   const estAdmin = await empreintesEgales(saisi, env.ADMIN_PASS);
   if (estDemo || !estAdmin) {
     await limiteur.noter("admin", request);
-    return renduAdmin(env, null, "identifiants");
+    return renduAdmin(env, null, new URL(request.url), { erreur: "identifiants" });
   }
   const csrf = versBase64Url(crypto.getRandomValues(new Uint8Array(16)));
-  return redirection("/approbation", await emettreCookieAdmin(env, csrf), 303);
+  return redirection("/admin", await emettreCookieAdmin(env, csrf), 303);
 }
 
 function deconnexionAdmin() {
-  const headers = entetes({ Location: "/approbation" });
+  const headers = entetes({ Location: "/admin" });
   headers.set("Set-Cookie", enteteCookieAdmin("", 0));
   return new Response(null, { status: 303, headers });
 }
@@ -489,9 +590,13 @@ export async function genererJetonAcces(env, {
   espace = "membre",
   maintenant = Date.now(),
   nonce,
+  jti,
 } = {}) {
   if (espace !== "membre" && espace !== "intervenant") throw new Error("Espace inconnu.");
   if (nonce != null && (typeof nonce !== "string" || nonce.length < 8 || nonce.length > 128)) {
+    throw new Error("Identifiant invalide.");
+  }
+  if (jti != null && (typeof jti !== "string" || !/^[A-Za-z0-9-]{8,80}$/.test(jti))) {
     throw new Error("Identifiant invalide.");
   }
   if (!Number.isFinite(heures) || heures <= 0) throw new Error("Durée invalide.");
@@ -499,11 +604,9 @@ export async function genererJetonAcces(env, {
   if (dureeMs < 1000 || dureeMs > DUREE_LIEN_MAX_MS) throw new Error("Durée invalide.");
   const identifiant = nonce ?? versBase64Url(crypto.getRandomValues(new Uint8Array(16)));
   const expiration = maintenant + dureeMs;
-  const charge = versBase64Url(new TextEncoder().encode(JSON.stringify({
-    exp: expiration,
-    n: identifiant,
-    espace,
-  })));
+  const chargeUtile = { exp: expiration, n: identifiant, espace };
+  if (jti) chargeUtile.jti = jti;
+  const charge = versBase64Url(new TextEncoder().encode(JSON.stringify(chargeUtile)));
   const signature = versBase64Url(await signer(await cleSession(env), `${CONTEXTE_LIEN}.${charge}`));
   return { jeton: `${charge}.${signature}`, expiration, espace };
 }
@@ -533,10 +636,15 @@ export async function verifierJetonAcces(jeton, env, maintenant = Date.now()) {
   if (!donnees || typeof donnees.n !== "string" || donnees.n.length < 8 || donnees.n.length > 128) return null;
   if (donnees.espace != null && donnees.espace !== "membre" && donnees.espace !== "intervenant") return null;
   if (!Number.isFinite(donnees.exp) || donnees.exp <= maintenant) return null;
+  if (donnees.jti != null && (typeof donnees.jti !== "string" || !/^[A-Za-z0-9-]{8,80}$/.test(donnees.jti))) {
+    return null;
+  }
+  if (donnees.jti && !(await autoriserLien(env, donnees.jti, maintenant))) return null;
   return {
     expiration: donnees.exp,
     espace: donnees.espace === "intervenant" ? "intervenant" : "membre",
     nonce: donnees.n,
+    jti: donnees.jti || null,
   };
 }
 
@@ -652,6 +760,7 @@ function pageConnexion({
   demandeEnregistree = false,
   origine = "",
   stockageTemporaire = false,
+  inscriptionsOuvertes = true,
   cookie = null,
 } = {}) {
   const code = erreur === true ? "identifiants" : (erreur || "");
@@ -664,6 +773,7 @@ function pageConnexion({
     demandeEnregistree,
     origine,
     stockageTemporaire,
+    inscriptionsOuvertes,
   }), statut, cookie);
 }
 
@@ -680,7 +790,7 @@ async function cleAdmin(env) {
 }
 
 function enteteCookieAdmin(valeur, maxAge) {
-  return `${NOM_COOKIE_ADMIN}=${valeur}; HttpOnly; Secure; SameSite=Lax; Path=/approbation; Max-Age=${maxAge}`;
+  return `${NOM_COOKIE_ADMIN}=${valeur}; HttpOnly; Secure; SameSite=Lax; Path=/admin; Max-Age=${maxAge}`;
 }
 
 async function emettreCookieAdmin(env, csrf) {

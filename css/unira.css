@@ -391,7 +391,11 @@ body[data-vue="membre"] { font-size: 1.0625rem; }
   font-size: 0.78rem;
   line-height: 1.35;
   text-align: center;
+  overflow-wrap: anywhere;
 }
+
+#bandeau-reglage[hidden] { display: none; }
+#bandeau-reglage:not([hidden]) { display: block; margin-top: 0.15rem; }
 
 .date {
   display: inline-block;
