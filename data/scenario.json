@@ -1,5 +1,5 @@
 {
-  "aujourdhui": "2026-11-30",
+  "aujourdhui": "2026-12-03",
   "cooperative": "Unira",
   "organisme": {
     "nom": "Maison des Berges",
@@ -179,7 +179,7 @@
           "expediteur": "vocale@membres.exemple",
           "destinataire": "mathieu.berube@membres.exemple",
           "objet": "Message vocal de l’Atelier du Quai",
-          "texte": "Bonjour Mathieu,\n\nL’Atelier du Quai a laissé un message dans votre boîte vocale aujourd’hui, à 11 h 05.\n\nLe message dit : « Rappelez-nous pour les quarts de la semaine du 7 décembre. »\n\nVous pouvez rappeler au 418 555-0133, depuis votre numéro Unira. Le message reste dans la boîte vocale. Il n’est pas transmis à votre intervenante.\n\nUnira",
+          "texte": "Bonjour Mathieu,\n\nL’Atelier du Quai a laissé un message dans votre boîte vocale le 27 novembre, à 11 h 05.\n\nLe message dit : « Rappelez-nous pour les quarts de la semaine du 7 décembre. »\n\nVous pouvez rappeler au 418 555-0133, depuis votre numéro Unira. Le message reste dans la boîte vocale. Il n’est pas transmis à votre intervenante.\n\nUnira",
           "date": "2026-11-27",
           "heure": "11:05",
           "lu": false,
@@ -319,7 +319,7 @@
         },
         {
           "id": "doc-federal",
-          "nom": "Lettre de confirmation",
+          "nom": "Lettre — crédit d’impôt pour solidarité",
           "classe": "courrier",
           "categorie": "impots",
           "organisme": "Agence du revenu du Canada",
@@ -331,8 +331,8 @@
           "origine": "numerisation",
           "date": "2026-10-14",
           "heure": "13:05",
-          "apercu": "Lettre fédérale fictive. Le numéro n’est pas affiché dans la liste.",
-          "texte": "Lettre de confirmation. Le numéro imprimé est entièrement fictif.",
+          "apercu": "Lettre de l’Agence du revenu du Canada. Une adresse temporaire est acceptée.",
+          "texte": "Lettre fictive au sujet du crédit d’impôt pour solidarité. Une adresse temporaire est acceptée. Le numéro imprimé est entièrement fictif.",
           "partage": false,
           "papier": "Original détruit après le délai de 30 jours.",
           "consultations": [],
@@ -398,7 +398,7 @@
         },
         {
           "id": "doc-omh",
-          "nom": "Suivi de demande de logement",
+          "nom": "Avis d’inscription au registre des demandes de logement",
           "classe": "courrier",
           "categorie": "logement",
           "organisme": "Office municipal d’habitation de Québec",
@@ -409,9 +409,9 @@
           "origine": "numerisation",
           "date": "2026-11-12",
           "heure": "08:50",
-          "apercu": "Demande reçue. Aucune offre de logement n’est confirmée.",
-          "texte": "Suivi fictif. La demande est reçue. Ce n’est pas une adresse de logement.",
-          "detail": "La demande est en attente d’un organisme.",
+          "apercu": "Inscription au registre HLM et PSL. Aucune offre n’est confirmée.",
+          "texte": "Avis d’inscription au registre des demandes de logement de l’Office municipal d’habitation de Québec, pour un logement à loyer modique ou le Programme de supplément au loyer. Aucune offre n’est confirmée.",
+          "detail": "HLM et Programme de supplément au loyer (PSL). La demande est inscrite. Aucune offre n’est confirmée.",
           "partage": false,
           "papier": "Original en main propre.",
           "consultations": [],
@@ -440,25 +440,156 @@
           "genre": "f"
         },
         {
-          "id": "doc-formulaire",
-          "nom": "Formulaire type",
-          "classe": "autre",
-          "categorie": "autre",
-          "organisme": "Organisme communautaire",
-          "pdf": "documents/formulaire-type.pdf",
+          "validite": "bientot",
+          "conservation": "Copie chiffrée",
+          "origine": "numerisation",
+          "partage": false,
+          "consultations": [],
+          "papier": "Aucun original papier.",
+          "id": "doc-pacam",
+          "nom": "Confirmation d’identité et de domicile (formulaire 4622 — PACAM)",
+          "classe": "piece",
+          "categorie": "identite",
+          "organisme": "Régie de l’assurance maladie du Québec",
+          "service": "Point de service d’authentification",
+          "specimen": "pacam",
+          "delai": "Valide 45 jours",
+          "expiration": "2027-01-15",
+          "date": "2026-12-01",
+          "heure": "09:20",
+          "apercu": "Confirmation 4622. À présenter au point de service dans les 45 jours.",
+          "texte": "Confirmation d’identité et de domicile (formulaire 4622). Elle est valide 45 jours pour se présenter au point de service d’authentification de la RAMQ. La photo y est gratuite. Le processus est gratuit pour les personnes de 18 ans et plus sans domicile fixe.",
+          "genre": "f"
+        },
+        {
           "validite": "valide",
           "conservation": "Copie chiffrée",
           "origine": "numerisation",
-          "date": "2026-11-18",
-          "heure": "13:40",
-          "apercu": "Formulaire administratif.",
-          "texte": "Formulaire type, deux pages.",
-          "partage": false,
-          "partageEquipe": false,
-          "partageTiers": false,
-          "papier": "Aucun original.",
+          "partage": true,
           "consultations": [],
+          "papier": "Aucun original papier.",
+          "id": "doc-residence",
+          "nom": "Attestation de résidence",
+          "classe": "courrier",
+          "categorie": "aide",
+          "organisme": "Maison des Berges",
+          "service": "Unira",
+          "specimen": "residence",
+          "date": "2026-12-01",
+          "heure": "10:00",
+          "apercu": "Preuve de résidence acceptée par le MESS et Services Québec.",
+          "texte": "Attestation délivrée par l’organisme. Elle peut servir de preuve de résidence auprès du ministère de l’Emploi et de la Solidarité sociale et de Services Québec. La voie papier existe toujours.",
+          "genre": "f"
+        },
+        {
+          "validite": "valide",
+          "conservation": "Copie chiffrée",
+          "origine": "numerisation",
+          "partage": false,
+          "consultations": [],
+          "papier": "Aucun original papier.",
+          "id": "doc-sq",
+          "nom": "Lettre de Services Québec",
+          "classe": "courrier",
+          "categorie": "aide",
+          "organisme": "Services Québec",
+          "service": "Ministère de l’Emploi et de la Solidarité sociale",
+          "date": "2026-11-26",
+          "heure": "14:10",
+          "apercu": "Demande d’aide financière de dernier recours : pièces ou suivi.",
+          "texte": "Lettre fictive au sujet d’une demande d’aide financière de dernier recours. Elle porte sur les pièces à fournir ou le suivi du dossier. Le contenu n’est pas un chèque.",
+          "genre": "f"
+        },
+        {
+          "validite": "valide",
+          "conservation": "Copie chiffrée",
+          "origine": "numerisation",
+          "partage": false,
+          "consultations": [],
+          "papier": "Aucun original papier.",
+          "id": "doc-constat",
+          "nom": "Constat d’infraction municipal",
+          "classe": "courrier",
+          "categorie": "justice",
+          "organisme": "Cour municipale de Québec",
+          "date": "2026-11-18",
+          "heure": "11:40",
+          "apercu": "Constat municipal. Privé par défaut.",
+          "texte": "Constat d’infraction municipal fictif. Les documents Justice ne sont pas partagés, sauf si la personne le choisit.",
           "genre": "m"
+        },
+        {
+          "validite": "valide",
+          "conservation": "Copie chiffrée",
+          "origine": "numerisation",
+          "partage": false,
+          "consultations": [],
+          "papier": "Aucun original papier.",
+          "id": "doc-pajic",
+          "nom": "Avis de démarche d’accompagnement justice",
+          "classe": "courrier",
+          "categorie": "justice",
+          "organisme": "Ministère de la Justice",
+          "date": "2026-11-20",
+          "heure": "15:05",
+          "apercu": "Démarche PAJIC. Des programmes semblables existent à Québec et à Montréal.",
+          "texte": "Avis fictif. Le programme provincial s’appelle Programme d’accompagnement justice et intervention communautaire (PAJIC). Des programmes semblables existent à Québec et à Montréal. Il permet de régler des constats d’infraction ou des dettes judiciaires en échange de démarches.",
+          "genre": "m"
+        },
+        {
+          "validite": "valide",
+          "conservation": "Copie chiffrée",
+          "origine": "numerisation",
+          "partage": false,
+          "consultations": [],
+          "papier": "Aucun original papier.",
+          "id": "doc-nas",
+          "nom": "Confirmation de numéro d’assurance sociale (NAS)",
+          "classe": "piece",
+          "categorie": "identite",
+          "organisme": "Service Canada",
+          "date": "2026-10-02",
+          "heure": "09:50",
+          "apercu": "Confirmation de NAS. Les cartes plastiques ne sont plus émises.",
+          "texte": "Confirmation fictive d’un numéro d’assurance sociale. Le numéro n’est pas affiché. Les cartes plastiques ne sont plus émises. La demande est gratuite, en personne ou dans Mon dossier Service Canada.",
+          "genre": "f"
+        },
+        {
+          "validite": "valide",
+          "conservation": "Copie chiffrée",
+          "origine": "numerisation",
+          "partage": false,
+          "consultations": [],
+          "papier": "Aucun original papier.",
+          "id": "doc-carnet",
+          "nom": "Carnet de réclamation",
+          "classe": "courrier",
+          "categorie": "aide",
+          "organisme": "Régie de l’assurance maladie du Québec",
+          "service": "Aide financière",
+          "date": "2026-09-15",
+          "heure": "13:30",
+          "apercu": "Carnet de réclamation pour les médicaments ou l’aide financière.",
+          "texte": "Carnet de réclamation fictif, utilisé comme carte-médicaments ou pour l’aide financière. Unira n’encaisse rien.",
+          "genre": "m"
+        },
+        {
+          "validite": "valide",
+          "conservation": "Copie chiffrée",
+          "origine": "numerisation",
+          "partage": false,
+          "consultations": [],
+          "papier": "Aucun original papier.",
+          "id": "doc-repondant",
+          "nom": "Déclaration du répondant",
+          "classe": "piece",
+          "categorie": "identite",
+          "organisme": "Directeur de l’état civil",
+          "date": "2026-11-05",
+          "heure": "10:25",
+          "apercu": "Déclaration du répondant pour un certificat de naissance sans pièce avec photo.",
+          "texte": "Déclaration du répondant fictive. Elle sert à une demande de certificat de naissance lorsqu’aucune pièce avec photo n’est disponible. Une copie numérique n’est pas acceptée comme pièce d’identité avec photo.",
+          "genre": "f"
         }
       ],
       "vocaux": [
@@ -468,7 +599,8 @@
           "duree": "0 min 28",
           "texte": "Rappelez-nous pour les quarts de la semaine du 2026-12-07.",
           "date": "2026-11-27",
-          "heure": "11:02"
+          "heure": "11:02",
+          "lu": false
         }
       ],
       "plis": [
@@ -521,7 +653,12 @@
         "langue": "Français",
         "joindre": "Le matin, par texto",
         "accessibilite": "Je me déplace avec une canne. Les escaliers étroits sont difficiles.",
-        "demarches": "Renouvellement de la carte d’assurance maladie. Dossier de logement en cours."
+        "demarches": "Renouvellement de la carte d’assurance maladie. Dossier de logement en cours.",
+        "canaux": [
+          "texto",
+          "courriel",
+          "comptoir"
+        ]
       },
       "contacts": [
         {
@@ -659,27 +796,28 @@
       "demarches": [
         {
           "id": "dem-ramq",
-          "titre": "Renouvellement de la carte d’assurance maladie",
+          "titre": "Carte d’assurance maladie — processus allégé (PACAM)",
           "organisme": "Régie de l’assurance maladie du Québec",
           "echeance": "2027-01-15",
           "statut": "en-cours",
           "documents": [
-            "doc-piece"
+            "doc-piece",
+            "doc-pacam"
           ],
           "etapes": [
             {
               "id": "et-ramq-1",
-              "libelle": "Vérifier la date d’expiration",
+              "libelle": "Vérifier la confirmation 4622 et les 45 jours",
               "fait": true
             },
             {
               "id": "et-ramq-2",
-              "libelle": "Préparer la photo et la pièce",
-              "fait": true
+              "libelle": "Se présenter au point de service (photo gratuite)",
+              "fait": false
             },
             {
               "id": "et-ramq-3",
-              "libelle": "Envoyer la demande",
+              "libelle": "Ranger la nouvelle carte au coffre-fort",
               "fait": false
             },
             {
@@ -875,6 +1013,82 @@
             "libelle": "Boîte vocale J-1 envoyée",
             "envoye": true
           }
+        },
+        {
+          "id": "rdv-pacam",
+          "objet": "Authentification au point de service PACAM",
+          "organisme": "CLSC — point de service d’authentification",
+          "service": "RAMQ",
+          "date": "2026-12-16",
+          "heure": "13:30",
+          "lieu": "Point de service, Québec",
+          "statut": "a-confirmer",
+          "documentId": "doc-pacam",
+          "rappelTexto": {
+            "libelle": "Une pièce est utile si vous en avez. Sans pièce, on peut quand même commencer.",
+            "envoye": false
+          },
+          "rappelVocal": {
+            "libelle": "Boîte vocale J-1 prévue",
+            "envoye": false
+          }
+        },
+        {
+          "id": "rdv-sq",
+          "objet": "Dépôt de pièces à Services Québec",
+          "organisme": "Services Québec",
+          "service": "",
+          "date": "2026-12-09",
+          "heure": "09:30",
+          "lieu": "Bureau de Services Québec, Québec",
+          "statut": "a-confirmer",
+          "documentId": "doc-sq",
+          "rappelTexto": {
+            "libelle": "Texto J-2",
+            "envoye": false
+          },
+          "rappelVocal": {
+            "libelle": "Boîte vocale J-1 prévue",
+            "envoye": false
+          }
+        },
+        {
+          "id": "rdv-aj",
+          "objet": "Rencontre au bureau d’aide juridique",
+          "organisme": "Bureau d’aide juridique",
+          "service": "",
+          "date": "2026-12-15",
+          "heure": "11:00",
+          "lieu": "Bureau d’aide juridique, Québec",
+          "statut": "a-confirmer",
+          "documentId": "doc-constat",
+          "rappelTexto": {
+            "libelle": "Texto J-2",
+            "envoye": false
+          },
+          "rappelVocal": {
+            "libelle": "Boîte vocale J-1 prévue",
+            "envoye": false
+          }
+        },
+        {
+          "id": "rdv-omh-maj",
+          "objet": "Mise à jour du dossier de logement",
+          "organisme": "Office municipal d’habitation de Québec",
+          "service": "",
+          "date": "2026-12-11",
+          "heure": "14:00",
+          "lieu": "Office municipal d’habitation de Québec",
+          "statut": "a-confirmer",
+          "documentId": "doc-omh",
+          "rappelTexto": {
+            "libelle": "Texto J-2",
+            "envoye": false
+          },
+          "rappelVocal": {
+            "libelle": "Boîte vocale J-1 prévue",
+            "envoye": false
+          }
         }
       ],
       "accesEquipe": {
@@ -943,6 +1157,70 @@
           "dateDemande": "2026-07-08",
           "motif": "expire",
           "motifDetail": "Expiré"
+        },
+        {
+          "contact": "",
+          "equipeSoins": false,
+          "dateActivation": null,
+          "dateFin": null,
+          "motif": null,
+          "motifDetail": null,
+          "statut": "en-attente",
+          "id": "acces-pacam",
+          "organisme": "Point de service PACAM",
+          "equipe": "CLSC",
+          "portee": "Voir seulement la confirmation 4622 et la date d’expiration de la carte d’assurance maladie.",
+          "duree": "45 jours",
+          "cache": "Ce que cette équipe ne verra pas : vos messages, vos constats d’infraction et vos notes personnelles.",
+          "dateDemande": "2026-12-02"
+        },
+        {
+          "contact": "",
+          "equipeSoins": false,
+          "dateActivation": null,
+          "dateFin": null,
+          "motif": null,
+          "motifDetail": null,
+          "statut": "en-attente",
+          "id": "acces-sq",
+          "organisme": "Bureau de Services Québec",
+          "equipe": "",
+          "portee": "Confirmer l’adresse de correspondance et aviser qu’un pli attend, sans lire le contenu.",
+          "duree": "90 jours",
+          "cache": "Ce que cette équipe ne verra pas : le contenu de vos plis, vos messages et vos constats d’infraction.",
+          "dateDemande": "2026-12-02"
+        },
+        {
+          "contact": "",
+          "equipeSoins": false,
+          "dateActivation": null,
+          "dateFin": null,
+          "motif": null,
+          "motifDetail": null,
+          "statut": "en-attente",
+          "id": "acces-omh",
+          "organisme": "Office municipal d’habitation de Québec",
+          "equipe": "",
+          "portee": "Attestation de résidence et avis de cotisation, pour la demande de logement.",
+          "duree": "Jusqu’à la décision",
+          "cache": "Ce que cette équipe ne verra pas : vos messages, vos constats d’infraction et vos notes personnelles.",
+          "dateDemande": "2026-12-01"
+        },
+        {
+          "contact": "",
+          "equipeSoins": false,
+          "dateActivation": null,
+          "dateFin": null,
+          "motif": null,
+          "motifDetail": null,
+          "statut": "en-attente",
+          "id": "acces-aj",
+          "organisme": "Bureau d’aide juridique",
+          "equipe": "",
+          "portee": "Constats d’infraction municipaux que vous choisissez.",
+          "duree": "Durée de la démarche (avec rappel)",
+          "cache": "Ce que cette équipe ne verra pas : vos messages, vos notes personnelles et les documents que vous n’avez pas choisis.",
+          "dateDemande": "2026-12-02"
         }
       ],
       "notes": [
@@ -1000,7 +1278,7 @@
         {
           "id": "demande-tiers",
           "elementType": "document",
-          "elementId": "doc-formulaire",
+          "elementId": "doc-constat",
           "demandeur": "tiers",
           "tiersType": "aide-juridique",
           "statut": "en-attente",
@@ -1061,6 +1339,14 @@
               "texte": "Rappel : jeudi, 10 h 30. Une pièce d’identité est utile si vous en avez une sous la main. Ce n’est pas obligatoire.",
               "date": "2026-12-01",
               "heure": "10:36",
+              "lu": false
+            },
+            {
+              "id": "msg-suivi-5",
+              "de": "entrant",
+              "texte": "Pour l’authentification au point de service : une pièce est utile si vous en avez. Sans pièce, on peut quand même commencer.",
+              "date": "2026-12-02",
+              "heure": "15:10",
               "lu": false
             }
           ]
