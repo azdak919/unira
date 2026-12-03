@@ -616,25 +616,38 @@ function vueAccueil(personne) {
   const carteMessages = reglagesDemo.messagerie
     ? `<a class="carte-action" href="#/membre/messages/courriel"><strong>Voir mes messages</strong><small>Courriel et messagerie texte</small></a>`
     : "";
-  return `${htmlCalendrierApercu({
-    rendezvous: personne.rendezvous,
-    aujourdhui: scenario.aujourdhui,
-    etat: apercuCal,
-  })}${htmlDemandes(personne)}${apercuDemandesQuebec(personne)}<p class="lede">${echapper(lede)}</p>
-    <div class="cartes-action">
-      ${carteAide}
-      <a class="carte-action" href="#/membre/papiers/courrier"><strong>Lire mon courrier</strong><small>${phraseEnveloppes(enveloppes)}</small></a>
-      ${carteDocuments}
-      ${carteMessages}
-      <a class="carte-action" href="#/membre/agenda"><strong>Mon prochain rendez-vous</strong><small>${echapper(phraseRdv)}</small></a>
-      <a class="carte-action principal" href="#/membre/support"><strong>Demander de l’aide</strong><small>Ouvrir un billet au support</small></a>
+  const demandes = htmlDemandes(personne);
+  const cote = `${demandes}${carteAide ? `<div class="cartes-action accueil-acces">${carteAide}</div>` : ""}`;
+  const secondaire = cote
+    ? `<div class="accueil-col accueil-col-secondaire">${cote}</div>`
+    : "";
+  return `<div class="accueil-grille">
+    <div class="accueil-calendrier">
+      ${htmlCalendrierApercu({
+        rendezvous: personne.rendezvous,
+        aujourdhui: scenario.aujourdhui,
+        etat: apercuCal,
+      })}
     </div>
-    <div class="faits">
+    ${secondaire}
+    <div class="accueil-actions">
+      <p class="lede">${echapper(lede)}</p>
+      <div class="cartes-action">
+        <a class="carte-action" href="#/membre/papiers/courrier"><strong>Lire mon courrier</strong><small>${phraseEnveloppes(enveloppes)}</small></a>
+        ${carteDocuments}
+        ${carteMessages}
+        <a class="carte-action" href="#/membre/agenda"><strong>Mon prochain rendez-vous</strong><small>${echapper(phraseRdv)}</small></a>
+        <a class="carte-action principal" href="#/membre/support"><strong>Demander de l’aide</strong><small>Ouvrir un billet au support</small></a>
+      </div>
+    </div>
+    ${apercuDemandesQuebec(personne)}
+    <div class="faits accueil-largeur">
       <article class="panel fait"><p class="etiquette">Au comptoir</p><p class="fait-valeur">${phraseEnveloppes(enveloppes)}</p></article>
       <article class="panel fait"><p class="etiquette">Accès</p><p class="fait-valeur">${attente} demande${attente > 1 ? "s" : ""}</p><p class="meta"><a href="#/membre/acces">Gérer mes accès</a></p></article>
       <article class="panel fait"><p class="etiquette">Numéro</p><p class="fait-valeur">${echapper(personne.numero)}</p></article>
     </div>
-    ${avisVerrou(personne)}`;
+    ${avisVerrou(personne)}
+  </div>`;
 }
 
 function vueCourrielMembre(personne, id) {

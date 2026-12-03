@@ -193,6 +193,10 @@ test("l’aperçu reste sur l’accueil sans nouveau module dans les réglages",
   const fin = app.indexOf("function vueCourrielMembre");
   const accueil = app.slice(debut, fin);
   assert.match(accueil, /htmlCalendrierApercu/);
+  assert.match(accueil, /accueil-grille/);
+  assert.match(accueil, /accueil-calendrier/);
+  assert.match(accueil, /accueil-actions/);
+  assert.match(accueil, /accueil-col-secondaire/);
   assert.doesNotMatch(accueil, /reglagesDemo\.calendrier/);
   assert.match(app, /form\.dataset\.action === "rappel-accueil"/);
   assert.match(app, /appliquerFiltreCalendrier\(apercuCal, \{ type: "jour"/);
@@ -207,6 +211,11 @@ test("l’aperçu reste sur l’accueil sans nouveau module dans les réglages",
 });
 
 test("le ruban fin et les heures restent alignés dans les deux thèmes", () => {
+  assert.match(css, /\.accueil-grille \{[\s\S]*grid-template-columns:\s*minmax\(0,\s*1fr\)/);
+  assert.match(css, /@media \(min-width: 60rem\) \{[\s\S]*\.accueil-grille \{[\s\S]*grid-template-columns:\s*minmax\(0,\s*1\.25fr\)\s*minmax\(18rem,\s*1fr\)/);
+  assert.match(css, /\.accueil-calendrier \{ grid-area: calendrier; \}/);
+  assert.match(css, /\.accueil-col-secondaire \{ grid-area: secondaire; \}/);
+  assert.match(css, /"calendrier secondaire"/);
   assert.match(css, /\.calendrier-ruban[\s\S]*grid-template-columns:\s*repeat\(7,\s*minmax\(0,\s*1fr\)\)/);
   assert.match(css, /\.calendrier-jour[\s\S]*min-height:\s*1\.7rem/);
   assert.match(css, /\.calendrier-jour[\s\S]*flex-direction:\s*row/);

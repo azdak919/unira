@@ -40,6 +40,8 @@ const vues = [
   ["sombre", 1280, 800],
   ["clair", 375, 812],
   ["sombre", 375, 812],
+  ["clair", 1440, 900],
+  ["sombre", 1440, 900],
 ];
 
 const debordements = [];
@@ -56,8 +58,9 @@ for (const [theme, largeur, hauteur] of vues) {
     html: document.documentElement.scrollWidth - document.documentElement.clientWidth,
     corps: document.body.scrollWidth - document.documentElement.clientWidth,
     calendrier: document.getElementById("calendrier-apercu").scrollWidth - document.getElementById("calendrier-apercu").clientWidth,
+    ruban: document.querySelector(".calendrier-ruban").scrollWidth - document.querySelector(".calendrier-ruban").clientWidth,
   }));
-  if (mesure.html > 1 || mesure.corps > 1 || mesure.calendrier > 1) {
+  if (mesure.html > 1 || mesure.corps > 1 || mesure.calendrier > 1 || mesure.ruban > 1) {
     debordements.push({ theme, largeur, mesure });
   }
   const fichier = new URL(`accueil-calendrier-${theme}-${largeur}.png`, DOSSIER);

@@ -479,10 +479,56 @@ form.panel .actions { margin-top: 0; }
   font-size: 0.92rem;
 }
 
-.accueil-haut {
+.accueil-haut,
+.accueil-grille {
   display: grid;
-  gap: 1rem;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas:
+    "calendrier"
+    "secondaire"
+    "actions"
+    "apercu"
+    "faits"
+    "note";
+  gap: 0.85rem;
   align-items: start;
+  min-width: 0;
+}
+
+.accueil-col,
+.accueil-calendrier,
+.accueil-actions { min-width: 0; }
+
+.accueil-calendrier { grid-area: calendrier; }
+.accueil-col-secondaire { grid-area: secondaire; }
+.accueil-actions { grid-area: actions; }
+
+.accueil-grille > .acces-apercu { grid-area: apercu; margin-top: 0; }
+.accueil-grille > .accueil-largeur { grid-area: faits; }
+.accueil-grille > .notice { grid-area: note; }
+
+.accueil-actions .lede { margin-bottom: 0.7rem; }
+
+.accueil-actions .cartes-action,
+.accueil-col-secondaire .pile,
+.accueil-col-secondaire .cartes-action { margin-bottom: 0; }
+
+.accueil-col-secondaire {
+  display: grid;
+  align-content: start;
+  gap: 0.85rem;
+  min-width: 0;
+}
+
+.accueil-col-secondaire .cartes-action { grid-template-columns: minmax(0, 1fr); }
+
+.accueil-grille:not(:has(.accueil-col-secondaire)) {
+  grid-template-areas:
+    "calendrier"
+    "actions"
+    "apercu"
+    "faits"
+    "note";
 }
 
 .faits {
@@ -1235,9 +1281,37 @@ dialog p { margin: 0; }
   .admin-header { padding-inline: 2rem; }
 }
 
+@media (min-width: 60rem) {
+  .accueil-grille {
+    grid-template-columns: minmax(0, 1.25fr) minmax(18rem, 1fr);
+    grid-template-areas:
+      "calendrier secondaire"
+      "actions secondaire"
+      "apercu apercu"
+      "faits faits"
+      "note note";
+    gap: 1rem 1.15rem;
+  }
+  .accueil-actions .cartes-action { grid-template-columns: minmax(0, 1fr); }
+  .accueil-grille:not(:has(.accueil-col-secondaire)) {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      "calendrier"
+      "actions"
+      "apercu"
+      "faits"
+      "note";
+  }
+}
+
 @media (min-width: 64rem) {
   .stats { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .doc-grille { grid-template-columns: 1fr 1fr; }
+}
+
+@media (min-width: 75rem) {
+  .accueil-actions .cartes-action { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .accueil-actions .carte-action.principal { grid-column: 1 / -1; }
 }
 
 @media (max-width: 47.99rem) {
