@@ -231,19 +231,19 @@ test("une demande d’accès s’accepte ou se refuse, des deux côtés", () => 
   assert.equal(mathieu.demandesAcces.filter((demande) => demande.statut === "en-attente").length, 2);
   const demande = demanderAccesElement(personnes, "mathieu", {
     type: "document",
-    id: "doc-formulaire",
+    id: "doc-constat",
     demandeur: "equipe",
   }, moment);
   assert.equal(demande.ok, true);
   const doublon = demanderAccesElement(personnes, "mathieu", {
     type: "document",
-    id: "doc-formulaire",
+    id: "doc-constat",
     demandeur: "equipe",
   }, moment);
   assert.equal(doublon.erreur, "attente");
   const accepte = repondreDemandeElement(personnes, demande.demande.id, "accepter", moment);
   assert.equal(accepte.ok, true);
-  assert.equal(estPartageEquipe(mathieu, mathieu.documents.find((document) => document.id === "doc-formulaire")), true);
+  assert.equal(estPartageEquipe(mathieu, mathieu.documents.find((document) => document.id === "doc-constat")), true);
   const refus = repondreDemandeElement(personnes, "demande-note", "refuser", moment);
   assert.equal(refus.ok, true);
   assert.equal(mathieu.notes.find((note) => note.id === "note-rappel").partageEquipe, false);

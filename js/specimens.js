@@ -275,12 +275,52 @@ export function htmlAttestation(personne, aujourdhui) {
   return `<!DOCTYPE html><html lang="fr-CA"><head><meta charset="utf-8"><title>Attestation de domiciliation — spécimen</title><style>${STYLE_ATTESTATION}</style></head><body><button type="button" onclick="window.print()">Imprimer</button>${renduAttestation(personne, aujourdhui)}</body></html>`;
 }
 
+export function renduAttestationResidence(personne, aujourdhui) {
+  const echeance = personne.domiciliation?.echeance
+    ? `<p>Domiciliation inscrite jusqu’au ${echapper(formaterMoment(personne.domiciliation.echeance))}.</p>`
+    : "";
+  return `<article class="specimen feuille attestation" id="attestation-residence">
+    ${bandeau()}
+    <header class="feuille-entete">
+      <div>
+        <p class="feuille-org">Unira</p>
+        <p class="feuille-service">Pour l’organisme d’accompagnement</p>
+        <p class="feuille-type">Attestation de résidence</p>
+      </div>
+      ${sceau("MAQUETTE FICTIVE")}
+    </header>
+    <p class="feuille-date">${echapper(formaterMoment(aujourdhui))}</p>
+    <div class="feuille-fenetre">
+      <p>${nomCourt(personne)}</p>
+      <p>${echapper(personne.code)}, aux soins d’Unira</p>
+      <p>${echapper(personne.adresse)}</p>
+    </div>
+    <p>Unira atteste que ${nomCourt(personne)} reçoit son courrier à cette adresse de correspondance.</p>
+    <p>Cette attestation peut être montrée au comptoir de Services Québec ou de l’Office municipal d’habitation de Québec. Le ministère de l’Emploi et de la Solidarité sociale accepte une attestation d’organisme comme preuve de résidence.</p>
+    <p><strong>La voie papier existe toujours.</strong> Vous pouvez imprimer ce spécimen ou le présenter en personne.</p>
+    <p>Cette adresse ne révèle pas le lieu de vie.</p>
+    ${echeance}
+    <footer class="feuille-bas">
+      <div>
+        <p>Le responsable du courrier</p>
+        ${signature()}
+        <p>Secrétariat fictif d’Unira</p>
+      </div>
+      <p class="specimen-note">Maquette fictive — ne remplace aucun original.</p>
+    </footer>
+  </article>`;
+}
+
+export function htmlAttestationResidence(personne, aujourdhui) {
+  return `<!DOCTYPE html><html lang="fr-CA"><head><meta charset="utf-8"><title>Attestation de résidence — spécimen</title><style>${STYLE_ATTESTATION}</style></head><body><button type="button" onclick="window.print()">Imprimer</button>${renduAttestationResidence(personne, aujourdhui)}</body></html>`;
+}
+
 function ficheNeutre(document) {
   const image = typeof document.image === "string" && document.image.startsWith("data:image/")
     ? `<img class="specimen-image" alt="Aperçu du fichier déposé" src="${document.image.replace(/"/g, "")}">`
     : `<svg class="icone-document" viewBox="0 0 64 80" aria-hidden="true"><path d="M8 4h32l16 16v56H8z" fill="#f5f5f4" stroke="#44403c" stroke-width="2"/><path d="M40 4v16h16" fill="none" stroke="#44403c" stroke-width="2"/></svg>`;
   const par = document.deposePar === "intervenant" ? "Déposé par l’équipe d’accompagnement" : "Déposé par la personne";
-  const types = { identite: "Identité", impots: "Impôts", sante: "Santé", logement: "Logement", autre: "Autre" };
+  const types = { identite: "Identité", impots: "Impôts", sante: "Santé", logement: "Logement", aide: "Aide financière", justice: "Justice", autre: "Autre" };
   const type = types[document.categorie] || "Document";
   return `<article class="specimen fiche-neutre">
     ${bandeau()}
@@ -303,7 +343,7 @@ export function renduSpecimen(document, personne) {
       return certificatNaissance(document, personne);
     case "federal":
       return feuille(document, personne, `
-        <p>Cette lettre confirme seulement qu’un dossier fictif existe.</p>
+        <p>Cette lettre fictive concerne le crédit d’impôt pour solidarité. Une adresse temporaire est acceptée.</p>
         ${tableau([
           ["Référence", document.numeroFictif || "000-000-000"],
           ["Numéro affiché", "000-000-000"],
@@ -332,6 +372,18 @@ export function renduSpecimen(document, personne) {
         ])}
         <p>${echapper(document.detail || "Apporter cette convocation et une pièce d’identité.")}</p>
       `);
+    case "pacam":
+      return feuille(document, personne, `
+        <p><strong>Valide 45 jours.</strong> À présenter au point de service d’authentification${expiration ? ` avant le ${echapper(expiration)}` : ""}.</p>
+        <p>La photo est gratuite au point de service. Pour les personnes de 18 ans et plus sans domicile fixe, l’obtention de la carte est gratuite.</p>
+        ${tableau([
+          ["Formulaire", "4622"],
+          ["Échéance", expiration || "45 jours"],
+          ["Info-Social", "811"],
+        ])}
+      `);
+    case "residence":
+      return renduAttestationResidence(personne, document.date || "");
     case "logement":
       return feuille(document, personne, `
         ${tableau([

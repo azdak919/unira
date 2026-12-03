@@ -438,7 +438,7 @@ test("le scénario ne contient pas de solde ni de carte de paiement", () => {
   assert.equal(brut.includes("équipe de soins"), false);
   assert.equal(brut.includes("Répi et"), false);
   assert.match(brut, /Répit et douche/);
-  assert.equal(scenario.aujourdhui, "2026-11-30");
+  assert.equal(scenario.aujourdhui, "2026-12-03");
   const impot = scenario.personnes.find((personne) => personne.id === "mathieu").rendezvous.find((rdv) => rdv.id === "rdv-impot");
   assert.equal(impot.organisme, "Clinique d’impôt communautaire");
   const noemie = scenario.personnes.find((personne) => personne.id === "noemie");

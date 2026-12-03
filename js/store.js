@@ -25,7 +25,7 @@ export function lirePersonnes(scenario, stockage) {
       const brut = stockage.getItem(CLE_STOCKAGE);
       if (brut) {
         const lu = JSON.parse(brut);
-        if (lu && lu.version === 9 && Array.isArray(lu.personnes) && lu.personnes.length > 0) {
+        if (lu && lu.version === 10 && Array.isArray(lu.personnes) && lu.personnes.length > 0) {
           return lu.personnes;
         }
       }
@@ -38,7 +38,7 @@ export function lirePersonnes(scenario, stockage) {
 
 export function ecrirePersonnes(personnes, stockage) {
   try {
-    stockage.setItem(CLE_STOCKAGE, JSON.stringify({ version: 9, personnes }));
+    stockage.setItem(CLE_STOCKAGE, JSON.stringify({ version: 10, personnes }));
   } catch {
     /* le navigateur refuse le stockage : la visite en cours continue */
   }
@@ -133,15 +133,24 @@ export function ajouterCourriel(personnes, personneId, champs, moment) {
 
 export const TYPES_DOCUMENT = [
   { id: "ramq", libelle: "Carte d’assurance maladie (RAMQ)", categorie: "identite", classe: "piece", genre: "f" },
+  { id: "pacam-4622", libelle: "Confirmation d’identité et de domicile (formulaire 4622 — PACAM)", categorie: "identite", classe: "piece", genre: "f" },
   { id: "permis", libelle: "Permis de conduire ou carte d’identité", categorie: "identite", classe: "piece", genre: "m" },
   { id: "naissance", libelle: "Certificat de naissance", categorie: "identite", classe: "piece", genre: "m" },
+  { id: "repondant", libelle: "Déclaration du répondant (Directeur de l’état civil)", categorie: "identite", classe: "piece", genre: "f" },
+  { id: "nas", libelle: "Confirmation de numéro d’assurance sociale (NAS)", categorie: "identite", classe: "piece", genre: "f" },
   { id: "impots", libelle: "Avis de cotisation (impôts)", categorie: "impots", classe: "courrier", genre: "m" },
-  { id: "aide-sociale", libelle: "Lettre d’aide sociale ou de solidarité sociale", categorie: "impots", classe: "courrier", genre: "f" },
+  { id: "aide-sociale", libelle: "Lettre d’aide sociale ou de solidarité sociale", categorie: "aide", classe: "courrier", genre: "f" },
+  { id: "services-quebec", libelle: "Lettre de Services Québec", categorie: "aide", classe: "courrier", genre: "f" },
+  { id: "carnet-reclamation", libelle: "Carnet de réclamation", categorie: "aide", classe: "courrier", genre: "m" },
+  { id: "attestation-residence", libelle: "Attestation de résidence", categorie: "aide", classe: "courrier", genre: "f" },
   { id: "logement", libelle: "Bail ou lettre de logement", categorie: "logement", classe: "courrier", genre: "m" },
+  { id: "registre-logement", libelle: "Avis d’inscription au registre des demandes de logement", categorie: "logement", classe: "courrier", genre: "m" },
   { id: "domiciliation", libelle: "Attestation de domiciliation", categorie: "logement", classe: "courrier", genre: "f" },
   { id: "medical", libelle: "Ordonnance ou document médical", categorie: "sante", classe: "courrier", genre: "f" },
   { id: "revenu", libelle: "Relevé d’emploi ou preuve de revenu", categorie: "impots", classe: "courrier", genre: "m" },
   { id: "organisme", libelle: "Lettre d’un organisme ou d’un service public", categorie: "logement", classe: "courrier", genre: "f" },
+  { id: "constat", libelle: "Constat d’infraction municipal", categorie: "justice", classe: "courrier", genre: "m" },
+  { id: "pajic", libelle: "Avis de démarche d’accompagnement justice", categorie: "justice", classe: "courrier", genre: "m" },
   { id: "autre", libelle: "Autre", categorie: "autre", classe: "autre", genre: "m" },
 ];
 
@@ -156,7 +165,12 @@ export function ajouterDocument(personnes, personneId, champs, moment) {
   if (type.id === "autre" && !precision) return { ok: false, erreur: "precision" };
   if (!fichier) return { ok: false, erreur: "fichier" };
   const parIntervenant = champs.deposePar === "intervenant";
-  const demandePartage = parIntervenant ? Boolean(personne.consentements.partage) : Boolean(champs.partage);
+  const explicite = Boolean(champs.partage);
+  const demandePartage = type.categorie === "justice" && parIntervenant
+    ? false
+    : parIntervenant
+      ? Boolean(personne.consentements.partage)
+      : explicite;
   if (demandePartage && !personne.consentements.partage) return { ok: false, erreur: "consentement" };
   const titre = type.id === "autre" ? precision.slice(0, 120) : type.libelle;
   const image = typeof champs.image === "string" && champs.image.startsWith("data:image/") ? champs.image : "";
@@ -228,7 +242,7 @@ const EQUIPE_SOINS = {
   id: "acces-berges",
   organisme: "Maison des Berges",
   equipe: "équipe d’accompagnement",
-  contact: "Samira Nguyen",
+  contact: "",
   portee: "Documents que la personne choisit, un à un, et le suivi administratif.",
 };
 
@@ -802,6 +816,35 @@ export function quitterOrganisme(personnes, personneId, organisme, moment, detai
     changerAcces(personnes, personneId, acces.id, action, moment, detail || "Retiré par la personne");
   }
   return { ok: true, personne, organisme: nom, intact: avant };
+}
+
+export const CANAUX_CONTACT = [
+  ["courriel", "Courriel"],
+  ["texto", "Messagerie texte"],
+  ["telephone", "Téléphone"],
+  ["comptoir", "Avis au comptoir"],
+];
+
+export function canauxContact(personne) {
+  const liste = personne?.ficheVolontaire?.canaux;
+  if (!Array.isArray(liste)) return [];
+  const permis = new Set(CANAUX_CONTACT.map(([id]) => id));
+  return liste.filter((id, index) => permis.has(id) && liste.indexOf(id) === index);
+}
+
+export function reglerCanaux(personnes, personneId, canaux) {
+  const personne = trouverPersonne(personnes, personneId);
+  if (!personne) return { ok: false, erreur: "personne" };
+  if (!personne.ficheVolontaire) {
+    personne.ficheVolontaire = { partagee: false, langue: "", joindre: "", accessibilite: "", demarches: "", canaux: [] };
+  }
+  const permis = new Set(CANAUX_CONTACT.map(([id]) => id));
+  const propres = [];
+  for (const id of canaux || []) {
+    if (permis.has(id) && !propres.includes(id)) propres.push(id);
+  }
+  personne.ficheVolontaire.canaux = propres;
+  return { ok: true, personne, canaux: propres };
 }
 
 export function enregistrerFiche(personnes, personneId, champs) {

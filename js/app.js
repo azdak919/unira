@@ -54,6 +54,9 @@ import {
   reglerConsentement,
   reglerOriginaux,
   reglerPartageDocument,
+  CANAUX_CONTACT,
+  canauxContact,
+  reglerCanaux,
   reporterRendezVous,
   preparerRenouvellement,
   passeFiltreDocument,
@@ -74,7 +77,7 @@ import {
   ouvrirBillet,
   repondreBillet,
 } from "./store.js";
-import { htmlAttestation, renduAttestation, renduSpecimen } from "./specimens.js";
+import { htmlAttestation, htmlAttestationResidence, renduAttestation, renduAttestationResidence, renduSpecimen } from "./specimens.js";
 import * as pdfjs from "../vendor/pdfjs/pdf.min.js";
 import {
   ajouterNote,
@@ -82,6 +85,8 @@ import {
   assurerConversations,
   consommerJeton,
   courrielNonLu,
+  compterCanauxNonLus,
+  marquerVocauxLus,
   creerJetonIdentite,
   demanderAccesElement,
   demandeEnAttente,
@@ -119,6 +124,8 @@ import {
   interpreterEchap,
   verrouillerSession,
 } from "./sortie-rapide.js";
+import { blocSegments, prochainIndexOnglet } from "./segments.js";
+import { FORMULAIRES_QC } from "./formulaires.js";
 import { couleurNavigateur, libelleTheme, themeEnregistre, themeSombre } from "./theme.js";
 
 pdfjs.GlobalWorkerOptions.workerSrc = new URL("../vendor/pdfjs/pdf.worker.min.js", import.meta.url).href;
@@ -173,10 +180,12 @@ const NAV = {
 
 const CLASSES = { courrier: "Courrier", piece: "Pièce officielle", autre: "Autre" };
 const CATEGORIES = {
-  identite: "Pièce d’identité",
+  identite: "Identité",
   impots: "Impôts et revenus",
   sante: "Santé",
   logement: "Logement et aide",
+  aide: "Aide financière",
+  justice: "Justice",
 };
 const VALIDITES = { valide: "Valide", bientot: "Expire bientôt", expire: "Expiré" };
 const STATUTS_DEMARCHE = {
@@ -218,6 +227,8 @@ const ETAPES_PERTE = [
 let scenario = null;
 let personnes = [];
 let garderFocusSelecteur = false;
+let focusOngletClavier = false;
+let attestationGenre = "domiciliation";
 let dernierEchap = 0;
 let sortieEnCours = false;
 let toastTimer = 0;
@@ -253,7 +264,7 @@ function normaliserRoute(role, vue, reste) {
       return { vue, sous, id };
     }
     if (vue === "papiers") {
-      const sous = ["documents", "courrier"].includes(reste[0]) ? reste[0] : "documents";
+      const sous = ["documents", "courrier", "formulaires"].includes(reste[0]) ? reste[0] : "documents";
       return { vue, sous, id: null };
     }
     if (vue === "support") return { vue, sous: reste[0] || null, id: null };
@@ -269,7 +280,7 @@ function normaliserRoute(role, vue, reste) {
     return { vue, sous: null, id: reste[0] || null };
   }
   if (vue === "papiers") {
-    const sous = ["courriel", "documents", "courrier"].includes(reste[0]) ? reste[0] : "courrier";
+    const sous = ["courriel", "documents", "courrier", "formulaires"].includes(reste[0]) ? reste[0] : "courrier";
     return { vue, sous, id: null };
   }
   if (vue === "support") return { vue, sous: reste[0] || null, id: null };
@@ -308,9 +319,12 @@ function vueCorrespondante(roleCible, route) {
   return "accueil";
 }
 
-function sousNav(libelle, onglets, actif) {
-  const liens = onglets.map(([id, texte, href]) => `<a href="${href}"${id === actif ? ' aria-current="page"' : ""}><span class="pilule-texte">${echapper(texte)}</span></a>`).join("");
-  return `<nav class="sous-nav" aria-label="${echapper(libelle)}">${liens}</nav>`;
+function libelleNonLus(nombre, un, plusieurs) {
+  return nombre > 1 ? plusieurs : un;
+}
+
+function ongletSegment(id, texte, href, symbole) {
+  return { id, texte, href, icone: symbole ? icone(symbole) : "" };
 }
 
 function libelleClasse(classe) {
@@ -376,16 +390,26 @@ function carteAcces(acces, personne, role) {
     : "";
   const etiquette = acces.statut === "en-attente" ? "Demande" : acces.statut === "actif" ? "Accès en cours" : "Accès passé";
   const actions = boutonsAcces(acces, personne.id, role);
-  return `<article class="panel demande-carte acces-carte">
+  const duree = acces.duree || phraseDuree(acces);
+  const cache = acces.cache ? `<p class="acces-cache">${echapper(acces.cache)}</p>` : "";
+  return `<article class="panel demande-carte acces-carte" id="acces-${echapper(acces.id)}">
     <p class="etiquette">${etiquette}</p>
     <h3>${echapper(titre)}</h3>
     ${sous}
     <dl class="demande-faits">
       <div><dt>Pour</dt><dd>${echapper(phrasePour(acces, personne))}</dd></div>
-      <div><dt>Durée</dt><dd>${echapper(phraseDuree(acces))}</dd></div>
+      <div><dt>Durée</dt><dd>${echapper(duree)}</dd></div>
     </dl>
+    ${cache}
     ${actions ? `<div class="actions">${actions}</div>` : ""}
   </article>`;
+}
+
+function apercuDemandesQuebec(personne) {
+  const demandes = classerAcces(personne).attente.filter((acces) => acces.cache);
+  if (!demandes.length) return "";
+  const lignes = demandes.map((acces) => `<li><a class="nom-lien" href="#/membre/acces">${echapper(phraseQui(acces))}</a>${acces.duree ? ` <span class="pill pill-cours">${echapper(acces.duree)}</span>` : ""}<p>${echapper(acces.cache)}</p></li>`).join("");
+  return `<section class="section acces-apercu" aria-label="Demandes d’accès"><h2>Demandes d’accès</h2><ul>${lignes}</ul></section>`;
 }
 
 function blocAideGenerale(personne) {
@@ -472,6 +496,8 @@ function vueAccesMembre(personne) {
     ${blocAideGenerale(personne)}
     ${barreRetrait()}
     ${sectionAcces("Demandes", demandes, "Aucune demande.")}
+    ${panneauAttestationResidence()}
+    ${panneauCanaux(personne)}
     ${sectionAcces("Accès en cours", comptes.actifs.map((acces) => carteAcces(acces, personne, "membre")).join(""), "Aucun accès en cours.")}
     ${sectionAcces("Accès passés", comptes.inactifs.map((acces) => carteAcces(acces, personne, "membre")).join(""), "Aucun accès passé.")}
     ${formulaireQuitter(personne)}
@@ -508,7 +534,7 @@ function vueAccesIntervenant() {
     const fiche = fichePourRole(personne, "intervenant");
     const titre = `<h3><a class="nom-lien" href="#/intervenant/personnes/${echapper(personne.id)}">${echapper(nomComplet(personne))}</a></h3>`;
     if (!fiche) return `<article class="panel">${titre}<p class="meta">Fiche non partagée.</p></article>`;
-    return `<article class="panel">${titre}<p>${echapper(fiche.langue)}. ${echapper(fiche.joindre)}</p><p class="texte-libre">${echapper(fiche.accessibilite)}</p><p class="meta">${echapper(fiche.demarches)}</p></article>`;
+    return `<article class="panel">${titre}<p>${echapper(fiche.langue)}. ${echapper(fiche.joindre)}</p>${ligneCanaux(fiche)}<p class="texte-libre">${echapper(fiche.accessibilite)}</p><p class="meta">${echapper(fiche.demarches)}</p></article>`;
   }).join("");
   return `<p class="lede">Les mêmes demandes que la personne. Vous voyez qui, pour quoi, et pour combien de temps. C’est la personne qui accepte.</p>
     ${sectionAcces("Demandes", lignes.attente.join(""), "Aucune demande.")}
@@ -568,7 +594,7 @@ function vueAccueil(personne) {
   const carteAide = aideGeneraliseeActive(personne)
     ? `<a class="carte-action aide" href="#/membre/acces"><strong>Accès complet activé</strong><small>Vous pouvez le retirer dans Accès</small></a>`
     : `<a class="carte-action aide" href="#/membre/acces"><strong>Donner un accès complet</strong><small>Pour qu’on puisse vous aider</small></a>`;
-  return `${htmlDemandes(personne)}<p class="lede">${echapper(lede)}</p>
+  return `${htmlDemandes(personne)}${apercuDemandesQuebec(personne)}<p class="lede">${echapper(lede)}</p>
     <div class="cartes-action">
       ${carteAide}
       <a class="carte-action" href="#/membre/papiers/courrier"><strong>Lire mon courrier</strong><small>${phraseEnveloppes(enveloppes)}</small></a>
@@ -668,6 +694,7 @@ function carteDocument(personne, document) {
     <div>
       <h2>${echapper(document.nom)}</h2>
       <p class="meta">${echapper(categorie)}${document.organisme ? ` · ${echapper(document.organisme)}` : ""}${document.fichier ? ` · ${echapper(document.fichier)}` : ""}${document.expiration ? ` · expire le ${echapper(formaterMoment(document.expiration))}` : ""}</p>
+      ${ligneEcheance(document)}
       ${document.deposePar === "intervenant" ? `<p class="meta">Déposé par l’équipe d’accompagnement · ${echapper(scenario.organisme.nom)}</p>` : ""}
       <div class="doc-badges">${badgeValidite(document)}<span class="pill pill-cours">${echapper(document.conservation || document.papier || "Original à confirmer")}</span></div>
       ${voir}
@@ -727,6 +754,14 @@ function formulaireDepot(role) {
     </form>`;
 }
 
+function ligneEcheance(document) {
+  if (!document.delai && !document.expiration) return "";
+  const morceaux = [];
+  if (document.delai) morceaux.push(document.delai);
+  if (document.expiration) morceaux.push(`jusqu’au ${formaterMoment(document.expiration)}`);
+  return `<p class="echeance-doc"><span class="pill pill-recue">Échéance</span> <span>${echapper(morceaux.join(" · "))}</span></p>`;
+}
+
 function barreFiltresDocuments() {
   const boutons = [
     ["tous", "Tous"],
@@ -734,6 +769,8 @@ function barreFiltresDocuments() {
     ["impots", "Impôts"],
     ["sante", "Santé"],
     ["logement", "Logement"],
+    ["aide", "Aide financière"],
+    ["justice", "Justice"],
     ["bientot", "Expire bientôt"],
   ];
   return `<div class="actions filtres-documents">${boutons.map(([id, libelle]) => `<button type="button" class="btn" data-filtre-document="${id}" aria-pressed="${filtreDocument === id ? "true" : "false"}">${libelle}</button>`).join("")}</div>`;
@@ -745,6 +782,7 @@ function vueDocumentsMembre(personne) {
   return `${avisVerrou(personne)}
     ${htmlDemandes(personne, "document")}
     ${htmlIdentite(identiteUi, Date.now())}
+    <p class="meta">Les documents Justice restent privés, sauf si vous les partagez vous-même.</p>
     ${barreFiltresDocuments()}
     <section class="section"><div class="doc-grille">${cartes || `<p class="empty-state">Aucun document pour ce filtre.</p>`}</div></section>
     ${formulaireDepot("membre")}`;
@@ -868,7 +906,8 @@ function vueCourrierMembre(personne) {
   return `<article class="panel"><p class="etiquette">Adresse de correspondance</p><p class="texte-libre">${carteAdresse(personne)}</p><p>Cette adresse ne révèle pas votre lieu de vie.</p><p class="meta">Elle a l’apparence d’une adresse civique et reste la même si vous déménagez.</p>
     <label class="ligne-choix"><input type="checkbox" data-protection${protection}> Mode protection</label>
     <p class="meta">Le mode protection rappelle à l’équipe de garder le lieu de vie confidentiel.</p>
-    <div class="actions"><button type="button" class="btn primary" data-attestation>Voir l’attestation de domiciliation</button></div></article>
+    <div class="actions"><button type="button" class="btn primary" data-attestation>Voir l’attestation de domiciliation</button><button type="button" class="btn" data-attestation-residence>Voir l’attestation de résidence</button></div>
+    <p class="meta">L’attestation de résidence se montre au comptoir de Services Québec ou de l’Office municipal d’habitation. La voie papier existe toujours.</p></article>
     <p class="lede">${echapper(suite)} L’ouverture est faite par une personne désignée au courrier, pas par votre équipe d’accompagnement.</p>
     <article class="panel fait"><p class="etiquette">Au comptoir</p><p class="fait-valeur">${phraseEnveloppes(nombre)}</p>${rappel ? `<p class="meta">Domiciliation à renouveler le ${echapper(formaterMoment(personne.domiciliation.echeance))}. Rappel automatique le ${echapper(formaterMoment(rappel))}.</p>` : ""}</article>
     <section class="section"><h2>Enveloppes</h2><div class="pile">${plis || `<p class="empty-state">Aucune enveloppe pour le moment.</p>`}</div></section>
@@ -1170,7 +1209,7 @@ function vueCourrierIntervenant() {
       ? `<p><span class="pill pill-recue">Mode protection</span></p><p class="meta">Garder le lieu de vie confidentiel. L’adresse affichée est l’adresse de correspondance.</p>`
       : "";
     const plis = personne.plis.map((pli) => `<p class="texte-libre"><strong>${echapper(pli.description)}</strong> — ${echapper(phrasePliIntervenant(pli))}</p>`).join("");
-    return `<article class="panel"><h2><a class="nom-lien" href="#/intervenant/personnes/${echapper(personne.id)}">${echapper(nomComplet(personne))}</a></h2><p class="fait-valeur">${phraseEnveloppes(nombre)}</p>${protection}${ligneProcuration}${plis}<div class="actions"><button type="button" class="btn primary" data-lettre="${echapper(personne.id)}">Simuler l’arrivée d’une lettre</button></div></article>`;
+    return `<article class="panel"><h2><a class="nom-lien" href="#/intervenant/personnes/${echapper(personne.id)}">${echapper(nomComplet(personne))}</a></h2><p class="fait-valeur">${phraseEnveloppes(nombre)}</p>${protection}${ligneProcuration}${plis}<div class="actions"><button type="button" class="btn" data-attestation-residence data-personne="${echapper(personne.id)}">Voir l’attestation de résidence</button><button type="button" class="btn primary" data-lettre="${echapper(personne.id)}">Simuler l’arrivée d’une lettre</button></div><p class="meta">La voie papier existe toujours. Le spécimen se montre au comptoir.</p></article>`;
   }).join("");
   return `<p class="lede">L’adresse de correspondance a l’apparence d’une adresse civique. Les enveloppes rigides ne sont pas ouvertes. Vous n’êtes pas la personne désignée au courrier.</p><div class="pile">${cartes}</div>`;
 }
@@ -1473,10 +1512,54 @@ function listeBillets(role, source) {
   return `<div class="actions">${filtres}</div><div class="pile">${cartes || `<p class="empty-state">Aucun billet dans ce filtre.</p>`}</div>`;
 }
 
+function ligneCanaux(fiche) {
+  const ordre = Array.isArray(fiche?.canaux) ? fiche.canaux : [];
+  if (!ordre.length) return `<p class="meta">Aucun canal préféré. Le téléphone n’est pas exigé.</p>`;
+  const noms = ordre.map((id) => CANAUX_CONTACT.find(([cle]) => cle === id)?.[1] || id);
+  return `<p>Canaux préférés : ${echapper(noms.join(", "))}.</p>`;
+}
+
+function panneauCanaux(personne) {
+  const ordre = canauxContact(personne);
+  const lignes = ordre.map((id, index) => {
+    const nom = CANAUX_CONTACT.find(([cle]) => cle === id)?.[1] || id;
+    return `<li class="canal-ligne"><strong>${index + 1}. ${echapper(nom)}</strong><button type="button" class="btn" data-canal="${echapper(id)}" data-canal-action="monter">Monter</button><button type="button" class="btn" data-canal="${echapper(id)}" data-canal-action="descendre">Descendre</button><button type="button" class="btn" data-canal="${echapper(id)}" data-canal-action="retirer">Retirer</button></li>`;
+  }).join("");
+  const restants = CANAUX_CONTACT.filter(([id]) => !ordre.includes(id));
+  const ajouter = restants.map(([id, nom]) => `<button type="button" class="btn" data-canal="${echapper(id)}" data-canal-action="ajouter">Ajouter ${echapper(nom)}</button>`).join("");
+  return `<section class="panel" id="comment-me-joindre"><h2>Comment me joindre</h2><p>Aucun canal n’est obligatoire. Le téléphone et l’adresse civique ne sont pas exigés. Classez seulement les canaux que vous voulez.</p><ol class="canaux-liste">${lignes || `<li><p class="empty-state">Aucun canal choisi.</p></li>`}</ol>${ajouter ? `<div class="actions canaux-ajouter">${ajouter}</div>` : ""}</section>`;
+}
+
+function panneauAttestationResidence() {
+  return `<article class="panel"><h2>Attestation de résidence</h2><p>Spécimen à imprimer ou à montrer au comptoir de Services Québec ou de l’Office municipal d’habitation. La voie papier existe toujours.</p><div class="actions"><button type="button" class="btn primary" data-attestation-residence>Voir l’attestation de résidence</button></div></article>`;
+}
+
+function vueFormulaires() {
+  const cartes = FORMULAIRES_QC.map((fiche) => `<article class="panel fiche-formulaire">
+    <h2>${echapper(fiche.titre)}</h2>
+    <p class="organisme meta">${echapper(fiche.organisme)}</p>
+    <dl class="fiche-champs">
+      <div><dt>À quoi ça sert</dt><dd>${echapper(fiche.sert)}</dd></div>
+      <div><dt>Sans adresse fixe</dt><dd>${echapper(fiche.sansAdresse)}</dd></div>
+      <div><dt>Voie sans numérique</dt><dd>${echapper(fiche.voie)}</dd></div>
+      <div><dt>Délai ou frais</dt><dd>${echapper(fiche.delai)}</dd></div>
+    </dl>
+    <a class="lien-officiel" href="${echapper(fiche.href)}" target="_blank" rel="noopener noreferrer">Page officielle<span class="sr-only"> (nouvel onglet)</span></a>
+  </article>`).join("");
+  return `<p class="lede">Huit démarches fréquentes au Québec. Unira ne dépose pas la demande à votre place. Le lien ouvre le site de l’organisme.</p><div class="pile">${cartes}</div>`;
+}
+
+function ongletsSupport() {
+  return [
+    ongletSegment("billets", "Billets", "#/intervenant/support", "support"),
+    ongletSegment("perte", "Perte ou vol", "#/intervenant/support/perte", "perte"),
+  ];
+}
+
 function vueSupport(role) {
   const route = lireRoute();
   if (role === "intervenant" && route.sous === "perte") {
-    return `${sousNav("Support", [["billets", "Billets", "#/intervenant/support"], ["perte", "Perte ou vol", "#/intervenant/support/perte"]], "perte")}${vuePerte()}`;
+    return blocSegments({ libelle: "Support", onglets: ongletsSupport(), actif: "perte", panneauId: "panneau-support" }, vuePerte());
   }
   if (route.sous && route.sous !== "perte") {
     const trouve = billetVisiblePour(personnes, route.sous, role, scenario.membreDemo);
@@ -1490,45 +1573,70 @@ function vueSupport(role) {
   for (const personne of gens) {
     for (const billet of billetsPersonne(personne)) source.push({ personne, billet });
   }
-  const nav = role === "intervenant"
-    ? sousNav("Support", [["billets", "Billets", "#/intervenant/support"], ["perte", "Perte ou vol", "#/intervenant/support/perte"]], "billets")
-    : "";
   const lede = role === "membre"
     ? `<p class="lede">Décrivez ce qui bloque. L’équipe vous répond ici. Pour un appareil perdu, choisissez ce sujet : la récupération sans téléphone démarre en même temps.</p>`
     : `<p class="lede">Les billets ouverts par les personnes, et ceux que vous ouvrez au comptoir. Un appareil perdu se suit dans Perte ou vol.</p>`;
-  return `${nav}${lede}${formulaireBillet(role)}${listeBillets(role, source)}${role === "membre" ? panneauRecuperation(membreDemo(), "membre") : ""}`;
+  const corps = `${lede}${formulaireBillet(role)}${listeBillets(role, source)}${role === "membre" ? panneauRecuperation(membreDemo(), "membre") : ""}`;
+  if (role !== "intervenant") return corps;
+  return blocSegments({ libelle: "Support", onglets: ongletsSupport(), actif: "billets", panneauId: "panneau-support" }, corps);
 }
 
 function vueMessages(personne, sous, id) {
+  const canal = sous || "courriel";
+  if (canal === "telephone" && marquerVocauxLus(personne)) sauvegarder();
+  if (canal === "textos" && id && id !== "nouveau") {
+    const marque = marquerConversationLue(personnes, personne.id, id);
+    if (marque.change) sauvegarder();
+  }
+  const comptes = compterCanauxNonLus(personne);
   const onglets = [
-    ["courriel", "Courriel", "#/membre/messages/courriel"],
-    ["textos", "Messagerie texte", "#/membre/messages/textos"],
-    ["telephone", "Téléphone", "#/membre/messages/telephone"],
+    { ...ongletSegment("courriel", "Courriel", "#/membre/messages/courriel", "courriel"), compteur: comptes.courriel, compteurLibelle: libelleNonLus(comptes.courriel, "courriel non lu", "courriels non lus") },
+    { ...ongletSegment("textos", "Messagerie texte", "#/membre/messages/textos", "textos"), compteur: comptes.textos, compteurLibelle: libelleNonLus(comptes.textos, "conversation non lue", "conversations non lues") },
+    { ...ongletSegment("telephone", "Téléphone", "#/membre/messages/telephone", "telephone"), compteur: comptes.telephone, compteurLibelle: libelleNonLus(comptes.telephone, "message vocal non lu", "messages vocaux non lus") },
   ];
-  const corps = sous === "telephone" ? vueTelephone(personne) : sous === "textos" ? vueTextos(personne) : vueCourrielMembre(personne, id);
-  return `${sousNav("Messages", onglets, sous || "courriel")}${corps}`;
+  const corps = canal === "telephone" ? vueTelephone(personne) : canal === "textos" ? vueTextos(personne) : vueCourrielMembre(personne, id);
+  return blocSegments({
+    libelle: "Canal de communication",
+    onglets,
+    actif: canal,
+    panneauId: "panneau-messages",
+    variante: "canaux",
+  }, corps);
 }
 
 function vuePapiers(role, sous) {
+  const base = role === "membre" ? "#/membre/papiers" : "#/intervenant/papiers";
   const onglets = role === "membre"
-    ? [["documents", "Coffre-fort", "#/membre/papiers/documents"], ["courrier", "Courrier", "#/membre/papiers/courrier"]]
-    : [["courrier", "Courrier", "#/intervenant/papiers/courrier"], ["documents", "Coffre-fort", "#/intervenant/papiers/documents"], ["courriel", "Courriels", "#/intervenant/papiers/courriel"]];
-  const courant = sous || onglets[0][0];
+    ? [
+      ongletSegment("documents", "Coffre-fort", `${base}/documents`, "documents"),
+      ongletSegment("courrier", "Courrier", `${base}/courrier`, "courrier"),
+      ongletSegment("formulaires", "Formulaires", `${base}/formulaires`, "demarches"),
+    ]
+    : [
+      ongletSegment("courrier", "Courrier", `${base}/courrier`, "courrier"),
+      ongletSegment("documents", "Coffre-fort", `${base}/documents`, "documents"),
+      ongletSegment("formulaires", "Formulaires", `${base}/formulaires`, "demarches"),
+      ongletSegment("courriel", "Courriels", `${base}/courriel`, "courriel"),
+    ];
+  const courant = sous || onglets[0].id;
   let corps = "";
-  if (role === "membre") corps = courant === "courrier" ? vueCourrierMembre(membreDemo()) : vueDocumentsMembre(membreDemo());
+  if (courant === "formulaires") corps = vueFormulaires();
+  else if (role === "membre") corps = courant === "courrier" ? vueCourrierMembre(membreDemo()) : vueDocumentsMembre(membreDemo());
   else if (courant === "documents") corps = vueDocumentsIntervenant();
   else if (courant === "courriel") corps = vueCourrielIntervenant();
   else corps = vueCourrierIntervenant();
-  return `${sousNav("Courrier et papiers", onglets, courant)}${corps}`;
+  return blocSegments({ libelle: "Courrier et papiers", onglets, actif: courant, panneauId: "panneau-papiers" }, corps);
 }
 
 function vueSuivi(sous) {
   const onglets = [
-    ["personnes", "Personnes", "#/intervenant/personnes"],
-    ["demarches", "Démarches", "#/intervenant/personnes/demarches"],
+    ongletSegment("personnes", "Personnes", "#/intervenant/personnes", "personnes"),
+    ongletSegment("demarches", "Démarches", "#/intervenant/personnes/demarches", "demarches"),
   ];
-  if (sous === "demarches") return `${sousNav("Personnes", onglets, "demarches")}${vueDemarches()}`;
-  return `${sousNav("Personnes", onglets, "personnes")}<p class="lede">Les personnes que vous accompagnez. Ouvrez une fiche pour le numéro, le courrier et les documents.</p>${vuePersonnes()}`;
+  if (sous === "demarches") {
+    return blocSegments({ libelle: "Personnes", onglets, actif: "demarches", panneauId: "panneau-personnes" }, vueDemarches());
+  }
+  return blocSegments({ libelle: "Personnes", onglets, actif: "personnes", panneauId: "panneau-personnes" }, `<p class="lede">Les personnes que vous accompagnez. Ouvrez une fiche pour le numéro, le courrier et les documents.</p>${vuePersonnes()}`);
 }
 
 function vueNotes(role) {
@@ -1875,6 +1983,11 @@ function afficher(options = {}) {
   const bulles = document.querySelector(".bulles");
   if (bulles) bulles.scrollTop = bulles.scrollHeight;
   const focus = options.focus || (route.sous === "consentements" ? "qui-voit-quoi" : "");
+  if (focus === "onglet-courant") {
+    document.querySelector("#admin-main [role='tab'][aria-selected='true']")?.focus({ preventScroll: true });
+    garderFocusSelecteur = false;
+    return;
+  }
   if (focus && !garderFocusSelecteur) {
     const cible = document.getElementById(focus);
     if (cible) {
@@ -2614,8 +2727,15 @@ function onClic(event) {
     toast("Statut du billet mis à jour.");
     return;
   }
-  if (event.target.closest("[data-attestation]")) {
-    ouvrirAttestation(scenario.membreDemo);
+  const attestationBtn = event.target.closest("[data-attestation], [data-attestation-residence]");
+  if (attestationBtn) {
+    const genre = attestationBtn.hasAttribute("data-attestation-residence") ? "residence" : "domiciliation";
+    ouvrirAttestation(attestationBtn.dataset.personne || scenario.membreDemo, genre);
+    return;
+  }
+  const canalBtn = event.target.closest("[data-canal-action]");
+  if (canalBtn) {
+    reglerOrdreCanaux(canalBtn.dataset.canal, canalBtn.dataset.canalAction);
     return;
   }
   if (event.target.closest("#telecharger-attestation")) {
@@ -3106,25 +3226,53 @@ function ouvrirApercu(personneId, documentId) {
   if (!boite.open) boite.showModal();
 }
 
-function ouvrirAttestation(personneId) {
+function reglerOrdreCanaux(id, action) {
+  const ordre = canauxContact(membreDemo());
+  const index = ordre.indexOf(id);
+  if (action === "ajouter") {
+    if (index < 0) ordre.push(id);
+  } else if (index >= 0 && action === "retirer") {
+    ordre.splice(index, 1);
+  } else if (index >= 0 && action === "monter" && index > 0) {
+    [ordre[index - 1], ordre[index]] = [ordre[index], ordre[index - 1]];
+  } else if (index >= 0 && action === "descendre" && index < ordre.length - 1) {
+    [ordre[index + 1], ordre[index]] = [ordre[index], ordre[index + 1]];
+  } else {
+    return;
+  }
+  const resultat = reglerCanaux(personnes, scenario.membreDemo, ordre);
+  if (!resultat.ok) return;
+  sauvegarder();
+  afficher({ focus: "comment-me-joindre" });
+  toast("Canaux mis à jour. Aucun n’est obligatoire.");
+}
+
+function ouvrirAttestation(personneId, genre = "domiciliation") {
   const personne = trouverPersonne(personnes, personneId);
   if (!personne) return;
+  attestationGenre = genre === "residence" ? "residence" : "domiciliation";
   const boite = document.getElementById("apercu");
-  document.getElementById("apercu-titre").textContent = "Attestation";
+  document.getElementById("apercu-titre").textContent = attestationGenre === "residence" ? "Attestation de résidence" : "Attestation de domiciliation";
   document.getElementById("telecharger-attestation").hidden = false;
   document.getElementById("imprimer-attestation").hidden = false;
   const corps = document.getElementById("apercu-corps");
   corps.classList.remove("agrandi");
-  corps.innerHTML = renduAttestation(personne, scenario.aujourdhui);
+  corps.innerHTML = attestationGenre === "residence"
+    ? renduAttestationResidence(personne, scenario.aujourdhui)
+    : renduAttestation(personne, scenario.aujourdhui);
   if (!boite.open) boite.showModal();
 }
 
 function telechargerAttestation(personne) {
-  const page = htmlAttestation(personne, scenario.aujourdhui);
+  const page = attestationGenre === "residence"
+    ? htmlAttestationResidence(personne, scenario.aujourdhui)
+    : htmlAttestation(personne, scenario.aujourdhui);
   const lien = document.createElement("a");
   const url = URL.createObjectURL(new Blob([page], { type: "text/html" }));
   lien.href = url;
-  lien.download = "attestation-domiciliation-specimen.html";
+  lien.download = attestationGenre === "residence"
+    ? "attestation-residence-specimen.html"
+    : "attestation-domiciliation-specimen.html";
   lien.click();
   setTimeout(() => URL.revokeObjectURL(url), 1500);
   toast("Spécimen téléchargé dans ce navigateur.");
@@ -3188,6 +3336,25 @@ function onEchap(event) {
   }
 }
 
+function onToucheSegment(event) {
+  const onglet = event.target.closest?.("[role='tab']");
+  if (!onglet || !onglet.closest("[role='tablist']")) return;
+  if (!["ArrowRight", "ArrowLeft", "Home", "End"].includes(event.key)) return;
+  const liste = onglet.closest("[role='tablist']");
+  const onglets = [...liste.querySelectorAll("[role='tab']")];
+  const index = onglets.indexOf(onglet);
+  if (index < 0) return;
+  event.preventDefault();
+  const cible = onglets[prochainIndexOnglet(index, onglets.length, event.key)];
+  const href = cible.getAttribute("href") || "";
+  if (href && location.hash !== href) {
+    focusOngletClavier = true;
+    location.hash = href;
+    return;
+  }
+  cible.focus();
+}
+
 function onToucheSelecteur(event) {
   const touches = ["ArrowRight", "ArrowLeft", "ArrowDown", "ArrowUp"];
   if (!touches.includes(event.key)) return;
@@ -3235,6 +3402,7 @@ function demarrer() {
     zone.requestSubmit();
   });
   document.querySelector(".vue-switch").addEventListener("keydown", onToucheSelecteur);
+  document.addEventListener("keydown", onToucheSegment);
   document.getElementById("boite-revenir").addEventListener("close", (event) => {
     if (event.target.returnValue !== "ok") return;
     effacerPersonnes(localStorage);
@@ -3255,7 +3423,8 @@ function demarrer() {
     const route = lireRoute();
     const gardeContact = route.vue === "messages" && route.sous === "textos" && route.id === "nouveau";
     if (!gardeContact) texteUi.contactId = "";
-    const focus = focusDiffere || "titre";
+    const focus = focusOngletClavier ? "onglet-courant" : (focusDiffere || "titre");
+    focusOngletClavier = false;
     focusDiffere = "";
     afficher({ focus });
   });

@@ -30,6 +30,26 @@ export function courrielNonLu(courriel) {
   return courriel?.dossier !== "envoyes" && courriel?.lu !== true;
 }
 
+export function compterCanauxNonLus(personne) {
+  const courriel = (personne?.courriels || []).filter(courrielNonLu).length;
+  const textos = (personne?.conversations || []).filter((conversation) =>
+    (conversation.messages || []).some((message) => message.de === "entrant" && message.lu === false),
+  ).length;
+  const telephone = (personne?.vocaux || []).filter((vocal) => vocal.lu === false).length;
+  return { courriel, textos, telephone };
+}
+
+export function marquerVocauxLus(personne) {
+  let change = false;
+  for (const vocal of personne?.vocaux || []) {
+    if (vocal.lu === false) {
+      vocal.lu = true;
+      change = true;
+    }
+  }
+  return change;
+}
+
 export function filtrerCourriels(courriels, dossier, recherche) {
   const question = String(recherche || "").trim().toLocaleLowerCase("fr");
   return [...(courriels || [])]
