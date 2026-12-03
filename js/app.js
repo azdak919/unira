@@ -60,6 +60,9 @@ import {
   passeFiltreBillet,
   billetVisiblePour,
   accesEquipeActif,
+  aideGeneraliseeActive,
+  donnerAideGeneralisee,
+  retirerTousLesAcces,
   repondreAccesEquipe,
   resumeCourriel,
   signalerPerte,
@@ -116,6 +119,7 @@ import {
   interpreterEchap,
   verrouillerSession,
 } from "./sortie-rapide.js";
+import { couleurNavigateur, libelleTheme, themeEnregistre, themeSombre } from "./theme.js";
 
 pdfjs.GlobalWorkerOptions.workerSrc = new URL("../vendor/pdfjs/pdf.worker.min.js", import.meta.url).href;
 const POLICE_PDF = new URL("../vendor/pdfjs/standard_fonts/", import.meta.url).href;
@@ -305,7 +309,7 @@ function vueCorrespondante(roleCible, route) {
 }
 
 function sousNav(libelle, onglets, actif) {
-  const liens = onglets.map(([id, texte, href]) => `<a href="${href}"${id === actif ? ' aria-current="page"' : ""}>${echapper(texte)}</a>`).join("");
+  const liens = onglets.map(([id, texte, href]) => `<a href="${href}"${id === actif ? ' aria-current="page"' : ""}><span class="pilule-texte">${echapper(texte)}</span></a>`).join("");
   return `<nav class="sous-nav" aria-label="${echapper(libelle)}">${liens}</nav>`;
 }
 
@@ -320,50 +324,90 @@ function journalDocument(document) {
   return `<div class="journal-bloc"><h3 class="journal-titre">Qui l’a vu</h3><ul class="journal">${items}</ul></div>`;
 }
 
-function titreAcces(acces) {
-  const equipe = acces.equipe ? ` · ${acces.equipe}` : "";
-  const contact = acces.contact ? ` — ${acces.contact}` : "";
-  return `${acces.organisme}${equipe}${contact}`;
+function phraseQui(acces) {
+  if (acces.contact && acces.organisme) return `${acces.contact} · ${acces.organisme}`;
+  return acces.contact || acces.organisme || "Une équipe";
 }
 
-function lignePeriodeAcces(acces) {
-  if (acces.statut === "actif" && acces.dateActivation) return `Activé le ${formaterMoment(acces.dateActivation)}`;
-  if (acces.statut === "en-attente" && acces.dateDemande) return `Demande envoyée le ${formaterMoment(acces.dateDemande)}`;
-  if (acces.dateActivation && acces.dateFin) {
-    const motif = acces.motifDetail ? ` · ${acces.motifDetail}` : "";
-    return `Actif du ${formaterMoment(acces.dateActivation)} au ${formaterMoment(acces.dateFin)}${motif}`;
+function phrasePour(acces, personne) {
+  if (aideGeneraliseeActive(personne) && acces.equipeSoins && acces.statut === "actif") {
+    return "Courrier, papiers, agenda et démarches";
   }
-  if (acces.motifDetail && acces.dateFin) return `${acces.motifDetail} le ${formaterMoment(acces.dateFin)}`;
-  return acces.motifDetail || "";
+  return String(acces.portee || "Pour vous aider")
+    .replace(/\.$/, "")
+    .replace("Documents choisis un à un et suivi administratif", "Les documents que vous choisissez")
+    .replace("Documents que la personne choisit, un à un, et le suivi administratif", "Les documents que vous choisissez");
+}
+
+function phraseDuree(acces) {
+  if (acces.statut === "actif" || acces.statut === "en-attente") return "Jusqu’à ce que vous le retiriez";
+  if (acces.dateActivation && acces.dateFin) {
+    return `Du ${formaterMoment(acces.dateActivation)} au ${formaterMoment(acces.dateFin)}`;
+  }
+  if (acces.dateFin) return `Terminé le ${formaterMoment(acces.dateFin)}`;
+  return "Jusqu’à ce que vous le retiriez";
 }
 
 function boutonsAcces(acces, personneId, role) {
   const base = `data-personne="${echapper(personneId)}" data-acces-id="${echapper(acces.id)}"`;
   if (role === "membre") {
     if (acces.statut === "actif") {
-      return `<button type="button" class="btn acces-bouton" data-acces-action="retirer" ${base}>Retirer l’accès immédiatement</button>`;
+      return `<button type="button" class="btn acces-bouton" data-acces-action="retirer" ${base}>Retirer cet accès</button>`;
     }
     if (acces.statut === "en-attente") {
-      return `<button type="button" class="btn primary acces-bouton" data-acces-action="autoriser" ${base}>Autoriser l’accès</button><button type="button" class="btn acces-bouton" data-acces-action="refuser" ${base}>Refuser</button>`;
+      return `<button type="button" class="btn primary acces-bouton" data-acces-action="autoriser" ${base}>Accepter</button><button type="button" class="btn acces-bouton" data-acces-action="refuser" ${base}>Refuser</button>`;
     }
-    return `<button type="button" class="btn primary acces-bouton" data-acces-action="reactiver" ${base}>Réactiver l’accès</button>`;
+    return `<button type="button" class="btn primary acces-bouton" data-acces-action="reactiver" ${base}>Redonner l’accès</button>`;
   }
   if (acces.statut === "en-attente") {
     return `<button type="button" class="btn acces-bouton" data-acces-action="annuler" ${base}>Annuler la demande</button>`;
   }
   if (acces.statut === "inactif") {
-    const libelle = acces.dateActivation ? "Demander l’accès à nouveau" : "Demander l’accès";
-    return `<button type="button" class="btn primary acces-bouton" data-acces-action="demander" ${base}>${libelle}</button>`;
+    return `<button type="button" class="btn primary acces-bouton" data-acces-action="demander" ${base}>Demander l’accès</button>`;
   }
   return "";
 }
 
 function carteAcces(acces, personne, role) {
-  const qui = role === "intervenant"
-    ? `<p><a class="nom-lien" href="#/intervenant/personnes/${echapper(personne.id)}">${echapper(nomComplet(personne))}</a></p>`
+  const qui = phraseQui(acces);
+  const titre = role === "intervenant" ? nomComplet(personne) : qui;
+  const sous = role === "intervenant"
+    ? `<p class="meta"><a class="nom-lien" href="#/intervenant/personnes/${echapper(personne.id)}">${echapper(qui)}</a></p>`
     : "";
+  const etiquette = acces.statut === "en-attente" ? "Demande" : acces.statut === "actif" ? "Accès en cours" : "Accès passé";
   const actions = boutonsAcces(acces, personne.id, role);
-  return `<article class="panel acces-carte"><h3>${echapper(titreAcces(acces))}</h3>${qui}<p class="meta">Portée : ${echapper(acces.portee)}</p><p class="meta">${echapper(lignePeriodeAcces(acces))}</p>${actions ? `<div class="actions">${actions}</div>` : ""}</article>`;
+  return `<article class="panel demande-carte acces-carte">
+    <p class="etiquette">${etiquette}</p>
+    <h3>${echapper(titre)}</h3>
+    ${sous}
+    <dl class="demande-faits">
+      <div><dt>Pour</dt><dd>${echapper(phrasePour(acces, personne))}</dd></div>
+      <div><dt>Durée</dt><dd>${echapper(phraseDuree(acces))}</dd></div>
+    </dl>
+    ${actions ? `<div class="actions">${actions}</div>` : ""}
+  </article>`;
+}
+
+function blocAideGenerale(personne) {
+  const prenom = scenario.intervenant.prenom;
+  if (aideGeneraliseeActive(personne)) {
+    return `<section class="panel aide-generale" id="aide-generale">
+      <h2>Aide généralisée</h2>
+      <p><span class="pill pill-repondue">Accès complet activé</span></p>
+      <p>${echapper(prenom)} voit votre courrier, vos papiers, votre agenda et vos démarches, pour vous aider.</p>
+      <p class="meta">Durée : jusqu’à ce que vous le retiriez.</p>
+    </section>`;
+  }
+  return `<section class="panel aide-generale" id="aide-generale">
+    <h2>Aide généralisée</h2>
+    <p>${echapper(prenom)} pourra voir votre courrier, vos papiers, votre agenda et vos démarches, pour vous aider.</p>
+    <p class="meta">Durée : jusqu’à ce que vous le retiriez.</p>
+    <div class="actions"><button type="button" class="btn primary" data-aide-generale>Donner un accès complet pour m’aider</button></div>
+  </section>`;
+}
+
+function barreRetrait() {
+  return `<div class="acces-outils"><button type="button" class="btn" data-ouvrir-retrait>Retirer les accès</button></div>`;
 }
 
 function sectionAcces(titre, cartes, vide) {
@@ -424,14 +468,17 @@ function formulaireFiche(personne) {
 
 function vueAccesMembre(personne) {
   const comptes = classerAcces(personne);
-  return `<p class="lede">Vous voyez qui a accès en ce moment, qui attend votre réponse, et qui y a déjà eu accès. Chaque document reste choisi un à un.</p>
-    ${sectionAcces("Partages actifs", comptes.actifs.map((acces) => carteAcces(acces, personne, "membre")).join(""), "Aucun partage actif.")}
-    ${sectionAcces("En attente de réponse", comptes.attente.map((acces) => carteAcces(acces, personne, "membre")).join(""), "Aucune demande en attente.")}
-    ${sectionAcces("Inactifs (actifs par le passé)", comptes.inactifs.map((acces) => carteAcces(acces, personne, "membre")).join(""), "Aucun accès passé.")}
+  const demandes = `${comptes.attente.map((acces) => carteAcces(acces, personne, "membre")).join("")}${htmlDemandes(personne)}`;
+  return `<p class="lede">Qui demande, pour quoi, et pour combien de temps.</p>
+    ${blocAideGenerale(personne)}
+    ${barreRetrait()}
+    ${sectionAcces("Demandes", demandes, "Aucune demande.")}
+    ${sectionAcces("Accès en cours", comptes.actifs.map((acces) => carteAcces(acces, personne, "membre")).join(""), "Aucun accès en cours.")}
+    ${sectionAcces("Accès passés", comptes.inactifs.map((acces) => carteAcces(acces, personne, "membre")).join(""), "Aucun accès passé.")}
     ${formulaireQuitter(personne)}
     ${formulaireLier(personne)}
     ${formulaireFiche(personne)}
-    <section class="section"><h2>Qui voit quoi</h2>${vueConsentements(personne)}</section>`;
+    <section class="section"><h2>Vos choix</h2>${vueConsentements(personne)}</section>`;
 }
 
 function pastilleAccesEquipe(personne) {
@@ -456,7 +503,7 @@ function vueAccesIntervenant() {
   });
   const choix = sansDemande.map((personne) => `<option value="${echapper(personne.id)}">${echapper(nomComplet(personne))}</option>`).join("");
   const formulaire = sansDemande.length
-    ? `<form class="panel" data-action="demande-acces" novalidate><h2>Demander l’accès à l’équipe d’accompagnement</h2><div class="field"><label for="demande-personne">Personne</label><select id="demande-personne" name="personne">${choix}</select></div><div class="actions"><button class="btn primary" type="submit">Demander l’accès</button></div></form>`
+    ? `<form class="panel" data-action="demande-acces" novalidate><h2>Demander l’accès</h2><p>La personne reçoit la demande et choisit d’accepter ou de refuser.</p><div class="field"><label for="demande-personne">Personne</label><select id="demande-personne" name="personne">${choix}</select></div><div class="actions"><button class="btn primary" type="submit">Demander l’accès</button></div></form>`
     : "";
   const fiches = personnes.map((personne) => {
     const fiche = fichePourRole(personne, "intervenant");
@@ -464,12 +511,12 @@ function vueAccesIntervenant() {
     if (!fiche) return `<article class="panel">${titre}<p class="meta">Fiche non partagée.</p></article>`;
     return `<article class="panel">${titre}<p>${echapper(fiche.langue)}. ${echapper(fiche.joindre)}</p><p class="texte-libre">${echapper(fiche.accessibilite)}</p><p class="meta">${echapper(fiche.demarches)}</p></article>`;
   }).join("");
-  return `<p class="lede">Les mêmes accès que la personne voit chez elle. Une demande envoyée ici attend sa réponse. La note volontaire apparaît seulement si la personne l’a partagée.</p>
-    ${sectionAcces("Partages actifs", lignes.actifs.join(""), "Aucun partage actif.")}
-    ${sectionAcces("En attente de réponse", lignes.attente.join(""), "Aucune demande en attente.")}
-    ${sectionAcces("Inactifs (actifs par le passé)", lignes.inactifs.join(""), "Aucun accès passé.")}
+  return `<p class="lede">Les mêmes demandes que la personne. Vous voyez qui, pour quoi, et pour combien de temps. C’est elle qui accepte.</p>
+    ${sectionAcces("Demandes", lignes.attente.join(""), "Aucune demande.")}
+    ${sectionAcces("Accès en cours", lignes.actifs.join(""), "Aucun accès en cours.")}
+    ${sectionAcces("Accès passés", lignes.inactifs.join(""), "Aucun accès passé.")}
     <section class="section"><h2>Ce que la personne veut qu’on sache</h2><div class="pile">${fiches}</div></section>
-    <section class="section"><h2>Choix de la personne</h2><p class="meta">Ces choix se règlent dans l’onglet Accès de la personne. Vous ne les modifiez pas.</p><div class="pile">${personnes.map((personne) => `<article class="panel"><h3><a class="nom-lien" href="#/intervenant/personnes/${echapper(personne.id)}">${echapper(nomComplet(personne))}</a></h3><p>Partage de documents\u00a0: ${personne.consentements.partage ? "oui" : "non"}. Textos\u00a0: ${personne.consentements.textos ? "oui" : "non"}. Ouverture du courrier\u00a0: ${personne.consentements.ouvrirCourrier ? "oui" : "remettre fermé"}.</p></article>`).join("")}</div></section>
+    <section class="section"><h2>Choix de la personne</h2><p class="meta">Ces choix se règlent chez la personne. Vous ne les changez pas.</p><div class="pile">${personnes.map((personne) => `<article class="panel"><h3><a class="nom-lien" href="#/intervenant/personnes/${echapper(personne.id)}">${echapper(nomComplet(personne))}</a></h3><p>Papiers\u00a0: ${personne.consentements.partage ? "partagés" : "fermés"}. Textos\u00a0: ${personne.consentements.textos ? "oui" : "non"}. Courrier\u00a0: ${personne.consentements.ouvrirCourrier ? "peut être ouvert" : "remettre fermé"}.${aideGeneraliseeActive(personne) ? " Accès complet activé." : ""}</p></article>`).join("")}</div></section>
     ${formulaire}`;
 }
 
@@ -519,8 +566,12 @@ function vueAccueil(personne) {
     ? `${prochain.objet}, le ${formaterMoment(prochain.date, prochain.heure)}`
     : "Aucun rendez-vous à venir";
   const lede = "Choisissez par où commencer.";
+  const carteAide = aideGeneraliseeActive(personne)
+    ? `<a class="carte-action aide" href="#/membre/acces"><strong>Accès complet activé</strong><small>Vous pouvez le retirer dans Accès</small></a>`
+    : `<a class="carte-action aide" href="#/membre/acces"><strong>Donner un accès complet</strong><small>Pour qu’on puisse vous aider</small></a>`;
   return `${htmlDemandes(personne)}<p class="lede">${echapper(lede)}</p>
     <div class="cartes-action">
+      ${carteAide}
       <a class="carte-action" href="#/membre/papiers/courrier"><strong>Lire mon courrier</strong><small>${phraseEnveloppes(enveloppes)}</small></a>
       <a class="carte-action" href="#/membre/papiers/documents"><strong>Ouvrir le coffre-fort</strong><small>Pièces et lettres</small></a>
       <a class="carte-action" href="#/membre/messages/courriel"><strong>Voir mes messages</strong><small>Courriel et messagerie texte</small></a>
@@ -1041,6 +1092,7 @@ function vueDemarches() {
   const cartes = [];
   for (const personne of personnes) {
     if (filtreDemarche.personne && personne.id !== filtreDemarche.personne) continue;
+    if (personne.voirDemarches === false) continue;
     for (const demarche of personne.demarches || []) {
       if (filtreDemarche.statut && demarche.statut !== filtreDemarche.statut) continue;
       const cours = avancement(demarche);
@@ -1571,6 +1623,32 @@ function corpsDe(route) {
   return vueInconnue("intervenant");
 }
 
+function ouvrirRetraitAcces() {
+  const boite = document.getElementById("retirer-acces");
+  const caseCompris = document.getElementById("retirer-compris");
+  const confirmer = document.getElementById("retirer-confirmer");
+  caseCompris.checked = false;
+  confirmer.disabled = true;
+  if (!boite.open) boite.showModal();
+}
+
+function confirmerRetraitAcces() {
+  const caseCompris = document.getElementById("retirer-compris");
+  if (!caseCompris.checked) return;
+  const personne = membreDemo();
+  const resultat = retirerTousLesAcces(
+    personnes,
+    personne.id,
+    momentDemo(scenario),
+    `Retiré par ${personne.prenom}`,
+  );
+  document.getElementById("retirer-acces").close();
+  if (!resultat.ok) return;
+  sauvegarder();
+  afficher({ focus: "aide-generale" });
+  toast("Accès retirés. Vos rendez-vous sont toujours là.");
+}
+
 function majSelecteur(role) {
   for (const bouton of document.querySelectorAll(".vue-switch [data-basculer]")) {
     const actif = bouton.dataset.basculer === role;
@@ -1579,11 +1657,47 @@ function majSelecteur(role) {
   }
 }
 
+function lireThemeEnregistre() {
+  try {
+    return localStorage.getItem("unira-theme");
+  } catch {
+    return null;
+  }
+}
+
 function majTheme() {
   const sombre = document.documentElement.classList.contains("dark");
   const bouton = document.getElementById("theme");
-  bouton.setAttribute("aria-pressed", sombre ? "true" : "false");
-  bouton.setAttribute("aria-label", sombre ? "Activer le thème clair" : "Activer le thème sombre");
+  const libelle = libelleTheme(sombre);
+  if (bouton) {
+    bouton.setAttribute("aria-pressed", sombre ? "true" : "false");
+    bouton.setAttribute("aria-label", libelle);
+    bouton.setAttribute("title", libelle);
+  }
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.setAttribute("content", couleurNavigateur(sombre));
+}
+
+function poserTheme(sombre, enregistrer) {
+  const racine = document.documentElement;
+  racine.classList.add("theme-fige");
+  racine.classList.toggle("dark", sombre);
+  if (enregistrer) {
+    try { localStorage.setItem("unira-theme", sombre ? "sombre" : "clair"); } catch { /* le choix reste pour cette visite */ }
+  }
+  majTheme();
+  void racine.offsetWidth;
+  requestAnimationFrame(() => racine.classList.remove("theme-fige"));
+}
+
+function appliquerThemeSysteme() {
+  const enregistre = lireThemeEnregistre();
+  if (themeEnregistre(enregistre)) return;
+  const sombre = themeSombre({
+    enregistre,
+    prefereSombre: window.matchMedia("(prefers-color-scheme: dark)").matches,
+  });
+  poserTheme(sombre, false);
 }
 
 function nombreDemandesAcces(role) {
@@ -2266,10 +2380,27 @@ function onClic(event) {
     return;
   }
   if (event.target.closest("#theme")) {
-    const sombre = !document.documentElement.classList.contains("dark");
-    document.documentElement.classList.toggle("dark", sombre);
-    localStorage.setItem("unira-theme", sombre ? "sombre" : "clair");
-    majTheme();
+    poserTheme(!document.documentElement.classList.contains("dark"), true);
+    return;
+  }
+  if (event.target.closest("[data-aide-generale]")) {
+    const resultat = donnerAideGeneralisee(personnes, scenario.membreDemo, momentDemo(scenario));
+    if (!resultat.ok) return;
+    sauvegarder();
+    afficher({ focus: "aide-generale" });
+    toast("Accès complet activé. Vous pouvez le retirer quand vous voulez.");
+    return;
+  }
+  if (event.target.closest("[data-ouvrir-retrait]")) {
+    ouvrirRetraitAcces();
+    return;
+  }
+  if (event.target.closest("[data-fermer-retrait]")) {
+    document.getElementById("retirer-acces").close();
+    return;
+  }
+  if (event.target.closest("#retirer-confirmer")) {
+    confirmerRetraitAcces();
     return;
   }
   if (event.target.closest("#revenir")) {
@@ -3083,6 +3214,11 @@ function demarrer() {
     history.replaceState(null, "", "#/membre/accueil");
   }
   majTheme();
+  const mediaTheme = window.matchMedia("(prefers-color-scheme: dark)");
+  mediaTheme.addEventListener("change", appliquerThemeSysteme);
+  document.getElementById("retirer-compris").addEventListener("change", (event) => {
+    document.getElementById("retirer-confirmer").disabled = !event.target.checked;
+  });
   document.body.addEventListener("click", onClic);
   document.body.addEventListener("change", onChangement);
   document.body.addEventListener("submit", onEnvoyer);

@@ -1021,6 +1021,66 @@ export function accesEquipeActif(personne) {
   return etatAccesEquipe(personne) === "active";
 }
 
+const DUREE_AIDE = "Jusqu’à ce que vous le retiriez";
+
+export function aideGeneraliseeActive(personne) {
+  return Boolean(personne?.aideGeneralisee?.actif);
+}
+
+export function donnerAideGeneralisee(personnes, personneId, moment) {
+  const personne = trouverPersonne(personnes, personneId);
+  if (!personne) return { ok: false, erreur: "personne" };
+  const equipe = assurerAccesEquipe(personne);
+  if (equipe.statut === "en-attente") {
+    const resultat = changerAcces(personnes, personneId, equipe.id, "autoriser", moment);
+    if (!resultat.ok) return resultat;
+  } else if (equipe.statut !== "actif") {
+    const resultat = changerAcces(personnes, personneId, equipe.id, "reactiver", moment);
+    if (!resultat.ok) return resultat;
+  }
+  personne.consentements.partage = true;
+  for (const document of personne.documents || []) {
+    document.partage = true;
+    document.partageEquipe = true;
+  }
+  for (const rdv of personne.rendezvous || []) rdv.partageEquipe = true;
+  personne.aideGeneralisee = {
+    actif: true,
+    depuis: moment?.date || "",
+    heure: moment?.heure || "",
+    duree: DUREE_AIDE,
+  };
+  personne.voirDemarches = true;
+  memoriserEtatEquipe(personne);
+  noterAcces(personne, moment, "Aide généralisée donnée à l’équipe");
+  return { ok: true, personne };
+}
+
+export function retirerTousLesAcces(personnes, personneId, moment, detail) {
+  const personne = trouverPersonne(personnes, personneId);
+  if (!personne) return { ok: false, erreur: "personne" };
+  const phrase = detail || "Retiré par la personne";
+  const rendezVous = (personne.rendezvous || []).map((rdv) => ({ id: rdv.id, date: rdv.date, objet: rdv.objet }));
+  const cibles = listeAcces(personne).filter((acces) => acces.statut === "actif" || acces.statut === "en-attente");
+  for (const acces of cibles) {
+    const action = acces.statut === "en-attente" ? "refuser" : "retirer";
+    changerAcces(personnes, personneId, acces.id, action, moment, phrase);
+  }
+  personne.consentements.partage = false;
+  for (const document of personne.documents || []) {
+    document.partage = false;
+    document.partageEquipe = false;
+  }
+  for (const rdv of personne.rendezvous || []) rdv.partageEquipe = false;
+  for (const demande of personne.demandesAcces || []) {
+    if (demande.statut === "en-attente") demande.statut = "refusee";
+  }
+  if (personne.aideGeneralisee) personne.aideGeneralisee.actif = false;
+  personne.voirDemarches = false;
+  memoriserEtatEquipe(personne);
+  return { ok: true, personne, retires: cibles.length, rendezVous };
+}
+
 export function trouverBillet(personnes, billetId) {
   for (const personne of personnes) {
     const billet = (personne.billets || []).find((item) => item.id === billetId);

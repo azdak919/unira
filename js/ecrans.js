@@ -44,16 +44,28 @@ export function htmlControlesPartage(personne, element, type) {
 export function htmlDemandes(personne, type) {
   const demandes = demandesEnAttente(personne, type || "");
   if (!demandes.length) return "";
-  const lignes = demandes.map((demande) => {
-    const element = type === "note" || demande.elementType === "note"
+  const cartes = demandes.map((demande) => {
+    const element = demande.elementType === "note"
       ? (personne.notes || []).find((note) => note.id === demande.elementId)
       : demande.elementType === "rendez-vous"
         ? (personne.rendezvous || []).find((rdv) => rdv.id === demande.elementId)
         : (personne.documents || []).find((document) => document.id === demande.elementId);
-    const qui = demande.demandeur === "tiers" ? `Tiers autorisé · ${libelleTiers(demande.tiersType)}` : "Mon équipe de suivi";
-    return `<li><span>Demande d’accès · ${echapper(titreElement(element, demande.elementType))} · ${echapper(qui)}</span><span class="actions"><button type="button" class="btn primary" data-reponse-demande="${echapper(demande.id)}" data-decision="accepter">Accepter</button><button type="button" class="btn" data-reponse-demande="${echapper(demande.id)}" data-decision="refuser">Refuser</button></span></li>`;
+    const qui = demande.demandeur === "tiers" ? libelleTiers(demande.tiersType) : "Votre équipe";
+    const pour = titreElement(element, demande.elementType);
+    return `<article class="panel demande-carte">
+      <p class="etiquette">Demande</p>
+      <h3>${echapper(qui)}</h3>
+      <dl class="demande-faits">
+        <div><dt>Pour</dt><dd>${echapper(pour)}</dd></div>
+        <div><dt>Durée</dt><dd>Jusqu’à ce que vous le retiriez</dd></div>
+      </dl>
+      <div class="actions">
+        <button type="button" class="btn primary acces-bouton" data-reponse-demande="${echapper(demande.id)}" data-decision="accepter">Accepter</button>
+        <button type="button" class="btn acces-bouton" data-reponse-demande="${echapper(demande.id)}" data-decision="refuser">Refuser</button>
+      </div>
+    </article>`;
   }).join("");
-  return `<ul class="demandes-acces">${lignes}</ul>`;
+  return `<div class="pile demandes-acces">${cartes}</div>`;
 }
 
 export function htmlNotifications(liste, nomDe) {
@@ -124,7 +136,7 @@ export function htmlCourriel(personne, etat) {
     ["nonlus", "Non lus"],
     ["envoyes", "Envoyés"],
   ];
-  const boutons = dossiers.map(([id, libelle]) => `<button type="button" data-dossier-courriel="${id}" aria-pressed="${dossier === id ? "true" : "false"}">${libelle} <span class="compte-dossier">${compteDossier(courriels, id)}</span></button>`).join("");
+  const boutons = dossiers.map(([id, libelle]) => `<button type="button" class="filtre-pilule" data-dossier-courriel="${id}" aria-pressed="${dossier === id ? "true" : "false"}"><span class="pilule-texte">${libelle}</span> <span class="compte-dossier">${compteDossier(courriels, id)}</span></button>`).join("");
   const lignes = liste.map((courriel) => ligneCourriel(courriel, courriel.id === choisi?.id && !etat.composition)).join("");
   let panneau = `<p class="empty-state">Choisissez un courriel.</p>`;
   if (etat.composition) panneau = formulaireCourriel(personne, etat.composition, choisi);
@@ -174,7 +186,7 @@ function formulaireNouveauMessage(contacts, contactId) {
   const puces = (contacts || []).map((contact) => `<button type="button" class="puce-contact" data-choisir-contact="${echapper(contact.id)}" data-contact-nom="${echapper(contact.nom)}" aria-pressed="${contact.id === contactId ? "true" : "false"}"><strong>${echapper(contact.nom)}</strong><small>${echapper(contact.lien || contact.numero || "")}</small></button>`).join("");
   return `<form class="nouveau-texte" data-action="texto-nouveau" novalidate autocomplete="off">
     <div class="composer-barre"><h2>Nouveau message</h2><div class="actions"><button class="btn" type="button" data-fermer-texto>Annuler</button><button class="btn primary" type="submit">Envoyer</button></div></div>
-    <div class="field"><label for="dest-texte">À</label><input id="dest-texte" name="destinataire" value="${echapper(choisi?.nom || "")}" maxlength="80" autocomplete="off" placeholder="Nom, numéro, ou un contact ci-dessous"><input type="hidden" name="contact" id="contact-choisi" value="${echapper(choisi?.id || "")}"></div>
+    <div class="field"><label for="dest-texte">À</label><input id="dest-texte" name="destinataire" value="${echapper(choisi?.nom || "")}" maxlength="80" autocomplete="off" placeholder="Nom, numéro ou contact"><input type="hidden" name="contact" id="contact-choisi" value="${echapper(choisi?.id || "")}"></div>
     <div class="pastilles-contacts" role="group" aria-label="Contacts">${puces}</div>
     <div class="field field-corps"><label for="texte-nouveau">Message</label><textarea id="texte-nouveau" name="texte" maxlength="1000" placeholder="Écrire un message"></textarea><span class="field-error" id="erreur-texto-nouveau" hidden></span></div>
   </form>`;
