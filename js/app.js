@@ -2209,16 +2209,10 @@ function gererCalendrier(event) {
     }
     return true;
   }
-  const portee = event.target.closest("[data-cal-portee]");
-  if (portee) {
-    apercuCal = appliquerFiltreCalendrier(apercuCal, { type: "portee", portee: portee.dataset.calPortee });
-    afficher({ focus: portee.id });
-    return true;
-  }
   const jour = event.target.closest("[data-cal-jour]");
   if (jour) {
     apercuCal = appliquerFiltreCalendrier(apercuCal, { type: "jour", jour: jour.dataset.calJour });
-    const cible = apercuCal.portee === "jour" ? `cal-jour-${apercuCal.jour}` : "cal-portee-prochains";
+    const cible = apercuCal.portee === "jour" ? `cal-jour-${apercuCal.jour}` : "calendrier-apercu";
     afficher({ focus: cible });
     return true;
   }

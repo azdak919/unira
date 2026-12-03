@@ -69,7 +69,9 @@ test("le ruban montre les sept jours et une pastille sur les jours occupés", ()
   const html = apercu(etatCalendrierInitial());
   assert.equal(html.match(/data-cal-jour="/g).length, 7);
   assert.match(html, /id="calendrier-titre">Calendrier</);
-  assert.match(html, /Prochains rendez-vous/);
+  assert.match(html, /Voir l’agenda/);
+  assert.match(html, /\+ Rappel/);
+  assert.doesNotMatch(html, /data-cal-portee|calendrier-puce|calendrier-portee/);
   assert.match(html, /aria-label="Semaine du 30 novembre 2026 au 6 décembre 2026"/);
   const jeudi = boutonJour(html, "2026-12-03");
   assert.match(jeudi, /aujourdhui/);
@@ -81,23 +83,22 @@ test("le ruban montre les sept jours et une pastille sur les jours occupés", ()
   assert.match(samedi, /fin de semaine/);
   assert.match(samedi, /a-rendez-vous/);
   assert.match(boutonJour(html, "2026-12-06"), /fin de semaine/);
-  assert.match(html, /aria-pressed="true"/);
-  assert.match(html, /id="cal-portee-prochains"[^>]*aria-pressed="true"/);
+  assert.doesNotMatch(html, /aria-pressed="true"/);
 });
 
-test("l’accueil montre les trois prochains rendez-vous, puis le filtre du jour, de la semaine et de tous", () => {
+test("l’accueil montre les deux prochains rendez-vous, et le jour se filtre au clic", () => {
   const personne = mathieu();
   const prochains = selectionRendezVous(personne.rendezvous, scenario.aujourdhui, etatCalendrierInitial());
-  assert.deepEqual(prochains.map((rdv) => rdv.id), ["rdv-samira", "rdv-clsc", "rdv-identite"]);
+  assert.deepEqual(prochains.map((rdv) => rdv.id), ["rdv-samira", "rdv-clsc"]);
   const html = apercu(etatCalendrierInitial());
-  assert.equal(html.match(/data-cal-detail="/g).length, 3);
+  assert.equal(html.match(/data-cal-detail="/g).length, 2);
   assert.match(html, /Rencontre avec Samira Nguyen/);
   assert.match(html, /Rendez-vous en clinique de proximité/);
-  assert.match(html, /Suivi pour le renouvellement de la carte d’assurance maladie/);
   assert.match(html, /10\u00a0h\u00a030/);
   assert.match(html, /9\u00a0h\u00a015/);
+  assert.match(html, /Maison des Berges/);
   assert.match(html, /CLSC de la Haute-Ville/);
-  assert.match(html, /Point de service/);
+  assert.doesNotMatch(html, /Suivi pour le renouvellement de la carte d’assurance maladie/);
   assert.doesNotMatch(html, /Récupération du courrier au comptoir/);
   assert.doesNotMatch(html, /Appel de suivi/);
   assert.equal(lieuCourt("CLSC de la Haute-Ville, local 2, Québec"), "CLSC de la Haute-Ville");
@@ -120,18 +121,9 @@ test("l’accueil montre les trois prochains rendez-vous, puis le filtre du jour
   assert.match(samedi, /Comptoir postal/);
   assert.equal(samedi.match(/data-cal-detail="/g).length, 1);
 
-  etat = appliquerFiltreCalendrier(etatCalendrierInitial(), { type: "portee", portee: "semaine" });
-  const semaine = apercu(etat);
-  assert.match(semaine, /Appel de suivi/);
-  assert.match(semaine, /calendrier-rdv passe/);
-  assert.match(semaine, /Récupération du courrier au comptoir/);
-
-  etat = appliquerFiltreCalendrier(etat, { type: "portee", portee: "tous" });
-  const tous = apercu(etat);
-  assert.match(tous, /Dépôt de pièces à Services Québec/);
-  assert.match(tous, /Suivi du dossier d’aide sociale|carte d’assurance maladie|Clinique d’impôt/);
-  assert.doesNotMatch(tous, /Appel de suivi/);
-  assert.ok(selectionRendezVous(personne.rendezvous, scenario.aujourdhui, etat).length > 3);
+  const passe = apercu(appliquerFiltreCalendrier(etatCalendrierInitial(), { type: "jour", jour: "2026-11-30" }));
+  assert.match(passe, /Appel de suivi/);
+  assert.match(passe, /calendrier-rdv passe/);
 
   const vide = apercu(appliquerFiltreCalendrier(etatCalendrierInitial(), { type: "jour", jour: "2026-12-01" }));
   assert.match(vide, /Rien à cette date/);
@@ -189,7 +181,8 @@ test("un rappel ajouté dans la démo reste dans l’état local et réapparaît
   const formulaire = apercu(ajout);
   assert.match(formulaire, /id="rappel-accueil"/);
   assert.match(formulaire, /Enregistrer le rappel/);
-  assert.match(formulaire, /Fermer le formulaire/);
+  assert.match(formulaire, />Fermer</);
+  assert.match(formulaire, /aria-label="Fermer le formulaire"/);
   assert.match(formulaire, /value="2026-12-03"/);
   assert.equal(appliquerFiltreCalendrier(ajout, { type: "ajout" }).ajout, false);
   assert.equal(ajouterRendezVous(personnes, "mathieu", { objet: "", date: "2026-12-06", heure: "11:00" }).ok, false);
@@ -208,17 +201,21 @@ test("l’aperçu reste sur l’accueil sans nouveau module dans les réglages",
   assert.doesNotMatch(`${source}\n${accueil}`, /weekend|e-mail|courriel électronique|\bSMS\b|\bemail\b/i);
   assert.match(source, /fin de semaine/);
   assert.match(source, /Ajouter un rappel/);
+  assert.match(source, /\+ Rappel/);
   assert.match(source, /Voir l’agenda/);
+  assert.doesNotMatch(source, /data-cal-portee|calendrier-puce/);
 });
 
-test("le ruban, les pilules et les heures restent alignés dans les deux thèmes", () => {
+test("le ruban fin et les heures restent alignés dans les deux thèmes", () => {
   assert.match(css, /\.calendrier-ruban[\s\S]*grid-template-columns:\s*repeat\(7,\s*minmax\(0,\s*1fr\)\)/);
+  assert.match(css, /\.calendrier-jour[\s\S]*min-height:\s*1\.7rem/);
+  assert.match(css, /\.calendrier-jour[\s\S]*flex-direction:\s*row/);
   assert.match(css, /\.calendrier-heure[\s\S]*font-variant-numeric:\s*tabular-nums/);
   assert.match(css, /\.calendrier-jour-num[\s\S]*font-variant-numeric:\s*tabular-nums/);
   assert.match(css, /\.calendrier-liste[\s\S]*--rayon-imbrique:/);
   assert.match(css, /\.calendrier-ajout[\s\S]*--rayon-imbrique:/);
-  assert.match(css, /\.calendrier-puce[\s\S]*--compense-pilule:/);
-  assert.match(css, /\.calendrier-puce > span[\s\S]*margin-inline:\s*var\(--compense-pilule\)/);
+  assert.doesNotMatch(css, /\.calendrier-puce/);
+  assert.doesNotMatch(css, /\.calendrier-portee/);
   assert.match(css, /html\.dark \.calendrier-jour\.a-rendez-vous \.calendrier-pastille[\s\S]*#f0c4e4/);
   assert.match(css, /html\.dark \.calendrier-jour\.aujourdhui[\s\S]*#e7b4d8/);
   assert.match(css, /@media \(forced-colors: active\)[\s\S]*\.calendrier-jour\.a-rendez-vous \.calendrier-pastille/);

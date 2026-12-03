@@ -8,7 +8,7 @@ const JOURS_COURTS = ["dim.", "lun.", "mar.", "mer.", "jeu.", "ven.", "sam."];
 const MOIS_LONGS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
 const MOIS_COURTS = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juill.", "août", "sept.", "oct.", "nov.", "déc."];
 const STATUTS = { confirme: "Confirmé", "a-confirmer": "À confirmer", reporte: "Reporté" };
-const PORTEES = ["prochains", "semaine", "tous"];
+const NOMBRE_APERCU = 2;
 
 export function etatCalendrierInitial() {
   return { portee: "prochains", jour: "", detail: "", ajout: false };
@@ -16,10 +16,6 @@ export function etatCalendrierInitial() {
 
 export function appliquerFiltreCalendrier(etat, action) {
   const actuel = { ...etatCalendrierInitial(), ...(etat || {}) };
-  if (action?.type === "portee") {
-    const portee = PORTEES.includes(action.portee) ? action.portee : "prochains";
-    return { ...actuel, portee, jour: "", detail: "", ajout: false };
-  }
   if (action?.type === "jour") {
     const jour = String(action.jour || "");
     if (actuel.portee === "jour" && actuel.jour === jour) {
@@ -65,15 +61,8 @@ export function rendezVousTries(rendezvous) {
 
 export function selectionRendezVous(rendezvous, aujourdhui, etat) {
   const tries = rendezVousTries(rendezvous);
-  const portee = etat?.portee || "prochains";
-  if (portee === "jour" && etat?.jour) return tries.filter((rdv) => rdv.date === etat.jour);
-  if (portee === "semaine") {
-    const jours = new Set(semaineCivile(aujourdhui));
-    return tries.filter((rdv) => jours.has(rdv.date));
-  }
-  const aVenir = tries.filter((rdv) => rdv.date >= aujourdhui);
-  if (portee === "tous") return aVenir;
-  return aVenir.slice(0, 3);
+  if (etat?.portee === "jour" && etat?.jour) return tries.filter((rdv) => rdv.date === etat.jour);
+  return tries.filter((rdv) => rdv.date >= aujourdhui).slice(0, NOMBRE_APERCU);
 }
 
 export function lieuCourt(lieu) {
@@ -121,7 +110,6 @@ function libelleJour(iso, aujourdhui, nombre) {
 
 function messageVide(portee) {
   if (portee === "jour") return "Rien à cette date.";
-  if (portee === "semaine") return "Rien cette semaine.";
   return "Aucun rendez-vous à venir.";
 }
 
@@ -146,10 +134,9 @@ function ligneRendezVous(rdv, aujourdhui, ouvert) {
     : "";
   return `<li>
     <button type="button" class="calendrier-rdv${passe}" id="cal-rdv-${echapper(rdv.id)}" data-cal-detail="${echapper(rdv.id)}" aria-expanded="${ouvert ? "true" : "false"}"${ouvert ? ` aria-controls="cal-detail-${echapper(rdv.id)}"` : ""}>
-      <span class="calendrier-quand">${echapper(quand)}</span>
-      ${heure ? `<span class="calendrier-heure">${echapper(heure)}</span>` : `<span class="calendrier-heure"></span>`}
       <span class="calendrier-objet">${echapper(rdv.objet)}</span>
-      ${lieu ? `<span class="calendrier-lieu">${echapper(lieu)}</span>` : ""}
+      ${heure ? `<span class="calendrier-heure">${echapper(heure)}</span>` : `<span class="calendrier-heure"></span>`}
+      <span class="calendrier-sous"><span class="calendrier-quand">${echapper(quand)}</span>${lieu ? `<span class="calendrier-lieu">${echapper(lieu)}</span>` : ""}</span>
     </button>
     ${detail}
   </li>`;
@@ -190,26 +177,18 @@ export function htmlCalendrierApercu({ rendezvous, aujourdhui, etat, ancreAgenda
   const corps = lignes
     ? `<ul class="calendrier-liste">${lignes}</ul>`
     : `<p class="empty-state">${messageVide(courant.portee)}</p>`;
-  const puces = [
-    ["prochains", "Prochains", "Les 3 prochains rendez-vous"],
-    ["semaine", "Semaine", "Rendez-vous de la semaine"],
-    ["tous", "Tous", "Tous les prochains rendez-vous"],
-  ].map(([id, libelle, aria]) => {
-    const presse = courant.portee === id;
-    return `<button type="button" class="calendrier-puce" id="cal-portee-${id}" data-cal-portee="${id}" aria-pressed="${presse ? "true" : "false"}" aria-label="${echapper(aria)}"><span>${libelle}</span></button>`;
-  }).join("");
+  const libelleAjout = courant.ajout ? "Fermer" : "+ Rappel";
+  const ariaAjout = courant.ajout ? "Fermer le formulaire" : "Ajouter un rappel";
   return `<section class="panel calendrier-apercu" id="calendrier-apercu" aria-labelledby="calendrier-titre">
     <header class="calendrier-entete">
-      <div>
-        <h2 id="calendrier-titre">Calendrier</h2>
-        <p class="etiquette">Prochains rendez-vous</p>
-      </div>
-      <a class="lien-texte" href="${echapper(ancreAgenda)}">Voir l’agenda</a>
+      <h2 id="calendrier-titre">Calendrier</h2>
+      <p class="calendrier-actions">
+        <a class="lien-texte" href="${echapper(ancreAgenda)}">Voir l’agenda</a>
+        <button type="button" class="lien-texte" id="cal-ajout" data-cal-ajout aria-expanded="${courant.ajout ? "true" : "false"}" aria-label="${ariaAjout}"${courant.ajout ? ` aria-controls="rappel-accueil"` : ""}>${libelleAjout}</button>
+      </p>
     </header>
-    <div class="calendrier-portee" role="group" aria-label="Période affichée">${puces}</div>
     <div class="calendrier-ruban" role="group" aria-label="Semaine du ${echapper(libelleDate(debut, false))} au ${echapper(libelleDate(fin, false))}">${ruban}</div>
     ${corps}
-    <p class="calendrier-pied"><button type="button" class="lien-texte" id="cal-ajout" data-cal-ajout aria-expanded="${courant.ajout ? "true" : "false"}"${courant.ajout ? ` aria-controls="rappel-accueil"` : ""}>${courant.ajout ? "Fermer le formulaire" : "Ajouter un rappel"}</button></p>
     ${formulaireRappel(aujourdhui, courant.ajout)}
   </section>`;
 }
