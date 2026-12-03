@@ -163,15 +163,21 @@ const vues = [
   ["comptes", "sombre", 1280, 800],
   ["comptes", "sombre", 375, 812],
   ["liens", "clair", 1280, 800],
+  ["liens", "sombre", 1280, 800],
   ["liens", "sombre", 375, 812],
   ["journal", "clair", 1280, 800],
+  ["journal", "sombre", 1280, 800],
   ["journal", "sombre", 375, 812],
   ["reglages", "clair", 375, 812],
   ["reglages", "sombre", 1280, 800],
+  ["reglages", "sombre", 375, 812],
 ];
+const aCapturer = process.argv.includes("--sombre")
+  ? vues.filter((vue) => vue[1] === "sombre")
+  : vues;
 
 const debordements = [];
-for (const [onglet, theme, largeur, hauteur] of vues) {
+for (const [onglet, theme, largeur, hauteur] of aCapturer) {
   const contexte = await navigateur.newContext({
     viewport: { width: largeur, height: hauteur },
     colorScheme: theme === "sombre" ? "dark" : "light",

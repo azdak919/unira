@@ -64,6 +64,8 @@ const STYLE = `
       color-scheme: light;
       --prune: #6c2163;
       --prune-fonce: #581a52;
+      --secondaire: #6c2163;
+      --marque: #6c2163;
       --background: #fffcfd;
       --foreground: #1c1917;
       --card: #ffffff;
@@ -105,6 +107,8 @@ const STYLE = `
         --erreur-fond: #4c1d2a;
         --erreur-texte: #fecdd3;
         --ombre: 0 1px 2px rgb(0 0 0 / 40%), 0 12px 32px rgb(0 0 0 / 35%);
+        --secondaire: #f4d7ea;
+        --marque: #f0c6e2;
       }
     }
     html.clair {
@@ -123,6 +127,8 @@ const STYLE = `
       --erreur-fond: #fde8ee;
       --erreur-texte: #9f1239;
       --ombre: 0 1px 2px rgb(28 25 23 / 6%), 0 12px 32px rgb(88 26 82 / 8%);
+      --secondaire: #6c2163;
+      --marque: #6c2163;
     }
     html.dark {
       color-scheme: dark;
@@ -140,6 +146,8 @@ const STYLE = `
       --erreur-fond: #4c1d2a;
       --erreur-texte: #fecdd3;
       --ombre: 0 1px 2px rgb(0 0 0 / 40%), 0 12px 32px rgb(0 0 0 / 35%);
+      --secondaire: #f4d7ea;
+      --marque: #f0c6e2;
     }
     @font-face {
       font-family: Inter;
@@ -197,7 +205,7 @@ const STYLE = `
     .carte { padding: var(--ecart); margin-top: 1rem; }
     .marque {
       margin: 0;
-      color: var(--prune);
+      color: var(--marque);
       font-family: var(--font-serif);
       font-size: 1.85rem;
       font-weight: 600;
@@ -298,8 +306,8 @@ const STYLE = `
     button:hover, .lien-bouton:hover { background: var(--prune-fonce); }
     button.secondaire, button.danger, .pilule {
       background: transparent;
-      color: var(--prune);
-      border: 1px solid var(--prune);
+      color: var(--secondaire);
+      border: 1px solid var(--secondaire);
     }
     button.danger { color: var(--destructive); border-color: var(--destructive); }
     button.secondaire:hover, .pilule:hover { background: color-mix(in srgb, var(--prune) 8%, var(--card)); }
@@ -421,7 +429,7 @@ const STYLE = `
       gap: 0.25rem;
       margin: 0 0 0.9rem;
       padding: 0.2rem;
-      border: 2px solid var(--prune);
+      border: 2px solid var(--secondaire);
       border-radius: 999px;
       background: var(--card);
     }
@@ -496,7 +504,7 @@ const STYLE = `
       padding: 0.05rem 0.45rem;
       border-radius: 999px;
       background: color-mix(in srgb, var(--prune) 14%, var(--card));
-      color: var(--prune);
+      color: var(--secondaire);
       font-size: 0.75rem;
       font-weight: 700;
     }
@@ -509,6 +517,17 @@ const STYLE = `
       .entete-actions form { flex: 1 1 auto; }
       .entete-actions form button { width: 100%; }
       .entete-actions .icone { flex: none; width: var(--hauteur-pilule); }
+      .actions {
+        justify-content: flex-start;
+        align-items: stretch;
+      }
+      .actions .champ {
+        flex: 1 1 100%;
+        width: 100%;
+        max-width: none;
+        margin: 0;
+        text-align: left;
+      }
       .actions button, .actions select, .confirmer, .confirmer summary, .filtre button {
         width: 100%;
         max-width: none;
