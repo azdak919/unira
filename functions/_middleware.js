@@ -1,9 +1,29 @@
 /* Démo Unira — AGPL-3.0-or-later. Copyright (C) 2026 Azdak.
-   Porte d’entrée Cloudflare Pages : identifiant, mot de passe, cookie signé,
-   et lien d’accès temporaire signé. Aucune base, aucun secret dans le dépôt. */
+   Porte d’entrée Cloudflare Pages : compte de démonstration, lien temporaire,
+   demandes de compte et approbation. Aucun secret dans le dépôt. */
+
+import { creerDefi, verifierSolution } from "./lib/altcha.js";
+import { creerAntiRejeu, creerLimiteur } from "./lib/limite.js";
+import { comparerHmac, normaliserIdentifiant, scellerEmpreinte, selFactice, validerDemande, ITERATIONS } from "./lib/mots-de-passe.js";
+import { htmlApprobation, htmlConnexion, htmlMessage } from "./lib/pages.js";
+import { baseReliee, creerStockage } from "./lib/stockage.js";
 
 const NOM_COOKIE = "unira_session";
+const NOM_COOKIE_ADMIN = "unira_admin";
 const DUREE_SECONDES = 12 * 60 * 60;
+const DUREE_ADMIN = 8 * 60 * 60;
+const CSP = [
+  "default-src 'none'",
+  "script-src 'self'",
+  "worker-src 'self'",
+  "style-src 'self' 'unsafe-inline'",
+  "font-src 'self'",
+  "img-src 'self' data:",
+  "connect-src 'self'",
+  "form-action 'self'",
+  "base-uri 'none'",
+  "frame-ancestors 'none'",
+].join("; ");
 const CONTEXTE_HMAC = "unira-demo-session-v1";
 const CONTEXTE_LIEN = "lien-acces-v1";
 const DUREE_LIEN_DEFAUT_HEURES = 12;
@@ -15,26 +35,49 @@ export async function onRequest(contexte) {
 
   const url = new URL(request.url);
   const chemin = url.pathname.replace(/\/+$/, "") || "/";
+  const page = (extra) => pageConnexion({ ...optionsPage(request, env), ...extra });
 
   if (chemin === "/deconnexion" && (request.method === "POST" || request.method === "GET")) {
     return reponseDeconnexion();
   }
 
-  if (chemin === "/connexion" && request.method === "GET") {
-    return traiterArrivee(url, env);
+  if (chemin === "/captcha") {
+    if (request.method !== "GET" && request.method !== "HEAD") return reponseJson({ erreur: "Méthode refusée." }, 405);
+    return reponseJson(await creerDefi(env));
   }
 
-  if (chemin === "/connexion" && request.method === "POST") {
-    return traiterConnexion(request, env);
+  if (chemin === "/connexion/sel") {
+    if (request.method !== "GET" && request.method !== "HEAD") return reponseJson({ erreur: "Méthode refusée." }, 405);
+    return reponseSel(url, env);
   }
 
-  if (estPageSortie(chemin)) return proteger(await next());
+  if (chemin === "/connexion/demande") {
+    if (request.method !== "POST") return page({ statut: 405 });
+    return traiterDemande(contexte);
+  }
 
-  const session = await lireSession(request, env);
-  if (session) return proteger(await next());
+  if (chemin === "/connexion" && request.method === "GET") return traiterArrivee(url, request, env);
+  if (chemin === "/connexion" && request.method === "POST") return traiterConnexion(request, env);
+  if (chemin === "/approbation") return traiterApprobation(contexte);
+
+  if (estActifPublic(chemin) || estPageSortie(chemin)) return proteger(await next());
+
+  const lecture = await sessionActive(request, env);
+  if (lecture.indisponible) {
+    return reponseHtml(htmlMessage({
+      titre: "Comptes indisponibles",
+      message: "Les comptes ne peuvent pas être vérifiés pour le moment. Réessayez dans un instant.",
+    }), 503);
+  }
+  if (lecture.revoque) {
+    const cookie = enteteCookie("", 0);
+    if (estNavigation(request, chemin)) return redirection("/connexion", cookie, 302);
+    return page({ statut: 401, cookie });
+  }
+  if (lecture.session) return proteger(await next());
 
   if (estNavigation(request, chemin)) return redirection("/connexion", null, 302);
-  return pageConnexion({ statut: 401 });
+  return page({ statut: 401 });
 }
 
 function identifiantsPresents(env) {
@@ -45,16 +88,56 @@ function estPageSortie(chemin) {
   return chemin === "/sortie" || chemin === "/sortie/index.html";
 }
 
+function estActifPublic(chemin) {
+  if (chemin.includes("..") || chemin.includes("%") || chemin.includes("\\")) return false;
+  if (chemin === "/js/connexion-compte.js" || chemin === "/favicon.svg") return true;
+  if (/^\/vendor\/altcha\/[a-z0-9.-]+$/i.test(chemin)) return true;
+  if (/^\/fonts\/[a-z0-9.-]+$/i.test(chemin)) return true;
+  return false;
+}
+
 function estNavigation(request, chemin) {
   const destination = request.headers.get("Sec-Fetch-Dest");
   const mode = request.headers.get("Sec-Fetch-Mode");
-  if (destination === "document" || mode === "navigate") return true;
+  const accept = request.headers.get("Accept") || "";
+  if (destination === "document" || mode === "navigate" || accept.includes("text/html")) return true;
   if (request.method !== "GET" && request.method !== "HEAD") return false;
   if (chemin === "/" || chemin === "/index.html") return true;
   return !/\.[a-z0-9]+$/i.test(chemin);
 }
 
-async function traiterArrivee(url, env) {
+function optionsPage(request, env) {
+  return {
+    origine: new URL(request.url).origin,
+    stockageTemporaire: !baseReliee(env),
+  };
+}
+
+function origineFiable(request) {
+  let attendue;
+  try {
+    attendue = new URL(request.url).origin;
+  } catch {
+    return false;
+  }
+  const origin = request.headers.get("Origin");
+  if (origin) return origin === attendue;
+  const referer = request.headers.get("Referer");
+  if (!referer) return false;
+  try {
+    return new URL(referer).origin === attendue;
+  } catch {
+    return false;
+  }
+}
+
+function adminActif(env) {
+  const admin = String(env?.ADMIN_PASS ?? "").trim();
+  const demo = String(env?.DEMO_PASS ?? "").trim();
+  return Boolean(admin) && admin !== demo;
+}
+
+async function traiterArrivee(url, request, env) {
   if (url.searchParams.has("jeton")) {
     const maintenant = Date.now();
     const acces = await verifierJetonAcces(url.searchParams.get("jeton"), env, maintenant);
@@ -67,28 +150,277 @@ async function traiterArrivee(url, env) {
   return pageConnexion({
     statut: 200,
     lienInvalide: url.searchParams.get("lien") === "expire",
+    demandeEnregistree: url.searchParams.get("demande") === "enregistree",
+    ...optionsPage(request, env),
   });
 }
 
 async function traiterConnexion(request, env) {
+  const page = (extra) => pageConnexion({ ...optionsPage(request, env), ...extra });
   let formulaire;
   try {
     formulaire = await request.formData();
   } catch {
-    return pageConnexion({ statut: 401, erreur: true, espace: "membre" });
+    return page({ statut: 401, erreur: true, espace: "membre" });
   }
   const identifiant = String(formulaire.get("identifiant") ?? "");
   const motDePasse = String(formulaire.get("mot_de_passe") ?? "");
+  const empreinte = String(formulaire.get("empreinte") ?? "");
   const espaceBrut = String(formulaire.get("espace") ?? "");
   const espace = espaceBrut === "intervenant" ? "intervenant" : "membre";
   const choixValide = espaceBrut === "membre" || espaceBrut === "intervenant";
+  const limiteur = creerLimiteur(env);
+  if (await limiteur.sature("connexion", request)) {
+    return page({ statut: 429, erreur: "limite", espace });
+  }
   const identifiantOk = await empreintesEgales(identifiant, env.DEMO_USER);
   const motDePasseOk = await empreintesEgales(motDePasse, env.DEMO_PASS);
-  if (!identifiantOk || !motDePasseOk || !choixValide) {
-    return pageConnexion({ statut: 401, erreur: true, espace });
+  if (identifiantOk && motDePasseOk && choixValide) {
+    const cookie = await emettreCookie(env, espace);
+    return redirection(espace === "intervenant" ? "/#/intervenant/tableau" : "/#/membre/accueil", cookie);
   }
-  const cookie = await emettreCookie(env, espace);
-  return redirection(espace === "intervenant" ? "/#/intervenant/tableau" : "/#/membre/accueil", cookie);
+  const resultat = await verifierCompte(env, identifiant, empreinte);
+  if (resultat.ok) {
+    const cookie = await emettreCookie(env, resultat.espace, null, resultat.id);
+    const lieu = resultat.espace === "intervenant" ? "/#/intervenant/tableau" : "/#/membre/accueil";
+    return redirection(lieu, cookie);
+  }
+  await limiteur.noter("connexion", request);
+  return page({ statut: 401, erreur: resultat.erreur, espace });
+}
+
+async function verifierCompte(env, identifiant, empreinte) {
+  const empreinteValide = /^[0-9a-f]{64}$/i.test(empreinte);
+  const propre = empreinteValide ? empreinte.toLowerCase() : "0".repeat(64);
+  const scelle = await scellerEmpreinte(env, propre);
+  const bidon = await scellerEmpreinte(env, "f".repeat(64));
+  const compte = await creerStockage(env).parIdentifiant(normaliserIdentifiant(identifiant));
+  const cible = compte?.passe_hmac || bidon;
+  const motOk = comparerHmac(scelle, cible) && Boolean(compte) && empreinteValide;
+  if (!motOk) return { ok: false, erreur: "identifiants" };
+  if (compte.statut === "en_attente") return { ok: false, erreur: "attente" };
+  if (compte.statut !== "approuve" || (compte.role !== "membre" && compte.role !== "intervenant")) {
+    return { ok: false, erreur: "retire" };
+  }
+  return { ok: true, espace: compte.role, id: compte.id };
+}
+
+async function reponseSel(url, env) {
+  const brut = String(url.searchParams.get("identifiant") ?? "").slice(0, 200);
+  const identifiant = normaliserIdentifiant(brut);
+  const factice = await selFactice(env, identifiant);
+  const estDemo = await empreintesEgales(brut, env.DEMO_USER);
+  const compte = await creerStockage(env).parIdentifiant(identifiant);
+  if (estDemo) return reponseJson({ demo: true, sel: factice, iterations: ITERATIONS });
+  return reponseJson({
+    sel: compte?.sel || factice,
+    iterations: Number.isInteger(compte?.iterations) ? compte.iterations : ITERATIONS,
+  });
+}
+
+async function traiterDemande(contexte) {
+  const { request, env } = contexte;
+  const page = (extra) => pageConnexion({ ...optionsPage(request, env), vue: "demande", ...extra });
+  if (!origineFiable(request)) return page({ statut: 403, erreur: "origine" });
+  const limiteur = creerLimiteur(env);
+  if (await limiteur.sature("demande", request)) return page({ statut: 429, erreur: "limite" });
+  await limiteur.noter("demande", request);
+  let formulaire;
+  try {
+    formulaire = await request.formData();
+  } catch {
+    return page({ statut: 400, erreur: "champs" });
+  }
+  const captcha = await verifierSolution(env, formulaire.get("altcha"), {
+    antiRejeu: creerAntiRejeu(env, new URL(request.url).origin),
+  });
+  const valeursSaisies = {
+    nom: formulaire.get("nom"),
+    identifiant: formulaire.get("identifiant"),
+    role: formulaire.get("role"),
+    motif: formulaire.get("motif"),
+  };
+  if (!captcha.ok) return page({ statut: 400, erreur: "captcha", valeurs: valeursSaisies });
+  const validation = validerDemande({
+    ...valeursSaisies,
+    sel: formulaire.get("sel"),
+    empreinte: formulaire.get("empreinte"),
+    iterations: formulaire.get("iterations"),
+  });
+  if (!validation.ok) return page({ statut: 400, erreur: "champs", valeurs: validation.valeurs });
+  const { valeurs } = validation;
+  const brut = String(formulaire.get("identifiant") ?? "");
+  const demoSaisi = await empreintesEgales(brut, env.DEMO_USER);
+  const demoNormalise = await empreintesEgales(valeurs.identifiant, normaliserIdentifiant(env.DEMO_USER));
+  const succes = () => pageConnexion({
+    ...optionsPage(request, env),
+    statut: 200,
+    demandeEnregistree: true,
+    vue: "connexion",
+  });
+  if (demoSaisi || demoNormalise) return succes();
+  const stockage = creerStockage(env);
+  const passe = await scellerEmpreinte(env, valeurs.empreinte);
+  const maintenant = Date.now();
+  const existant = await stockage.parIdentifiant(valeurs.identifiant);
+  if (existant && (existant.statut === "en_attente" || existant.statut === "approuve")) return succes();
+  if (existant) {
+    await stockage.rouvrir({
+      id: existant.id,
+      nom: valeurs.nom,
+      role: valeurs.role,
+      motif: valeurs.motif,
+      sel: valeurs.sel,
+      iterations: valeurs.iterations,
+      passe_hmac: passe,
+      cree_le: maintenant,
+    });
+    notifierDemande(contexte, valeurs);
+    return succes();
+  }
+  try {
+    await stockage.inserer({
+      id: crypto.randomUUID(),
+      nom: valeurs.nom,
+      identifiant: valeurs.identifiant,
+      role: valeurs.role,
+      motif: valeurs.motif,
+      sel: valeurs.sel,
+      iterations: valeurs.iterations,
+      passe_hmac: passe,
+      statut: "en_attente",
+      cree_le: maintenant,
+      decide_le: null,
+    });
+  } catch {
+    const encore = await stockage.parIdentifiant(valeurs.identifiant);
+    if (encore && (encore.statut === "en_attente" || encore.statut === "approuve")) return succes();
+    return page({ statut: 503, erreur: "champs", valeurs });
+  }
+  notifierDemande(contexte, valeurs);
+  return succes();
+}
+
+function notifierDemande(contexte, valeurs) {
+  const url = String(contexte.env?.ADMIN_WEBHOOK_URL ?? "").trim();
+  if (!url) return;
+  const effectuer = typeof contexte.fetch === "function" ? contexte.fetch : globalThis.fetch;
+  const lien = new URL("/approbation", contexte.request.url).href;
+  const tache = Promise.resolve().then(() => effectuer(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      evenement: "demande_compte",
+      nom: valeurs.nom,
+      role: valeurs.role,
+      lien,
+    }),
+  })).then(() => {}, () => {});
+  if (typeof contexte.waitUntil === "function") contexte.waitUntil(tache);
+}
+
+async function sessionActive(request, env) {
+  const session = await lireSession(request, env);
+  if (!session) return { session: null };
+  if (!session.compte) return { session };
+  let compte;
+  try {
+    compte = await creerStockage(env).parId(session.compte);
+  } catch {
+    return { session: null, indisponible: true };
+  }
+  if (!compte || compte.statut !== "approuve" || compte.role !== session.espace) {
+    return { session: null, revoque: true };
+  }
+  return { session };
+}
+
+async function traiterApprobation(contexte) {
+  const { request, env } = contexte;
+  if (!adminActif(env)) {
+    return reponseHtml(htmlMessage({
+      titre: "Gestion des comptes",
+      message: "La gestion des comptes n’est pas encore activée. Un mot de passe d’approbation, distinct de celui de la démonstration, doit être configuré.",
+      lien: "/connexion",
+      libelleLien: "Retour à la connexion",
+    }), 503);
+  }
+  const session = await lireSessionAdmin(request, env);
+  if (request.method === "GET" || request.method === "HEAD") return renduAdmin(env, session);
+  if (request.method !== "POST") {
+    return reponseHtml(htmlMessage({ titre: "Méthode refusée", message: "Cette action n’est pas disponible." }), 405);
+  }
+  if (!origineFiable(request)) return pageAdminRefusee();
+  let formulaire;
+  try {
+    formulaire = await request.formData();
+  } catch {
+    return renduAdmin(env, session, "identifiants");
+  }
+  if (!session) return connecterAdmin(request, env, formulaire);
+  const jetonOk = await empreintesEgales(String(formulaire.get("jeton") ?? ""), session.csrf);
+  if (!jetonOk) return pageAdminRefusee();
+  const action = String(formulaire.get("action") ?? "");
+  if (action === "deconnexion") return deconnexionAdmin();
+  const id = String(formulaire.get("id") ?? "");
+  const stockage = creerStockage(env);
+  const compte = id ? await stockage.parId(id) : null;
+  const maintenant = Date.now();
+  if (compte && action === "approuver" && compte.statut === "en_attente") {
+    await stockage.decider(id, "approuve", maintenant);
+  } else if (compte && action === "refuser" && compte.statut === "en_attente") {
+    await stockage.decider(id, "refuse", maintenant);
+  } else if (compte && action === "revoquer" && compte.statut === "approuve") {
+    await stockage.decider(id, "revoque", maintenant);
+  } else if (compte && action === "reapprouver" && (compte.statut === "refuse" || compte.statut === "revoque")) {
+    await stockage.decider(id, "approuve", maintenant);
+  }
+  return redirection("/approbation", null, 303);
+}
+
+function pageAdminRefusee() {
+  return reponseHtml(htmlMessage({
+    titre: "Session expirée",
+    message: "La session d’approbation a expiré ou la page d’origine ne correspond pas. Reconnectez-vous.",
+    lien: "/approbation",
+    libelleLien: "Revenir à l’approbation",
+  }), 403);
+}
+
+async function renduAdmin(env, session, erreur = "") {
+  if (!session) {
+    const statut = erreur === "limite" ? 429 : erreur ? 401 : 200;
+    return reponseHtml(htmlApprobation({
+      erreur,
+      stockageTemporaire: !baseReliee(env),
+    }), statut);
+  }
+  const comptes = await creerStockage(env).lister();
+  return reponseHtml(htmlApprobation({
+    session,
+    comptes,
+    stockageTemporaire: !baseReliee(env),
+  }), 200);
+}
+
+async function connecterAdmin(request, env, formulaire) {
+  const limiteur = creerLimiteur(env);
+  if (await limiteur.sature("admin", request)) return renduAdmin(env, null, "limite");
+  const saisi = String(formulaire.get("mot_de_passe") ?? "");
+  const estDemo = await empreintesEgales(saisi, env.DEMO_PASS);
+  const estAdmin = await empreintesEgales(saisi, env.ADMIN_PASS);
+  if (estDemo || !estAdmin) {
+    await limiteur.noter("admin", request);
+    return renduAdmin(env, null, "identifiants");
+  }
+  const csrf = versBase64Url(crypto.getRandomValues(new Uint8Array(16)));
+  return redirection("/approbation", await emettreCookieAdmin(env, csrf), 303);
+}
+
+function deconnexionAdmin() {
+  const headers = entetes({ Location: "/approbation" });
+  headers.set("Set-Cookie", enteteCookieAdmin("", 0));
+  return new Response(null, { status: 303, headers });
 }
 
 async function empreintesEgales(saisi, attendu) {
@@ -136,13 +468,12 @@ async function signer(cleBrute, texte) {
   return new Uint8Array(await crypto.subtle.sign("HMAC", cle, new TextEncoder().encode(texte)));
 }
 
-async function emettreCookie(env, espace, session = null) {
+async function emettreCookie(env, espace, session = null, compte = null) {
   const exp = session?.exp ?? (Date.now() + DUREE_SECONDES * 1000);
   const maxAge = session?.maxAge ?? DUREE_SECONDES;
-  const charge = versBase64Url(new TextEncoder().encode(JSON.stringify({
-    exp,
-    espace,
-  })));
+  const chargeUtile = { exp, espace };
+  if (compte) chargeUtile.compte = compte;
+  const charge = versBase64Url(new TextEncoder().encode(JSON.stringify(chargeUtile)));
   const signature = versBase64Url(await signer(await cleSession(env), charge));
   return enteteCookie(`${charge}.${signature}`, maxAge);
 }
@@ -231,6 +562,9 @@ async function lireSession(request, env) {
   }
   if (!donnees || (donnees.espace !== "membre" && donnees.espace !== "intervenant")) return null;
   if (!Number.isFinite(donnees.exp) || donnees.exp <= Date.now()) return null;
+  if (donnees.compte != null && (typeof donnees.compte !== "string" || !/^[A-Za-z0-9-]{8,80}$/.test(donnees.compte))) {
+    return null;
+  }
   return donnees;
 }
 
@@ -290,291 +624,94 @@ function pageNonConfiguree() {
   });
 }
 
-function echapper(valeur) {
-  return String(valeur ?? "").replace(/[&<>"']/g, (caractere) => ({
-    "&": "&amp;",
-    "<": "&lt;",
-    ">": "&gt;",
-    '"': "&quot;",
-    "'": "&#39;",
-  }[caractere]));
+function reponseHtml(html, statut = 200, cookie = null) {
+  const headers = entetes({
+    "Content-Type": "text/html; charset=utf-8",
+    "Content-Security-Policy": CSP,
+  });
+  if (cookie) headers.set("Set-Cookie", cookie);
+  return new Response(html, { status: statut, headers });
 }
 
-function pageConnexion({ statut, erreur = false, espace = "membre", lienInvalide = false }) {
-  const membre = espace !== "intervenant";
-  const alerte = lienInvalide
-    ? `<p class="erreur" role="alert">Ce lien d’accès temporaire a expiré ou n’est plus valide. Demandez-en un nouveau, ou connectez-vous avec l’identifiant de la démonstration.</p>`
-    : erreur
-      ? `<p class="erreur" role="alert">Identifiant ou mot de passe incorrect.</p>`
-      : "";
-  const html = `<!doctype html>
-<html lang="fr-CA">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="robots" content="noindex, nofollow">
-  <meta name="theme-color" content="#5b1d54">
-  <title>Connexion — Unira</title>
-  <style>
-    :root { color-scheme: light; }
-    * { box-sizing: border-box; }
-    body {
-      margin: 0;
-      min-height: 100dvh;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      gap: 1.25rem;
-      padding: 1.5rem 1.25rem 2rem;
-      background: #f6f3f1;
-      color: #1c1917;
-      font-family: "Segoe UI", "Helvetica Neue", system-ui, sans-serif;
-      line-height: 1.45;
-    }
-    .carte {
-      width: min(28rem, 100%);
-      background: #fff;
-      border: 1px solid #e7e0db;
-      border-radius: 1rem;
-      padding: 1.5rem 1.35rem 1.25rem;
-      box-shadow: 0 12px 40px rgb(28 25 23 / 6%);
-    }
-    .marque {
-      margin: 0;
-      color: #5b1d54;
-      font-size: 1.7rem;
-      font-weight: 700;
-      letter-spacing: -0.03em;
-    }
-    .mention, small { color: #57534e; }
-    .mention { margin: 0.2rem 0 1.1rem; font-size: 0.92rem; }
-    h1 { margin: 0 0 1rem; font-size: 1.35rem; font-weight: 700; }
-    fieldset { margin: 0 0 0.55rem; padding: 0; border: 0; }
-    legend { margin-bottom: 0.45rem; font-weight: 700; }
-    .choix {
-      display: grid;
-      grid-template-columns: auto 1fr;
-      gap: 0.7rem;
-      align-items: center;
-      margin: 0 0 0.5rem;
-      padding: 0.75rem 0.8rem;
-      border: 1px solid #e7e0db;
-      border-radius: 0.8rem;
-      background: #fff;
-      cursor: pointer;
-    }
-    .choix:has(input:checked) { border-color: #5b1d54; background: #f8f1f6; }
-    .choix input { width: 1.15rem; height: 1.15rem; accent-color: #5b1d54; }
-    .choix strong, .choix small { display: block; }
-    .choix strong { font-size: 1rem; }
-    .choix small { font-size: 0.88rem; }
-    .autres {
-      margin: 0 0 0.9rem;
-      border: 1px solid #efeae6;
-      border-radius: 0.7rem;
-      background: #faf8f7;
-    }
-    .autres summary {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 0.5rem;
-      min-height: 2.4rem;
-      padding: 0.4rem 0.7rem;
-      cursor: pointer;
-      list-style: none;
-      color: #44403c;
-      font-size: 0.9rem;
-      font-weight: 700;
-    }
-    .autres summary::-webkit-details-marker { display: none; }
-    .autres summary::marker { content: ""; }
-    .autres .chevron { width: 0.95rem; height: 0.95rem; }
-    .autres[open] .chevron { transform: rotate(180deg); }
-    .autres-corps { padding: 0 0.75rem 0.7rem; }
-    .autres-note { margin: 0 0 0.35rem; color: #57534e; font-size: 0.82rem; font-weight: 450; }
-    .autres ul { list-style: none; margin: 0; padding: 0; }
-    .autres li { margin: 0.5rem 0 0; font-size: 0.88rem; font-weight: 450; }
-    .autres li strong { display: block; font-size: 0.92rem; }
-    label.champ { display: grid; gap: 0.3rem; margin: 0 0 0.8rem; font-weight: 700; }
-    input[type="text"], input[type="password"] {
-      width: 100%;
-      min-height: 2.75rem;
-      padding: 0.45rem 0.7rem;
-      border: 1px solid #d6d3d1;
-      border-radius: 0.65rem;
-      background: #fff;
-      color: inherit;
-      font: inherit;
-      font-weight: 450;
-    }
-    button {
-      width: 100%;
-      min-height: 2.75rem;
-      margin-top: 0.2rem;
-      border: 0;
-      border-radius: 999px;
-      background: #5b1d54;
-      color: #fff;
-      font: inherit;
-      font-weight: 700;
-      cursor: pointer;
-    }
-    button:hover { background: #4a1745; }
-    .erreur {
-      margin: 0 0 0.8rem;
-      padding: 0.65rem 0.75rem;
-      border-radius: 0.65rem;
-      background: #fde8ee;
-      color: #9f1239;
-      font-weight: 700;
-    }
-    .normes {
-      width: min(28rem, 100%);
-      background: #fff;
-      border: 1px solid #e7e0db;
-      border-radius: 1rem;
-      box-shadow: 0 12px 40px rgb(28 25 23 / 6%);
-    }
-    .normes summary {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 0.75rem;
-      padding: 0.8rem 1rem;
-      cursor: pointer;
-      list-style: none;
-    }
-    .normes summary::-webkit-details-marker { display: none; }
-    .normes summary::marker { content: ""; }
-    .normes summary strong { display: block; font-size: 0.98rem; }
-    .normes summary small { display: block; font-size: 0.84rem; font-weight: 450; }
-    .chevron {
-      width: 1.1rem;
-      height: 1.1rem;
-      flex: none;
-      color: #5b1d54;
-    }
-    .normes[open] .chevron { transform: rotate(180deg); }
-    .normes-corps { padding: 0 1rem 0.95rem; border-top: 1px solid #efeae6; }
-    .normes-note { margin: 0.75rem 0 0; color: #57534e; font-size: 0.86rem; }
-    .normes ul { list-style: none; margin: 0.35rem 0 0; padding: 0; }
-    .normes li { margin: 0; padding: 0.75rem 0; border-top: 1px solid #f0ebe7; }
-    .normes li:first-child { border-top: 0; }
-    .normes .ligne { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; margin: 0; }
-    .normes a { color: #5b1d54; font-weight: 700; }
-    .pastille {
-      display: inline-block;
-      padding: 0.08rem 0.45rem;
-      border-radius: 999px;
-      font-size: 0.72rem;
-      font-weight: 700;
-      letter-spacing: 0.01em;
-    }
-    .pastille.en-place { background: #f3e8f1; color: #5b1d54; }
-    .pastille.vise { background: #f5f5f4; color: #44403c; }
-    .pastille.horizon { background: transparent; color: #57534e; border: 1px solid #d6d3d1; }
-    .normes li p + p { margin: 0.28rem 0 0; font-size: 0.92rem; }
-    :focus-visible { outline: 2px solid #5b1d54; outline-offset: 2px; }
-    @media (max-width: 40rem) {
-      body { justify-content: flex-start; padding: 0.75rem 0.75rem 1.25rem; }
-      .carte { padding: 1.15rem 1rem 1rem; }
-    }
-  </style>
-</head>
-<body>
-  <main class="carte">
-    <p class="marque">Unira</p>
-    <p class="mention">Démonstration protégée — données fictives</p>
-    <h1>Connexion</h1>
-    <form method="post" action="/connexion">
-      <fieldset>
-        <legend>Type d’accès</legend>
-        <label class="choix">
-          <input type="radio" name="espace" value="membre"${membre ? " checked" : ""}>
-          <span><strong>Accès usager</strong></span>
-        </label>
-        <label class="choix">
-          <input type="radio" name="espace" value="intervenant"${membre ? "" : " checked"}>
-          <span><strong>Accès intervenant</strong></span>
-        </label>
-      </fieldset>
-      <details class="autres">
-        <summary>
-          <span>Autres types de connexion</span>
-          <svg class="chevron" viewBox="0 0 20 20" aria-hidden="true"><path d="M5 7.5 10 12.5 15 7.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
-        </summary>
-        <div class="autres-corps">
-          <p class="autres-note">Prévus hors de cette démonstration. On ne peut pas les choisir ici.</p>
-          <ul>
-            <li><strong>Tiers autorisé</strong> Proche aidant, comptable, avocat ou mandataire invité par l’usager, limité aux seuls documents partagés avec lui.</li>
-            <li><strong>Direction d’organisme</strong> Gestion des comptes intervenants, consultation des journaux d’accès et co-validation de la récupération à double clé.</li>
-            <li><strong>Administration technique Unira</strong> Portail séparé pour la disponibilité des services et le soutien aux organismes, sans aucun accès au contenu des dossiers.</li>
-          </ul>
-        </div>
-      </details>
-      <label class="champ">Courriel
-        <input name="identifiant" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" required>
-      </label>
-      <label class="champ">Mot de passe
-        <input name="mot_de_passe" type="password" autocomplete="current-password" required>
-      </label>
-      ${alerte}
-      <button type="submit">Se connecter</button>
-    </form>
-  </main>
-  <details class="normes">
-    <summary>
-      <span>
-        <strong>Normes, sécurité et licences libres</strong>
-        <small>Le détail pour les partenaires</small>
-      </span>
-      <svg class="chevron" viewBox="0 0 20 20" aria-hidden="true"><path d="M5 7.5 10 12.5 15 7.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
-    </summary>
-    <div class="normes-corps">
-      <p class="normes-note">Le cadre visé guide le déploiement en production. Ce n’est pas une certification déjà délivrée, et aucune certification ISO n’est revendiquée.</p>
-      <ul>
-        <li>
-          <p class="ligne"><a href="https://www.gnu.org/licenses/agpl-3.0.fr.html" target="_blank" rel="noopener noreferrer">GNU AGPL-3.0</a> <span class="pastille en-place">En place</span></p>
-          <p>Licence libre forte du code d’Unira. Elle le laisse public et auditable : un partenaire peut le lire, et le projet ne peut pas être enfermé chez un fournisseur privé.</p>
-        </li>
-        <li>
-          <p class="ligne"><a href="https://openfontlicense.org/" target="_blank" rel="noopener noreferrer">SIL Open Font License 1.1</a> <span class="pastille en-place">En place</span></p>
-          <p>Licence libre des polices Inter et Fraunces de l’interface. On peut les utiliser et les modifier sans redevance ni logiciel propriétaire.</p>
-        </li>
-        <li>
-          <p class="ligne"><a href="https://www.cai.gouv.qc.ca/protection-renseignements-personnels/sujets-et-domaines-dinteret/principaux-changements-loi-25" target="_blank" rel="noopener noreferrer">Loi 25 du Québec</a> <span class="pastille vise">Cadre visé</span></p>
-          <p>Loi québécoise sur la protection des renseignements personnels. Pour Unira, elle vise un consentement qu’on donne et qu’on retire point par point, le moins de données possible, un journal des accès et un hébergement au Canada.</p>
-        </li>
-        <li>
-          <p class="ligne"><a href="https://owasp.org/www-project-application-security-verification-standard/" target="_blank" rel="noopener noreferrer">OWASP ASVS</a> <span class="pastille vise">Cadre visé</span></p>
-          <p>Standard international pour vérifier la sécurité d’une application Web. Pour Unira, il oriente le chiffrement des données en transit (TLS) et au repos, le moindre privilège, et une récupération d’accès à double clé : deux personnes de l’équipe devraient la co-valider, afin qu’aucune personne, seule, ne puisse récupérer ni déverrouiller un dossier. Déjà, Unira ne gère pas d’argent et ne tient pas de dossier clinique.</p>
-        </li>
-        <li>
-          <p class="ligne"><a href="https://www.w3.org/TR/WCAG21/" target="_blank" rel="noopener noreferrer">WCAG 2.1 AA</a> <span class="pastille vise">Cadre visé</span></p>
-          <p>Référence internationale d’accessibilité Web. Elle sert à rendre Unira lisible et utilisable au clavier comme avec un lecteur d’écran, avec un contraste suffisant.</p>
-        </li>
-        <li>
-          <p class="ligne"><a href="https://www.quebec.ca/gouvernement/ministeres-organismes/cybersecurite-numerique/publications/standard-accessibilite-sites-web" target="_blank" rel="noopener noreferrer">SGQRI 008</a> <span class="pastille vise">Cadre visé</span></p>
-          <p>Standard d’accessibilité Web du gouvernement du Québec. Il reprend les règles du WCAG pour les services publics ; Unira s’en sert comme repère, sans attestation déjà délivrée.</p>
-        </li>
-        <li>
-          <p class="ligne">Audit indépendant (<a href="https://www.aicpa-cima.com/topic/audit-assurance/audit-and-assurance-greater-than-soc-2" target="_blank" rel="noopener noreferrer">SOC 2 Type II</a> / <a href="https://www.iso.org/standard/27001" target="_blank" rel="noopener noreferrer">ISO/IEC 27001</a>) <span class="pastille horizon">Horizon</span></p>
-          <p>À mesure du déploiement national, Unira vise un audit indépendant de ses contrôles de sécurité et de gouvernance. C’est un objectif futur : aucune certification n’est revendiquée aujourd’hui.</p>
-        </li>
-      </ul>
-    </div>
-  </details>
-</body>
-</html>`;
-  return new Response(html, {
+function reponseJson(donnees, statut = 200) {
+  return new Response(JSON.stringify(donnees), {
     status: statut,
-    headers: entetes({
-      "Content-Type": "text/html; charset=utf-8",
-      "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
-    }),
+    headers: entetes({ "Content-Type": "application/json; charset=utf-8" }),
   });
+}
+
+/* Le gabarit servi ici garde « Autres types de connexion »
+   et « Normes, sécurité et licences libres ». */
+function pageConnexion({
+  statut = 200,
+  erreur = false,
+  espace = "membre",
+  lienInvalide = false,
+  vue = "connexion",
+  valeurs,
+  demandeEnregistree = false,
+  origine = "",
+  stockageTemporaire = false,
+  cookie = null,
+} = {}) {
+  const code = erreur === true ? "identifiants" : (erreur || "");
+  return reponseHtml(htmlConnexion({
+    erreur: code,
+    espace,
+    lienInvalide,
+    vue,
+    valeurs,
+    demandeEnregistree,
+    origine,
+    stockageTemporaire,
+  }), statut, cookie);
+}
+
+async function cleAdmin(env) {
+  const cle = await crypto.subtle.importKey(
+    "raw",
+    new TextEncoder().encode("unira-admin-session-v1"),
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["sign"],
+  );
+  const signature = await crypto.subtle.sign("HMAC", cle, new TextEncoder().encode(String(env.ADMIN_PASS)));
+  return new Uint8Array(signature);
+}
+
+function enteteCookieAdmin(valeur, maxAge) {
+  return `${NOM_COOKIE_ADMIN}=${valeur}; HttpOnly; Secure; SameSite=Lax; Path=/approbation; Max-Age=${maxAge}`;
+}
+
+async function emettreCookieAdmin(env, csrf) {
+  const exp = Date.now() + DUREE_ADMIN * 1000;
+  const charge = versBase64Url(new TextEncoder().encode(JSON.stringify({ exp, csrf })));
+  const signature = versBase64Url(await signer(await cleAdmin(env), charge));
+  return enteteCookieAdmin(`${charge}.${signature}`, DUREE_ADMIN);
+}
+
+async function lireSessionAdmin(request, env) {
+  const valeur = lireCookie(request, NOM_COOKIE_ADMIN);
+  if (!valeur || !valeur.includes(".")) return null;
+  const point = valeur.lastIndexOf(".");
+  const charge = valeur.slice(0, point);
+  let signatureRecue;
+  try {
+    signatureRecue = depuisBase64Url(valeur.slice(point + 1));
+  } catch {
+    return null;
+  }
+  const attendue = await signer(await cleAdmin(env), charge);
+  if (!identique(signatureRecue, attendue)) return null;
+  let donnees;
+  try {
+    donnees = JSON.parse(new TextDecoder().decode(depuisBase64Url(charge)));
+  } catch {
+    return null;
+  }
+  if (!donnees || typeof donnees.csrf !== "string" || donnees.csrf.length < 8) return null;
+  if (!Number.isFinite(donnees.exp) || donnees.exp <= Date.now()) return null;
+  return donnees;
 }
 
 async function proteger(reponse) {

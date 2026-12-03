@@ -1,0 +1,131 @@
+/* Démo Unira — AGPL-3.0-or-later. Copyright (C) 2026 Azdak.
+   Limitation de débit légère. L’adresse n’est pas conservée : seule une empreinte
+   sert de clé, dans le cache HTTP ou, à défaut, dans la mémoire de l’isolat. */
+
+import { hmacHex } from "./codec.js";
+import { etatLocal } from "./etat.js";
+
+const REGLES = {
+  demande: { max: 5, fenetre: 60 * 60 },
+  connexion: { max: 10, fenetre: 15 * 60 },
+  admin: { max: 10, fenetre: 15 * 60 },
+};
+
+function cacheParDefaut() {
+  try {
+    if (typeof caches === "undefined" || !caches?.default) return null;
+    return caches.default;
+  } catch {
+    return null;
+  }
+}
+
+async function empreinteClient(env, request) {
+  const ip = String(request.headers.get("CF-Connecting-IP") ?? "");
+  const secret = String(env?.SESSION_SECRET ?? "").trim() || String(env?.DEMO_PASS ?? "");
+  const mac = await hmacHex(secret || "unira-limite-v1", `limite:${ip}`);
+  return mac.slice(0, 32);
+}
+
+function lireMemoire(env, id, fenetreMs, incrementer) {
+  const map = etatLocal(env).limites;
+  const maintenant = Date.now();
+  if (map.size > 2000) {
+    for (const [cle, entree] of map) {
+      if (maintenant - entree.debut >= entree.fenetreMs) map.delete(cle);
+    }
+  }
+  let entree = map.get(id);
+  if (!entree || maintenant - entree.debut >= fenetreMs) {
+    entree = { n: 0, debut: maintenant, fenetreMs };
+  }
+  if (incrementer) entree.n += 1;
+  map.set(id, entree);
+  return entree.n;
+}
+
+async function lireCache(request, id, fenetreS, incrementer) {
+  const cache = cacheParDefaut();
+  if (!cache) return null;
+  const origine = new URL(request.url).origin;
+  const req = new Request(`${origine}/__unira_limite/${id}`, { method: "GET" });
+  const maintenant = Date.now();
+  let n = 0;
+  let debut = maintenant;
+  const existant = await cache.match(req);
+  if (existant) {
+    const data = await existant.json();
+    if (data && Number.isFinite(data.n) && Number.isFinite(data.debut) && maintenant - data.debut < fenetreS * 1000) {
+      n = data.n;
+      debut = data.debut;
+    }
+  }
+  if (incrementer) n += 1;
+  if (incrementer) {
+    await cache.put(req, new Response(JSON.stringify({ n, debut }), {
+      headers: {
+        "Cache-Control": `public, max-age=${fenetreS}`,
+        "Content-Type": "application/json",
+      },
+    }));
+  }
+  return n;
+}
+
+async function compteur(env, request, categorie, incrementer) {
+  const regle = REGLES[categorie];
+  const id = `${categorie}:${await empreinteClient(env, request)}`;
+  try {
+    const n = await lireCache(request, id, regle.fenetre, incrementer);
+    if (n != null) return n;
+  } catch {
+    // Le cache HTTP n’est pas disponible : la mémoire suffit pour cet isolat.
+  }
+  return lireMemoire(env, id, regle.fenetre * 1000, incrementer);
+}
+
+export function creerLimiteur(env) {
+  return {
+    async sature(categorie, request) {
+      const n = await compteur(env, request, categorie, false);
+      return n >= REGLES[categorie].max;
+    },
+    async noter(categorie, request) {
+      await compteur(env, request, categorie, true);
+    },
+  };
+}
+
+export function creerAntiRejeu(env, origine = "") {
+  const base = String(origine || "").replace(/\/+$/, "") || "https://rejeu.unira.interne";
+  return {
+    async dejaVu(cle, dureeMs = 5 * 60 * 1000) {
+      if (!/^[0-9a-f]{32,128}$/i.test(String(cle ?? ""))) return true;
+      const cache = cacheParDefaut();
+      if (cache) {
+        try {
+          const req = new Request(`${base}/__unira_rejeu/${cle}`, { method: "GET" });
+          const existant = await cache.match(req);
+          if (existant) return true;
+          await cache.put(req, new Response("1", {
+            headers: { "Cache-Control": `public, max-age=${Math.ceil(dureeMs / 1000)}` },
+          }));
+          return false;
+        } catch {
+          // Repli mémoire ci-dessous.
+        }
+      }
+      const map = etatLocal(env).rejeux;
+      const maintenant = Date.now();
+      if (map.size > 2000) {
+        for (const [id, echeance] of map) {
+          if (echeance <= maintenant) map.delete(id);
+        }
+      }
+      const echeance = map.get(cle);
+      if (echeance && echeance > maintenant) return true;
+      map.set(cle, maintenant + dureeMs);
+      return false;
+    },
+  };
+}

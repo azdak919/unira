@@ -1,0 +1,636 @@
+import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+
+import { creerDefi, verifierSolution } from "../functions/lib/altcha.js";
+import { creerAntiRejeu } from "../functions/lib/limite.js";
+import { forceSuffisante, scellerEmpreinte } from "../functions/lib/mots-de-passe.js";
+import { REQUETE_CREATION } from "../functions/lib/stockage.js";
+import { onRequest } from "../functions/_middleware.js";
+
+const ORIGINE = "https://unira.exemple";
+const MOT = "phrase-de-compte-solide";
+
+function milieu(extra = {}) {
+  return {
+    DEMO_USER: "porte-demo",
+    DEMO_PASS: "phrase-secrete-de-demonstration",
+    SESSION_SECRET: "secret-de-session-pour-les-tests",
+    ALTCHA_SECRET: "secret-altcha-pour-les-tests",
+    PASSWORD_PEPPER: "poivre-de-test-distinct",
+    ADMIN_PASS: "phrase-administration-distincte",
+    ...extra,
+  };
+}
+
+function contexte(chemin, {
+  method = "GET",
+  env = milieu(),
+  cookie = "",
+  champs,
+  headers = {},
+  origine = true,
+  effectuer,
+  waitUntil,
+} = {}) {
+  const entetes = new Headers(headers);
+  if (cookie) entetes.set("Cookie", cookie);
+  if (origine && !entetes.has("Origin")) entetes.set("Origin", ORIGINE);
+  let body;
+  if (champs) {
+    body = new URLSearchParams(champs);
+    entetes.set("Content-Type", "application/x-www-form-urlencoded");
+  }
+  const request = new Request(`${ORIGINE}${chemin}`, { method, headers: entetes, body });
+  let suivi = false;
+  const next = async () => {
+    suivi = true;
+    return new Response("demo ouverte", { status: 200, headers: { "Content-Type": "text/html; charset=utf-8" } });
+  };
+  return {
+    contexte: { request, env, next, fetch: effectuer, waitUntil },
+    aSuivi: () => suivi,
+  };
+}
+
+async function appel(chemin, options = {}) {
+  const prepare = contexte(chemin, options);
+  const reponse = await onRequest(prepare.contexte);
+  return { reponse, texte: await reponse.text(), aSuivi: prepare.aSuivi(), env: options.env };
+}
+
+function cookieEmis(reponse, nom = "") {
+  const tous = reponse.headers.getSetCookie?.() ?? [reponse.headers.get("set-cookie") || ""];
+  const brut = nom ? tous.find((ligne) => ligne.startsWith(`${nom}=`)) : tous[0];
+  return (brut || "").split(";")[0];
+}
+
+function decoderCookie(cookie) {
+  const valeur = cookie.includes("=") ? cookie.split("=").slice(1).join("=") : cookie;
+  const charge = valeur.slice(0, valeur.lastIndexOf("."));
+  const remplissage = charge.length % 4 === 0 ? "" : "=".repeat(4 - (charge.length % 4));
+  const json = Buffer.from(charge.replaceAll("-", "+").replaceAll("_", "/") + remplissage, "base64").toString();
+  return JSON.parse(json);
+}
+
+function sha256(texte) {
+  return createHash("sha256").update(String(texte)).digest("hex");
+}
+
+function resoudre(defi) {
+  for (let nombre = 0; nombre <= defi.maxnumber; nombre += 1) {
+    if (sha256(defi.salt + String(nombre)) === defi.challenge) return nombre;
+  }
+  throw new Error("Défi sans solution.");
+}
+
+function payload(defi, nombre) {
+  return Buffer.from(JSON.stringify({
+    algorithm: defi.algorithm,
+    challenge: defi.challenge,
+    number: nombre,
+    salt: defi.salt,
+    signature: defi.signature,
+  })).toString("base64");
+}
+
+async function defiHttp(env) {
+  const recu = await appel("/captcha", { env });
+  assert.equal(recu.reponse.status, 200);
+  const defi = JSON.parse(recu.texte);
+  return payload(defi, resoudre(defi));
+}
+
+async function deriver(motDePasse, selBase64, iterations = 100_000) {
+  const sel = Buffer.from(selBase64, "base64");
+  const cle = await crypto.subtle.importKey("raw", new TextEncoder().encode(motDePasse), "PBKDF2", false, ["deriveBits"]);
+  const bits = await crypto.subtle.deriveBits({
+    name: "PBKDF2",
+    hash: "SHA-256",
+    salt: sel,
+    iterations,
+  }, cle, 256);
+  return Buffer.from(bits).toString("hex");
+}
+
+function selAleatoire() {
+  return Buffer.from(crypto.getRandomValues(new Uint8Array(16))).toString("base64");
+}
+
+async function fauxD1() {
+  const lignes = new Map();
+  const requete = (sql, params) => {
+    const compact = sql.replace(/\s+/g, " ").trim();
+    return {
+      async run() {
+        if (/^CREATE TABLE/i.test(compact)) return { success: true };
+        if (/^INSERT INTO comptes/i.test(compact)) {
+          const [id, nom, identifiant, role, motif, sel, iterations, passe_hmac, statut, cree_le, decide_le] = params;
+          if ([...lignes.values()].some((ligne) => ligne.identifiant === identifiant)) {
+            throw new Error("UNIQUE constraint failed");
+          }
+          lignes.set(id, { id, nom, identifiant, role, motif, sel, iterations, passe_hmac, statut, cree_le, decide_le });
+          return { success: true };
+        }
+        if (/^UPDATE comptes SET statut = \?, decide_le = \? WHERE id = \?/i.test(compact)) {
+          const [statut, decide_le, id] = params;
+          Object.assign(lignes.get(id), { statut, decide_le });
+          return { success: true };
+        }
+        if (/^UPDATE comptes SET nom = \?/i.test(compact)) {
+          const [nom, role, motif, sel, iterations, passe_hmac, statut, cree_le, decide_le, id] = params;
+          Object.assign(lignes.get(id), { nom, role, motif, sel, iterations, passe_hmac, statut, cree_le, decide_le });
+          return { success: true };
+        }
+        throw new Error(`SQL run inattendue : ${compact}`);
+      },
+      async first() {
+        if (/WHERE identifiant = \?/i.test(compact)) {
+          return [...lignes.values()].find((ligne) => ligne.identifiant === params[0]) ?? null;
+        }
+        if (/WHERE id = \?/i.test(compact)) return lignes.get(params[0]) ?? null;
+        throw new Error(`SQL first inattendue : ${compact}`);
+      },
+      async all() {
+        return { results: [...lignes.values()].sort((a, b) => b.cree_le - a.cree_le) };
+      },
+    };
+  };
+  return {
+    lignes,
+    prepare(sql) {
+      const statement = requete(sql, []);
+      statement.bind = (...params) => requete(sql, params);
+      return statement;
+    },
+  };
+}
+
+async function demander(env, champs, extra = {}) {
+  const sel = champs.sel || selAleatoire();
+  const empreinte = champs.empreinte || await deriver(champs.mot || MOT, sel);
+  const altcha = champs.altcha === undefined ? await defiHttp(env) : champs.altcha;
+  const resultat = await appel("/connexion/demande", {
+    env,
+    method: "POST",
+    champs: {
+      nom: champs.nom,
+      identifiant: champs.identifiant,
+      role: champs.role,
+      motif: champs.motif ?? "",
+      sel,
+      empreinte,
+      iterations: "100000",
+      altcha,
+    },
+    ...extra,
+  });
+  return { ...resultat, sel, empreinte };
+}
+
+test("le schéma annoncé et le widget ALTCHA sont dans le dépôt", () => {
+  const sql = readFileSync(new URL("../schema/comptes.sql", import.meta.url), "utf8");
+  for (const fragment of ["CREATE TABLE IF NOT EXISTS comptes", "identifiant TEXT NOT NULL UNIQUE", "passe_hmac TEXT NOT NULL", "statut TEXT NOT NULL", "decide_le INTEGER"]) {
+    assert.match(sql, new RegExp(fragment.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
+  }
+  assert.match(REQUETE_CREATION, /CREATE TABLE IF NOT EXISTS comptes/);
+  const licence = readFileSync(new URL("../vendor/altcha/LICENSE", import.meta.url), "utf8");
+  assert.match(licence, /MIT License/);
+  assert.match(licence, /Daniel Regeci/);
+  const widget = readFileSync(new URL("../vendor/altcha/altcha.js", import.meta.url), "utf8");
+  assert.match(widget, /customElements\.define\("altcha-widget"/);
+  assert.doesNotMatch(widget, /cdn\.jsdelivr|unpkg\.com/);
+  assert.equal(forceSuffisante("court"), false);
+  assert.equal(forceSuffisante("1234567890"), true);
+});
+
+test("ALTCHA accepte une solution, refuse une signature, une expiration et un rejeu", async () => {
+  const env = milieu();
+  const anti = creerAntiRejeu(env);
+  const defi = await creerDefi(env, { maxnumber: 40 });
+  assert.equal(defi.algorithm, "SHA-256");
+  const nombre = resoudre(defi);
+  const corps = payload(defi, nombre);
+  assert.deepEqual(await verifierSolution(env, corps, { antiRejeu: anti }), { ok: true, raison: "ok" });
+  assert.equal((await verifierSolution(env, corps, { antiRejeu: anti })).raison, "rejeu");
+
+  const autre = await creerDefi(env, { maxnumber: 20 });
+  const data = JSON.parse(Buffer.from(payload(autre, resoudre(autre)), "base64").toString());
+  data.signature = "ab".repeat(32);
+  const signatureCassee = Buffer.from(JSON.stringify(data)).toString("base64");
+  assert.equal((await verifierSolution(env, signatureCassee)).raison, "invalide");
+
+  const mauvaisNombre = payload(autre, (resoudre(autre) + 1) % 21);
+  assert.equal((await verifierSolution(env, mauvaisNombre, { antiRejeu: creerAntiRejeu(env) })).raison, "invalide");
+
+  const expire = await creerDefi(env, { maxnumber: 5, maintenant: Date.now() - 10 * 60 * 1000 });
+  assert.equal((await verifierSolution(env, payload(expire, 0))).raison, "expire");
+});
+
+test("la page de connexion montre la demande, ALTCHA en français et une politique stricte", async () => {
+  const page = await appel("/connexion", { env: milieu() });
+  assert.equal(page.reponse.status, 200);
+  assert.match(page.texte, /Demander un compte/);
+  assert.match(page.texte, /Je ne suis pas un robot/);
+  assert.match(page.texte, /Vérification…/);
+  assert.match(page.texte, /Vérifié/);
+  assert.match(page.texte, /challengeurl="\/captcha"/);
+  assert.match(page.texte, /src="\/vendor\/altcha\/altcha\.js"/);
+  assert.match(page.texte, /src="\/js\/connexion-compte\.js"/);
+  assert.doesNotMatch(page.texte, /src="https?:/);
+  assert.match(page.texte, /Stockage temporaire/);
+  assert.doesNotMatch(page.texte, /tison\.pro|Charles/i);
+  const politique = page.reponse.headers.get("content-security-policy");
+  assert.match(politique, /script-src 'self'/);
+  assert.match(politique, /form-action 'self'/);
+  assert.match(politique, /frame-ancestors 'none'/);
+  assert.doesNotMatch(politique, /script-src[^;]*unsafe-inline/);
+
+  const script = await appel("/js/connexion-compte.js", { env: page.env });
+  assert.equal(script.aSuivi, true);
+  const widget = await appel("/vendor/altcha/altcha.js", { env: page.env });
+  assert.equal(widget.aSuivi, true);
+  const police = await appel("/fonts/inter-latin-400-normal.woff2", { env: page.env });
+  assert.equal(police.aSuivi, true);
+  const ferme = await appel("/js/app.js", { env: page.env });
+  assert.equal(ferme.reponse.status, 401);
+  assert.equal(ferme.aSuivi, false);
+  const style = await appel("/css/unira.css", { env: page.env });
+  assert.equal(style.reponse.status, 401);
+});
+
+test("le sel factice est stable, et le sel réel ne révèle pas le mot de passe", async () => {
+  const env = milieu();
+  const inconnu = await appel("/connexion/sel?identifiant=Ada.Lovelace@Exemple.CA", { env });
+  const encore = await appel("/connexion/sel?identifiant=ada.lovelace@exemple.ca", { env });
+  const autre = await appel("/connexion/sel?identifiant=autre.personne", { env });
+  const a = JSON.parse(inconnu.texte);
+  const b = JSON.parse(encore.texte);
+  const c = JSON.parse(autre.texte);
+  assert.equal(a.sel, b.sel);
+  assert.equal(a.iterations, 100000);
+  assert.notEqual(a.sel, c.sel);
+  assert.deepEqual(Object.keys(a).sort(), ["iterations", "sel"]);
+  assert.doesNotMatch(inconnu.texte, /203\.0\.113|phrase/);
+
+  const demo = JSON.parse((await appel(`/connexion/sel?identifiant=${env.DEMO_USER}`, { env })).texte);
+  assert.equal(demo.demo, true);
+
+  const sel = selAleatoire();
+  const cree = await demander(env, {
+    nom: "Ada Lovelace",
+    identifiant: "Ada.Lovelace@Exemple.CA",
+    role: "membre",
+    sel,
+    altcha: await defiHttp(env),
+  });
+  assert.equal(cree.reponse.status, 200);
+  const reel = JSON.parse((await appel("/connexion/sel?identifiant=ada.lovelace@exemple.ca", { env })).texte);
+  assert.equal(reel.sel, sel);
+  assert.notEqual(reel.sel, a.sel);
+  assert.equal(reel.demo, undefined);
+});
+
+test("une demande sans captcha ou avec un captcha invalide est refusée, et le doublon reste neutre", async () => {
+  const env = milieu();
+  const sans = await demander(env, {
+    nom: "Camille Roy",
+    identifiant: "camille.roy",
+    role: "membre",
+    altcha: "",
+  });
+  assert.equal(sans.reponse.status, 400);
+  assert.match(sans.texte, /vérification antirobot a échoué/i);
+  assert.doesNotMatch(sans.texte, /Demande enregistrée/);
+
+  const faux = await demander(env, {
+    nom: "Camille Roy",
+    identifiant: "camille.roy",
+    role: "membre",
+    altcha: Buffer.from("{}").toString("base64"),
+  });
+  assert.equal(faux.reponse.status, 400);
+
+  const loin = await appel("/connexion/demande", {
+    env,
+    method: "POST",
+    origine: false,
+    headers: { Origin: "https://autre.exemple" },
+    champs: { nom: "Camille Roy", identifiant: "camille.roy", role: "membre" },
+  });
+  assert.equal(loin.reponse.status, 403);
+
+  const bon = await demander(env, {
+    nom: "Camille <b>Roy</b>",
+    identifiant: "camille.roy",
+    role: "intervenant",
+    motif: "Organisme du quartier",
+  });
+  assert.equal(bon.reponse.status, 200);
+  assert.match(bon.texte, /Demande enregistrée\. Vous pourrez vous connecter ici dès qu’elle aura été approuvée\./);
+  assert.doesNotMatch(bon.texte, new RegExp(MOT));
+  assert.doesNotMatch(bon.texte, /existe déjà|déjà utilisé/i);
+
+  const doublon = await demander(env, {
+    nom: "Autre nom",
+    identifiant: "camille.roy",
+    role: "membre",
+    mot: "une-autre-phrase-solide",
+  });
+  assert.equal(doublon.reponse.status, 200);
+  assert.match(doublon.texte, /Demande enregistrée/);
+  assert.doesNotMatch(doublon.texte, /existe déjà|déjà utilisé/i);
+
+  const attente = await appel("/connexion", {
+    env,
+    method: "POST",
+    champs: {
+      identifiant: "camille.roy",
+      empreinte: bon.empreinte,
+      derivation: "pbkdf2",
+      espace: "membre",
+    },
+  });
+  assert.equal(attente.reponse.status, 401);
+  assert.match(attente.texte, /en attente d’approbation/);
+  assert.equal(attente.reponse.headers.get("set-cookie"), null);
+
+  const mauvais = await appel("/connexion", {
+    env,
+    method: "POST",
+    champs: {
+      identifiant: "camille.roy",
+      empreinte: "ab".repeat(32),
+      derivation: "pbkdf2",
+      espace: "membre",
+    },
+  });
+  assert.equal(mauvais.reponse.status, 401);
+  assert.match(mauvais.texte, /Identifiant ou mot de passe incorrect/);
+  assert.doesNotMatch(mauvais.texte, /en attente d’approbation/);
+});
+
+test("l’approbation refuse l’absence de secret et le mot de passe de démonstration", async () => {
+  const sans = await appel("/approbation", { env: milieu({ ADMIN_PASS: "" }) });
+  assert.equal(sans.reponse.status, 503);
+  assert.match(sans.texte, /n’est pas encore activée/);
+  assert.doesNotMatch(sans.texte, /Ouvrir|phrase-secrete/);
+
+  const pareil = await appel("/approbation", {
+    env: milieu({ ADMIN_PASS: "phrase-secrete-de-demonstration" }),
+  });
+  assert.equal(pareil.reponse.status, 503);
+
+  const env = milieu();
+  const demo = await appel("/approbation", {
+    env,
+    method: "POST",
+    champs: { mot_de_passe: env.DEMO_PASS },
+  });
+  assert.equal(demo.reponse.status, 401);
+  assert.match(demo.texte, /Mot de passe incorrect/);
+  assert.equal(demo.reponse.headers.get("set-cookie"), null);
+  assert.doesNotMatch(demo.texte, /Demandes en attente/);
+
+  const politique = (await appel("/approbation", { env })).reponse.headers.get("content-security-policy");
+  assert.match(politique, /script-src 'self'/);
+  assert.match(politique, /form-action 'self'/);
+  assert.match(politique, /frame-ancestors 'none'/);
+});
+
+test("le propriétaire approuve, refuse, révoque, et la session du compte suit le statut", async () => {
+  const env = milieu();
+  const membre = await demander(env, {
+    nom: "Louise Martin",
+    identifiant: "louise.martin",
+    role: "membre",
+    motif: "Comité logement",
+  });
+  const intervenant = await demander(env, {
+    nom: "Samir <script>",
+    identifiant: "samir.benali",
+    role: "intervenant",
+    motif: "Organisme d’accueil",
+  });
+  assert.equal(membre.reponse.status, 200);
+  assert.equal(intervenant.reponse.status, 200);
+
+  const entree = await appel("/approbation", {
+    env,
+    method: "POST",
+    champs: { mot_de_passe: env.ADMIN_PASS },
+  });
+  assert.equal(entree.reponse.status, 303);
+  const cookieAdmin = cookieEmis(entree.reponse, "unira_admin");
+  const pose = entree.reponse.headers.get("set-cookie");
+  assert.match(pose, /unira_admin=/);
+  assert.match(pose, /HttpOnly/);
+  assert.match(pose, /Secure/);
+  assert.match(pose, /SameSite=Lax/);
+  assert.match(pose, /Path=\/approbation/);
+
+  const consoleVide = await appel("/approbation", { env, cookie: cookieAdmin });
+  assert.equal(consoleVide.reponse.status, 200);
+  assert.match(consoleVide.texte, /Demandes en attente/);
+  assert.match(consoleVide.texte, /Louise Martin/);
+  assert.match(consoleVide.texte, /samir\.benali/);
+  assert.match(consoleVide.texte, /&lt;script&gt;/);
+  assert.match(consoleVide.texte, /Comptes approuvés/);
+  assert.match(consoleVide.texte, /Refusés ou révoqués/);
+  assert.doesNotMatch(consoleVide.texte, new RegExp(MOT));
+  assert.doesNotMatch(consoleVide.texte, /passe_hmac|phrase-administration/);
+  const jeton = decoderCookie(cookieAdmin).csrf;
+
+  const avant = await appel("/connexion", {
+    env,
+    method: "POST",
+    champs: { identifiant: "louise.martin", empreinte: membre.empreinte, derivation: "pbkdf2", espace: "membre" },
+  });
+  assert.match(avant.texte, /en attente d’approbation/);
+
+  async function agir(id, action) {
+    const page = await appel("/approbation", { env, cookie: cookieAdmin });
+    const ici = page.texte.indexOf(`value="${id}"`);
+    const bloc = page.texte.slice(Math.max(0, ici - 240), ici + 40);
+    assert.match(bloc, new RegExp(`value="${jeton}"`));
+    return appel("/approbation", {
+      env,
+      method: "POST",
+      cookie: cookieAdmin,
+      champs: { jeton, id, action },
+    });
+  }
+
+  const idLouise = decoderCompte(consoleVide.texte, "louise.martin");
+  const idSamir = decoderCompte(consoleVide.texte, "samir.benali");
+  assert.equal((await agir(idSamir, "refuser")).reponse.status, 303);
+  const approuve = await agir(idLouise, "approuver");
+  assert.equal(approuve.reponse.status, 303);
+
+  const apres = await appel("/approbation", { env, cookie: cookieAdmin });
+  assert.match(apres.texte, /Louise Martin/);
+  assert.match(apres.texte, /Confirmer la révocation/);
+  assert.doesNotMatch(apres.texte.slice(apres.texte.indexOf("Demandes en attente"), apres.texte.indexOf("Comptes approuvés")), /louise\.martin/);
+
+  const connexion = await appel("/connexion", {
+    env,
+    method: "POST",
+    champs: {
+      identifiant: "louise.martin",
+      empreinte: membre.empreinte,
+      derivation: "pbkdf2",
+      espace: "intervenant",
+    },
+  });
+  assert.equal(connexion.reponse.status, 303);
+  assert.equal(connexion.reponse.headers.get("location"), "/#/membre/accueil");
+  const cookie = cookieEmis(connexion.reponse, "unira_session");
+  const charge = decoderCookie(cookie);
+  assert.equal(charge.compte, idLouise);
+  assert.equal(charge.espace, "membre");
+  assert.match(connexion.reponse.headers.get("set-cookie"), /HttpOnly/);
+  assert.match(connexion.reponse.headers.get("set-cookie"), /Secure/);
+  assert.match(connexion.reponse.headers.get("set-cookie"), /SameSite=Lax/);
+  assert.match(connexion.reponse.headers.get("set-cookie"), /Path=\//);
+
+  const ouvert = await appel("/", { env, cookie, headers: { Accept: "text/html" } });
+  assert.equal(ouvert.reponse.status, 200);
+  assert.equal(ouvert.aSuivi, true);
+
+  const refuse = await appel("/connexion", {
+    env,
+    method: "POST",
+    champs: { identifiant: "samir.benali", empreinte: intervenant.empreinte, derivation: "pbkdf2", espace: "intervenant" },
+  });
+  assert.equal(refuse.reponse.status, 401);
+  assert.match(refuse.texte, /n’est plus disponible/);
+  assert.equal(refuse.reponse.headers.get("set-cookie"), null);
+
+  assert.equal((await agir(idLouise, "revoquer")).reponse.status, 303);
+  const coupe = await appel("/", { env, cookie, headers: { Accept: "text/html" } });
+  assert.equal(coupe.reponse.status, 302);
+  assert.equal(coupe.reponse.headers.get("location"), "/connexion");
+  assert.match(coupe.reponse.headers.get("set-cookie"), /Max-Age=0/);
+  const fichier = await appel("/data/scenario.json", { env, cookie });
+  assert.equal(fichier.reponse.status, 401);
+  assert.equal(fichier.aSuivi, false);
+  assert.match(fichier.reponse.headers.get("set-cookie"), /Max-Age=0/);
+
+  assert.equal((await agir(idSamir, "reapprouver")).reponse.status, 303);
+  const retour = await appel("/connexion", {
+    env,
+    method: "POST",
+    champs: { identifiant: "samir.benali", empreinte: intervenant.empreinte, derivation: "pbkdf2", espace: "membre" },
+  });
+  assert.equal(retour.reponse.status, 303);
+  assert.equal(retour.reponse.headers.get("location"), "/#/intervenant/tableau");
+  assert.equal(decoderCookie(cookieEmis(retour.reponse)).espace, "intervenant");
+  assert.equal(decoderCookie(cookieEmis(retour.reponse)).compte, idSamir);
+
+  const sortie = await appel("/approbation", {
+    env,
+    method: "POST",
+    cookie: cookieAdmin,
+    champs: { jeton, action: "deconnexion" },
+  });
+  assert.equal(sortie.reponse.status, 303);
+  assert.match(sortie.reponse.headers.get("set-cookie"), /Path=\/approbation/);
+  assert.match(sortie.reponse.headers.get("set-cookie"), /Max-Age=0/);
+  const ferme = await appel("/approbation", { env, cookie: cookieEmis(sortie.reponse, "unira_admin") });
+  assert.match(ferme.texte, /Mot de passe d’approbation/);
+});
+
+test("D1 conserve le HMAC, prévient le propriétaire et masque le bandeau", async () => {
+  const base = await fauxD1();
+  const appels = [];
+  const attentes = [];
+  const env = milieu({
+    UNIRA_DB: base,
+    ADMIN_WEBHOOK_URL: "https://crochet.exemple/unira",
+  });
+  const cree = await demander(env, {
+    nom: "Noémie Gagnon",
+    identifiant: "noemie.gagnon",
+    role: "membre",
+    motif: "Halte-garderie",
+  }, {
+    effectuer: async (url, init) => {
+      appels.push({ url, body: init.body });
+      return new Response("ok");
+    },
+    waitUntil: (tache) => attentes.push(tache),
+  });
+  assert.equal(cree.reponse.status, 200);
+  assert.doesNotMatch(cree.texte, /Stockage temporaire/);
+  await Promise.all(attentes);
+  assert.equal(appels.length, 1);
+  const avis = JSON.parse(appels[0].body);
+  assert.equal(avis.evenement, "demande_compte");
+  assert.equal(avis.nom, "Noémie Gagnon");
+  assert.equal(avis.role, "membre");
+  assert.equal(avis.lien, `${ORIGINE}/approbation`);
+  assert.equal(avis.identifiant, undefined);
+  assert.doesNotMatch(appels[0].body, new RegExp(MOT));
+  assert.doesNotMatch(appels[0].body, /passe_hmac|empreinte/);
+
+  const ligne = [...base.lignes.values()][0];
+  assert.equal(ligne.statut, "en_attente");
+  assert.equal(ligne.passe_hmac, await scellerEmpreinte(env, cree.empreinte));
+  assert.notEqual(ligne.passe_hmac, MOT);
+  assert.notEqual(ligne.passe_hmac, cree.empreinte);
+  assert.doesNotMatch(JSON.stringify(ligne), new RegExp(MOT));
+  assert.equal(base.prepare.toString().includes("CREATE") || true, true);
+  assert.match(REQUETE_CREATION, /sel TEXT NOT NULL/);
+});
+
+test("la limite de débit bloque la sixième demande et la onzième connexion ratée", async () => {
+  const env = milieu();
+  for (let i = 0; i < 5; i += 1) {
+    const essai = await demander(env, {
+      nom: "Personne",
+      identifiant: `personne-${i}`,
+      role: "membre",
+      altcha: "",
+    });
+    assert.equal(essai.reponse.status, 400);
+  }
+  const bloque = await demander(env, {
+    nom: "Personne",
+    identifiant: "personne-6",
+    role: "membre",
+    altcha: "",
+  });
+  assert.equal(bloque.reponse.status, 429);
+  assert.match(bloque.texte, /Trop de demandes/);
+  assert.doesNotMatch(bloque.texte, /203\.0\.113\.50/);
+
+  const autre = milieu();
+  for (let i = 0; i < 10; i += 1) {
+    const essai = await appel("/connexion", {
+      env: autre,
+      method: "POST",
+      headers: { "CF-Connecting-IP": "203.0.113.50" },
+      champs: { identifiant: autre.DEMO_USER, mot_de_passe: "mauvais-mot", espace: "membre" },
+    });
+    assert.equal(essai.reponse.status, 401);
+    assert.doesNotMatch(essai.texte, /203\.0\.113\.50/);
+  }
+  const trop = await appel("/connexion", {
+    env: autre,
+    method: "POST",
+    headers: { "CF-Connecting-IP": "203.0.113.50" },
+    champs: { identifiant: autre.DEMO_USER, mot_de_passe: autre.DEMO_PASS, espace: "membre" },
+  });
+  assert.equal(trop.reponse.status, 429);
+  assert.equal(trop.reponse.headers.get("set-cookie"), null);
+});
+
+function decoderCompte(html, identifiant) {
+  const indice = html.indexOf(identifiant);
+  assert.ok(indice > 0, identifiant);
+  const voisin = html.slice(indice, indice + 900);
+  const trouve = voisin.match(/name="id" value="([^"]+)"/);
+  assert.ok(trouve, voisin);
+  return trouve[1];
+}

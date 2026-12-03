@@ -1,0 +1,182 @@
+/* Démo Unira — AGPL-3.0-or-later. Copyright (C) 2026 Azdak.
+   Bascule entre la connexion et la demande de compte.
+   Le PBKDF2-SHA256 est calculé ici, pour laisser le serveur sous la limite de temps du forfait gratuit. */
+
+const ITERATIONS = 100_000;
+
+function $(selecteur, racine = document) {
+  return racine.querySelector(selecteur);
+}
+
+function zone(form, texte) {
+  const cible = form.querySelector("[data-retour]");
+  if (!cible) return;
+  cible.textContent = texte;
+}
+
+function champCache(form, nom, valeur) {
+  let champ = form.querySelector(`input[data-derive="${nom}"]`);
+  if (!champ) {
+    champ = document.createElement("input");
+    champ.type = "hidden";
+    champ.name = nom;
+    champ.dataset.derive = nom;
+    form.append(champ);
+  }
+  champ.value = valeur;
+  champ.disabled = false;
+}
+
+function selAleatoire() {
+  const octets = crypto.getRandomValues(new Uint8Array(16));
+  let binaire = "";
+  for (const octet of octets) binaire += String.fromCharCode(octet);
+  return btoa(binaire);
+}
+
+async function deriver(motDePasse, selBase64) {
+  const binaire = atob(selBase64);
+  const sel = new Uint8Array(binaire.length);
+  for (let i = 0; i < binaire.length; i += 1) sel[i] = binaire.charCodeAt(i);
+  if (sel.length !== 16) throw new Error("sel");
+  const cle = await crypto.subtle.importKey(
+    "raw",
+    new TextEncoder().encode(motDePasse),
+    "PBKDF2",
+    false,
+    ["deriveBits"],
+  );
+  const bits = await crypto.subtle.deriveBits({
+    name: "PBKDF2",
+    hash: "SHA-256",
+    salt: sel,
+    iterations: ITERATIONS,
+  }, cle, 256);
+  return [...new Uint8Array(bits)].map((octet) => octet.toString(16).padStart(2, "0")).join("");
+}
+
+function afficher(vue) {
+  const demande = vue === "demande";
+  const connexion = $("#panneau-connexion");
+  const panneau = $("#panneau-demande");
+  const ongletConnexion = $("#onglet-connexion");
+  const ongletDemande = $("#onglet-demande");
+  const titre = $("#titre-connexion");
+  if (!connexion || !panneau) return;
+  connexion.hidden = demande;
+  panneau.hidden = !demande;
+  ongletConnexion?.setAttribute("aria-selected", demande ? "false" : "true");
+  ongletDemande?.setAttribute("aria-selected", demande ? "true" : "false");
+  if (titre) titre.textContent = demande ? "Demander un compte" : "Connexion";
+}
+
+async function preparerConnexion(form) {
+  const identifiant = $("#identifiant-connexion", form).value;
+  const mot = $("#mot-connexion", form).value;
+  zone(form, "Vérification du compte…");
+  const reponse = await fetch(`/connexion/sel?identifiant=${encodeURIComponent(identifiant)}`, {
+    headers: { Accept: "application/json" },
+  });
+  if (!reponse.ok) throw new Error("sel");
+  const donnees = await reponse.json();
+  if (donnees.demo === true) {
+    zone(form, "");
+    form.submit();
+    return true;
+  }
+  if (Number(donnees.iterations) !== ITERATIONS || typeof donnees.sel !== "string") {
+    throw new Error("sel");
+  }
+  zone(form, "Préparation du mot de passe…");
+  const empreinte = await deriver(mot, donnees.sel);
+  champCache(form, "empreinte", empreinte);
+  champCache(form, "derivation", "pbkdf2");
+  const champ = $("#mot-connexion", form);
+  champ.value = "";
+  champ.disabled = true;
+  form.submit();
+  return true;
+}
+
+async function preparerDemande(form) {
+  const nom = $("#nom-demande", form).value.trim();
+  const identifiant = $("#identifiant-demande", form).value.trim();
+  const role = form.querySelector("[name=role]:checked")?.value;
+  const mot = $("#mot-demande", form).value;
+  const confirmation = $("#confirmation-demande", form).value;
+  const altcha = form.querySelector("[name=altcha]")?.value ?? "";
+  if ([...nom].length < 1) {
+    zone(form, "Le nom d’affichage est obligatoire.");
+    return false;
+  }
+  if ([...identifiant].length < 3) {
+    zone(form, "L’identifiant ou le courriel est obligatoire.");
+    return false;
+  }
+  if (role !== "membre" && role !== "intervenant") {
+    zone(form, "Choisissez le type d’accès demandé.");
+    return false;
+  }
+  if ([...mot].length < 10) {
+    zone(form, "Le mot de passe doit compter au moins 10 caractères.");
+    return false;
+  }
+  if ([...mot].length > 200) {
+    zone(form, "Le mot de passe est trop long.");
+    return false;
+  }
+  if (mot !== confirmation) {
+    zone(form, "Les deux mots de passe ne correspondent pas.");
+    return false;
+  }
+  if (!altcha) {
+    zone(form, "La vérification antirobot est requise.");
+    return false;
+  }
+  zone(form, "Préparation du mot de passe…");
+  const sel = selAleatoire();
+  const empreinte = await deriver(mot, sel);
+  champCache(form, "sel", sel);
+  champCache(form, "empreinte", empreinte);
+  champCache(form, "iterations", String(ITERATIONS));
+  const champMot = $("#mot-demande", form);
+  const champConfirmation = $("#confirmation-demande", form);
+  champMot.value = "";
+  champMot.disabled = true;
+  champConfirmation.value = "";
+  champConfirmation.disabled = true;
+  form.submit();
+  return true;
+}
+
+function brancher(form, preparer) {
+  if (!form) return;
+  form.addEventListener("submit", (evenement) => {
+    if (form.dataset.occupe === "oui") {
+      evenement.preventDefault();
+      return;
+    }
+    evenement.preventDefault();
+    evenement.stopPropagation();
+    form.dataset.occupe = "oui";
+    const bouton = form.querySelector("button[type=submit]");
+    if (bouton) bouton.disabled = true;
+    preparer(form).then((envoye) => {
+      if (envoye) return;
+      form.dataset.occupe = "";
+      if (bouton) bouton.disabled = false;
+    }).catch(() => {
+      zone(form, "La préparation a échoué. Rechargez la page, puis réessayez.");
+      form.dataset.occupe = "";
+      if (bouton) bouton.disabled = false;
+      for (const champ of form.querySelectorAll("input[type=password]")) champ.disabled = false;
+    });
+  }, true);
+}
+
+const ongletConnexion = $("#onglet-connexion");
+const ongletDemande = $("#onglet-demande");
+ongletConnexion?.addEventListener("click", () => afficher("connexion"));
+ongletDemande?.addEventListener("click", () => afficher("demande"));
+brancher($("#formulaire-connexion"), preparerConnexion);
+brancher($("#formulaire-demande"), preparerDemande);

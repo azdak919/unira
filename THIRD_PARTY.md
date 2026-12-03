@@ -9,6 +9,7 @@ La démo est sous GNU AGPL-3.0 ou ultérieure. Ce qui est repris ci-dessous l’
 | [Fraunces](https://github.com/undercasetype/Fraunces) latin, fichier de `@fontsource/fraunces` 5.2.8, © 2018 The Fraunces Project Authors | SIL Open Font License 1.1 | Le mot « Unira » et le nom sur la carte | `fonts/fraunces-latin-600-normal.woff2`, `fonts/OFL-Fraunces.txt` |
 | [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) 1.4.4, © 2009 Kazuhiko Arase | MIT | Code QR dessiné dans le navigateur, sans service externe | `vendor/qrcode/qrcode.js`, `vendor/qrcode/LICENSE` |
 | [PDF.js](https://github.com/mozilla/pdf.js) 4.10.38, © Mozilla Foundation et contributeurs | Apache-2.0 | Visionneuse PDF locale (rendu canvas). Polices standard Foxit et Liberation jointes | `vendor/pdfjs/pdf.min.js`, `vendor/pdfjs/pdf.worker.min.js`, `vendor/pdfjs/standard_fonts/`, `vendor/pdfjs/LICENSE` |
+| [ALTCHA](https://github.com/altcha-org/altcha) 2.3.0, © 2023 Daniel Regeci, BAU Software s.r.o. | MIT | Widget antirobot auto-hébergé. Le défi est produit par Unira ; aucun service externe n’est appelé | `vendor/altcha/altcha.js`, `vendor/altcha/worker.js`, `vendor/altcha/altcha.css`, `vendor/altcha/LICENSE` |
 | Signe de sortie (dessin E002), [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:ISO_7010_E002.svg), MaxxL | Domaine public | Pictogramme de la page de confirmation. Le tracé est repris tel quel. | `sortie/index.html` |
 
 Aucune autre police n’est distribuée. Les polices sont servies depuis ce dépôt : pas de feuille chargée chez un tiers.

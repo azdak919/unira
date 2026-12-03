@@ -1,0 +1,83 @@
+/* Démo Unira — AGPL-3.0-or-later. Copyright (C) 2026 Azdak.
+   Poivre serveur, sel factice et comparaison en temps constant.
+   Le PBKDF2 reste dans le navigateur : le serveur ne voit jamais le mot de passe. */
+
+import { depuisHex, hmacHex, hmacOctets, identique, versBase64, versHex } from "./codec.js";
+
+export const ITERATIONS = 100_000;
+export const LONGUEUR_MIN = 10;
+
+export function forceSuffisante(motDePasse) {
+  return [...String(motDePasse ?? "")].length >= LONGUEUR_MIN;
+}
+
+export function normaliserIdentifiant(valeur) {
+  return String(valeur ?? "").trim().toLowerCase().slice(0, 120);
+}
+
+export function identifiantRecevable(valeur) {
+  return /^[a-z0-9._+@-]{3,120}$/.test(valeur);
+}
+
+async function matierePoivre(env) {
+  const fourni = String(env?.PASSWORD_PEPPER ?? "").trim();
+  if (fourni) return fourni;
+  const session = String(env?.SESSION_SECRET ?? "").trim();
+  if (session) return hmacHex(session, "unira-poivre-v1");
+  return hmacHex("unira-poivre-v1", String(env?.DEMO_PASS ?? ""));
+}
+
+export async function selFactice(env, identifiant) {
+  const mac = await hmacOctets(await matierePoivre(env), `sel-factice:${normaliserIdentifiant(identifiant)}`);
+  return versBase64(mac.slice(0, 16));
+}
+
+export async function scellerEmpreinte(env, empreinteHex) {
+  const octets = depuisHex(String(empreinteHex ?? "").toLowerCase());
+  if (octets.length !== 32) return versHex(await hmacOctets(await matierePoivre(env), "empreinte-invalide"));
+  return versHex(await hmacOctets(await matierePoivre(env), octets));
+}
+
+export function comparerHmac(gaucheHex, droiteHex) {
+  return identique(depuisHex(gaucheHex), depuisHex(droiteHex));
+}
+
+export function selValide(texte) {
+  return depuisBase64Longueur(texte) === 16;
+}
+
+function depuisBase64Longueur(texte) {
+  const propre = String(texte ?? "");
+  if (propre.length < 16 || propre.length > 64) return 0;
+  const rempli = propre.replaceAll("-", "+").replaceAll("_", "/");
+  if (!/^[A-Za-z0-9+/]+={0,2}$/.test(rempli)) return 0;
+  try {
+    const remplissage = rempli.length % 4 === 0 ? "" : "=".repeat(4 - (rempli.length % 4));
+    return atob(rempli + remplissage).length;
+  } catch {
+    return 0;
+  }
+}
+
+export function validerDemande(champs) {
+  const nom = String(champs.nom ?? "").trim().replace(/\s+/g, " ");
+  const identifiant = normaliserIdentifiant(champs.identifiant);
+  const role = champs.role === "intervenant" ? "intervenant" : champs.role === "membre" ? "membre" : "";
+  const motif = String(champs.motif ?? "").trim().replace(/\s+/g, " ");
+  const empreinte = String(champs.empreinte ?? "").trim().toLowerCase();
+  const sel = String(champs.sel ?? "").trim();
+  const iterations = Number(champs.iterations);
+  const nomOk = [...nom].length >= 1 && [...nom].length <= 80 && !/[\u0000-\u001f]/.test(nom);
+  const motifOk = [...motif].length <= 400 && !/[\u0000-\u001f]/.test(motif);
+  const ok = nomOk
+    && identifiantRecevable(identifiant)
+    && (role === "membre" || role === "intervenant")
+    && motifOk
+    && selValide(sel)
+    && iterations === ITERATIONS
+    && /^[0-9a-f]{64}$/.test(empreinte);
+  return {
+    ok,
+    valeurs: { nom, identifiant, role, motif, sel, empreinte, iterations: ITERATIONS },
+  };
+}

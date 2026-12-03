@@ -44,7 +44,7 @@ Les courriels et les messages vocaux restent à la personne : l’intervenante v
 
 ## Protéger la démo sur Cloudflare Pages
 
-Le fichier `functions/_middleware.js` ferme la démo derrière un identifiant et un mot de passe, sur le forfait gratuit de Cloudflare Pages. Il n’est exécuté que là : le serveur local et GitHub Pages servent les fichiers tels quels. Il n’y a ni base de données, ni KV, ni D1 : Web Crypto signe un cookie `HttpOnly` valable 12 heures. Aucun mot de passe n’est écrit dans le dépôt.
+Le fichier `functions/_middleware.js` ferme la démo derrière un identifiant et un mot de passe, sur le forfait gratuit de Cloudflare Pages. Il n’est exécuté que là : le serveur local et GitHub Pages servent les fichiers tels quels. Le compte de démonstration et le lien temporaire n’écrivent rien : Web Crypto signe un cookie `HttpOnly` valable 12 heures. Les demandes de compte, elles, utilisent D1 lorsque la liaison `UNIRA_DB` est présente. Aucun mot de passe n’est écrit dans le dépôt.
 
 Dans le tableau de bord du projet Pages, sous **Settings → Environment variables**, définissez :
 
@@ -68,6 +68,43 @@ node scripts/generer-lien-demo.mjs --heures 6 --espace intervenant
 ```
 
 Il affiche une adresse `https://unira.le-radar.ca/connexion?jeton=…` et l’heure d’expiration à Montréal (`America/Toronto`). `--espace` vaut `membre` par défaut, ou `intervenant`. `--origine` change seulement l’adresse affichée. Un lien expiré ou modifié ramène à `/connexion` avec un message clair, sans détail technique. Le lien peut être rouvert tant qu’il n’est pas expiré. L’identifiant, le mot de passe, la page `/sortie` et **Quitter rapidement** restent les mêmes.
+
+## Demander un compte
+
+La page `/connexion` propose aussi **Demander un compte**. La personne indique un nom, un identifiant ou un courriel, le type d’accès (membre ou intervenant), un mot de passe d’au moins 10 caractères et, au besoin, un motif. Un captcha [ALTCHA](https://altcha.org/) auto-hébergé (`vendor/altcha/`, licence MIT) confirme qu’il ne s’agit pas d’un robot. Aucun appel n’est fait à un service externe, et aucun témoin tiers n’est déposé.
+
+Le mot de passe n’arrive jamais en clair. Le navigateur calcule PBKDF2-SHA256 (100 000 itérations, sel aléatoire de 16 octets) avec l’API Web Crypto. Le serveur ne conserve qu’un HMAC-SHA256 de ce résultat, poivré avec `PASSWORD_PEPPER` ou un secret dérivé. Ce partage laisse le calcul lourd hors du plafond de 10 ms de temps processeur du forfait gratuit.
+
+La demande est enregistrée au statut `en_attente`. La personne ne peut pas ouvrir la démo tant qu’elle n’est pas approuvée. Si l’identifiant existe déjà, le message reste le même. Si `ADMIN_WEBHOOK_URL` est défini, une notification JSON part vers cette adresse avec le nom, le rôle et le lien `/approbation`. Le mot de passe et le HMAC n’y figurent pas.
+
+Sans liaison D1, les demandes restent dans la mémoire de l’instance et un bandeau l’indique. Elles disparaissent au redémarrage.
+
+### Secrets et base
+
+Dans **Settings → Environment variables** du projet Pages :
+
+| Variable | Rôle |
+| --- | --- |
+| `ADMIN_PASS` | Mot de passe d’approbation, distinct de `DEMO_PASS`. Sans lui, `/approbation` répond 503. |
+| `UNIRA_DB` | Liaison D1 nommée ainsi. Absente, le stockage est temporaire. |
+| `SESSION_SECRET` | Secret des cookies de session. Facultatif : à défaut, il est dérivé de `DEMO_PASS`. |
+| `PASSWORD_PEPPER` | Facultatif. Poivre du HMAC. Sinon, dérivé de `SESSION_SECRET` ou de `DEMO_PASS`. |
+| `ALTCHA_SECRET` | Facultatif. Signature des défis. Sinon, dérivé de `SESSION_SECRET` ou de `DEMO_PASS`. |
+| `ADMIN_WEBHOOK_URL` | Facultatif. Adresse qui reçoit l’avis d’une nouvelle demande. |
+
+La table se crée toute seule au premier usage. On peut aussi l’appliquer explicitement :
+
+```bash
+npx wrangler d1 execute NOM_DE_LA_BASE --remote --file=schema/comptes.sql
+```
+
+`NOM_DE_LA_BASE` est le nom de la base dans Wrangler. Dans Pages, la liaison doit s’appeler `UNIRA_DB`.
+
+### Approuver
+
+`/approbation` est réservé à la personne responsable. Le mot de passe de démonstration n’y est pas accepté. Le cookie `unira_admin` est `HttpOnly`, `Secure`, `SameSite=Lax`, et limité au chemin `/approbation`. On peut approuver, refuser ou révoquer. Un compte révoqué ou refusé perd sa session à la prochaine ouverture de page.
+
+Le compte de démonstration partagé et les liens `?jeton=` continuent de fonctionner, y compris sans JavaScript pour le compte partagé.
 
 ## Publier
 
