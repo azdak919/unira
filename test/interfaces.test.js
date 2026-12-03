@@ -269,7 +269,7 @@ test("l’interface nomme les nouveaux écrans sans anglicisme ni terme clinique
     "Rejoindre la rencontre",
     "Ajouter une pièce d’identité (code QR)",
     "Simuler la capture sur téléphone",
-    "Partager avec mon équipe de suivi",
+    "Partager avec mon équipe d’accompagnement",
     "Tiers autorisé",
     "Accepter",
     "Refuser",

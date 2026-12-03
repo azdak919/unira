@@ -9,7 +9,7 @@ export const FORMULAIRES_QC = [
     sert: "Demander l’aide sociale, la solidarité sociale ou le Programme objectif emploi.",
     sansAdresse: "Sans adresse, la correspondance et les chèques peuvent être envoyés au CLSC, à Services Québec ou à un organisme. Une attestation d’organisme peut servir de preuve de résidence.",
     voie: "En personne ou par la poste.",
-    delai: "Le premier chèque peut être émis sans pièce, avec l’autorisation du gestionnaire. Les sources retenues ne donnent pas d’autre frais.",
+    delai: "Aucun frais indiqué. Le premier chèque peut être émis sans pièce, avec l’autorisation du gestionnaire.",
     href: "https://www.quebec.ca/famille-et-soutien-aux-personnes/programmes-assistance-sociale-aide-financiere/demande-aide-financiere-dernier-recours/formulaires-demande-aide-financiere",
   },
   {
@@ -39,7 +39,7 @@ export const FORMULAIRES_QC = [
     sert: "Demander un logement à loyer modique ou un supplément au loyer.",
     sansAdresse: "La demande se dépose à l’office d’habitation du territoire.",
     voie: "Dépôt à l’office du territoire.",
-    delai: "Les sources retenues ne donnent pas de frais pour déposer la demande.",
+    delai: "Aucun frais indiqué.",
     href: "https://cdn-contenu.quebec.ca/cdn-contenu/adm/org/shq/Espacepartenaires/programmes/HLM/demande_HLM.pdf",
   },
   {
@@ -59,7 +59,7 @@ export const FORMULAIRES_QC = [
     sert: "Régler des constats d’infraction ou des dettes judiciaires en échange de démarches.",
     sansAdresse: "Des programmes semblables existent à Québec et à Montréal.",
     voie: "Avec l’équipe du programme ou la cour municipale, en personne.",
-    delai: "La démarche dure le temps du suivi convenu. Les sources retenues ne donnent pas de frais d’inscription.",
+    delai: "Aucun frais indiqué. La démarche dure le temps du suivi convenu.",
     href: "https://www.quebec.ca/justice-et-etat-civil/systeme-judiciaire/processus-judiciaire/processus-judiciaire-au-criminel/programmes-contrevenants/accompagnement-justice-intervention-communautaire",
   },
   {
@@ -69,7 +69,7 @@ export const FORMULAIRES_QC = [
     sert: "Produire la déclaration et demander le crédit d’impôt pour solidarité.",
     sansAdresse: "Une adresse temporaire est acceptée. À l’ARC, un numéro d’identification temporaire est possible sans numéro d’assurance sociale.",
     voie: "Clinique d’impôt communautaire, en personne.",
-    delai: "Les sources retenues ne donnent pas de frais pour une clinique communautaire.",
+    delai: "Aucun frais indiqué pour une clinique communautaire.",
     href: "https://www.canada.ca/fr/agence-revenu/services/impot/particuliers/segments/logement-precaire.html",
   },
   {

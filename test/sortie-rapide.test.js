@@ -70,7 +70,7 @@ test("le bouton Quitter rapidement est dans la coquille des écrans membre et in
   assert.ok(page.indexOf('data-basculer="membre"') > 0);
   assert.ok(page.indexOf('data-basculer="intervenant"') > 0);
   assert.match(page, /<button type="button" class="quitter-rapidement" id="quitter-rapidement"/);
-  assert.match(page, /aria-hidden="true">✕<\/span>\s*Quitter rapidement/);
+  assert.match(page, /aria-hidden="true">✕<\/span><span class="pilule-texte">Quitter rapidement<\/span>/);
   assert.match(page, /title="Échap deux fois de suite quitte tout de suite\. Un seul Échap ferme une fenêtre ou cache l’écran\."/);
   assert.match(page, /unira-sortie-rapide/);
   assert.match(page, /location\.replace\("\/sortie\/"\)/);
