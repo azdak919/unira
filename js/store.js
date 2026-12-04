@@ -2,6 +2,7 @@
    Les deux écrans lisent les mêmes personnes. Le contenu d’un courriel
    ou d’un message vocal ne sort jamais vers l’équipe d’accompagnement. */
 
+import { ACCES_STANDARDS } from "./choix.js";
 import { genererPdfConsentement } from "./pdf-consentement.js";
 
 export const CLE_STOCKAGE = "unira-demo-v10";
@@ -72,6 +73,7 @@ export function contenuDocumentVisible(personne, document, role) {
   if (depotVerrouille(personne)) return false;
   if (role === "membre") return true;
   if (document?.consentementAcces) return true;
+  if (accesCompletActif(personne)) return true;
   return Boolean(personne.consentements.partage && document.partage);
 }
 
@@ -435,7 +437,8 @@ export function enregistrerConsentementDeja(personnes, personneId, champs) {
   const personne = trouverPersonne(personnes, personneId);
   if (!personne) return { ok: false, erreur: "personne" };
   const acces = Array.isArray(champs.acces) ? champs.acces.map((id) => String(id)).filter(Boolean) : [];
-  if (!acces.length) return { ok: false, erreur: "acces" };
+  const complet = champs.complet === true || acces.includes("complet");
+  if (!acces.length && !complet) return { ok: false, erreur: "acces" };
   const date = String(champs.date ?? "").trim();
   const heure = String(champs.heure ?? "").trim();
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !/^\d{2}:\d{2}$/.test(heure)) return { ok: false, erreur: "moment" };
@@ -446,8 +449,9 @@ export function enregistrerConsentementDeja(personnes, personneId, champs) {
   const note = String(champs.note ?? "").trim().slice(0, 500);
   const trace = {
     id: nouvelId("trace"),
-    acces,
-    libelle,
+    acces: complet ? ELEMENTS_ACCES.map(([id]) => id) : acces,
+    complet,
+    libelle: complet && !libelle.includes("Accès complet") ? `Accès complet${libelle ? ` — ${libelle}` : ""}` : libelle,
     lieu,
     date,
     heure,
@@ -455,7 +459,7 @@ export function enregistrerConsentementDeja(personnes, personneId, champs) {
   };
   if (!Array.isArray(personne.tracesConsentement)) personne.tracesConsentement = [];
   personne.tracesConsentement.unshift(trace);
-  noterAcces(personne, { date, heure }, `Consentement déjà donné : ${libelle}. Lieu : ${lieu}`);
+  noterAcces(personne, { date, heure }, `Consentement déjà donné : ${trace.libelle}. Lieu : ${lieu}`);
   return { ok: true, personne, trace };
 }
 
@@ -911,7 +915,7 @@ export function evenementsAgenda(personne) {
 export function envoyerRappelTexto(personnes, rdvId, moment) {
   const trouve = trouverRendezVous(personnes, rdvId);
   if (!trouve) return { ok: false, erreur: "introuvable" };
-  if (!trouve.personne.consentements.textos) return { ok: false, erreur: "textos" };
+  if (!rappelsAutorises(trouve.personne)) return { ok: false, erreur: "textos" };
   if (!trouve.personne.alertes) trouve.personne.alertes = [];
   const jour = String(trouve.rdv.date).replace(/-/g, "\u2011");
   trouve.personne.alertes.unshift({
@@ -1059,7 +1063,7 @@ export function ajouterLettre(personnes, personneId, moment) {
   const personne = trouverPersonne(personnes, personneId);
   if (!personne) return { ok: false, erreur: "personne" };
   if (!personne.plis) personne.plis = [];
-  const texto = Boolean(personne.consentements.textos);
+  const texto = rappelsAutorises(personne);
   const pli = {
     id: nouvelId("pli"),
     description: "Lettre",
@@ -1337,12 +1341,22 @@ export function changerStatutBillet(personnes, billetId, statut) {
   return { ok: true, ...trouve };
 }
 
-export const ELEMENTS_ACCES = [
-  ["courrier", "Courrier et papiers"],
-  ["agenda", "Agenda et rendez-vous"],
-  ["notes", "Notes partagées"],
-  ["demarches", "Démarches"],
-];
+export const ELEMENTS_ACCES = ACCES_STANDARDS;
+
+export function accesCompletActif(personne) {
+  return listeAcces(personne).some((acces) => acces.statut === "actif" && acces.complet === true);
+}
+
+export function domaineCouvert(personne, domaine) {
+  if (accesCompletActif(personne) && ELEMENTS_ACCES.some(([id]) => id === domaine)) return true;
+  return listeAcces(personne).some((acces) => (
+    acces.statut === "actif" && Array.isArray(acces.elements) && acces.elements.includes(domaine)
+  ));
+}
+
+function rappelsAutorises(personne) {
+  return Boolean(personne?.consentements?.textos) || accesCompletActif(personne);
+}
 
 export const DUREES_ACCES = [
   ["7", "7 jours"],
@@ -1453,15 +1467,27 @@ export function ajouterUsager(personnes, champs) {
   return { ok: true, personne };
 }
 
-function elementsDemandes(valeur) {
-  const liste = Array.isArray(valeur) ? valeur : String(valeur ?? "").split(",");
+function normaliserElements(champs) {
+  const bruts = Array.isArray(champs.elements)
+    ? champs.elements.map((item) => String(item).trim())
+    : String(champs.elements ?? "").split(",").map((item) => item.trim());
+  const ids = bruts.filter(Boolean);
+  const autre = ids.includes("autre");
+  const precision = String(champs.precision ?? "").trim().slice(0, 160);
+  if (autre && !precision) return { ok: false, erreur: "precision" };
   const permis = new Map(ELEMENTS_ACCES);
-  const propres = [];
-  for (const item of liste) {
-    const id = String(item).trim();
-    if (permis.has(id) && !propres.includes(id)) propres.push(id);
+  const coches = [];
+  for (const id of ids) {
+    if (permis.has(id) && !coches.includes(id)) coches.push(id);
   }
-  return propres;
+  const tous = ELEMENTS_ACCES.map(([id]) => id);
+  const complet = ids.includes("complet") || (tous.length > 0 && tous.every((id) => coches.includes(id)));
+  const elements = complet ? tous : coches;
+  if (!elements.length && !precision) return { ok: false, erreur: "elements" };
+  const portee = complet
+    ? (precision ? `Accès complet — ${precision}` : "Accès complet")
+    : [...elements.map((id) => permis.get(id)), precision].filter(Boolean).join(", ");
+  return { ok: true, elements, precision: autre ? precision : "", portee, complet };
 }
 
 function consentementDejaDonne(valeur) {
@@ -1482,12 +1508,8 @@ export function traceConsentement(acces) {
 export function enregistrerDemandeAcces(personnes, personneId, champs, moment) {
   const personne = trouverPersonne(personnes, personneId);
   if (!personne) return { ok: false, erreur: "personne" };
-  const bruts = Array.isArray(champs.elements) ? champs.elements.map((item) => String(item).trim()) : String(champs.elements ?? "").split(",").map((item) => item.trim());
-  const autre = bruts.includes("autre");
-  const precision = String(champs.precision ?? "").trim().slice(0, 160);
-  const elements = elementsDemandes(champs.elements);
-  if (autre && !precision) return { ok: false, erreur: "precision" };
-  if (!elements.length && !precision) return { ok: false, erreur: "elements" };
+  const couverture = normaliserElements(champs);
+  if (!couverture.ok) return couverture;
   const duree = DUREES_ACCES.find(([id]) => id === String(champs.duree ?? ""));
   if (!duree) return { ok: false, erreur: "duree" };
   const motif = String(champs.motif ?? "").trim().slice(0, 240);
@@ -1505,14 +1527,15 @@ export function enregistrerDemandeAcces(personnes, personneId, champs, moment) {
     consentement = { lieu, date, heure, note };
   }
   const quand = consentement?.date || moment?.date || "";
-  const libelles = new Map(ELEMENTS_ACCES);
   const acces = {
     id: nouvelId("acces"),
     organisme: String(champs.organisme ?? "Maison des Berges").trim() || "Maison des Berges",
     equipe: "équipe d’accompagnement",
     contact: String(champs.contact ?? "").trim().slice(0, 120),
-    portee: [...elements.map((id) => libelles.get(id)), precision].filter(Boolean).join(", "),
-    elements,
+    portee: couverture.portee,
+    elements: couverture.elements,
+    complet: couverture.complet,
+    precision: couverture.precision,
     motifDemande: motif,
     duree: duree[1],
     dureeJours: duree[0] === "retrait" ? null : Number(duree[0]),
@@ -1530,17 +1553,7 @@ export function enregistrerDemandeAcces(personnes, personneId, champs, moment) {
 }
 
 function lirePortee(champs) {
-  const bruts = Array.isArray(champs.elements)
-    ? champs.elements.map((item) => String(item).trim())
-    : String(champs.elements ?? "").split(",").map((item) => item.trim());
-  const autre = bruts.includes("autre");
-  const precision = String(champs.precision ?? "").trim().slice(0, 160);
-  const elements = elementsDemandes(champs.elements);
-  if (autre && !precision) return { ok: false, erreur: "precision" };
-  if (!elements.length && !precision) return { ok: false, erreur: "elements" };
-  const libelles = new Map(ELEMENTS_ACCES);
-  const portee = [...elements.map((id) => libelles.get(id)), precision].filter(Boolean).join(", ");
-  return { ok: true, elements, precision, portee };
+  return normaliserElements(champs);
 }
 
 function lireDureeAcces(valeur) {
@@ -1593,7 +1606,7 @@ function documentConsentement({
 }
 
 function accesConsentement({
-  id, organisme, contact, portee, elements, motif, duree, quand, consentement, statut, documentId, empreinte, charge,
+  id, organisme, contact, portee, elements, complet, precision, motif, duree, quand, consentement, statut, documentId, empreinte, charge,
 }) {
   return {
     id,
@@ -1602,6 +1615,8 @@ function accesConsentement({
     contact,
     portee,
     elements,
+    complet: Boolean(complet),
+    precision: precision || "",
     motifDemande: motif,
     duree: duree[1],
     dureeJours: duree[0] === "retrait" ? null : Number(duree[0]),
@@ -1665,6 +1680,8 @@ export function deposerConsentementSigne(personnes, personneId, champs, moment) 
     contact,
     portee: portee.portee,
     elements: portee.elements,
+    complet: portee.complet,
+    precision: portee.precision,
     motif: note || "Document de consentement déposé",
     duree,
     quand: date,
@@ -1696,6 +1713,8 @@ export function envoyerFormulaireConsentement(personnes, personneId, champs, mom
     contact,
     portee: portee.portee,
     elements: portee.elements,
+    complet: portee.complet,
+    precision: portee.precision,
     motif,
     duree,
     quand,
@@ -1752,6 +1771,8 @@ export async function signerConsentement(personnes, personneId, accesId, champs,
     organisme: acces.organisme,
     intervenant: acces.contact || "",
     acces: acces.portee,
+    complet: Boolean(acces.complet),
+    precision: acces.precision || "",
     duree: acces.duree,
     motif: acces.motifDemande || "",
     date,

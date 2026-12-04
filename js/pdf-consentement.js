@@ -41,6 +41,7 @@ export function chargeCanonique(champs) {
     `organisme=${champs.organisme || ""}`,
     `intervenant=${champs.intervenant || ""}`,
     `acces=${champs.acces || ""}`,
+    `complet=${champs.complet ? "oui" : "non"}`,
     `duree=${champs.duree || ""}`,
     `motif=${champs.motif || ""}`,
     `date=${champs.date || ""}`,
@@ -64,13 +65,27 @@ function heureLisible(heure) {
   return `${Number(morceaux[1])} h ${morceaux[2]}`;
 }
 
+const DETAIL_ACCES_COMPLET = "courrier, papiers, agenda, démarches et rappels par messagerie texte";
+
+function ligneAcces(champs) {
+  const acces = String(champs.acces || "").trim();
+  const complet = champs.complet === true || acces === "Accès complet" || acces.startsWith("Accès complet —");
+  if (!complet) return acces;
+  let precision = String(champs.precision || "").trim();
+  if (!precision && acces.startsWith("Accès complet —")) {
+    precision = acces.slice("Accès complet —".length).trim();
+  }
+  const base = `Accès complet.\n${DETAIL_ACCES_COMPLET.charAt(0).toUpperCase()}${DETAIL_ACCES_COMPLET.slice(1)}.`;
+  return precision ? `${base}\nAussi : ${precision}.` : base;
+}
+
 export function texteConsentement(champs) {
   const intervenant = champs.intervenant ? `, par ${champs.intervenant},` : "";
   const lignes = [
     "Consentement",
     "",
     `Je, ${champs.personne}, consens librement à ce que ${champs.organisme}${intervenant} consulte seulement ce qui suit, pour m’accompagner :`,
-    String(champs.acces || ""),
+    ligneAcces(champs),
     `Durée : ${champs.duree}.`,
   ];
   if (champs.motif) lignes.push(`Motif : ${champs.motif}.`);

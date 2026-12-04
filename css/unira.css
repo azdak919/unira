@@ -3438,7 +3438,18 @@ select,
   flex-wrap: wrap;
   gap: 0.45rem 0.85rem;
 }
-.choix-cases .ligne-choix { margin: 0; }
+.choix-cases .ligne-choix {
+  margin: 0;
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.ligne-acces-complet {
+  flex: 1 0 100%;
+  font-weight: 700;
+  padding-bottom: 0.35rem;
+  border-bottom: 1px solid var(--border);
+}
 .choix-precision { margin-top: 0.55rem; }
 .accueil-partage-titre {
   margin: 0.2rem 0 0.45rem;

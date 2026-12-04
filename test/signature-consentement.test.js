@@ -110,7 +110,8 @@ test("le dépôt d’un document de consentement signé active l’accès et le 
   assert.equal(resultat.document.consentementAcces, true);
   assert.equal(resultat.document.contenuLocal, pdfMinimal);
   assert.equal(resultat.document.deposePar, "intervenant");
-  assert.match(resultat.acces.portee, /Courrier et papiers/);
+  assert.match(resultat.acces.portee, /Courrier/);
+  assert.doesNotMatch(resultat.acces.portee, /Accès complet/);
   assert.match(resultat.acces.portee, /Rappels choisis/);
   assert.equal(resultat.acces.consentement.lieu, "Maison des Berges — accueil");
   assert.equal(resultat.acces.consentement.mode, "document");
@@ -126,14 +127,14 @@ test("le dépôt d’un document de consentement signé active l’accès et le 
 test("l’envoi d’un formulaire de consentement reste à signer", () => {
   const personnes = personneMathieu();
   const sansMotif = envoyerFormulaireConsentement(personnes, "mathieu", {
-    elements: ["notes"],
+    elements: ["papiers"],
     duree: "7",
     motif: "",
   }, moment);
   assert.equal(sansMotif.erreur, "motif");
 
   const sansDuree = envoyerFormulaireConsentement(personnes, "mathieu", {
-    elements: ["notes"],
+    elements: ["papiers"],
     duree: "jamais",
     motif: "Suivi administratif",
   }, moment);
@@ -160,7 +161,7 @@ test("l’envoi d’un formulaire de consentement reste à signer", () => {
 test("la signature manuscrite produit un PDF horodaté et une empreinte SHA-256", async () => {
   const personnes = personneMathieu();
   const envoi = envoyerFormulaireConsentement(personnes, "mathieu", {
-    elements: ["courrier", "notes"],
+    elements: ["courrier", "papiers"],
     duree: "retrait",
     motif: "Suivi administratif",
     organisme: "Maison des Berges",

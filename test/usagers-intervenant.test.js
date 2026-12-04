@@ -77,8 +77,9 @@ test("une demande d’accès simple reste en attente", () => {
   assert.equal(resultat.acces.statut, "en-attente");
   assert.equal(resultat.acces.equipeSoins, false);
   assert.equal(traceConsentement(resultat.acces), null);
-  assert.match(resultat.acces.portee, /Courrier et papiers/);
-  assert.match(resultat.acces.portee, /Agenda et rendez-vous/);
+  assert.match(resultat.acces.portee, /Courrier/);
+  assert.match(resultat.acces.portee, /Agenda/);
+  assert.doesNotMatch(resultat.acces.portee, /Accès complet/);
   assert.equal(resultat.acces.duree, "30 jours");
   assert.equal(resultat.acces.motifDemande, "Préparer le rendez-vous de jeudi");
   assert.equal(classerAcces(resultat.personne).attente.some((acces) => acces.id === resultat.acces.id), true);
@@ -88,7 +89,7 @@ test("une demande d’accès simple reste en attente", () => {
 test("un consentement déjà donné exige le lieu, la date et l’heure, puis se retire", () => {
   const personnes = personnesInitiales(scenario);
   const sansLieu = enregistrerDemandeAcces(personnes, "mathieu", {
-    elements: ["notes"],
+    elements: ["papiers"],
     duree: "7",
     motif: "Relire la note d’accueil",
     consentementDejaDonne: true,
@@ -99,7 +100,7 @@ test("un consentement déjà donné exige le lieu, la date et l’heure, puis se
   assert.equal(sansLieu.erreur, "consentement");
 
   const sansDate = enregistrerDemandeAcces(personnes, "mathieu", {
-    elements: ["notes"],
+    elements: ["papiers"],
     duree: "7",
     motif: "Relire la note d’accueil",
     consentementDejaDonne: true,
@@ -110,7 +111,7 @@ test("un consentement déjà donné exige le lieu, la date et l’heure, puis se
   assert.equal(sansDate.erreur, "consentement");
 
   const sansHeure = enregistrerDemandeAcces(personnes, "mathieu", {
-    elements: ["notes"],
+    elements: ["papiers"],
     duree: "7",
     motif: "Relire la note d’accueil",
     consentementDejaDonne: true,

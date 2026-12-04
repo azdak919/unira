@@ -2,15 +2,15 @@
    Formulaires de consentement : dépôt d’un document déjà signé,
    envoi d’un formulaire à signer, écran de signature. */
 
-import { htmlCases } from "./choix.js";
+import { htmlAccesCouverts, htmlCases } from "./choix.js";
 import { texteConsentement } from "./pdf-consentement.js";
 import { echapper, formaterDateLongue } from "./texte.js";
 
-function casesAcces(nom, options) {
-  return htmlCases({ nom, legende: "Accès couverts", options });
+function casesAcces(nom) {
+  return htmlAccesCouverts({ nom, legende: "Accès couverts par ce consentement" });
 }
 
-export function htmlRecueilConsentement({ personneId, date, elements, durees, motifs }) {
+export function htmlRecueilConsentement({ personneId, date, durees, motifs }) {
   const dureeOptions = durees.map(([id, libelle]) => (
     `<option value="${echapper(id)}"${id === "retrait" ? " selected" : ""}>${echapper(libelle)}</option>`
   )).join("");
@@ -36,7 +36,7 @@ export function htmlRecueilConsentement({ personneId, date, elements, durees, mo
           </div>
         </div>
         <div id="apercu-depot" class="apercu-depot" hidden></div>
-        ${casesAcces("depot-acces", elements)}
+        ${casesAcces("depot-acces")}
         <div class="field">
           <label for="depot-duree">Durée</label>
           <select id="depot-duree" name="duree">${dureeOptions}</select>
@@ -62,7 +62,7 @@ export function htmlRecueilConsentement({ personneId, date, elements, durees, mo
         <h3>Envoyer un formulaire de consentement à signer</h3>
         <p class="meta">Le formulaire prérempli apparaît dans l’espace de la personne. Elle le lit, puis elle signe.</p>
         <input type="hidden" name="personne" value="${echapper(personneId)}">
-        ${casesAcces("envoi-acces", elements)}
+        ${casesAcces("envoi-acces")}
         <div class="field">
           <label for="envoi-duree">Durée</label>
           <select id="envoi-duree" name="duree">${dureeOptions}</select>
@@ -90,6 +90,8 @@ export function htmlEcranSignature({ acces, personneNom }) {
     organisme: acces.organisme,
     intervenant: acces.contact,
     acces: acces.portee,
+    complet: Boolean(acces.complet),
+    precision: acces.precision || "",
     duree: acces.duree,
     motif: acces.motifDemande,
   });
