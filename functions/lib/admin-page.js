@@ -165,13 +165,6 @@ const STYLE = `
       src: url("/fonts/inter-latin-600-normal.woff2") format("woff2");
     }
     @font-face {
-      font-family: Inter;
-      font-style: normal;
-      font-weight: 700;
-      font-display: swap;
-      src: url("/fonts/inter-latin-700-normal.woff2") format("woff2");
-    }
-    @font-face {
       font-family: Fraunces;
       font-style: normal;
       font-weight: 600;
@@ -202,20 +195,20 @@ const STYLE = `
       border-radius: var(--rayon-carte);
       box-shadow: var(--ombre);
     }
-    .porte-carte { width: min(28rem, 100%); padding: 1.5rem 1.35rem 1.25rem; }
+    .porte-carte { width: min(28rem, 100%); padding: 1.5rem 1.25rem 1.25rem; }
     .carte { padding: var(--ecart); margin-top: 1rem; }
     .marque {
       margin: 0;
       color: var(--marque);
       font-family: var(--font-serif);
-      font-size: 1.85rem;
+      font-size: 1.75rem;
       font-weight: 600;
       letter-spacing: -0.03em;
     }
-    h1 { margin: 0.15rem 0 0; font-size: 1.35rem; font-weight: 700; letter-spacing: -0.02em; }
-    h2 { margin: 1.15rem 0 0.35rem; font-size: 1.05rem; }
+    h1 { margin: 0.125rem 0 0; font-size: 1.375rem; font-weight: 600; letter-spacing: -0.02em; }
+    h2 { margin: 1.25rem 0 0.375rem; font-size: 1rem; }
     .mention, .aide, .precision { color: var(--muted-foreground); }
-    .mention { margin: 0.35rem 0 0; font-size: 0.92rem; }
+    .mention { margin: 0.375rem 0 0; font-size: 0.9375rem; }
     .entete {
       display: flex;
       flex-wrap: wrap;
@@ -223,7 +216,7 @@ const STYLE = `
       justify-content: space-between;
       gap: 0.75rem 1rem;
     }
-    .entete-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.45rem; }
+    .entete-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
     .entete form { margin: 0; }
     .etat {
       display: grid;
@@ -235,20 +228,20 @@ const STYLE = `
     }
     .etat li {
       min-width: 0;
-      padding: 0.7rem 0.8rem;
+      padding: 0.75rem 0.75rem;
       border: 1px solid var(--border);
       border-radius: var(--rayon-interne);
       background: var(--muted);
     }
     .etat span, .etat strong { display: block; }
-    .etat span { color: var(--muted-foreground); font-size: 0.82rem; }
+    .etat span { color: var(--muted-foreground); font-size: 0.8125rem; }
     .etat strong, .nombre, time, .compte-pastille { font-variant-numeric: tabular-nums; }
-    .etat strong { margin-top: 0.15rem; font-size: 1.15rem; overflow-wrap: anywhere; }
-    .precision { margin: 0.45rem 0 0; font-size: 0.86rem; }
+    .etat strong { margin-top: 0.125rem; font-size: 1.125rem; overflow-wrap: anywhere; }
+    .precision { margin: 0.5rem 0 0; font-size: 0.875rem; }
     .onglets-admin {
       display: grid;
       grid-template-columns: repeat(4, minmax(0, 1fr));
-      gap: 0.4rem;
+      gap: 0.375rem;
       margin: 1rem 0 0;
     }
     .onglets-admin a {
@@ -257,13 +250,13 @@ const STYLE = `
       justify-content: center;
       min-width: 0;
       min-height: var(--hauteur-pilule);
-      padding: 0.4rem calc(0.55rem + var(--compense-pilule));
+      padding: 0.375rem calc(0.5rem + var(--compense-pilule));
       border: 1px solid var(--border);
       border-radius: 999px;
       background: transparent;
       color: var(--foreground);
-      font-weight: 700;
-      font-size: 0.92rem;
+      font-weight: 600;
+      font-size: 0.9375rem;
       line-height: 1.2;
       text-align: center;
       text-decoration: none;
@@ -274,22 +267,22 @@ const STYLE = `
       border-color: var(--prune);
       color: #fff;
     }
-    label.champ, .champ { display: grid; gap: 0.3rem; margin: 0 0 0.8rem; font-weight: 700; min-width: 0; }
-    .aide { font-size: 0.82rem; font-weight: 450; }
+    label.champ, .champ { display: grid; gap: 0.25rem; margin: 0 0 0.75rem; font-weight: 600; min-width: 0; }
+    .aide { font-size: 0.8125rem; font-weight: 400; }
     input[type="text"], input[type="password"], input[type="search"], textarea, select {
       width: 100%;
       max-width: 100%;
       min-width: 0;
       min-height: 2.75rem;
-      padding: 0.45rem 0.7rem;
+      padding: 0.5rem 0.75rem;
       border: 1px solid var(--input);
       border-radius: var(--rayon-champ);
       background: var(--card);
       color: inherit;
       font: inherit;
-      font-weight: 450;
+      font-weight: 400;
     }
-    textarea { min-height: 5.5rem; resize: vertical; padding-top: 0.55rem; }
+    textarea { min-height: 5.5rem; resize: vertical; padding-top: 0.5rem; }
     button, .lien-bouton {
       min-height: var(--hauteur-pilule);
       border: 0;
@@ -297,9 +290,9 @@ const STYLE = `
       background: var(--prune);
       color: #fff;
       font: inherit;
-      font-weight: 700;
+      font-weight: 600;
       line-height: 1.25;
-      padding: 0.55rem calc(0.85rem + var(--compense-pilule));
+      padding: 0.5rem calc(0.75rem + var(--compense-pilule));
       cursor: pointer;
       text-align: center;
       text-decoration: none;
@@ -333,27 +326,27 @@ const STYLE = `
     html.clair .icone-lune { display: block; }
     html.clair .icone-soleil { display: none; }
     .erreur, .succes, .avis {
-      margin: 0 0 0.85rem;
-      padding: 0.65rem 0.75rem;
+      margin: 0 0 0.75rem;
+      padding: 0.75rem 0.75rem;
       border-radius: var(--rayon-champ);
       overflow-wrap: anywhere;
     }
-    .erreur { background: var(--erreur-fond); color: var(--erreur-texte); font-weight: 700; }
+    .erreur { background: var(--erreur-fond); color: var(--erreur-texte); font-weight: 600; }
     .succes { background: var(--succes-fond); color: var(--succes-texte); }
     .avis { background: var(--muted); }
     .lien-brut {
-      margin: 0.45rem 0;
+      margin: 0.5rem 0;
       overflow-wrap: anywhere;
       word-break: break-word;
-      font-size: 0.86rem;
-      font-weight: 450;
+      font-size: 0.875rem;
+      font-weight: 400;
     }
     .filtre, .ligne-form {
       display: flex;
       flex-wrap: wrap;
-      gap: 0.55rem 0.75rem;
+      gap: 0.5rem 0.75rem;
       align-items: end;
-      margin: 0 0 0.4rem;
+      margin: 0 0 0.375rem;
     }
     .filtre .champ, .ligne-form .champ { flex: 1 1 12rem; margin: 0; }
     .filtre button, .ligne-form button { width: auto; }
@@ -363,19 +356,19 @@ const STYLE = `
       align-items: flex-start;
       justify-content: space-between;
       gap: 0.75rem 1.25rem;
-      padding: 0.95rem 0;
+      padding: 1rem 0;
       border-top: 1px solid var(--border);
       min-width: 0;
     }
     .fiche-texte { min-width: 0; flex: 1 1 16rem; }
     .fiche-texte strong { display: block; overflow-wrap: anywhere; }
     .identifiant, .meta { display: block; overflow-wrap: anywhere; }
-    .identifiant { font-weight: 450; }
-    .meta { color: var(--muted-foreground); font-size: 0.88rem; margin-top: 0.15rem; }
+    .identifiant { font-weight: 400; }
+    .meta { color: var(--muted-foreground); font-size: 0.875rem; margin-top: 0.125rem; }
     .actions {
       display: flex;
       flex-wrap: wrap;
-      gap: 0.45rem;
+      gap: 0.5rem;
       margin: 0;
       flex: 1 1 16rem;
       justify-content: flex-end;
@@ -390,28 +383,28 @@ const STYLE = `
       align-items: center;
       justify-content: center;
       min-height: var(--hauteur-pilule);
-      padding: 0.55rem calc(0.85rem + var(--compense-pilule));
+      padding: 0.5rem calc(0.75rem + var(--compense-pilule));
       border: 1px solid var(--destructive);
       border-radius: 999px;
       color: var(--destructive);
-      font-weight: 700;
+      font-weight: 600;
       list-style: none;
       cursor: pointer;
     }
     .confirmer summary::-webkit-details-marker { display: none; }
     .confirmer summary::marker { content: ""; }
     .confirmer[open] { flex-basis: 100%; }
-    .confirmer p { margin: 0.35rem 0; color: var(--muted-foreground); font-size: 0.88rem; font-weight: 450; }
-    .vide { margin: 0.4rem 0 0.8rem; color: var(--muted-foreground); }
+    .confirmer p { margin: 0.375rem 0; color: var(--muted-foreground); font-size: 0.875rem; font-weight: 400; }
+    .vide { margin: 0.375rem 0 0.75rem; color: var(--muted-foreground); }
     .compte-pastille {
       display: inline-block;
-      margin-left: 0.35rem;
-      padding: 0.05rem 0.45rem;
+      margin-left: 0.375rem;
+      padding: 0.125rem 0.5rem;
       border-radius: 999px;
       background: var(--card);
-      font-size: 0.78rem;
+      font-size: 0.75rem;
     }
-    .repli { margin-top: 0.8rem; border: 1px solid var(--border); border-radius: var(--rayon-interne); padding: 0 0.9rem 0.2rem; }
+    .repli { margin-top: 0.75rem; border: 1px solid var(--border); border-radius: var(--rayon-interne); padding: 0 1rem 0.25rem; }
     .repli summary {
       display: flex;
       align-items: center;
@@ -419,7 +412,7 @@ const STYLE = `
       gap: 0.5rem;
       min-height: 2.75rem;
       cursor: pointer;
-      font-weight: 700;
+      font-weight: 600;
       list-style: none;
     }
     .repli summary::-webkit-details-marker { display: none; }
@@ -428,8 +421,8 @@ const STYLE = `
       display: grid;
       grid-template-columns: repeat(4, minmax(0, 1fr));
       gap: 0.25rem;
-      margin: 0 0 0.9rem;
-      padding: 0.2rem;
+      margin: 0 0 1rem;
+      padding: 0.25rem;
       border: 2px solid var(--secondaire);
       border-radius: 999px;
       background: var(--card);
@@ -442,7 +435,7 @@ const STYLE = `
       min-width: 0;
       min-height: var(--hauteur-pilule);
       border-radius: 999px;
-      font-weight: 700;
+      font-weight: 600;
       cursor: pointer;
       overflow: hidden;
     }
@@ -461,10 +454,10 @@ const STYLE = `
     .choix {
       display: grid;
       grid-template-columns: auto minmax(0, 1fr);
-      gap: 0.7rem;
+      gap: 0.75rem;
       align-items: center;
-      margin: 0 0 0.45rem;
-      padding: 0.7rem 0.8rem;
+      margin: 0 0 0.5rem;
+      padding: 0.75rem 0.75rem;
       border: 1px solid var(--border);
       border-radius: var(--rayon-interne);
       background: var(--card);
@@ -472,28 +465,28 @@ const STYLE = `
     .choix:has(input:checked) { border-color: var(--prune); background: color-mix(in srgb, var(--prune) 8%, var(--card)); }
     .choix span { min-width: 0; }
     .choix strong, .choix .aide { display: block; }
-    .choix .aide { margin-top: 0.15rem; }
-    fieldset { margin: 0 0 0.8rem; padding: 0; border: 0; min-width: 0; }
-    legend { margin-bottom: 0.4rem; font-weight: 700; }
-    .pistes { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0 0 0.8rem; }
+    .choix .aide { margin-top: 0.125rem; }
+    fieldset { margin: 0 0 0.75rem; padding: 0; border: 0; min-width: 0; }
+    legend { margin-bottom: 0.375rem; font-weight: 600; }
+    .pistes { display: flex; flex-wrap: wrap; gap: 0.375rem; margin: 0 0 0.75rem; }
     .pistes a {
       display: inline-flex;
       align-items: center;
       justify-content: center;
       min-height: 2.4rem;
-      padding: 0.3rem calc(0.7rem + var(--compense-pilule));
+      padding: 0.25rem calc(0.75rem + var(--compense-pilule));
       border: 1px solid var(--border);
       border-radius: 999px;
       color: inherit;
-      font-weight: 700;
-      font-size: 0.88rem;
+      font-weight: 600;
+      font-size: 0.875rem;
       text-decoration: none;
     }
     .pistes a[aria-current="page"] { background: var(--prune); border-color: var(--prune); color: #fff; }
     .journal { list-style: none; margin: 0; padding: 0; }
     .journal li {
       display: grid;
-      gap: 0.15rem;
+      gap: 0.125rem;
       padding: 0.75rem 0;
       border-top: 1px solid var(--border);
       min-width: 0;
@@ -501,13 +494,13 @@ const STYLE = `
     .journal strong, .journal span { overflow-wrap: anywhere; }
     .pastille {
       display: inline-block;
-      margin-right: 0.35rem;
-      padding: 0.05rem 0.45rem;
+      margin-right: 0.375rem;
+      padding: 0.125rem 0.5rem;
       border-radius: 999px;
       background: color-mix(in srgb, var(--prune) 14%, var(--card));
       color: var(--secondaire);
       font-size: 0.75rem;
-      font-weight: 700;
+      font-weight: 600;
     }
     :focus-visible { outline: 3px solid var(--ring); outline-offset: 2px; }
     @media (max-width: 40rem) {
@@ -848,7 +841,7 @@ export function htmlEspaceAdmin({
         ${alerte}
         <button type="submit">Ouvrir</button>
       </form>
-      <p class="entete-actions" style="margin-top:0.8rem">${themeBouton()}</p>
+      <p class="entete-actions" style="margin-top:0.75rem">${themeBouton()}</p>
     </main>`;
     return coquille({ titre: "Espace d’administration — Unira", corps, porte: true });
   }
