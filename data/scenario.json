@@ -680,6 +680,48 @@
           "numero": "418 555-0133"
         }
       ],
+      "appelsRecents": [
+        {
+          "id": "appel-samira",
+          "sens": "manque",
+          "nom": "Samira Nguyen",
+          "organisme": "Maison des Berges",
+          "numero": "418 555-0108",
+          "date": "2026-12-03",
+          "heure": "09:12",
+          "duree": ""
+        },
+        {
+          "id": "appel-louise",
+          "sens": "sortant",
+          "nom": "Louise Bérubé",
+          "organisme": "Personne de confiance",
+          "numero": "418 555-0190",
+          "date": "2026-12-02",
+          "heure": "18:40",
+          "duree": "6 min"
+        },
+        {
+          "id": "appel-atelier",
+          "sens": "entrant",
+          "nom": "Atelier du Quai",
+          "organisme": "Travail",
+          "numero": "418 555-0133",
+          "date": "2026-12-01",
+          "heure": "11:05",
+          "duree": "2 min"
+        },
+        {
+          "id": "appel-quai",
+          "sens": "manque",
+          "nom": "Clinique du Quai",
+          "organisme": "Santé Québec",
+          "numero": "418 555-0142",
+          "date": "2026-11-30",
+          "heure": "14:22",
+          "duree": ""
+        }
+      ],
       "relais": {
         "organisme": "Lauberivière",
         "confiance": "Louise Bérubé"
@@ -1183,16 +1225,32 @@
           "motifDetail": null
         },
         {
+          "id": "acces-clsc",
+          "organisme": "CLSC de la Haute-Ville",
+          "equipe": "Clinique de proximité",
+          "contact": "",
+          "portee": "Rappels du rendez-vous en clinique.",
+          "duree": "Tant que le suivi dure",
+          "statut": "actif",
+          "equipeSoins": false,
+          "dateActivation": "2026-11-20",
+          "dateFin": null,
+          "dateDemande": "2026-11-18",
+          "motif": null,
+          "motifDetail": null
+        },
+        {
           "id": "acces-quai",
           "organisme": "Clinique du Quai",
-          "equipe": "Santé Québec / CIUSSS de la Capitale-Nationale",
+          "equipe": "Santé Québec",
           "contact": "",
-          "portee": "Suivi de la convocation du 2 décembre.",
+          "portee": "Voir la convocation du rendez-vous.",
+          "duree": "30 jours",
           "statut": "en-attente",
           "equipeSoins": false,
           "dateActivation": null,
           "dateFin": null,
-          "dateDemande": "2026-11-28",
+          "dateDemande": "2026-12-02",
           "motif": null,
           "motifDetail": null
         },
@@ -1225,68 +1283,19 @@
           "motifDetail": "Expiré"
         },
         {
-          "contact": "",
-          "equipeSoins": false,
-          "dateActivation": null,
-          "dateFin": null,
-          "motif": null,
-          "motifDetail": null,
-          "statut": "en-attente",
-          "id": "acces-pacam",
-          "organisme": "Point de service PACAM",
-          "equipe": "CLSC",
-          "portee": "Voir seulement la confirmation 4622 et la date d’expiration de la carte d’assurance maladie.",
-          "duree": "45 jours",
-          "cache": "Ce que cette équipe ne verra pas : vos messages, vos constats d’infraction et vos notes personnelles.",
-          "dateDemande": "2026-12-02"
-        },
-        {
-          "contact": "",
-          "equipeSoins": false,
-          "dateActivation": null,
-          "dateFin": null,
-          "motif": null,
-          "motifDetail": null,
-          "statut": "en-attente",
-          "id": "acces-sq",
-          "organisme": "Bureau de Services Québec",
-          "equipe": "",
-          "portee": "Confirmer l’adresse de correspondance et aviser qu’un pli attend, sans lire le contenu.",
-          "duree": "90 jours",
-          "cache": "Ce que cette équipe ne verra pas : le contenu de vos plis, vos messages et vos constats d’infraction.",
-          "dateDemande": "2026-12-02"
-        },
-        {
-          "contact": "",
-          "equipeSoins": false,
-          "dateActivation": null,
-          "dateFin": null,
-          "motif": null,
-          "motifDetail": null,
-          "statut": "en-attente",
           "id": "acces-omh",
           "organisme": "Office municipal d’habitation de Québec",
           "equipe": "",
-          "portee": "Attestation de résidence et avis de cotisation, pour la demande de logement.",
-          "duree": "Jusqu’à la décision",
-          "cache": "Ce que cette équipe ne verra pas : vos messages, vos constats d’infraction et vos notes personnelles.",
-          "dateDemande": "2026-12-01"
-        },
-        {
           "contact": "",
+          "portee": "Voir l’avis de logement.",
+          "duree": "90 jours",
+          "statut": "en-attente",
           "equipeSoins": false,
           "dateActivation": null,
           "dateFin": null,
+          "dateDemande": "2026-12-01",
           "motif": null,
-          "motifDetail": null,
-          "statut": "en-attente",
-          "id": "acces-aj",
-          "organisme": "Bureau d’aide juridique",
-          "equipe": "",
-          "portee": "Constats d’infraction municipaux que vous choisissez.",
-          "duree": "Durée de la démarche (avec rappel)",
-          "cache": "Ce que cette équipe ne verra pas : vos messages, vos notes personnelles et les documents que vous n’avez pas choisis.",
-          "dateDemande": "2026-12-02"
+          "motifDetail": null
         }
       ],
       "notes": [
@@ -1402,7 +1411,7 @@
             {
               "id": "msg-suivi-4",
               "de": "entrant",
-              "texte": "Rappel : jeudi, 10 h 30. Une pièce d’identité est utile si vous en avez une sous la main. Ce n’est pas obligatoire.",
+              "texte": "Rappel : jeudi 3 décembre, à 10 h 30. Une pièce d’identité est utile si vous en avez une sous la main. Ce n’est pas obligatoire.",
               "date": "2026-12-01",
               "heure": "10:36",
               "lu": false

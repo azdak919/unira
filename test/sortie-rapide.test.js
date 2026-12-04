@@ -94,6 +94,10 @@ test("le bouton Quitter rapidement est dans la coquille des écrans membre et in
   assert.match(regle, /position:\s*fixed/);
   assert.match(regle, /right:/);
   assert.match(regle, /bottom:/);
+  assert.match(regle, /width:\s*auto/);
+  assert.match(regle, /left:\s*auto/);
+  assert.match(regle, /pointer-events:\s*auto/);
+  assert.doesNotMatch(regle, /width:\s*100%|left:\s*0|inset:/);
   assert.match(regle, /background:\s*#c8281e/);
   assert.match(regle, /color:\s*#ffffff/);
   assert.match(regle, /box-shadow:/);
