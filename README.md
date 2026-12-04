@@ -25,6 +25,19 @@ Le sélecteur **Membre / Intervenant** est dans l’en-tête. Un clic, ou les fl
 
 Le même scénario est des deux côtés. La convocation du 2026-12-02 à 14 h 30 est dans le dépôt de Mathieu et sur le tableau de bord de Samira, parce que Mathieu a accepté le partage de ce document. Un courriel envoyé par Mathieu augmente le compteur que Samira voit, sans en montrer le texte. **Revenir au début**, en bas de l’écran sur un téléphone et dans la barre sur un grand écran, efface les ajouts de ce navigateur.
 
+## Sur un téléphone et en application
+
+Sous 48 rem de large, Unira se navigue comme une application :
+
+- **barre d’onglets en bas**, à portée du pouce : Accueil, Courriel, Textos, Téléphone et **Plus** côté usager ; Usagers, Agenda, Notes, Documents et Plus côté intervenant. Les pastilles comptent ce qui est nouveau. Toucher l’onglet actif remonte en haut.
+- **Plus** ouvre un panneau avec toutes les applis en grille, puis les réglages (espace de la démo, Cacher l’écran, thème, Alléger, Revenir au début, Se déconnecter). On le ferme en le glissant vers le bas.
+- **Retour** (‹) dans l’en-tête dès qu’on est plus loin qu’un outil ; dans l’application installée, glisser depuis le bord gauche fait pareil. Le bouton Retour du téléphone suit le même chemin.
+- La barre s’efface quand le clavier est ouvert. **Quitter rapidement** reste toujours visible, au-dessus des onglets.
+
+**Application installée (PWA).** Unira s’installe depuis le navigateur (« Ajouter à l’écran d’accueil ») : `manifest.webmanifest`, icônes dans `icones/`, point de départ `/app/`. Le service worker (`sw.js`) ne met **rien** en cache : sur un téléphone perdu, volé ou partagé, rien de personnel ne reste lisible hors ligne ; sans réseau, une page neutre l’explique.
+
+**NIP à 6 chiffres.** La première fois dans l’application, on se connecte avec le mot de passe, puis on choisit un NIP pour ce téléphone (deux fois, et pas un NIP trop facile : 123456, 111111, 121212…). Ensuite, `/app/` montre un pavé numérique au lieu du mot de passe. Le serveur pose un cookie `unira_appareil` (HttpOnly, Secure, SameSite=Strict, 30 jours fixes) qui contient un vérificateur HMAC signé par le secret du serveur, jamais le NIP : un cookie volé ne permet pas de le deviner hors ligne. Cinq erreurs effacent le NIP et le mot de passe est redemandé ; une limite par adresse s’ajoute. Unira se verrouille quand on y revient après plus d’une minute ailleurs, et après le délai d’inactivité. Plus propose **Changer mon NIP**, **Verrouiller maintenant** et **Oublier ce téléphone**. **Quitter rapidement** efface aussi le NIP (`/deconnexion?tout=1`). Dans une copie locale sans serveur, le NIP ne s’active pas.
+
 ## D’où viennent les modules
 
 | Écran | Ce qu’il reprend |
@@ -60,7 +73,7 @@ Dans le tableau de bord du projet Pages, sous **Settings → Environment variabl
 | `DEMO_PASS` | Mot de passe de la démonstration |
 | `SESSION_SECRET` | Facultatif. Secret qui signe le cookie. S’il est absent, un secret est dérivé par HMAC à partir de `DEMO_PASS`. |
 
-Si `DEMO_USER` ou `DEMO_PASS` manque, la démo reste fermée et répond 503. La page `/connexion` propose **Accès usager** ou **Accès intervenant**. **Se déconnecter**, dans l’en-tête (en bas de la barre sur un téléphone), efface le cookie. **Quitter rapidement** appelle la même déconnexion, puis ouvre `/sortie/` sans cookie. Cette page confirme que la session est fermée. `/licences/` est public, comme le veut l’AGPL. `/` et les autres fichiers exigent toujours la session, avec `X-Robots-Tag: noindex, nofollow`. Avec `python3 -m http.server`, il n’y a pas de session serveur : **Se déconnecter** l’indique par un court message, et **Quitter rapidement** ouvre quand même la confirmation.
+Si `DEMO_USER` ou `DEMO_PASS` manque, la démo reste fermée et répond 503. La page `/connexion` propose **Accès usager** ou **Accès intervenant**. **Se déconnecter**, dans l’en-tête (en bas de la barre sur un téléphone), efface le cookie. **Quitter rapidement** appelle la même déconnexion, puis ouvre `/sortie/` sans cookie. Cette page confirme que la session est fermée. `/licences/` est public, comme le veut l’AGPL ; le manifeste, les icônes, `sw.js` et l’écran du NIP (`/app/`) le sont aussi, pour que l’application s’installe et se déverrouille. `/` et les autres fichiers exigent toujours la session, avec `X-Robots-Tag: noindex, nofollow`. Avec `python3 -m http.server`, il n’y a pas de session serveur : **Se déconnecter** l’indique par un court message, et **Quitter rapidement** ouvre quand même la confirmation.
 
 ### Lien d’accès temporaire
 

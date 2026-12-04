@@ -179,7 +179,7 @@ test("la sortie rapide efface l’état local et remplace la page par la confirm
     return { status: 303 };
   });
   assert.deepEqual(appels, [{
-    url: "/deconnexion",
+    url: "/deconnexion?tout=1",
     options: {
       method: "POST",
       credentials: "same-origin",

@@ -3,6 +3,7 @@
    demandes de compte et approbation. Aucun secret dans le dépôt. */
 
 import { appliquerActionAdmin } from "./lib/admin-actions.js";
+import { DUREE_APPAREIL_SECONDES, ESSAIS_NIP_MAX, NOM_COOKIE_APPAREIL, essaisRestants, formeNip, raisonNipRefuse } from "./lib/appareil.js";
 import { htmlEspaceAdmin } from "./lib/admin-page.js";
 import { creerDefi, verifierSolution } from "./lib/altcha.js";
 import { lireJournal, noterJournal, sujetIdentifiable } from "./lib/journal.js";
@@ -10,7 +11,7 @@ import { autoriserLien, lireLiens } from "./lib/liens.js";
 import { creerAntiRejeu, creerLimiteur } from "./lib/limite.js";
 import { modeStockageAdmin } from "./lib/migration-admin.js";
 import { comparerHmac, normaliserIdentifiant, scellerEmpreinte, selFactice, validerDemande, ITERATIONS } from "./lib/mots-de-passe.js";
-import { htmlConnexion, htmlMessage } from "./lib/pages.js";
+import { htmlConnexion, htmlMessage, htmlNip } from "./lib/pages.js";
 import { demandesOuvertes, reglagesPublics, lireReglages } from "./lib/reglages.js";
 import { espaceDuRole } from "./lib/roles.js";
 import { enregistrerSignalement, lireSignalements } from "./lib/signalements.js";
@@ -43,6 +44,7 @@ const CSP = [
   "font-src 'self'",
   "img-src 'self' data:",
   "connect-src 'self'",
+  "manifest-src 'self'",
   "form-action 'self'",
   "base-uri 'none'",
   "frame-ancestors 'none'",
@@ -61,7 +63,24 @@ export async function onRequest(contexte) {
   const pageCompte = async (extra) => pageConnexion({ ...(await contextePage(request, env)), ...extra });
 
   if (chemin === "/deconnexion" && (request.method === "POST" || request.method === "GET")) {
-    return reponseDeconnexion();
+    // ?tout=1 (Quitter rapidement) efface aussi le NIP de ce téléphone.
+    return reponseDeconnexion(url.searchParams.get("tout") === "1");
+  }
+
+  // Application installée : /app est son point de départ (start_url du manifeste).
+  if (chemin === "/app") return traiterApp(url, request, env);
+  if (chemin === "/appareil/deverrouiller") {
+    if (request.method !== "POST") return redirection("/app/", null, 303);
+    return traiterDeverrouiller(request, env);
+  }
+  if (chemin === "/appareil/oublier") {
+    if (request.method !== "POST") return reponseJson({ erreur: "Méthode refusée." }, 405);
+    if (!origineFiable(request)) return reponseJson({ erreur: "Origine refusée." }, 403);
+    const effacer = enteteCookieAppareil("", 0);
+    if ((request.headers.get("Accept") || "").includes("text/html")) return redirection("/connexion?app=1&nip=oublie", effacer, 303);
+    const reponse = reponseJson({ ok: true });
+    reponse.headers.set("Set-Cookie", effacer);
+    return reponse;
   }
 
   if (chemin === "/captcha") {
@@ -107,6 +126,10 @@ export async function onRequest(contexte) {
     if (!lecture.session) return reponseJson({ erreur: "Session expirée." }, 401);
     return traiterSession(request, env, chemin, lecture.session);
   }
+  if (chemin === "/appareil" || chemin === "/appareil/nip") {
+    if (!lecture.session) return reponseJson({ erreur: "Session expirée." }, 401);
+    return traiterAppareil(request, env, chemin, lecture.session);
+  }
   if (lecture.session) return proteger(await next());
 
   if (estNavigation(request, chemin)) return redirection("/connexion", null, 302);
@@ -126,6 +149,10 @@ function estPageSortie(chemin) {
 function estActifPublic(chemin) {
   if (chemin.includes("..") || chemin.includes("%") || chemin.includes("\\")) return false;
   if (chemin === "/js/connexion-compte.js" || chemin === "/js/theme-connexion.js" || chemin === "/js/admin.js" || chemin === "/favicon.svg") return true;
+  // Application installée : le navigateur lit le manifeste et les icônes sans cookie ;
+  // le service worker et la page du NIP doivent se charger avant toute session.
+  if (chemin === "/manifest.webmanifest" || chemin === "/sw.js" || chemin === "/js/nip.js") return true;
+  if (/^\/icones\/[a-z0-9.-]+\.png$/i.test(chemin)) return true;
   if (/^\/vendor\/altcha\/[a-z0-9.-]+$/i.test(chemin)) return true;
   if (/^\/fonts\/[a-z0-9.-]+$/i.test(chemin)) return true;
   return false;
@@ -197,8 +224,165 @@ async function traiterArrivee(url, request, env) {
     lienInvalide: url.searchParams.get("lien") === "expire",
     sessionExpiree: url.searchParams.get("session") === "expiree",
     demandeEnregistree: url.searchParams.get("demande") === "enregistree",
+    appli: url.searchParams.get("app") === "1",
+    avisNip: ["bloque", "oublie", "efface"].includes(url.searchParams.get("nip")) ? url.searchParams.get("nip") : "",
+    nipDisponible: Boolean(await lireAppareil(request, env)),
     ...(await contextePage(request, env)),
   });
+}
+
+/* ---------- Application installée et NIP ---------- */
+
+const ACCUEIL_ESPACE = { membre: "/#/membre/accueil", intervenant: "/#/intervenant/tableau" };
+
+async function traiterApp(url, request, env) {
+  const lecture = await sessionActive(request, env);
+  if (lecture.session) return redirection(ACCUEIL_ESPACE[lecture.session.espace], null, 302);
+  const appareil = await lireAppareil(request, env);
+  if (!appareil) return redirection("/connexion?app=1", null, 302);
+  const raison = url.searchParams.get("raison");
+  return reponseHtml(htmlNip({
+    espace: appareil.espace,
+    restants: essaisRestants(appareil),
+    avis: raison === "expiree" ? "expiree" : raison === "verrou" ? "verrou" : "",
+  }));
+}
+
+async function traiterDeverrouiller(request, env) {
+  if (!origineFiable(request)) return reponseHtml(htmlMessage({ titre: "Demande refusée", message: "Rechargez l’application, puis réessayez.", lien: "/app/", libelleLien: "Recharger" }), 403);
+  const appareil = await lireAppareil(request, env);
+  if (!appareil) return redirection("/connexion?app=1&nip=efface", null, 303);
+  const limiteur = creerLimiteur(env);
+  if (await limiteur.sature("nip", request)) {
+    return reponseHtml(htmlNip({ espace: appareil.espace, restants: essaisRestants(appareil), erreur: "limite" }), 429);
+  }
+  let nip = "";
+  try {
+    nip = String((await request.formData()).get("nip") ?? "");
+  } catch {
+    nip = "";
+  }
+  const attendu = await verificateurNip(env, appareil.id, nip);
+  const bon = formeNip(nip) && identique(depuisBase64Url(appareil.v), depuisBase64Url(attendu));
+  if (bon) {
+    if (appareil.compte) {
+      let compte = null;
+      try {
+        compte = await creerStockage(env).parId(appareil.compte);
+      } catch {
+        return reponseHtml(htmlMessage({ titre: "Comptes indisponibles", message: "Les comptes ne peuvent pas être vérifiés pour le moment. Réessayez dans un instant.", lien: "/app/", libelleLien: "Réessayer" }), 503);
+      }
+      if (!compte || compte.statut !== "approuve" || espaceDuRole(compte.role) !== appareil.espace) {
+        return redirection("/connexion?app=1&nip=efface", enteteCookieAppareil("", 0), 303);
+      }
+    }
+    await noterJournal(env, {
+      categorie: "connexion",
+      evenement: "connexion_reussie",
+      sujet: appareil.compte ? "Compte (application)" : "Compte de démonstration",
+      detail: `${appareil.espace === "intervenant" ? "Accès intervenant" : "Accès usager"}, NIP de l’application`,
+    });
+    const headers = entetes({ Location: ACCUEIL_ESPACE[appareil.espace] });
+    headers.append("Set-Cookie", await emettreCookie(env, appareil.espace, null, appareil.compte || null));
+    if (appareil.essais) headers.append("Set-Cookie", await emettreAppareil(env, { ...appareil, essais: 0 }));
+    return new Response(null, { status: 303, headers });
+  }
+  await limiteur.noter("nip", request);
+  const essais = (appareil.essais || 0) + 1;
+  await noterJournal(env, {
+    categorie: "connexion",
+    evenement: "connexion_echouee",
+    sujet: "Application",
+    detail: essais >= ESSAIS_NIP_MAX ? "NIP refusé, NIP effacé" : "NIP refusé",
+  });
+  if (essais >= ESSAIS_NIP_MAX) return redirection("/connexion?app=1&nip=bloque", enteteCookieAppareil("", 0), 303);
+  const suivant = { ...appareil, essais };
+  return reponseHtml(
+    htmlNip({ espace: appareil.espace, restants: essaisRestants(suivant), erreur: "nip" }),
+    401,
+    await emettreAppareil(env, suivant),
+  );
+}
+
+async function traiterAppareil(request, env, chemin, session) {
+  const appareil = await lireAppareil(request, env);
+  const lie = Boolean(appareil && appareil.espace === session.espace && (appareil.compte || null) === (session.compte || null));
+  if (chemin === "/appareil") {
+    if (request.method !== "GET" && request.method !== "HEAD") return reponseJson({ erreur: "Méthode refusée." }, 405);
+    return reponseJson({ nip: lie, expire: lie ? appareil.exp : null });
+  }
+  if (request.method !== "POST") return reponseJson({ erreur: "Méthode refusée." }, 405);
+  if (!origineFiable(request)) return reponseJson({ erreur: "Origine refusée." }, 403);
+  let donnees = {};
+  try {
+    donnees = await request.json();
+  } catch {
+    donnees = {};
+  }
+  const nip = String(donnees?.nip ?? "");
+  const confirmation = String(donnees?.confirmation ?? "");
+  const raison = raisonNipRefuse(nip);
+  if (raison) return reponseJson({ erreur: raison }, 400);
+  if (nip !== confirmation) return reponseJson({ erreur: "Les deux NIP ne sont pas pareils. Recommencez." }, 400);
+  const id = versBase64Url(crypto.getRandomValues(new Uint8Array(16)));
+  const appareilNeuf = {
+    id,
+    v: await verificateurNip(env, id, nip),
+    espace: session.espace,
+    essais: 0,
+    exp: Date.now() + DUREE_APPAREIL_SECONDES * 1000,
+  };
+  if (session.compte) appareilNeuf.compte = session.compte;
+  const reponse = reponseJson({ ok: true, expire: appareilNeuf.exp });
+  reponse.headers.set("Set-Cookie", await emettreAppareil(env, appareilNeuf));
+  return reponse;
+}
+
+async function verificateurNip(env, id, nip) {
+  return versBase64Url(await signer(await cleSession(env), `nip-v1.${id}.${nip}`));
+}
+
+async function emettreAppareil(env, appareil) {
+  const { id, v, espace, essais, exp, compte } = appareil;
+  const chargeUtile = { id, v, espace, essais, exp };
+  if (compte) chargeUtile.compte = compte;
+  const charge = versBase64Url(new TextEncoder().encode(JSON.stringify(chargeUtile)));
+  const signature = versBase64Url(await signer(await cleSession(env), `appareil-v1.${charge}`));
+  // Durée fixe depuis la création : le mot de passe revient au moins une fois par mois.
+  return enteteCookieAppareil(`${charge}.${signature}`, Math.max(0, Math.floor((exp - Date.now()) / 1000)));
+}
+
+async function lireAppareil(request, env) {
+  const valeur = lireCookie(request, NOM_COOKIE_APPAREIL);
+  if (!valeur || !valeur.includes(".")) return null;
+  const point = valeur.lastIndexOf(".");
+  const charge = valeur.slice(0, point);
+  let signatureRecue;
+  try {
+    signatureRecue = depuisBase64Url(valeur.slice(point + 1));
+  } catch {
+    return null;
+  }
+  const attendue = await signer(await cleSession(env), `appareil-v1.${charge}`);
+  if (!identique(signatureRecue, attendue)) return null;
+  let donnees;
+  try {
+    donnees = JSON.parse(new TextDecoder().decode(depuisBase64Url(charge)));
+  } catch {
+    return null;
+  }
+  if (!donnees || typeof donnees.id !== "string" || !/^[A-Za-z0-9_-]{16,40}$/.test(donnees.id)) return null;
+  if (typeof donnees.v !== "string" || !/^[A-Za-z0-9_-]{40,50}$/.test(donnees.v)) return null;
+  if (donnees.espace !== "membre" && donnees.espace !== "intervenant") return null;
+  if (!Number.isInteger(donnees.essais) || donnees.essais < 0 || donnees.essais >= ESSAIS_NIP_MAX) return null;
+  if (!Number.isFinite(donnees.exp) || donnees.exp <= Date.now()) return null;
+  if (donnees.compte != null && (typeof donnees.compte !== "string" || !/^[A-Za-z0-9-]{8,80}$/.test(donnees.compte))) return null;
+  return donnees;
+}
+
+function enteteCookieAppareil(valeur, maxAge) {
+  // Strict : jamais envoyé depuis un autre site ; /app et le déverrouillage sont sur la même origine.
+  return `${NOM_COOKIE_APPAREIL}=${valeur}; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=${maxAge}`;
 }
 
 async function traiterConnexion(request, env) {
@@ -803,9 +987,10 @@ function redirection(lieu, cookie, statut = 303) {
   return new Response(null, { status: statut, headers });
 }
 
-function reponseDeconnexion() {
+function reponseDeconnexion(tout = false) {
   const headers = entetes({ Location: "/connexion" });
-  headers.set("Set-Cookie", enteteCookie("", 0));
+  headers.append("Set-Cookie", enteteCookie("", 0));
+  if (tout) headers.append("Set-Cookie", enteteCookieAppareil("", 0));
   return new Response(null, { status: 303, headers });
 }
 
@@ -848,6 +1033,9 @@ function pageConnexion({
   stockageTemporaire = false,
   inscriptionsOuvertes = true,
   cookie = null,
+  appli = false,
+  avisNip = "",
+  nipDisponible = false,
 } = {}) {
   const code = erreur === true ? "identifiants" : (erreur || "");
   return reponseHtml(htmlConnexion({
@@ -861,6 +1049,9 @@ function pageConnexion({
     origine,
     stockageTemporaire,
     inscriptionsOuvertes,
+    appli,
+    avisNip,
+    nipDisponible,
   }), statut, cookie);
 }
 

@@ -8,6 +8,8 @@ import { etatLocal } from "./etat.js";
 const REGLES = {
   demande: { max: 5, fenetre: 60 * 60 },
   connexion: { max: 10, fenetre: 15 * 60 },
+  // NIP : 5 essais par téléphone (compteur du cookie), et au plus 10 par adresse en 15 minutes.
+  nip: { max: 10, fenetre: 15 * 60 },
   admin: { max: 10, fenetre: 15 * 60 },
 };
 

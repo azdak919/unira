@@ -276,7 +276,9 @@ export function demarrerMinuteur({ toast = () => {}, avantDeconnexion = () => {}
   };
 
   const expirer = (pourquoi = "inactivite") => {
-    fermer(URL_EXPIREE, "Vous avez été déconnecté", pourquoi === "plafond"
+    // Application installée : l’écran du NIP rouvre la session ; sinon, la page de connexion.
+    const vers = document.documentElement.classList.contains("appli") ? "/app/?raison=expiree" : URL_EXPIREE;
+    fermer(vers, "Vous avez été déconnecté", pourquoi === "plafond"
       ? "Pour protéger vos informations, une session ne reste pas ouverte plus de quelques heures. Vos brouillons sont gardés. Reconnectez-vous pour continuer."
       : "Pour protéger vos informations, la session s’est fermée après un moment sans activité. Vos brouillons sont gardés. Reconnectez-vous pour continuer.");
   };
