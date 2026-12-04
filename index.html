@@ -59,12 +59,16 @@
         <small id="marque-laterale"></small>
       </div>
       <nav class="admin-nav" id="admin-nav" aria-label="Sections"></nav>
-      <p class="admin-sidebar-foot">
-        <span class="foot-long">Les changements restent dans ce navigateur.</span>
-        <button type="button" class="lien-texte" id="alleger" aria-pressed="false">Alléger l’affichage</button>
-        <button type="button" class="lien-texte" id="revenir">Revenir au début</button>
-        <button type="button" class="lien-texte" id="deconnecter">Se déconnecter</button>
-      </p>
+      <div class="admin-sidebar-foot">
+        <button type="button" class="btn pied-deconnexion" id="deconnecter">Se déconnecter</button>
+        <details class="outils-demo">
+          <summary>Affichage et démo</summary>
+          <div class="outils-demo-corps">
+            <button type="button" class="lien-texte" id="alleger" aria-pressed="false">Alléger l’affichage</button>
+            <button type="button" class="lien-texte" id="revenir">Revenir au début de la démo</button>
+          </div>
+        </details>
+      </div>
     </aside>
     <header class="admin-header">
       <div class="admin-header-brand">
