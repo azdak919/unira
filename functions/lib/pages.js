@@ -336,7 +336,9 @@ const STYLE = `
     .normes li { margin: 0; padding: 0.75rem 0; border-top: 1px solid var(--border); }
     .normes li:first-child { border-top: 0; }
     .normes .ligne { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; margin: 0; }
-    .normes a { color: var(--prune); font-weight: 700; }
+    .normes a { color: var(--prune); font-weight: 700; display: inline-flex; align-items: center; min-height: 44px; }
+    .autres summary small { display: block; font-size: 0.84rem; font-weight: 450; }
+    .pour-organismes { display: grid; gap: 0.75rem; }
     .pastille {
       display: inline-block;
       padding: 0.08rem 0.45rem;
@@ -542,7 +544,7 @@ export function htmlConnexion({
           <legend>Type d’accès demandé</legend>
           <label class="choix">
             <input type="radio" name="role" value="membre"${role === "membre" ? " checked" : ""} required>
-            <span><strong>Membre</strong></span>
+            <span><strong>Usager</strong></span>
           </label>
           <label class="choix">
             <input type="radio" name="role" value="intervenant"${role === "intervenant" ? " checked" : ""} required>
@@ -586,21 +588,7 @@ export function htmlConnexion({
             <span><strong>Accès intervenant</strong></span>
           </label>
         </fieldset>
-        <details class="autres">
-          <summary>
-            <span>Autres types de connexion</span>
-            <svg class="chevron" viewBox="0 0 20 20" aria-hidden="true"><path d="M5 7.5 10 12.5 15 7.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
-          </summary>
-          <div class="autres-corps">
-            <p class="autres-note">Prévus hors de cette démonstration. On ne peut pas les choisir ici.</p>
-            <ul>
-              <li><strong>Tiers autorisé</strong> Proche aidant, comptable, avocat ou mandataire invité par l’usager, limité aux seuls documents partagés avec lui.</li>
-              <li><strong>Direction d’organisme</strong> Gestion des comptes intervenants, consultation des journaux d’accès et co-validation de la récupération à double clé.</li>
-              <li><strong>Administration technique Unira</strong> Portail séparé pour la disponibilité des services et le soutien aux organismes, sans aucun accès au contenu des dossiers.</li>
-            </ul>
-          </div>
-        </details>
-        <label class="champ">Courriel
+        <label class="champ">Identifiant ou courriel
           <input id="identifiant-connexion" name="identifiant" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" required>
         </label>
         <label class="champ">Mot de passe
@@ -608,6 +596,7 @@ export function htmlConnexion({
         </label>
         <p data-retour role="status"></p>
         <button type="submit">Se connecter</button>
+        <p class="note">Pas encore de compte&nbsp;? Un intervenant peut le créer avec vous, sur place.</p>
       </form>
       <noscript><p class="note">La demande de compte a besoin de JavaScript. Le compte de démonstration se connecte sans.</p></noscript>
     </div>
@@ -616,7 +605,23 @@ export function htmlConnexion({
     </div>
     ${bandeau(stockageTemporaire)}
   </main>
-  ${normes()}`;
+  <div class="pour-organismes">
+    <details class="autres">
+      <summary>
+        <span>Autres types de connexion <small>Pour les organismes</small></span>
+        <svg class="chevron" viewBox="0 0 20 20" aria-hidden="true"><path d="M5 7.5 10 12.5 15 7.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </summary>
+      <div class="autres-corps">
+        <p class="autres-note">Prévus hors de cette démonstration. On ne peut pas les choisir ici.</p>
+        <ul>
+          <li><strong>Tiers autorisé</strong> Proche aidant, comptable, avocat ou mandataire invité par l’usager, limité aux seuls documents partagés avec lui.</li>
+          <li><strong>Direction d’organisme</strong> Gestion des comptes intervenants, consultation des journaux d’accès et co-validation de la récupération à double clé.</li>
+          <li><strong>Administration technique Unira</strong> Portail séparé pour la disponibilité des services et le soutien aux organismes, sans aucun accès au contenu des dossiers.</li>
+        </ul>
+      </div>
+    </details>
+    ${normes()}
+  </div>`;
   return coquille({
     titre: "Connexion — Unira",
     corps,
