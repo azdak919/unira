@@ -4,7 +4,7 @@
 
 export const MOT_DE_PASSE_DEMO = "demo-unira-2026";
 
-// Le coffre reste ouvert tant qu’on est dans Courrier et papiers › Coffre-fort, du même côté.
+// Le coffre reste ouvert tant qu’on est dans Courrier et documents › Coffre-fort, du même côté.
 // Ailleurs (autre onglet, autre section, autre vue), il se referme.
 // Côté usager, l’onglet par défaut est le coffre ; côté intervenant, c’est le courrier.
 export function coffreResteOuvert(route, roleOuvert = route?.role) {

@@ -12,8 +12,7 @@ import {
   formaterJusqua,
   formaterMoment,
   formaterTitreJour,
-  retirerPrefixe,
-} from "./texte.js";
+  retirerPrefixe, lignesAdresse } from "./texte.js";
 import {
   QUOTA_DESTINATAIRES,
   QUOTA_ENVOIS,
@@ -159,7 +158,7 @@ import {
   verrouillerSession,
 } from "./sortie-rapide.js";
 import { blocSegments, prochainIndexOnglet } from "./segments.js";
-import { FORMULAIRES_QC } from "./formulaires.js";
+import { FORMULAIRES_QC, THEMES_FORMULAIRES } from "./formulaires.js";
 import { couleurNavigateur, libelleTheme, themeEnregistre, themeSombre } from "./theme.js";
 import {
   avisModule,
@@ -233,7 +232,7 @@ const NAV = {
     ["courriel", "Courriel", "courriel", "messages/courriel"],
     ["textos", "Messagerie texte", "textos", "messages/textos"],
     ["telephone", "Téléphone", "telephone", "messages/telephone"],
-    ["papiers", "Courrier et papiers", "papiers"],
+    ["papiers", "Courrier et documents", "papiers"],
     ["agenda", "Agenda", "agenda"],
     ["notes", "Notes", "notes"],
     ["acces", "Accès", "acces"],
@@ -245,7 +244,7 @@ const NAV = {
     ["agenda", "Agenda", "agenda"],
     ["notes", "Notes", "notes"],
     ["acces", "Accès", "acces"],
-    ["papiers", "Courrier et papiers", "papiers"],
+    ["papiers", "Courrier et documents", "papiers"],
     ["pres", "Près d’ici", "pres"],
     ["support", "Support", "support"],
   ],
@@ -768,8 +767,8 @@ function avisVerrou(personne) {
 }
 
 function carteAdresse(personne) {
-  const lieu = echapper(personne.adresse).replace(/-/g, "\u2011");
-  return `${nomComplet(personne)} — ${personne.code}<br>aux soins d’Unira<br>${lieu}`;
+  // Le code Unira est le numéro d’appartement ; tirets insécables pour ne pas couper « U-1042 ».
+  return [nomComplet(personne), ...lignesAdresse(personne)].map((ligne) => echapper(ligne).replace(/-/g, "\u2011")).join("<br>");
 }
 
 function prochainRendezVous(personne) {
@@ -802,7 +801,7 @@ function vueAccueil(personne) {
     ? `${prochain.objet}, ${formaterAvecArticle(prochain.date, prochain.heure)}`
     : "Aucun rendez-vous à venir";
   const carteDocuments = reglagesDemo.documents
-    ? `<a class="carte-action" href="#/membre/papiers/documents"><strong>Mes papiers</strong><small>Pièces et lettres</small></a>`
+    ? `<a class="carte-action" href="#/membre/papiers/documents"><strong>Mes documents</strong><small>Pièces d’identité et lettres, dans le coffre-fort</small></a>`
     : "";
   const carteMessages = reglagesDemo.messagerie
     ? `<a class="carte-action" href="#/membre/messages/courriel"><strong>Mes messages</strong><small>Courriel et messagerie texte</small></a>`
@@ -1194,23 +1193,76 @@ function blocProcuration(personne) {
   </form>`;
 }
 
+// Ordre d’affichage : ce qui demande un geste d’abord, puis ce qui est réglé.
+const ORDRE_PLI = { "a-retirer": 0, "scelle-casier": 1, "non-ouvert": 2, "en-transit": 3, numerise: 4, remis: 5 };
+const PLI_ACTION = new Set(["a-retirer", "scelle-casier", "non-ouvert"]);
+
+function lignePli(pli) {
+  const action = PLI_ACTION.has(pli.etat);
+  const pastille = `<span class="pill ${action ? "pill-recue" : "pill-repondue"}">${echapper(ETATS_PLI[pli.etat] || pli.etat)}</span>`;
+  let suite = echapper(SUITE_PLI[pli.etat] || "");
+  if (pli.etat === "numerise") suite = `La copie est dans votre <a href="#/membre/papiers/documents">coffre-fort</a>.`;
+  if (pli.etat === "scelle-casier" && pli.casier) {
+    const jusqua = pli.limite ? `, jusqu’au ${formaterMoment(pli.limite)}` : "";
+    suite = echapper(`Elle reste fermée au casier ${pli.casier}${jusqua}`.replace(/\.?$/, "."));
+  }
+  const texto = ligneTextoPli(pli);
+  return `<li class="pli-ligne${action ? " a-faire" : ""}">
+    <div class="pli-tete"><strong>${echapper(pli.description)}</strong>${pastille}</div>
+    <p>${suite}</p>
+    <p class="meta">Arrivée ${echapper(formaterAvecArticle(pli.date))}${texto ? ` · ${echapper(texto.replace(/\.$/, ""))}` : ""}</p>
+  </li>`;
+}
+
 function vueCourrierMembre(personne) {
   const nombre = enveloppesARetirer(personne).length;
   const rappel = dateRappelDomiciliation(personne.domiciliation?.echeance);
-  const plis = personne.plis.map((pli) => `<article class="panel pli-carte"><h3>${echapper(pli.description)}</h3><p><span class="pill ${pli.etat === "remis" || pli.etat === "numerise" ? "pill-repondue" : "pill-recue"}">${echapper(ETATS_PLI[pli.etat] || pli.etat)}</span></p><p class="meta">${echapper(formaterMoment(pli.date))}</p><p>${echapper(SUITE_PLI[pli.etat] || "")}</p><p class="texte-libre">${echapper(pli.detail)}</p><p class="meta">${echapper(ligneTextoPli(pli))}</p></article>`).join("");
-  const suite = personne.consentements.ouvrirCourrier
-    ? "Les prochains plis ordinaires peuvent être ouverts et numérisés, avec votre accord."
-    : "Les prochains plis vous seront remis fermés, en main propre.";
+  const plis = [...personne.plis]
+    .sort((x, y) => (ORDRE_PLI[x.etat] ?? 9) - (ORDRE_PLI[y.etat] ?? 9) || String(y.date).localeCompare(String(x.date)))
+    .map(lignePli).join("");
+  const ouvre = personne.consentements.ouvrirCourrier;
   const protection = personne.domiciliation?.protection ? " checked" : "";
-  return `<article class="panel"><p class="etiquette">Adresse de correspondance</p><p class="texte-libre">${carteAdresse(personne)}</p><p>Cette adresse ne révèle pas votre lieu de vie.</p><p class="meta">Elle a l’apparence d’une adresse civique et reste la même si vous déménagez.</p>
-    <label class="ligne-choix"><input type="checkbox" data-protection${protection}> Mode protection</label>
-    <p class="meta">Le mode protection rappelle à l’équipe de garder le lieu de vie confidentiel.</p>
-    <div class="actions"><button type="button" class="btn primary" data-attestation>Voir l’attestation de domiciliation</button><button type="button" class="btn" data-attestation-residence>Voir l’attestation de résidence</button></div>
-    <p class="meta">L’attestation de résidence se montre au comptoir de Services Québec ou de l’Office municipal d’habitation. La voie papier existe toujours.</p></article>
-    <p class="lede">${echapper(suite)} L’ouverture est faite par une personne désignée au courrier, pas par votre équipe d’accompagnement.</p>
-    <article class="panel fait"><p class="etiquette">Au comptoir</p><p class="fait-valeur">${phraseEnveloppes(nombre)}</p><p class="meta">Ouvert du lundi au vendredi, de 9 h à 16 h. Fermé la fin de semaine.</p>${rappel ? `<p class="meta">Domiciliation à renouveler ${echapper(formaterAvecArticle(personne.domiciliation.echeance))}. Rappel automatique ${echapper(formaterAvecArticle(rappel))}.</p>` : ""}</article>
-    <section class="section"><h2>Enveloppes</h2><div class="pile">${plis || `<p class="empty-state">Aucune enveloppe pour le moment.</p>`}</div></section>
-    ${blocProcuration(personne)}`;
+  return `<div class="courrier-page">
+    <section class="panel courrier-comptoir" aria-labelledby="courrier-comptoir-titre">
+      <div>
+        <p class="etiquette">Au comptoir d’Unira</p>
+        <h2 id="courrier-comptoir-titre" class="fait-valeur">${phraseEnveloppes(nombre)}</h2>
+        <p class="meta">Du lundi au vendredi, de 9 h à 16 h. Apportez une pièce d’identité si vous en avez une.</p>
+      </div>
+    </section>
+
+    <section class="section" aria-labelledby="courrier-plis-titre">
+      <h2 id="courrier-plis-titre">Mes enveloppes</h2>
+      ${plis ? `<ul class="liste-plis">${plis}</ul>` : `<p class="empty-state">Aucune enveloppe pour le moment.</p>`}
+    </section>
+
+    <section class="section" aria-labelledby="courrier-adresse-titre">
+      <h2 id="courrier-adresse-titre">Mon adresse postale</h2>
+      <div class="panel courrier-adresse">
+        <p class="adresse-bloc">${carteAdresse(personne)}</p>
+        <p>Donnez cette adresse pour recevoir votre courrier. Elle ne montre pas où vous vivez et reste la même si vous déménagez.</p>
+        ${rappel ? `<p class="meta">À renouveler ${echapper(formaterAvecArticle(personne.domiciliation.echeance))}. Un rappel vous sera envoyé ${echapper(formaterAvecArticle(rappel))}.</p>` : ""}
+        <div class="actions"><button type="button" class="btn" data-copier-adresse>Copier l’adresse</button></div>
+      </div>
+    </section>
+
+    <section class="section" aria-labelledby="courrier-preuve-titre">
+      <h2 id="courrier-preuve-titre">Prouver mon adresse</h2>
+      <ul class="liste-preuves">
+        <li class="panel"><div><strong>Attestation de domiciliation</strong><p class="meta">Prouve que votre courrier arrive chez Unira.</p></div><button type="button" class="btn" data-attestation>Voir</button></li>
+        <li class="panel"><div><strong>Attestation de résidence</strong><p class="meta">À montrer à Services Québec ou à l’Office municipal d’habitation. Elle existe aussi sur papier.</p></div><button type="button" class="btn" data-attestation-residence>Voir</button></li>
+      </ul>
+    </section>
+
+    <section class="section" aria-labelledby="courrier-regles-titre">
+      <h2 id="courrier-regles-titre">Qui touche à mon courrier</h2>
+      <div class="panel courrier-regles">
+        <p><strong>${ouvre ? "Unira peut ouvrir vos lettres ordinaires pour les mettre dans le coffre-fort." : "Vos lettres vous sont remises fermées, en main propre."}</strong> ${ouvre ? "Seule la personne responsable du courrier les ouvre, pas votre équipe d’accompagnement." : ""} <a href="#/membre/acces/consentements">Changer ce choix</a></p>
+        <label class="ligne-choix choix-protection"><input type="checkbox" data-protection${protection}> <span><strong>Mode protection</strong><span class="meta">L’équipe ne dit à personne où vous vivez.</span></span></label>
+        <details class="replie courrier-procuration"><summary>Quelqu’un d’autre peut récupérer mon courrier</summary><div class="replie-corps">${blocProcuration(personne)}</div></details>
+      </div>
+    </section>
+  </div>`;
 }
 
 function vueTextos(personne) {
@@ -2078,19 +2130,35 @@ function panneauAttestationResidence() {
   return `<article class="panel"><h2>Attestation de résidence</h2><p>Spécimen à imprimer ou à montrer au comptoir de Services Québec ou de l’Office municipal d’habitation. La voie papier existe toujours.</p><div class="actions"><button type="button" class="btn primary" data-attestation-residence>Voir l’attestation de résidence</button></div></article>`;
 }
 
+function ficheFormulaire(fiche) {
+  return `<details class="panel fiche-formulaire" id="demarche-${echapper(fiche.id)}">
+    <summary><span class="fiche-resume"><strong>${echapper(fiche.court)}</strong><span class="meta">${echapper(fiche.sert)}</span></span></summary>
+    <div class="fiche-corps">
+      <dl class="fiche-champs">
+        <div><dt>Sans adresse fixe</dt><dd>${echapper(fiche.sansAdresse)}</dd></div>
+        <div><dt>Comment faire</dt><dd>${echapper(fiche.voie)}</dd></div>
+        <div><dt>Coût et délai</dt><dd>${echapper(fiche.delai)}</dd></div>
+        <div><dt>Qui s’en occupe</dt><dd>${echapper(fiche.organisme)}</dd></div>
+      </dl>
+      <p class="meta">Nom officiel : ${echapper(fiche.titre)}</p>
+      <a class="btn lien-officiel" href="${echapper(fiche.href)}" target="_blank" rel="noopener noreferrer">Ouvrir le site officiel<span class="sr-only"> (nouvel onglet)</span></a>
+    </div>
+  </details>`;
+}
+
 function vueFormulaires() {
-  const cartes = FORMULAIRES_QC.map((fiche) => `<article class="panel fiche-formulaire">
-    <h2>${echapper(fiche.titre)}</h2>
-    <p class="organisme meta">${echapper(fiche.organisme)}</p>
-    <dl class="fiche-champs">
-      <div><dt>À quoi ça sert</dt><dd>${echapper(fiche.sert)}</dd></div>
-      <div><dt>Sans adresse fixe</dt><dd>${echapper(fiche.sansAdresse)}</dd></div>
-      <div><dt>Voie sans numérique</dt><dd>${echapper(fiche.voie)}</dd></div>
-      <div><dt>Délai ou frais</dt><dd>${echapper(fiche.delai)}</dd></div>
-    </dl>
-    <a class="lien-officiel" href="${echapper(fiche.href)}" target="_blank" rel="noopener noreferrer">Page officielle<span class="sr-only"> (nouvel onglet)</span></a>
-  </article>`).join("");
-  return `<p class="lede">Huit démarches fréquentes au Québec. Unira ne dépose pas la demande à votre place. Le lien ouvre le site de l’organisme.</p><div class="pile">${cartes}</div>`;
+  const groupes = THEMES_FORMULAIRES.map(([theme, titre]) => {
+    const fiches = FORMULAIRES_QC.filter((fiche) => fiche.theme === theme);
+    if (!fiches.length) return "";
+    return `<section class="section groupe-formulaires" aria-labelledby="theme-${theme}"><h2 id="theme-${theme}">${echapper(titre)}</h2><div class="pile">${fiches.map(ficheFormulaire).join("")}</div></section>`;
+  }).join("");
+  return `<div class="formulaires-page">
+    <div class="panel formulaires-intro">
+      <p><strong>Les démarches les plus courantes, expliquées simplement.</strong></p>
+      <p class="meta">Ouvrez une démarche pour savoir comment la faire sans adresse fixe. Unira ne fait pas la demande à votre place : vous la faites sur le site officiel ou au comptoir. Votre intervenante peut vous aider.</p>
+    </div>
+    ${groupes}
+  </div>`;
 }
 
 function ongletsSupport() {
@@ -2175,7 +2243,7 @@ function vuePapiers(role, sous) {
   else if (courant === "documents") corps = vueDocumentsIntervenant();
   else if (courant === "courriel") corps = vueCourrielIntervenant();
   else corps = vueCourrierIntervenant();
-  return blocSegments({ libelle: "Courrier et papiers", onglets, actif: courant, panneauId: "panneau-papiers" }, corps);
+  return blocSegments({ libelle: "Courrier et documents", onglets, actif: courant, panneauId: "panneau-papiers" }, corps);
 }
 
 function vueSuivi(sous) {
@@ -2225,7 +2293,7 @@ function titreDe(route) {
     return {
       accueil: `Bonjour ${personne.prenom}`,
       messages: { textos: "Messagerie texte", telephone: "Téléphone" }[route.sous] || "Courriel",
-      papiers: "Courrier et papiers",
+      papiers: "Courrier et documents",
       agenda: "Agenda",
       notes: "Notes",
       acces: route.sous === "signer" ? "Lire et signer" : "Accès",
@@ -2243,7 +2311,7 @@ function titreDe(route) {
     agenda: "Agenda",
     notes: "Notes",
     acces: "Accès",
-    papiers: "Courrier et papiers",
+    papiers: "Courrier et documents",
     pres: "Près d’ici",
     support: route.sous === "perte" ? "Perte ou vol" : route.sous && trouverBillet(personnes, route.sous) ? `Billet ${route.sous}` : "Support",
   }[route.vue];
@@ -3675,6 +3743,14 @@ function onClic(event) {
     sauvegarder();
     afficher();
     toast("Statut du billet mis à jour.");
+    return;
+  }
+  if (event.target.closest("[data-copier-adresse]")) {
+    const personne = membreDemo();
+    const texte = [nomComplet(personne), ...lignesAdresse(personne)].join("\n");
+    const fait = () => toast("Adresse copiée.");
+    if (navigator.clipboard?.writeText) navigator.clipboard.writeText(texte).then(fait, () => toast("Copie impossible : sélectionnez l’adresse à la main."));
+    else toast("Copie impossible : sélectionnez l’adresse à la main.");
     return;
   }
   const attestationBtn = event.target.closest("[data-attestation], [data-attestation-residence]");

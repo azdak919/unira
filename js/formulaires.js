@@ -1,9 +1,19 @@
 /* Démo Unira — AGPL-3.0-or-later. Copyright (C) 2026 Azdak.
    Démarches et formulaires québécois fréquents. Faits vérifiés seulement. */
 
+// Les thèmes regroupent les démarches par besoin, dans l’ordre où on les cherche.
+export const THEMES_FORMULAIRES = [
+  ["identite", "Pièces d’identité"],
+  ["argent", "Argent et revenus"],
+  ["logement", "Logement"],
+  ["justice", "Justice"],
+];
+
 export const FORMULAIRES_QC = [
   {
     id: "3003",
+    court: "Aide sociale",
+    theme: "argent",
     titre: "Demande d’aide financière de dernier recours (3003)",
     organisme: "MESS / Services Québec",
     sert: "Demander l’aide sociale, la solidarité sociale ou le Programme objectif emploi.",
@@ -14,6 +24,8 @@ export const FORMULAIRES_QC = [
   },
   {
     id: "pacam",
+    court: "Carte d’assurance maladie",
+    theme: "identite",
     titre: "Processus allégé d’obtention de la carte d’assurance maladie (PACAM — formulaires 4621 / 4622)",
     organisme: "RAMQ / MSSS / CISSS-CIUSSS",
     sert: "Obtenir la carte d’assurance maladie lorsque la personne n’a pas de domicile fixe.",
@@ -24,6 +36,8 @@ export const FORMULAIRES_QC = [
   },
   {
     id: "etat-civil",
+    court: "Acte de naissance",
+    theme: "identite",
     titre: "Demande de certificat ou de copie d’acte – Naissance et Déclaration du répondant",
     organisme: "Directeur de l’état civil",
     sert: "Obtenir un certificat ou une copie d’acte de naissance. La Déclaration du répondant sert quand aucune pièce avec photo n’est disponible.",
@@ -34,6 +48,8 @@ export const FORMULAIRES_QC = [
   },
   {
     id: "hlm",
+    court: "Logement à loyer modique",
+    theme: "logement",
     titre: "Demande de logement à loyer modique (HLM) et Programme de supplément au loyer (PSL)",
     organisme: "SHQ / Office d’habitation (OMH)",
     sert: "Demander un logement à loyer modique ou un supplément au loyer.",
@@ -44,6 +60,8 @@ export const FORMULAIRES_QC = [
   },
   {
     id: "aide-juridique",
+    court: "Avocat gratuit (aide juridique)",
+    theme: "justice",
     titre: "Demande d’aide juridique",
     organisme: "Commission des services juridiques",
     sert: "Obtenir un avocat pour une démarche judiciaire.",
@@ -54,6 +72,8 @@ export const FORMULAIRES_QC = [
   },
   {
     id: "pajic",
+    court: "Accompagnement pour une contravention ou une amende",
+    theme: "justice",
     titre: "Programme d’accompagnement justice et intervention communautaire (PAJIC)",
     organisme: "Ministère de la Justice / cours municipales",
     sert: "Régler des constats d’infraction ou des dettes judiciaires en échange de démarches.",
@@ -64,6 +84,8 @@ export const FORMULAIRES_QC = [
   },
   {
     id: "solidarite",
+    court: "Déclaration de revenus et crédit pour solidarité",
+    theme: "argent",
     titre: "Déclaration de revenus et Crédit d’impôt pour solidarité (annexe D)",
     organisme: "Revenu Québec / ARC",
     sert: "Produire la déclaration et demander le crédit d’impôt pour solidarité.",
@@ -74,6 +96,8 @@ export const FORMULAIRES_QC = [
   },
   {
     id: "nas",
+    court: "Numéro d’assurance sociale",
+    theme: "identite",
     titre: "Demander ou retrouver un numéro d’assurance sociale (NAS)",
     organisme: "Service Canada",
     sert: "Obtenir ou retrouver un numéro d’assurance sociale.",
