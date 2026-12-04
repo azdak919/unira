@@ -2483,6 +2483,22 @@ html.dark .acces-attente { background: #4a3410; color: #fde68a; }
 .icone-document { width: 4rem; height: auto; }
 .coup-oeil-liste { margin: 0.375rem 0 0; padding-left: 1rem; }
 .filtres-documents { flex-wrap: wrap; margin-bottom: 1rem; }
+.filtres-pres { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 1rem; }
+.filtres-pres .btn { white-space: nowrap; }
+.filtres-pres-compte { margin: 0.5rem 0 0.75rem; }
+/* Téléphone : une seule ligne qu’on fait glisser, plutôt que trois rangées de boutons. */
+@media (max-width: 40rem) {
+  .filtres-pres {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x proximity;
+    scrollbar-width: none;
+    padding-bottom: 2px;
+  }
+  .filtres-pres::-webkit-scrollbar { display: none; }
+  .filtres-pres .btn { flex: none; scroll-snap-align: start; }
+}
 .filtres-documents .btn[aria-pressed="true"] { background: var(--accent); color: var(--accent-foreground); }
 
 @media print {
@@ -3470,6 +3486,10 @@ select,
   border-bottom: 1px solid var(--border);
 }
 .choix-precision { margin-top: 0.5rem; }
+/* Téléphone : un choix par ligne. Sinon les libellés courts (« Autre ») se collaient au précédent. */
+@media (max-width: 40rem) {
+  .choix-cases { flex-direction: column; flex-wrap: nowrap; gap: 0; }
+}
 .accueil-partage-titre {
   margin: 0.25rem 0 0.5rem;
   font-size: 1rem;

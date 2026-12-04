@@ -296,6 +296,8 @@ const ONGLETS_TELEPHONE = [
   { id: "messagerie", texte: "Messagerie", symbole: "vocal" },
 ];
 let ongletTelephone = "clavier";
+// Près d’ici : catégorie choisie ("" = toutes). Gardée d’un rendu à l’autre.
+let filtrePres = "";
 let focusDiffere = "";
 let notesUi = { recherche: "", selection: "", brouillon: false, personne: "" };
 // Le coffre-fort redemande le mot de passe à chaque entrée, des deux côtés ; rien n’est gardé hors de la mémoire.
@@ -1813,15 +1815,51 @@ function carteRessource(ressource, choix) {
   const telephone = numero
     ? `<a href="${echapper(tel)}">${echapper(numero)}</a> <button type="button" class="btn" data-copier="${echapper(numero)}">Copier le numéro</button>`
     : "Aucun numéro public";
-  return `<article class="panel ressource-carte"><div class="ressource-entete"><h3>${echapper(ressource.nom)}</h3><span class="pill pill-cours">${echapper(ressource.categorie)}</span></div><dl class="ressource-faits"><div><dt>Heures</dt><dd>${echapper(ressource.horaire)}</dd></div><div><dt>Téléphone</dt><dd class="actions">${telephone}</dd></div><div><dt>Adresse</dt><dd class="actions">${echapper(ressource.lieu)} <button type="button" class="btn" data-copier="${echapper(ressource.lieu)}">Copier l’adresse</button></dd></div><div><dt>S’y rendre</dt><dd>${echapper(ressource.acces)}</dd></div><div><dt>Public</dt><dd>${echapper(ressource.public)}</dd></div><div><dt>Apporter</dt><dd>${echapper(ressource.apporter)}</dd></div></dl>${caseChoix}</article>`;
+  const cache = filtrePres && ressource.categorie !== filtrePres ? " hidden" : "";
+  return `<article class="panel ressource-carte" data-categorie="${echapper(ressource.categorie)}"${cache}><div class="ressource-entete"><h3>${echapper(ressource.nom)}</h3><span class="pill pill-cours">${echapper(ressource.categorie)}</span></div><dl class="ressource-faits"><div><dt>Heures</dt><dd>${echapper(ressource.horaire)}</dd></div><div><dt>Téléphone</dt><dd class="actions">${telephone}</dd></div><div><dt>Adresse</dt><dd class="actions">${echapper(ressource.lieu)} <button type="button" class="btn" data-copier="${echapper(ressource.lieu)}">Copier l’adresse</button></dd></div><div><dt>S’y rendre</dt><dd>${echapper(ressource.acces)}</dd></div><div><dt>Public</dt><dd>${echapper(ressource.public)}</dd></div><div><dt>Apporter</dt><dd>${echapper(ressource.apporter)}</dd></div></dl>${caseChoix}</article>`;
+}
+
+function phraseRessources(nombre) {
+  return nombre === 1 ? "1 ressource" : `${nombre} ressources`;
+}
+
+// Filtres par catégorie, dans l’ordre où elles apparaissent. Une seule ligne qu’on fait glisser sur téléphone.
+function filtresPres(ressources) {
+  const categories = [...new Set(ressources.map((ressource) => ressource.categorie).filter(Boolean))];
+  if (!categories.includes(filtrePres)) filtrePres = "";
+  const bouton = (id, libelle, nombre) => `<button type="button" class="btn" data-filtre-pres="${echapper(id)}" aria-pressed="${filtrePres === id ? "true" : "false"}">${echapper(libelle)} <span class="compte-dossier">${nombre}</span></button>`;
+  const boutons = [bouton("", "Tout", ressources.length)]
+    .concat(categories.map((categorie) => bouton(categorie, categorie, ressources.filter((ressource) => ressource.categorie === categorie).length)))
+    .join("");
+  const visibles = filtrePres ? ressources.filter((ressource) => ressource.categorie === filtrePres).length : ressources.length;
+  return `<div class="filtres-pres" role="group" aria-label="Filtrer par catégorie">${boutons}</div><p class="meta filtres-pres-compte" id="pres-compte" aria-live="polite">${phraseRessources(visibles)}</p>`;
+}
+
+// Filtre sans redessiner : les cases cochées de la mini-liste restent cochées.
+function choisirFiltrePres(categorie) {
+  filtrePres = categorie;
+  let visibles = 0;
+  for (const carte of document.querySelectorAll(".ressource-carte[data-categorie]")) {
+    const montre = !categorie || carte.dataset.categorie === categorie;
+    carte.hidden = !montre;
+    if (montre) visibles += 1;
+  }
+  for (const bouton of document.querySelectorAll("[data-filtre-pres]")) {
+    const actif = bouton.dataset.filtrePres === categorie;
+    bouton.setAttribute("aria-pressed", String(actif));
+    if (actif) bouton.scrollIntoView({ block: "nearest", inline: "nearest", behavior: reduitMouvement() ? "auto" : "smooth" });
+  }
+  const compte = document.getElementById("pres-compte");
+  if (compte) compte.textContent = phraseRessources(visibles);
 }
 
 function vuePres(role) {
   const ressources = scenario.ressources || [];
+  const filtres = filtresPres(ressources);
   const cartes = ressources.map((ressource) => carteRessource(ressource, role === "intervenant")).join("");
   const lien = `<p class="notice">Pour toute autre ressource dans la région, composez le <a href="tel:211">211</a> (<a href="https://www.211quebecregions.ca/" rel="noopener noreferrer">211 Capitale-Nationale</a>).</p>`;
   if (role === "membre") {
-    return `<p class="lede">Une courte sélection à Québec : repas, répit, soins, aide juridique, logement. Les horaires changent.</p>${lien}<div class="pile">${cartes}</div>`;
+    return `<p class="lede">Une courte sélection à Québec : repas, répit, soins, aide juridique, logement. Les horaires changent.</p>${lien}${filtres}<div class="pile">${cartes}</div>`;
   }
   const choix = personnes.map((personne) => `<option value="${echapper(personne.id)}">${echapper(nomComplet(personne))}</option>`).join("");
   return `<form data-action="mini-liste" novalidate>
@@ -1832,6 +1870,7 @@ function vuePres(role) {
       <span class="field-error" id="erreur-liste" hidden></span>
       <div class="actions"><button class="btn primary" type="submit">Envoyer la mini-liste par texto</button></div>
     </div>
+    ${filtres}
     <div class="pile">${cartes}</div>
   </form>`;
 }
@@ -3539,6 +3578,11 @@ function onClic(event) {
   if (filtreDoc) {
     filtreDocument = filtreDoc.dataset.filtreDocument;
     afficher();
+    return;
+  }
+  const filtreRessource = event.target.closest("[data-filtre-pres]");
+  if (filtreRessource) {
+    choisirFiltrePres(filtreRessource.dataset.filtrePres);
     return;
   }
   const filtreTicket = event.target.closest("[data-filtre-billet]");
