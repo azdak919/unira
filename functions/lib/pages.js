@@ -20,6 +20,7 @@ const CHAINES_ALTCHA = {
 };
 
 const VARS_SOMBRE = `
+        --marque-couleur: #f0c4e4;
         color-scheme: dark;
         --background: #1a1418;
         --foreground: #faf7f8;
@@ -109,13 +110,6 @@ const STYLE = `
       src: url("/fonts/inter-latin-600-normal.woff2") format("woff2");
     }
     @font-face {
-      font-family: Inter;
-      font-style: normal;
-      font-weight: 700;
-      font-display: swap;
-      src: url("/fonts/inter-latin-700-normal.woff2") format("woff2");
-    }
-    @font-face {
       font-family: Fraunces;
       font-style: normal;
       font-weight: 600;
@@ -140,43 +134,6 @@ const STYLE = `
       line-height: 1.45;
       position: relative;
     }
-    body::before,
-    body::after {
-      content: "";
-      position: fixed;
-      border-radius: 50%;
-      pointer-events: none;
-      z-index: 0;
-    }
-    body::before {
-      width: min(34rem, 120vw);
-      height: min(34rem, 120vw);
-      top: -12rem;
-      right: -12rem;
-      background: radial-gradient(circle, transparent 42%, rgb(108 33 99 / 9%) 42.5% 43.4%, transparent 43.8% 62%, rgb(108 33 99 / 7%) 62.5% 63.4%, transparent 63.8% 80%, rgb(108 33 99 / 5%) 80.5% 81.4%, transparent 81.8%);
-    }
-    body::after {
-      width: min(22rem, 90vw);
-      height: min(22rem, 90vw);
-      bottom: -8rem;
-      left: -8rem;
-      background: radial-gradient(circle, transparent 46%, rgb(108 33 99 / 8%) 46.6% 47.8%, transparent 48.2% 68%, rgb(108 33 99 / 5%) 68.6% 69.8%, transparent 70.2%);
-    }
-      html.dark body::before {
-        background: radial-gradient(circle, transparent 42%, rgb(231 180 216 / 16%) 42.5% 43.4%, transparent 43.8% 62%, rgb(231 180 216 / 12%) 62.5% 63.4%, transparent 63.8% 80%, rgb(231 180 216 / 8%) 80.5% 81.4%, transparent 81.8%);
-      }
-      html.dark body::after {
-        background: radial-gradient(circle, transparent 46%, rgb(231 180 216 / 14%) 46.6% 47.8%, transparent 48.2% 68%, rgb(231 180 216 / 9%) 68.6% 69.8%, transparent 70.2%);
-      }
-    
-    @media (prefers-color-scheme: dark) {
-      html:not(.clair) body::before {
-        background: radial-gradient(circle, transparent 42%, rgb(231 180 216 / 16%) 42.5% 43.4%, transparent 43.8% 62%, rgb(231 180 216 / 12%) 62.5% 63.4%, transparent 63.8% 80%, rgb(231 180 216 / 8%) 80.5% 81.4%, transparent 81.8%);
-      }
-      html:not(.clair) body::after {
-        background: radial-gradient(circle, transparent 46%, rgb(231 180 216 / 14%) 46.6% 47.8%, transparent 48.2% 68%, rgb(231 180 216 / 9%) 68.6% 69.8%, transparent 70.2%);
-      }
-    }
     .carte, .normes, .repli {
       position: relative;
       z-index: 1;
@@ -190,28 +147,28 @@ const STYLE = `
       border-radius: var(--rayon-carte);
       box-shadow: var(--ombre);
     }
-    .carte { padding: 1.5rem 1.35rem 1.25rem; }
+    .carte { padding: 1.5rem 1.25rem 1.25rem; }
     .marque {
       margin: 0;
-      color: var(--prune);
+      color: var(--marque-couleur, var(--prune));
       font-family: var(--font-serif);
-      font-size: 1.85rem;
+      font-size: 1.75rem;
       font-weight: 600;
       letter-spacing: -0.03em;
     }
     .mention, .aide, .bandeau, small { color: var(--muted-foreground); }
-    .mention { margin: 0.2rem 0 1rem; font-size: 0.92rem; }
-    h1 { margin: 0 0 1rem; font-size: 1.35rem; font-weight: 700; letter-spacing: -0.02em; }
-    h2 { margin: 1.15rem 0 0.35rem; font-size: 1.05rem; }
-    fieldset { margin: 0 0 0.55rem; padding: 0; border: 0; min-width: 0; }
-    legend { margin-bottom: 0.45rem; font-weight: 700; }
+    .mention { margin: 0.25rem 0 1rem; font-size: 0.9375rem; }
+    h1 { margin: 0 0 1rem; font-size: 1.375rem; font-weight: 600; letter-spacing: -0.02em; }
+    h2 { margin: 1.25rem 0 0.375rem; font-size: 1rem; }
+    fieldset { margin: 0 0 0.5rem; padding: 0; border: 0; min-width: 0; }
+    legend { margin-bottom: 0.5rem; font-weight: 600; }
     .choix {
       display: grid;
       grid-template-columns: auto minmax(0, 1fr);
-      gap: 0.7rem;
+      gap: 0.75rem;
       align-items: center;
       margin: 0 0 0.5rem;
-      padding: 0.75rem 0.8rem;
+      padding: 0.75rem 0.75rem;
       border: 1px solid var(--border);
       border-radius: var(--rayon-controle);
       background: var(--card);
@@ -221,7 +178,7 @@ const STYLE = `
     .choix input { width: 1.15rem; height: 1.15rem; accent-color: var(--prune); }
     .choix strong, .choix small { display: block; }
     .autres, .repli {
-      margin: 0 0 0.9rem;
+      margin: 0 0 1rem;
       border: 1px solid var(--border);
       border-radius: var(--rayon-controle);
       background: var(--muted);
@@ -233,12 +190,12 @@ const STYLE = `
       justify-content: space-between;
       gap: 0.5rem;
       min-height: 2.75rem;
-      padding: 0.45rem 0.7rem;
+      padding: 0.5rem 0.75rem;
       cursor: pointer;
       list-style: none;
       color: var(--foreground);
-      font-size: 0.95rem;
-      font-weight: 700;
+      font-size: 0.9375rem;
+      font-weight: 600;
     }
     .repli summary { padding-inline: 0; }
     .autres summary::-webkit-details-marker, .repli summary::-webkit-details-marker,
@@ -246,38 +203,38 @@ const STYLE = `
     .autres summary::marker, .repli summary::marker, .normes summary::marker { content: ""; }
     .autres .chevron, .repli .chevron { width: 0.95rem; height: 0.95rem; flex: none; }
     .autres[open] .chevron, .repli[open] .chevron, .normes[open] .chevron { transform: rotate(180deg); }
-    .autres-corps { padding: 0 0.75rem 0.7rem; }
-    .autres-note { margin: 0 0 0.35rem; color: var(--muted-foreground); font-size: 0.82rem; font-weight: 450; }
+    .autres-corps { padding: 0 0.75rem 0.75rem; }
+    .autres-note { margin: 0 0 0.375rem; color: var(--muted-foreground); font-size: 0.8125rem; font-weight: 400; }
     .autres ul { list-style: none; margin: 0; padding: 0; }
-    .autres li { margin: 0.5rem 0 0; font-size: 0.88rem; font-weight: 450; overflow-wrap: anywhere; }
-    .autres li strong { display: block; font-size: 0.92rem; }
-    label.champ { display: grid; gap: 0.3rem; margin: 0 0 0.8rem; font-weight: 700; min-width: 0; }
-    .aide { font-size: 0.82rem; font-weight: 450; }
+    .autres li { margin: 0.5rem 0 0; font-size: 0.875rem; font-weight: 400; overflow-wrap: anywhere; }
+    .autres li strong { display: block; font-size: 0.9375rem; }
+    label.champ { display: grid; gap: 0.25rem; margin: 0 0 0.75rem; font-weight: 600; min-width: 0; }
+    .aide { font-size: 0.8125rem; font-weight: 400; }
     input[type="text"], input[type="password"], textarea {
       width: 100%;
       max-width: 100%;
       min-height: 2.75rem;
-      padding: 0.45rem 0.7rem;
+      padding: 0.5rem 0.75rem;
       border: 1px solid var(--input);
       border-radius: var(--rayon-champ);
       background: var(--card);
       color: inherit;
       font: inherit;
-      font-weight: 450;
+      font-weight: 400;
     }
-    textarea { min-height: 5.5rem; resize: vertical; padding-top: 0.55rem; }
+    textarea { min-height: 5.5rem; resize: vertical; padding-top: 0.5rem; }
     button, .lien-bouton {
       width: 100%;
       min-height: 2.75rem;
-      margin-top: 0.2rem;
+      margin-top: 0.25rem;
       border: 0;
       border-radius: 999px;
       background: var(--prune);
       color: #fff;
       font: inherit;
-      font-weight: 700;
+      font-weight: 600;
       line-height: 1.25;
-      padding: 0.55rem 0.9rem;
+      padding: 0.5rem 1rem;
       cursor: pointer;
       text-align: center;
       text-decoration: none;
@@ -294,7 +251,7 @@ const STYLE = `
     .onglets {
       display: grid;
       grid-template-columns: 1fr 1fr;
-      gap: 0.4rem;
+      gap: 0.375rem;
       margin: 0 0 1rem;
     }
     .onglets button {
@@ -303,18 +260,19 @@ const STYLE = `
       color: var(--foreground);
       border: 1px solid var(--border);
       white-space: normal;
-      font-size: 0.92rem;
+      font-size: 0.9375rem;
     }
+    /* L’onglet choisi est une marche de surface : le prune reste au bouton d’envoi. */
     .onglets button[aria-selected="true"] {
-      background: var(--prune);
-      color: #fff;
-      border-color: var(--prune);
+      background: var(--muted);
+      color: var(--foreground);
+      border-color: var(--input);
     }
     .erreur, .succes, [data-retour]:not(:empty) {
-      margin: 0 0 0.85rem;
-      padding: 0.65rem 0.75rem;
+      margin: 0 0 0.75rem;
+      padding: 0.75rem 0.75rem;
       border-radius: var(--rayon-champ);
-      font-weight: 700;
+      font-weight: 600;
       overflow-wrap: anywhere;
     }
     .erreur, [data-retour]:not(:empty) { background: var(--erreur-fond); color: var(--erreur-texte); }
@@ -322,48 +280,48 @@ const STYLE = `
     [data-retour]:empty { display: none; }
     .bandeau, .avis {
       margin: 1rem 0 0;
-      padding: 0.5rem 0.7rem;
+      padding: 0.5rem 0.75rem;
       border-radius: var(--rayon-champ);
       background: var(--muted);
-      font-size: 0.92rem;
-      font-weight: 450;
+      font-size: 0.9375rem;
+      font-weight: 400;
     }
-    .avis { margin: 0 0 0.85rem; font-weight: 700; }
-    .note { margin: 0.8rem 0 0; font-size: 0.86rem; }
-    altcha-widget { display: block; width: 100%; margin: 0 0 0.9rem; }
+    .avis { margin: 0 0 0.75rem; font-weight: 600; }
+    .note { margin: 0.75rem 0 0; font-size: 0.875rem; }
+    altcha-widget { display: block; width: 100%; margin: 0 0 1rem; }
     .altcha { max-width: 100%; width: 100%; border-radius: 0.75rem; }
     .normes summary {
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 0.75rem;
-      padding: 0.8rem 1rem;
+      padding: 0.75rem 1rem;
       cursor: pointer;
       list-style: none;
     }
-    .normes summary strong { display: block; font-size: 0.98rem; }
-    .normes summary small { display: block; font-size: 0.84rem; font-weight: 450; }
+    .normes summary strong { display: block; font-size: 1rem; }
+    .normes summary small { display: block; font-size: 0.8125rem; font-weight: 400; }
     .chevron { width: 1.1rem; height: 1.1rem; flex: none; color: var(--prune); }
-    .normes-corps { padding: 0 1rem 0.95rem; border-top: 1px solid var(--border); }
-    .normes-note { margin: 0.75rem 0 0; color: var(--muted-foreground); font-size: 0.86rem; }
-    .normes ul { list-style: none; margin: 0.35rem 0 0; padding: 0; }
+    .normes-corps { padding: 0 1rem 1rem; border-top: 1px solid var(--border); }
+    .normes-note { margin: 0.75rem 0 0; color: var(--muted-foreground); font-size: 0.875rem; }
+    .normes ul { list-style: none; margin: 0.375rem 0 0; padding: 0; }
     .normes li { margin: 0; padding: 0.75rem 0; border-top: 1px solid var(--border); }
     .normes li:first-child { border-top: 0; }
-    .normes .ligne { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; margin: 0; }
-    .normes a { color: var(--prune); font-weight: 700; display: inline-flex; align-items: center; min-height: 44px; }
-    .autres summary small { display: block; font-size: 0.84rem; font-weight: 450; }
+    .normes .ligne { display: flex; flex-wrap: wrap; align-items: center; gap: 0.375rem; margin: 0; }
+    .normes a { color: var(--prune); font-weight: 600; display: inline-flex; align-items: center; min-height: 44px; }
+    .autres summary small { display: block; font-size: 0.8125rem; font-weight: 400; }
     .pour-organismes { display: grid; gap: 0.75rem; }
     .pastille {
       display: inline-block;
-      padding: 0.08rem 0.45rem;
+      padding: 0.125rem 0.5rem;
       border-radius: 999px;
-      font-size: 0.72rem;
-      font-weight: 700;
+      font-size: 0.75rem;
+      font-weight: 600;
     }
     .pastille.en-place { background: color-mix(in srgb, var(--prune) 14%, var(--card)); color: var(--prune); }
     .pastille.vise { background: var(--muted); color: var(--foreground); }
     .pastille.horizon { background: transparent; color: var(--muted-foreground); border: 1px solid var(--input); }
-    .normes li p + p { margin: 0.28rem 0 0; font-size: 0.92rem; }
+    .normes li p + p { margin: 0.25rem 0 0; font-size: 0.9375rem; }
     .entete {
       display: flex;
       flex-wrap: wrap;
@@ -381,19 +339,19 @@ const STYLE = `
       align-items: flex-start;
       justify-content: space-between;
       gap: 0.75rem 1.25rem;
-      padding: 0.95rem 0;
+      padding: 1rem 0;
       border-top: 1px solid var(--border);
     }
     .fiche-texte { min-width: 0; flex: 1 1 16rem; }
     .fiche-texte strong { display: block; }
     .identifiant, .meta { display: block; overflow-wrap: anywhere; }
-    .identifiant { color: var(--foreground); font-weight: 450; }
-    .meta { color: var(--muted-foreground); font-size: 0.88rem; margin-top: 0.15rem; }
+    .identifiant { color: var(--foreground); font-weight: 400; }
+    .meta { color: var(--muted-foreground); font-size: 0.875rem; margin-top: 0.125rem; }
     time.meta { white-space: nowrap; }
     .actions {
       display: flex;
       flex-wrap: wrap;
-      gap: 0.45rem;
+      gap: 0.5rem;
       margin: 0;
       flex: 1 1 15rem;
       justify-content: flex-end;
@@ -407,33 +365,33 @@ const STYLE = `
       justify-content: center;
       min-height: 2.75rem;
       margin: 0;
-      padding: 0.55rem 1rem;
+      padding: 0.5rem 1rem;
       border: 1px solid var(--destructive);
       border-radius: 999px;
       background: transparent;
       color: var(--destructive);
-      font-weight: 700;
+      font-weight: 600;
       list-style: none;
       cursor: pointer;
     }
     .confirmer summary::-webkit-details-marker { display: none; }
     .confirmer summary::marker { content: ""; }
     .confirmer[open] { flex-basis: 100%; }
-    .confirmer[open] summary { margin-bottom: 0.35rem; }
-    .confirmer p { margin: 0.35rem 0; color: var(--muted-foreground); font-size: 0.88rem; font-weight: 450; }
-    .vide { margin: 0.4rem 0 0.8rem; color: var(--muted-foreground); }
+    .confirmer[open] summary { margin-bottom: 0.375rem; }
+    .confirmer p { margin: 0.375rem 0; color: var(--muted-foreground); font-size: 0.875rem; font-weight: 400; }
+    .vide { margin: 0.375rem 0 0.75rem; color: var(--muted-foreground); }
     .compte-pastille {
       display: inline-block;
-      margin-left: 0.35rem;
-      padding: 0.05rem 0.45rem;
+      margin-left: 0.375rem;
+      padding: 0.125rem 0.5rem;
       border-radius: 999px;
       background: var(--muted);
-      font-size: 0.78rem;
+      font-size: 0.75rem;
     }
     :focus-visible { outline: 3px solid var(--ring); outline-offset: 2px; }
     @media (max-width: 40rem) {
       body { justify-content: flex-start; padding: 0.75rem 0.75rem 1.5rem; }
-      .carte { padding: 1.15rem 1rem 1rem; }
+      .carte { padding: 1.25rem 1rem 1rem; }
       .onglets { grid-template-columns: 1fr; }
       .entete button, .actions button, .confirmer button, .confirmer summary { width: 100%; max-width: none; }
       .confirmer { flex-basis: 100%; }

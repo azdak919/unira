@@ -238,10 +238,11 @@ test("le ruban fin et les heures restent alignés dans les deux thèmes", () => 
   assert.doesNotMatch(css, /\.calendrier-puce/);
   assert.doesNotMatch(css, /\.calendrier-portee/);
   assert.doesNotMatch(css, /\.calendrier-pastille/);
-  assert.match(css, /\.calendrier-jour\.a-rendez-vous \.calendrier-jour-num \{ background: var\(--accent\)/);
-  assert.match(css, /html\.dark \.calendrier-jour\.a-rendez-vous \.calendrier-jour-num[\s\S]*#f0c4e4/);
+  // Jours occupés : marche neutre (variables des deux thèmes) ; le prune est réservé à aujourd’hui.
+  assert.match(css, /\.calendrier-jour\.a-rendez-vous \.calendrier-jour-num \{ background: var\(--muted\); color: var\(--foreground\); \}/);
+  assert.match(css, /\.calendrier-jour\.aujourdhui \.calendrier-jour-num \{ background: var\(--prune\)/);
   assert.match(css, /\.calendrier-jour\.aujourdhui \.calendrier-jour-num \{ background: var\(--prune\); color: #fff; \}/);
-  assert.match(css, /\.calendrier-gros-chiffre \{[\s\S]*font-size: 2\.6rem/);
+  assert.match(css, /\.calendrier-gros-chiffre \{[\s\S]*font-size: 2\.625rem/);
   assert.match(css, /html\.dark \.calendrier-jour\.aujourdhui[\s\S]*#e7b4d8/);
   assert.match(css, /@media \(forced-colors: active\)[\s\S]*\.calendrier-jour\.a-rendez-vous \.calendrier-jour-num/);
   assert.match(css, /\.calendrier-ajout input \{ min-width: 0; \}/);
