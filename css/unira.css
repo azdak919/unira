@@ -486,8 +486,8 @@ form.panel .actions { margin-top: 0; }
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   grid-template-areas:
-    "calendrier"
     "secondaire"
+    "calendrier"
     "faits"
     "note";
   gap: 0.85rem;
@@ -1355,7 +1355,7 @@ dialog p { margin: 0; }
   }
   .accueil-calendrier .accueil-actions { grid-area: auto; }
   .accueil-actions .cartes-action { grid-template-columns: 1fr 1fr; }
-  .faits { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .faits { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .acces-apercu ul { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .accueil-grille:not(:has(.accueil-col-secondaire)) {
     grid-template-columns: minmax(0, 1fr);
@@ -3982,3 +3982,33 @@ body[data-vue="intervenant"] .admin-header { box-shadow: inset 0 4px 0 var(--rep
 body[data-vue="intervenant"] .admin-sidebar { box-shadow: inset 4px 0 0 var(--repere-intervenant); }
 body[data-vue="intervenant"] #marque-laterale,
 body[data-vue="intervenant"] #marque-mobile { color: var(--repere-intervenant); font-weight: 600; }
+
+/* Accueil usager : une seule bannière calme pour ce qui attend un choix. */
+.a-decider {
+  border-left: 4px solid var(--prune);
+  background: var(--accent);
+}
+.a-decider h2 { margin: 0 0 0.25rem; font-size: 1.15rem; }
+.a-decider p { margin: 0; }
+.accueil-aide { margin: 0.75rem 0 0; }
+.accueil-aide a { display: inline-flex; align-items: center; min-height: 44px; font-weight: 600; }
+
+/* Sections repliées : le secondaire reste à un geste, sans encombrer. */
+details.replie > summary {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  cursor: pointer;
+  font-weight: 700;
+  font-size: 1.05rem;
+}
+details.replie > .replie-corps { display: grid; gap: 1rem; margin-top: 0.75rem; }
+details.journal-bloc > summary { display: flex; align-items: center; min-height: 44px; cursor: pointer; }
+.btn-deconnexion { white-space: nowrap; }
+@media (max-width: 40rem) {
+  /* Sur téléphone, « Quitter rapidement » ferme déjà la session et reste visible. */
+  .btn-deconnexion { display: none; }
+}
+details.doc-details > summary { display: flex; align-items: center; min-height: 44px; cursor: pointer; font-weight: 600; color: var(--prune); }
+html.dark details.doc-details > summary { color: var(--accent-foreground); }
+details.doc-details[open] > summary { margin-bottom: 0.5rem; }

@@ -1168,6 +1168,7 @@ export function envoyerMiniListe(personnes, personneId, identifiants, catalogue,
 }
 
 export const SUJETS_BILLET = {
+  demarche: "Question sur une démarche",
   perte: "Appareil perdu ou volé",
   courrier: "Problème de courrier ou d’adresse",
   acces: "Question sur mes accès ou documents",
@@ -1296,6 +1297,35 @@ export function billetsPersonne(personne) {
   return [...(personne?.billets || [])].sort((a, b) => `${b.date}T${b.heure}`.localeCompare(`${a.date}T${a.heure}`));
 }
 
+export const DESTINATAIRE_UNIRA = { id: "unira", type: "unira", organisme: "Unira", contact: "", libelle: "L’équipe Unira (problème technique)" };
+
+export function destinatairesBillet(personne) {
+  const vus = new Map();
+  for (const acces of listeAcces(personne)) {
+    if (acces.statut !== "actif" || !acces.organisme || vus.has(acces.organisme)) continue;
+    const contact = acces.contact || "";
+    vus.set(acces.organisme, {
+      id: `org:${acces.organisme}`,
+      type: "organisme",
+      organisme: acces.organisme,
+      contact,
+      libelle: contact ? `${contact} · ${acces.organisme}` : acces.organisme,
+    });
+  }
+  return [...vus.values(), DESTINATAIRE_UNIRA];
+}
+
+export function destinataireParDefaut(personne, sujet) {
+  const liste = destinatairesBillet(personne);
+  if (sujet === "aide") return DESTINATAIRE_UNIRA;
+  return liste.find((item) => item.type === "organisme") || DESTINATAIRE_UNIRA;
+}
+
+export function billetPourOrganisme(billet, organisme) {
+  if (!billet?.destinataire) return true;
+  return billet.destinataire.type === "organisme" && billet.destinataire.organisme === organisme;
+}
+
 export function ouvrirBillet(personnes, personneId, champs, moment) {
   const personne = trouverPersonne(personnes, personneId);
   if (!personne) return { ok: false, erreur: "personne" };
@@ -1304,12 +1334,15 @@ export function ouvrirBillet(personnes, personneId, champs, moment) {
   const texte = String(champs.texte ?? "").trim();
   if (!texte) return { ok: false, erreur: "vide" };
   if (!personne.billets) personne.billets = [];
+  const choisi = destinatairesBillet(personne).find((item) => item.id === champs.destinataire);
+  const { id: _id, ...destinataire } = choisi || destinataireParDefaut(personne, sujet);
   const billet = {
     id: `UN-${prochainNumeroBillet(personnes)}`,
     sujet,
     titre: String(champs.titre || "").trim().slice(0, 120) || SUJETS_BILLET[sujet],
     statut: "ouvert",
     urgent: sujet === "perte",
+    destinataire,
     date: moment.date,
     heure: moment.heure,
     messages: [{ de: champs.de === "intervenant" ? "intervenant" : "membre", texte: texte.slice(0, 2000), date: moment.date, heure: moment.heure }],

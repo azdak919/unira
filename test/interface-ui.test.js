@@ -240,7 +240,7 @@ test("le survol est réservé aux pointeurs précis et les transitions restent c
   assert.doesNotMatch(css, /height:\s*calc\(100dvh - var\(--reserve-quitter\)\)/);
   assert.match(css, /scroll-padding-bottom: var\(--reserve-quitter\)/);
   assert.match(css, /\.faits \{[^}]*grid-template-columns:\s*repeat\(2,\s*minmax\(0,\s*1fr\)\)/);
-  assert.match(css, /@media \(min-width: 60rem\) \{[\s\S]*\.faits \{[^}]*grid-template-columns:\s*repeat\(4,\s*minmax\(0,\s*1fr\)\)/);
+  assert.match(css, /@media \(min-width: 60rem\) \{[\s\S]*\.faits \{[^}]*grid-template-columns:\s*repeat\(2,\s*minmax\(0,\s*1fr\)\)/);
   assert.match(css, /\.accueil-grille > \.acces-apercu \{[^}]*grid-column:\s*1 \/ -1/);
   assert.match(css, /@media \(min-width: 60rem\) \{[\s\S]*\.telephone-corps \{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\)\s*minmax\(16rem,\s*22rem\)/);
   assert.doesNotMatch(css, /\.telephone-haut/);
@@ -308,7 +308,10 @@ test("l’écran Accès explique la demande et confirme le retrait deux fois", (
   assert.match(app, /Donner un accès complet pour m’aider/);
   assert.match(app, /Aide généralisée/);
   assert.match(app, /data-ouvrir-retrait>Retirer les accès/);
-  assert.match(app, /Qui demande, pour quoi, et pour combien de temps/);
+  assert.match(app, /Ce qui attend votre accord, et qui voit quoi/);
+  assert.match(app, />À décider</);
+  assert.match(app, />Qui voit quoi</);
+  assert.match(app, /Plus de réglages/);
   assert.match(app, />Accepter</);
   assert.match(app, />Refuser</);
   assert.match(app, /<dt>Pour<\/dt>/);

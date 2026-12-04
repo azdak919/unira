@@ -32,6 +32,7 @@ export const CHOIX = {
     ["courriel", "Courriel"],
   ],
   billets: [
+    ["demarche", "Question sur une démarche"],
     ["perte", "Appareil perdu ou volé"],
     ["courrier", "Problème de courrier ou d’adresse"],
     ["acces", "Question sur les accès ou les documents"],

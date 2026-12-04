@@ -96,6 +96,9 @@ import {
   trouverBillet,
   trouverPersonne,
   billetsPersonne,
+  billetPourOrganisme,
+  destinataireParDefaut,
+  destinatairesBillet,
   changerStatutBillet,
   ouvrirBillet,
   repondreBillet,
@@ -114,6 +117,7 @@ import {
   creerJetonIdentite,
   demanderAccesElement,
   demandeEnAttente,
+  demandesEnAttente,
   envoyerMessageTexte,
   preparerConversation,
   epinglerNote,
@@ -410,7 +414,7 @@ function journalDocument(document) {
   const lignes = Array.isArray(document.consultations) ? document.consultations : [];
   if (!lignes.length) return "";
   const items = lignes.map((entree) => `<li>${echapper(entree.qui)} l’a vu ${echapper(formaterAvecArticle(entree.date, entree.heure))}.</li>`).join("");
-  return `<div class="journal-bloc"><h3 class="journal-titre">Qui l’a vu</h3><ul class="journal">${items}</ul></div>`;
+  return `<details class="journal-bloc"><summary class="journal-titre">Qui l’a vu (${lignes.length})</summary><ul class="journal">${items}</ul></details>`;
 }
 
 function phraseQui(acces) {
@@ -654,23 +658,33 @@ function vueAccesMembre(personne) {
   const route = lireRoute();
   if (route.sous === "signer") return vueSignatureMembre(personne, route.id);
   const comptes = classerAcces(personne);
-  const demandes = `${comptes.attente.map((acces) => carteAcces(acces, personne, "membre")).join("")}${htmlDemandes(personne)}`;
-  const aSigner = (comptes.aSigner || []).map((acces) => carteAcces(acces, personne, "membre")).join("");
-  const sectionSigner = aSigner ? sectionAcces("À signer", aSigner, "") : "";
-  return `<p class="lede">Qui demande, pour quoi, et pour combien de temps.</p>
+  const aDecider = [
+    ...(comptes.aSigner || []).map((acces) => carteAcces(acces, personne, "membre")),
+    ...comptes.attente.map((acces) => carteAcces(acces, personne, "membre")),
+  ].join("") + htmlDemandes(personne);
+  const blocDecider = aDecider
+    ? `<section class="section acces-section" id="a-decider"><h2>À décider</h2><p class="meta">Oui ou non. Vous pouvez changer d’avis plus tard.</p><div class="pile">${aDecider}</div></section>`
+    : "";
+  const actifs = comptes.actifs.map((acces) => carteAcces(acces, personne, "membre")).join("");
+  const quiVoit = `<section class="section acces-section" id="qui-voit-quoi-resume"><h2>Qui voit quoi</h2><div class="pile">${actifs || `<p class="empty-state">Personne ne voit vos informations pour le moment.</p>`}</div>${actifs ? barreRetrait() : ""}</section>`;
+  const passes = comptes.inactifs.map((acces) => carteAcces(acces, personne, "membre")).join("");
+  return `<p class="lede">Ce qui attend votre accord, et qui voit quoi.</p>
+    ${blocDecider}
+    ${quiVoit}
     ${blocAideGenerale(personne)}
-    ${barreRetrait()}
-    ${sectionSigner}
-    ${sectionAcces("Demandes", demandes, "Aucune demande.")}
-    ${panneauAttestationResidence()}
-    ${panneauCanaux(personne)}
-    ${sectionAcces("Accès en cours", comptes.actifs.map((acces) => carteAcces(acces, personne, "membre")).join(""), "Aucun accès en cours.")}
-    ${sectionAcces("Accès passés", comptes.inactifs.map((acces) => carteAcces(acces, personne, "membre")).join(""), "Aucun accès passé.")}
-    ${formulaireQuitter(personne)}
-    ${formulaireLier(personne)}
-    ${formulaireFiche(personne)}
-    <section class="section"><h2>Vos choix</h2>${vueConsentements(personne)}</section>
-    ${htmlTraceConsentement(personne)}`;
+    <details class="panel replie plus-reglages"${route.sous === "consentements" ? " open" : ""}>
+      <summary>Plus de réglages</summary>
+      <div class="replie-corps">
+        <section class="section"><h2>Vos choix</h2>${vueConsentements(personne)}</section>
+        ${panneauCanaux(personne)}
+        ${panneauAttestationResidence()}
+        ${passes ? sectionAcces("Accès passés", passes, "") : ""}
+        ${formulaireQuitter(personne)}
+        ${formulaireLier(personne)}
+        ${formulaireFiche(personne)}
+        ${htmlTraceConsentement(personne)}
+      </div>
+    </details>`;
 }
 
 function pastilleAccesEquipe(personne) {
@@ -745,63 +759,58 @@ function prochainRendezVous(personne) {
     .sort((a, b) => `${a.date}T${a.heure}`.localeCompare(`${b.date}T${b.heure}`))[0];
 }
 
+function nombreADecider(personne) {
+  const comptes = classerAcces(personne);
+  return comptes.attente.length + (comptes.aSigner?.length || 0) + demandesEnAttente(personne, "").length;
+}
+
+function banniereADecider(personne) {
+  const total = nombreADecider(personne);
+  if (!total) return "";
+  const aSigner = classerAcces(personne).aSigner || [];
+  const cible = total === 1 && aSigner.length === 1 ? `#/membre/acces/signer/${echapper(aSigner[0].id)}` : "#/membre/acces";
+  return `<section class="panel a-decider" aria-labelledby="a-decider-titre">
+    <h2 id="a-decider-titre">${total === 1 ? "1 choix à faire" : `${total} choix à faire`}</h2>
+    <p>Rien ne change sans votre accord.</p>
+    <div class="actions"><a class="btn primary" href="${cible}">Voir et décider</a></div>
+  </section>`;
+}
+
 function vueAccueil(personne) {
   const enveloppes = enveloppesARetirer(personne).length;
-  const attente = classerAcces(personne).attente.length;
-  const aSigner = classerAcces(personne).aSigner || [];
-  const carteSigner = aSigner.length
-    ? `<a class="carte-action principal" href="#/membre/acces/signer/${echapper(aSigner[0].id)}"><strong>Formulaire de consentement à signer</strong><small>Lire et signer</small></a>`
-    : "";
-  const phraseAcces = aSigner.length
-    ? `${aSigner.length} à signer`
-    : `${attente} demande${attente > 1 ? "s" : ""}`;
   const prochain = prochainRendezVous(personne);
   const phraseRdv = prochain
     ? `${prochain.objet}, ${formaterAvecArticle(prochain.date, prochain.heure)}`
     : "Aucun rendez-vous à venir";
-  const lede = "Choisissez par où commencer.";
-  const carteAide = !reglagesDemo.demandes
-    ? ""
-    : aideGeneraliseeActive(personne)
-      ? `<a class="carte-action aide" href="#/membre/acces"><strong>Accès complet activé</strong><small>Vous pouvez le retirer dans Accès</small></a>`
-      : `<a class="carte-action aide" href="#/membre/acces"><strong>Donner un accès complet</strong><small>Pour qu’on puisse vous aider</small></a>`;
   const carteDocuments = reglagesDemo.documents
-    ? `<a class="carte-action" href="#/membre/papiers/documents"><strong>Ouvrir le coffre-fort</strong><small>Pièces et lettres</small></a>`
+    ? `<a class="carte-action" href="#/membre/papiers/documents"><strong>Mes papiers</strong><small>Pièces et lettres</small></a>`
     : "";
   const carteMessages = reglagesDemo.messagerie
-    ? `<a class="carte-action" href="#/membre/messages/courriel"><strong>Voir mes messages</strong><small>Courriel et messagerie texte</small></a>`
+    ? `<a class="carte-action" href="#/membre/messages/courriel"><strong>Mes messages</strong><small>Courriel et messagerie texte</small></a>`
     : "";
-  const demandes = htmlDemandes(personne, "", "Partage");
-  const partage = demandes ? `<h2 class="accueil-partage-titre">Partage à confirmer</h2>${demandes}` : "";
-  const cote = `${apercuDemandesQuebec(personne)}${partage}${carteAide ? `<div class="cartes-action accueil-acces">${carteAide}</div>` : ""}`;
-  const secondaire = cote.trim()
-    ? `<div class="accueil-col accueil-col-secondaire">${cote}</div>`
-    : "";
+  const banniere = banniereADecider(personne);
+  const secondaire = banniere ? `<div class="accueil-col accueil-col-secondaire">${banniere}</div>` : "";
   return `<div class="accueil-grille">
     <div class="accueil-calendrier">
+      <div class="accueil-actions">
+        <div class="cartes-action">
+          <a class="carte-action" href="#/membre/agenda"><strong>Mon prochain rendez-vous</strong><small>${echapper(phraseRdv)}</small></a>
+          ${carteMessages}
+          <a class="carte-action" href="#/membre/papiers/courrier"><strong>Mon courrier</strong><small>${phraseEnveloppes(enveloppes)}</small></a>
+          ${carteDocuments}
+        </div>
+        <p class="accueil-aide"><a href="#/membre/support">Besoin d’aide ? Poser une question</a></p>
+      </div>
       ${htmlCalendrierApercu({
         rendezvous: personne.rendezvous,
         aujourdhui: scenario.aujourdhui,
         etat: apercuCal,
       })}
-      <div class="accueil-actions">
-        <p class="lede">${echapper(lede)}</p>
-        <div class="cartes-action">
-          ${carteSigner}
-          <a class="carte-action" href="#/membre/agenda"><strong>Mon prochain rendez-vous</strong><small>${echapper(phraseRdv)}</small></a>
-          <a class="carte-action" href="#/membre/papiers/courrier"><strong>Lire mon courrier</strong><small>${phraseEnveloppes(enveloppes)}</small></a>
-          ${carteDocuments}
-          ${carteMessages}
-          <a class="carte-action principal" href="#/membre/support"><strong>Demander de l’aide</strong><small>Ouvrir un billet au support</small></a>
-        </div>
-      </div>
     </div>
     ${secondaire}
     <div class="faits accueil-largeur">
-      <article class="panel fait"><p class="etiquette">Au comptoir</p><p class="fait-valeur">${phraseEnveloppes(enveloppes)}</p></article>
-      <article class="panel fait"><p class="etiquette">Accès</p><p class="fait-valeur">${phraseAcces}</p><p class="meta"><a href="#/membre/acces">Gérer mes accès</a></p></article>
-      <article class="panel fait"><p class="etiquette">Numéro</p><p class="fait-valeur">${echapper(personne.numero)}</p></article>
-      <article class="panel fait fait-courriel"><p class="etiquette">Courriel</p><p class="fait-valeur">${formaterAdresse(personne.courriel)}</p><p class="meta"><a href="#/membre/messages/courriel">Voir les courriels</a></p></article>
+      <article class="panel fait"><p class="etiquette">Mon numéro</p><p class="fait-valeur">${echapper(personne.numero)}</p></article>
+      <article class="panel fait fait-courriel"><p class="etiquette">Courriel</p><p class="fait-valeur">${formaterAdresse(personne.courriel)}</p></article>
     </div>
     ${avisVerrou(personne)}
   </div>`;
@@ -906,10 +915,10 @@ function carteDocument(personne, document) {
       ${ligneEcheance(document)}
       ${document.deposePar === "intervenant" ? `<p class="meta">Déposé par l’équipe d’accompagnement · ${echapper(scenario.organisme.nom)}</p>` : ""}
       <div class="doc-badges">${badgeValidite(document)}<span class="pill pill-cours">${echapper(document.conservation || document.papier || "Original à confirmer")}</span></div>
-      ${empreinte}
       ${voir}
-      ${journalDocument(document)}
-      ${controlePartage(personne, document)}
+      ${lireRoute().role === "membre"
+        ? `<details class="doc-details"><summary>Partage et détails</summary>${controlePartage(personne, document)}${journalDocument(document)}${empreinte}</details>`
+        : `${empreinte}${journalDocument(document)}${controlePartage(personne, document)}`}
     </div>
   </article>`;
 }
@@ -991,11 +1000,11 @@ function vueDocumentsMembre(personne) {
   const cartes = visibles.map((document) => carteDocument(personne, document)).join("");
   return `${avisVerrou(personne)}
     ${htmlDemandes(personne, "document")}
-    ${htmlIdentite(identiteUi, Date.now())}
-    <p class="meta">Les documents Justice restent privés, sauf si vous les partagez vous-même.</p>
+    <details class="panel replie" id="depot-replie"><summary>Ajouter un document</summary><div class="replie-corps">${formulaireDepot("membre")}</div></details>
     ${barreFiltresDocuments()}
     <section class="section"><div class="doc-grille">${cartes || `<p class="empty-state">Aucun document pour ce filtre.</p>`}</div></section>
-    ${formulaireDepot("membre")}`;
+    <p class="meta">Les documents Justice restent privés, sauf si vous les partagez vous-même.</p>
+    <details class="panel replie" id="identite-replie"${identiteUi.ouvert || identiteUi.jeton ? " open" : ""}><summary>Pièce d’identité par code QR</summary><div class="replie-corps">${htmlIdentite(identiteUi, Date.now())}</div></details>`;
 }
 
 function clavierTelephone(suspendu) {
@@ -1094,9 +1103,9 @@ function panneauRecuperation(personne, role) {
   const relais = personne.relais || { organisme: "Lauberivière", confiance: "" };
   const rec = personne.recuperation;
   const etat = rec?.etat === "confirmee"
-    ? `Récupération confirmée ${formaterAvecArticle(rec.date, rec.heure)}, avec ${rec.voie === "confiance" ? rec.confiance : rec.organisme}.`
+    ? `Récupération confirmée ${formaterAvecArticle(rec.date, rec.heure)}, avec ${rec.voie === "confiance" ? (rec.confiance || "votre personne de confiance") : rec.organisme}.`
     : rec
-      ? `Récupération préparée sans téléphone ni courriel, avec ${rec.voie === "confiance" ? rec.confiance : rec.organisme}.`
+      ? `Récupération préparée sans téléphone ni courriel, avec ${rec.voie === "confiance" ? (rec.confiance || "votre personne de confiance") : rec.organisme}.`
       : "Le compte s’ouvre et se récupère sans téléphone ni courriel, avec un relais de confiance ou une personne désignée.";
   const actions = role === "membre"
     ? `<button type="button" class="btn primary" data-recuperation="relais">Avec ${echapper(relais.organisme)}</button><button type="button" class="btn" data-recuperation="confiance">Avec ${echapper(relais.confiance || "ma personne de confiance")}</button>`
@@ -1824,7 +1833,9 @@ const STATUTS_BILLET = { ouvert: "Ouvert", "en-cours": "En cours", regle: "Régl
 
 function nombreBilletsOuverts(role) {
   const source = role === "membre" ? [membreDemo()] : personnes;
-  return source.reduce((total, personne) => total + billetsPersonne(personne).filter((billet) => billet.statut !== "regle").length, 0);
+  return source.reduce((total, personne) => total + billetsPersonne(personne).filter((billet) => (
+    billet.statut !== "regle" && (role === "membre" || billetPourOrganisme(billet, scenario.organisme.nom))
+  )).length, 0);
 }
 
 function pastilleBillet(billet) {
@@ -1835,6 +1846,7 @@ function pastilleBillet(billet) {
 function titreBillet(billet, role) {
   if (role !== "intervenant") return billet.titre;
   return {
+    demarche: "Question sur une démarche",
     perte: "Appareil perdu ou volé",
     courrier: "Problème de courrier ou d’adresse",
     acces: "Question sur les accès ou les documents",
@@ -1851,14 +1863,15 @@ function filBillet(billet, role) {
     return `<article class="panel"><p class="meta">${echapper(libelle)} · ${echapper(formaterMoment(message.date, message.heure))}</p><p class="texte-libre">${echapper(message.texte)}</p></article>`;
   }).join("");
   const actions = role === "membre"
-    ? `<button type="button" class="btn" data-statut-billet="${echapper(billet.id)}" data-statut="${billet.statut === "regle" ? "ouvert" : "regle"}">${billet.statut === "regle" ? "Rouvrir le billet" : "Marquer comme réglé"}</button>`
+    ? `<button type="button" class="btn" data-statut-billet="${echapper(billet.id)}" data-statut="${billet.statut === "regle" ? "ouvert" : "regle"}">${billet.statut === "regle" ? "Rouvrir la demande" : "Marquer comme réglée"}</button>`
     : `<button type="button" class="btn" data-statut-billet="${echapper(billet.id)}" data-statut="ouvert">Marquer ouvert</button><button type="button" class="btn" data-statut-billet="${echapper(billet.id)}" data-statut="en-cours">Marquer en cours</button><button type="button" class="btn" data-statut-billet="${echapper(billet.id)}" data-statut="regle">Marquer réglé</button>`;
   const prendre = role === "intervenant" && billet.statut === "ouvert"
     ? `<button type="button" class="btn primary" data-prendre-billet="${echapper(billet.id)}">Prendre en charge</button>`
     : "";
-  return `<p class="fil"><a href="#/${role}/support">Tous les billets</a></p>
+  return `<p class="fil"><a href="#/${role}/support">${role === "membre" ? "Toutes mes demandes" : "Tous les billets"}</a></p>
     <p>${pastilleBillet(billet)} <span class="meta">#${echapper(billet.id)} · ${echapper(formaterMoment(billet.date, billet.heure))}</span></p>
     <h2>${echapper(titreBillet(billet, role))}</h2>
+    ${ligneDestinataire(billet)}
     <div class="pile">${messages}</div>
     ${prendre ? `<div class="actions">${prendre}</div>` : ""}
     <form class="panel" data-action="reponse-billet" novalidate>
@@ -1869,13 +1882,36 @@ function filBillet(billet, role) {
     ${billet.sujet === "perte" ? panneauRecuperation(trouverBillet(personnes, billet.id).personne, role) : ""}`;
 }
 
+function ligneDestinataire(billet) {
+  const dest = billet.destinataire;
+  if (!dest) return "";
+  if (dest.type !== "organisme") return `<p class="meta destinataire-billet">Pour : ${echapper(dest.libelle)}</p>`;
+  const equipe = `toute l’équipe de ${dest.organisme}`;
+  return `<p class="meta destinataire-billet">Pour : ${dest.contact ? `${echapper(dest.contact)} et ${echapper(equipe)}` : echapper(equipe)}</p>`;
+}
+
+function choixDestinataire(personne) {
+  const liste = destinatairesBillet(personne);
+  const defaut = destinataireParDefaut(personne, "demarche").id;
+  const options = liste.map((item) => `<label class="ligne-choix" for="destinataire-${echapper(item.id)}"><input type="radio" name="destinataire" id="destinataire-${echapper(item.id)}" value="${echapper(item.id)}"${item.id === defaut ? " checked" : ""}> ${echapper(item.libelle)}</label>`).join("");
+  return `<fieldset class="choix-groupe destinataires-billet"><legend>À qui ?</legend><div class="choix-cases">${options}</div></fieldset>`;
+}
+
 function formulaireBillet(role) {
-  const personne = role === "intervenant"
-    ? `<div class="field"><label for="billet-personne">Personne</label><select id="billet-personne" name="personne">${personnes.map((item) => `<option value="${echapper(item.id)}">${echapper(nomComplet(item))}</option>`).join("")}</select></div>`
-    : "";
+  if (role === "membre") {
+    const aucune = !billetsPersonne(membreDemo()).length;
+    return `<details class="panel replie" id="nouvelle-demande"${aucune ? " open" : ""}><summary>Poser une question</summary><div class="replie-corps"><form id="ouvrir-billet" data-action="billet" novalidate>
+    <h2 class="sr-only">Nouvelle demande</h2>
+    ${htmlCases({ nom: "sujet", legende: "Sujet", options: CHOIX.billets })}
+    ${choixDestinataire(membreDemo())}
+    <div class="field"><label for="billet-texte">Votre message</label><textarea id="billet-texte" name="texte" maxlength="2000"></textarea><span class="field-error" id="erreur-billet" hidden></span></div>
+    <div class="actions"><button class="btn primary" type="submit">Envoyer ma demande</button></div>
+  </form></div></details>`;
+  }
+  const personne = `<div class="field"><label for="billet-personne">Personne</label><select id="billet-personne" name="personne">${personnes.map((item) => `<option value="${echapper(item.id)}">${echapper(nomComplet(item))}</option>`).join("")}</select></div>`;
   return `<form class="panel" id="ouvrir-billet" data-action="billet" novalidate>
     <h2>Nouveau billet</h2>
-    <p class="meta">Décrivez ce qui bloque dans Unira : courrier, accès ou appareil. Ce n’est pas un dossier clinique. Le sujet « Appareil perdu ou volé » ouvre aussi le suivi de récupération sans téléphone ni courriel.</p>
+    <p class="meta">Pour une personne au comptoir. Le billet vous est attitré, à vous et à ${echapper(scenario.organisme.nom)}.</p>
     ${personne}
     ${htmlCases({ nom: "sujet", legende: "Sujet", options: CHOIX.billets })}
     <div class="field"><label for="billet-texte">Votre message</label><textarea id="billet-texte" name="texte" maxlength="2000"></textarea><span class="field-error" id="erreur-billet" hidden></span></div>
@@ -1895,9 +1931,10 @@ function listeBillets(role, source) {
     const prendre = role === "intervenant" && billet.statut === "ouvert"
       ? `<div class="actions"><button type="button" class="btn primary" data-prendre-billet="${echapper(billet.id)}">Prendre en charge</button></div>`
       : "";
-    return `<article class="panel"><p>${pastilleBillet(billet)}</p><h3><a class="nom-lien" href="#/${role}/support/${echapper(billet.id)}">#${echapper(billet.id)} · ${echapper(titreBillet(billet, role))}</a></h3>${qui}<p class="meta">${echapper(formaterMoment(billet.date, billet.heure))} · ${echapper(titreBillet(billet, role))}</p>${prendre}</article>`;
+    return `<article class="panel"><p>${pastilleBillet(billet)}</p><h3><a class="nom-lien" href="#/${role}/support/${echapper(billet.id)}">#${echapper(billet.id)} · ${echapper(titreBillet(billet, role))}</a></h3>${qui}<p class="meta">${echapper(formaterMoment(billet.date, billet.heure))}</p>${ligneDestinataire(billet)}${prendre}</article>`;
   }).join("");
-  return `<div class="actions">${filtres}</div><div class="pile">${cartes || `<p class="empty-state">Aucun billet dans ce filtre.</p>`}</div>`;
+  const vide = role === "membre" ? "Aucune demande ici." : "Aucun billet dans ce filtre.";
+  return `<div class="actions">${filtres}</div><div class="pile">${cartes || `<p class="empty-state">${vide}</p>`}</div>`;
 }
 
 function ligneCanaux(fiche) {
@@ -1953,18 +1990,21 @@ function vueSupport(role) {
     const trouve = billetVisiblePour(personnes, route.sous, role, scenario.membreDemo);
     if (trouve) return filBillet(trouve.billet, role);
     if (role === "membre") {
-      return `<p class="notice">Ce billet est introuvable.</p><p class="fil"><a href="#/membre/support">Retour à vos billets</a></p>`;
+      return `<p class="notice">Cette demande est introuvable.</p><p class="fil"><a href="#/membre/support">Retour à mes demandes</a></p>`;
     }
   }
   const source = [];
   const gens = role === "membre" ? [membreDemo()] : personnes;
   for (const personne of gens) {
-    for (const billet of billetsPersonne(personne)) source.push({ personne, billet });
+    for (const billet of billetsPersonne(personne)) {
+      if (role === "intervenant" && !billetPourOrganisme(billet, scenario.organisme.nom)) continue;
+      source.push({ personne, billet });
+    }
   }
   const lede = role === "membre"
-    ? `<p class="lede">Décrivez ce qui bloque. L’équipe vous répond ici. Pour un appareil perdu, choisissez ce sujet : la récupération sans téléphone démarre en même temps.</p>`
-    : `<p class="lede">Les billets ouverts par les personnes, et ceux que vous ouvrez au comptoir. Un appareil perdu se suit dans Perte ou vol.</p>`;
-  const corps = `${lede}${formulaireBillet(role)}${listeBillets(role, source)}${role === "membre" ? panneauRecuperation(membreDemo(), "membre") : ""}`;
+    ? `<p class="lede">Une question sur une démarche, le courrier, un accès ou l’appareil ? La personne choisie vous répond ici.</p>`
+    : `<p class="lede">Les billets attitrés à ${echapper(scenario.organisme.nom)}, ouverts par les personnes ou au comptoir. Un appareil perdu se suit dans Perte ou vol.</p>`;
+  const corps = `${lede}${formulaireBillet(role)}${listeBillets(role, source)}`;
   if (role !== "intervenant") return corps;
   return blocSegments({ libelle: "Support", onglets: ongletsSupport(), actif: "billets", panneauId: "panneau-support" }, corps);
 }
@@ -2070,7 +2110,7 @@ function titreDe(route) {
       notes: "Notes",
       acces: route.sous === "signer" ? "Lire et signer" : "Accès",
       pres: "Près d’ici",
-      support: route.sous && billetVisiblePour(personnes, route.sous, "membre", membreDemo().id) ? `Billet ${route.sous}` : "Support",
+      support: route.sous && billetVisiblePour(personnes, route.sous, "membre", membreDemo().id) ? `Demande ${route.sous}` : "Support",
     }[route.vue];
   }
   if (route.vue === "personnes" && route.id) {
@@ -2216,7 +2256,7 @@ function remplirNavigation(route) {
     const actuel = vue === courant ? ' aria-current="page"' : "";
     const attente = vue === "acces" ? nombreDemandesAcces(route.role) : vue === "support" ? nombreBilletsOuverts(route.role) : 0;
     const etiquette = vue === "support"
-      ? ` billet${attente > 1 ? "s" : ""} ouvert${attente > 1 ? "s" : ""}`
+      ? (route.role === "membre" ? ` demande${attente > 1 ? "s" : ""} ouverte${attente > 1 ? "s" : ""}` : ` billet${attente > 1 ? "s" : ""} ouvert${attente > 1 ? "s" : ""}`)
       : ` demande${attente > 1 ? "s" : ""} en attente`;
     const badge = attente
       ? `<span class="nav-badge">${attente}<span class="sr-only">${etiquette}</span></span>`
@@ -3169,7 +3209,7 @@ function onClic(event) {
     document.getElementById("boite-revenir").showModal();
     return;
   }
-  if (event.target.closest("#deconnecter")) {
+  if (event.target.closest("#deconnecter, [data-deconnecter]")) {
     deconnecter();
     return;
   }
@@ -4099,6 +4139,7 @@ function onEnvoyer(event) {
     const personneId = route.role === "intervenant" ? String(donnees.get("personne") || "") : scenario.membreDemo;
     const resultat = ouvrirBillet(personnes, personneId, {
       sujet,
+      destinataire: route.role === "intervenant" ? `org:${scenario.organisme.nom}` : String(donnees.get("destinataire") || ""),
       titre: sujet === "autre" ? choix.precision : "",
       texte: donnees.get("texte"),
       de: route.role === "intervenant" ? "intervenant" : "membre",
@@ -4109,7 +4150,10 @@ function onEnvoyer(event) {
     }
     sauvegarder();
     location.hash = `#/${route.role}/support/${resultat.billet.id}`;
-    toast(resultat.billet.sujet === "perte" ? "Billet ouvert. La récupération sans appareil est prête." : "Billet ouvert.");
+    const membre = route.role === "membre";
+    toast(resultat.billet.sujet === "perte"
+      ? (membre ? "Demande envoyée. La récupération sans appareil est prête." : "Billet ouvert. La récupération sans appareil est prête.")
+      : (membre ? `Demande envoyée à ${resultat.billet.destinataire.libelle}.` : "Billet ouvert."));
     return;
   }
   if (form.dataset.action === "consentement-deja") {
