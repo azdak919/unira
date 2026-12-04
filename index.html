@@ -76,13 +76,9 @@
         <small id="marque-mobile"></small>
       </div>
       <h1 id="titre" tabindex="-1">Unira</h1>
-      <div class="minuteur-session" id="minuteur-session" role="group" aria-label="Temps de session restant" hidden>
-        <svg class="minuteur-icone" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="13" r="8" fill="none" stroke="currentColor" stroke-width="2"/><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M12 9v4l2.5 2M9.5 2.5h5"/></svg>
-        <span class="minuteur-libelle">Temps de session</span>
-        <time class="minuteur-temps" id="minuteur-temps">10:00</time>
-        <button type="button" class="btn minuteur-prolonger" id="prolonger-session" aria-label="Prolonger la session de 5 minutes" hidden>+5 min</button>
-        <span class="sr-only" id="minuteur-annonce" aria-live="polite"></span>
-      </div>
+      <!-- Pas de compte à rebours visible : il crée de l’anxiété (recherche Home Office, conception tenant compte des traumas).
+           La session se ferme après un temps sans activité ; un avertissement calme arrive 2 minutes avant. -->
+      <span class="sr-only" id="minuteur-annonce" aria-live="polite"></span>
       <div class="admin-header-actions">
         <div class="vue-switch" role="radiogroup" aria-label="Démo : choisir l’espace à afficher" title="Démo : passer d’un espace à l’autre">
           <button type="button" role="radio" data-basculer="membre" aria-checked="true"><span class="pilule-texte">Usager</span></button>
@@ -157,21 +153,14 @@
       </div>
     </form>
   </dialog>
-  <dialog id="prolonger-dialogue" class="prolonger-dialogue" aria-labelledby="prolonger-titre" aria-describedby="prolonger-texte">
+  <dialog id="prolonger-dialogue" class="prolonger-dialogue" role="alertdialog" aria-labelledby="prolonger-titre" aria-describedby="prolonger-texte">
     <form id="prolonger-form" novalidate>
-      <h2 id="prolonger-titre">Prolonger la session de 5&nbsp;minutes</h2>
-      <p class="prolonger-decompte-bloc" aria-hidden="true"><span class="prolonger-decompte" id="prolonger-decompte">15</span><span>secondes avant la déconnexion</span></p>
-      <p id="prolonger-texte">Par sécurité, confirmez que c’est bien vous. Il reste <strong id="prolonger-restant">5:00</strong>.</p>
-      <div class="field">
-        <label for="prolonger-mot">Mot de passe</label>
-        <input id="prolonger-mot" name="mot" type="password" value="demo-unira-2026" autocomplete="off" spellcheck="false" aria-describedby="prolonger-note">
-        <p class="meta" id="prolonger-note">Démo : un mot de passe fictif est déjà inscrit.</p>
-        <span class="field-error" id="prolonger-erreur" hidden></span>
-      </div>
+      <h2 id="prolonger-titre">Toujours là&nbsp;?</h2>
+      <p id="prolonger-texte">Pour protéger vos informations, la session se fermera dans <strong><time id="prolonger-restant">2 min</time></strong> si rien ne se passe.</p>
+      <p class="meta">Ce que vous écriviez est gardé dans vos brouillons.</p>
       <div class="actions">
-        <button type="button" class="btn prolonger-quitter" id="prolonger-deconnecter">Se déconnecter</button>
-        <button type="button" class="btn" id="prolonger-annuler">Annuler</button>
-        <button type="submit" class="btn primary" id="prolonger-confirmer">Prolonger de 5 min</button>
+        <button type="button" class="btn" id="prolonger-deconnecter">Se déconnecter</button>
+        <button type="submit" class="btn primary" id="prolonger-confirmer">Rester connecté</button>
       </div>
     </form>
   </dialog>

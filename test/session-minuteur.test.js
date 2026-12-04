@@ -1,21 +1,36 @@
 /* Démo Unira — AGPL-3.0-or-later. Copyright (C) 2026 Azdak.
-   Session de 10 minutes ; « +5 min » seulement s’il en reste 5 ou moins. */
+   Session fermée après 10 minutes sans activité (30 côté intervenant), renouvelée par l’activité,
+   en pause pendant un appel ou une rédaction, avec un plafond absolu. */
 
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 
-import { DUREE_INTERVENANT_SECONDES, DUREE_SECONDES, dureeSession, expirationSession, onRequest, prolongerSession } from "../functions/_middleware.js";
 import {
+  DUREE_INTERVENANT_SECONDES,
+  DUREE_SECONDES,
+  PLAFOND_INTERVENANT_SECONDES,
+  PLAFOND_SECONDES,
+  dureeSession,
+  expirationSession,
+  onRequest,
+  renouvelerSession,
+} from "../functions/_middleware.js";
+import {
+  SEUIL_AVERTIR_MS,
   annoncePalier,
+  doitSignalerActivite,
   dureeEspace,
+  echeanceInactivite,
   espaceDepuisAdresse,
   etatMinuteur,
   formaterRestant,
+  libellePause,
   libelleRestant,
-  motFourni,
-  prolongerLocal,
+  pauseActive,
+  plafondEspace,
 } from "../js/minuteur-session.js";
+import { motFourni } from "../js/coffre.js";
 
 const ORIGINE = "https://unira.exemple";
 const env = { DEMO_USER: "porte-demo", DEMO_PASS: "phrase-secrete-de-demonstration" };
@@ -68,23 +83,22 @@ test("la session dure 10 minutes côté usager et 30 minutes côté intervenant"
   assert.equal(espaceDepuisAdresse("#/membre/accueil"), "membre");
 });
 
-test("côté intervenant, mêmes protections : +5 min seulement à 5 minutes ou moins", () => {
+test("l’activité renouvelle la session depuis maintenant, sans reculer ni dépasser le plafond", () => {
   const t = 1_800_000_000_000;
-  assert.deepEqual(prolongerSession({ exp: t + 20 * MIN, espace: "intervenant" }, t), { ok: false, erreur: "trop-tot" });
-  assert.deepEqual(prolongerSession({ exp: t + 4 * MIN, espace: "intervenant" }, t), { ok: true, exp: t + 9 * MIN });
+  assert.equal(PLAFOND_SECONDES, 4 * 3600);
+  assert.equal(PLAFOND_INTERVENANT_SECONDES, 10 * 3600);
+  assert.deepEqual(renouvelerSession({ exp: t + 3 * MIN, espace: "membre" }, t), { ok: true, exp: t + 10 * MIN });
+  assert.deepEqual(renouvelerSession({ exp: t + 3 * MIN, espace: "intervenant" }, t), { ok: true, exp: t + 30 * MIN });
+  assert.deepEqual(renouvelerSession({ exp: t + 3 * MIN, espace: "membre", lim: t + 5 * MIN }, t), { ok: true, exp: t + 5 * MIN });
+  assert.deepEqual(renouvelerSession({ exp: t + 3 * MIN, espace: "membre", lim: t + MIN }, t), { ok: true, exp: t + 3 * MIN });
+  assert.deepEqual(renouvelerSession({ exp: t + 3 * MIN, espace: "membre", lim: t }, t), { ok: false, erreur: "plafond" });
+  assert.deepEqual(renouvelerSession({ exp: t, espace: "membre" }, t), { ok: false, erreur: "expiree" });
+  // Le plafond d’un lien d’accès reste le plus court des deux.
+  assert.equal(expirationSession(t + 20 * 3600 * 1000, t).lim, t + 4 * 3600 * 1000);
+  assert.equal(expirationSession(t + 2 * 3600 * 1000, t, "intervenant").lim, t + 2 * 3600 * 1000);
 });
 
-test("prolonger : seulement à 5 minutes ou moins, de 5 minutes, jamais après le lien", () => {
-  const t = 1_800_000_000_000;
-  assert.deepEqual(prolongerSession({ exp: t + 6 * MIN }, t), { ok: false, erreur: "trop-tot" });
-  assert.deepEqual(prolongerSession({ exp: t + 5 * MIN }, t), { ok: true, exp: t + 10 * MIN });
-  assert.deepEqual(prolongerSession({ exp: t + 30_000 }, t), { ok: true, exp: t + 30_000 + 5 * MIN });
-  assert.deepEqual(prolongerSession({ exp: t }, t), { ok: false, erreur: "expiree" });
-  assert.deepEqual(prolongerSession({ exp: t + 2 * MIN, lim: t + 4 * MIN }, t), { ok: true, exp: t + 4 * MIN });
-  assert.deepEqual(prolongerSession({ exp: t + 2 * MIN, lim: t + 2 * MIN }, t), { ok: false, erreur: "plafond" });
-});
-
-test("/session donne l’échéance, et /session/prolonger refuse trop tôt puis accepte à 5 minutes", async (t) => {
+test("/session donne l’échéance et le plafond ; /session/activite la renouvelle", async (t) => {
   const debut = Date.now();
   t.mock.timers.enable({ apis: ["Date"], now: debut });
   const jeton = await connecter();
@@ -93,103 +107,117 @@ test("/session donne l’échéance, et /session/prolonger refuse trop tôt puis
   assert.equal(etat.reponse.status, 200);
   const donnees = JSON.parse(etat.texte);
   assert.equal(donnees.exp, debut + 10 * MIN);
-  assert.equal(donnees.prolongation, 300);
-  assert.equal(donnees.seuil, 300);
+  assert.equal(donnees.lim, debut + 4 * 60 * MIN);
 
-  const tot = await appel("/session/prolonger", { method: "POST", cookie: jeton, headers: { Origin: ORIGINE } });
-  assert.equal(tot.reponse.status, 409);
-  assert.equal(JSON.parse(tot.texte).erreur, "trop-tot");
-
-  const etranger = await appel("/session/prolonger", { method: "POST", cookie: jeton, headers: { Origin: "https://ailleurs.exemple" } });
+  const etranger = await appel("/session/activite", { method: "POST", cookie: jeton, headers: { Origin: "https://ailleurs.exemple" } });
   assert.equal(etranger.reponse.status, 403);
 
-  t.mock.timers.setTime(debut + 6 * MIN);
-  const bon = await appel("/session/prolonger", { method: "POST", cookie: jeton, headers: { Origin: ORIGINE } });
+  t.mock.timers.setTime(debut + 8 * MIN);
+  const bon = await appel("/session/activite", { method: "POST", cookie: jeton, headers: { Origin: ORIGINE } });
   assert.equal(bon.reponse.status, 200);
-  assert.equal(JSON.parse(bon.texte).exp, debut + 15 * MIN);
-  assert.match(bon.reponse.headers.get("set-cookie"), /HttpOnly; Secure; SameSite=Lax; Path=\/; Max-Age=540/);
+  assert.equal(JSON.parse(bon.texte).exp, debut + 18 * MIN);
+  assert.match(bon.reponse.headers.get("set-cookie"), /HttpOnly; Secure; SameSite=Lax; Path=\/; Max-Age=600/);
 
-  t.mock.timers.setTime(debut + 16 * MIN);
-  const apres = await appel("/session", { cookie: cookie(bon.reponse), headers: { Accept: "application/json" } });
+  // Un ancien onglet qui appelle encore /session/prolonger obtient le même renouvellement.
+  t.mock.timers.setTime(debut + 9 * MIN);
+  const ancien = await appel("/session/prolonger", { method: "POST", cookie: cookie(bon.reponse), headers: { Origin: ORIGINE } });
+  assert.equal(JSON.parse(ancien.texte).exp, debut + 19 * MIN);
+
+  // Sans activité, la session se ferme.
+  t.mock.timers.setTime(debut + 30 * MIN);
+  const apres = await appel("/session", { cookie: cookie(ancien.reponse), headers: { Accept: "application/json" } });
   assert.equal(apres.reponse.status, 401);
-  const page = await appel("/", { cookie: cookie(bon.reponse), headers: { Accept: "text/html" } });
+  const page = await appel("/", { cookie: cookie(ancien.reponse), headers: { Accept: "text/html" } });
   assert.equal(page.reponse.status, 302);
 });
 
+test("le plafond absolu ferme la session même avec de l’activité", async (t) => {
+  const debut = Date.now();
+  t.mock.timers.enable({ apis: ["Date"], now: debut });
+  let jeton = await connecter();
+  for (let minute = 9; minute < 4 * 60; minute += 9) {
+    t.mock.timers.setTime(debut + minute * MIN);
+    const suite = await appel("/session/activite", { method: "POST", cookie: jeton, headers: { Origin: ORIGINE } });
+    assert.equal(suite.reponse.status, 200, `minute ${minute}`);
+    assert.ok(JSON.parse(suite.texte).exp <= debut + 4 * 60 * MIN);
+    jeton = cookie(suite.reponse) || jeton;
+  }
+  t.mock.timers.setTime(debut + 4 * 60 * MIN);
+  const fin = await appel("/session", { cookie: jeton, headers: { Accept: "application/json" } });
+  assert.equal(fin.reponse.status, 401);
+});
+
 test("sans session, /session répond 401 en JSON ; la page de connexion explique l’expiration", async () => {
-  const sans = await appel("/session/prolonger", { method: "POST", headers: { Origin: ORIGINE } });
+  const sans = await appel("/session/activite", { method: "POST", headers: { Origin: ORIGINE } });
   assert.equal(sans.reponse.status, 401);
   assert.match(sans.reponse.headers.get("content-type"), /application\/json/);
   const page = await appel("/connexion?session=expiree");
-  assert.match(page.texte, /Votre session a expiré, par sécurité \(10 minutes côté usager, 30 minutes côté intervenant\)/);
+  assert.match(page.texte, /Vous avez été déconnecté pour protéger vos informations, après un moment sans activité \(10 minutes côté usager, 30 minutes côté intervenant\)\. Vos brouillons sont gardés\./);
 });
 
-test("le minuteur affiche m:ss et ne propose +5 min qu’à 5 minutes ou moins", () => {
+test("le décompte part de la dernière activité ; le serveur n’est prévenu qu’au plus une fois par minute", () => {
   assert.equal(formaterRestant(10 * MIN), "10:00");
-  assert.equal(formaterRestant(4 * MIN + 5_000), "4:05");
-  assert.equal(formaterRestant(-3), "0:00");
-  assert.equal(libelleRestant(9 * MIN + 32_000), "9 min 32 s");
+  assert.equal(libelleRestant(MIN + 45_000), "1 min 45 s");
   assert.equal(libelleRestant(40_000), "40 s");
   const t = 1_000_000;
-  assert.equal(etatMinuteur(t + 6 * MIN, t).peutProlonger, false);
-  assert.equal(etatMinuteur(t + 5 * MIN, t).peutProlonger, true);
-  assert.equal(etatMinuteur(t + 30_000, t).urgent, true);
+  assert.equal(echeanceInactivite(t, 10 * MIN), t + 10 * MIN);
+  assert.equal(echeanceInactivite(t, 10 * MIN, t + 2 * MIN), t + 2 * MIN);
+  assert.equal(doitSignalerActivite(t + 10 * MIN, t, 10 * MIN), false);
+  assert.equal(doitSignalerActivite(t + 9 * MIN + 1, t, 10 * MIN), false);
+  assert.equal(doitSignalerActivite(t + 8 * MIN, t, 10 * MIN), true);
   assert.equal(etatMinuteur(t, t).expire, true);
-  assert.equal(prolongerLocal(t + 6 * MIN, t).ok, false);
-  assert.equal(prolongerLocal(t + 2 * MIN, t).exp, t + 7 * MIN);
-  assert.match(annoncePalier(5 * MIN + 1000, 5 * MIN), /Il reste 5 minutes/);
-  assert.match(annoncePalier(61_000, 60_000), /Il reste 1 minute/);
-  assert.equal(annoncePalier(4 * MIN, 4 * MIN - 1000), "");
+  assert.equal(plafondEspace("membre"), 4 * 60 * MIN);
 });
 
-test("le minuteur est dans l’en-tête et démarre avec l’application", () => {
-  const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
+test("pause : tout l’appel ; la rédaction tant qu’on a tapé dans les 30 dernières minutes", () => {
+  const t = 10_000_000;
+  assert.equal(pauseActive("appel", t - 3 * 60 * MIN, t), true);
+  assert.equal(pauseActive("redaction", t - 29 * MIN, t), true);
+  assert.equal(pauseActive("redaction", t - 30 * MIN, t), false);
+  assert.equal(pauseActive("", t, t), false);
+  assert.equal(libellePause("appel"), "En pause : appel en cours");
   const app = readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
-  assert.match(html, /id="minuteur-session"[^>]*hidden/);
-  assert.match(html, /id="prolonger-session" aria-label="Prolonger la session de 5 minutes" hidden>\+5 min</);
-  assert.match(html, /id="minuteur-annonce" aria-live="polite"/);
-  assert.match(app, /demarrerMinuteur\(\{ toast, avantDeconnexion: enregistrerBrouillonCourant \}\)/);
+  assert.match(app, /function raisonPauseSession\(\) \{\s*if \(appelUi && appelUi\.phase === "encours"\) return "appel";/);
+  assert.match(app, /demarrerMinuteur\(\{ toast, avantDeconnexion: enregistrerBrouillonCourant, raisonPause: raisonPauseSession \}\)/);
 });
 
-test("+5 min ouvre un écran assombri qui demande le mot de passe, fictif et déjà inscrit", () => {
+test("pas de compte à rebours visible : l’en-tête n’a plus de minuteur", () => {
+  const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
+  const css = readFileSync(new URL("../css/unira.css", import.meta.url), "utf8");
+  assert.doesNotMatch(html, /id="minuteur-session"|id="minuteur-temps"|\+5 min/);
+  assert.match(html, /<span class="sr-only" id="minuteur-annonce" aria-live="polite"><\/span>/);
+  assert.doesNotMatch(css, /minuteur-pulse|\.minuteur-session/);
+  assert.match(css, /grid-template-areas: "title actions";/);
+});
+
+test("avertissement calme 2 minutes avant (WCAG 2.2.1 : au moins 20 s), une seule action, sans mot de passe", () => {
   const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
   const css = readFileSync(new URL("../css/unira.css", import.meta.url), "utf8");
   const module = readFileSync(new URL("../js/minuteur-session.js", import.meta.url), "utf8");
-  assert.match(html, /<dialog id="prolonger-dialogue"[^>]*aria-labelledby="prolonger-titre"/);
-  assert.match(html, /<input id="prolonger-mot" name="mot" type="password" value="[^"]+" autocomplete="off"/);
-  assert.match(html, /Démo : un mot de passe fictif est déjà inscrit\./);
-  assert.match(css, /\.prolonger-dialogue::backdrop \{[^}]*backdrop-filter: blur/);
-  assert.match(module, /dialogue\.showModal\(\)/);
+  assert.equal(SEUIL_AVERTIR_MS, 2 * MIN);
+  assert.ok(SEUIL_AVERTIR_MS >= 20_000);
+  const t = 1_000_000;
+  assert.equal(etatMinuteur(t + 2 * MIN + 1000, t).avertir, false);
+  assert.equal(etatMinuteur(t + 2 * MIN, t).avertir, true);
+  const boite = html.slice(html.indexOf('<dialog id="prolonger-dialogue"'), html.indexOf("</dialog>", html.indexOf('<dialog id="prolonger-dialogue"')));
+  assert.match(boite, /role="alertdialog"/);
+  assert.match(boite, /<h2 id="prolonger-titre">Toujours là&nbsp;\?<\/h2>/);
+  assert.match(boite, /Pour protéger vos informations, la session se fermera dans/);
+  assert.match(boite, /Ce que vous écriviez est gardé dans vos brouillons\./);
+  assert.match(boite, /id="prolonger-confirmer">Rester connecté</);
+  assert.match(boite, /id="prolonger-deconnecter">Se déconnecter</);
+  assert.doesNotMatch(boite, /type="password"|décompte|secondes avant/);
+  // Calme : ni rouge ni clignotement dans la boîte.
+  assert.doesNotMatch(css, /\.prolonger-dialogue[^{]*\{[^}]*(#dc2626|animation)/);
+  // Échap garde la session ouverte ; l’avertissement enregistre les brouillons à l’ouverture.
+  assert.match(module, /addEventListener\("cancel", \(evenement\) => \{\s*evenement\.preventDefault\(\);\s*rester\(\);/);
+  assert.match(module, /garder\(\);\s*dialogue\.showModal\(\);/);
+  assert.match(annoncePalier(2 * MIN + 1000, 2 * MIN), /Toujours là \?/);
+  assert.match(annoncePalier(61_000, 60_000), /1 minute/);
+  assert.equal(annoncePalier(90_000, 89_000), "");
+});
+
+test("le coffre-fort garde son mot de passe (contrôle volontaire, pas un délai)", () => {
   assert.equal(motFourni("demo-unira-2026"), true);
   assert.equal(motFourni("   "), false);
-});
-
-test("les 15 dernières secondes ouvrent la boîte d’elles-mêmes, avec un décompte et Se déconnecter", () => {
-  const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
-  const css = readFileSync(new URL("../css/unira.css", import.meta.url), "utf8");
-  const module = readFileSync(new URL("../js/minuteur-session.js", import.meta.url), "utf8");
-  const t = 1_000_000;
-  assert.equal(etatMinuteur(t + 16_000, t).dernieres, false);
-  assert.equal(etatMinuteur(t + 15_000, t).dernieres, true);
-  assert.equal(etatMinuteur(t, t).dernieres, false);
-  assert.match(html, /id="prolonger-decompte"/);
-  assert.match(html, /id="prolonger-deconnecter">Se déconnecter</);
-  assert.doesNotMatch(html, /btn-deconnexion" id="prolonger-deconnecter"/);
-  assert.match(module, /etat\.dernieres && !ouvertAuto/);
-  assert.match(css, /\.prolonger-dialogue\.dernieres \.prolonger-decompte-bloc/);
-});
-
-test("le minuteur est dans l’en-tête, entre le titre et le sélecteur, neutre puis rouge à 5 minutes", () => {
-  const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
-  const css = readFileSync(new URL("../css/unira.css", import.meta.url), "utf8");
-  const entete = html.slice(html.indexOf('<header class="admin-header">'), html.indexOf("</header>"));
-  const titre = entete.indexOf('<h1 id="titre"');
-  const minuteur = entete.indexOf('id="minuteur-session"');
-  const selecteur = entete.indexOf('class="vue-switch"');
-  assert.ok(titre < minuteur && minuteur < selecteur);
-  assert.doesNotMatch(html, /barre-session/);
-  assert.match(css, /grid-template-areas: "title session actions";/);
-  assert.match(css, /\.minuteur-session \{[^}]*grid-area: session;[^}]*justify-self: center;[^}]*border: 1px solid var\(--border\);[^}]*background: var\(--card\)/);
-  assert.match(css, /\.minuteur-session\.bientot \{[^}]*background: #dc2626;[^}]*animation: minuteur-pulse/);
-  assert.match(css, /@media \(prefers-reduced-motion: reduce\) \{\s*\.minuteur-session, \.minuteur-session\.bientot \{ animation: none/);
 });

@@ -530,7 +530,7 @@ export function htmlConnexion({
     : texteAlerte(erreur, vueDemande ? "demande" : "connexion");
   const alerte = texte ? `<p class="erreur" role="alert">${texte}</p>` : "";
   const avisSession = !texte && sessionExpiree
-    ? `<p class="succes" role="status">Votre session a expiré, par sécurité (10 minutes côté usager, 30 minutes côté intervenant). Reconnectez-vous pour continuer.</p>`
+    ? `<p class="succes" role="status">Vous avez été déconnecté pour protéger vos informations, après un moment sans activité (10 minutes côté usager, 30 minutes côté intervenant). Vos brouillons sont gardés. Reconnectez-vous pour continuer.</p>`
     : "";
   const succes = !texte && demandeEnregistree
     ? `<p class="succes" role="status">Demande enregistrée. Vous pourrez vous connecter ici dès qu’elle aura été approuvée.</p>`

@@ -18,17 +18,22 @@ import { baseReliee, creerStockage } from "./lib/stockage.js";
 
 const NOM_COOKIE = "unira_session";
 const NOM_COOKIE_ADMIN = "unira_admin";
-// Session courte : 10 minutes côté usager (appareil souvent partagé), 30 minutes côté
-// intervenant (poste de travail), puis il faut se reconnecter. Mêmes protections des deux côtés :
-// on peut prolonger de 5 minutes, seulement quand il en reste 5 ou moins.
+// La session se ferme après un temps SANS ACTIVITÉ : 10 minutes côté usager (appareil souvent
+// partagé), 30 minutes côté intervenant (poste de travail). Chaque activité la renouvelle
+// (/session/activite). Un plafond absolu la ferme quoi qu’il arrive : 4 h côté usager,
+// 10 h côté intervenant, jamais au-delà d’un lien d’accès.
 export const DUREE_SECONDES = 10 * 60;
 export const DUREE_INTERVENANT_SECONDES = 30 * 60;
+export const PLAFOND_SECONDES = 4 * 60 * 60;
+export const PLAFOND_INTERVENANT_SECONDES = 10 * 60 * 60;
 
 export function dureeSession(espace) {
   return espace === "intervenant" ? DUREE_INTERVENANT_SECONDES : DUREE_SECONDES;
 }
-export const PROLONGATION_SECONDES = 5 * 60;
-export const SEUIL_PROLONGER_SECONDES = 5 * 60;
+
+export function plafondSession(espace) {
+  return espace === "intervenant" ? PLAFOND_INTERVENANT_SECONDES : PLAFOND_SECONDES;
+}
 const DUREE_ADMIN = 8 * 60 * 60;
 const CSP = [
   "default-src 'none'",
@@ -97,7 +102,8 @@ export async function onRequest(contexte) {
     if (estNavigation(request, chemin)) return redirection("/connexion", cookie, 302);
     return pageCompte({ statut: 401, cookie });
   }
-  if (chemin === "/session" || chemin === "/session/prolonger") {
+  // /session/prolonger reste accepté : un onglet ouvert avant la mise à jour s’en sert encore.
+  if (chemin === "/session" || chemin === "/session/activite" || chemin === "/session/prolonger") {
     if (!lecture.session) return reponseJson({ erreur: "Session expirée." }, 401);
     return traiterSession(request, env, chemin, lecture.session);
   }
@@ -404,8 +410,7 @@ async function traiterSession(request, env, chemin, session) {
     exp,
     maintenant,
     duree: dureeSession(session.espace),
-    prolongation: PROLONGATION_SECONDES,
-    seuil: SEUIL_PROLONGER_SECONDES,
+    lim: Number.isFinite(session.lim) ? session.lim : null,
   });
   if (chemin === "/session") {
     if (request.method !== "GET" && request.method !== "HEAD") return reponseJson({ erreur: "Méthode refusée." }, 405);
@@ -413,25 +418,24 @@ async function traiterSession(request, env, chemin, session) {
   }
   if (request.method !== "POST") return reponseJson({ erreur: "Méthode refusée." }, 405);
   if (!origineFiable(request)) return reponseJson({ erreur: "Origine refusée." }, 403);
-  const prolongee = prolongerSession(session, maintenant);
-  if (!prolongee.ok) return reponseJson({ ...infos(session.exp), erreur: prolongee.erreur }, 409);
+  const renouvelee = renouvelerSession(session, maintenant);
+  if (!renouvelee.ok) return reponseJson({ ...infos(session.exp), erreur: renouvelee.erreur }, 409);
   const cookie = await emettreCookie(env, session.espace, {
-    exp: prolongee.exp,
-    maxAge: Math.floor((prolongee.exp - maintenant) / 1000),
+    exp: renouvelee.exp,
+    maxAge: Math.floor((renouvelee.exp - maintenant) / 1000),
     lim: session.lim,
   }, session.compte || null);
-  const reponse = reponseJson(infos(prolongee.exp));
+  const reponse = reponseJson(infos(renouvelee.exp));
   reponse.headers.set("Set-Cookie", cookie);
   return reponse;
 }
 
-export function prolongerSession(session, maintenant = Date.now()) {
-  const restant = session.exp - maintenant;
-  if (!(restant > 0)) return { ok: false, erreur: "expiree" };
-  if (restant > SEUIL_PROLONGER_SECONDES * 1000) return { ok: false, erreur: "trop-tot" };
+// Activité : l’échéance repart de maintenant, sans jamais reculer ni dépasser le plafond.
+export function renouvelerSession(session, maintenant = Date.now()) {
+  if (!(session.exp - maintenant > 0)) return { ok: false, erreur: "expiree" };
   const plafond = Number.isFinite(session.lim) ? session.lim : Infinity;
-  const exp = Math.min(session.exp + PROLONGATION_SECONDES * 1000, plafond);
-  if (exp <= session.exp) return { ok: false, erreur: "plafond" };
+  if (!(plafond - maintenant > 0)) return { ok: false, erreur: "plafond" };
+  const exp = Math.max(session.exp, Math.min(maintenant + dureeSession(session.espace) * 1000, plafond));
   return { ok: true, exp };
 }
 
@@ -644,21 +648,23 @@ async function signer(cleBrute, texte) {
 }
 
 async function emettreCookie(env, espace, session = null, compte = null) {
-  const exp = session?.exp ?? (Date.now() + dureeSession(espace) * 1000);
+  const maintenant = Date.now();
+  const exp = session?.exp ?? (maintenant + dureeSession(espace) * 1000);
   const maxAge = session?.maxAge ?? dureeSession(espace);
   const chargeUtile = { exp, espace };
   if (compte) chargeUtile.compte = compte;
-  if (Number.isFinite(session?.lim)) chargeUtile.lim = session.lim;
+  // Toute session a un plafond absolu, posé à la connexion et gardé ensuite.
+  chargeUtile.lim = Number.isFinite(session?.lim) ? session.lim : maintenant + plafondSession(espace) * 1000;
   const charge = versBase64Url(new TextEncoder().encode(JSON.stringify(chargeUtile)));
   const signature = versBase64Url(await signer(await cleSession(env), charge));
   return enteteCookie(`${charge}.${signature}`, maxAge);
 }
 
 export function expirationSession(expirationLien, maintenant = Date.now(), espace = "membre") {
-  const plafond = maintenant + dureeSession(espace) * 1000;
-  const exp = Math.min(plafond, expirationLien);
-  // lim : la prolongation ne dépasse jamais l’échéance du lien d’accès.
-  return { exp, maxAge: Math.floor((exp - maintenant) / 1000), lim: expirationLien };
+  const exp = Math.min(maintenant + dureeSession(espace) * 1000, expirationLien);
+  // lim : l’activité ne mène jamais au-delà du lien d’accès ni du plafond de l’espace.
+  const lim = Math.min(expirationLien, maintenant + plafondSession(espace) * 1000);
+  return { exp, maxAge: Math.floor((exp - maintenant) / 1000), lim };
 }
 
 export async function genererJetonAcces(env, {

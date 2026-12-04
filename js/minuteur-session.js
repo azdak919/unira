@@ -1,38 +1,81 @@
 /* Démo Unira — AGPL-3.0-or-later. Copyright (C) 2026 Azdak.
-   Minuteur de session : 10 minutes côté usager, 30 minutes côté intervenant, puis il faut se reconnecter.
-   « +5 min » n’apparaît que s’il reste 5 minutes ou moins, et demande le mot de passe
-   (fictif et déjà inscrit dans la démo) sur un écran assombri.
-   Sur Cloudflare Pages, le serveur fait foi (/session, /session/prolonger) : le cookie
-   expire de lui-même. En copie locale, sans serveur, le minuteur reste une démonstration. */
+   Session fermée après un temps SANS ACTIVITÉ : 10 minutes côté usager, 30 minutes côté intervenant.
+   Toucher, cliquer ou taper la renouvelle. Pause pendant un appel, et pendant la rédaction d’un
+   message (au plus 30 minutes sans frappe : le brouillon est enregistré). Un plafond absolu ferme
+   la session quoi qu’il arrive (4 h usager, 10 h intervenant).
+   Pratiques retenues (sécurité et bien-être) :
+   - aucun compte à rebours visible en temps normal : un minuteur affiché crée de l’anxiété et fait
+     croire à une limite pour finir la tâche (recherche du Home Office britannique) ;
+   - un avertissement calme, 2 minutes avant (au moins 20 s exigées par WCAG 2.2.1), sans rouge
+     ni clignotement, avec une seule action simple pour rester connecté (pas de mot de passe) ;
+   - le travail en cours est gardé, et le message le dit.
+   Sur Cloudflare Pages, le serveur fait foi (/session, /session/activite) : le cookie expire de
+   lui-même si l’onglet se tait. En copie locale, sans serveur, le minuteur reste une démonstration. */
 
 export const DUREE_MS = 10 * 60 * 1000;
 export const DUREE_INTERVENANT_MS = 30 * 60 * 1000;
+export const PLAFOND_MS = 4 * 60 * 60 * 1000;
+export const PLAFOND_INTERVENANT_MS = 10 * 60 * 60 * 1000;
+// Au plus une requête d’activité par minute : le serveur peut retarder de 60 s au maximum.
+export const INTERVALLE_ACTIVITE_MS = 60 * 1000;
+// Rédaction : la pause tient tant qu’on a tapé dans les 30 dernières minutes.
+export const PAUSE_REDACTION_MAX_MS = 30 * 60 * 1000;
+// L’avertissement s’ouvre 2 minutes avant la fermeture.
+export const SEUIL_AVERTIR_MS = 2 * 60 * 1000;
+export const SEUIL_URGENT_MS = 60 * 1000;
+export const CLE_EXPIRATION_LOCALE = "unira-session-exp";
+export const CLE_PLAFOND_LOCAL = "unira-session-lim";
+export const URL_EXPIREE = "/connexion?session=expiree";
+// Pas « scroll » : un défilement automatique (texte qui défile) compterait comme une présence.
+const EVENEMENTS_ACTIVITE = ["pointerdown", "keydown", "wheel", "touchstart", "input"];
 
 // La durée suit l’espace ouvert à la connexion : basculer de vue ne l’allonge pas.
 export function dureeEspace(espace) {
   return espace === "intervenant" ? DUREE_INTERVENANT_MS : DUREE_MS;
 }
 
+export function plafondEspace(espace) {
+  return espace === "intervenant" ? PLAFOND_INTERVENANT_MS : PLAFOND_MS;
+}
+
 export function espaceDepuisAdresse(hash) {
   return /^#\/intervenant\//.test(String(hash || "")) ? "intervenant" : "membre";
 }
-export const PROLONGATION_MS = 5 * 60 * 1000;
-export const SEUIL_PROLONGER_MS = 5 * 60 * 1000;
-export const SEUIL_URGENT_MS = 60 * 1000;
-// Les 15 dernières secondes : l’écran de prolongation s’ouvre de lui-même.
-export const SEUIL_DERNIERES_MS = 15 * 1000;
-export const CLE_EXPIRATION_LOCALE = "unira-session-exp";
-export const URL_EXPIREE = "/connexion?session=expiree";
 
-export function etatMinuteur(exp, maintenant, seuil = SEUIL_PROLONGER_MS) {
+export function etatMinuteur(exp, maintenant) {
   const restant = Math.max(0, Math.round(Number(exp) - Number(maintenant)) || 0);
   return {
     restant,
     expire: restant <= 0,
-    peutProlonger: restant > 0 && restant <= seuil,
+    avertir: restant > 0 && restant <= SEUIL_AVERTIR_MS,
     urgent: restant > 0 && restant <= SEUIL_URGENT_MS,
-    dernieres: restant > 0 && restant <= SEUIL_DERNIERES_MS,
   };
+}
+
+/** Échéance d’inactivité : la dernière activité plus la durée, jamais au-delà du plafond. */
+export function echeanceInactivite(derniereActivite, duree, lim = Infinity) {
+  return Math.min(Number(derniereActivite) + Number(duree), Number.isFinite(lim) ? lim : Infinity);
+}
+
+/** Faut-il prévenir le serveur ? Seulement si son échéance a pris plus d’une minute de retard. */
+export function doitSignalerActivite(expServeur, maintenant, duree) {
+  return Number(expServeur) < Number(maintenant) + Number(duree) - INTERVALLE_ACTIVITE_MS;
+}
+
+/**
+ * Pause : « appel » tient tout l’appel ; « redaction » tient tant qu’on a tapé dans les 30 dernières
+ * minutes. Le plafond absolu s’applique toujours.
+ */
+export function pauseActive(raison, derniereActivite, maintenant) {
+  if (raison === "appel") return true;
+  if (raison === "redaction") return Number(maintenant) - Number(derniereActivite) < PAUSE_REDACTION_MAX_MS;
+  return false;
+}
+
+export function libellePause(raison) {
+  if (raison === "appel") return "En pause : appel en cours";
+  if (raison === "redaction") return "En pause : rédaction en cours";
+  return "";
 }
 
 export function formaterRestant(ms) {
@@ -49,28 +92,26 @@ export function libelleRestant(ms) {
   return reste ? `${minutes} min ${reste} s` : `${minutes} min`;
 }
 
-// Même règle que le serveur : seulement s’il reste 5 minutes ou moins, et pas après l’échéance.
-export function prolongerLocal(exp, maintenant) {
-  const etat = etatMinuteur(exp, maintenant);
-  if (etat.expire) return { ok: false, erreur: "expiree", exp };
-  if (!etat.peutProlonger) return { ok: false, erreur: "trop-tot", exp };
-  return { ok: true, exp: exp + PROLONGATION_MS };
-}
-
-// Démo : le mot de passe est fictif ; on exige seulement qu’il soit présent.
-export function motFourni(valeur) {
-  return String(valeur ?? "").trim().length > 0;
-}
-
-// Annonce au lecteur d’écran au passage des paliers, pas à chaque seconde.
+// Annonce au lecteur d’écran : à l’ouverture de l’avertissement, puis à 1 minute. Pas chaque seconde.
 export function annoncePalier(avant, apres) {
-  if (avant > SEUIL_PROLONGER_MS && apres <= SEUIL_PROLONGER_MS && apres > SEUIL_URGENT_MS) {
-    return "Il reste 5 minutes à la session. Vous pouvez la prolonger de 5 minutes.";
+  if (avant > SEUIL_AVERTIR_MS && apres <= SEUIL_AVERTIR_MS && apres > SEUIL_URGENT_MS) {
+    return "Toujours là ? Pour protéger vos informations, la session se fermera dans 2 minutes si rien ne se passe. Choisissez Rester connecté pour continuer.";
   }
   if (avant > SEUIL_URGENT_MS && apres <= SEUIL_URGENT_MS && apres > 0) {
-    return "Il reste 1 minute à la session.";
+    return "La session se fermera dans 1 minute si rien ne se passe.";
   }
   return "";
+}
+
+function lireReponse(donnees) {
+  if (!Number.isFinite(donnees?.exp) || !Number.isFinite(donnees?.maintenant)) return null;
+  // L’horloge du téléphone peut être décalée : on se cale sur celle du serveur.
+  const ecart = donnees.maintenant - Date.now();
+  return {
+    exp: donnees.exp - ecart,
+    lim: Number.isFinite(donnees.lim) ? donnees.lim - ecart : Infinity,
+    duree: Number.isFinite(donnees.duree) ? donnees.duree * 1000 : null,
+  };
 }
 
 async function lireServeur() {
@@ -84,204 +125,205 @@ async function lireServeur() {
     if (reponse.status === 401 || reponse.type === "opaqueredirect") return { mode: "serveur", expire: true };
     const type = reponse.headers.get("Content-Type") || "";
     if (!reponse.ok || !type.includes("application/json")) return { mode: "local" };
-    const donnees = await reponse.json();
-    if (!Number.isFinite(donnees.exp) || !Number.isFinite(donnees.maintenant)) return { mode: "local" };
-    // L’horloge du téléphone peut être décalée : on se cale sur celle du serveur.
-    const duree = Number.isFinite(donnees.duree) ? donnees.duree * 1000 : DUREE_MS;
-    return { mode: "serveur", exp: donnees.exp - (donnees.maintenant - Date.now()), duree };
+    const lu = lireReponse(await reponse.json());
+    return lu ? { mode: "serveur", ...lu } : { mode: "local" };
   } catch {
     return { mode: "local" };
   }
 }
 
-function expirationLocale(stockage, duree) {
-  const lue = Number(stockage?.getItem(CLE_EXPIRATION_LOCALE));
-  if (Number.isFinite(lue) && lue > Date.now()) return lue;
-  const exp = Date.now() + duree;
-  try { stockage?.setItem(CLE_EXPIRATION_LOCALE, String(exp)); } catch { /* minuteur en mémoire seulement */ }
-  return exp;
+function lireNombre(stockage, cle) {
+  try { return Number(stockage?.getItem(cle)); } catch { return NaN; }
 }
 
-export function demarrerMinuteur({ toast = () => {}, avantDeconnexion = () => {} } = {}) {
+function ecrireNombre(stockage, cle, valeur) {
+  try { stockage?.setItem(cle, String(valeur)); } catch { /* minuteur en mémoire seulement */ }
+}
+
+export function demarrerMinuteur({ toast = () => {}, avantDeconnexion = () => {}, raisonPause = () => "" } = {}) {
   // Les brouillons partent avant toute déconnexion ; une erreur ici ne bloque jamais la sortie.
   const garder = () => { try { avantDeconnexion(); } catch { /* la déconnexion continue */ } };
-  const zone = document.getElementById("minuteur-session");
-  const temps = document.getElementById("minuteur-temps");
-  const bouton = document.getElementById("prolonger-session");
+  const lirePause = () => { try { return raisonPause() || ""; } catch { return ""; } };
   const annonce = document.getElementById("minuteur-annonce");
   const dialogue = document.getElementById("prolonger-dialogue");
   const formulaire = document.getElementById("prolonger-form");
-  const champMot = document.getElementById("prolonger-mot");
-  const erreurMot = document.getElementById("prolonger-erreur");
   const restantDialogue = document.getElementById("prolonger-restant");
-  const decompte = document.getElementById("prolonger-decompte");
-  const titreDialogue = document.getElementById("prolonger-titre");
-  const annuler = document.getElementById("prolonger-annuler");
   const quitter = document.getElementById("prolonger-deconnecter");
-  if (!zone || !temps || !bouton) return;
   let mode = "local";
-  let exp = 0;
-  let precedent = Infinity;
+  let pret = false;
   let fini = false;
   let horloge = 0;
-  let ouvertAuto = false;
+  let precedent = Infinity;
   let duree = dureeEspace(espaceDepuisAdresse(location.hash));
+  let lim = Infinity;
+  let expServeur = 0;
+  // derniereActivite : départ du décompte. derniereFrappe : vraie activité, pour borner la pause de rédaction.
+  let derniereActivite = Date.now();
+  let derniereFrappe = Date.now();
+  let envoiEnCours = false;
+  let dernierePause = "";
 
-  const ouvrirDialogue = (dernieres) => {
-    if (!dialogue || !champMot) return;
-    if (erreurMot) erreurMot.hidden = true;
-    champMot.removeAttribute("aria-invalid");
-    dialogue.classList.toggle("dernieres", dernieres);
-    if (!dialogue.open) dialogue.showModal();
-    // Dans les dernières secondes, le bouton principal a le focus : Entrée prolonge tout de suite.
-    if (dernieres) document.getElementById("prolonger-confirmer")?.focus();
-    else { champMot.focus(); champMot.select(); }
+  // Échéance : depuis la dernière activité, ou repoussée tant qu’une pause tient.
+  const echeance = () => {
+    const raison = lirePause();
+    const enPause = pauseActive(raison, derniereFrappe, Date.now());
+    const depart = enPause ? Date.now() : derniereActivite;
+    return { exp: echeanceInactivite(depart, duree, lim), enPause, raison: enPause ? raison : "" };
+  };
+
+  const signaler = async (force = false) => {
+    if (fini || !pret) return;
+    const maintenant = Date.now();
+    if (!force && !doitSignalerActivite(expServeur, maintenant, duree)) return;
+    if (mode !== "serveur") {
+      expServeur = echeanceInactivite(maintenant, duree, lim);
+      ecrireNombre(window.sessionStorage, CLE_EXPIRATION_LOCALE, expServeur);
+      return;
+    }
+    if (envoiEnCours) return;
+    envoiEnCours = true;
+    try {
+      const reponse = await fetch("/session/activite", {
+        method: "POST",
+        credentials: "same-origin",
+        cache: "no-store",
+        headers: { Accept: "application/json" },
+      });
+      if (reponse.status === 401) { expirer(); return; }
+      const lu = lireReponse(await reponse.json().catch(() => ({})));
+      if (lu) {
+        expServeur = lu.exp;
+        lim = lu.lim;
+      }
+    } catch {
+      /* hors ligne : on réessaiera à la prochaine activité */
+    } finally {
+      envoiEnCours = false;
+    }
+  };
+
+  const activite = () => {
+    if (fini) return;
+    // Pendant l’avertissement, bouger ne suffit pas : on attend le bouton, pour être sûr que quelqu’un est là.
+    if (dialogue?.open) return;
+    derniereActivite = Date.now();
+    derniereFrappe = derniereActivite;
+    signaler();
+  };
+
+  const rester = async () => {
+    derniereActivite = Date.now();
+    derniereFrappe = derniereActivite;
+    precedent = Infinity;
+    await signaler(true);
+    if (fini) return;
+    if (dialogue?.open) dialogue.close();
+    toast("Vous êtes toujours connecté.");
+    if (annonce) annonce.textContent = "Vous êtes toujours connecté.";
   };
 
   const peindre = () => {
-    if (fini || !exp) return;
-    const etat = etatMinuteur(exp, Date.now());
-    temps.textContent = formaterRestant(etat.restant);
-    temps.setAttribute("datetime", `PT${Math.ceil(etat.restant / 1000)}S`);
-    zone.title = `Il reste ${libelleRestant(etat.restant)} à la session. Par sécurité, elle se ferme après ${Math.round(duree / 60000)} minutes.`;
-    zone.classList.toggle("bientot", etat.peutProlonger);
-    zone.classList.toggle("urgent", etat.urgent);
-    bouton.hidden = !etat.peutProlonger;
-    const texte = annoncePalier(precedent, etat.restant);
-    if (texte && annonce) annonce.textContent = texte;
-    if (restantDialogue) restantDialogue.textContent = formaterRestant(etat.restant);
-    if (decompte) decompte.textContent = String(Math.ceil(etat.restant / 1000));
+    if (fini || !pret) return;
+    const maintenant = Date.now();
+    let { exp, enPause, raison } = echeance();
+    // Fin d’une pause : le décompte repart de maintenant, pas d’avant l’appel.
+    if (dernierePause && !raison) {
+      derniereActivite = maintenant;
+      ({ exp, enPause, raison } = echeance());
+    }
+    dernierePause = raison;
+    // Une pause garde le serveur éveillé ; sinon il fermerait la session dans son coin.
+    if (enPause) signaler();
+    const etat = etatMinuteur(exp, maintenant);
+    if (restantDialogue) {
+      restantDialogue.textContent = libelleRestant(etat.restant);
+      restantDialogue.setAttribute("datetime", `PT${Math.ceil(etat.restant / 1000)}S`);
+    }
+    if (!enPause) {
+      const texte = annoncePalier(precedent, etat.restant);
+      if (texte && annonce) annonce.textContent = texte;
+    }
     if (dialogue) {
-      dialogue.classList.toggle("dernieres", etat.dernieres);
-      if (titreDialogue) {
-        titreDialogue.textContent = etat.dernieres ? "Votre session va se fermer" : "Prolonger la session de 5\u00a0minutes";
+      if (!enPause && etat.avertir && !dialogue.open) {
+        garder();
+        dialogue.showModal();
+        document.getElementById("prolonger-confirmer")?.focus();
+      } else if ((enPause || !etat.avertir) && dialogue.open) {
+        dialogue.close();
       }
-      if (annuler) annuler.hidden = etat.dernieres;
     }
-    if (etat.dernieres && !ouvertAuto && !etat.expire) {
-      ouvertAuto = true;
-      garder();
-      ouvrirDialogue(true);
-      if (annonce) annonce.textContent = `Votre session se ferme dans ${Math.ceil(etat.restant / 1000)} secondes. Prolongez ou déconnectez-vous.`;
-    }
-    precedent = etat.restant;
-    if (etat.expire) expirer();
+    precedent = enPause ? Infinity : etat.restant;
+    if (etat.expire) expirer(lim <= maintenant ? "plafond" : "inactivite");
   };
 
-  const expirer = () => {
+  const fermer = (vers, titre, texte) => {
     if (fini) return;
     garder();
     fini = true;
     window.clearInterval(horloge);
-    temps.textContent = "0:00";
-    bouton.hidden = true;
     if (dialogue?.open) dialogue.close();
     if (mode === "serveur") {
       fetch("/deconnexion", { method: "POST", credentials: "same-origin", redirect: "manual", keepalive: true })
         .catch(() => {})
-        .finally(() => location.replace(URL_EXPIREE));
+        .finally(() => location.replace(vers));
       return;
     }
-    try { sessionStorage.removeItem(CLE_EXPIRATION_LOCALE); } catch { /* rien à effacer */ }
-    afficherExpirationLocale({
-      texte: `Par sécurité, la session se ferme après ${Math.round(duree / 60000)} minutes. Reconnectez-vous pour continuer.`,
-    });
-  };
-
-  const prolonger = async () => {
-    if (bouton.disabled) return false;
-    bouton.disabled = true;
     try {
-      if (mode === "serveur") {
-        const reponse = await fetch("/session/prolonger", {
-          method: "POST",
-          credentials: "same-origin",
-          cache: "no-store",
-          headers: { Accept: "application/json" },
-        });
-        if (reponse.status === 401) { expirer(); return false; }
-        const donnees = await reponse.json().catch(() => ({}));
-        if (!reponse.ok || !Number.isFinite(donnees.exp)) {
-          toast(donnees.erreur === "plafond"
-            ? "Le lien d’accès arrive à échéance : la session ne peut pas aller plus loin."
-            : "La session n’a pas pu être prolongée.");
-          return false;
-        }
-        exp = donnees.exp - (donnees.maintenant - Date.now());
-      } else {
-        const resultat = prolongerLocal(exp, Date.now());
-        if (!resultat.ok) return false;
-        exp = resultat.exp;
-        try { sessionStorage.setItem(CLE_EXPIRATION_LOCALE, String(exp)); } catch { /* en mémoire */ }
-      }
-      precedent = Infinity;
-      ouvertAuto = false;
-      toast("Session prolongée de 5 minutes.");
-      if (annonce) annonce.textContent = "Session prolongée de 5 minutes.";
-      peindre();
-      return true;
-    } catch {
-      toast("La session n’a pas pu être prolongée.");
-      return false;
-    } finally {
-      bouton.disabled = false;
-    }
+      sessionStorage.removeItem(CLE_EXPIRATION_LOCALE);
+      sessionStorage.removeItem(CLE_PLAFOND_LOCAL);
+    } catch { /* rien à effacer */ }
+    afficherExpirationLocale({ titre, texte });
   };
 
-  // Sans la boîte (vieux gabarit), on prolonge directement.
-  bouton.addEventListener("click", () => {
-    if (!dialogue || !formulaire || !champMot) { prolonger(); return; }
-    peindre();
-    ouvrirDialogue(etatMinuteur(exp, Date.now()).dernieres);
-  });
-  annuler?.addEventListener("click", () => dialogue.close());
-  quitter?.addEventListener("click", () => {
-    if (fini) return;
-    garder();
-    fini = true;
-    window.clearInterval(horloge);
-    if (dialogue?.open) dialogue.close();
-    if (mode === "serveur") {
-      fetch("/deconnexion", { method: "POST", credentials: "same-origin", redirect: "manual", keepalive: true })
-        .catch(() => {})
-        .finally(() => location.replace("/connexion"));
-      return;
-    }
-    try { sessionStorage.removeItem(CLE_EXPIRATION_LOCALE); } catch { /* rien à effacer */ }
-    afficherExpirationLocale({ titre: "Vous êtes déconnecté", texte: "La session est fermée. Reconnectez-vous pour continuer." });
-  });
-  formulaire?.addEventListener("submit", async (evenement) => {
+  const expirer = (pourquoi = "inactivite") => {
+    fermer(URL_EXPIREE, "Vous avez été déconnecté", pourquoi === "plafond"
+      ? "Pour protéger vos informations, une session ne reste pas ouverte plus de quelques heures. Vos brouillons sont gardés. Reconnectez-vous pour continuer."
+      : "Pour protéger vos informations, la session s’est fermée après un moment sans activité. Vos brouillons sont gardés. Reconnectez-vous pour continuer.");
+  };
+
+  quitter?.addEventListener("click", () => fermer("/connexion", "Vous êtes déconnecté", "La session est fermée. Reconnectez-vous pour continuer."));
+  formulaire?.addEventListener("submit", (evenement) => {
     evenement.preventDefault();
     evenement.stopPropagation();
-    if (!motFourni(champMot.value)) {
-      champMot.setAttribute("aria-invalid", "true");
-      if (erreurMot) {
-        erreurMot.textContent = "Entrez votre mot de passe.";
-        erreurMot.hidden = false;
-      }
-      champMot.focus();
-      return;
-    }
-    const ok = await prolonger();
-    if (ok && dialogue.open) {
-      dialogue.close();
-      bouton.focus?.();
-    }
+    rester();
+  });
+  // Échap est aussi une action simple : il garde la session ouverte.
+  dialogue?.addEventListener("cancel", (evenement) => {
+    evenement.preventDefault();
+    rester();
   });
 
   const synchroniser = async () => {
     const lu = await lireServeur();
     mode = lu.mode;
-    if (lu.expire) { exp = Date.now(); peindre(); return; }
-    if (lu.duree) duree = lu.duree;
-    exp = lu.mode === "serveur" ? lu.exp : expirationLocale(window.sessionStorage, duree);
-    zone.hidden = false;
+    pret = true;
+    if (lu.expire) { expirer(); return; }
+    if (mode === "serveur") {
+      if (lu.duree) duree = lu.duree;
+      expServeur = lu.exp;
+      lim = lu.lim;
+      // L’échéance du serveur dit quand a eu lieu la dernière activité connue.
+      derniereActivite = Math.min(Date.now(), expServeur - duree);
+    } else {
+      const stockage = window.sessionStorage;
+      const limLue = lireNombre(stockage, CLE_PLAFOND_LOCAL);
+      lim = Number.isFinite(limLue) && limLue > Date.now() ? limLue : Date.now() + plafondEspace(espaceDepuisAdresse(location.hash));
+      ecrireNombre(stockage, CLE_PLAFOND_LOCAL, lim);
+      const expLue = lireNombre(stockage, CLE_EXPIRATION_LOCALE);
+      expServeur = Number.isFinite(expLue) && expLue > Date.now() ? expLue : echeanceInactivite(Date.now(), duree, lim);
+      ecrireNombre(stockage, CLE_EXPIRATION_LOCALE, expServeur);
+      derniereActivite = Math.min(Date.now(), expServeur - duree);
+    }
+    derniereFrappe = derniereActivite;
     peindre();
   };
 
+  for (const type of EVENEMENTS_ACTIVITE) {
+    window.addEventListener(type, activite, { capture: true, passive: true });
+  }
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState !== "visible" || fini) return;
-    // Une autre fenêtre a pu prolonger : on relit le serveur.
+    // Un autre onglet a pu garder la session ouverte : on relit le serveur.
     if (mode === "serveur") synchroniser();
     else peindre();
   });
@@ -292,8 +334,8 @@ export function demarrerMinuteur({ toast = () => {}, avantDeconnexion = () => {}
 }
 
 function afficherExpirationLocale({
-  titre = "Session expirée",
-  texte = "Par sécurité, la session s’est fermée. Reconnectez-vous pour continuer.",
+  titre = "Vous avez été déconnecté",
+  texte = "Pour protéger vos informations, la session s’est fermée. Reconnectez-vous pour continuer.",
 } = {}) {
   const cadre = document.querySelector(".admin-cadre");
   if (cadre) cadre.inert = true;

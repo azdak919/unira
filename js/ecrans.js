@@ -55,11 +55,8 @@ export function htmlDemandes(personne, type, etiquette = "Demande") {
     const pour = titreElement(element, demande.elementType);
     return `<article class="panel demande-carte">
       <p class="etiquette">${echapper(etiquette)}</p>
-      <h3>${echapper(qui)}</h3>
-      <dl class="demande-faits">
-        <div><dt>Pour</dt><dd>${echapper(pour)}</dd></div>
-        <div><dt>Durée</dt><dd>Jusqu’à ce que vous le retiriez</dd></div>
-      </dl>
+      <p class="demande-phrase"><strong>${echapper(qui)}</strong> demande à voir : <strong>${echapper(pour)}</strong></p>
+      <p class="meta">Si vous acceptez, l’accès dure jusqu’à ce que vous le retiriez, dans Accès.</p>
       <div class="actions">
         <button type="button" class="btn primary acces-bouton" data-reponse-demande="${echapper(demande.id)}" data-decision="accepter">Accepter</button>
         <button type="button" class="btn acces-bouton" data-reponse-demande="${echapper(demande.id)}" data-decision="refuser">Refuser</button>
