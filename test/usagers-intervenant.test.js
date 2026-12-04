@@ -1,0 +1,168 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+
+import scenario from "../data/scenario.json" with { type: "json" };
+import {
+  ajouterUsager,
+  changerAcces,
+  classerAcces,
+  enregistrerDemandeAcces,
+  personnesInitiales,
+  traceConsentement,
+  trouverPersonne,
+} from "../js/store.js";
+
+const moment = { date: "2026-12-04", heure: "10:15" };
+const app = readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
+
+test("créer un usager l’ajoute et le rend sélectionnable", () => {
+  const personnes = personnesInitiales(scenario);
+  const avant = personnes.length;
+  const incomplet = ajouterUsager(personnes, { prenom: "", nom: "Roy" });
+  assert.equal(incomplet.ok, false);
+  assert.equal(personnes.length, avant);
+
+  const cree = ajouterUsager(personnes, {
+    prenom: "Lina",
+    nom: "Gagnon",
+    contact: "418 555-0199",
+    note: "Passe le matin.",
+  });
+  assert.equal(cree.ok, true);
+  assert.equal(personnes.length, avant + 1);
+  assert.equal(trouverPersonne(personnes, cree.personne.id), cree.personne);
+  assert.equal(cree.personne.prenom, "Lina");
+  assert.equal(cree.personne.nom, "Gagnon");
+  assert.equal(cree.personne.telephone, "418 555-0199");
+  assert.equal(cree.personne.courriel, "");
+  assert.equal(cree.personne.noteAccueil, "Passe le matin.");
+  assert.equal(cree.personne.ajoutDemo, true);
+  assert.deepEqual(cree.personne.courriels, []);
+  assert.equal(classerAcces(cree.personne).actifs.length, 0);
+
+  const courriel = ajouterUsager(personnes, {
+    prenom: "Noam",
+    nom: "Roy",
+    contact: "noam@exemple.qc",
+  });
+  assert.equal(courriel.ok, true);
+  assert.equal(courriel.personne.courriel, "noam@exemple.qc");
+  assert.equal(courriel.personne.telephone, "");
+  assert.notEqual(courriel.personne.id, cree.personne.id);
+
+  const homonyme = ajouterUsager(personnes, { prenom: "Lina", nom: "Gagnon" });
+  assert.equal(homonyme.ok, true);
+  assert.notEqual(homonyme.personne.id, cree.personne.id);
+  assert.equal(trouverPersonne(personnes, homonyme.personne.id).prenom, "Lina");
+});
+
+test("une demande d’accès simple reste en attente", () => {
+  const personnes = personnesInitiales(scenario);
+  const vide = enregistrerDemandeAcces(personnes, "mathieu", {
+    elements: [],
+    duree: "30",
+    motif: "Préparer le rendez-vous",
+  }, moment);
+  assert.equal(vide.erreur, "elements");
+
+  const resultat = enregistrerDemandeAcces(personnes, "mathieu", {
+    elements: ["courrier", "agenda"],
+    duree: "30",
+    motif: "Préparer le rendez-vous de jeudi",
+    organisme: "Maison des Berges",
+    contact: "Samira Nguyen",
+  }, moment);
+  assert.equal(resultat.ok, true);
+  assert.equal(resultat.acces.statut, "en-attente");
+  assert.equal(resultat.acces.equipeSoins, false);
+  assert.equal(traceConsentement(resultat.acces), null);
+  assert.match(resultat.acces.portee, /Courrier et papiers/);
+  assert.match(resultat.acces.portee, /Agenda et rendez-vous/);
+  assert.equal(resultat.acces.duree, "30 jours");
+  assert.equal(resultat.acces.motifDemande, "Préparer le rendez-vous de jeudi");
+  assert.equal(classerAcces(resultat.personne).attente.some((acces) => acces.id === resultat.acces.id), true);
+  assert.equal(resultat.personne.courriels.some((courriel) => /Préparer le rendez-vous/.test(courriel.texte || "")), false);
+});
+
+test("un consentement déjà donné exige le lieu, la date et l’heure, puis se retire", () => {
+  const personnes = personnesInitiales(scenario);
+  const sansLieu = enregistrerDemandeAcces(personnes, "mathieu", {
+    elements: ["notes"],
+    duree: "7",
+    motif: "Relire la note d’accueil",
+    consentementDejaDonne: true,
+    lieu: "",
+    date: "2026-12-04",
+    heure: "09:30",
+  }, moment);
+  assert.equal(sansLieu.erreur, "consentement");
+
+  const sansDate = enregistrerDemandeAcces(personnes, "mathieu", {
+    elements: ["notes"],
+    duree: "7",
+    motif: "Relire la note d’accueil",
+    consentementDejaDonne: true,
+    lieu: "Maison des Berges — accueil",
+    date: "2026-13-40",
+    heure: "09:30",
+  }, moment);
+  assert.equal(sansDate.erreur, "consentement");
+
+  const sansHeure = enregistrerDemandeAcces(personnes, "mathieu", {
+    elements: ["notes"],
+    duree: "7",
+    motif: "Relire la note d’accueil",
+    consentementDejaDonne: true,
+    lieu: "Maison des Berges — accueil",
+    date: "2026-12-04",
+    heure: "25:00",
+  }, moment);
+  assert.equal(sansHeure.erreur, "consentement");
+  assert.equal(classerAcces(trouverPersonne(personnes, "mathieu")).actifs.some((acces) => acces.consentement), false);
+
+  const resultat = enregistrerDemandeAcces(personnes, "mathieu", {
+    elements: ["courrier", "notes"],
+    duree: "retrait",
+    motif: "Accompagner le dépôt du courrier",
+    consentementDejaDonne: true,
+    lieu: "Maison des Berges — accueil",
+    date: "2026-12-04",
+    heure: "09:30",
+    note: "Donné au comptoir, en présence de la personne.",
+    organisme: "Maison des Berges",
+    contact: "Samira Nguyen",
+  }, moment);
+  assert.equal(resultat.ok, true);
+  assert.equal(resultat.acces.statut, "actif");
+  assert.equal(resultat.acces.duree, "Jusqu’au retrait");
+  assert.equal(resultat.acces.dateFin, null);
+  const trace = traceConsentement(resultat.acces);
+  assert.equal(trace.lieu, "Maison des Berges — accueil");
+  assert.equal(trace.date, "2026-12-04");
+  assert.equal(trace.heure, "09:30");
+  assert.match(trace.note, /comptoir/);
+  assert.equal(classerAcces(resultat.personne).actifs.some((acces) => acces.id === resultat.acces.id), true);
+
+  const retire = changerAcces(personnes, "mathieu", resultat.acces.id, "retirer", moment, "Retiré par la personne");
+  assert.equal(retire.ok, true);
+  assert.equal(retire.acces.statut, "inactif");
+  assert.equal(retire.acces.motif, "retire");
+  assert.equal(traceConsentement(retire.acces).lieu, "Maison des Berges — accueil");
+  assert.equal(traceConsentement(retire.acces).heure, "09:30");
+  assert.equal(classerAcces(retire.personne).actifs.some((acces) => acces.id === resultat.acces.id), false);
+  assert.equal(classerAcces(retire.personne).inactifs.some((acces) => acces.id === resultat.acces.id), true);
+  assert.equal(retire.personne.courriels.length, trouverPersonne(personnesInitiales(scenario), "mathieu").courriels.length);
+});
+
+test("l’espace intervenant nomme le choix d’usager et le consentement déjà donné", () => {
+  assert.match(app, /Ajouter un usager/);
+  assert.match(app, /Changer d’usager/);
+  assert.match(app, /Un consentement a déjà été donné/);
+  assert.match(app, /Demander l’accès/);
+  assert.match(app, /id="consentement-lieu"/);
+  assert.match(app, /id="consentement-date"/);
+  assert.match(app, /id="consentement-heure"/);
+  assert.doesNotMatch(app, /équipe de soins/);
+  assert.doesNotMatch(app, /tison\.pro/i);
+});
