@@ -244,7 +244,7 @@
           "expediteur": "info@membres.exemple",
           "destinataire": "mathieu.berube@membres.exemple",
           "objet": "Votre adresse de correspondance",
-          "texte": "Bonjour Mathieu,\n\nVotre adresse de correspondance est active :\n\n120, rue des Berges, bureau 2, Québec\n\nCette adresse ne révèle pas votre lieu de vie. Elle reste la même si vous déménagez. Le courrier ordinaire peut être ouvert et numérisé, selon votre choix. Les enveloppes rigides vous sont remises fermées.\n\nLouise Bérubé peut récupérer le courrier avec la procuration, jusqu’au 20 décembre 2026.\n\nUnira",
+          "texte": "Bonjour Mathieu,\n\nVotre adresse de correspondance est active :\n\n120, rue des Berges, bureau 2, Québec\n\nCette adresse ne révèle pas votre lieu de vie. Elle reste la même si vous déménagez. Le courrier ordinaire peut être ouvert et numérisé, selon votre choix. Les enveloppes rigides vous sont remises fermées.\n\nVotre personne de confiance peut récupérer le courrier avec la procuration, jusqu’au 20 décembre 2026.\n\nUnira",
           "date": "2026-09-04",
           "heure": "10:00",
           "lu": true,
@@ -643,7 +643,7 @@
         "protection": true,
         "procuration": {
           "active": true,
-          "nom": "Louise Bérubé",
+          "nom": "Personne de confiance",
           "lien": "Proche",
           "jusqua": "2026-12-20"
         }
@@ -669,7 +669,7 @@
         },
         {
           "id": "ct-louise",
-          "nom": "Louise Bérubé",
+          "nom": "Personne de confiance",
           "lien": "Personne de confiance",
           "numero": "418 555-0190"
         },
@@ -694,7 +694,7 @@
         {
           "id": "appel-louise",
           "sens": "sortant",
-          "nom": "Louise Bérubé",
+          "nom": "Personne de confiance",
           "organisme": "Personne de confiance",
           "numero": "418 555-0190",
           "date": "2026-12-02",
@@ -724,12 +724,12 @@
       ],
       "relais": {
         "organisme": "Lauberivière",
-        "confiance": "Louise Bérubé"
+        "confiance": ""
       },
       "recuperation": {
         "voie": "relais",
         "organisme": "Lauberivière",
-        "confiance": "Louise Bérubé",
+        "confiance": "",
         "etat": "prete",
         "date": "2026-11-30",
         "heure": "09:00"
@@ -1428,7 +1428,7 @@
         },
         {
           "id": "conv-louise",
-          "nom": "Louise Bérubé",
+          "nom": "Personne de confiance",
           "contactId": "ct-louise",
           "numero": "418 555-0190",
           "lien": "Personne de confiance",
@@ -1535,7 +1535,7 @@
             {
               "id": "alerte-courrier",
               "de": "entrant",
-              "texte": "Nouveau courrier au comptoir : une lettre de suivi, fermée. Vous pouvez la retirer, ou laisser Louise Bérubé la prendre avec la procuration.",
+              "texte": "Nouveau courrier au comptoir : une lettre de suivi, fermée. Vous pouvez la retirer, ou laisser votre personne de confiance la prendre avec la procuration.",
               "date": "2026-11-28",
               "heure": "15:12",
               "lu": true

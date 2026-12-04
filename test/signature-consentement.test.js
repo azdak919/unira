@@ -369,7 +369,8 @@ test("l’interface nomme le dépôt, l’envoi et la signature sans anglicisme"
   assert.match(piece, /Horodaté le/);
   assert.match(piece, /data-pdf-document="document-test"/);
   assert.match(app, /Lire et signer/);
-  assert.match(app, /Formulaire de consentement à signer/);
+  assert.match(app, /choix à faire/);
+  assert.match(app, /#\/membre\/acces\/signer\//);
   assert.match(css, /\.canevas-signature/);
   assert.match(css, /word-break:\s*break-all/);
   const tout = `${app}\n${ui}\n${page}\n${ecran}`;

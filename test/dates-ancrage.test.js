@@ -85,7 +85,7 @@ test("un appel composé s’ajoute en tête des appels récents", () => {
   const avant = trouverPersonne(personnes, "mathieu").appelsRecents.length;
   const ajoute = ajouterAppelRecent(personnes, "mathieu", {
     sens: "sortant",
-    nom: "Louise Bérubé",
+    nom: "Personne de confiance",
     organisme: "Personne de confiance",
     numero: "418 555-0190",
     date: "2026-12-03",

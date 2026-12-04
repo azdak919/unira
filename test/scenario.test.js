@@ -371,7 +371,7 @@ test("les cinq ajouts restent portables, privés et synchronisés", () => {
   assert.equal(mathieu.alertes.length, avantAlertes + 1);
   assert.match(mathieu.alertes[0].texte, /enveloppe vous attend/);
   assert.equal(dateRappelDomiciliation(mathieu.domiciliation.echeance), "2027-03-01");
-  assert.equal(reglerProcuration(personnes, "mathieu", { active: false, nom: "Louise Bérubé", jusqua: "2026-12-20" }).ok, true);
+  assert.equal(reglerProcuration(personnes, "mathieu", { active: false, nom: "Personne de confiance", jusqua: "2026-12-20" }).ok, true);
   assert.equal(mathieu.domiciliation.procuration.active, false);
   assert.equal(evenementsAgenda(mathieu).some((evenement) => evenement.id === "domiciliation"), true);
 
