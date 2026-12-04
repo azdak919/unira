@@ -329,8 +329,9 @@ test("l’interface nomme le dépôt, l’envoi et la signature sans anglicisme"
     durees: DUREES_ACCES,
     motifs: CHOIX["motifs-acces"],
   });
-  assert.match(page, /Déposer un document de consentement signé/);
-  assert.match(page, /Envoyer un formulaire de consentement à signer/);
+  assert.match(page, /Demander un consentement/);
+  assert.match(page, /Comment la personne consent/);
+  assert.match(page, /Passer à la signature/);
   assert.match(page, /id="apercu-depot"/);
   assert.match(page, /Accès couverts/);
   assert.match(page, /value="autre"/);

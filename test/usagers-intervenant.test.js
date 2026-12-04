@@ -159,11 +159,12 @@ test("un consentement déjà donné exige le lieu, la date et l’heure, puis se
 test("l’espace intervenant nomme le choix d’usager et le consentement déjà donné", () => {
   assert.match(app, /Ajouter un usager/);
   assert.match(app, /Changer d’usager/);
-  assert.match(app, /Un consentement a déjà été donné/);
-  assert.match(app, /Demander l’accès/);
-  assert.match(app, /id="consentement-lieu"/);
-  assert.match(app, /id="consentement-date"/);
-  assert.match(app, /id="consentement-heure"/);
+  const ui = readFileSync(new URL("../js/consentement-ui.js", import.meta.url), "utf8");
+  assert.match(ui, /Déjà donné de vive voix/);
+  assert.match(app, /htmlRecueilConsentement/);
+  assert.match(ui, /id="consentement-lieu"/);
+  assert.match(ui, /id="consentement-date"/);
+  assert.match(ui, /id="consentement-heure"/);
   assert.doesNotMatch(app, /équipe de soins/);
   assert.doesNotMatch(app, /tison\.pro/i);
 });

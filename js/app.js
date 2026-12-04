@@ -84,6 +84,7 @@ import {
   passeFiltreBillet,
   billetVisiblePour,
   accesCompletActif,
+  domaineCouvert,
   accesEquipeActif,
   aideGeneraliseeActive,
   donnerAideGeneralisee,
@@ -105,6 +106,7 @@ import {
   ajouterNote,
   ajouterPieceIdentite,
   assurerConversations,
+  dernierMessage,
   consommerJeton,
   courrielNonLu,
   compterCanauxNonLus,
@@ -181,7 +183,7 @@ import {
 } from "./appel.js";
 import { memoriserRetour, transmettreRetour } from "./retours.js";
 import { brancherCanevas, remplacerApercuFichier } from "./canevas-signature.js";
-import { htmlEcranSignature, htmlPieceSignee, htmlRecueilConsentement } from "./consentement-ui.js";
+import { basculerModeConsentement, htmlEcranSignature, htmlPieceSignee, htmlRecueilConsentement } from "./consentement-ui.js";
 
 pdfjs.GlobalWorkerOptions.workerSrc = new URL("../vendor/pdfjs/pdf.worker.min.js", import.meta.url).href;
 const POLICE_PDF = new URL("../vendor/pdfjs/standard_fonts/", import.meta.url).href;
@@ -252,6 +254,7 @@ const STATUTS_RDV = { confirme: "Confirmé", "a-confirmer": "À confirmer", repo
 let filtreDemarche = { personne: "", statut: "" };
 let rechercheUsager = "";
 let ajoutUsagerOuvert = false;
+let signatureSurPlace = null;
 let filtreBillet = "tous";
 let filtreDocument = "tous";
 let agenda = { mois: "", jour: "", evenement: "", personne: "" };
@@ -446,7 +449,7 @@ function boutonsAcces(acces, personneId, role) {
   const base = `data-personne="${echapper(personneId)}" data-acces-id="${echapper(acces.id)}"`;
   if (acces.statut === "a-signer") {
     if (role === "membre") {
-      return `<a class="btn primary acces-bouton" href="#/membre/acces/signer/${echapper(acces.id)}">Lire et signer</a>`;
+      return `<a class="btn primary acces-bouton" href="#/membre/acces/signer/${echapper(acces.id)}">Lire et signer</a><button type="button" class="btn acces-bouton" data-acces-action="refuser" ${base}>Refuser</button>`;
     }
     return `<button type="button" class="btn acces-bouton" data-acces-action="annuler" ${base}>Annuler le formulaire</button>`;
   }
@@ -478,8 +481,10 @@ function htmlTraceAcces(acces) {
   const mode = acces.consentement?.mode;
   const titre = mode === "document"
     ? "Document de consentement déposé."
-    : mode === "signature"
-      ? "Consentement signé dans l’espace de la personne."
+    : mode === "signature-sur-place"
+      ? "Consentement signé en personne, sur l’écran de l’intervenant."
+      : mode === "signature"
+        ? "Consentement signé dans l’espace de la personne."
       : "Un consentement a déjà été donné.";
   return `<p class="meta">${titre}</p>
     <dl class="demande-faits trace-consentement">
@@ -635,25 +640,6 @@ function htmlTraceConsentement(personne) {
   if (!journal.length) return "";
   const lignes = journal.map((entree) => `<li>${echapper(entree.action)} <span class="meta">${echapper(formaterMoment(entree.date, entree.heure))}</span></li>`).join("");
   return `<section class="section" id="trace-consentement"><h2>Trace des choix</h2><ul class="journal">${lignes}</ul></section>`;
-}
-
-function htmlConsentementDeja() {
-  const choix = personnes.map((personne) => `<option value="${echapper(personne.id)}">${echapper(nomComplet(personne))}</option>`).join("");
-  return `<form class="panel consentement-deja" id="consentement-deja" data-action="consentement-deja" novalidate>
-    <h2>Un consentement a déjà été donné</h2>
-    <p class="meta">Le consentement a été recueilli hors de cet écran. Cochez les accès qu’il couvre. La personne peut toujours le retirer.</p>
-    <div class="field"><label for="consent-personne">Personne</label><select id="consent-personne" name="personne">${choix}</select></div>
-    ${htmlAccesCouverts({ nom: "acces", legende: "Accès couverts par ce consentement" })}
-    ${htmlCases({ nom: "lieu-type", legende: "Lieu courant", options: CHOIX["lieux-consentement"], obligatoire: false })}
-    <div class="consentement-ligne">
-      <div class="field"><label for="consent-lieu">Lieu</label><input id="consent-lieu" name="lieu" maxlength="120" autocomplete="off" placeholder="Comptoir, salle, adresse"></div>
-      <div class="field"><label for="consent-date">Date</label><input id="consent-date" name="date" type="date" value="${echapper(scenario?.aujourdhui || "")}"></div>
-      <div class="field"><label for="consent-heure">Heure</label><input id="consent-heure" name="heure" type="text" inputmode="numeric" value="10 h 30" placeholder="10 h 30" maxlength="8" autocomplete="off"></div>
-    </div>
-    <div class="field"><label for="consent-note">Note</label><textarea id="consent-note" name="note" maxlength="500" rows="3"></textarea></div>
-    <span class="field-error" id="erreur-consentement" hidden></span>
-    <div class="actions"><button class="btn primary" type="submit">Enregistrer le consentement</button></div>
-  </form>`;
 }
 
 function vueSignatureMembre(personne, accesId) {
@@ -1292,48 +1278,6 @@ function ligneContactAjout(personne) {
   return "";
 }
 
-function choixHeure(heure) {
-  const [heures, minutes] = String(heure || "00:00").split(":");
-  const heuresOptions = Array.from({ length: 24 }, (_, indice) => {
-    const valeur = String(indice).padStart(2, "0");
-    return `<option value="${valeur}"${valeur === heures ? " selected" : ""}>${valeur}</option>`;
-  }).join("");
-  const minutesOptions = Array.from({ length: 60 }, (_, indice) => {
-    const valeur = String(indice).padStart(2, "0");
-    return `<option value="${valeur}"${valeur === minutes ? " selected" : ""}>${valeur}</option>`;
-  }).join("");
-  return `<div class="paire-heure"><select id="consentement-heure" name="heures" aria-label="Heure">${heuresOptions}</select><span aria-hidden="true">h</span><select id="consentement-minute" name="minutes" aria-label="Minutes">${minutesOptions}</select></div>`;
-}
-
-function formulaireDemandeAcces(personne) {
-  const maintenant = new Date();
-  const date = dateIsoLocale(maintenant);
-  const heure = heureIsoLocale(maintenant);
-  const durees = DUREES_ACCES.map(([id, libelle]) => `<option value="${echapper(id)}"${id === "retrait" ? " selected" : ""}>${echapper(libelle)}</option>`).join("");
-  return `<form class="demande-acces" id="form-demande-acces" data-action="demande-cible" novalidate>
-    <h2 id="demande-acces-titre">Demander l’accès</h2>
-    <p class="meta">Sans consentement déjà donné, la demande reste en attente. La personne accepte ou refuse.</p>
-    <input type="hidden" name="personne" value="${echapper(personne.id)}">
-    ${htmlAccesCouverts({ nom: "element", legende: "Accès couverts", classe: "choix-elements" })}
-    <div class="field"><label for="demande-duree">Durée</label><select id="demande-duree" name="duree">${durees}</select></div>
-    <div class="field"><label for="demande-motif">Motif</label><input id="demande-motif" name="motif" maxlength="240" autocomplete="off"></div>
-    <label class="ligne-choix consentement-option" for="consentement-deja">
-      <input type="checkbox" name="consentement" id="consentement-deja" aria-controls="champs-consentement" aria-expanded="false">
-      <span>Un consentement a déjà été donné</span>
-    </label>
-    <div id="champs-consentement" class="champs-consentement" hidden>
-      <div class="field"><label for="consentement-lieu">Lieu</label><input id="consentement-lieu" name="lieu" maxlength="160" autocomplete="off" placeholder="Maison des Berges — accueil"></div>
-      <div class="champs-moment">
-        <div class="field"><label for="consentement-date">Date</label><input id="consentement-date" name="date" type="text" inputmode="numeric" maxlength="10" value="${date}" placeholder="aaaa-mm-jj" autocomplete="off"></div>
-        <div class="field"><label for="consentement-heure">Heure</label>${choixHeure(heure)}</div>
-      </div>
-      <div class="field"><label for="consentement-note">Note <span class="meta">(facultatif)</span></label><input id="consentement-note" name="note" maxlength="400" autocomplete="off"></div>
-    </div>
-    <span class="field-error" id="erreur-demande-cible" hidden></span>
-    <div class="actions"><button class="btn primary" type="submit" id="envoyer-demande">Envoyer la demande</button></div>
-  </form>`;
-}
-
 function htmlEnteteUsager(personne) {
   const options = [...personnes]
     .sort((a, b) => nomComplet(a).localeCompare(nomComplet(b), "fr"))
@@ -1413,16 +1357,47 @@ function zoneBillets(personne) {
 function zoneAcces(personne) {
   const recents = listeAcces(personne).filter((acces) => acces.elements || acces.consentement || acces.formulaire);
   const cartes = recents.map((acces) => carteAcces(acces, personne, "intervenant", { compact: true })).join("");
+  const enCours = signatureSurPlace?.personneId === personne.id
+    ? listeAcces(personne).find((acces) => acces.id === signatureSurPlace.accesId && acces.statut === "a-signer")
+    : null;
+  if (!enCours) signatureSurPlace = null;
   const maintenant = new Date();
-  return `<section class="zone-usager zone-acces" aria-labelledby="recueil-titre">
-    ${htmlRecueilConsentement({
+  const formulaire = enCours
+    ? htmlEcranSignature({ acces: enCours, personneNom: nomComplet(personne), personneId: personne.id, surPlace: true })
+    : htmlRecueilConsentement({
       personneId: personne.id,
       date: dateIsoLocale(maintenant),
+      heure: heureIsoLocale(maintenant),
       durees: DUREES_ACCES,
       motifs: CHOIX["motifs-acces"],
-    })}
-    ${formulaireDemandeAcces(personne)}
+    });
+  return `<section class="zone-usager zone-acces" aria-labelledby="${enCours ? "ecran-signature-titre" : "recueil-titre"}">
+    ${formulaire}
     ${cartes ? `<div class="pile demandes-enregistrees">${cartes}</div>` : ""}
+  </section>`;
+}
+
+function zoneMessages(personne) {
+  if (!domaineCouvert(personne, "messages")) return "";
+  const courriels = (personne.courriels || [])
+    .filter((courriel) => courriel.dossier !== "envoyes")
+    .slice(0, 3)
+    .map((courriel) => `<li>${echapper(courriel.objet || "Sans objet")} <span class="meta">${echapper(courriel.auteurNom || courriel.expediteur || "")}</span></li>`)
+    .join("");
+  const textos = assurerConversations(personne)
+    .slice(0, 3)
+    .map((conversation) => {
+      const dernier = dernierMessage(conversation);
+      return `<li>${echapper(conversation.nom || conversation.numero || "Contact")}${dernier?.texte ? ` <span class="meta">${echapper(String(dernier.texte).slice(0, 80))}</span>` : ""}</li>`;
+    })
+    .join("");
+  return `<section class="zone-usager" aria-labelledby="zone-messages">
+    <h2 id="zone-messages">Messages</h2>
+    <p class="meta">Visibles parce que le consentement couvre la lecture des messages.</p>
+    <h3>Courriel</h3>
+    ${courriels ? `<ul class="liste-claire">${courriels}</ul>` : "<p>Aucun courriel reçu.</p>"}
+    <h3>Messagerie texte</h3>
+    ${textos ? `<ul class="liste-claire">${textos}</ul>` : "<p>Aucune conversation.</p>"}
   </section>`;
 }
 
@@ -1431,6 +1406,7 @@ function vueEspaceUsager(personne) {
     ${htmlEnteteUsager(personne)}
     <div class="zones-usager">
       ${zoneAcces(personne)}
+      ${zoneMessages(personne)}
       ${zoneDocuments(personne)}
       ${zoneSuivi(personne)}
       ${zoneBillets(personne)}
@@ -3206,6 +3182,15 @@ function onClic(event) {
     return;
   }
   if (gererClicInterface(event)) return;
+  const annulerSurPlace = event.target.closest("[data-annuler-sur-place]");
+  if (annulerSurPlace) {
+    changerAcces(personnes, annulerSurPlace.dataset.personne, annulerSurPlace.dataset.annulerSurPlace, "annuler", momentDemo(scenario));
+    signatureSurPlace = null;
+    sauvegarder();
+    afficher({ focus: "recueil-titre" });
+    toast("Signature annulée. Aucun accès n’a été donné.");
+    return;
+  }
   const acces = event.target.closest("[data-acces-action]");
   if (acces) {
     const moment = momentDemo(scenario);
@@ -3556,16 +3541,8 @@ function onChangement(event) {
     location.hash = cible;
     return;
   }
-  if (event.target.id === "consentement-deja") {
-    const bloc = document.getElementById("champs-consentement");
-    const bouton = event.target.form?.querySelector("[type=submit]");
-    const ouvert = event.target.checked;
-    if (bloc) bloc.hidden = !ouvert;
-    event.target.setAttribute("aria-expanded", ouvert ? "true" : "false");
-    for (const id of ["consentement-lieu", "consentement-date", "consentement-heure", "consentement-minute"]) {
-      document.getElementById(id)?.setAttribute("aria-required", ouvert ? "true" : "false");
-    }
-    if (bouton) bouton.textContent = ouvert ? "Enregistrer l’accès" : "Envoyer la demande";
+  if (event.target.matches("[data-mode-consentement]")) {
+    basculerModeConsentement(event.target.form, event.target.value);
     return;
   }
   if (event.target.id === "filtre-personne" || event.target.id === "filtre-statut") {
@@ -3665,28 +3642,31 @@ function preparerCanevasSignature() {
   majBoutonSignature();
 }
 
-function messageDepotConsentement(erreur) {
+function messageConsentement(erreur) {
   return {
     nom: "Indiquez le nom du document.",
     fichier: "Choisissez un fichier PDF ou une image.",
     taille: "Ce fichier est trop lourd pour cette démo. Choisissez un fichier plus petit.",
     elements: "Cochez au moins un accès, ou précisez Autre.",
     precision: "Précisez l’autre accès.",
-    duree: "Choisissez une durée.",
-    consentement: "Indiquez le lieu et une date valide.",
-    personne: "Choisissez un usager.",
-  }[erreur] || "Le document n’a pas pu être déposé.";
-}
-
-function messageEnvoiConsentement(erreur) {
-  return {
-    elements: "Cochez au moins un accès, ou précisez Autre.",
-    precision: "Précisez l’autre accès.",
+    "motif-precision": "Précisez l’autre motif.",
     duree: "Choisissez une durée.",
     motif: "Cochez un motif, ou précisez Autre.",
+    consentement: "Indiquez le lieu, une date (aaaa-mm-jj) et une heure (hh:mm).",
     personne: "Choisissez un usager.",
-  }[erreur] || "Le formulaire n’a pas pu être envoyé.";
+  }[erreur] || "Le consentement n’a pas pu être enregistré.";
 }
+
+const CHAMP_ERREUR_CONSENTEMENT = {
+  nom: "#depot-nom",
+  fichier: "#fichier-consentement",
+  taille: "#fichier-consentement",
+  elements: "#acces-complet",
+  precision: "#acces-precision",
+  "motif-precision": "#motif-precision",
+  motif: "[name=motif]",
+  consentement: "#consentement-lieu",
+};
 
 async function lireContenuConsentement(fichier) {
   if (!fichier) return "";
@@ -3704,52 +3684,91 @@ async function lireContenuConsentement(fichier) {
   });
 }
 
-async function deposerConsentementDepuisFormulaire(form, donnees, moment) {
-  const acces = lireAccesCouverts(donnees, "depot-acces");
-  if (!acces.ok) {
-    montrerErreur(form, messageDepotConsentement(acces.erreur === "vide" ? "elements" : acces.erreur), acces.erreur === "precision" ? "#depot-acces-precision" : "#depot-nom");
-    return;
-  }
-  const fichier = form.querySelector("input[type=file]")?.files?.[0];
-  const contenu = await lireContenuConsentement(fichier);
-  const resultat = deposerConsentementSigne(personnes, String(donnees.get("personne") || ""), {
-    nom: donnees.get("nom"),
-    fichier: fichier?.name || "",
-    contenu: contenu === "trop-gros" ? "" : contenu,
+async function recueillirConsentement(form, donnees, moment) {
+  const erreur = (code) => montrerErreur(form, messageConsentement(code), CHAMP_ERREUR_CONSENTEMENT[code] || "#form-consentement");
+  const acces = lireAccesCouverts(donnees, "acces");
+  if (!acces.ok) return erreur(acces.erreur === "vide" ? "elements" : acces.erreur);
+  const motif = lireChoix(donnees, "motif", CHOIX["motifs-acces"]);
+  if (!motif.ok) return erreur(motif.erreur === "vide" ? "motif" : "motif-precision");
+  const personneId = String(donnees.get("personne") || "");
+  const mode = String(donnees.get("mode") || "personne");
+  const commun = {
     elements: idsAccesSoumis(acces),
     precision: acces.precision,
     duree: donnees.get("duree"),
-    lieu: donnees.get("lieu"),
-    date: donnees.get("date"),
-    heure: moment.heure,
-    note: donnees.get("note"),
+    motif: motif.texte,
     organisme: scenario.organisme.nom,
     contact: nomIntervenant(),
-  }, moment);
-  if (!resultat.ok) {
-    const erreur = contenu === "trop-gros" ? "taille" : resultat.erreur;
-    montrerErreur(form, messageDepotConsentement(erreur), erreur === "consentement" ? "#depot-lieu" : "#depot-nom");
+  };
+  let resultat;
+  let contenu = "";
+  if (mode === "document") {
+    const fichier = form.querySelector("input[type=file]")?.files?.[0];
+    contenu = await lireContenuConsentement(fichier);
+    resultat = deposerConsentementSigne(personnes, personneId, {
+      ...commun,
+      nom: donnees.get("nom"),
+      fichier: fichier?.name || "",
+      contenu: contenu === "trop-gros" ? "" : contenu,
+      lieu: donnees.get("lieu"),
+      date: donnees.get("date"),
+      heure: donnees.get("heure") || moment.heure,
+      note: donnees.get("note"),
+    }, moment);
+  } else if (mode === "deja") {
+    resultat = enregistrerDemandeAcces(personnes, personneId, {
+      ...commun,
+      consentementDejaDonne: true,
+      lieu: donnees.get("lieu"),
+      date: donnees.get("date"),
+      heure: donnees.get("heure"),
+      note: donnees.get("note"),
+    }, moment);
+  } else {
+    resultat = envoyerFormulaireConsentement(personnes, personneId, commun, moment);
+  }
+  if (!resultat.ok) return erreur(contenu === "trop-gros" ? "taille" : resultat.erreur);
+  if (acces.suggestion) noterSuggestion(acces.suggestion, "Usagers");
+  if (motif.suggestion) noterSuggestion(motif.suggestion, "Accès");
+  sauvegarder();
+  if (mode === "personne") {
+    signatureSurPlace = { personneId, accesId: resultat.acces.id };
+    afficher({ focus: "ecran-signature-titre" });
+    toast("Remettez l’écran à la personne pour qu’elle lise et signe.");
     return;
   }
-  sauvegarder();
   afficher({ focus: `acces-${resultat.acces.id}` });
-  toast("Document déposé. L’accès est actif.");
+  toast({
+    "en-ligne": "Formulaire envoyé dans l’espace de la personne.",
+    document: "Document déposé. L’accès est actif.",
+    deja: "Accès enregistré. La trace du consentement est visible des deux côtés.",
+  }[mode]);
 }
 
 async function signerDepuisFormulaire(form, donnees, moment) {
   const traits = canevasSignature?.traits() || [];
   const manuscrit = traits.some((trait) => trait.length >= 2);
-  const resultat = await signerConsentement(personnes, scenario.membreDemo, String(donnees.get("acces") || ""), {
+  const surPlace = donnees.get("sur-place") === "1";
+  const personneId = surPlace ? String(donnees.get("personne") || "") : scenario.membreDemo;
+  const resultat = await signerConsentement(personnes, personneId, String(donnees.get("acces") || ""), {
     mode: manuscrit ? "manuscrite" : "typographique",
     traits: manuscrit ? traits : [],
     nom: donnees.get("nom"),
     confirme: donnees.get("confirme") === "on",
+    lieu: surPlace ? `En personne, avec ${nomIntervenant() || scenario.organisme.nom}` : "",
+    surPlace,
   }, moment);
   if (!resultat.ok) {
     montrerErreur(form, "Tracez une signature, ou confirmez votre nom.", "#signature-nom");
     return;
   }
   sauvegarder();
+  if (surPlace) {
+    signatureSurPlace = null;
+    afficher({ focus: `acces-${resultat.acces.id}` });
+    toast("Consentement signé en personne. L’accès est actif.");
+    return;
+  }
   const cible = "#/membre/acces";
   if (location.hash === cible) afficher({ focus: `acces-${resultat.acces.id}` });
   else {
@@ -3821,95 +3840,17 @@ function onEnvoyer(event) {
     sauvegarder();
     toast("Usager ajouté.");
     const cible = `#/intervenant/personnes/${resultat.personne.id}`;
-    focusDiffere = "demande-acces-titre";
-    if (location.hash === cible) afficher({ focus: "demande-acces-titre" });
+    focusDiffere = "recueil-titre";
+    if (location.hash === cible) afficher({ focus: "recueil-titre" });
     else location.hash = cible;
     return;
   }
-  if (form.dataset.action === "depot-consentement") {
-    deposerConsentementDepuisFormulaire(form, donnees, moment);
-    return;
-  }
-  if (form.dataset.action === "envoi-consentement") {
-    const acces = lireAccesCouverts(donnees, "envoi-acces");
-    const motif = lireChoix(donnees, "envoi-motif", CHOIX["motifs-acces"]);
-    if (!acces.ok) {
-      montrerErreur(form, messageEnvoiConsentement(acces.erreur === "vide" ? "elements" : acces.erreur), acces.erreur === "precision" ? "#envoi-acces-precision" : "#form-envoi-consentement");
-      return;
-    }
-    if (!motif.ok) {
-      montrerErreur(form, messageEnvoiConsentement(motif.erreur === "vide" ? "motif" : "precision"), motif.erreur === "precision" ? "#envoi-motif-precision" : "#form-envoi-consentement");
-      return;
-    }
-    const resultat = envoyerFormulaireConsentement(personnes, String(donnees.get("personne") || ""), {
-      elements: idsAccesSoumis(acces),
-      precision: acces.precision,
-      duree: donnees.get("duree"),
-      motif: motif.texte,
-      organisme: scenario.organisme.nom,
-      contact: nomIntervenant(),
-    }, moment);
-    if (!resultat.ok) {
-      montrerErreur(form, messageEnvoiConsentement(resultat.erreur));
-      return;
-    }
-    sauvegarder();
-    afficher();
-    toast("Formulaire envoyé dans l’espace de la personne.");
+  if (form.dataset.action === "consentement") {
+    recueillirConsentement(form, donnees, moment);
     return;
   }
   if (form.dataset.action === "signer-consentement") {
     signerDepuisFormulaire(form, donnees, moment);
-    return;
-  }
-  if (form.dataset.action === "demande-cible") {
-    const deja = donnees.get("consentement") === "on";
-    const acces = lireAccesCouverts(donnees, "element");
-    if (!acces.ok) {
-      montrerErreur(
-        form,
-        acces.erreur === "precision" ? "Précisez « Autre »." : "Choisissez au moins un élément.",
-        acces.erreur === "precision" ? "#element-precision" : "#element-complet",
-      );
-      return;
-    }
-    const resultat = enregistrerDemandeAcces(personnes, String(donnees.get("personne") || ""), {
-      elements: idsAccesSoumis(acces),
-      precision: acces.precision,
-      duree: donnees.get("duree"),
-      motif: donnees.get("motif"),
-      consentementDejaDonne: deja,
-      lieu: donnees.get("lieu"),
-      date: donnees.get("date"),
-      heure: `${donnees.get("heures") || ""}:${donnees.get("minutes") || ""}`,
-      note: donnees.get("note"),
-      organisme: scenario.organisme.nom,
-      contact: nomIntervenant(),
-    }, moment);
-    if (!resultat.ok) {
-      const messages = {
-        elements: "Choisissez au moins un élément.",
-        duree: "Choisissez une durée.",
-        motif: "Écrivez un court motif.",
-        precision: "Précisez « Autre ».",
-        consentement: "Indiquez le lieu, la date et l’heure du consentement.",
-        personne: "Choisissez un usager.",
-      };
-      const champ = resultat.erreur === "consentement"
-        ? "#consentement-lieu"
-        : resultat.erreur === "elements"
-          ? "#element-courrier"
-          : "#demande-motif";
-      const cible = resultat.erreur === "precision" ? "#element-precision" : champ;
-      montrerErreur(form, messages[resultat.erreur] || "La demande n’a pas pu être enregistrée.", cible);
-      return;
-    }
-    if (acces.suggestion) noterSuggestion(acces.suggestion, "Usagers");
-    sauvegarder();
-    afficher({ focus: `acces-${resultat.acces.id}` });
-    toast(resultat.acces.statut === "actif"
-      ? "Accès enregistré. La trace du consentement est visible des deux côtés."
-      : "Demande envoyée. Elle est en attente chez la personne.");
     return;
   }
   if (form.dataset.action === "demande-acces") {

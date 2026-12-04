@@ -6,22 +6,44 @@ import { htmlAccesCouverts, htmlCases } from "./choix.js";
 import { texteConsentement } from "./pdf-consentement.js";
 import { echapper, formaterDateLongue } from "./texte.js";
 
-function casesAcces(nom) {
-  return htmlAccesCouverts({ nom, legende: "Accès couverts par ce consentement" });
-}
+export const MODES_CONSENTEMENT = [
+  ["personne", "En personne, maintenant", "La personne lit et signe sur cet écran, au doigt ou à la souris."],
+  ["en-ligne", "En ligne, dans son espace", "Le formulaire prérempli l’attend dans son espace. Elle le lit, puis signe ou refuse."],
+  ["document", "Document déjà signé", "Vous déposez le PDF ou la photo du formulaire papier."],
+  ["deja", "Déjà donné de vive voix", "Vous notez où et quand la personne a consenti."],
+];
 
-export function htmlRecueilConsentement({ personneId, date, durees, motifs }) {
+export const BOUTONS_CONSENTEMENT = {
+  personne: "Passer à la signature",
+  "en-ligne": "Envoyer le formulaire à signer",
+  document: "Déposer le document",
+  deja: "Enregistrer le consentement",
+};
+
+export function htmlRecueilConsentement({ personneId, date, heure = "", durees, motifs }) {
   const dureeOptions = durees.map(([id, libelle]) => (
     `<option value="${echapper(id)}"${id === "retrait" ? " selected" : ""}>${echapper(libelle)}</option>`
   )).join("");
+  const modes = MODES_CONSENTEMENT.map(([id, libelle, aide], indice) => `<label class="ligne-choix mode-consentement" for="mode-${id}">
+          <input type="radio" name="mode" id="mode-${id}" value="${id}"${indice === 0 ? " checked" : ""} data-mode-consentement>
+          <span><strong>${echapper(libelle)}</strong><br><span class="meta">${echapper(aide)}</span></span>
+        </label>`).join("");
   return `<div class="recueil-consentement" id="recueil-consentement">
-    <h2 id="recueil-titre">Recueillir un consentement</h2>
-    <p class="meta">Deux façons, en plus de la demande d’accès et d’un consentement déjà donné. La personne peut tout retirer en tout temps.</p>
-    <div class="recueil-grille">
-      <form class="recueil-carte" id="form-depot-consentement" data-action="depot-consentement" novalidate>
-        <h3>Déposer un document de consentement signé</h3>
-        <p class="meta">PDF ou photo, gardés dans ce navigateur. Rien n’est envoyé ailleurs.</p>
-        <input type="hidden" name="personne" value="${echapper(personneId)}">
+    <form class="recueil-carte" id="form-consentement" data-action="consentement" novalidate>
+      <h2 id="recueil-titre">Demander un consentement</h2>
+      <p class="meta">Un seul formulaire. Choisissez ce que l’accès couvre, puis comment la personne consent. Elle peut tout retirer en tout temps.</p>
+      <input type="hidden" name="personne" value="${echapper(personneId)}">
+      ${htmlAccesCouverts({ nom: "acces", legende: "Accès couverts par ce consentement" })}
+      <div class="field">
+        <label for="consentement-duree">Durée</label>
+        <select id="consentement-duree" name="duree">${dureeOptions}</select>
+      </div>
+      ${htmlCases({ nom: "motif", legende: "Motif", options: motifs })}
+      <fieldset class="choix-groupe modes-consentement">
+        <legend>Comment la personne consent</legend>
+        ${modes}
+      </fieldset>
+      <div class="champs-consentement" data-mode-panneau="document" hidden>
         <div class="field">
           <label for="depot-nom">Nom du document</label>
           <input id="depot-nom" name="nom" maxlength="120" autocomplete="off">
@@ -34,45 +56,43 @@ export function htmlRecueilConsentement({ personneId, date, durees, motifs }) {
             </label>
             <span data-nom-fichier>Aucun fichier choisi</span>
           </div>
+          <p class="meta">Gardé dans ce navigateur. Rien n’est envoyé ailleurs.</p>
         </div>
         <div id="apercu-depot" class="apercu-depot" hidden></div>
-        ${casesAcces("depot-acces")}
-        <div class="field">
-          <label for="depot-duree">Durée</label>
-          <select id="depot-duree" name="duree">${dureeOptions}</select>
-        </div>
+      </div>
+      <div class="champs-consentement" data-mode-panneau="document deja" hidden>
         <div class="champs-moment">
           <div class="field">
-            <label for="depot-date">Date</label>
-            <input id="depot-date" name="date" type="text" inputmode="numeric" maxlength="10" value="${echapper(date)}" placeholder="aaaa-mm-jj" autocomplete="off">
+            <label for="consentement-date">Date</label>
+            <input id="consentement-date" name="date" type="text" inputmode="numeric" maxlength="10" value="${echapper(date)}" placeholder="aaaa-mm-jj" autocomplete="off">
           </div>
           <div class="field">
-            <label for="depot-lieu">Lieu</label>
-            <input id="depot-lieu" name="lieu" maxlength="160" autocomplete="off" placeholder="Comptoir, salle, adresse">
+            <label for="consentement-heure">Heure</label>
+            <input id="consentement-heure" name="heure" type="text" inputmode="numeric" maxlength="5" value="${echapper(heure)}" placeholder="hh:mm" autocomplete="off">
           </div>
         </div>
         <div class="field">
-          <label for="depot-note">Note <span class="meta">(facultatif)</span></label>
-          <input id="depot-note" name="note" maxlength="400" autocomplete="off">
+          <label for="consentement-lieu">Lieu</label>
+          <input id="consentement-lieu" name="lieu" maxlength="160" autocomplete="off" placeholder="Comptoir, salle, adresse">
         </div>
-        <span class="field-error" id="erreur-depot-consentement" hidden></span>
-        <div class="actions"><button class="btn primary" type="submit">Déposer le document</button></div>
-      </form>
-      <form class="recueil-carte" id="form-envoi-consentement" data-action="envoi-consentement" novalidate>
-        <h3>Envoyer un formulaire de consentement à signer</h3>
-        <p class="meta">Le formulaire prérempli apparaît dans l’espace de la personne. Elle le lit, puis elle signe.</p>
-        <input type="hidden" name="personne" value="${echapper(personneId)}">
-        ${casesAcces("envoi-acces")}
         <div class="field">
-          <label for="envoi-duree">Durée</label>
-          <select id="envoi-duree" name="duree">${dureeOptions}</select>
+          <label for="consentement-note">Note <span class="meta">(facultatif)</span></label>
+          <input id="consentement-note" name="note" maxlength="400" autocomplete="off">
         </div>
-        ${htmlCases({ nom: "envoi-motif", legende: "Motif", options: motifs })}
-        <span class="field-error" id="erreur-envoi-consentement" hidden></span>
-        <div class="actions"><button class="btn primary" type="submit">Envoyer le formulaire à signer</button></div>
-      </form>
-    </div>
+      </div>
+      <span class="field-error" id="erreur-consentement-unifie" hidden></span>
+      <div class="actions"><button class="btn primary" type="submit" id="consentement-envoyer">${BOUTONS_CONSENTEMENT.personne}</button></div>
+    </form>
   </div>`;
+}
+
+export function basculerModeConsentement(form, mode) {
+  if (!form) return;
+  for (const panneau of form.querySelectorAll("[data-mode-panneau]")) {
+    panneau.hidden = !panneau.getAttribute("data-mode-panneau").split(" ").includes(mode);
+  }
+  const bouton = form.querySelector("#consentement-envoyer");
+  if (bouton) bouton.textContent = BOUTONS_CONSENTEMENT[mode] || BOUTONS_CONSENTEMENT.personne;
 }
 
 function paragraphes(texte) {
@@ -84,7 +104,7 @@ function paragraphes(texte) {
     .join("");
 }
 
-export function htmlEcranSignature({ acces, personneNom }) {
+export function htmlEcranSignature({ acces, personneNom, personneId = "", surPlace = false }) {
   const texte = texteConsentement({
     personne: personneNom,
     organisme: acces.organisme,
@@ -96,11 +116,14 @@ export function htmlEcranSignature({ acces, personneNom }) {
     motif: acces.motifDemande,
   });
   return `<article class="panel ecran-signature" id="ecran-signature">
-    <p class="fil"><a href="#/membre/acces">Retour aux accès</a></p>
-    <h2>Lire et signer</h2>
+    ${surPlace
+      ? `<p class="notice">Signature en personne. Remettez l’écran à ${echapper(personneNom)} : elle lit, puis signe elle-même.</p>`
+      : `<p class="fil"><a href="#/membre/acces">Retour aux accès</a></p>`}
+    <h2 id="ecran-signature-titre">Lire et signer</h2>
     <div class="texte-consentement">${paragraphes(texte)}</div>
     <form id="form-signature" data-action="signer-consentement" novalidate>
       <input type="hidden" name="acces" value="${echapper(acces.id)}">
+      ${surPlace ? `<input type="hidden" name="personne" value="${echapper(personneId)}"><input type="hidden" name="sur-place" value="1">` : ""}
       <fieldset class="signature-bloc">
         <legend id="etiquette-canevas">Signature au doigt ou à la souris</legend>
         <div class="canevas-cadre">
@@ -122,7 +145,7 @@ export function htmlEcranSignature({ acces, personneNom }) {
       </fieldset>
       <p class="meta" id="signature-aide">Tracez votre signature, ou confirmez votre nom, pour continuer.</p>
       <span class="field-error" id="erreur-signature" hidden></span>
-      <div class="actions"><button class="btn primary" type="submit" id="signer-accorder" disabled>Signer et accorder l’accès</button></div>
+      <div class="actions"><button class="btn primary" type="submit" id="signer-accorder" disabled>Signer et accorder l’accès</button>${surPlace ? `<button type="button" class="btn" data-annuler-sur-place="${echapper(acces.id)}" data-personne="${echapper(personneId)}">Annuler, la personne ne signe pas</button>` : ""}</div>
     </form>
   </article>`;
 }

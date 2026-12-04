@@ -65,7 +65,7 @@ function heureLisible(heure) {
   return `${Number(morceaux[1])} h ${morceaux[2]}`;
 }
 
-const DETAIL_ACCES_COMPLET = "courrier, papiers, agenda, démarches et rappels par messagerie texte";
+const DETAIL_ACCES_COMPLET = "courrier, papiers, agenda, démarches, notes, lecture des messages (courriel et messagerie texte) et envoi de rappels par messagerie texte";
 
 function ligneAcces(champs) {
   const acces = String(champs.acces || "").trim();
