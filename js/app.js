@@ -12,8 +12,7 @@ import {
   formaterJusqua,
   formaterMoment,
   formaterTitreJour,
-  retirerPrefixe,
-} from "./texte.js";
+  retirerPrefixe, lignesAdresse } from "./texte.js";
 import {
   QUOTA_DESTINATAIRES,
   QUOTA_ENVOIS,
@@ -768,8 +767,8 @@ function avisVerrou(personne) {
 }
 
 function carteAdresse(personne) {
-  const lieu = echapper(personne.adresse).replace(/-/g, "\u2011");
-  return `${nomComplet(personne)} — ${personne.code}<br>aux soins d’Unira<br>${lieu}`;
+  // Le code Unira est le numéro d’appartement ; tirets insécables pour ne pas couper « U-1042 ».
+  return [nomComplet(personne), ...lignesAdresse(personne)].map((ligne) => echapper(ligne).replace(/-/g, "\u2011")).join("<br>");
 }
 
 function prochainRendezVous(personne) {
@@ -3748,7 +3747,7 @@ function onClic(event) {
   }
   if (event.target.closest("[data-copier-adresse]")) {
     const personne = membreDemo();
-    const texte = `${nomComplet(personne)} — ${personne.code}\naux soins d’Unira\n${personne.adresse}`;
+    const texte = [nomComplet(personne), ...lignesAdresse(personne)].join("\n");
     const fait = () => toast("Adresse copiée.");
     if (navigator.clipboard?.writeText) navigator.clipboard.writeText(texte).then(fait, () => toast("Copie impossible : sélectionnez l’adresse à la main."));
     else toast("Copie impossible : sélectionnez l’adresse à la main.");

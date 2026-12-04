@@ -101,7 +101,8 @@ export function formaterDateCourte(date) {
 export function formaterDateLongue(date, heure) {
   const morceaux = String(date ?? "").match(/^(\d{4})-(\d{2})-(\d{2})/);
   if (!morceaux) return formaterMoment(date, heure);
-  const base = `${Number(morceaux[3])} ${MOIS_LONG[Number(morceaux[2]) - 1] || ""} ${morceaux[1]}`;
+  const jour = Number(morceaux[3]) === 1 ? "1er" : String(Number(morceaux[3]));
+  const base = `${jour} ${MOIS_LONG[Number(morceaux[2]) - 1] || ""} ${morceaux[1]}`;
   if (!heure) return base;
   return `${base} à ${formaterHeure(heure)}`;
 }
@@ -119,4 +120,14 @@ export function extrait(texte, max = 110) {
   if (propre.length <= max) return propre;
   const coupe = propre.slice(0, max).replace(/\s+\S*$/, "").replace(/[.,;:!?…]+$/, "");
   return `${coupe}…`;
+}
+
+/* Adresse de correspondance, écrite comme une adresse civique : le code Unira est le numéro
+   d’appartement. Une seule source pour l’écran, la copie, les attestations et le courriel. */
+export function lignesAdresse(personne) {
+  const morceaux = String(personne?.adresse ?? "").split(",").map((morceau) => morceau.trim()).filter(Boolean);
+  const ville = morceaux.length > 2 ? morceaux.pop() : "";
+  const rue = morceaux.join(", ");
+  const appartement = personne?.code ? `, app. ${personne.code}` : "";
+  return [`${rue}${appartement}`, ville ? `${ville} (Québec)` : ""].filter(Boolean);
 }

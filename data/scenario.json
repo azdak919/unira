@@ -115,7 +115,7 @@
       "courriel": "mathieu.berube@membres.exemple",
       "naissance": "1992-04-18",
       "numero": "418 555-0142",
-      "adresse": "120, rue des Berges, bureau 2, Québec",
+      "adresse": "120, rue des Berges, Québec",
       "consentements": {
         "numerisation": true,
         "textos": true,
@@ -244,7 +244,7 @@
           "expediteur": "info@membres.exemple",
           "destinataire": "mathieu.berube@membres.exemple",
           "objet": "Votre adresse de correspondance",
-          "texte": "Bonjour Mathieu,\n\nVotre adresse de correspondance est active :\n\n120, rue des Berges, bureau 2, Québec\n\nCette adresse ne révèle pas votre lieu de vie. Elle reste la même si vous déménagez. Le courrier ordinaire peut être ouvert et numérisé, selon votre choix. Les enveloppes rigides vous sont remises fermées.\n\nVotre personne de confiance peut récupérer le courrier avec la procuration, jusqu’au 20 décembre 2026.\n\nUnira",
+          "texte": "Bonjour Mathieu,\n\nVotre adresse de correspondance est active :\n\nMathieu Bérubé\n120, rue des Berges, app. U-1042\nQuébec (Québec)\n\nCette adresse ne révèle pas votre lieu de vie. Elle reste la même si vous déménagez. Le courrier ordinaire peut être ouvert et numérisé, selon votre choix. Les enveloppes rigides vous sont remises fermées.\n\nVotre personne de confiance peut récupérer le courrier avec la procuration, jusqu’au 20 décembre 2026.\n\nUnira",
           "date": "2026-09-04",
           "heure": "10:00",
           "lu": true,
@@ -1566,7 +1566,7 @@
       "code": "U-1088",
       "courriel": "alexis.fortin@membres.exemple",
       "numero": "418 555-0177",
-      "adresse": "120, rue des Berges, bureau 2, Québec",
+      "adresse": "120, rue des Berges, Québec",
       "consentements": {
         "numerisation": true,
         "textos": true,
@@ -1684,7 +1684,7 @@
       "code": "U-1104",
       "courriel": "aicha.diallo@membres.exemple",
       "numero": "418 555-0194",
-      "adresse": "120, rue des Berges, bureau 2, Québec",
+      "adresse": "120, rue des Berges, Québec",
       "consentements": {
         "numerisation": false,
         "textos": false,
@@ -1723,7 +1723,7 @@
       "code": "U-1119",
       "courriel": "noemie.cote@membres.exemple",
       "numero": "418 555-0130",
-      "adresse": "120, rue des Berges, bureau 2, Québec",
+      "adresse": "120, rue des Berges, Québec",
       "consentements": {
         "numerisation": true,
         "textos": true,
@@ -1791,7 +1791,7 @@
       "code": "U-0991",
       "courriel": "jean-marc.pelletier@membres.exemple",
       "numero": "418 555-0166",
-      "adresse": "120, rue des Berges, bureau 2, Québec",
+      "adresse": "120, rue des Berges, Québec",
       "consentements": {
         "numerisation": true,
         "textos": true,

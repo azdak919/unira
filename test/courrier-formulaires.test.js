@@ -39,3 +39,22 @@ test("chaque démarche a un nom simple et un thème, et chaque thème a au moins
   assert.match(vue, /Ouvrir le site officiel/);
   assert.match(vue, /Nom officiel : /);
 });
+
+test("l’adresse s’écrit comme une adresse civique : le code Unira est l’appartement", async () => {
+  const { lignesAdresse } = await import("../js/texte.js");
+  const scenario = (await import("../data/scenario.json", { with: { type: "json" } })).default;
+  const mathieu = scenario.personnes.find((p) => p.id === scenario.membreDemo);
+  assert.deepEqual(lignesAdresse(mathieu), ["120, rue des Berges, app. U-1042", "Québec (Québec)"]);
+  const fichiers = ["js/app.js", "js/specimens.js", "data/scenario.json"].map((f) => readFileSync(new URL(`../${f}`, import.meta.url), "utf8")).join("\n");
+  assert.doesNotMatch(fichiers, /aux soins d’Unira/);
+  assert.match(readFileSync(new URL("../js/store.js", import.meta.url), "utf8"), /version: 12/);
+});
+
+test("les attestations portent des dates complètes et l’échéance réelle", async () => {
+  const { formaterDateLongue } = await import("../js/texte.js");
+  assert.equal(formaterDateLongue("2026-09-01"), "1er septembre 2026");
+  assert.equal(formaterDateLongue("2027-03-31"), "31 mars 2027");
+  const specimens = readFileSync(new URL("../js/specimens.js", import.meta.url), "utf8");
+  assert.doesNotMatch(specimens, /Valide jusqu’au 31 mars 2027/);
+  assert.doesNotMatch(specimens, /feuille-date">\$\{echapper\(formaterMoment/);
+});

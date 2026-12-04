@@ -2,7 +2,7 @@
    Maquettes 100 % originales. Aucun logo officiel, aucune armoirie,
    aucune photo d’une personne réelle. */
 
-import { echapper, formaterMoment } from "./texte.js";
+import { echapper, formaterDateLongue, formaterMoment, lignesAdresse } from "./texte.js";
 
 const BANDEAU = "SPÉCIMEN — DONNÉES FICTIVES";
 
@@ -191,11 +191,10 @@ function feuille(document, personne, corps) {
       </div>
       ${sceau("MAQUETTE FICTIVE")}
     </header>
-    <p class="feuille-date">${echapper(formaterMoment(document.date))}</p>
+    <p class="feuille-date">${echapper(formaterDateLongue(document.date))}</p>
     <div class="feuille-fenetre">
       <p>${nomCourt(personne)}</p>
-      <p>${echapper(personne.code)}, aux soins d’Unira</p>
-      <p>${echapper(personne.adresse)}</p>
+      ${lignesAdresse(personne).map((ligne) => `<p>${echapper(ligne).replace(/-/g, "\u2011").replace("app. ", "app.\u00a0")}</p>`).join("")}
     </div>
     ${corps}
     <footer class="feuille-bas">
@@ -245,19 +244,17 @@ export function renduAttestation(personne, aujourdhui) {
       </div>
       ${sceau("MAQUETTE FICTIVE")}
     </header>
-    <p class="feuille-date">${echapper(formaterMoment(aujourdhui))}</p>
+    <p class="feuille-date">Québec, le ${echapper(formaterDateLongue(aujourdhui))}</p>
     <div class="feuille-fenetre">
       <p>${nomCourt(personne)}</p>
-      <p>${echapper(personne.code)}, aux soins d’Unira</p>
-      <p>${echapper(personne.adresse)}</p>
+      ${lignesAdresse(personne).map((ligne) => `<p>${echapper(ligne).replace(/-/g, "\u2011").replace("app. ", "app.\u00a0")}</p>`).join("")}
     </div>
-    <p>Unira atteste que ${echapper(nomCourt(personne))} reçoit son courrier à cette adresse depuis le ${echapper(formaterMoment(depuis))}.</p>
+    <p>Unira atteste que ${echapper(nomCourt(personne))} reçoit son courrier à cette adresse depuis le ${echapper(formaterDateLongue(depuis))}.</p>
     <p>Cette adresse de correspondance a l’apparence d’une adresse civique. Elle ne révèle pas votre lieu de vie.</p>
-    <p><strong>Valide jusqu’au 31 mars 2027.</strong></p>
+    ${personne.domiciliation?.echeance ? `<p><strong>Valide jusqu’au ${echapper(formaterDateLongue(personne.domiciliation.echeance))}.</strong></p>` : ""}
     <p>Code de vérification : UNIRA-2026-8419</p>
     ${tableau([
-      ["Code", personne.code],
-      ["Adresse", personne.adresse],
+      ["Adresse", lignesAdresse(personne).join(", ").replace(/-/g, "\u2011")],
     ])}
     <p>Maquette destinée à une demande auprès de la Régie de l’assurance maladie, de la Société de l’assurance automobile, de l’aide sociale ou d’une institution financière.</p>
     <footer class="feuille-bas">
@@ -277,7 +274,7 @@ export function htmlAttestation(personne, aujourdhui) {
 
 export function renduAttestationResidence(personne, aujourdhui) {
   const echeance = personne.domiciliation?.echeance
-    ? `<p>Domiciliation inscrite jusqu’au ${echapper(formaterMoment(personne.domiciliation.echeance))}.</p>`
+    ? `<p>Domiciliation inscrite jusqu’au ${echapper(formaterDateLongue(personne.domiciliation.echeance))}.</p>`
     : "";
   return `<article class="specimen feuille attestation" id="attestation-residence">
     ${bandeau()}
@@ -289,11 +286,10 @@ export function renduAttestationResidence(personne, aujourdhui) {
       </div>
       ${sceau("MAQUETTE FICTIVE")}
     </header>
-    <p class="feuille-date">${echapper(formaterMoment(aujourdhui))}</p>
+    <p class="feuille-date">Québec, le ${echapper(formaterDateLongue(aujourdhui))}</p>
     <div class="feuille-fenetre">
       <p>${nomCourt(personne)}</p>
-      <p>${echapper(personne.code)}, aux soins d’Unira</p>
-      <p>${echapper(personne.adresse)}</p>
+      ${lignesAdresse(personne).map((ligne) => `<p>${echapper(ligne).replace(/-/g, "\u2011").replace("app. ", "app.\u00a0")}</p>`).join("")}
     </div>
     <p>Unira atteste que ${nomCourt(personne)} reçoit son courrier à cette adresse de correspondance.</p>
     <p>Cette attestation peut être montrée au comptoir de Services Québec ou de l’Office municipal d’habitation de Québec. Le ministère de l’Emploi et de la Solidarité sociale accepte une attestation d’organisme comme preuve de résidence.</p>
