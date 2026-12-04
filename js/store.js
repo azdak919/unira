@@ -2,7 +2,7 @@
    Les deux écrans lisent les mêmes personnes. Le contenu d’un courriel
    ou d’un message vocal ne sort jamais vers l’équipe d’accompagnement. */
 
-export const CLE_STOCKAGE = "unira-demo-v9";
+export const CLE_STOCKAGE = "unira-demo-v10";
 export const QUOTA_ENVOIS = 15;
 export const QUOTA_DESTINATAIRES = 5;
 
@@ -25,7 +25,13 @@ export function lirePersonnes(scenario, stockage) {
       const brut = stockage.getItem(CLE_STOCKAGE);
       if (brut) {
         const lu = JSON.parse(brut);
-        if (lu && lu.version === 10 && Array.isArray(lu.personnes) && lu.personnes.length > 0) {
+        if (
+          lu
+          && lu.version === 11
+          && lu.ancre === scenario.aujourdhui
+          && Array.isArray(lu.personnes)
+          && lu.personnes.length > 0
+        ) {
           return lu.personnes;
         }
       }
@@ -36,9 +42,9 @@ export function lirePersonnes(scenario, stockage) {
   return personnesInitiales(scenario);
 }
 
-export function ecrirePersonnes(personnes, stockage) {
+export function ecrirePersonnes(personnes, stockage, ancre = "") {
   try {
-    stockage.setItem(CLE_STOCKAGE, JSON.stringify({ version: 10, personnes }));
+    stockage.setItem(CLE_STOCKAGE, JSON.stringify({ version: 11, ancre, personnes }));
   } catch {
     /* le navigateur refuse le stockage : la visite en cours continue */
   }
@@ -469,6 +475,118 @@ export function momentDemo(scenario, date = new Date()) {
   return { date: scenario.aujourdhui, heure: `${heures}:${minutes}` };
 }
 
+export function dateIsoLocale(date = new Date()) {
+  const mois = String(date.getMonth() + 1).padStart(2, "0");
+  const jour = String(date.getDate()).padStart(2, "0");
+  return `${date.getFullYear()}-${mois}-${jour}`;
+}
+
+export function ajouterJoursIso(iso, jours) {
+  const morceaux = String(iso || "").match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (!morceaux) return String(iso || "");
+  const date = new Date(Date.UTC(Number(morceaux[1]), Number(morceaux[2]) - 1, Number(morceaux[3]) + jours));
+  const mois = String(date.getUTCMonth() + 1).padStart(2, "0");
+  const jour = String(date.getUTCDate()).padStart(2, "0");
+  return `${date.getUTCFullYear()}-${mois}-${jour}`;
+}
+
+export function ecartJoursIso(depuis, vers) {
+  const depart = Date.parse(`${depuis}T00:00:00Z`);
+  const arrivee = Date.parse(`${vers}T00:00:00Z`);
+  if (Number.isNaN(depart) || Number.isNaN(arrivee)) return 0;
+  return Math.round((arrivee - depart) / 86400000);
+}
+
+const MOIS_FR = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
+const JOURS_FR = ["dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"];
+
+export function decalerTexteDates(texte, delta, anneeAncre) {
+  if (typeof texte !== "string" || !delta) return texte;
+  const avecIso = texte.replace(/\d{4}-\d{2}-\d{2}/g, (iso) => ajouterJoursIso(iso, delta));
+  return avecIso.replace(
+    /\b((dimanche|lundi|mardi|mercredi|jeudi|vendredi|samedi)\s+)?(\d{1,2})(?:er)?\s+(janvier|février|mars|avril|mai|juin|juillet|août|septembre|octobre|novembre|décembre)(?:\s+(\d{4}))?/gi,
+    (match, _groupe, jourSemaine, jour, mois, annee) => {
+      const moisIndex = MOIS_FR.indexOf(String(mois).toLowerCase());
+      if (moisIndex < 0) return match;
+      const an = annee ? Number(annee) : anneeAncre;
+      const date = new Date(Date.UTC(an, moisIndex, Number(jour) + delta));
+      const nouveauJour = date.getUTCDate();
+      const nouveauMois = MOIS_FR[date.getUTCMonth()];
+      let prefixe = "";
+      if (jourSemaine) {
+        const nom = JOURS_FR[date.getUTCDay()];
+        const capital = jourSemaine[0] === jourSemaine[0].toUpperCase();
+        prefixe = `${capital ? nom[0].toUpperCase() + nom.slice(1) : nom} `;
+      }
+      const suffixe = nouveauJour === 1 ? "er" : "";
+      const anneeTexte = annee ? ` ${date.getUTCFullYear()}` : "";
+      return `${prefixe}${nouveauJour}${suffixe} ${nouveauMois}${anneeTexte}`;
+    },
+  );
+}
+
+function decalerValeur(valeur, delta, annee) {
+  if (typeof valeur === "string") return decalerTexteDates(valeur, delta, annee);
+  if (Array.isArray(valeur)) return valeur.map((item) => decalerValeur(item, delta, annee));
+  if (valeur && typeof valeur === "object") {
+    const copie = {};
+    for (const [cle, val] of Object.entries(valeur)) copie[cle] = decalerValeur(val, delta, annee);
+    return copie;
+  }
+  return valeur;
+}
+
+export function ancrerScenario(scenario, reference = dateIsoLocale()) {
+  const origine = String(scenario?.aujourdhui || "");
+  const cible = String(reference || origine);
+  const copie = structuredClone(scenario);
+  const delta = ecartJoursIso(origine, cible);
+  if (!delta) return copie;
+  const annee = Number(origine.slice(0, 4)) || 2026;
+  const decale = decalerValeur(copie, delta, annee);
+  decale.aujourdhui = cible;
+  return decale;
+}
+
+export function libelleJourRelatif(iso, aujourdhui) {
+  if (!iso || !aujourdhui) return "";
+  if (iso === aujourdhui) return "Aujourd’hui";
+  if (iso === ajouterJoursIso(aujourdhui, -1)) return "Hier";
+  if (iso === ajouterJoursIso(aujourdhui, 1)) return "Demain";
+  return "";
+}
+
+const SENS_APPEL = new Set(["entrant", "sortant", "manque"]);
+
+export function ajouterAppelRecent(personnes, personneId, champs) {
+  const personne = trouverPersonne(personnes, personneId);
+  if (!personne) return { ok: false, erreur: "personne" };
+  const numero = String(champs.numero ?? "").trim();
+  if (!numero) return { ok: false, erreur: "vide" };
+  if (!Array.isArray(personne.appelsRecents)) personne.appelsRecents = [];
+  const sens = SENS_APPEL.has(champs.sens) ? champs.sens : "sortant";
+  const appel = {
+    id: nouvelId("appel"),
+    sens,
+    nom: String(champs.nom ?? numero).trim().slice(0, 80) || numero.slice(0, 20),
+    organisme: String(champs.organisme ?? "").trim().slice(0, 80),
+    numero: numero.slice(0, 20),
+    date: String(champs.date ?? ""),
+    heure: String(champs.heure ?? ""),
+    duree: String(champs.duree ?? "").trim().slice(0, 40),
+  };
+  personne.appelsRecents.unshift(appel);
+  return { ok: true, personne, appel };
+}
+
+export function cloreAppelRecent(personnes, personneId, appelId, duree = "Moins d’une minute") {
+  const personne = trouverPersonne(personnes, personneId);
+  const appel = (personne?.appelsRecents || []).find((item) => item.id === appelId);
+  if (!personne || !appel) return { ok: false, erreur: "introuvable" };
+  if (!appel.duree) appel.duree = String(duree || "Moins d’une minute").slice(0, 40);
+  return { ok: true, personne, appel };
+}
+
 function calculerStatutDemarche(demarche) {
   const etapes = demarche.etapes || [];
   const faits = etapes.filter((etape) => etape.fait).length;
@@ -476,14 +594,6 @@ function calculerStatutDemarche(demarche) {
   if (faits > 0) return "en-cours";
   if (demarche.statut === "en-attente") return "en-attente";
   return "a-faire";
-}
-
-function ajouterJoursIso(iso, jours) {
-  const [annee, mois, jour] = String(iso).split("-").map(Number);
-  const date = new Date(Date.UTC(annee, mois - 1, jour + jours));
-  const m = String(date.getUTCMonth() + 1).padStart(2, "0");
-  const j = String(date.getUTCDate()).padStart(2, "0");
-  return `${date.getUTCFullYear()}-${m}-${j}`;
 }
 
 function heureLisible(heure) {

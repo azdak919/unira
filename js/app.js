@@ -5,12 +5,15 @@
 import {
   echapper,
   formaterAdresse,
+  formaterDateCourte,
+  formaterHeure,
   formaterMoment,
   retirerPrefixe,
 } from "./texte.js";
 import {
   QUOTA_DESTINATAIRES,
   QUOTA_ENVOIS,
+  ajouterAppelRecent,
   ajouterCourriel,
   ajouterDocument,
   TYPES_DOCUMENT,
@@ -24,13 +27,16 @@ import {
   ajouterRendezVous,
   basculerEtapeDemarche,
   changerAcces,
+  ancrerScenario,
   classerAcces,
+  cloreAppelRecent,
   confirmerRendezVous,
   demanderAccesEquipe,
   ajouterContact,
   ajouterLettre,
   confirmerRecuperation,
   contactsPourRole,
+  dateIsoLocale,
   dateRappelDomiciliation,
   enregistrerFiche,
   envoyerMiniListe,
@@ -39,6 +45,7 @@ import {
   etatAccesEquipe,
   evenementsAgenda,
   fichePourRole,
+  libelleJourRelatif,
   lierOrganisme,
   preparerRecuperation,
   quitterOrganisme,
@@ -420,9 +427,12 @@ function carteAcces(acces, personne, role) {
 }
 
 function apercuDemandesQuebec(personne) {
-  const demandes = classerAcces(personne).attente.filter((acces) => acces.cache);
+  const demandes = classerAcces(personne).attente;
   if (!demandes.length) return "";
-  const lignes = demandes.map((acces) => `<li><a class="nom-lien" href="#/membre/acces">${echapper(phraseQui(acces))}</a>${acces.duree ? ` <span class="pill pill-cours">${echapper(acces.duree)}</span>` : ""}<p>${echapper(acces.cache)}</p></li>`).join("");
+  const lignes = demandes.map((acces) => {
+    const motif = acces.portee || acces.cache || "";
+    return `<li><a class="nom-lien" href="#/membre/acces">${echapper(phraseQui(acces))}</a>${acces.duree ? ` <span class="pill pill-cours">${echapper(acces.duree)}</span>` : ""}<p>${echapper(motif)}</p></li>`;
+  }).join("");
   return `<section class="section acces-apercu" aria-label="Demandes d’accès"><h2>Demandes d’accès</h2><ul>${lignes}</ul></section>`;
 }
 
@@ -645,6 +655,7 @@ function vueAccueil(personne) {
       <article class="panel fait"><p class="etiquette">Au comptoir</p><p class="fait-valeur">${phraseEnveloppes(enveloppes)}</p></article>
       <article class="panel fait"><p class="etiquette">Accès</p><p class="fait-valeur">${attente} demande${attente > 1 ? "s" : ""}</p><p class="meta"><a href="#/membre/acces">Gérer mes accès</a></p></article>
       <article class="panel fait"><p class="etiquette">Numéro</p><p class="fait-valeur">${echapper(personne.numero)}</p></article>
+      <article class="panel fait fait-courriel"><p class="etiquette">Courriel</p><p class="fait-valeur">${formaterAdresse(personne.courriel)}</p><p class="meta"><a href="#/membre/messages/courriel">Voir les courriels</a></p></article>
     </div>
     ${avisVerrou(personne)}
   </div>`;
@@ -843,6 +854,37 @@ function panneauAppel() {
   return `<section class="appel-encours panel" id="appel-encours"><p class="etiquette">Appel en cours</p><h2>${echapper(appelUi.nom)}</h2><p class="fait-valeur">${echapper(appelUi.numero)}</p><div class="actions"><button type="button" class="btn" data-raccrocher>Raccrocher</button></div></section>`;
 }
 
+function quandAppel(date) {
+  return libelleJourRelatif(date, scenario.aujourdhui) || formaterDateCourte(date);
+}
+
+function htmlAppelsRecents(personne) {
+  const appels = Array.isArray(personne.appelsRecents) ? personne.appelsRecents : [];
+  const sensLibelle = { entrant: "Entrant", sortant: "Sortant", manque: "Manqué" };
+  const cartes = appels.map((appel) => {
+    const sens = sensLibelle[appel.sens] || "Sortant";
+    const classe = appel.sens === "manque" ? " appel-statut-manque" : "";
+    const organisme = appel.organisme ? `${echapper(appel.organisme)} · ` : "";
+    const duree = appel.duree ? ` · ${echapper(appel.duree)}` : "";
+    const heure = appel.heure ? ` · ${echapper(formaterHeure(appel.heure))}` : "";
+    return `<li class="appel-recent">
+      <div class="appel-recent-corps">
+        <p class="appel-nom">${echapper(appel.nom)}</p>
+        <p class="meta">${organisme}<span class="appel-statut${classe}">${sens}</span>${duree} · ${echapper(quandAppel(appel.date))}${heure}</p>
+      </div>
+      <button type="button" class="btn" data-composer-numero="${echapper(appel.numero)}">Composer</button>
+    </li>`;
+  }).join("");
+  const corps = cartes
+    ? `<ul class="appels-liste">${cartes}</ul>`
+    : `<p class="empty-state">Aucun appel pour le moment.</p>`;
+  return `<section class="section panel" id="appels-recents"><h2>Appels récents</h2>${corps}</section>`;
+}
+
+function contactDuNumero(numero) {
+  return contactsPourRole(membreDemo(), "membre").find((contact) => contact.numero === numero) || null;
+}
+
 function vueTelephone(personne) {
   const suspendu = depotVerrouille(personne);
   const liste = personne.vocaux.length
@@ -854,14 +896,17 @@ function vueTelephone(personne) {
   return `<div class="telephone-app">
     <aside class="avis-appareil" role="note"><p><strong>Téléphoner d’ici</strong></p><p>Le téléphone fonctionne sur un téléphone, en acceptant les autorisations demandées, comme le micro. Il fonctionne aussi sur un ordinateur muni d’un casque d’écoute avec micro branché.</p></aside>
     ${panneauAppel()}
-    <div class="telephone-haut">
-      <article class="panel numero-carte"><p class="etiquette">Votre numéro</p><p class="fait-valeur">${echapper(personne.numero)}</p><p>Ce numéro reste le vôtre, même depuis le téléphone de l’accueil. Le message d’accueil est votre voix. Le NIP n’est pas affiché.</p></article>
+    <div class="telephone-corps">
+      <div class="telephone-principal">
+        <article class="panel numero-carte"><p class="etiquette">Votre numéro</p><p class="fait-valeur">${echapper(personne.numero)}</p><p>Ce numéro reste le vôtre, même depuis le téléphone de l’accueil. Le message d’accueil est votre voix. Le NIP n’est pas affiché.</p></article>
+        ${suspension}
+        ${htmlAppelsRecents(personne)}
+        ${carnetContacts(personne)}
+        <section class="section"><h2>Boîte vocale</h2><div class="pile">${liste}</div></section>
+        ${panneauRecuperation(personne, "membre")}
+      </div>
       ${clavierTelephone(suspendu)}
     </div>
-    ${suspension}
-    ${carnetContacts(personne)}
-    <section class="section"><h2>Boîte vocale</h2><div class="pile">${liste}</div></section>
-    ${panneauRecuperation(personne, "membre")}
   </div>`;
 }
 
@@ -2045,7 +2090,7 @@ function afficher(options = {}) {
 }
 
 function sauvegarder() {
-  ecrirePersonnes(personnes, localStorage);
+  ecrirePersonnes(personnes, localStorage, scenario?.aujourdhui || "");
 }
 
 function montrerErreur(form, message, selecteur) {
@@ -2201,12 +2246,27 @@ function lancerAppel(nom, numero) {
     document.getElementById("numero-compose")?.focus();
     return;
   }
-  if (depotVerrouille(membreDemo())) {
+  const personne = membreDemo();
+  if (depotVerrouille(personne)) {
     toast("La ligne est suspendue.");
     return;
   }
+  if (appelUi?.id) cloreAppelRecent(personnes, personne.id, appelUi.id);
+  const contact = contactDuNumero(propre);
+  const indique = String(nom || "").trim();
+  const nomAffiche = indique && indique !== propre ? indique : (contact?.nom || propre);
+  const moment = momentDemo(scenario);
+  const resultat = ajouterAppelRecent(personnes, personne.id, {
+    sens: "sortant",
+    nom: nomAffiche,
+    organisme: contact?.lien || "",
+    numero: propre,
+    date: moment.date,
+    heure: moment.heure,
+  });
   numeroCompose = propre;
-  appelUi = { nom: String(nom || propre).trim() || propre, numero: propre };
+  appelUi = { nom: nomAffiche, numero: propre, id: resultat.appel?.id || "" };
+  if (resultat.ok) sauvegarder();
   afficher({ focus: "appel-encours" });
   toast(`Appel en cours avec ${appelUi.nom}.`);
 }
@@ -2318,7 +2378,17 @@ function gererClicInterface(event) {
     lancerAppel(numeroCompose, numeroCompose);
     return true;
   }
+  const composer = event.target.closest("[data-composer-numero]");
+  if (composer) {
+    numeroCompose = String(composer.dataset.composerNumero || "").slice(0, 20);
+    afficher({ focus: "numero-compose" });
+    return true;
+  }
   if (event.target.closest("[data-raccrocher]")) {
+    if (appelUi?.id) {
+      cloreAppelRecent(personnes, membreDemo().id, appelUi.id);
+      sauvegarder();
+    }
     appelUi = null;
     afficher({ focus: "composeur" });
     toast("Appel terminé.");
@@ -3575,7 +3645,7 @@ function onSaisie(event) {
 try {
   const reponseScenario = await fetch(new URL("../data/scenario.json", import.meta.url));
   if (!reponseScenario.ok) throw new Error("lecture");
-  scenario = await reponseScenario.json();
+  scenario = ancrerScenario(await reponseScenario.json(), dateIsoLocale());
   personnes = lirePersonnes(scenario, localStorage);
   reglagesDemo = await chargerReglagesDemo(fetch);
   appliquerBandeauReglage();

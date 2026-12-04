@@ -197,6 +197,10 @@ test("l’aperçu reste sur l’accueil sans nouveau module dans les réglages",
   assert.match(accueil, /accueil-calendrier/);
   assert.match(accueil, /accueil-actions/);
   assert.match(accueil, /accueil-col-secondaire/);
+  assert.match(accueil, /etiquette">Courriel/);
+  assert.match(accueil, /formaterAdresse\(personne\.courriel\)/);
+  assert.match(accueil, /#\/membre\/messages\/courriel/);
+  assert.match(accueil, /classerAcces\(personne\)\.attente/);
   assert.doesNotMatch(accueil, /reglagesDemo\.calendrier/);
   assert.match(app, /form\.dataset\.action === "rappel-accueil"/);
   assert.match(app, /appliquerFiltreCalendrier\(apercuCal, \{ type: "jour"/);

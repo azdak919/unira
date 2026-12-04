@@ -82,7 +82,8 @@
   --ombre-panneau: 0 1px 2px rgb(28 25 23 / 0.06), 0 8px 22px rgb(28 25 23 / 0.06);
   --ombre-dialogue: 0 18px 48px rgb(28 25 23 / 0.22);
   --ombre: var(--ombre-panneau);
-  --reserve-quitter: 4.5rem;
+  /* Dégagement en fin de défilement, pour passer au-dessus du bouton flottant. */
+  --reserve-quitter: calc(2.75rem + 1.5rem);
   --piste: #ebe4e9;
   --font-sans: Inter, "Segoe UI", sans-serif;
   --font-serif: Fraunces, Georgia, "Times New Roman", serif;
@@ -166,10 +167,10 @@ body[data-vue="membre"] { font-size: 1.0625rem; }
 .admin-skip:focus { transform: none; }
 
 .admin-cadre {
-  height: calc(100dvh - var(--reserve-quitter));
+  height: 100dvh;
   overflow-x: clip;
   overflow-y: auto;
-  scroll-padding-bottom: 1.25rem;
+  scroll-padding-bottom: var(--reserve-quitter);
 }
 
 .admin-app {
@@ -192,7 +193,7 @@ body[data-vue="membre"] { font-size: 1.0625rem; }
   display: flex;
   flex-direction: column;
   gap: 0.25rem;
-  height: calc(100dvh - var(--reserve-quitter));
+  height: 100dvh;
   padding: 1rem 0.75rem 0.75rem;
   background: var(--sidebar);
   border-right: 1px solid var(--border);
@@ -503,7 +504,13 @@ form.panel .actions { margin-top: 0; }
 .accueil-col-secondaire { grid-area: secondaire; }
 .accueil-actions { grid-area: actions; }
 
-.accueil-grille > .acces-apercu { grid-area: apercu; margin-top: 0; }
+.accueil-grille > .acces-apercu {
+  grid-area: apercu;
+  grid-column: 1 / -1;
+  width: 100%;
+  min-width: 0;
+  margin-top: 0;
+}
 .accueil-grille > .accueil-largeur { grid-area: faits; }
 .accueil-grille > .notice { grid-area: note; }
 
@@ -533,7 +540,16 @@ form.panel .actions { margin-top: 0; }
 
 .faits {
   display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0.75rem;
+}
+
+.faits > * { min-width: 0; }
+
+.fait-courriel .fait-valeur {
+  font-size: 0.95rem;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
 }
 
 .fait-valeur {
@@ -1179,14 +1195,17 @@ html.dark .fil a { color: #f0c4e4; }
   position: fixed;
   right: max(0.75rem, env(safe-area-inset-right));
   bottom: max(0.75rem, env(safe-area-inset-bottom));
+  left: auto;
   z-index: 35;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 0.35rem;
+  width: auto;
   min-height: 2.75rem;
-  max-width: calc(100vw - 1.5rem);
+  max-width: max-content;
   padding: 0.45rem 0.7rem;
+  pointer-events: auto;
   border: 0;
   border-radius: var(--rayon-pilule);
   background: #c8281e;
@@ -1274,7 +1293,6 @@ dialog p { margin: 0; }
 
 @media (min-width: 48rem) {
   .cartes-action { grid-template-columns: 1fr 1fr; }
-  .faits { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .accueil-haut { grid-template-columns: minmax(0, 1.15fr) minmax(16rem, 0.85fr); }
   .panel { --remplissage-carte: 1.35rem; padding: var(--remplissage-carte) 1.45rem; }
   #admin-main { padding: 1.75rem 2rem calc(var(--reserve-quitter) + 0.75rem); }
@@ -1293,6 +1311,8 @@ dialog p { margin: 0; }
     gap: 1rem 1.15rem;
   }
   .accueil-actions .cartes-action { grid-template-columns: minmax(0, 1fr); }
+  .faits { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .acces-apercu ul { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .accueil-grille:not(:has(.accueil-col-secondaire)) {
     grid-template-columns: minmax(0, 1fr);
     grid-template-areas:
@@ -2501,7 +2521,7 @@ html.dark .acces-attente { background: #4a3410; color: #fde68a; }
     padding-bottom: calc(0.45rem + 1px);
   }
   body[data-ecran="messages"] #admin-main {
-    padding-bottom: calc(1.75rem + env(safe-area-inset-bottom));
+    padding-bottom: calc(var(--reserve-quitter) + env(safe-area-inset-bottom));
   }
 }
 
@@ -3032,6 +3052,22 @@ html.dark .acces-attente { background: #4a3410; color: #fde68a; }
 }
 
 .telephone-app { display: grid; gap: 1rem; min-width: 0; }
+.telephone-corps {
+  display: grid;
+  gap: 1rem;
+  align-items: start;
+  min-width: 0;
+}
+.telephone-principal {
+  display: grid;
+  gap: 0.75rem;
+  align-content: start;
+  min-width: 0;
+}
+.telephone-principal > .section { margin-top: 0; }
+#appels-recents { padding-block: 0.9rem; }
+#appels-recents h2 { margin-bottom: 0.45rem; }
+.telephone-corps > .composeur { min-width: 0; }
 .avis-appareil {
   margin: 0;
   padding: 0.95rem 1.05rem;
@@ -3042,7 +3078,6 @@ html.dark .acces-attente { background: #4a3410; color: #fde68a; }
 }
 .avis-appareil p { margin: 0; }
 .avis-appareil strong { display: block; margin-bottom: 0.3rem; font-size: 1.05rem; }
-.telephone-haut { display: grid; gap: 0.75rem; align-items: start; }
 .numero-carte .fait-valeur {
   margin: 0.15rem 0 0.45rem;
   font-size: 1.7rem;
@@ -3080,8 +3115,39 @@ html.dark .acces-attente { background: #4a3410; color: #fde68a; }
 .vocal h3 { margin: 0 0 0.25rem; font-size: 1.05rem; }
 .vocal .texte-libre { margin-top: 0.45rem; }
 
-@media (min-width: 52rem) {
-  .telephone-haut { grid-template-columns: minmax(0, 1.15fr) minmax(16rem, 22rem); }
+.appels-liste {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.65rem;
+}
+.appel-recent {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.45rem 0.75rem;
+  padding: 0.35rem 0;
+  border-bottom: 1px solid var(--border);
+}
+.appel-recent:last-child { border-bottom: 0; padding-bottom: 0; }
+.appel-recent-corps { min-width: 0; flex: 1 1 12rem; }
+.appel-nom { margin: 0; font-size: 1.05rem; font-weight: 700; }
+.appel-recent .meta { margin: 0.15rem 0 0; }
+.appel-recent .btn { flex: none; }
+.appel-statut-manque { color: var(--destructive); font-weight: 700; }
+
+@media (min-width: 60rem) {
+  .telephone-corps { grid-template-columns: minmax(0, 1fr) minmax(16rem, 22rem); }
+  .telephone-corps > .composeur {
+    position: sticky;
+    top: 4.75rem;
+  }
+}
+
+@media (max-width: 59.99rem) {
+  .telephone-corps { display: flex; flex-direction: column; }
 }
 
 @media (max-width: 40rem) {
@@ -3089,10 +3155,7 @@ html.dark .acces-attente { background: #4a3410; color: #fde68a; }
   .telephone-app .panel { padding: 0.85rem 0.95rem; }
   .avis-appareil { padding: 0.7rem 0.85rem; }
   .numero-carte .fait-valeur { font-size: 1.45rem; letter-spacing: 0; }
-  .telephone-haut { display: flex; flex-direction: column; }
-  .composeur { order: -1; }
-  .composeur > .actions { order: 1; }
-  .composeur .clavier { order: 2; }
+  .appel-recent { flex-direction: column; align-items: flex-start; }
 }
 
 .notes-outils input { flex: 1 1 10rem; min-width: 0; }
