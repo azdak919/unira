@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="fr-CA">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="color-scheme" content="light dark">
+  <title>Licences — Unira</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <style>
+    @font-face { font-family: "Inter"; src: url("/fonts/inter-latin-400-normal.woff2") format("woff2"); font-weight: 400; font-display: swap; }
+    @font-face { font-family: "Inter"; src: url("/fonts/inter-latin-600-normal.woff2") format("woff2"); font-weight: 600; font-display: swap; }
+    :root { --fond: #fffcfd; --texte: #231a20; --doux: #6b5a66; --bord: #eadfe6; --prune: #6c2163; }
+    @media (prefers-color-scheme: dark) { :root { --fond: #1a1418; --texte: #f4eef2; --doux: #b9a9b4; --bord: #3a2f36; --prune: #e3b6dc; } }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--fond); color: var(--texte); font: 400 1rem/1.5 Inter, system-ui, sans-serif; }
+    main { width: min(100% - 2rem, 48rem); margin: 0 auto; padding: 2.5rem 0 4rem; }
+    h1 { margin: 0 0 0.5rem; font-size: 1.75rem; font-weight: 600; }
+    h2 { margin: 2rem 0 0.75rem; font-size: 1.125rem; font-weight: 600; }
+    p { margin: 0 0 0.75rem; }
+    a { color: var(--prune); text-underline-offset: 0.15em; }
+    .doux { color: var(--doux); font-size: 0.875rem; }
+    ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 0.75rem; }
+    li { padding: 0.75rem 1rem; border: 1px solid var(--bord); border-radius: 0.625rem; }
+    li strong { font-weight: 600; }
+    li p { margin: 0.25rem 0 0; }
+    .retour { display: inline-flex; align-items: center; min-height: 2.75rem; }
+  </style>
+</head>
+<body>
+  <main>
+    <a class="retour" href="/">← Retour à Unira</a>
+    <h1>Licences</h1>
+    <p>Le code d’Unira est un logiciel libre, sous <a href="https://www.gnu.org/licenses/agpl-3.0.fr.html">GNU AGPL-3.0 ou ultérieure</a>. © 2026 Azdak. Toute personne qui utilise Unira par le Web peut en obtenir le code source.</p>
+    <p class="doux">Contact : <a href="mailto:azdak-qc@proton.me">azdak-qc@proton.me</a>. Démo : toutes les données sont fictives.</p>
+
+    <h2>Code et polices repris</h2>
+    <p>Chaque élément garde sa licence, compatible avec l’AGPL. Le texte de chaque licence est joint à côté des fichiers.</p>
+    <ul>
+      <li><strong>Espace de rédaction du <a href="https://github.com/azdak919/le-socle">Socle</a></strong> — AGPL&#8209;3.0&#8209;or&#8209;later, ©&nbsp;Azdak
+        <p class="doux">Coquille de l’interface : barre latérale, en-tête, cartes, boutons, couleur prune.</p></li>
+      <li><strong><a href="https://github.com/rsms/inter">Inter</a></strong> — SIL Open Font License 1.1, © 2016 The Inter Project Authors
+        <p class="doux">Texte de l’interface (graisses 400 et 600, sous-ensemble latin).</p></li>
+      <li><strong><a href="https://github.com/undercasetype/Fraunces">Fraunces</a></strong> — SIL Open Font License 1.1, © 2018 The Fraunces Project Authors
+        <p class="doux">Le mot « Unira » et l’en-tête des documents.</p></li>
+      <li><strong><a href="https://github.com/mozilla/pdf.js">PDF.js</a> 4.10.38</strong> — Apache-2.0, © Mozilla Foundation et contributeurs
+        <p class="doux">Lecture des PDF dans le navigateur. Polices jointes : Foxit (BSD-3-Clause, © PDFium Authors) et Liberation (SIL OFL 1.1).</p></li>
+      <li><strong><a href="https://github.com/kazuhikoarase/qrcode-generator">qrcode-generator</a> 1.4.4</strong> — MIT, © 2009 Kazuhiko Arase
+        <p class="doux">Code QR dessiné sur place, sans service externe.</p></li>
+      <li><strong><a href="https://github.com/altcha-org/altcha">ALTCHA</a> 2.3.0</strong> — MIT, © 2023 Daniel Regeci, BAU Software s.r.o.
+        <p class="doux">Vérification antirobot de la demande de compte, auto-hébergée.</p></li>
+      <li><strong>Signe de sortie (ISO 7010 E002)</strong> — domaine public, <a href="https://commons.wikimedia.org/wiki/File:ISO_7010_E002.svg">Wikimedia Commons</a>
+        <p class="doux">Pictogramme de la page « Quitter rapidement ».</p></li>
+    </ul>
+    <p class="doux" style="margin-top:1.5rem">Aucune police ni aucun script n’est chargé chez un tiers : tout est servi depuis Unira.</p>
+  </main>
+</body>
+</html>

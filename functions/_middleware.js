@@ -118,7 +118,9 @@ function identifiantsPresents(env) {
 }
 
 function estPageSortie(chemin) {
-  return chemin === "/sortie" || chemin === "/sortie/index.html";
+  return chemin === "/sortie" || chemin === "/sortie/index.html"
+    // Les licences sont publiques : l’AGPL veut qu’on puisse les lire sans compte.
+    || chemin === "/licences" || chemin === "/licences/" || chemin === "/licences/index.html";
 }
 
 function estActifPublic(chemin) {

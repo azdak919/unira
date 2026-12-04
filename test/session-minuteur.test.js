@@ -221,3 +221,29 @@ test("le coffre-fort garde son mot de passe (contrôle volontaire, pas un délai
   assert.equal(motFourni("demo-unira-2026"), true);
   assert.equal(motFourni("   "), false);
 });
+
+test("licences : page publique, liée depuis la connexion et le bas de la barre", async () => {
+  const { readFileSync: lire } = await import("node:fs");
+  const page = lire(new URL("../licences/index.html", import.meta.url), "utf8");
+  for (const nom of ["AGPL-3.0", "Inter", "Fraunces", "PDF.js", "Apache-2.0", "qrcode-generator", "ALTCHA", "MIT", "BSD-3-Clause", "domaine public"]) {
+    assert.ok(page.includes(nom), nom);
+  }
+  assert.doesNotMatch(page, /<script|https:\/\/fonts\./);
+  const index = lire(new URL("../index.html", import.meta.url), "utf8");
+  assert.match(index, /<p class="pied-licence">Logiciel libre · <a href="\/licences\/">AGPL-3\.0<\/a>/);
+  const pages = lire(new URL("../functions/lib/pages.js", import.meta.url), "utf8");
+  assert.match(pages, /<a href="\/licences\/">Voir toutes les licences<\/a>/);
+  const tiers = lire(new URL("../THIRD_PARTY.md", import.meta.url), "utf8");
+  assert.doesNotMatch(tiers, /inter-latin-700/);
+});
+
+test("/licences/ se lit sans session ; le reste reste fermé", async () => {
+  for (const chemin of ["/licences/", "/licences/index.html"]) {
+    const { reponse } = await appel(chemin, { headers: { Accept: "text/html" } });
+    assert.equal(reponse.status, 200, chemin);
+  }
+  const { reponse } = await appel("/licences/../index.html", { headers: { Accept: "text/html" } });
+  assert.notEqual(reponse.status, 200);
+  const accueil = await appel("/", { headers: { Accept: "text/html" } });
+  assert.equal(accueil.reponse.status, 302);
+});
