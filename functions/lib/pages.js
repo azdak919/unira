@@ -19,6 +19,33 @@ const CHAINES_ALTCHA = {
   footer: "",
 };
 
+const VARS_SOMBRE = `
+        color-scheme: dark;
+        --background: #1a1418;
+        --foreground: #faf7f8;
+        --card: #241c22;
+        --muted: #2e2630;
+        --muted-foreground: #e7e5e4;
+        --border: rgb(255 255 255 / 14%);
+        --input: rgb(255 255 255 / 22%);
+        --ring: #e7b4d8;
+        --destructive: #fecdd3;
+        --succes-fond: #14532d;
+        --succes-texte: #d1fae5;
+        --erreur-fond: #4c1d2a;
+        --erreur-texte: #fecdd3;
+        --ombre: 0 1px 2px rgb(0 0 0 / 40%), 0 12px 32px rgb(0 0 0 / 35%);
+        --altcha-color-base: #241c22;
+        --altcha-color-text: #faf7f8;
+        --altcha-color-border: rgb(255 255 255 / 22%);
+        --altcha-color-border-focus: #e7b4d8;
+        --altcha-color-active: #a85b9c;
+        --altcha-color-error-text: #fecdd3;
+`;
+
+const ICONE_LUNE = `<svg class="icone-theme icone-lune" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>`;
+const ICONE_SOLEIL = `<svg class="icone-theme icone-soleil" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="2"/><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M12 2.4v2.2M12 19.4v2.2M4.7 4.7l1.6 1.6M17.7 17.7l1.6 1.6M2.4 12h2.2M19.4 12h2.2M4.7 19.3l1.6-1.6M17.7 6.3l1.6-1.6"/></svg>`;
+
 function echapper(valeur) {
   return String(valeur ?? "").replace(/[&<>"']/g, (caractere) => ({
     "&": "&amp;",
@@ -62,30 +89,10 @@ const STYLE = `
       --font-sans: Inter, "Segoe UI", sans-serif;
       --font-serif: Fraunces, Georgia, "Times New Roman", serif;
     }
+    /* Sombre : choisi avec le bouton (html.dark), ou suivi du système si rien n’est choisi (html.clair l’empêche). */
+    html.dark { ${VARS_SOMBRE} }
     @media (prefers-color-scheme: dark) {
-      :root {
-        color-scheme: dark;
-        --background: #1a1418;
-        --foreground: #faf7f8;
-        --card: #241c22;
-        --muted: #2e2630;
-        --muted-foreground: #e7e5e4;
-        --border: rgb(255 255 255 / 14%);
-        --input: rgb(255 255 255 / 22%);
-        --ring: #e7b4d8;
-        --destructive: #fecdd3;
-        --succes-fond: #14532d;
-        --succes-texte: #d1fae5;
-        --erreur-fond: #4c1d2a;
-        --erreur-texte: #fecdd3;
-        --ombre: 0 1px 2px rgb(0 0 0 / 40%), 0 12px 32px rgb(0 0 0 / 35%);
-        --altcha-color-base: #241c22;
-        --altcha-color-text: #faf7f8;
-        --altcha-color-border: rgb(255 255 255 / 22%);
-        --altcha-color-border-focus: #e7b4d8;
-        --altcha-color-active: #a85b9c;
-        --altcha-color-error-text: #fecdd3;
-      }
+      html:not(.clair) { ${VARS_SOMBRE} }
     }
     @font-face {
       font-family: Inter;
@@ -155,11 +162,18 @@ const STYLE = `
       left: -8rem;
       background: radial-gradient(circle, transparent 46%, rgb(108 33 99 / 8%) 46.6% 47.8%, transparent 48.2% 68%, rgb(108 33 99 / 5%) 68.6% 69.8%, transparent 70.2%);
     }
-    @media (prefers-color-scheme: dark) {
-      body::before {
+      html.dark body::before {
         background: radial-gradient(circle, transparent 42%, rgb(231 180 216 / 16%) 42.5% 43.4%, transparent 43.8% 62%, rgb(231 180 216 / 12%) 62.5% 63.4%, transparent 63.8% 80%, rgb(231 180 216 / 8%) 80.5% 81.4%, transparent 81.8%);
       }
-      body::after {
+      html.dark body::after {
+        background: radial-gradient(circle, transparent 46%, rgb(231 180 216 / 14%) 46.6% 47.8%, transparent 48.2% 68%, rgb(231 180 216 / 9%) 68.6% 69.8%, transparent 70.2%);
+      }
+    
+    @media (prefers-color-scheme: dark) {
+      html:not(.clair) body::before {
+        background: radial-gradient(circle, transparent 42%, rgb(231 180 216 / 16%) 42.5% 43.4%, transparent 43.8% 62%, rgb(231 180 216 / 12%) 62.5% 63.4%, transparent 63.8% 80%, rgb(231 180 216 / 8%) 80.5% 81.4%, transparent 81.8%);
+      }
+      html:not(.clair) body::after {
         background: radial-gradient(circle, transparent 46%, rgb(231 180 216 / 14%) 46.6% 47.8%, transparent 48.2% 68%, rgb(231 180 216 / 9%) 68.6% 69.8%, transparent 70.2%);
       }
     }
@@ -424,6 +438,33 @@ const STYLE = `
       .entete button, .actions button, .confirmer button, .confirmer summary { width: 100%; max-width: none; }
       .confirmer { flex-basis: 100%; }
     }
+    /* Bouton clair / sombre, en haut à droite, le même que dans l’espace. */
+    .bouton-theme {
+      position: fixed;
+      top: max(0.75rem, env(safe-area-inset-top));
+      right: max(0.75rem, env(safe-area-inset-right));
+      z-index: 5;
+      display: inline-grid;
+      place-items: center;
+      width: 2.75rem;
+      height: 2.75rem;
+      padding: 0;
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      background: var(--card);
+      color: var(--foreground);
+      box-shadow: var(--ombre);
+      cursor: pointer;
+    }
+    .bouton-theme:focus-visible { outline: 3px solid var(--ring); outline-offset: 2px; }
+    .bouton-theme svg { width: 1.2rem; height: 1.2rem; }
+    .bouton-theme .icone-soleil { display: none; }
+    html.dark .bouton-theme .icone-soleil { display: block; }
+    html.dark .bouton-theme .icone-lune { display: none; }
+    @media (prefers-color-scheme: dark) {
+      html:not(.clair) .bouton-theme .icone-soleil { display: block; }
+      html:not(.clair) .bouton-theme .icone-lune { display: none; }
+    }
 `;
 
 function coquille({ titre, corps, feuilles = "", scripts = "" }) {
@@ -437,10 +478,12 @@ function coquille({ titre, corps, feuilles = "", scripts = "" }) {
   <meta name="theme-color" content="#1a1418" media="(prefers-color-scheme: dark)">
   <title>${echapper(titre)}</title>
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <script src="/js/theme-connexion.js"></script>
   ${feuilles}
   <style>${STYLE}</style>
 </head>
 <body>
+  <button type="button" class="bouton-theme" id="theme-connexion" aria-pressed="false" aria-label="Activer le thème sombre" title="Activer le thème sombre">${ICONE_LUNE}${ICONE_SOLEIL}</button>
   ${corps}
   ${scripts}
 </body>

@@ -117,7 +117,7 @@ function estPageSortie(chemin) {
 
 function estActifPublic(chemin) {
   if (chemin.includes("..") || chemin.includes("%") || chemin.includes("\\")) return false;
-  if (chemin === "/js/connexion-compte.js" || chemin === "/js/admin.js" || chemin === "/favicon.svg") return true;
+  if (chemin === "/js/connexion-compte.js" || chemin === "/js/theme-connexion.js" || chemin === "/js/admin.js" || chemin === "/favicon.svg") return true;
   if (/^\/vendor\/altcha\/[a-z0-9.-]+$/i.test(chemin)) return true;
   if (/^\/fonts\/[a-z0-9.-]+$/i.test(chemin)) return true;
   return false;
