@@ -171,18 +171,25 @@ export function htmlCalendrierApercu({ rendezvous, aujourdhui, etat, ancreAgenda
     if (iso === aujourdhui) classes.push("aujourdhui");
     if (nombre) classes.push("a-rendez-vous");
     const presse = courant.portee === "jour" && courant.jour === iso;
-    return `<button type="button" class="${classes.join(" ")}" id="cal-jour-${iso}" data-cal-jour="${iso}" aria-pressed="${presse ? "true" : "false"}" aria-label="${echapper(libelleJour(iso, aujourdhui, nombre))}"><span class="calendrier-jour-nom">${echapper(JOURS_COURTS[date.utc.getUTCDay()])}</span><span class="calendrier-jour-num">${date.jour}</span><span class="calendrier-pastille" aria-hidden="true"></span></button>`;
+    return `<button type="button" class="${classes.join(" ")}" id="cal-jour-${iso}" data-cal-jour="${iso}" aria-pressed="${presse ? "true" : "false"}" aria-label="${echapper(libelleJour(iso, aujourdhui, nombre))}"><span class="calendrier-jour-nom">${echapper(JOURS_COURTS[date.utc.getUTCDay()])}</span><span class="calendrier-jour-num">${date.jour}</span></button>`;
   }).join("");
   const liste = selectionRendezVous(rendezvous, aujourdhui, courant);
   const lignes = liste.map((rdv) => ligneRendezVous(rdv, aujourdhui, courant.detail === rdv.id)).join("");
   const corps = lignes
     ? `<ul class="calendrier-liste">${lignes}</ul>`
     : `<p class="empty-state">${messageVide(courant.portee)}</p>`;
+  const jourCourant = dateUtc(aujourdhui);
+  const enGros = jourCourant
+    ? `<p class="calendrier-date-jour" aria-label="Aujourd’hui : ${echapper(libelleDate(aujourdhui, false))}"><span class="calendrier-gros-chiffre" aria-hidden="true">${jourCourant.jour}</span><span class="calendrier-gros-texte" aria-hidden="true"><strong>${echapper(JOURS_LONGS[jourCourant.utc.getUTCDay()])}</strong><span>${echapper(MOIS_LONGS[jourCourant.mois - 1])} ${jourCourant.annee}</span></span></p>`
+    : "";
   const libelleAjout = courant.ajout ? "Fermer" : "+ Rappel";
   const ariaAjout = courant.ajout ? "Fermer le formulaire" : "Ajouter un rappel";
   return `<section class="panel calendrier-apercu" id="calendrier-apercu" aria-labelledby="calendrier-titre">
     <header class="calendrier-entete">
-      <h2 id="calendrier-titre">Calendrier</h2>
+      <div class="calendrier-titre-bloc">
+        <h2 id="calendrier-titre">Calendrier</h2>
+        ${enGros}
+      </div>
       <p class="calendrier-actions">
         <a class="lien-texte" href="${echapper(ancreAgenda)}">Voir l’agenda</a>
         <button type="button" class="lien-texte" id="cal-ajout" data-cal-ajout aria-expanded="${courant.ajout ? "true" : "false"}" aria-label="${ariaAjout}"${courant.ajout ? ` aria-controls="rappel-accueil"` : ""}>${libelleAjout}</button>

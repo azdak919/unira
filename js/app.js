@@ -189,6 +189,7 @@ import {
   libelleDuree,
 } from "./appel.js";
 import { memoriserRetour, transmettreRetour } from "./retours.js";
+import { demarrerMinuteur } from "./minuteur-session.js";
 import { brancherCanevas, remplacerApercuFichier } from "./canevas-signature.js";
 import { basculerModeConsentement, htmlEcranSignature, htmlPieceSignee, htmlRecueilConsentement } from "./consentement-ui.js";
 
@@ -809,7 +810,7 @@ function vueAccueil(personne) {
           <a class="carte-action" href="#/membre/papiers/courrier"><strong>Mon courrier</strong><small>${phraseEnveloppes(enveloppes)}</small></a>
           ${carteDocuments}
         </div>
-        <p class="accueil-aide"><a href="#/membre/support">Besoin d’aide ? Poser une question</a></p>
+        <p class="accueil-aide"><a href="#/membre/support/nouvelle">Besoin d’aide ? Poser une question</a></p>
       </div>
       ${htmlCalendrierApercu({
         rendezvous: personne.rendezvous,
@@ -2002,19 +2003,21 @@ function choixDestinataire(personne) {
   const liste = destinatairesBillet(personne);
   const defaut = destinataireParDefaut(personne, "demarche").id;
   const options = liste.map((item) => `<label class="ligne-choix" for="destinataire-${echapper(item.id)}"><input type="radio" name="destinataire" id="destinataire-${echapper(item.id)}" value="${echapper(item.id)}"${item.id === defaut ? " checked" : ""}> ${echapper(item.libelle)}</label>`).join("");
-  return `<fieldset class="choix-groupe destinataires-billet"><legend>À qui ?</legend><div class="choix-cases">${options}</div></fieldset>`;
+  return `<fieldset class="choix-groupe destinataires-billet"><legend>Qui doit répondre ?</legend><div class="choix-cases">${options}</div></fieldset>`;
 }
 
 function formulaireBillet(role) {
   if (role === "membre") {
-    const aucune = !billetsPersonne(membreDemo()).length;
-    return `<details class="panel replie" id="nouvelle-demande"${aucune ? " open" : ""}><summary>Poser une question</summary><div class="replie-corps"><form id="ouvrir-billet" data-action="billet" novalidate>
-    <h2 class="sr-only">Nouvelle demande</h2>
-    ${htmlCases({ nom: "sujet", legende: "Sujet", options: CHOIX.billets })}
-    ${choixDestinataire(membreDemo())}
-    <div class="field"><label for="billet-texte">Votre message</label><textarea id="billet-texte" name="texte" maxlength="2000"></textarea><span class="field-error" id="erreur-billet" hidden></span></div>
-    <div class="actions"><button class="btn primary" type="submit">Envoyer ma demande</button></div>
-  </form></div></details>`;
+    return `<p class="fil"><a href="#/membre/support">Retour à mes questions</a></p>
+  <form class="panel question-simple" id="ouvrir-billet" data-action="billet" novalidate>
+    <p class="lede">Trois étapes. La personne choisie vous répond ici, dans Support.</p>
+    <ol class="etapes-question">
+      <li>${htmlCases({ nom: "sujet", legende: "C’est à propos de quoi ?", options: CHOIX.billets, type: "radio" })}</li>
+      <li>${choixDestinataire(membreDemo())}</li>
+      <li><div class="field"><label for="billet-texte">Votre question</label><p class="meta" id="billet-aide">Quelques mots suffisent. Pas besoin de tout expliquer.</p><textarea id="billet-texte" name="texte" maxlength="2000" rows="5" aria-describedby="billet-aide"></textarea><span class="field-error" id="erreur-billet" hidden></span></div></li>
+    </ol>
+    <div class="actions"><button class="btn primary" type="submit">Envoyer ma question</button><a class="btn" href="#/membre/support">Annuler</a></div>
+  </form>`;
   }
   const personne = `<div class="field"><label for="billet-personne">Personne</label><select id="billet-personne" name="personne">${personnes.map((item) => `<option value="${echapper(item.id)}">${echapper(nomComplet(item))}</option>`).join("")}</select></div>`;
   return `<form class="panel" id="ouvrir-billet" data-action="billet" novalidate>
@@ -2039,9 +2042,9 @@ function listeBillets(role, source) {
     const prendre = role === "intervenant" && billet.statut === "ouvert"
       ? `<div class="actions"><button type="button" class="btn primary" data-prendre-billet="${echapper(billet.id)}">Prendre en charge</button></div>`
       : "";
-    return `<article class="panel billet-carte"><div class="billet-entete"><h3><a class="nom-lien" href="#/${role}/support/${echapper(billet.id)}">${echapper(titreBillet(billet, role))}</a></h3><p class="billet-pastilles">${pastilleBillet(billet)}</p></div><p class="meta">#${echapper(billet.id)}</p>${qui}<p class="meta">${echapper(formaterMoment(billet.date, billet.heure))}</p>${ligneDestinataire(billet)}${prendre}</article>`;
+    return `<article class="panel billet-carte"><div class="billet-entete"><h3><a class="nom-lien" href="#/${role}/support/${echapper(billet.id)}">${echapper(titreBillet(billet, role))}</a></h3><p class="billet-pastilles">${pastilleBillet(billet)}</p></div>${qui}<p class="meta">${echapper(formaterMoment(billet.date, billet.heure))} · #${echapper(billet.id)}</p>${ligneDestinataire(billet)}${prendre}</article>`;
   }).join("");
-  const vide = role === "membre" ? "Aucune demande ici." : "Aucun billet dans ce filtre.";
+  const vide = role === "membre" ? "Aucune question ici pour l’instant." : "Aucun billet dans ce filtre.";
   return `<div class="actions">${filtres}</div><div class="pile">${cartes || `<p class="empty-state">${vide}</p>`}</div>`;
 }
 
@@ -2094,6 +2097,7 @@ function vueSupport(role) {
   if (role === "intervenant" && route.sous === "perte") {
     return blocSegments({ libelle: "Support", onglets: ongletsSupport(), actif: "perte", panneauId: "panneau-support" }, vuePerte());
   }
+  if (role === "membre" && route.sous === "nouvelle") return formulaireBillet("membre");
   if (route.sous && route.sous !== "perte") {
     const trouve = billetVisiblePour(personnes, route.sous, role, scenario.membreDemo);
     if (trouve) return filBillet(trouve.billet, role);
@@ -2110,9 +2114,18 @@ function vueSupport(role) {
     }
   }
   const lede = role === "membre"
-    ? `<p class="lede">Une question sur une démarche, le courrier, un accès ou l’appareil ? La personne choisie vous répond ici.</p>`
+    ? `<section class="panel aide-question" aria-labelledby="aide-question-titre">
+        <div>
+          <h2 id="aide-question-titre">Une question ?</h2>
+          <p>Une démarche, le courrier, un accès ou l’appareil. La personne choisie vous répond ici.</p>
+        </div>
+        <a class="btn primary btn-question" href="#/membre/support/nouvelle">Poser une question</a>
+      </section>
+      <h2 class="titre-liste-billets">Mes questions</h2>`
     : `<p class="lede">Les billets attitrés à ${echapper(scenario.organisme.nom)}, ouverts par les personnes ou au comptoir. Un appareil perdu se suit dans Perte ou vol.</p>`;
-  const corps = `${lede}${formulaireBillet(role)}${listeBillets(role, source)}`;
+  const corps = role === "membre"
+    ? `${lede}${listeBillets(role, source)}`
+    : `${lede}${formulaireBillet(role)}${listeBillets(role, source)}`;
   if (role !== "intervenant") return corps;
   return blocSegments({ libelle: "Support", onglets: ongletsSupport(), actif: "billets", panneauId: "panneau-support" }, corps);
 }
@@ -2218,7 +2231,7 @@ function titreDe(route) {
       notes: "Notes",
       acces: route.sous === "signer" ? "Lire et signer" : "Accès",
       pres: "Près d’ici",
-      support: route.sous && billetVisiblePour(personnes, route.sous, "membre", membreDemo().id) ? `Demande ${route.sous}` : "Support",
+      support: route.sous === "nouvelle" ? "Poser une question" : route.sous && billetVisiblePour(personnes, route.sous, "membre", membreDemo().id) ? `Demande ${route.sous}` : "Support",
     }[route.vue];
   }
   if (route.vue === "personnes" && route.id) {
@@ -3597,6 +3610,11 @@ function onChangement(event) {
     appliquerAccesComplet(event.target);
     return;
   }
+  if (event.target.matches("[data-choix] input[type=radio]")) {
+    // Un bouton radio ne signale que celui qu’on coche : on relit « Autre » à chaque fois.
+    basculerPrecision(event.target.closest("[data-choix]").querySelector("[data-choix-autre]"));
+    return;
+  }
   if (event.target.matches("[data-choix-autre]")) {
     basculerPrecision(event.target);
     return;
@@ -4635,6 +4653,7 @@ function demarrer() {
     const decompte = document.querySelector("[data-decompte]");
     if (decompte) decompte.textContent = texteDecompte(identiteUi.jeton);
   }, 1000);
+  demarrerMinuteur({ toast });
   afficher();
 }
 

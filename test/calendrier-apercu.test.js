@@ -56,7 +56,7 @@ function contraste(avant, arriere) {
   return (haut + 0.05) / (bas + 0.05);
 }
 
-test("le ruban montre les sept jours et une pastille sur les jours occupés", () => {
+test("le ruban montre les sept jours, teinte les jours occupés et la date du jour en gros", () => {
   assert.deepEqual(semaineCivile("2026-12-03"), [
     "2026-11-30",
     "2026-12-01",
@@ -78,6 +78,10 @@ test("le ruban montre les sept jours et une pastille sur les jours occupés", ()
   assert.match(jeudi, /a-rendez-vous/);
   assert.match(jeudi, /aujourd’hui/);
   assert.match(jeudi, />3</);
+  assert.doesNotMatch(html, /calendrier-pastille/);
+  assert.match(html, /class="calendrier-date-jour" aria-label="Aujourd’hui : 3 décembre 2026"/);
+  assert.match(html, /calendrier-gros-chiffre" aria-hidden="true">3</);
+  assert.match(html, /<strong>jeudi<\/strong><span>décembre 2026<\/span>/);
   assert.doesNotMatch(boutonJour(html, "2026-12-01"), /a-rendez-vous/);
   const samedi = boutonJour(html, "2026-12-05");
   assert.match(samedi, /fin de semaine/);
@@ -230,9 +234,13 @@ test("le ruban fin et les heures restent alignés dans les deux thèmes", () => 
   assert.match(css, /\.calendrier-ajout[\s\S]*--rayon-imbrique:/);
   assert.doesNotMatch(css, /\.calendrier-puce/);
   assert.doesNotMatch(css, /\.calendrier-portee/);
-  assert.match(css, /html\.dark \.calendrier-jour\.a-rendez-vous \.calendrier-pastille[\s\S]*#f0c4e4/);
+  assert.doesNotMatch(css, /\.calendrier-pastille/);
+  assert.match(css, /\.calendrier-jour\.a-rendez-vous \.calendrier-jour-num \{ background: var\(--accent\)/);
+  assert.match(css, /html\.dark \.calendrier-jour\.a-rendez-vous \.calendrier-jour-num[\s\S]*#f0c4e4/);
+  assert.match(css, /\.calendrier-jour\.aujourdhui \.calendrier-jour-num \{ background: var\(--prune\); color: #fff; \}/);
+  assert.match(css, /\.calendrier-gros-chiffre \{[\s\S]*font-size: 2\.6rem/);
   assert.match(css, /html\.dark \.calendrier-jour\.aujourdhui[\s\S]*#e7b4d8/);
-  assert.match(css, /@media \(forced-colors: active\)[\s\S]*\.calendrier-jour\.a-rendez-vous \.calendrier-pastille/);
+  assert.match(css, /@media \(forced-colors: active\)[\s\S]*\.calendrier-jour\.a-rendez-vous \.calendrier-jour-num/);
   assert.match(css, /\.calendrier-ajout input \{ min-width: 0; \}/);
   assert.ok(contraste("#1c1917", "#ffffff") >= 4.5);
   assert.ok(contraste("#5c5460", "#ffffff") >= 4.5);

@@ -44,7 +44,7 @@ Les courriels et les messages vocaux restent à la personne : l’intervenante v
 
 ## Protéger la démo sur Cloudflare Pages
 
-Le fichier `functions/_middleware.js` ferme la démo derrière un identifiant et un mot de passe, sur le forfait gratuit de Cloudflare Pages. Il n’est exécuté que là : le serveur local et GitHub Pages servent les fichiers tels quels. Le compte de démonstration et le lien temporaire n’écrivent rien : Web Crypto signe un cookie `HttpOnly` valable 12 heures. Les demandes de compte, elles, utilisent D1 lorsque la liaison `UNIRA_DB` est présente. Aucun mot de passe n’est écrit dans le dépôt.
+Le fichier `functions/_middleware.js` ferme la démo derrière un identifiant et un mot de passe, sur le forfait gratuit de Cloudflare Pages. Il n’est exécuté que là : le serveur local et GitHub Pages servent les fichiers tels quels. Le compte de démonstration et le lien temporaire n’écrivent rien : Web Crypto signe un cookie `HttpOnly` valable 10 minutes. Un minuteur dans l’en-tête montre le temps restant. Quand il reste 5 minutes ou moins, **+5 min** ouvre une confirmation par mot de passe (fictif et déjà inscrit dans la démo), puis `POST /session/prolonger` repousse l’échéance de 5 minutes, sans jamais dépasser celle d’un lien d’accès temporaire. À zéro, la session est fermée et la page de connexion l’explique. Les demandes de compte, elles, utilisent D1 lorsque la liaison `UNIRA_DB` est présente. Aucun mot de passe n’est écrit dans le dépôt.
 
 Dans le tableau de bord du projet Pages, sous **Settings → Environment variables**, définissez :
 

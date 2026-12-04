@@ -164,7 +164,7 @@ test("la connexion usager pose un cookie HttpOnly et ouvre l’accueil membre", 
   assert.match(pose, /Secure/);
   assert.match(pose, /SameSite=Lax/);
   assert.match(pose, /Path=\//);
-  assert.match(pose, /Max-Age=43200/);
+  assert.match(pose, /Max-Age=600/);
 
   const suite = await appel("/", { cookie: cookieEmis(entree.reponse) });
   assert.equal(suite.reponse.status, 200);

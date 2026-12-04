@@ -514,6 +514,7 @@ export function htmlConnexion({
   demandeEnregistree = false,
   espace = "membre",
   lienInvalide = false,
+  sessionExpiree = false,
   vue = "connexion",
   valeurs = {},
   origine = "",
@@ -527,6 +528,9 @@ export function htmlConnexion({
     ? "Ce lien d’accès temporaire a expiré ou n’est plus valide. Demandez-en un nouveau, ou connectez-vous avec l’identifiant de la démonstration."
     : texteAlerte(erreur, vueDemande ? "demande" : "connexion");
   const alerte = texte ? `<p class="erreur" role="alert">${texte}</p>` : "";
+  const avisSession = !texte && sessionExpiree
+    ? `<p class="succes" role="status">Votre session a expiré après 10 minutes, par sécurité. Reconnectez-vous pour continuer.</p>`
+    : "";
   const succes = !texte && demandeEnregistree
     ? `<p class="succes" role="status">Demande enregistrée. Vous pourrez vous connecter ici dès qu’elle aura été approuvée.</p>`
     : "";
@@ -570,7 +574,7 @@ export function htmlConnexion({
     <p class="marque">Unira</p>
     <p class="mention">Démonstration protégée — données fictives</p>
     <h1 id="titre-connexion">${vueDemande ? "Demander un compte" : "Connexion"}</h1>
-    ${alerte}${succes}
+    ${alerte}${avisSession}${succes}
     <div class="onglets" role="tablist" aria-label="Connexion ou demande de compte">
       <button type="button" id="onglet-connexion" role="tab" aria-selected="${vueDemande ? "false" : "true"}" aria-controls="panneau-connexion">Se connecter</button>
       <button type="button" id="onglet-demande" role="tab" aria-selected="${vueDemande ? "true" : "false"}" aria-controls="panneau-demande">Demander un compte</button>

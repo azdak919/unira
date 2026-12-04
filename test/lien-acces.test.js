@@ -104,15 +104,16 @@ test("un lien expiré, falsifié ou signé avec un autre secret est refusé", as
 });
 
 test("la durée du cookie ne dépasse jamais l’expiration restante du lien", () => {
-  const troisHeures = MAINTENANT + 3 * 60 * 60 * 1000;
-  const courte = expirationSession(troisHeures, MAINTENANT);
-  assert.equal(courte.exp, troisHeures);
-  assert.equal(courte.maxAge, 3 * 60 * 60);
+  const quatreMinutes = MAINTENANT + 4 * 60 * 1000;
+  const courte = expirationSession(quatreMinutes, MAINTENANT);
+  assert.equal(courte.exp, quatreMinutes);
+  assert.equal(courte.maxAge, 4 * 60);
+  assert.equal(courte.lim, quatreMinutes);
 
   const longue = expirationSession(MAINTENANT + 20 * 60 * 60 * 1000, MAINTENANT);
-  assert.equal(longue.exp, MAINTENANT + 12 * 60 * 60 * 1000);
-  assert.equal(longue.maxAge, 12 * 60 * 60);
-  assert.ok(longue.exp < MAINTENANT + 20 * 60 * 60 * 1000);
+  assert.equal(longue.exp, MAINTENANT + 10 * 60 * 1000);
+  assert.equal(longue.maxAge, 10 * 60);
+  assert.equal(longue.lim, MAINTENANT + 20 * 60 * 60 * 1000);
 
   const presqueEcoulee = expirationSession(MAINTENANT + 400, MAINTENANT);
   assert.equal(presqueEcoulee.maxAge, 0);
@@ -132,12 +133,13 @@ test("un lien encore bon ouvre la démo et plafonne la session", async () => {
   assert.match(pose, /SameSite=Lax/);
   assert.match(pose, /Path=\//);
   const duree = maxAge(entree.reponse);
-  assert.ok(duree <= 3 * 60 * 60);
-  assert.ok(duree >= 3 * 60 * 60 - 2);
+  assert.ok(duree <= 10 * 60);
+  assert.ok(duree >= 10 * 60 - 2);
   const donnees = decoderCharge(cookieEmis(entree.reponse));
   assert.equal(donnees.espace, "membre");
   assert.ok(donnees.exp <= court.expiration);
-  assert.ok(donnees.exp > Date.now() + 3 * 60 * 60 * 1000 - 3000);
+  assert.ok(donnees.exp > Date.now() + 10 * 60 * 1000 - 3000);
+  assert.equal(donnees.lim, court.expiration);
 
   const suite = await appel("/", { cookie: cookieEmis(entree.reponse) });
   assert.equal(suite.reponse.status, 200);
@@ -150,11 +152,11 @@ test("un lien encore bon ouvre la démo et plafonne la session", async () => {
   const long = await genererJetonAcces(env, { heures: 20 });
   const plafond = await appel(`/connexion?jeton=${encodeURIComponent(long.jeton)}`);
   const dureeLongue = maxAge(plafond.reponse);
-  assert.ok(dureeLongue <= 12 * 60 * 60);
-  assert.ok(dureeLongue >= 12 * 60 * 60 - 2);
+  assert.ok(dureeLongue <= 10 * 60);
+  assert.ok(dureeLongue >= 10 * 60 - 2);
   const chargeLongue = decoderCharge(cookieEmis(plafond.reponse));
   assert.ok(chargeLongue.exp < long.expiration);
-  assert.ok(chargeLongue.exp <= Date.now() + 12 * 60 * 60 * 1000 + 50);
+  assert.ok(chargeLongue.exp <= Date.now() + 10 * 60 * 1000 + 50);
 
   const intervenant = await genererJetonAcces(env, { heures: 1, espace: "intervenant" });
   const tableau = await appel(`/connexion?jeton=${encodeURIComponent(intervenant.jeton)}`);
@@ -197,7 +199,7 @@ test("la connexion classique et la page de sortie ne changent pas", async () => 
   });
   assert.equal(entree.reponse.status, 303);
   assert.equal(entree.reponse.headers.get("location"), "/#/membre/accueil");
-  assert.match(entree.reponse.headers.get("set-cookie"), /Max-Age=43200/);
+  assert.match(entree.reponse.headers.get("set-cookie"), /Max-Age=600/);
   const suite = await appel("/index.html", { cookie: cookieEmis(entree.reponse) });
   assert.equal(suite.aSuivi, true);
 
