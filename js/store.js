@@ -356,7 +356,7 @@ export function changerAcces(personnes, personneId, accesId, action, moment, det
     if (acces.statut !== "en-attente") return { ok: false, erreur: "etat", personne };
     acces.statut = "actif";
     acces.dateActivation = quand;
-    acces.dateFin = null;
+    acces.dateFin = acces.dureeJours && quand ? ajouterJoursIso(quand, acces.dureeJours) : null;
     acces.motif = null;
     acces.motifDetail = null;
     acces.motifAvant = null;
@@ -378,7 +378,7 @@ export function changerAcces(personnes, personneId, accesId, action, moment, det
     if (acces.statut !== "inactif") return { ok: false, erreur: "etat", personne };
     acces.statut = "actif";
     acces.dateActivation = quand;
-    acces.dateFin = null;
+    acces.dateFin = acces.dureeJours && quand ? ajouterJoursIso(quand, acces.dureeJours) : null;
     acces.motif = null;
     acces.motifDetail = null;
   } else if (action === "demander") {
@@ -479,6 +479,12 @@ export function dateIsoLocale(date = new Date()) {
   const mois = String(date.getMonth() + 1).padStart(2, "0");
   const jour = String(date.getDate()).padStart(2, "0");
   return `${date.getFullYear()}-${mois}-${jour}`;
+}
+
+export function heureIsoLocale(date = new Date()) {
+  const heures = String(date.getHours()).padStart(2, "0");
+  const minutes = String(date.getMinutes()).padStart(2, "0");
+  return `${heures}:${minutes}`;
 }
 
 export function ajouterJoursIso(iso, jours) {
@@ -1289,4 +1295,192 @@ export function changerStatutBillet(personnes, billetId, statut) {
   if (!trouve) return { ok: false, erreur: "introuvable" };
   trouve.billet.statut = statut;
   return { ok: true, ...trouve };
+}
+
+export const ELEMENTS_ACCES = [
+  ["courrier", "Courrier et papiers"],
+  ["agenda", "Agenda et rendez-vous"],
+  ["notes", "Notes partagées"],
+  ["demarches", "Démarches"],
+];
+
+export const DUREES_ACCES = [
+  ["7", "7 jours"],
+  ["30", "30 jours"],
+  ["90", "90 jours"],
+  ["retrait", "Jusqu’au retrait"],
+];
+
+function dateIsoValide(valeur) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(valeur)) return false;
+  const [annee, mois, jour] = valeur.split("-").map(Number);
+  const date = new Date(Date.UTC(annee, mois - 1, jour));
+  return date.getUTCFullYear() === annee && date.getUTCMonth() === mois - 1 && date.getUTCDate() === jour;
+}
+
+function heureIsoValide(valeur) {
+  const morceaux = String(valeur).match(/^(\d{2}):(\d{2})$/);
+  if (!morceaux) return false;
+  const heures = Number(morceaux[1]);
+  const minutes = Number(morceaux[2]);
+  return heures <= 23 && minutes <= 59;
+}
+
+function identifiantUsager(prenom, nom, personnes) {
+  const base = `${prenom} ${nom}`
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "")
+    .slice(0, 40) || "usager";
+  let id = base;
+  let indice = 2;
+  while (personnes.some((personne) => personne.id === id)) {
+    id = `${base}-${indice}`;
+    indice += 1;
+  }
+  return id;
+}
+
+function repartirContact(contact) {
+  const valeur = String(contact ?? "").trim().slice(0, 120);
+  if (!valeur) return { telephone: "", courriel: "" };
+  if (valeur.includes("@")) return { telephone: "", courriel: valeur };
+  return { telephone: valeur, courriel: "" };
+}
+
+function squeletteUsager({ id, prenom, nom, telephone, courriel, note }) {
+  return {
+    id,
+    prenom,
+    nom,
+    ajoutDemo: true,
+    code: "",
+    numero: "",
+    telephone,
+    courriel,
+    adresse: "",
+    noteAccueil: note,
+    consentements: {
+      numerisation: false,
+      textos: false,
+      sauvegarde: false,
+      partage: false,
+      statistiques: false,
+      ouvrirCourrier: false,
+      originaux: "casier",
+    },
+    documents: [],
+    courriels: [],
+    vocaux: [],
+    plis: [],
+    rendezvous: [],
+    demarches: [],
+    notes: [],
+    acces: [],
+    alertes: [],
+    billets: [],
+    contacts: [],
+    demandesAcces: [],
+    conversations: [],
+    ficheVolontaire: {
+      partagee: false,
+      langue: "",
+      joindre: "",
+      accessibilite: "",
+      demarches: "",
+      canaux: [],
+    },
+  };
+}
+
+export function ajouterUsager(personnes, champs) {
+  const prenom = String(champs.prenom ?? "").trim().slice(0, 80);
+  const nom = String(champs.nom ?? "").trim().slice(0, 80);
+  if (!prenom || !nom) return { ok: false, erreur: "vide" };
+  const contact = repartirContact(champs.contact ?? champs.telephone ?? champs.courriel);
+  const note = String(champs.note ?? "").trim().slice(0, 400);
+  const personne = squeletteUsager({
+    id: identifiantUsager(prenom, nom, personnes),
+    prenom,
+    nom,
+    telephone: contact.telephone,
+    courriel: contact.courriel,
+    note,
+  });
+  personnes.push(personne);
+  return { ok: true, personne };
+}
+
+function elementsDemandes(valeur) {
+  const liste = Array.isArray(valeur) ? valeur : String(valeur ?? "").split(",");
+  const permis = new Map(ELEMENTS_ACCES);
+  const propres = [];
+  for (const item of liste) {
+    const id = String(item).trim();
+    if (permis.has(id) && !propres.includes(id)) propres.push(id);
+  }
+  return propres;
+}
+
+function consentementDejaDonne(valeur) {
+  return valeur === true || valeur === "on" || valeur === "oui" || valeur === "1";
+}
+
+export function traceConsentement(acces) {
+  const trace = acces?.consentement;
+  if (!trace?.lieu || !trace.date || !trace.heure) return null;
+  return {
+    lieu: trace.lieu,
+    date: trace.date,
+    heure: trace.heure,
+    note: trace.note || "",
+  };
+}
+
+export function enregistrerDemandeAcces(personnes, personneId, champs, moment) {
+  const personne = trouverPersonne(personnes, personneId);
+  if (!personne) return { ok: false, erreur: "personne" };
+  const elements = elementsDemandes(champs.elements);
+  if (!elements.length) return { ok: false, erreur: "elements" };
+  const duree = DUREES_ACCES.find(([id]) => id === String(champs.duree ?? ""));
+  if (!duree) return { ok: false, erreur: "duree" };
+  const motif = String(champs.motif ?? "").trim().slice(0, 240);
+  if (!motif) return { ok: false, erreur: "motif" };
+  const deja = consentementDejaDonne(champs.consentementDejaDonne);
+  let consentement = null;
+  if (deja) {
+    const lieu = String(champs.lieu ?? "").trim().slice(0, 160);
+    const date = String(champs.date ?? "").trim();
+    const heure = String(champs.heure ?? "").trim();
+    const note = String(champs.note ?? "").trim().slice(0, 400);
+    if (!lieu || !dateIsoValide(date) || !heureIsoValide(heure)) {
+      return { ok: false, erreur: "consentement" };
+    }
+    consentement = { lieu, date, heure, note };
+  }
+  const quand = consentement?.date || moment?.date || "";
+  const libelles = new Map(ELEMENTS_ACCES);
+  const acces = {
+    id: nouvelId("acces"),
+    organisme: String(champs.organisme ?? "Maison des Berges").trim() || "Maison des Berges",
+    equipe: "équipe d’accompagnement",
+    contact: String(champs.contact ?? "").trim().slice(0, 120),
+    portee: elements.map((id) => libelles.get(id)).join(", "),
+    elements,
+    motifDemande: motif,
+    duree: duree[1],
+    dureeJours: duree[0] === "retrait" ? null : Number(duree[0]),
+    statut: consentement ? "actif" : "en-attente",
+    equipeSoins: false,
+    dateActivation: consentement ? consentement.date : null,
+    dateFin: consentement && duree[0] !== "retrait" ? ajouterJoursIso(consentement.date, Number(duree[0])) : null,
+    dateDemande: quand,
+    motif: null,
+    motifDetail: null,
+    consentement,
+  };
+  listeAcces(personne).unshift(acces);
+  return { ok: true, personne, acces };
 }
