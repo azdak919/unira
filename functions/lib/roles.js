@@ -13,7 +13,7 @@ export function libelleRole(role) {
   if (role === "intervenant") return "Intervenant";
   if (role === "organisme") return "Organisme";
   if (role === "visiteur") return "Visiteur";
-  if (role === "membre") return "Membre";
+  if (role === "membre") return "Usager";
   return "Rôle inconnu";
 }
 

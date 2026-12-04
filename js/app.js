@@ -2371,7 +2371,7 @@ function afficher(options = {}) {
   const libelleMenu = NAV[route.role].find(([vue]) => vue === route.vue)?.[1];
   titreEl.classList.toggle("titre-comme-menu", libelleMenu === titre);
   document.title = `${titre} — Unira`;
-  const marque = route.role === "membre" ? nomComplet(membreDemo()) : nomIntervenant();
+  const marque = route.role === "membre" ? nomComplet(membreDemo()) : `Espace intervenant · ${nomIntervenant()}`;
   document.getElementById("marque-laterale").textContent = marque;
   document.getElementById("marque-mobile").textContent = marque;
   majSelecteur(route.role);
