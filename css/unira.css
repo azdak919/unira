@@ -3513,7 +3513,7 @@ dialog.appel-plein::backdrop { background: #140c12; }
   text-align: center;
 }
 .appel-identite { display: grid; align-content: start; justify-items: center; gap: 0.35rem; min-width: 0; padding-top: 1.5rem; }
-.appel-nom { margin: 0; font-size: clamp(1.7rem, 5vw, 2.4rem); line-height: 1.15; overflow-wrap: anywhere; }
+.appel-identite .appel-nom { margin: 0; font-size: clamp(1.7rem, 5vw, 2.4rem); line-height: 1.15; overflow-wrap: anywhere; }
 .appel-numero { margin: 0; font-size: 1.35rem; font-variant-numeric: tabular-nums; letter-spacing: 0.02em; }
 .appel-etat { margin: 0.35rem 0 0; font-size: 1.15rem; font-weight: 700; }
 .appel-chrono { margin: 0; font-variant-numeric: tabular-nums; }
@@ -4052,3 +4052,174 @@ h3 > a.nom-lien {
 }
 @keyframes tourne { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .chargement::before { animation: none; } }
+
+/* Revue UI : pied de barre latérale sobre. */
+.admin-sidebar-foot { gap: 0.5rem; align-items: stretch; }
+.pied-deconnexion { width: 100%; justify-content: center; }
+@media (min-width: 40.01rem) { .pied-deconnexion { display: none; } }
+.outils-demo > summary { list-style: none; display: flex; align-items: center; gap: 0.4rem; min-height: 44px; cursor: pointer; color: var(--muted-foreground); font-size: 0.82rem; }
+.outils-demo > summary::-webkit-details-marker { display: none; }
+.outils-demo > summary::after { content: ""; width: 0.45rem; height: 0.45rem; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: rotate(45deg) translateY(-2px); transition: transform 0.15s; margin-left: auto; }
+.outils-demo[open] > summary::after { transform: rotate(-135deg) translateY(-2px); }
+.outils-demo-corps { display: grid; justify-items: start; gap: 0.1rem; }
+.outils-demo-corps .lien-texte { min-height: 44px; }
+
+/* Revue UI : tout repli ressemble à un bouton, avec un chevron. */
+details.replie > summary,
+details.doc-details > summary,
+details.journal-bloc > summary {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  min-height: 44px;
+  padding: 0.55rem 0.9rem;
+  border: 1px solid var(--input);
+  border-radius: var(--rayon-controle);
+  background: var(--card);
+  color: var(--foreground);
+  font-weight: 700;
+  cursor: pointer;
+}
+details.replie > summary::-webkit-details-marker,
+details.doc-details > summary::-webkit-details-marker,
+details.journal-bloc > summary::-webkit-details-marker { display: none; }
+details.replie > summary::after,
+details.doc-details > summary::after,
+details.journal-bloc > summary::after {
+  content: "";
+  flex: none;
+  width: 0.55rem;
+  height: 0.55rem;
+  border-right: 2px solid var(--prune);
+  border-bottom: 2px solid var(--prune);
+  transform: rotate(45deg) translateY(-2px);
+  transition: transform 0.15s;
+}
+html.dark details.replie > summary::after,
+html.dark details.doc-details > summary::after,
+html.dark details.journal-bloc > summary::after { border-color: var(--accent-foreground); }
+details[open].replie > summary::after,
+details[open].doc-details > summary::after,
+details[open].journal-bloc > summary::after { transform: rotate(-135deg) translateY(-2px); }
+@media (hover: hover) {
+  details.replie > summary:hover,
+  details.doc-details > summary:hover,
+  details.journal-bloc > summary:hover { background: var(--muted); }
+}
+details.doc-details > summary, details.journal-bloc > summary { font-weight: 600; font-size: 0.95rem; }
+/* Un panneau replié n’ajoute pas une deuxième carte autour du bouton. */
+details.panel.replie { padding: 0; border: 0; box-shadow: none; background: transparent; }
+details.panel.replie > .replie-corps { padding: 0.25rem 0 0; }
+
+/* Revue UI : ruban de la semaine, léger et lisible (cibles de 44 px gardées). */
+.calendrier-ruban { gap: 0.15rem; }
+.calendrier-jour {
+  flex-direction: column;
+  gap: 0.2rem;
+  min-height: 3.1rem;
+  padding: 0.3rem 0 0.55rem;
+  border: 0;
+  border-radius: var(--rayon-controle);
+  background: transparent;
+}
+.calendrier-jour-nom { font-size: 0.7rem; font-weight: 600; letter-spacing: 0.01em; }
+.calendrier-jour-num {
+  display: grid;
+  place-items: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: 50%;
+  font-size: 0.95rem;
+}
+.calendrier-pastille { bottom: 0.25rem; width: 0.3rem; height: 0.3rem; }
+.calendrier-jour.aujourdhui { box-shadow: none; }
+.calendrier-jour.aujourdhui .calendrier-jour-num { box-shadow: inset 0 0 0 1.5px var(--prune); color: var(--prune); }
+html.dark .calendrier-jour.aujourdhui { box-shadow: none; }
+html.dark .calendrier-jour.aujourdhui .calendrier-jour-num { box-shadow: inset 0 0 0 1.5px #e7b4d8; color: #f0c4e4; }
+.calendrier-jour[aria-pressed="true"] { background: transparent; }
+.calendrier-jour[aria-pressed="true"] .calendrier-jour-num { background: var(--prune); color: #fff; box-shadow: none; }
+html.dark .calendrier-jour[aria-pressed="true"] .calendrier-jour-num { background: #e7b4d8; color: #1a1418; }
+@media (hover: hover) { .calendrier-jour:hover { background: var(--muted); } }
+
+/* Revue UI : page Accès de l’usager. */
+.acces-outils {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  margin: 0.85rem 0 0;
+  padding-top: 0.85rem;
+  border-top: 1px solid var(--border);
+}
+.acces-outils .meta { margin: 0; }
+.btn-retrait { color: var(--destructive); border-color: color-mix(in oklab, var(--destructive) 35%, var(--input)); }
+html.dark .btn-retrait { color: #fda4af; }
+.aide-generale {
+  border: 0;
+  border-left: 4px solid var(--prune);
+  background: var(--accent);
+  box-shadow: none;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+.aide-generale h2 { font-size: 1.1rem; margin: 0 0 0.35rem; }
+.aide-generale p { margin: 0 0 0.35rem; }
+.plus-reglages { margin-top: 0.5rem; }
+
+/* Revue UI : agenda en colonnes sur grand écran, détail compact. */
+.agenda-colonnes { display: grid; gap: 1rem; min-width: 0; }
+.agenda-col { display: grid; gap: 1rem; align-content: start; min-width: 0; }
+@media (min-width: 64rem) {
+  .agenda-colonnes { grid-template-columns: minmax(0, 1.1fr) minmax(20rem, 1fr); align-items: start; }
+  .agenda-col-detail { position: sticky; top: 5rem; }
+}
+.agenda-detail-entete { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; margin: 0 0 0.35rem; }
+.agenda-detail h3 { margin: 0 0 0.6rem; }
+.agenda-faits { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 0.35rem 1rem; margin: 0 0 0.75rem; }
+.agenda-faits > div { display: contents; }
+.agenda-faits dt { color: var(--muted-foreground); font-weight: 600; }
+.agenda-faits dd { margin: 0; overflow-wrap: anywhere; }
+.agenda-partage { margin-top: 0.75rem; padding-top: 0.75rem; border-top: 1px solid var(--border); }
+.visio-ligne { margin: 0 0 0.25rem; }
+
+/* Revue UI : rythme vertical entre blocs voisins (plus de cartes collées). */
+#admin-main > * + :is(.panel, .notice, details, form, .pile, .lede, .actions, article),
+.section > * + :is(.panel, .notice, details, form, .pile, .actions, article),
+.acces-usager > * + details,
+.zone-conformite > * + details { margin-top: 0.85rem; }
+.rdv-groupe + .rdv-groupe { margin-top: 1.25rem; }
+.rdv-groupe > h3 { margin: 0.75rem 0 0.5rem; font-size: 1rem; }
+/* Formulaire dans un repli : pas de deuxième carte grise. */
+.replie-corps > form.panel { padding: 0; box-shadow: none; background: transparent; }
+.replie-corps > form.panel > h2:first-child { display: none; }
+/* Revue UI : formulaire de consentement sans boîte grise imbriquée. */
+.zone-acces .recueil-carte { padding: 0; background: transparent; }
+.zone-acces .recueil-carte fieldset { background: transparent; }
+
+.agenda-mois { font-size: 1.15rem; }
+.agenda-nav { display: flex; flex-wrap: wrap; gap: 0.35rem; }
+.agenda-nav .btn { padding-inline: 0.75rem; }
+
+.billet-carte > * { margin-block: 0 0.25rem; }
+.billet-entete { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0.25rem 0.75rem; }
+.billet-entete h3 { margin: 0; font-size: 1.05rem; }
+.billet-pastilles { margin: 0; display: flex; gap: 0.35rem; }
+
+form[data-action="mini-liste"] > * + * { margin-top: 0.85rem; }
+.pill + .btn, .pill + .actions { margin-top: 0.5rem; }
+
+/* Revue UI : un filtre actif se voit. */
+.btn[aria-pressed="true"] { background: var(--accent); color: var(--accent-foreground); border-color: var(--prune); box-shadow: inset 0 0 0 1px var(--prune); }
+html.dark .btn[aria-pressed="true"] { border-color: var(--accent-foreground); box-shadow: inset 0 0 0 1px var(--accent-foreground); }
+@media (hover: hover) { .calendrier-jour[aria-pressed="true"]:hover { background: var(--muted); } }
+
+/* Ordre de lecture : calendrier, détail du jour, puis à venir. En colonnes, « à venir » passe sous le calendrier. */
+@media (min-width: 64rem) {
+  .agenda-colonnes > .agenda-col:first-child { grid-column: 1; grid-row: 1; }
+  .agenda-colonnes > .agenda-col-detail { grid-column: 2; grid-row: 1 / span 2; }
+  .agenda-colonnes > .agenda-col-avenir { grid-column: 1; grid-row: 2; }
+}
+.agenda-col-avenir > .section { margin-top: 0.5rem; }

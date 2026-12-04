@@ -25,7 +25,7 @@ export function htmlBadgesPartage(personne, element) {
   const equipe = estPartageEquipe(personne, element);
   const tiers = Boolean(element?.partageTiers);
   const badges = [];
-  if (equipe) badges.push(`<span class="pill pill-repondue">Partagé avec mon équipe d’accompagnement</span>`);
+  if (equipe) badges.push(`<span class="pill pill-repondue">Partagé avec l’équipe d’accompagnement</span>`);
   if (tiers) badges.push(`<span class="pill pill-recue">Tiers autorisé · ${echapper(libelleTiers(element.tiersType))}</span>`);
   if (!equipe && !tiers) badges.push(`<span class="pill pill-cours">Privé</span>`);
   return badges.join("");
@@ -39,7 +39,7 @@ export function htmlControlesPartage(personne, element, type) {
   const select = tiers
     ? `<select data-tiers-type data-element-type="${echapper(type)}" data-element-id="${echapper(element.id)}" aria-label="Tiers autorisé">${options}</select>`
     : "";
-  return `<div class="partage-controles">${htmlBadgesPartage(personne, element)}<label class="ligne-choix"><input type="checkbox" data-partage-cible="equipe" data-element-type="${echapper(type)}" data-element-id="${echapper(element.id)}"${equipe ? " checked" : ""}> Partager avec mon équipe d’accompagnement</label><label class="ligne-choix"><input type="checkbox" data-partage-cible="tiers" data-element-type="${echapper(type)}" data-element-id="${echapper(element.id)}"${tiers ? " checked" : ""}> Tiers autorisé</label>${select}</div>`;
+  return `<div class="partage-controles"><label class="ligne-choix"><input type="checkbox" data-partage-cible="equipe" data-element-type="${echapper(type)}" data-element-id="${echapper(element.id)}"${equipe ? " checked" : ""}> Partager avec mon équipe d’accompagnement</label><label class="ligne-choix"><input type="checkbox" data-partage-cible="tiers" data-element-type="${echapper(type)}" data-element-id="${echapper(element.id)}"${tiers ? " checked" : ""}> Tiers autorisé</label>${select}</div>`;
 }
 
 export function htmlDemandes(personne, type, etiquette = "Demande") {
@@ -284,7 +284,7 @@ export function htmlPlanifier(role, personnesHtml) {
 export function htmlVisio(evenement) {
   if (!evenement?.visio) return "";
   const url = echapper(evenement.visio);
-  return `<p class="visio-ligne"><span class="meta">Visioconférence</span> <button type="button" class="lien-texte" data-rejoindre data-visio-url="${url}" data-visio-titre="${echapper(evenement.titre)}">${url}</button></p><div class="actions"><button type="button" class="btn primary" data-rejoindre data-visio-url="${url}" data-visio-titre="${echapper(evenement.titre)}">Rejoindre la rencontre</button></div>`;
+  return `<div class="actions visio-ligne"><button type="button" class="btn primary" data-rejoindre data-visio-url="${url}" data-visio-titre="${echapper(evenement.titre)}">Rejoindre la rencontre</button></div>`;
 }
 
 export function htmlIdentite(etat, maintenant) {
