@@ -3820,12 +3820,6 @@ dialog.appel-plein::backdrop { background: #140c12; }
   overflow-wrap: anywhere;
 }
 
-.recueil-grille {
-  display: grid;
-  gap: 0.85rem;
-  min-width: 0;
-}
-
 .recueil-carte {
   display: grid;
   gap: 0.75rem;
@@ -3841,6 +3835,7 @@ dialog.appel-plein::backdrop { background: #140c12; }
   border-radius: var(--rayon-imbrique);
 }
 
+.recueil-carte h2,
 .recueil-carte h3 {
   margin: 0;
   font-size: 1.05rem;
@@ -3960,10 +3955,20 @@ dialog.appel-plein::backdrop { background: #140c12; }
   }
 }
 
-@media (min-width: 64rem) {
-  .recueil-grille {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    align-items: start;
-  }
+
+.modes-consentement {
+  display: grid;
+  gap: 0.5rem;
 }
 
+.mode-consentement {
+  align-items: flex-start;
+}
+
+.mode-consentement input {
+  margin-top: 0.2rem;
+}
+
+.ligne-acces-complet .meta {
+  font-weight: 400;
+}

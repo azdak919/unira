@@ -370,7 +370,7 @@ export function changerAcces(personnes, personneId, accesId, action, moment, det
     acces.detailAvant = null;
     acces.finAvant = null;
   } else if (action === "refuser") {
-    if (acces.statut !== "en-attente") return { ok: false, erreur: "etat", personne };
+    if (acces.statut !== "en-attente" && acces.statut !== "a-signer") return { ok: false, erreur: "etat", personne };
     acces.statut = "inactif";
     acces.motif = "refuse";
     acces.motifDetail = detail || "Refusé";
@@ -1682,7 +1682,7 @@ export function deposerConsentementSigne(personnes, personneId, champs, moment) 
     elements: portee.elements,
     complet: portee.complet,
     precision: portee.precision,
-    motif: note || "Document de consentement déposé",
+    motif: String(champs.motif ?? "").trim().slice(0, 240) || note || "Document de consentement déposé",
     duree,
     quand: date,
     statut: "actif",
@@ -1766,6 +1766,7 @@ export async function signerConsentement(personnes, personneId, accesId, champs,
   const date = String(moment?.date ?? "").trim();
   const heure = String(moment?.heure ?? "").trim();
   if (!dateIsoValide(date) || !heureIsoValide(heure)) return { ok: false, erreur: "moment" };
+  const lieu = String(champs.lieu ?? "").trim().slice(0, 160) || "Espace de la personne";
   const charge = {
     personne: `${personne.prenom} ${personne.nom}`,
     organisme: acces.organisme,
@@ -1777,7 +1778,7 @@ export async function signerConsentement(personnes, personneId, accesId, champs,
     motif: acces.motifDemande || "",
     date,
     heure,
-    lieu: "Espace de la personne",
+    lieu,
     mode: signature.mode,
     signatureNom: signature.nom,
     traits: signature.traits,
@@ -1815,11 +1816,11 @@ export async function signerConsentement(personnes, personneId, accesId, champs,
   acces.empreinte = pdf.empreinte;
   acces.charge = pdf.charge;
   acces.consentement = {
-    lieu: "Espace de la personne",
+    lieu,
     date,
     heure,
     note: "",
-    mode: "signature",
+    mode: champs.surPlace ? "signature-sur-place" : "signature",
   };
   return { ok: true, personne, acces, document, empreinte: pdf.empreinte };
 }

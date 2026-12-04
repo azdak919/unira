@@ -11,8 +11,12 @@ export const ACCES_STANDARDS = [
   ["papiers", "Papiers"],
   ["agenda", "Agenda"],
   ["demarches", "Démarches"],
-  ["textos", "Rappels par messagerie texte"],
+  ["messages", "Lire les messages (courriel et messagerie texte)"],
+  ["notes", "Notes"],
+  ["textos", "Envoyer des rappels par messagerie texte"],
 ];
+
+export const DETAIL_ACCES_COMPLET = "tout ce qui suit, y compris lire les messages (courriel et messagerie texte)";
 
 export const CHOIX = {
   "motifs-acces": [
@@ -110,7 +114,7 @@ export function basculerPrecision(caseAutre) {
 }
 
 export function htmlAccesCouverts({ nom, legende, classe = "" }) {
-  const complet = `<label class="ligne-choix ligne-acces-complet"><input type="checkbox" name="${echapper(nom)}" id="${echapper(nom)}-${ID_ACCES_COMPLET}" value="${ID_ACCES_COMPLET}" data-acces-complet> ${LIBELLE_ACCES_COMPLET}</label>`;
+  const complet = `<label class="ligne-choix ligne-acces-complet"><input type="checkbox" name="${echapper(nom)}" id="${echapper(nom)}-${ID_ACCES_COMPLET}" value="${ID_ACCES_COMPLET}" data-acces-complet> <span><strong>${LIBELLE_ACCES_COMPLET}</strong> <span class="meta">${DETAIL_ACCES_COMPLET.charAt(0).toUpperCase()}${DETAIL_ACCES_COMPLET.slice(1)}.</span></span></label>`;
   const cases = ACCES_STANDARDS.map(([id, libelle]) => `<label class="ligne-choix"><input type="checkbox" name="${echapper(nom)}" id="${echapper(nom)}-${echapper(id)}" value="${echapper(id)}" data-acces-standard> ${echapper(libelle)}</label>`).join("");
   const precisionId = `${nom}-precision`;
   const classes = ["choix-groupe", classe].filter(Boolean).join(" ");
