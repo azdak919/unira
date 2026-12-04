@@ -414,7 +414,6 @@ body[data-vue="membre"] { font-size: 1.0625rem; }
 }
 
 body[data-ecran="messages"] #admin-main {
-  width: 100%;
   display: flex;
   flex-direction: column;
 }
@@ -4253,53 +4252,37 @@ html.dark .btn[aria-pressed="true"] { border-color: var(--accent-foreground); bo
 }
 .agenda-col-avenir > .section { margin-top: 0.5rem; }
 
-/* Minuteur de session : centré sous l’en-tête, toujours visible, rouge.
-   À 5 minutes ou moins : rouge plein, plus gros, avec une pulsation ; la dernière minute, plus fort encore. */
-.barre-session {
-  grid-area: banner;
-  position: sticky;
-  top: var(--hauteur-entete, 4rem);
-  z-index: 19;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
-  align-items: center;
-  gap: 0.35rem 1rem;
-  min-width: 0;
-  padding: 0.4rem 1.25rem;
-  background: var(--muted);
-  border-bottom: 1px solid var(--border);
-}
-.barre-session .demo-banner {
-  grid-area: auto;
-  grid-column: 3;
-  justify-self: end;
-  padding: 0;
-  border: 0;
-  background: none;
-  text-align: end;
+/* Minuteur de session : dans l’en-tête, centré entre le titre et le sélecteur.
+   Neutre tant qu’il reste plus de 5 minutes. À 5 minutes ou moins : rouge plein, plus gros,
+   avec une pulsation ; la dernière minute, plus fort encore. */
+/* La colonne du minuteur ne descend jamais sous sa largeur : c’est le titre qui cède en dernier. */
+.admin-header {
+  grid-template-columns: minmax(0, max-content) minmax(max-content, 1fr) auto;
+  grid-template-areas: "title session actions";
 }
 .minuteur-session[hidden] { display: none; }
 .minuteur-session {
-  grid-column: 2;
+  grid-area: session;
+  justify-self: center;
   display: inline-flex;
   align-items: center;
   gap: 0.45rem;
   min-height: 2.5rem;
   padding: 0.25rem 1rem;
-  border: 2px solid #b91c1c;
+  border: 1px solid var(--border);
   border-radius: var(--rayon-pilule);
-  background: #fff;
-  color: #b91c1c;
-  font-size: 0.95rem;
+  background: var(--card);
+  color: var(--muted-foreground);
+  font-size: 0.9rem;
   font-weight: 600;
   white-space: nowrap;
   transition: background-color 0.2s, color 0.2s, transform 0.2s;
 }
-.minuteur-icone { width: 1.15rem; height: 1.15rem; flex: none; }
+.minuteur-icone { width: 1.1rem; height: 1.1rem; flex: none; }
 .minuteur-temps {
   min-width: 2.7em;
-  color: #b91c1c;
-  font-size: 1.2rem;
+  color: var(--foreground);
+  font-size: 1.1rem;
   font-weight: 800;
   font-variant-numeric: tabular-nums;
 }
@@ -4315,22 +4298,20 @@ html.dark .btn[aria-pressed="true"] { border-color: var(--accent-foreground); bo
 }
 .minuteur-session.bientot {
   padding: 0.3rem 0.35rem 0.3rem 1.15rem;
-  border-color: #991b1b;
+  border: 2px solid #991b1b;
   background: #dc2626;
   color: #fff;
-  font-size: 1.05rem;
+  font-size: 1rem;
   box-shadow: 0 0 0 4px rgb(220 38 38 / 0.25), 0 6px 18px rgb(153 27 27 / 0.35);
-  transform: scale(1.06);
+  transform: scale(1.05);
   animation: minuteur-pulse 1.6s ease-in-out infinite;
 }
-.minuteur-session.bientot .minuteur-temps { color: #fff; font-size: 1.45rem; }
+.minuteur-session.bientot .minuteur-temps { color: #fff; font-size: 1.4rem; }
 .minuteur-session.urgent { background: #991b1b; animation-duration: 0.8s; }
 @keyframes minuteur-pulse {
   0%, 100% { box-shadow: 0 0 0 4px rgb(220 38 38 / 0.25), 0 6px 18px rgb(153 27 27 / 0.35); }
   50% { box-shadow: 0 0 0 10px rgb(220 38 38 / 0.08), 0 6px 18px rgb(153 27 27 / 0.35); }
 }
-html.dark .minuteur-session { background: #2a1214; border-color: #f87171; color: #fca5a5; }
-html.dark .minuteur-temps { color: #fecaca; }
 html.dark .minuteur-session.bientot { background: #dc2626; border-color: #fecaca; color: #fff; }
 html.dark .minuteur-session.bientot .minuteur-temps { color: #fff; }
 html.dark .minuteur-session.urgent { background: #b91c1c; }
@@ -4338,18 +4319,45 @@ html.dark .minuteur-session.urgent { background: #b91c1c; }
   .minuteur-session, .minuteur-session.bientot { animation: none; transition: none; transform: none; }
 }
 html.leger .minuteur-session { animation: none; }
-@media (max-width: 47.99rem) {
-  /* Sur téléphone, l’en-tête défile : la barre du minuteur colle tout en haut. */
-  .barre-session { top: 0; grid-template-columns: minmax(0, 1fr); justify-items: center; padding: 0.4rem 0.75rem; }
-  .minuteur-session { grid-column: 1; }
-  .barre-session .demo-banner { grid-column: 1; justify-self: center; text-align: center; }
+/* Écran moyen : le mot « Temps de session » cède la place, l’icône et le temps restent. */
+@media (max-width: 89.99rem) {
   .minuteur-libelle { display: none; }
+  .minuteur-session { padding-inline: 0.75rem; }
+}
+/* Écran moyen avec barre latérale : « Se déconnecter » passe dans la barre latérale (toujours visible),
+   pour laisser au titre et au minuteur la place dans l’en-tête. */
+@media (min-width: 48rem) and (max-width: 89.99rem) {
+  .admin-header .btn-deconnexion { display: none; }
+  .pied-deconnexion { display: inline-flex; }
+}
+/* Écran étroit avec barre latérale : sélecteur et boutons plus serrés, pour garder le titre entier. */
+@media (min-width: 48rem) and (max-width: 79.99rem) {
+  .admin-header { gap: 0.5rem 0.6rem; padding-inline: 1rem; }
+  .vue-switch button { min-width: 6.75rem; padding-inline: 0.6rem; }
+  .outils { gap: 0.3rem; }
+  .outils .btn { padding-inline: 0.65rem; }
+  #quitter { white-space: nowrap; }
+  .minuteur-session.bientot { padding-left: 0.75rem; transform: none; }
+  .minuteur-session.bientot .minuteur-temps { font-size: 1.25rem; }
+  /* Plutôt que de couper « Bonjour Mathieu », le titre passe sur deux lignes. */
+  .admin-header { grid-template-columns: minmax(min-content, max-content) minmax(max-content, 1fr) auto; }
+  #titre { white-space: normal; overflow: visible; text-overflow: clip; font-size: 1.2rem; line-height: 1.15; }
+}
+/* Téléphone : le minuteur rejoint la ligne du titre, à droite. */
+@media (max-width: 47.99rem) {
+  .admin-header {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "brand theme"
+      "switch switch"
+      "title session";
+  }
+  .minuteur-session { justify-self: end; }
 }
 @media (forced-colors: active) {
-  .minuteur-session { border: 2px solid CanvasText; }
+  .minuteur-session { border: 1px solid CanvasText; }
   .minuteur-session.bientot, .minuteur-session.urgent { outline: 3px solid CanvasText; }
 }
-@media print { .barre-session { display: none !important; } }
 .session-expiree {
   position: fixed;
   inset: 0;
@@ -4475,3 +4483,56 @@ html.dark .prolonger-decompte { color: #f87171; }
   .calendrier-horloge { margin-left: auto; }
   .calendrier-apercu .calendrier-actions { margin-left: auto; }
 }
+
+/* Courriel : l’interface tient dans l’écran disponible. La page ne défile pas ;
+   la liste et le message défilent chacun dans leur colonne. */
+@media (min-width: 48rem) {
+  body[data-canal="courriel"] .admin-cadre { overflow-y: hidden; }
+  body[data-canal="courriel"] .admin-app { height: 100%; min-height: 0; grid-template-rows: auto auto minmax(0, 1fr); }
+  body[data-canal="courriel"] #admin-main {
+    min-height: 0;
+    overflow: hidden;
+    padding-top: 1rem;
+    padding-bottom: calc(var(--reserve-quitter) + 0.25rem);
+  }
+  body[data-canal="courriel"] .courriel-app { flex: 1 1 auto; min-height: 0; }
+  body[data-canal="courriel"] .courriel-corps { flex: 1 1 auto; min-height: 0; grid-template-rows: minmax(0, 1fr); }
+  body[data-canal="courriel"] .courriel-liste,
+  body[data-canal="courriel"] .courriel-lecture { min-height: 0; max-height: none; overflow: auto; overscroll-behavior: contain; }
+  body[data-canal="courriel"] .courriel-composer { min-height: 0; }
+  body[data-canal="courriel"] .courriel-composer textarea { min-height: 8rem; }
+}
+
+/* Lecture : les actions restent en haut du message, visibles pendant qu’on lit. */
+.courriel-retour { justify-content: space-between; }
+.courriel-actions { margin: 0; gap: 0.4rem; }
+.courriel-lecture .courriel-retour {
+  position: sticky;
+  top: -1.1rem;
+  z-index: 1;
+  margin: -1.1rem -1.25rem 0.75rem;
+  padding: 0.75rem 1.25rem;
+  background: var(--card);
+  border-bottom: 1px solid var(--border);
+}
+.brouillon-etat { margin: -0.35rem 0 0; }
+.ligne-brouillon { cursor: pointer; }
+.etiquette-brouillon {
+  flex: none;
+  padding: 0 0.45rem;
+  border-radius: var(--rayon-pilule);
+  background: #fef3c7;
+  color: #92400e;
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+html.dark .etiquette-brouillon { background: #3a2a10; color: #fcd34d; }
+
+/* Largeur : sur un grand écran, le contenu ne s’étire pas. Il garde une largeur lisible et se centre
+   dans l’espace à droite du menu. Le courriel, à deux colonnes, a droit à un peu plus. */
+#admin-main { width: 100%; max-width: 72rem; justify-self: center; box-sizing: border-box; }
+body[data-canal="courriel"] #admin-main { max-width: 84rem; }
+/* Les blocs du courriel (barre, liste, lecture) prennent toute la largeur disponible. */
+.courriel-app { align-items: stretch; }
+/* Signaler un problème : icône d’insecte au trait (comme les autres icônes), pas un émoji. */
+.icone-bogue { width: 1.3rem; height: 1.3rem; }

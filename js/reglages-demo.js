@@ -30,7 +30,7 @@ export function normaliserReglagesPublics(data) {
 export function navigationVisible(entrees, reglages) {
   const actif = reglages || reglagesDemoParDefaut();
   return (entrees || []).filter(([vue]) => {
-    if (vue === "messages" && !actif.messagerie) return false;
+    if ((vue === "messages" || vue === "courriel" || vue === "textos" || vue === "telephone") && !actif.messagerie) return false;
     if (vue === "acces" && !actif.demandes) return false;
     return true;
   });

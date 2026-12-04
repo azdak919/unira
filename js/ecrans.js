@@ -100,61 +100,154 @@ function champCourriel(libelle, valeur) {
   return `<p><span class="champ-libelle">${libelle}</span> <span class="champ-valeur">${valeur}</span></p>`;
 }
 
+// Ce que le formulaire affiche : un brouillon repris, une réponse, un transfert ou un nouveau courriel.
+export function valeursComposition(personne, composition, courriel) {
+  const brouillon = composition?.brouillonId
+    ? (personne.brouillons || []).find((item) => item.id === composition.brouillonId) || null
+    : null;
+  if (brouillon) {
+    return {
+      mode: brouillon.mode || "nouveau",
+      source: brouillon.source || "",
+      destinataire: brouillon.destinataire || "",
+      objet: brouillon.objet || "",
+      texte: brouillon.texte || "",
+      fil: brouillon.fil || "",
+      enReponseA: brouillon.enReponseA || "",
+      brouillonId: brouillon.id,
+      enregistre: brouillon.heure ? formaterHeure(brouillon.heure) : "",
+    };
+  }
+  const mode = composition?.mode || "nouveau";
+  if (mode === "reponse" && courriel) {
+    return {
+      mode,
+      source: courriel.id,
+      destinataire: courriel.dossier === "envoyes" ? courriel.destinataire : courriel.expediteur,
+      objet: /^re\s*:/i.test(courriel.objet || "") ? courriel.objet : `Re : ${courriel.objet || ""}`,
+      texte: "",
+      fil: courriel.fil || courriel.id,
+      enReponseA: courriel.id,
+      brouillonId: "",
+      enregistre: "",
+    };
+  }
+  if (mode === "transfert" && courriel) {
+    const entete = [
+      "",
+      "",
+      "---------- Message transféré ----------",
+      `De : ${courriel.auteurNom} <${courriel.expediteur}>`,
+      `Date : ${formaterDateLongue(courriel.date, courriel.heure)}`,
+      `Objet : ${courriel.objet}`,
+      `À : ${courriel.destinataire}`,
+      "",
+    ].join("\n");
+    return {
+      mode,
+      source: courriel.id,
+      destinataire: "",
+      objet: `Tr : ${courriel.objet || ""}`,
+      texte: `${entete}${courriel.texte || ""}`.slice(0, 2000),
+      fil: "",
+      enReponseA: "",
+      brouillonId: "",
+      enregistre: "",
+    };
+  }
+  return { mode: "nouveau", source: "", destinataire: "", objet: "", texte: "", fil: "", enReponseA: "", brouillonId: "", enregistre: "" };
+}
+
 function formulaireCourriel(personne, composition, courriel) {
-  const reponse = composition?.mode === "reponse";
-  const destinataire = reponse ? (courriel?.dossier === "envoyes" ? courriel.destinataire : courriel?.expediteur) : "";
-  const objet = reponse ? `Re\u00a0: ${courriel?.objet || ""}` : "";
-  const fil = reponse ? (courriel?.fil || courriel?.id || "") : "";
-  const enReponseA = reponse ? (courriel?.id || "") : "";
-  const origine = reponse && courriel
-    ? `<details class="origine-courriel"><summary>Message d’origine</summary><p class="meta">${echapper(courriel.auteurNom)} · ${echapper(formaterDateLongue(courriel.date, courriel.heure))}</p>${corpsCourriel(courriel.texte)}</details>`
+  const valeurs = valeursComposition(personne, composition, courriel);
+  const titres = { reponse: "Répondre", transfert: "Transférer", nouveau: "Nouveau courriel" };
+  const source = valeurs.source ? (personne.courriels || []).find((item) => item.id === valeurs.source) : null;
+  const origine = valeurs.mode === "reponse" && source
+    ? `<details class="origine-courriel"><summary>Message d’origine</summary><p class="meta">${echapper(source.auteurNom)} · ${echapper(formaterDateLongue(source.date, source.heure))}</p>${corpsCourriel(source.texte)}</details>`
     : "";
-  return `<form class="courriel-composer" data-action="courriel" novalidate autocomplete="off">
-    <div class="composer-barre"><h2>${reponse ? "Répondre" : "Nouveau courriel"}</h2><div class="actions"><button class="btn" type="button" data-fermer-courriel>Annuler</button><button class="btn primary" type="submit">Envoyer</button></div></div>
-    <input type="hidden" name="fil" value="${echapper(fil)}">
-    <input type="hidden" name="enReponseA" value="${echapper(enReponseA)}">
-    <div class="field field-ligne"><label for="destinataire">À</label><input id="destinataire" name="destinataire" type="text" inputmode="email" value="${echapper(destinataire)}" autocomplete="email" placeholder="adresse@exemple"></div>
-    <div class="field field-ligne"><label for="objet">Objet</label><input id="objet" name="objet" value="${echapper(objet)}" placeholder="Sujet du courriel"></div>
-    <div class="field field-corps"><label class="sr-only" for="texte-courriel">Message</label><textarea id="texte-courriel" name="texte" maxlength="2000" placeholder="Écrire votre courriel"></textarea><span class="field-error" id="erreur-courriel" hidden></span></div>
+  const etat = valeurs.enregistre ? `Brouillon enregistré à ${valeurs.enregistre}` : "Enregistré automatiquement en brouillon";
+  const supprimer = valeurs.brouillonId
+    ? `<button class="btn btn-retrait" type="button" data-supprimer-brouillon="${echapper(valeurs.brouillonId)}">Supprimer le brouillon</button>`
+    : "";
+  return `<form class="courriel-composer" id="courriel-composer" data-action="courriel" novalidate autocomplete="off">
+    <div class="composer-barre"><h2>${titres[valeurs.mode] || "Nouveau courriel"}</h2><div class="actions">${supprimer}<button class="btn" type="button" data-fermer-courriel>Fermer</button><button class="btn primary" type="submit">Envoyer</button></div></div>
+    <p class="meta brouillon-etat" id="brouillon-etat" role="status">${echapper(etat)}</p>
+    <input type="hidden" name="fil" value="${echapper(valeurs.fil)}">
+    <input type="hidden" name="enReponseA" value="${echapper(valeurs.enReponseA)}">
+    <input type="hidden" name="brouillon" value="${echapper(valeurs.brouillonId)}">
+    <input type="hidden" name="mode" value="${echapper(valeurs.mode)}">
+    <input type="hidden" name="source" value="${echapper(valeurs.source)}">
+    <div class="field field-ligne"><label for="destinataire">À</label><input id="destinataire" name="destinataire" type="text" inputmode="email" value="${echapper(valeurs.destinataire)}" autocomplete="email" placeholder="adresse@exemple"></div>
+    <div class="field field-ligne"><label for="objet">Objet</label><input id="objet" name="objet" value="${echapper(valeurs.objet)}" placeholder="Sujet du courriel"></div>
+    <div class="field field-corps"><label class="sr-only" for="texte-courriel">Message</label><textarea id="texte-courriel" name="texte" maxlength="2000" placeholder="Écrire votre courriel">${echapper(valeurs.texte)}</textarea><span class="field-error" id="erreur-courriel" hidden></span></div>
     ${origine}
   </form>`;
 }
 
-function compteDossier(courriels, id) {
-  if (id === "envoyes") return courriels.filter((courriel) => courriel.dossier === "envoyes").length;
-  if (id === "nonlus") return courriels.filter(courrielNonLu).length;
-  return courriels.filter((courriel) => courriel.dossier !== "envoyes").length;
+function compteDossier(personne, id) {
+  const courriels = personne.courriels || [];
+  if (id === "brouillons") return (personne.brouillons || []).length;
+  return filtrerCourriels(courriels, id, "").length;
+}
+
+function ligneBrouillon(brouillon, actif) {
+  const qui = brouillon.destinataire || "(sans destinataire)";
+  const objet = brouillon.objet || "(sans objet)";
+  return `<li><button type="button" class="courriel-ligne ligne-brouillon${actif ? " active" : ""}" data-ouvrir-brouillon="${echapper(brouillon.id)}"${actif ? ` aria-current="true"` : ""}><span class="courriel-entete"><span class="etiquette-brouillon">Brouillon</span><span class="courriel-qui">${echapper(qui)}</span><span class="courriel-quand">${echapper(formaterDateCourte(brouillon.date))}</span></span><span class="courriel-objet">${echapper(objet)}</span><span class="courriel-apercu">${echapper(extrait(brouillon.texte || "", 120))}</span></button></li>`;
+}
+
+function filtreBrouillons(brouillons, recherche) {
+  const question = String(recherche || "").trim().toLocaleLowerCase("fr");
+  return [...(brouillons || [])]
+    .filter((item) => !question || [item.destinataire, item.objet, item.texte].join(" ").toLocaleLowerCase("fr").includes(question))
+    .sort((a, b) => `${b.date}T${b.heure}`.localeCompare(`${a.date}T${a.heure}`));
+}
+
+function actionsLecture(choisi) {
+  const id = echapper(choisi.id);
+  if (choisi.corbeille) {
+    return `<button type="button" class="btn" data-restaurer-courriel="${id}">Restaurer</button>`;
+  }
+  const nonLu = choisi.dossier !== "envoyes"
+    ? `<button type="button" class="btn" data-non-lu-courriel="${id}">Marquer non lu</button>`
+    : "";
+  return `<button type="button" class="btn primary" data-repondre-courriel="${id}">Répondre</button><button type="button" class="btn" data-transferer-courriel="${id}">Transférer</button>${nonLu}<button type="button" class="btn btn-retrait" data-supprimer-courriel="${id}">Supprimer</button>`;
 }
 
 export function htmlCourriel(personne, etat) {
   const dossier = etat.dossier || "reception";
   const courriels = personne.courriels || [];
-  const liste = filtrerCourriels(courriels, dossier, etat.recherche);
   const choisi = courriels.find((courriel) => courriel.id === etat.id) || null;
   const lecture = Boolean(etat.composition || choisi);
   const dossiers = [
     ["reception", "Boîte de réception"],
     ["nonlus", "Non lus"],
+    ["brouillons", "Brouillons"],
     ["envoyes", "Envoyés"],
+    ["corbeille", "Corbeille"],
   ];
-  const boutons = dossiers.map(([id, libelle]) => `<button type="button" class="filtre-pilule" data-dossier-courriel="${id}" aria-pressed="${dossier === id ? "true" : "false"}"><span class="pilule-texte">${libelle}</span> <span class="compte-dossier">${compteDossier(courriels, id)}</span></button>`).join("");
-  const lignes = liste.map((courriel) => ligneCourriel(courriel, courriel.id === choisi?.id && !etat.composition)).join("");
+  const boutons = dossiers.map(([id, libelle]) => `<button type="button" class="filtre-pilule" data-dossier-courriel="${id}" aria-pressed="${dossier === id ? "true" : "false"}"><span class="pilule-texte">${libelle}</span> <span class="compte-dossier">${compteDossier(personne, id)}</span></button>`).join("");
+  const lignes = dossier === "brouillons"
+    ? filtreBrouillons(personne.brouillons, etat.recherche).map((item) => ligneBrouillon(item, item.id === etat.composition?.brouillonId)).join("")
+    : filtrerCourriels(courriels, dossier, etat.recherche).map((courriel) => ligneCourriel(courriel, courriel.id === choisi?.id && !etat.composition)).join("");
+  const vide = { brouillons: "Aucun brouillon.", corbeille: "La corbeille est vide.", envoyes: "Aucun courriel envoyé." }[dossier] || "Aucun courriel.";
   let panneau = `<p class="empty-state">Choisissez un courriel.</p>`;
   if (etat.composition) panneau = formulaireCourriel(personne, etat.composition, choisi);
   else if (etat.id && !choisi) panneau = `<p class="notice">Ce courriel n’est pas dans la démo.</p>`;
   else if (choisi) {
-    const fil = filCourriel(courriels, choisi).map((courriel) => {
+    const fil = filCourriel(courriels, choisi).filter((courriel) => courriel.id === choisi.id || !courriel.corbeille).map((courriel) => {
       const titre = courriel.id === choisi.id ? "h2" : "h3";
       const de = `<strong>${echapper(courriel.auteurNom)}</strong> ${formaterAdresse(courriel.expediteur)}`;
       const quand = formaterDateLongue(courriel.date, courriel.heure) || formaterMoment(courriel.date, courriel.heure);
       return `<article class="courriel-message" id="courriel-${echapper(courriel.id)}"><header class="entete-courriel"><${titre}><span class="champ-libelle">Objet</span> <span class="champ-valeur">${echapper(courriel.objet)}</span></${titre}>${champCourriel("De", de)}${champCourriel("À", formaterAdresse(courriel.destinataire))}${champCourriel("Date", `<time datetime="${echapper(courriel.date)}T${echapper(courriel.heure)}">${echapper(quand)}</time>`)}</header>${corpsCourriel(courriel.texte)}${piecesJointes(courriel.pieces)}</article>`;
     }).join("");
-    panneau = `<div class="courriel-fil"><p class="courriel-retour"><a href="#/membre/messages/courriel">Retour aux courriels</a><button type="button" class="btn" data-repondre-courriel="${echapper(choisi.id)}">Répondre</button></p>${fil}</div>`;
+    const avisCorbeille = choisi.corbeille ? `<p class="notice">Ce courriel est dans la corbeille.</p>` : "";
+    panneau = `<div class="courriel-fil"><div class="courriel-retour"><a href="#/membre/messages/courriel">Retour aux courriels</a><div class="actions courriel-actions">${actionsLecture(choisi)}</div></div>${avisCorbeille}${fil}</div>`;
   }
   return `<div class="courriel-app${lecture ? " est-lecture" : ""}">
     <div class="courriel-barre"><button type="button" class="btn primary" data-nouveau-courriel>Nouveau courriel</button><div class="courriel-filtres" role="group" aria-label="Dossiers">${boutons}</div><p class="meta courriel-quota">Envois aujourd’hui : ${etat.quota} sur ${etat.plafond}</p></div>
     <div class="courriel-corps">
-      <div class="courriel-liste"><label class="sr-only" for="recherche-courriel">Rechercher un courriel</label><input id="recherche-courriel" type="search" value="${echapper(etat.recherche || "")}" placeholder="Rechercher un courriel"><ul aria-label="Courriels">${lignes || `<li><p class="empty-state">Aucun courriel.</p></li>`}</ul></div>
+      <div class="courriel-liste"><label class="sr-only" for="recherche-courriel">Rechercher un courriel</label><input id="recherche-courriel" type="search" value="${echapper(etat.recherche || "")}" placeholder="Rechercher un courriel"><ul aria-label="Courriels">${lignes || `<li><p class="empty-state">${vide}</p></li>`}</ul></div>
       <div class="courriel-lecture">${panneau}</div>
     </div>
   </div>`;

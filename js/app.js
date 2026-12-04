@@ -127,6 +127,10 @@ import {
   jetonValide,
   marquerConversationLue,
   marquerCourrielLu,
+  marquerCourrielNonLu,
+  placerCorbeille,
+  enregistrerBrouillon,
+  supprimerBrouillon,
   marquerNotificationLue,
   modifierNote,
   notesPourRole,
@@ -225,7 +229,10 @@ const ICONES = {
 const NAV = {
   membre: [
     ["accueil", "Accueil", "accueil"],
-    ["messages", "Messages", "messages"],
+    // Les trois services de base, chacun à portée d’un clic : Unira peut démarrer avec eux seuls.
+    ["courriel", "Courriel", "courriel", "messages/courriel"],
+    ["textos", "Messagerie texte", "textos", "messages/textos"],
+    ["telephone", "Téléphone", "telephone", "messages/telephone"],
     ["papiers", "Courrier et papiers", "papiers"],
     ["agenda", "Agenda", "agenda"],
     ["notes", "Notes", "notes"],
@@ -406,10 +413,6 @@ function vueCorrespondante(roleCible, route) {
   }
   if (roleCible === "intervenant") return "tableau";
   return "accueil";
-}
-
-function libelleNonLus(nombre, un, plusieurs) {
-  return nombre > 1 ? plusieurs : un;
 }
 
 function ongletSegment(id, texte, href, symbole) {
@@ -2142,20 +2145,10 @@ function vueMessages(personne, sous, id) {
     const marque = marquerConversationLue(personnes, personne.id, id);
     if (marque.change) sauvegarder();
   }
-  const comptes = compterCanauxNonLus(personne);
-  const onglets = [
-    { ...ongletSegment("courriel", "Courriel", "#/membre/messages/courriel", "courriel"), compteur: comptes.courriel, compteurLibelle: libelleNonLus(comptes.courriel, "courriel non lu", "courriels non lus") },
-    { ...ongletSegment("textos", "Messagerie texte", "#/membre/messages/textos", "textos"), compteur: comptes.textos, compteurLibelle: libelleNonLus(comptes.textos, "conversation non lue", "conversations non lues") },
-    { ...ongletSegment("telephone", "Téléphone", "#/membre/messages/telephone", "telephone"), compteur: comptes.telephone, compteurLibelle: libelleNonLus(comptes.telephone, "message vocal non lu", "messages vocaux non lus") },
-  ];
-  const corps = canal === "telephone" ? vueTelephone(personne) : canal === "textos" ? vueTextos(personne) : vueCourrielMembre(personne, id);
-  return blocSegments({
-    libelle: "Canal de communication",
-    onglets,
-    actif: canal,
-    panneauId: "panneau-messages",
-    variante: "canaux",
-  }, corps);
+  // Chaque canal a sa propre entrée dans le menu : plus d’onglets ici, la place va au contenu.
+  if (canal === "telephone") return vueTelephone(personne);
+  if (canal === "textos") return vueTextos(personne);
+  return vueCourrielMembre(personne, id);
 }
 
 function vuePapiers(role, sous) {
@@ -2231,7 +2224,7 @@ function titreDe(route) {
     const personne = membreDemo();
     return {
       accueil: `Bonjour ${personne.prenom}`,
-      messages: "Messages",
+      messages: { textos: "Messagerie texte", telephone: "Téléphone" }[route.sous] || "Courriel",
       papiers: "Courrier et papiers",
       agenda: "Agenda",
       notes: "Notes",
@@ -2374,21 +2367,32 @@ function nombreDemandesAcces(role) {
   }, 0);
 }
 
+const CANAUX_NAV = {
+  courriel: ["courriel non lu", "courriels non lus"],
+  textos: ["conversation non lue", "conversations non lues"],
+  telephone: ["message vocal non lu", "messages vocaux non lus"],
+};
+
 function remplirNavigation(route) {
-  const courant = route.role === "intervenant" && (route.vue === "tableau" || route.vue === "personnes")
+  let courant = route.role === "intervenant" && (route.vue === "tableau" || route.vue === "personnes")
     ? "tableau"
     : (routeValide(route) ? route.vue : "");
+  if (route.role === "membre" && route.vue === "messages") courant = route.sous || "courriel";
   const navigation = document.getElementById("admin-nav");
-  navigation.innerHTML = navigationVisible(NAV[route.role], reglagesDemo).map(([vue, libelle, symbole]) => {
+  const nonLus = route.role === "membre" && membreDemo() ? compterCanauxNonLus(membreDemo()) : {};
+  navigation.innerHTML = navigationVisible(NAV[route.role], reglagesDemo).map(([vue, libelle, symbole, chemin]) => {
     const actuel = vue === courant ? ' aria-current="page"' : "";
-    const attente = vue === "acces" ? nombreDemandesAcces(route.role) : vue === "support" ? nombreBilletsOuverts(route.role) : 0;
-    const etiquette = vue === "support"
+    const canal = CANAUX_NAV[vue];
+    const attente = canal ? (nonLus[vue] || 0) : vue === "acces" ? nombreDemandesAcces(route.role) : vue === "support" ? nombreBilletsOuverts(route.role) : 0;
+    const etiquette = canal
+      ? ` ${attente > 1 ? canal[1] : canal[0]}`
+      : vue === "support"
       ? (route.role === "membre" ? ` demande${attente > 1 ? "s" : ""} ouverte${attente > 1 ? "s" : ""}` : ` billet${attente > 1 ? "s" : ""} ouvert${attente > 1 ? "s" : ""}`)
       : ` demande${attente > 1 ? "s" : ""} en attente`;
     const badge = attente
       ? `<span class="nav-badge">${attente}<span class="sr-only">${etiquette}</span></span>`
       : "";
-    return `<a href="#/${route.role}/${vue}"${actuel}>${icone(symbole)}${echapper(libelle)}${badge}</a>`;
+    return `<a href="#/${route.role}/${chemin || vue}"${actuel}>${icone(symbole)}${echapper(libelle)}${badge}</a>`;
   }).join("");
   const lienCourant = navigation.querySelector("[aria-current='page']");
   requestAnimationFrame(() => {
@@ -2457,6 +2461,13 @@ function toast(texte) {
 }
 
 function figerDates(html) {
+  // Le texte d’une zone de saisie reste tel quel : on n’y glisse pas de balises.
+  return String(html).split(/(<textarea\b[\s\S]*?<\/textarea>)/).map((bout) => (
+    bout.startsWith("<textarea") ? bout : figerDatesHorsSaisie(bout)
+  )).join("");
+}
+
+function figerDatesHorsSaisie(html) {
   return html.replace(/>([^<]*)</g, (morceau, texte) => {
     if (!/\d{4}[-\u2011]\d{2}[-\u2011]\d{2}/.test(texte)) return morceau;
     const protege = texte.replace(
@@ -2520,6 +2531,8 @@ function afficherSortie() {
 
 function afficher(options = {}) {
   if (sortieEnCours) return;
+  // Le formulaire va être remplacé : ce qui est tapé part d’abord dans les brouillons.
+  enregistrerBrouillonCourant();
   document.getElementById("apercu")?.close();
   majOutils();
   for (const bouton of document.querySelectorAll(".vue-switch [data-basculer]")) bouton.disabled = false;
@@ -2542,8 +2555,10 @@ function afficher(options = {}) {
   document.getElementById("marque-laterale").textContent = marque;
   document.getElementById("marque-mobile").textContent = marque;
   majSelecteur(route.role);
-  remplirNavigation(route);
+  // Le contenu d’abord (il marque ce qui est lu), puis le menu et ses compteurs.
   document.getElementById("admin-main").innerHTML = figerDates(corpsDe(route));
+  document.body.dataset.canal = route.role === "membre" && route.vue === "messages" ? (route.sous || "courriel") : "";
+  remplirNavigation(route);
   preparerCanevasSignature();
   const bulles = document.querySelector(".bulles");
   if (bulles) bulles.scrollTop = bulles.scrollHeight;
@@ -2572,6 +2587,45 @@ function afficher(options = {}) {
 
 function sauvegarder() {
   ecrirePersonnes(personnes, localStorage, scenario?.aujourdhui || "");
+}
+
+// Lit le formulaire de courriel ouvert et l’enregistre en brouillon (tout de suite, sans attendre).
+// Appelé à la saisie, avant chaque rendu, avant la déconnexion automatique ou volontaire.
+let minuterieBrouillon = 0;
+function enregistrerBrouillonCourant() {
+  window.clearTimeout(minuterieBrouillon);
+  const form = document.getElementById("courriel-composer");
+  if (!form || form.dataset.envoye || form.dataset.ferme || !scenario || !personnes.length) return null;
+  const donnees = new FormData(form);
+  const resultat = enregistrerBrouillon(personnes, scenario.membreDemo, {
+    id: donnees.get("brouillon"),
+    destinataire: donnees.get("destinataire"),
+    objet: donnees.get("objet"),
+    texte: donnees.get("texte"),
+    fil: donnees.get("fil"),
+    enReponseA: donnees.get("enReponseA"),
+    mode: donnees.get("mode"),
+    source: donnees.get("source"),
+  }, momentDemo(scenario));
+  if (!resultat.ok) return null;
+  const champ = form.querySelector("[name=brouillon]");
+  const id = resultat.brouillon?.id || "";
+  if (champ) champ.value = id;
+  if (courrielUi.composition) {
+    if (id) courrielUi.composition.brouillonId = id;
+    else delete courrielUi.composition.brouillonId;
+  }
+  if (resultat.change || resultat.vide) sauvegarder();
+  const etat = form.querySelector("#brouillon-etat");
+  if (etat && resultat.brouillon && resultat.change) etat.textContent = `Brouillon enregistré à ${formaterHeure(resultat.brouillon.heure)}`;
+  const compte = document.querySelector('[data-dossier-courriel="brouillons"] .compte-dossier');
+  if (compte) compte.textContent = String((membreDemo()?.brouillons || []).length);
+  return resultat;
+}
+
+function brouillonDiffere() {
+  window.clearTimeout(minuterieBrouillon);
+  minuterieBrouillon = window.setTimeout(enregistrerBrouillonCourant, 700);
 }
 
 function montrerErreur(form, message, selecteur) {
@@ -2606,6 +2660,7 @@ function messageErreurCourriel(erreur) {
 }
 
 async function deconnecter() {
+  enregistrerBrouillonCourant();
   try {
     const reponse = await fetch("/deconnexion", { method: "POST", redirect: "manual" });
     if (reponse.status === 404 || reponse.status === 405 || reponse.status === 501) {
@@ -2875,7 +2930,60 @@ function gererClicInterface(event) {
     else afficher();
     return true;
   }
+  const ouvrirBrouillon = event.target.closest("[data-ouvrir-brouillon]");
+  if (ouvrirBrouillon) {
+    enregistrerBrouillonCourant();
+    courrielUi.composition = { mode: "brouillon", brouillonId: ouvrirBrouillon.dataset.ouvrirBrouillon };
+    if (location.hash !== "#/membre/messages/courriel") {
+      focusDiffere = "texte-courriel";
+      location.hash = "#/membre/messages/courriel";
+    } else afficher({ focus: "texte-courriel" });
+    return true;
+  }
+  const effacerBrouillon = event.target.closest("[data-supprimer-brouillon]");
+  if (effacerBrouillon) {
+    const form = document.getElementById("courriel-composer");
+    if (form) form.dataset.ferme = "1";
+    supprimerBrouillon(personnes, scenario.membreDemo, effacerBrouillon.dataset.supprimerBrouillon);
+    sauvegarder();
+    courrielUi.composition = null;
+    toast("Brouillon supprimé.");
+    if (location.hash !== "#/membre/messages/courriel") location.hash = "#/membre/messages/courriel";
+    else afficher();
+    return true;
+  }
+  const transferer = event.target.closest("[data-transferer-courriel]");
+  if (transferer) {
+    courrielUi.composition = { mode: "transfert", id: transferer.dataset.transfererCourriel };
+    afficher({ focus: "destinataire" });
+    return true;
+  }
+  const versCorbeille = event.target.closest("[data-supprimer-courriel]");
+  if (versCorbeille) {
+    placerCorbeille(personnes, scenario.membreDemo, versCorbeille.dataset.supprimerCourriel, true);
+    sauvegarder();
+    toast("Courriel placé dans la corbeille. Vous pouvez le restaurer.");
+    location.hash = "#/membre/messages/courriel";
+    return true;
+  }
+  const restaurer = event.target.closest("[data-restaurer-courriel]");
+  if (restaurer) {
+    placerCorbeille(personnes, scenario.membreDemo, restaurer.dataset.restaurerCourriel, false);
+    sauvegarder();
+    toast("Courriel restauré dans la boîte.");
+    afficher();
+    return true;
+  }
+  const nonLu = event.target.closest("[data-non-lu-courriel]");
+  if (nonLu) {
+    marquerCourrielNonLu(personnes, scenario.membreDemo, nonLu.dataset.nonLuCourriel);
+    sauvegarder();
+    toast("Marqué comme non lu.");
+    location.hash = "#/membre/messages/courriel";
+    return true;
+  }
   if (event.target.closest("[data-nouveau-courriel]")) {
+    enregistrerBrouillonCourant();
     courrielUi.composition = { mode: "nouveau" };
     const ancre = "#/membre/messages/courriel/nouveau";
     if (location.hash !== ancre) {
@@ -2892,6 +3000,10 @@ function gererClicInterface(event) {
     return true;
   }
   if (event.target.closest("[data-fermer-courriel]")) {
+    const garde = enregistrerBrouillonCourant();
+    const form = document.getElementById("courriel-composer");
+    if (form) form.dataset.ferme = "1";
+    if (garde?.brouillon) toast("Brouillon gardé dans Brouillons.");
     courrielUi.composition = null;
     if (location.hash === "#/membre/messages/courriel/nouveau") location.hash = "#/membre/messages/courriel";
     else afficher();
@@ -3984,6 +4096,9 @@ function onEnvoyer(event) {
       montrerErreur(form, messageErreurCourriel(resultat.erreur));
       return;
     }
+    form.dataset.envoye = "1";
+    const brouillonEnvoye = String(donnees.get("brouillon") || "");
+    if (brouillonEnvoye) supprimerBrouillon(personnes, scenario.membreDemo, brouillonEnvoye);
     courrielUi.composition = null;
     courrielUi.dossier = "envoyes";
     sauvegarder();
@@ -4679,11 +4794,14 @@ function demarrer() {
       }
     }
   }, 1000);
-  demarrerMinuteur({ toast });
+  demarrerMinuteur({ toast, avantDeconnexion: enregistrerBrouillonCourant });
+  // Fermer l’onglet ou recharger garde aussi le brouillon.
+  window.addEventListener("pagehide", () => { enregistrerBrouillonCourant(); });
   afficher();
 }
 
 function onSaisie(event) {
+  if (event.target.closest?.("#courriel-composer")) brouillonDiffere();
   if (event.target.id === "signature-nom") {
     majBoutonSignature();
     return;
