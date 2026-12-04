@@ -7,7 +7,7 @@ import test from "node:test";
 
 import { coffreResteOuvert, htmlCoffreVerrouille, MOT_DE_PASSE_DEMO } from "../js/coffre.js";
 
-test("le coffre ne reste ouvert que dans Courrier et papiers › Coffre-fort, du côté qui l’a ouvert", () => {
+test("le coffre ne reste ouvert que dans Courrier et documents › Coffre-fort, du côté qui l’a ouvert", () => {
   assert.equal(coffreResteOuvert({ role: "membre", vue: "papiers", sous: "documents" }, "membre"), true);
   assert.equal(coffreResteOuvert({ role: "membre", vue: "papiers", sous: null }, "membre"), true);
   assert.equal(coffreResteOuvert({ role: "membre", vue: "papiers", sous: "courrier" }, "membre"), false);

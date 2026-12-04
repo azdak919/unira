@@ -4547,3 +4547,44 @@ html.dark .billet-carte h3 .nom-lien,
 .carte-action:not(.principal):hover { background: var(--muted); border-color: var(--input); }
 .billet-carte .meta { font-variant-numeric: normal; }
 @media (prefers-reduced-motion: reduce) { .carte-action:not(.principal) { transition: none; } }
+
+/* Courrier : le comptoir d’abord, puis les enveloppes, l’adresse, les preuves et les règles. */
+.courrier-page, .formulaires-page { display: grid; gap: 1.5rem; }
+.courrier-page .section, .formulaires-page .section { margin: 0; }
+.courrier-page .section > h2, .formulaires-page .section > h2 { margin: 0 0 0.75rem; font-size: 1.125rem; }
+.courrier-comptoir { border-left: 4px solid var(--prune); }
+.courrier-comptoir .fait-valeur { margin: 0.25rem 0; font-size: 1.5rem; }
+.liste-plis, .liste-preuves { display: grid; gap: 0.5rem; margin: 0; padding: 0; list-style: none; }
+.pli-ligne { display: grid; gap: 0.25rem; padding: 1rem 1.25rem; border: 1px solid var(--border); border-radius: var(--rayon-encart); background: var(--card); }
+.pli-ligne p { margin: 0; }
+.pli-tete { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem; }
+.pli-tete strong { font-size: 1rem; }
+.adresse-bloc { margin: 0 0 0.75rem; padding: 0.75rem 1rem; border-radius: var(--rayon-controle); background: var(--muted); font-size: 1.125rem; line-height: 1.5; }
+.courrier-adresse p, .courrier-regles p { margin: 0 0 0.75rem; }
+.liste-preuves li { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin: 0; }
+.liste-preuves li p { margin: 0.25rem 0 0; }
+.liste-preuves .btn { flex: 0 0 auto; }
+.courrier-regles .ligne-choix { margin: 0 0 0.75rem; align-items: flex-start; }
+.courrier-procuration { margin: 0; border-top: 1px solid var(--border); padding-top: 0.75rem; }
+.courrier-procuration summary { cursor: pointer; font-weight: 600; min-height: 2.75rem; display: flex; align-items: center; }
+.courrier-procuration .replie-corps > .panel { margin: 0.5rem 0 0; box-shadow: none; }
+
+/* Formulaires : une démarche par ligne, nommée simplement ; le détail s’ouvre au clic. */
+.formulaires-intro p { margin: 0 0 0.5rem; }
+.formulaires-intro p:last-child { margin: 0; }
+.fiche-formulaire { padding: 0; }
+.fiche-formulaire > summary { display: flex; align-items: center; justify-content: space-between; gap: 1rem; min-height: 2.75rem; padding: 1rem 1.25rem; cursor: pointer; list-style: none; }
+.fiche-formulaire > summary::-webkit-details-marker { display: none; }
+.fiche-formulaire > summary::after { content: ""; flex: 0 0 auto; width: 0.5rem; height: 0.5rem; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(45deg); color: var(--muted-foreground); }
+.fiche-formulaire[open] > summary::after { transform: rotate(-135deg); }
+.fiche-formulaire > summary:focus-visible { outline: 3px solid var(--ring); outline-offset: 2px; border-radius: inherit; }
+.fiche-resume { display: grid; gap: 0.25rem; }
+.fiche-resume strong { font-size: 1.125rem; }
+.fiche-corps { padding: 0 1.25rem 1.25rem; border-top: 1px solid var(--border); }
+.fiche-corps .fiche-champs { margin: 1rem 0 0.75rem; }
+.fiche-corps .lien-officiel { display: inline-flex; }
+@media (max-width: 40rem) {
+  .liste-preuves li { flex-direction: column; align-items: stretch; }
+}
+
+.choix-protection > span { display: grid; gap: 0.125rem; }
