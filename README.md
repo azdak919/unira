@@ -118,7 +118,7 @@ Le compte de démonstration partagé et les liens `?jeton=` continuent de foncti
 
 ## Publier
 
-Le workflow [`.github/workflows/pages.yml`](.github/workflows/pages.yml) déploie la page seulement depuis `main`. Il faut ensuite activer GitHub Pages avec la source « GitHub Actions ». Un dépôt privé peut exiger une offre qui inclut Pages.
+La démo est publiée par Cloudflare Pages, branché sur ce dépôt : chaque PR reçoit un aperçu et `main` est déployée. C’est là que `functions/_middleware.js` ferme la démo derrière une connexion. Il n’y a pas de publication GitHub Pages : elle servirait le site sans cette protection.
 
 ## Vérifier
 
