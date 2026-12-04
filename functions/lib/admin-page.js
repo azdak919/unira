@@ -32,6 +32,7 @@ const ONGLET = {
   comptes: "Comptes",
   liens: "Liens temporaires",
   journal: "Journal",
+  signalements: "Signalements",
   reglages: "Réglages",
 };
 
@@ -749,6 +750,24 @@ function panneauLiens({ liens, jeton, lienCree, maintenant }) {
     ${bloc("Liens révoqués", revoques)}`;
 }
 
+function panneauSignalements(signalements) {
+  const liste = Array.isArray(signalements) ? signalements : [];
+  const bogues = liste.filter((entree) => entree.genre === "bogue");
+  const autres = liste.filter((entree) => entree.genre === "autre");
+  const carte = (entree) => `<article class="fiche">
+    <div class="fiche-texte">
+      <strong>${echapper(entree.types || entree.famille || "Précision")}</strong>
+      <span class="meta">${entree.ecran ? `${echapper(entree.ecran)} · ` : ""}${echapper(formaterDate(entree.cree_le))}</span>
+      ${entree.precision ? `<p>${echapper(entree.precision)}</p>` : ""}
+      ${entree.description ? `<p>${echapper(entree.description)}</p>` : ""}
+    </div>
+  </article>`;
+  const bloc = (titre, items, vide) => `<h2>${titre}</h2>${items.length ? items.map(carte).join("") : `<p class="vide">${vide}</p>`}`;
+  return `<p class="mention">Les signalements et les précisions « Autre » servent à ajuster les choix de la plateforme. Aucun mot de passe n’y figure.</p>
+    ${bloc("Signalements de problème", bogues, "Aucun signalement pour le moment.")}
+    ${bloc("Suggestions « Autre »", autres, "Aucune suggestion « Autre » pour le moment.")}`;
+}
+
 function panneauJournal({ journal, categorie }) {
   const liens = [["", "Toutes"], ...Object.entries(LIBELLES_CATEGORIE)];
   const pistes = liens.map(([id, libelle]) => {
@@ -806,6 +825,7 @@ export function htmlEspaceAdmin({
   comptes = [],
   liens = [],
   journal = [],
+  signalements = [],
   reglages = REGLAGES_DEFAUT,
   filtre = {},
   lienCree = null,
@@ -841,6 +861,7 @@ export function htmlEspaceAdmin({
   let panneau = "";
   if (courant === "liens") panneau = panneauLiens({ liens, jeton: session.csrf, lienCree, maintenant });
   else if (courant === "journal") panneau = panneauJournal({ journal, categorie });
+  else if (courant === "signalements") panneau = panneauSignalements(signalements);
   else if (courant === "reglages") panneau = panneauReglages({ reglages, jeton: session.csrf });
   else panneau = panneauComptes({ comptes, jeton: session.csrf, filtre, comptesIndisponibles });
   const corps = `<div class="cadre">

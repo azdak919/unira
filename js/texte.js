@@ -23,14 +23,74 @@ export function formaterHeure(heure) {
   return `${Number(heures)}\u00a0h\u00a0${minutes}`;
 }
 
-export function formaterMoment(date, heure) {
-  const jour = String(date ?? "").replace(/(\d{4})-(\d{2})-(\d{2})/g, "$1\u2011$2\u2011$3");
-  if (!heure) return jour;
-  return `${jour} à ${formaterHeure(heure)}`;
-}
-
 const MOIS_COURT = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juill.", "août", "sept.", "oct.", "nov.", "déc."];
 const MOIS_LONG = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
+const JOURS_COURT = ["dim.", "lun.", "mar.", "mer.", "jeu.", "ven.", "sam."];
+
+let jourReference = "";
+
+/** Date du scénario, pour écrire « aujourd’hui » ou « demain » au lieu d’une date brute. */
+export function ancrerAffichage(iso) {
+  jourReference = String(iso || "");
+}
+
+function decalerIso(iso, jours) {
+  const morceaux = String(iso || "").match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (!morceaux) return "";
+  const date = new Date(Date.UTC(Number(morceaux[1]), Number(morceaux[2]) - 1, Number(morceaux[3]) + jours));
+  const mois = String(date.getUTCMonth() + 1).padStart(2, "0");
+  const jour = String(date.getUTCDate()).padStart(2, "0");
+  return `${date.getUTCFullYear()}-${mois}-${jour}`;
+}
+
+function relatif(iso, reference) {
+  if (!reference) return "";
+  if (iso === reference) return "aujourd’hui";
+  if (iso === decalerIso(reference, 1)) return "demain";
+  if (iso === decalerIso(reference, -1)) return "hier";
+  return "";
+}
+
+export function formaterMoment(date, heure, reference) {
+  const brut = String(date ?? "");
+  const morceaux = brut.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (!morceaux) {
+    const jour = brut.replace(/(\d{4})-(\d{2})-(\d{2})/g, "$1\u2011$2\u2011$3");
+    if (!heure) return jour;
+    return `${jour} à ${formaterHeure(heure)}`;
+  }
+  const iso = `${morceaux[1]}-${morceaux[2]}-${morceaux[3]}`;
+  const ref = reference === undefined ? jourReference : String(reference || "");
+  const proche = relatif(iso, ref);
+  let base = proche;
+  if (!base) {
+    const utc = new Date(Date.UTC(Number(morceaux[1]), Number(morceaux[2]) - 1, Number(morceaux[3])));
+    const annee = Number(morceaux[1]);
+    const anneeRef = ref ? Number(ref.slice(0, 4)) : NaN;
+    const avecAnnee = !Number.isFinite(anneeRef) || annee !== anneeRef ? ` ${annee}` : "";
+    base = `${JOURS_COURT[utc.getUTCDay()]} ${Number(morceaux[3])} ${MOIS_COURT[Number(morceaux[2]) - 1] || ""}${avecAnnee}`;
+  }
+  if (!heure) return base;
+  return `${base} à ${formaterHeure(heure)}`;
+}
+
+export function formaterAvecArticle(date, heure, reference) {
+  const texte = formaterMoment(date, heure, reference);
+  if (/^(aujourd’hui|demain|hier)\b/.test(texte)) return texte;
+  return `le ${texte}`;
+}
+
+export function formaterJusqua(date, reference) {
+  const texte = formaterMoment(date, "", reference);
+  if (/^(aujourd’hui|demain|hier)$/.test(texte)) return `jusqu’à ${texte}`;
+  return `jusqu’au ${texte}`;
+}
+
+export function formaterTitreJour(date, reference) {
+  const texte = formaterMoment(date, "", reference);
+  if (!texte) return "";
+  return texte.charAt(0).toLocaleUpperCase("fr-CA") + texte.slice(1);
+}
 
 export function formaterDateCourte(date) {
   const morceaux = String(date ?? "").match(/^(\d{4})-(\d{2})-(\d{2})/);

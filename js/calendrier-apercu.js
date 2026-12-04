@@ -2,6 +2,7 @@
    Aperçu compact du calendrier : ruban de la semaine et prochains rendez-vous. */
 
 import { echapper, formaterHeure } from "./texte.js";
+import { CHOIX, htmlCases } from "./choix.js";
 
 const JOURS_LONGS = ["dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"];
 const JOURS_COURTS = ["dim.", "lun.", "mar.", "mer.", "jeu.", "ven.", "sam."];
@@ -145,7 +146,7 @@ function ligneRendezVous(rdv, aujourdhui, ouvert) {
 function formulaireRappel(aujourdhui, ouvert) {
   if (!ouvert) return "";
   return `<form class="calendrier-ajout" id="rappel-accueil" data-action="rappel-accueil" novalidate>
-    <div class="field"><label for="rappel-objet">Rappel</label><input id="rappel-objet" name="objet" maxlength="120" autocomplete="off"></div>
+    ${htmlCases({ nom: "categorie", legende: "Rappel", options: CHOIX.rappels })}
     <div class="calendrier-ajout-ligne">
       <div class="field"><label for="rappel-date">Date</label><input id="rappel-date" name="date" type="date" value="${echapper(aujourdhui)}"></div>
       <div class="field"><label for="rappel-heure">Heure</label><input id="rappel-heure" name="heure" type="time" value="10:00"></div>

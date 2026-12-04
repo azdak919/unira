@@ -3,11 +3,15 @@
    Unira ne touche pas à l’argent. L’équipe d’accompagnement ne lit pas les courriels. */
 
 import {
+  ancrerAffichage,
   echapper,
   formaterAdresse,
+  formaterAvecArticle,
   formaterDateCourte,
   formaterHeure,
+  formaterJusqua,
   formaterMoment,
+  formaterTitreJour,
   retirerPrefixe,
 } from "./texte.js";
 import {
@@ -32,6 +36,7 @@ import {
   cloreAppelRecent,
   confirmerRendezVous,
   demanderAccesEquipe,
+  enregistrerConsentementDeja,
   ajouterContact,
   ajouterLettre,
   confirmerRecuperation,
@@ -146,6 +151,16 @@ import {
   etatCalendrierInitial,
   htmlCalendrierApercu,
 } from "./calendrier-apercu.js";
+import { CHOIX, basculerPrecision, htmlCases, lireChoix } from "./choix.js";
+import {
+  DELAI_RETOUR_MS,
+  DELAI_SANS_REPONSE_MS,
+  creerAppel,
+  htmlAppelPlein,
+  jouerTonaliteEchec,
+  libelleDuree,
+} from "./appel.js";
+import { memoriserRetour, transmettreRetour } from "./retours.js";
 
 pdfjs.GlobalWorkerOptions.workerSrc = new URL("../vendor/pdfjs/pdf.worker.min.js", import.meta.url).href;
 const POLICE_PDF = new URL("../vendor/pdfjs/standard_fonts/", import.meta.url).href;
@@ -222,6 +237,9 @@ let apercuCal = etatCalendrierInitial();
 let courrielUi = { dossier: "reception", recherche: "", composition: null };
 let texteUi = { contactId: "" };
 let appelUi = null;
+let appelMinuterie = 0;
+let appelHorloge = 0;
+let retraitEquipe = null;
 let numeroCompose = "";
 let focusDiffere = "";
 let notesUi = { recherche: "", selection: "", brouillon: false, personne: "" };
@@ -236,6 +254,14 @@ const ETATS_PLI = {
   "scelle-casier": "Enveloppe rigide, au casier",
   "en-transit": "En transit",
   remis: "Remis en main propre",
+};
+const SUITE_PLI = {
+  numerise: "La copie est dans le coffre-fort.",
+  "non-ouvert": "Personne ne l’ouvre. Elle se remet fermée, en main propre.",
+  "a-retirer": "Elle vous attend au comptoir, du lundi au vendredi, de 9 h à 16 h.",
+  "scelle-casier": "Elle reste au casier, non ouverte, jusqu’à la date indiquée.",
+  "en-transit": "Elle est en chemin vers le comptoir.",
+  remis: "La remise est confirmée.",
 };
 const ETAPES_PERTE = [
   "Signalement reçu",
@@ -355,7 +381,7 @@ function libelleClasse(classe) {
 function journalDocument(document) {
   const lignes = Array.isArray(document.consultations) ? document.consultations : [];
   if (!lignes.length) return "";
-  const items = lignes.map((entree) => `<li>${echapper(entree.qui)} l’a vu le ${echapper(formaterMoment(entree.date, entree.heure))}.</li>`).join("");
+  const items = lignes.map((entree) => `<li>${echapper(entree.qui)} l’a vu ${echapper(formaterAvecArticle(entree.date, entree.heure))}.</li>`).join("");
   return `<div class="journal-bloc"><h3 class="journal-titre">Qui l’a vu</h3><ul class="journal">${items}</ul></div>`;
 }
 
@@ -374,13 +400,17 @@ function phrasePour(acces, personne) {
     .replace("Documents que la personne choisit, un à un, et le suivi administratif", "Les documents que vous choisissez");
 }
 
-function phraseDuree(acces) {
-  if (acces.statut === "actif" || acces.statut === "en-attente") return "Jusqu’à ce que vous le retiriez";
+function phraseDuree(acces, role) {
+  if (acces.statut === "actif" || acces.statut === "en-attente") {
+    const depuis = acces.dateActivation ? `Depuis ${formaterAvecArticle(acces.dateActivation)}. ` : "";
+    const suite = role === "intervenant" ? "Jusqu’à un retrait." : "Jusqu’à ce que vous le retiriez";
+    return `${depuis}${suite}`.trim();
+  }
   if (acces.dateActivation && acces.dateFin) {
     return `Du ${formaterMoment(acces.dateActivation)} au ${formaterMoment(acces.dateFin)}`;
   }
-  if (acces.dateFin) return `Terminé le ${formaterMoment(acces.dateFin)}`;
-  return "Jusqu’à ce que vous le retiriez";
+  if (acces.dateFin) return `Terminé ${formaterAvecArticle(acces.dateFin)}`;
+  return role === "intervenant" ? "Jusqu’à un retrait." : "Jusqu’à ce que vous le retiriez";
 }
 
 function boutonsAcces(acces, personneId, role) {
@@ -394,6 +424,9 @@ function boutonsAcces(acces, personneId, role) {
     }
     return `<button type="button" class="btn primary acces-bouton" data-acces-action="reactiver" ${base}>Redonner l’accès</button>`;
   }
+  if (acces.statut === "actif" && acces.equipeSoins) {
+    return `<button type="button" class="btn acces-bouton" data-acces-action="retirer-equipe" ${base}>Me retirer cet accès</button>`;
+  }
   if (acces.statut === "en-attente") {
     return `<button type="button" class="btn acces-bouton" data-acces-action="annuler" ${base}>Annuler la demande</button>`;
   }
@@ -405,24 +438,31 @@ function boutonsAcces(acces, personneId, role) {
 
 function carteAcces(acces, personne, role) {
   const qui = phraseQui(acces);
-  const titre = role === "intervenant" ? nomComplet(personne) : qui;
-  const sous = role === "intervenant"
-    ? `<p class="meta"><a class="nom-lien" href="#/intervenant/personnes/${echapper(personne.id)}">${echapper(qui)}</a></p>`
-    : "";
-  const etiquette = acces.statut === "en-attente" ? "Demande" : acces.statut === "actif" ? "Accès en cours" : "Accès passé";
   const actions = boutonsAcces(acces, personne.id, role);
-  const duree = acces.duree || phraseDuree(acces);
+  const duree = acces.duree || phraseDuree(acces, role);
   const cache = acces.cache ? `<p class="acces-cache">${echapper(acces.cache)}</p>` : "";
+  const boutons = actions ? `<div class="actions">${actions}</div>` : "";
+  if (role === "intervenant") {
+    const titre = acces.organisme || qui;
+    return `<article class="panel demande-carte acces-carte acces-carte-intervenant" id="acces-${echapper(acces.id)}">
+      <h3>${echapper(titre)}</h3>
+      <p class="meta"><a class="nom-lien" href="#/intervenant/personnes/${echapper(personne.id)}">${echapper(nomComplet(personne))}</a></p>
+      <p>${echapper(phrasePour(acces, personne))}</p>
+      <p class="meta">${echapper(duree)}</p>
+      ${cache}
+      ${boutons}
+    </article>`;
+  }
+  const etiquette = acces.statut === "en-attente" ? "Demande" : acces.statut === "actif" ? "Accès en cours" : "Accès passé";
   return `<article class="panel demande-carte acces-carte" id="acces-${echapper(acces.id)}">
     <p class="etiquette">${etiquette}</p>
-    <h3>${echapper(titre)}</h3>
-    ${sous}
+    <h3>${echapper(qui)}</h3>
     <dl class="demande-faits">
       <div><dt>Pour</dt><dd>${echapper(phrasePour(acces, personne))}</dd></div>
       <div><dt>Durée</dt><dd>${echapper(duree)}</dd></div>
     </dl>
     ${cache}
-    ${actions ? `<div class="actions">${actions}</div>` : ""}
+    ${boutons}
   </article>`;
 }
 
@@ -457,8 +497,8 @@ function barreRetrait() {
   return `<div class="acces-outils"><button type="button" class="btn" data-ouvrir-retrait>Retirer les accès</button></div>`;
 }
 
-function sectionAcces(titre, cartes, vide) {
-  return `<section class="section acces-section"><h2>${titre}</h2><div class="pile">${cartes || `<p class="empty-state">${vide}</p>`}</div></section>`;
+function sectionAcces(titre, cartes, vide, compact = false) {
+  return `<section class="section acces-section${compact ? " acces-compact" : ""}"><h2>${titre}</h2><div class="pile">${cartes || `<p class="empty-state">${vide}</p>`}</div></section>`;
 }
 
 function resumeAccesMembre(personne) {
@@ -513,6 +553,32 @@ function formulaireFiche(personne) {
   </form>`;
 }
 
+function htmlTraceConsentement(personne) {
+  const journal = Array.isArray(personne?.accesEquipe?.journal) ? personne.accesEquipe.journal : [];
+  if (!journal.length) return "";
+  const lignes = journal.map((entree) => `<li>${echapper(entree.action)} <span class="meta">${echapper(formaterMoment(entree.date, entree.heure))}</span></li>`).join("");
+  return `<section class="section" id="trace-consentement"><h2>Trace des choix</h2><ul class="journal">${lignes}</ul></section>`;
+}
+
+function htmlConsentementDeja() {
+  const choix = personnes.map((personne) => `<option value="${echapper(personne.id)}">${echapper(nomComplet(personne))}</option>`).join("");
+  return `<form class="panel consentement-deja" id="consentement-deja" data-action="consentement-deja" novalidate>
+    <h2>Un consentement a déjà été donné</h2>
+    <p class="meta">Le consentement a été recueilli hors de cet écran. Cochez les accès qu’il couvre. La personne peut toujours le retirer.</p>
+    <div class="field"><label for="consent-personne">Personne</label><select id="consent-personne" name="personne">${choix}</select></div>
+    ${htmlCases({ nom: "acces", legende: "Accès couverts par ce consentement", options: CHOIX["acces-couverts"] })}
+    ${htmlCases({ nom: "lieu-type", legende: "Lieu courant", options: CHOIX["lieux-consentement"], obligatoire: false })}
+    <div class="consentement-ligne">
+      <div class="field"><label for="consent-lieu">Lieu</label><input id="consent-lieu" name="lieu" maxlength="120" autocomplete="off" placeholder="Comptoir, salle, adresse"></div>
+      <div class="field"><label for="consent-date">Date</label><input id="consent-date" name="date" type="date" value="${echapper(scenario?.aujourdhui || "")}"></div>
+      <div class="field"><label for="consent-heure">Heure</label><input id="consent-heure" name="heure" type="text" inputmode="numeric" value="10 h 30" placeholder="10 h 30" maxlength="8" autocomplete="off"></div>
+    </div>
+    <div class="field"><label for="consent-note">Note</label><textarea id="consent-note" name="note" maxlength="500" rows="3"></textarea></div>
+    <span class="field-error" id="erreur-consentement" hidden></span>
+    <div class="actions"><button class="btn primary" type="submit">Enregistrer le consentement</button></div>
+  </form>`;
+}
+
 function vueAccesMembre(personne) {
   const comptes = classerAcces(personne);
   const demandes = `${comptes.attente.map((acces) => carteAcces(acces, personne, "membre")).join("")}${htmlDemandes(personne)}`;
@@ -527,7 +593,8 @@ function vueAccesMembre(personne) {
     ${formulaireQuitter(personne)}
     ${formulaireLier(personne)}
     ${formulaireFiche(personne)}
-    <section class="section"><h2>Vos choix</h2>${vueConsentements(personne)}</section>`;
+    <section class="section"><h2>Vos choix</h2>${vueConsentements(personne)}</section>
+    ${htmlTraceConsentement(personne)}`;
 }
 
 function pastilleAccesEquipe(personne) {
@@ -552,7 +619,7 @@ function vueAccesIntervenant() {
   });
   const choix = sansDemande.map((personne) => `<option value="${echapper(personne.id)}">${echapper(nomComplet(personne))}</option>`).join("");
   const formulaire = sansDemande.length
-    ? `<form class="panel" data-action="demande-acces" novalidate><h2>Demander l’accès</h2><p>La personne reçoit la demande et choisit d’accepter ou de refuser.</p><div class="field"><label for="demande-personne">Personne</label><select id="demande-personne" name="personne">${choix}</select></div><div class="actions"><button class="btn primary" type="submit">Demander l’accès</button></div></form>`
+    ? `<form class="panel" data-action="demande-acces" novalidate><h2>Demander l’accès</h2><p>La personne reçoit la demande et choisit d’accepter ou de refuser.</p><div class="field"><label for="demande-personne">Personne</label><select id="demande-personne" name="personne">${choix}</select></div>${htmlCases({ nom: "motif", legende: "Motif de la demande", options: CHOIX["motifs-acces"] })}<div class="actions"><button class="btn primary" type="submit">Demander l’accès</button></div></form>`
     : "";
   const fiches = personnes.map((personne) => {
     const fiche = fichePourRole(personne, "intervenant");
@@ -561,11 +628,12 @@ function vueAccesIntervenant() {
     return `<article class="panel">${titre}<p>${echapper(fiche.langue)}. ${echapper(fiche.joindre)}</p>${ligneCanaux(fiche)}<p class="texte-libre">${echapper(fiche.accessibilite)}</p><p class="meta">${echapper(fiche.demarches)}</p></article>`;
   }).join("");
   return `<p class="lede">Les mêmes demandes que la personne. Vous voyez qui, pour quoi, et pour combien de temps. C’est la personne qui accepte.</p>
-    ${sectionAcces("Demandes", lignes.attente.join(""), "Aucune demande.")}
-    ${sectionAcces("Accès en cours", lignes.actifs.join(""), "Aucun accès en cours.")}
-    ${sectionAcces("Accès passés", lignes.inactifs.join(""), "Aucun accès passé.")}
+    ${sectionAcces("Demandes", lignes.attente.join(""), "Aucune demande.", true)}
+    ${sectionAcces("Accès en cours", lignes.actifs.join(""), "Aucun accès en cours.", true)}
+    ${sectionAcces("Accès passés", lignes.inactifs.join(""), "Aucun accès passé.", true)}
     <section class="section"><h2>Ce que la personne veut qu’on sache</h2><div class="pile">${fiches}</div></section>
     <section class="section"><h2>Choix de la personne</h2><p class="meta">Ces choix se règlent chez la personne. Vous ne les changez pas.</p><div class="pile">${personnes.map((personne) => `<article class="panel"><h3><a class="nom-lien" href="#/intervenant/personnes/${echapper(personne.id)}">${echapper(nomComplet(personne))}</a></h3><p>Papiers\u00a0: ${personne.consentements.partage ? "partagés" : "fermés"}. Textos\u00a0: ${personne.consentements.textos ? "oui" : "non"}. Courrier\u00a0: ${personne.consentements.ouvrirCourrier ? "peut être ouvert" : "remettre fermé"}.${aideGeneraliseeActive(personne) ? " Accès complet activé." : ""}</p></article>`).join("")}</div></section>
+    ${htmlConsentementDeja()}
     ${formulaire}`;
 }
 
@@ -593,7 +661,7 @@ function etapesPerte(perte) {
 
 function avisVerrou(personne) {
   if (!depotVerrouille(personne)) return "";
-  return `<p class="notice">Le dépôt est verrouillé sur l’appareil perdu depuis le ${echapper(formaterMoment(personne.perte.date, personne.perte.heure))}. Le numéro reste le même.</p>`;
+  return `<p class="notice">Le dépôt est verrouillé sur l’appareil perdu depuis ${echapper(formaterAvecArticle(personne.perte.date, personne.perte.heure))}. Le numéro reste le même.</p>`;
 }
 
 function carteAdresse(personne) {
@@ -612,7 +680,7 @@ function vueAccueil(personne) {
   const attente = classerAcces(personne).attente.length;
   const prochain = prochainRendezVous(personne);
   const phraseRdv = prochain
-    ? `${prochain.objet}, le ${formaterMoment(prochain.date, prochain.heure)}`
+    ? `${prochain.objet}, ${formaterAvecArticle(prochain.date, prochain.heure)}`
     : "Aucun rendez-vous à venir";
   const lede = "Choisissez par où commencer.";
   const carteAide = !reglagesDemo.demandes
@@ -626,9 +694,10 @@ function vueAccueil(personne) {
   const carteMessages = reglagesDemo.messagerie
     ? `<a class="carte-action" href="#/membre/messages/courriel"><strong>Voir mes messages</strong><small>Courriel et messagerie texte</small></a>`
     : "";
-  const demandes = htmlDemandes(personne);
-  const cote = `${demandes}${carteAide ? `<div class="cartes-action accueil-acces">${carteAide}</div>` : ""}`;
-  const secondaire = cote
+  const demandes = htmlDemandes(personne, "", "Partage");
+  const partage = demandes ? `<h2 class="accueil-partage-titre">Partage à confirmer</h2>${demandes}` : "";
+  const cote = `${apercuDemandesQuebec(personne)}${partage}${carteAide ? `<div class="cartes-action accueil-acces">${carteAide}</div>` : ""}`;
+  const secondaire = cote.trim()
     ? `<div class="accueil-col accueil-col-secondaire">${cote}</div>`
     : "";
   return `<div class="accueil-grille">
@@ -638,19 +707,18 @@ function vueAccueil(personne) {
         aujourdhui: scenario.aujourdhui,
         etat: apercuCal,
       })}
-    </div>
-    ${secondaire}
-    <div class="accueil-actions">
-      <p class="lede">${echapper(lede)}</p>
-      <div class="cartes-action">
-        <a class="carte-action" href="#/membre/papiers/courrier"><strong>Lire mon courrier</strong><small>${phraseEnveloppes(enveloppes)}</small></a>
-        ${carteDocuments}
-        ${carteMessages}
-        <a class="carte-action" href="#/membre/agenda"><strong>Mon prochain rendez-vous</strong><small>${echapper(phraseRdv)}</small></a>
-        <a class="carte-action principal" href="#/membre/support"><strong>Demander de l’aide</strong><small>Ouvrir un billet au support</small></a>
+      <div class="accueil-actions">
+        <p class="lede">${echapper(lede)}</p>
+        <div class="cartes-action">
+          <a class="carte-action" href="#/membre/agenda"><strong>Mon prochain rendez-vous</strong><small>${echapper(phraseRdv)}</small></a>
+          <a class="carte-action" href="#/membre/papiers/courrier"><strong>Lire mon courrier</strong><small>${phraseEnveloppes(enveloppes)}</small></a>
+          ${carteDocuments}
+          ${carteMessages}
+          <a class="carte-action principal" href="#/membre/support"><strong>Demander de l’aide</strong><small>Ouvrir un billet au support</small></a>
+        </div>
       </div>
     </div>
-    ${apercuDemandesQuebec(personne)}
+    ${secondaire}
     <div class="faits accueil-largeur">
       <article class="panel fait"><p class="etiquette">Au comptoir</p><p class="fait-valeur">${phraseEnveloppes(enveloppes)}</p></article>
       <article class="panel fait"><p class="etiquette">Accès</p><p class="fait-valeur">${attente} demande${attente > 1 ? "s" : ""}</p><p class="meta"><a href="#/membre/acces">Gérer mes accès</a></p></article>
@@ -743,7 +811,7 @@ function carteDocument(personne, document) {
     ${verrouille ? "" : vignetteDocument(personne, document)}
     <div>
       <h2>${echapper(document.nom)}</h2>
-      <p class="meta">${echapper(categorie)}${document.organisme ? ` · ${echapper(document.organisme)}` : ""}${document.fichier ? ` · ${echapper(document.fichier)}` : ""}${document.expiration ? ` · expire le ${echapper(formaterMoment(document.expiration))}` : ""}</p>
+      <p class="meta">${echapper(categorie)}${document.organisme ? ` · ${echapper(document.organisme)}` : ""}${document.fichier ? ` · ${echapper(document.fichier)}` : ""}${document.expiration ? ` · expire ${echapper(formaterAvecArticle(document.expiration))}` : ""}</p>
       ${ligneEcheance(document)}
       ${document.deposePar === "intervenant" ? `<p class="meta">Déposé par l’équipe d’accompagnement · ${echapper(scenario.organisme.nom)}</p>` : ""}
       <div class="doc-badges">${badgeValidite(document)}<span class="pill pill-cours">${echapper(document.conservation || document.papier || "Original à confirmer")}</span></div>
@@ -808,7 +876,7 @@ function ligneEcheance(document) {
   if (!document.delai && !document.expiration) return "";
   const morceaux = [];
   if (document.delai) morceaux.push(document.delai);
-  if (document.expiration) morceaux.push(`jusqu’au ${formaterMoment(document.expiration)}`);
+  if (document.expiration) morceaux.push(formaterJusqua(document.expiration));
   return `<p class="echeance-doc"><span class="pill pill-recue">Échéance</span> <span>${echapper(morceaux.join(" · "))}</span></p>`;
 }
 
@@ -872,7 +940,7 @@ function htmlAppelsRecents(personne) {
         <p class="appel-nom">${echapper(appel.nom)}</p>
         <p class="meta">${organisme}<span class="appel-statut${classe}">${sens}</span>${duree} · ${echapper(quandAppel(appel.date))}${heure}</p>
       </div>
-      <button type="button" class="btn" data-composer-numero="${echapper(appel.numero)}">Composer</button>
+      <button type="button" class="btn" data-composer-numero="${echapper(appel.numero)}" data-appel-nom="${echapper(appel.nom)}">Rappeler</button>
     </li>`;
   }).join("");
   const corps = cartes
@@ -895,7 +963,6 @@ function vueTelephone(personne) {
     : "";
   return `<div class="telephone-app">
     <aside class="avis-appareil" role="note"><p><strong>Téléphoner d’ici</strong></p><p>Le téléphone fonctionne sur un téléphone, en acceptant les autorisations demandées, comme le micro. Il fonctionne aussi sur un ordinateur muni d’un casque d’écoute avec micro branché.</p></aside>
-    ${panneauAppel()}
     <div class="telephone-corps">
       <div class="telephone-principal">
         <article class="panel numero-carte"><p class="etiquette">Votre numéro</p><p class="fait-valeur">${echapper(personne.numero)}</p><p>Ce numéro reste le vôtre, même depuis le téléphone de l’accueil. Le message d’accueil est votre voix. Le NIP n’est pas affiché.</p></article>
@@ -918,7 +985,7 @@ function phraseEnveloppes(nombre) {
 
 function ligneTextoPli(pli, role) {
   if (!pli.texto) return "";
-  if (pli.texto.envoye) return `Texto d’arrivée envoyé le ${formaterMoment(pli.texto.date, pli.texto.heure)}.`;
+  if (pli.texto.envoye) return `Texto d’arrivée envoyé ${formaterAvecArticle(pli.texto.date, pli.texto.heure)}.`;
   if (role === "intervenant") return "Texto d’arrivée en attente de l’accord de la personne.";
   return "Texto d’arrivée en attente de votre accord pour les textos.";
 }
@@ -935,7 +1002,7 @@ function panneauRecuperation(personne, role) {
   const relais = personne.relais || { organisme: "Lauberivière", confiance: "" };
   const rec = personne.recuperation;
   const etat = rec?.etat === "confirmee"
-    ? `Récupération confirmée le ${formaterMoment(rec.date, rec.heure)}, avec ${rec.voie === "confiance" ? rec.confiance : rec.organisme}.`
+    ? `Récupération confirmée ${formaterAvecArticle(rec.date, rec.heure)}, avec ${rec.voie === "confiance" ? rec.confiance : rec.organisme}.`
     : rec
       ? `Récupération préparée sans téléphone ni courriel, avec ${rec.voie === "confiance" ? rec.confiance : rec.organisme}.`
       : "Le compte s’ouvre et se récupère sans téléphone ni courriel, avec un relais de confiance ou une personne désignée.";
@@ -966,7 +1033,7 @@ function carnetContacts(personne) {
 function blocProcuration(personne) {
   const procuration = personne.domiciliation?.procuration;
   if (procuration?.active) {
-    return `<article class="panel"><h3>Procuration temporaire</h3><p>${echapper(procuration.nom)}, ${echapper(procuration.lien)}, peut récupérer le courrier jusqu’au ${echapper(formaterMoment(procuration.jusqua))}.</p><div class="actions"><button type="button" class="btn" data-revoquer-procuration>Révoquer la procuration</button></div></article>`;
+    return `<article class="panel"><h3>Procuration temporaire</h3><p>${echapper(procuration.nom)}, ${echapper(procuration.lien)}, peut récupérer le courrier ${echapper(formaterJusqua(procuration.jusqua))}.</p><div class="actions"><button type="button" class="btn" data-revoquer-procuration>Révoquer la procuration</button></div></article>`;
   }
   return `<form class="panel" data-action="procuration" novalidate>
     <h3>Procuration temporaire</h3>
@@ -982,7 +1049,7 @@ function blocProcuration(personne) {
 function vueCourrierMembre(personne) {
   const nombre = enveloppesARetirer(personne).length;
   const rappel = dateRappelDomiciliation(personne.domiciliation?.echeance);
-  const plis = personne.plis.map((pli) => `<article class="panel"><h3>${echapper(pli.description)}</h3><p class="meta">${echapper(formaterMoment(pli.date))} · ${echapper(ETATS_PLI[pli.etat] || pli.etat)}</p><p class="texte-libre">${echapper(pli.detail)}</p><p class="meta">${echapper(ligneTextoPli(pli))}</p></article>`).join("");
+  const plis = personne.plis.map((pli) => `<article class="panel pli-carte"><h3>${echapper(pli.description)}</h3><p><span class="pill ${pli.etat === "remis" || pli.etat === "numerise" ? "pill-repondue" : "pill-recue"}">${echapper(ETATS_PLI[pli.etat] || pli.etat)}</span></p><p class="meta">${echapper(formaterMoment(pli.date))}</p><p>${echapper(SUITE_PLI[pli.etat] || "")}</p><p class="texte-libre">${echapper(pli.detail)}</p><p class="meta">${echapper(ligneTextoPli(pli))}</p></article>`).join("");
   const suite = personne.consentements.ouvrirCourrier
     ? "Les prochains plis ordinaires peuvent être ouverts et numérisés, avec votre accord."
     : "Les prochains plis vous seront remis fermés, en main propre.";
@@ -993,7 +1060,7 @@ function vueCourrierMembre(personne) {
     <div class="actions"><button type="button" class="btn primary" data-attestation>Voir l’attestation de domiciliation</button><button type="button" class="btn" data-attestation-residence>Voir l’attestation de résidence</button></div>
     <p class="meta">L’attestation de résidence se montre au comptoir de Services Québec ou de l’Office municipal d’habitation. La voie papier existe toujours.</p></article>
     <p class="lede">${echapper(suite)} L’ouverture est faite par une personne désignée au courrier, pas par votre équipe d’accompagnement.</p>
-    <article class="panel fait"><p class="etiquette">Au comptoir</p><p class="fait-valeur">${phraseEnveloppes(nombre)}</p>${rappel ? `<p class="meta">Domiciliation à renouveler le ${echapper(formaterMoment(personne.domiciliation.echeance))}. Rappel automatique le ${echapper(formaterMoment(rappel))}.</p>` : ""}</article>
+    <article class="panel fait"><p class="etiquette">Au comptoir</p><p class="fait-valeur">${phraseEnveloppes(nombre)}</p><p class="meta">Ouvert du lundi au vendredi, de 9 h à 16 h. Fermé la fin de semaine.</p>${rappel ? `<p class="meta">Domiciliation à renouveler ${echapper(formaterAvecArticle(personne.domiciliation.echeance))}. Rappel automatique ${echapper(formaterAvecArticle(rappel))}.</p>` : ""}</article>
     <section class="section"><h2>Enveloppes</h2><div class="pile">${plis || `<p class="empty-state">Aucune enveloppe pour le moment.</p>`}</div></section>
     ${blocProcuration(personne)}`;
 }
@@ -1084,7 +1151,7 @@ function vueTableau() {
 function resumePersonne(personne) {
   if (!accesEquipeActif(personne)) return "Accès fermé";
   const resume = resumeCourriel(personne);
-  return `Courriel actif · dernier message le ${resume.dernier || "—"}`;
+  return `Courriel actif · dernier message ${resume.dernier ? formaterAvecArticle(resume.dernier) : "—"}`;
 }
 
 function resumeCoupOeil(personne) {
@@ -1092,7 +1159,7 @@ function resumeCoupOeil(personne) {
   const prochain = prochainRendezVous(personne);
   const piece = (personne.documents || []).find((document) => document.validite === "bientot" || document.validite === "expire");
   const rdv = prochain
-    ? `${prochain.objet}, le ${formaterMoment(prochain.date, prochain.heure)}`
+    ? `${prochain.objet}, ${formaterAvecArticle(prochain.date, prochain.heure)}`
     : "Aucun rendez-vous à venir";
   return `<section class="panel coup-oeil" aria-label="Résumé"><h2>En un coup d’œil</h2><ul class="coup-oeil-liste"><li>Prochain rendez-vous : ${echapper(rdv)}</li><li>${phraseEnveloppes(enveloppesARetirer(personne).length)}</li><li>Pièce qui expire bientôt : ${piece ? echapper(piece.nom) : "Aucune"}</li><li>Accès actif</li></ul></section>`;
 }
@@ -1132,6 +1199,7 @@ function vueFiche(personne) {
   return `<p class="fil"><a href="#/intervenant/personnes">Toutes les personnes</a></p>
     <p class="kicker">Personne accompagnée · ${echapper(scenario.organisme.nom)}</p>
     ${resumeCoupOeil(personne)}
+    ${htmlTraceConsentement(personne)}
     ${pastilleAccesEquipe(personne)}
     <p class="fil"><a href="#/intervenant/acces">Voir dans Accès</a></p>
     <div class="faits">
@@ -1143,7 +1211,7 @@ function vueFiche(personne) {
     ${avisVerrou(personne)}
     <section class="section"><h2>Documents</h2><div class="pile">${docs || `<p class="empty-state">Aucun document.</p>`}</div></section>
     <section class="section"><h2>Courrier</h2>${ouvert ? `<ul class="entity-list">${plis || `<li><p class="empty-state">Aucun pli.</p></li>`}</ul>` : `<p class="notice">Accès fermé.</p>`}</section>
-    <section class="section"><h2>Perte ou vol</h2>${etapesPerte(personne.perte)}<div class="actions">${personne.perte?.etape === 4 ? `<p class="meta">Dernière remise le ${echapper(formaterMoment(personne.perte.date, personne.perte.heure))}.</p>` : actionPerte}</div><p class="meta">Dans cette démo, aucune ligne réelle n’est coupée. Le code de récupération n’est pas affiché.</p></section>`;
+    <section class="section"><h2>Perte ou vol</h2>${etapesPerte(personne.perte)}<div class="actions">${personne.perte?.etape === 4 ? `<p class="meta">Dernière remise ${echapper(formaterAvecArticle(personne.perte.date, personne.perte.heure))}.</p>` : actionPerte}</div><p class="meta">Dans cette démo, aucune ligne réelle n’est coupée. Le code de récupération n’est pas affiché.</p></section>`;
 }
 
 function vueCourrielIntervenant() {
@@ -1152,7 +1220,7 @@ function vueCourrielIntervenant() {
       return `<li><a href="#/intervenant/personnes/${echapper(personne.id)}"><strong class="nom-lien">${echapper(nomComplet(personne))}</strong><small>Accès fermé</small></a></li>`;
     }
     const resume = resumeCourriel(personne);
-    return `<li><a href="#/intervenant/personnes/${echapper(personne.id)}"><strong class="nom-lien">${echapper(nomComplet(personne))}</strong><small>${resume.recus} reçu${resume.recus > 1 ? "s" : ""}, ${resume.envoyes} envoyé${resume.envoyes > 1 ? "s" : ""}${resume.dernier ? ` · dernier le ${echapper(resume.dernier)}` : ""}</small></a></li>`;
+    return `<li><a href="#/intervenant/personnes/${echapper(personne.id)}"><strong class="nom-lien">${echapper(nomComplet(personne))}</strong><small>${resume.recus} reçu${resume.recus > 1 ? "s" : ""}, ${resume.envoyes} envoyé${resume.envoyes > 1 ? "s" : ""}${resume.dernier ? ` · dernier ${echapper(formaterAvecArticle(resume.dernier))}` : ""}</small></a></li>`;
   }).join("");
   return `<p class="lede">Les courriels et les messages vocaux appartiennent à la personne. Vous voyez qu’ils existent, pas leur contenu.</p><ul class="entity-list">${lignes}</ul>`;
 }
@@ -1219,7 +1287,7 @@ function vueDemarches() {
       if (filtreDemarche.statut && demarche.statut !== filtreDemarche.statut) continue;
       const cours = avancement(demarche);
       const etapes = (demarche.etapes || []).map((etape) => `<label><input type="checkbox" data-etape="${echapper(etape.id)}" data-demarche="${echapper(demarche.id)}"${etape.fait ? " checked" : ""}> ${echapper(etape.libelle)}</label>`).join("");
-      cartes.push(`<article class="panel"><h2>${echapper(demarche.titre)}</h2><p class="meta"><a class="nom-lien" href="#/intervenant/personnes/${echapper(personne.id)}">${echapper(nomComplet(personne))}</a> · ${echapper(demarche.organisme)} · ${echapper(STATUTS_DEMARCHE[demarche.statut] || demarche.statut)}</p><p class="meta">${demarche.echeance ? `Échéance le ${echapper(formaterMoment(demarche.echeance))}` : "Sans échéance"} · ${cours.faits} étape${cours.faits > 1 ? "s" : ""} sur ${cours.total}</p><div class="jauge" role="meter" aria-valuemin="0" aria-valuemax="${cours.total}" aria-valuenow="${cours.faits}" aria-label="Avancement"><span style="width:${cours.largeur}%"></span></div><div class="demarche-etapes">${etapes}</div><div class="actions">${piecesLiees(personne, demarche)}</div></article>`);
+      cartes.push(`<article class="panel"><h2>${echapper(demarche.titre)}</h2><p class="meta"><a class="nom-lien" href="#/intervenant/personnes/${echapper(personne.id)}">${echapper(nomComplet(personne))}</a> · ${echapper(demarche.organisme)} · ${echapper(STATUTS_DEMARCHE[demarche.statut] || demarche.statut)}</p><p class="meta">${demarche.echeance ? `Échéance ${echapper(formaterAvecArticle(demarche.echeance))}` : "Sans échéance"} · ${cours.faits} étape${cours.faits > 1 ? "s" : ""} sur ${cours.total}</p><div class="jauge" role="meter" aria-valuemin="0" aria-valuemax="${cours.total}" aria-valuenow="${cours.faits}" aria-label="Avancement"><span style="width:${cours.largeur}%"></span></div><div class="demarche-etapes">${etapes}</div><div class="actions">${piecesLiees(personne, demarche)}</div></article>`);
     }
   }
   const choix = personnes.map((personne) => `<option value="${echapper(personne.id)}">${echapper(nomComplet(personne))}</option>`).join("");
@@ -1287,7 +1355,7 @@ function vueCourrierIntervenant() {
     const nombre = enveloppesARetirer(personne).length;
     const procuration = personne.domiciliation?.procuration;
     const ligneProcuration = procuration?.active
-      ? `<p>${echapper(procuration.nom)} (${echapper(procuration.lien)}) peut récupérer le courrier jusqu’au ${echapper(formaterMoment(procuration.jusqua))}.</p>`
+      ? `<p>${echapper(procuration.nom)} (${echapper(procuration.lien)}) peut récupérer le courrier ${echapper(formaterJusqua(procuration.jusqua))}.</p>`
       : `<p class="meta">Aucune procuration active.</p>`;
     const protection = personne.domiciliation?.protection
       ? `<p><span class="pill pill-recue">Mode protection</span></p><p class="meta">Garder le lieu de vie confidentiel. L’adresse affichée est l’adresse de correspondance.</p>`
@@ -1301,7 +1369,7 @@ function vueCourrierIntervenant() {
 function vuePerte() {
   const cartes = personnes.map((personne) => {
     const action = personne.perte?.etape === 4
-      ? `<p class="meta">Remis le ${echapper(formaterMoment(personne.perte.date, personne.perte.heure))}.</p>`
+      ? `<p class="meta">Remis ${echapper(formaterAvecArticle(personne.perte.date, personne.perte.heure))}.</p>`
       : depotVerrouille(personne)
         ? `<button type="button" class="btn primary" data-remise="${echapper(personne.id)}">Marquer l’appareil comme remis</button>`
         : `<button type="button" class="btn primary" data-perte="${echapper(personne.id)}">Signaler une perte ou un vol</button>`;
@@ -1310,11 +1378,33 @@ function vuePerte() {
   return `<p class="lede">Objectif\u00a0: moins de 48 h. Le signalement suspend la ligne et verrouille le dépôt sur l’appareil perdu. Le numéro ne change pas. Sans téléphone ni courriel, l’ouverture et la récupération se font avec un relais de confiance ou une personne désignée.</p><div class="pile">${cartes}</div>`;
 }
 
+const TELEPHONES_RESSOURCE = {
+  "res-soupe": "418 555-0174",
+  "res-halte": "418 555-0174",
+  "res-cafe": "418 555-0162",
+  "res-friperie": "418 266-0261",
+  "res-spot": "418 781-2668",
+  "res-justice": "418 614-2470",
+  "res-dauphine": "418 694-9616",
+  "res-omh": "211",
+  "res-sos": "1 800 363-9010",
+};
+
+function hrefTel(numero) {
+  const chiffres = String(numero || "").replace(/[^\d]/g, "");
+  return chiffres ? `tel:+${chiffres.length === 10 ? `1${chiffres}` : chiffres}` : "";
+}
+
 function carteRessource(ressource, choix) {
   const caseChoix = choix
     ? `<label class="ligne-choix"><input type="checkbox" name="ressource" value="${echapper(ressource.id)}"> Inclure dans la mini-liste</label>`
     : "";
-  return `<article class="panel"><h3>${echapper(ressource.nom)}</h3><p><span class="pill pill-cours">${echapper(ressource.categorie)}</span></p><p>${echapper(ressource.horaire)}</p><p class="meta">Public : ${echapper(ressource.public)}</p><p class="meta">Quoi apporter : ${echapper(ressource.apporter)}</p><p>${echapper(ressource.lieu)}</p><p class="meta">${echapper(ressource.acces)}</p>${caseChoix}</article>`;
+  const numero = TELEPHONES_RESSOURCE[ressource.id] || "";
+  const tel = hrefTel(numero);
+  const telephone = numero
+    ? `<a href="${echapper(tel)}">${echapper(numero)}</a> <button type="button" class="btn" data-copier="${echapper(numero)}">Copier le numéro</button>`
+    : "Aucun numéro public";
+  return `<article class="panel ressource-carte"><div class="ressource-entete"><h3>${echapper(ressource.nom)}</h3><span class="pill pill-cours">${echapper(ressource.categorie)}</span></div><dl class="ressource-faits"><div><dt>Heures</dt><dd>${echapper(ressource.horaire)}</dd></div><div><dt>Téléphone</dt><dd class="actions">${telephone}</dd></div><div><dt>Adresse</dt><dd class="actions">${echapper(ressource.lieu)} <button type="button" class="btn" data-copier="${echapper(ressource.lieu)}">Copier l’adresse</button></dd></div><div><dt>S’y rendre</dt><dd>${echapper(ressource.acces)}</dd></div><div><dt>Public</dt><dd>${echapper(ressource.public)}</dd></div><div><dt>Apporter</dt><dd>${echapper(ressource.apporter)}</dd></div></dl>${caseChoix}</article>`;
 }
 
 function vuePres(role) {
@@ -1424,7 +1514,8 @@ function carteEvenement(evenement, role) {
     : source && role === "intervenant"
       ? htmlBadgesPartage(personne, source)
       : "";
-  return `<article class="panel agenda-detail"><h3>${echapper(evenement.titre)}</h3>${qui}<p>${echapper(evenement.organisme)}${service}</p><p>${statut}</p><p class="meta">${echapper(quand)}</p>${duree}${lieu}${htmlVisio(evenement)}${texto}${vocal}${partage}${voir ? `<div class="actions">${voir}</div>` : ""}</article>`;
+  const genre = evenement.type === "rendez-vous" ? "Rendez-vous" : "Échéance";
+  return `<article class="panel agenda-detail"><p class="etiquette">${genre}</p><h3>${echapper(evenement.titre)}</h3>${qui}<p>${echapper(evenement.organisme)}${service}</p><p>${statut}</p><p class="meta">${echapper(quand)}</p>${duree}${lieu}${htmlVisio(evenement)}${texto}${vocal}${partage}${voir ? `<div class="actions">${voir}</div>` : ""}</article>`;
 }
 
 function grilleAgenda(evenements) {
@@ -1481,7 +1572,7 @@ function vueAgendaMembre() {
   const details = duJour.map((evenement) => carteEvenement(evenement, "membre")).join("");
   return `${htmlDemandes(membreDemo(), "rendez-vous")}
     ${grilleAgenda(evenements)}
-    <section class="section" id="agenda-detail"><h2>Le ${echapper(formaterMoment(agenda.jour))}</h2><div class="pile">${details || `<p class="empty-state">Rien à cette date.</p>`}</div></section>
+    <section class="section" id="agenda-detail"><h2>${echapper(formaterTitreJour(agenda.jour))}</h2><div class="pile">${details || `<p class="empty-state">Rien à cette date.</p>`}</div></section>
     ${listeChrono(evenements, "membre")}
     ${htmlPlanifier("membre", "")}`;
 }
@@ -1498,7 +1589,7 @@ function vueAgendaIntervenant() {
   })}
     <div class="field filtre-agenda"><label for="filtre-agenda">Personne</label><select id="filtre-agenda">${choix}</select></div>
     ${grilleAgenda(evenements)}
-    <section class="section" id="agenda-detail"><h2>Le ${echapper(formaterMoment(agenda.jour))}</h2><div class="pile">${details || `<p class="empty-state">Rien à cette date.</p>`}</div></section>
+    <section class="section" id="agenda-detail"><h2>${echapper(formaterTitreJour(agenda.jour))}</h2><div class="pile">${details || `<p class="empty-state">Rien à cette date.</p>`}</div></section>
     ${vueRendezVous()}`;
 }
 
@@ -1565,16 +1656,15 @@ function filBillet(billet, role) {
 }
 
 function formulaireBillet(role) {
-  const options = Object.entries(SUJETS_BILLET).map(([id, libelle]) => `<option value="${id}">${echapper(libelle)}</option>`).join("");
   const personne = role === "intervenant"
     ? `<div class="field"><label for="billet-personne">Personne</label><select id="billet-personne" name="personne">${personnes.map((item) => `<option value="${echapper(item.id)}">${echapper(nomComplet(item))}</option>`).join("")}</select></div>`
     : "";
   return `<form class="panel" id="ouvrir-billet" data-action="billet" novalidate>
     <h2>Nouveau billet</h2>
+    <p class="meta">Décrivez ce qui bloque dans Unira : courrier, accès ou appareil. Ce n’est pas un dossier clinique. Le sujet « Appareil perdu ou volé » ouvre aussi le suivi de récupération sans téléphone ni courriel.</p>
     ${personne}
-    <div class="field"><label for="billet-sujet">Sujet</label><select id="billet-sujet" name="sujet">${options}</select></div>
+    ${htmlCases({ nom: "sujet", legende: "Sujet", options: CHOIX.billets })}
     <div class="field"><label for="billet-texte">Votre message</label><textarea id="billet-texte" name="texte" maxlength="2000"></textarea><span class="field-error" id="erreur-billet" hidden></span></div>
-    <p class="meta">Le sujet « Appareil perdu ou volé » ouvre aussi le suivi de récupération sans téléphone ni courriel.</p>
     <div class="actions"><button class="btn primary" type="submit">Ouvrir un billet</button></div>
   </form>`;
 }
@@ -2239,6 +2329,43 @@ function basculerMedia(bouton, cible) {
   if (cible) cible.classList.toggle("fermee", !actif);
 }
 
+function arreterAppelMinuteries() {
+  if (appelMinuterie) clearTimeout(appelMinuterie);
+  if (appelHorloge) clearInterval(appelHorloge);
+  appelMinuterie = 0;
+  appelHorloge = 0;
+}
+
+function peindreAppel(maintenant = Date.now()) {
+  const corps = document.getElementById("appel-plein-corps");
+  const boite = document.getElementById("appel-plein");
+  if (!corps || !boite || !appelUi) return;
+  corps.innerHTML = htmlAppelPlein(appelUi, maintenant);
+  if (!boite.open) boite.showModal();
+}
+
+function fermerAppel({ duree = "Moins d’une minute", message = "" } = {}) {
+  arreterAppelMinuteries();
+  if (appelUi?.id) {
+    cloreAppelRecent(personnes, membreDemo().id, appelUi.id, duree);
+    sauvegarder();
+  }
+  appelUi = null;
+  const boite = document.getElementById("appel-plein");
+  if (boite?.open) boite.close();
+  afficher({ focus: "composeur" });
+  if (message) toast(message);
+}
+
+function echecAppel() {
+  if (!appelUi || appelUi.phase === "echoue") return;
+  const maintenant = Date.now();
+  appelUi = { ...appelUi, phase: "echoue", echec: maintenant };
+  jouerTonaliteEchec();
+  peindreAppel(maintenant);
+  appelMinuterie = setTimeout(() => fermerAppel({ duree: "Appel non abouti" }), DELAI_RETOUR_MS);
+}
+
 function lancerAppel(nom, numero) {
   const propre = String(numero || "").trim();
   if (!propre) {
@@ -2251,24 +2378,30 @@ function lancerAppel(nom, numero) {
     toast("La ligne est suspendue.");
     return;
   }
+  arreterAppelMinuteries();
   if (appelUi?.id) cloreAppelRecent(personnes, personne.id, appelUi.id);
   const contact = contactDuNumero(propre);
   const indique = String(nom || "").trim();
-  const nomAffiche = indique && indique !== propre ? indique : (contact?.nom || propre);
+  const nomConnu = indique && indique !== propre ? indique : (contact?.nom || "");
   const moment = momentDemo(scenario);
   const resultat = ajouterAppelRecent(personnes, personne.id, {
     sens: "sortant",
-    nom: nomAffiche,
+    nom: nomConnu || propre,
     organisme: contact?.lien || "",
     numero: propre,
     date: moment.date,
     heure: moment.heure,
   });
   numeroCompose = propre;
-  appelUi = { nom: nomAffiche, numero: propre, id: resultat.appel?.id || "" };
+  const depart = Date.now();
+  appelUi = { ...creerAppel({ nom: nomConnu, numero: propre, maintenant: depart }), id: resultat.appel?.id || "" };
   if (resultat.ok) sauvegarder();
-  afficher({ focus: "appel-encours" });
-  toast(`Appel en cours avec ${appelUi.nom}.`);
+  peindreAppel(depart);
+  appelHorloge = setInterval(() => {
+    const chrono = document.querySelector("[data-appel-chrono]");
+    if (chrono && appelUi?.phase === "encours") chrono.textContent = libelleDuree(Date.now() - appelUi.depart);
+  }, 1000);
+  appelMinuterie = setTimeout(echecAppel, DELAI_SANS_REPONSE_MS);
 }
 
 function gererCalendrier(event) {
@@ -2306,6 +2439,14 @@ function gererCalendrier(event) {
 }
 
 function gererClicInterface(event) {
+  const copier = event.target.closest("[data-copier]");
+  if (copier) {
+    const texte = copier.getAttribute("data-copier") || "";
+    const annoncer = () => toast("Copié.");
+    if (navigator.clipboard?.writeText) navigator.clipboard.writeText(texte).then(annoncer, () => toast("Copie impossible."));
+    else toast("Copie impossible.");
+    return true;
+  }
   if (gererCalendrier(event)) return true;
   const dossier = event.target.closest("[data-dossier-courriel]");
   if (dossier) {
@@ -2380,18 +2521,36 @@ function gererClicInterface(event) {
   }
   const composer = event.target.closest("[data-composer-numero]");
   if (composer) {
-    numeroCompose = String(composer.dataset.composerNumero || "").slice(0, 20);
-    afficher({ focus: "numero-compose" });
+    lancerAppel(composer.dataset.appelNom || "", composer.dataset.composerNumero || "");
+    return true;
+  }
+  if (event.target.closest("[data-appel-muet]") && appelUi) {
+    appelUi = { ...appelUi, muet: !appelUi.muet };
+    peindreAppel();
+    return true;
+  }
+  if (event.target.closest("[data-appel-hautparleur]") && appelUi) {
+    appelUi = { ...appelUi, hautParleur: !appelUi.hautParleur };
+    peindreAppel();
+    return true;
+  }
+  if (event.target.closest("[data-appel-clavier]") && appelUi) {
+    appelUi = { ...appelUi, clavier: !appelUi.clavier };
+    peindreAppel();
+    return true;
+  }
+  const toucheAppel = event.target.closest("[data-touche-appel]");
+  if (toucheAppel && appelUi) {
+    appelUi = { ...appelUi, numero: `${appelUi.numero}${toucheAppel.dataset.toucheAppel}`.slice(0, 20) };
+    peindreAppel();
     return true;
   }
   if (event.target.closest("[data-raccrocher]")) {
-    if (appelUi?.id) {
-      cloreAppelRecent(personnes, membreDemo().id, appelUi.id);
-      sauvegarder();
-    }
-    appelUi = null;
-    afficher({ focus: "composeur" });
-    toast("Appel terminé.");
+    const echoue = appelUi?.phase === "echoue";
+    fermerAppel({
+      duree: echoue ? "Appel non abouti" : "Moins d’une minute",
+      message: echoue ? "" : "Appel terminé.",
+    });
     return true;
   }
   const choisirContact = event.target.closest("[data-choisir-contact]");
@@ -2584,9 +2743,58 @@ function gererClicInterface(event) {
   return false;
 }
 
+function noterSuggestion(suggestion, ecran) {
+  if (!suggestion?.precision) return;
+  const entree = {
+    genre: "autre",
+    famille: suggestion.famille,
+    precision: suggestion.precision,
+    ecran: ecran || "",
+    types: "",
+    description: "",
+  };
+  memoriserRetour(localStorage, entree);
+  transmettreRetour(fetch, "/api/suggestions", entree);
+}
+
+function choixOuVide(donnees, nom, options) {
+  const choix = lireChoix(donnees, nom, options);
+  if (choix.erreur === "vide") return { ok: true, texte: "", precision: "", suggestion: null, ids: [] };
+  return choix;
+}
+
 function onClic(event) {
   if (event.target.closest("#quitter-rapidement")) {
     quitterRapidement();
+    return;
+  }
+  if (event.target.closest("#signaler-bogue")) {
+    const titre = titreDe(lireRoute());
+    const visible = document.getElementById("signalement-ecran");
+    const cache = document.getElementById("signalement-ecran-valeur");
+    if (visible) visible.textContent = titre;
+    if (cache) cache.value = titre;
+    document.getElementById("signalement")?.showModal();
+    return;
+  }
+  if (event.target.closest("[data-fermer-signalement]")) {
+    document.getElementById("signalement")?.close();
+    return;
+  }
+  if (event.target.closest("[data-fermer-retrait-equipe]")) {
+    document.getElementById("retirer-mon-acces")?.close();
+    return;
+  }
+  if (event.target.closest("#retirer-mon-confirmer")) {
+    if (!retraitEquipe) return;
+    const resultat = changerAcces(personnes, retraitEquipe.personneId, retraitEquipe.accesId, "retirer-equipe", momentDemo(scenario), "Retiré par l’équipe d’accompagnement");
+    retraitEquipe = null;
+    document.getElementById("retirer-mon-acces")?.close();
+    if (resultat.ok) {
+      sauvegarder();
+      afficher();
+      toast("Accès retiré. Il est maintenant dans les accès passés.");
+    }
     return;
   }
   const radio = event.target.closest("[data-basculer]");
@@ -2685,6 +2893,14 @@ function onClic(event) {
     const moment = momentDemo(scenario);
     const personneId = acces.dataset.personne || scenario.membreDemo;
     const action = acces.dataset.accesAction;
+    if (action === "retirer-equipe") {
+      retraitEquipe = { personneId, accesId: acces.dataset.accesId };
+      const qui = trouverPersonne(personnes, personneId);
+      const texte = document.getElementById("retirer-mon-texte");
+      if (texte) texte.textContent = `Vous ne verrez plus cet accès pour ${qui ? nomComplet(qui) : "cette personne"}. Il passera dans les accès passés, des deux côtés.`;
+      document.getElementById("retirer-mon-acces")?.showModal();
+      return;
+    }
     const personne = trouverPersonne(personnes, personneId);
     const detail = action === "retirer"
       ? `Retiré par ${personne?.prenom || "la personne"}`
@@ -2910,6 +3126,10 @@ function onClic(event) {
 }
 
 function onChangement(event) {
+  if (event.target.matches("[data-choix-autre]")) {
+    basculerPrecision(event.target);
+    return;
+  }
   if (event.target.id === "photo-identite") {
     imageSansMetadonnees(event.target.files?.[0]).then((image) => {
       if (!image) return;
@@ -3123,9 +3343,16 @@ function onEnvoyer(event) {
     return;
   }
   if (form.dataset.action === "demande-acces") {
+    const motif = lireChoix(donnees, "motif", CHOIX["motifs-acces"]);
+    if (!motif.ok) {
+      montrerErreur(form, motif.erreur === "precision" ? "Précisez le motif." : "Cochez un motif.", "[name=motif]");
+      return;
+    }
+    if (motif.suggestion) noterSuggestion(motif.suggestion, "Accès");
     const resultat = demanderAccesEquipe(personnes, String(donnees.get("personne") || ""), momentDemo(scenario), {
       organisme: scenario.organisme.nom,
       contact: nomIntervenant(),
+      portee: motif.texte,
     });
     if (!resultat.ok && resultat.erreur === "deja") toast("L’accès est déjà activé.");
     else if (!resultat.ok && resultat.erreur === "attente") toast("La demande est déjà en attente.");
@@ -3137,9 +3364,15 @@ function onEnvoyer(event) {
     return;
   }
   if (form.dataset.action === "rappel-accueil") {
+    const choix = lireChoix(donnees, "categorie", CHOIX.rappels);
+    if (!choix.ok) {
+      montrerErreur(form, choix.erreur === "precision" ? "Précisez le rappel." : "Cochez un rappel.", "[name=categorie]");
+      return;
+    }
+    if (choix.suggestion) noterSuggestion(choix.suggestion, "Accueil");
     const lieu = String(donnees.get("lieu") || "").trim();
     const resultat = ajouterRendezVous(personnes, scenario.membreDemo, {
-      objet: donnees.get("objet"),
+      objet: choix.texte,
       date: donnees.get("date"),
       heure: donnees.get("heure"),
       lieu,
@@ -3147,7 +3380,7 @@ function onEnvoyer(event) {
       duree: 30,
     });
     if (!resultat.ok) {
-      montrerErreur(form, "Indiquez le rappel, la date et l’heure.", "#rappel-objet");
+      montrerErreur(form, "Indiquez le rappel, la date et l’heure.", "[name=categorie]");
       return;
     }
     apercuCal = {
@@ -3165,9 +3398,17 @@ function onEnvoyer(event) {
     return;
   }
   if (form.dataset.action === "rendezvous") {
+    const choix = choixOuVide(donnees, "categorie", CHOIX.rencontres);
+    if (choix.erreur === "precision") {
+      montrerErreur(form, "Précisez le type de rencontre.", "[name=categorie-precision]");
+      return;
+    }
+    if (choix.suggestion) noterSuggestion(choix.suggestion, "Agenda");
+    const titre = String(donnees.get("objet") || "").trim();
+    const objet = [choix.texte, titre].filter(Boolean).join(" — ");
     const participant = String(donnees.get("participant") || donnees.get("organisme") || "").trim();
     const resultat = ajouterRendezVous(personnes, String(donnees.get("personne") || scenario.membreDemo), {
-      objet: donnees.get("objet"),
+      objet,
       organisme: participant,
       participant,
       date: donnees.get("date"),
@@ -3235,7 +3476,13 @@ function onEnvoyer(event) {
       ? (notesUi.personne || String(donnees.get("personne") || scenario.membreDemo))
       : scenario.membreDemo;
     const id = String(donnees.get("id") || "");
-    const champs = { titre: donnees.get("titre"), texte: donnees.get("texte"), auteur: route.role };
+    const choix = choixOuVide(donnees, "categorie", CHOIX.notes);
+    if (choix.erreur === "precision") {
+      montrerErreur(form, "Précisez la catégorie.", "[name=categorie-precision]");
+      return;
+    }
+    if (choix.suggestion) noterSuggestion(choix.suggestion, "Notes");
+    const champs = { titre: donnees.get("titre"), texte: donnees.get("texte"), auteur: route.role, categorie: choix.texte };
     const resultat = id
       ? modifierNote(personnes, id, champs, moment, route.role)
       : ajouterNote(personnes, personneId, champs, moment);
@@ -3253,6 +3500,7 @@ function onEnvoyer(event) {
   if (form.dataset.action === "lier-organisme") {
     const choisi = String(donnees.get("organisme") || "").trim();
     const autre = String(donnees.get("autre") || "").trim();
+    if (autre) noterSuggestion({ famille: "organisme", precision: autre }, "Accès");
     const organisme = autre || choisi;
     const equipe = PARTENAIRES.find(([nom]) => nom === organisme)?.[1] || "";
     if (!organisme) {
@@ -3330,19 +3578,81 @@ function onEnvoyer(event) {
   }
   if (form.dataset.action === "billet") {
     const route = lireRoute();
+    const choix = lireChoix(donnees, "sujet", CHOIX.billets);
+    if (!choix.ok) {
+      montrerErreur(form, choix.erreur === "precision" ? "Précisez le sujet." : "Cochez un sujet.", "[name=sujet]");
+      return;
+    }
+    if (choix.suggestion) noterSuggestion(choix.suggestion, "Support");
+    const sujet = choix.ids.find((id) => id !== "autre" && SUJETS_BILLET[id]) || "autre";
     const personneId = route.role === "intervenant" ? String(donnees.get("personne") || "") : scenario.membreDemo;
     const resultat = ouvrirBillet(personnes, personneId, {
-      sujet: donnees.get("sujet"),
+      sujet,
+      titre: sujet === "autre" ? choix.precision : "",
       texte: donnees.get("texte"),
       de: route.role === "intervenant" ? "intervenant" : "membre",
     }, momentDemo(scenario));
     if (!resultat.ok) {
-      montrerErreur(form, "Écrivez votre message.");
+      montrerErreur(form, resultat.erreur === "sujet" ? "Cochez un sujet." : "Écrivez votre message.");
       return;
     }
     sauvegarder();
     location.hash = `#/${route.role}/support/${resultat.billet.id}`;
     toast(resultat.billet.sujet === "perte" ? "Billet ouvert. La récupération sans appareil est prête." : "Billet ouvert.");
+    return;
+  }
+  if (form.dataset.action === "consentement-deja") {
+    const acces = lireChoix(donnees, "acces", CHOIX["acces-couverts"]);
+    const lieux = choixOuVide(donnees, "lieu-type", CHOIX["lieux-consentement"]);
+    if (!acces.ok || lieux.erreur === "precision") {
+      const message = acces.erreur === "precision" || lieux.erreur === "precision" ? "Précisez « Autre »." : "Cochez au moins un accès.";
+      montrerErreur(form, message, "#erreur-consentement");
+      return;
+    }
+    const lieuTexte = String(donnees.get("lieu") || "").trim();
+    const lieu = [lieux.texte, lieuTexte].filter(Boolean).join(", ");
+    const heureBrute = String(donnees.get("heure") || "").trim();
+    const heureLue = heureBrute.match(/^(\d{1,2})\s*h\s*(\d{2})$/i);
+    const heure = heureLue ? `${heureLue[1].padStart(2, "0")}:${heureLue[2]}` : heureBrute;
+    if (acces.suggestion) noterSuggestion(acces.suggestion, "Accès");
+    if (lieux.suggestion) noterSuggestion(lieux.suggestion, "Accès");
+    const resultat = enregistrerConsentementDeja(personnes, String(donnees.get("personne") || ""), {
+      acces: acces.ids.filter((id) => id !== "autre").length ? acces.ids.filter((id) => id !== "autre") : ["autre"],
+      libelle: acces.texte,
+      lieu,
+      date: donnees.get("date"),
+      heure,
+      note: donnees.get("note"),
+    });
+    if (!resultat.ok) {
+      const messages = { lieu: "Indiquez le lieu.", moment: "Indiquez la date et l’heure.", acces: "Cochez au moins un accès." };
+      montrerErreur(form, messages[resultat.erreur] || "Le consentement n’a pas été enregistré.", "#consent-lieu");
+      return;
+    }
+    sauvegarder();
+    afficher({ focus: "trace-consentement" });
+    toast("Consentement enregistré dans la trace des choix.");
+    return;
+  }
+  if (form.dataset.action === "signalement") {
+    const choix = lireChoix(donnees, "types", CHOIX.signalement);
+    if (!choix.ok) {
+      montrerErreur(form, choix.erreur === "precision" ? "Précisez le problème." : "Cochez un type de problème.", "[name=types]");
+      return;
+    }
+    const entree = {
+      genre: "bogue",
+      ecran: String(donnees.get("ecran") || ""),
+      famille: "signalement",
+      types: choix.texte,
+      precision: choix.precision,
+      description: String(donnees.get("description") || "").trim(),
+    };
+    memoriserRetour(localStorage, entree);
+    transmettreRetour(fetch, "/api/signalements", entree);
+    form.reset();
+    document.getElementById("signalement")?.close();
+    toast("Signalement envoyé à l’administrateur d’Unira.");
     return;
   }
   if (form.dataset.action === "reponse-billet") {
@@ -3646,6 +3956,7 @@ try {
   const reponseScenario = await fetch(new URL("../data/scenario.json", import.meta.url));
   if (!reponseScenario.ok) throw new Error("lecture");
   scenario = ancrerScenario(await reponseScenario.json(), dateIsoLocale());
+  ancrerAffichage(scenario.aujourdhui);
   personnes = lirePersonnes(scenario, localStorage);
   reglagesDemo = await chargerReglagesDemo(fetch);
   appliquerBandeauReglage();

@@ -341,6 +341,7 @@ const PHRASES_ACCES = {
   reactiver: "Accès donné à l’équipe d’accompagnement",
   refuser: "Demande refusée par la personne",
   retirer: "Accès retiré par la personne",
+  "retirer-equipe": "Accès retiré par l’équipe d’accompagnement",
   demander: "Demande envoyée par l’équipe d’accompagnement",
   annuler: "Demande annulée par l’équipe d’accompagnement",
 };
@@ -368,11 +369,11 @@ export function changerAcces(personnes, personneId, accesId, action, moment, det
     acces.motif = "refuse";
     acces.motifDetail = detail || "Refusé";
     if (!acces.dateActivation) acces.dateFin = quand;
-  } else if (action === "retirer") {
+  } else if (action === "retirer" || action === "retirer-equipe") {
     if (acces.statut !== "actif") return { ok: false, erreur: "etat", personne };
     acces.statut = "inactif";
     acces.motif = "retire";
-    acces.motifDetail = detail || "Retiré par la personne";
+    acces.motifDetail = detail || (action === "retirer-equipe" ? "Retiré par l’équipe d’accompagnement" : "Retiré par la personne");
     acces.dateFin = quand;
   } else if (action === "reactiver") {
     if (acces.statut !== "inactif") return { ok: false, erreur: "etat", personne };
@@ -418,7 +419,37 @@ export function demanderAccesEquipe(personnes, personneId, moment, contexte = {}
   const personne = trouverPersonne(personnes, personneId);
   if (!personne) return { ok: false, erreur: "personne" };
   const equipe = assurerAccesEquipe(personne, contexte);
+  const portee = String(contexte.portee ?? "").trim();
+  if (portee) equipe.portee = portee.slice(0, 240);
   return changerAcces(personnes, personneId, equipe.id, "demander", moment);
+}
+
+export function enregistrerConsentementDeja(personnes, personneId, champs) {
+  const personne = trouverPersonne(personnes, personneId);
+  if (!personne) return { ok: false, erreur: "personne" };
+  const acces = Array.isArray(champs.acces) ? champs.acces.map((id) => String(id)).filter(Boolean) : [];
+  if (!acces.length) return { ok: false, erreur: "acces" };
+  const date = String(champs.date ?? "").trim();
+  const heure = String(champs.heure ?? "").trim();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !/^\d{2}:\d{2}$/.test(heure)) return { ok: false, erreur: "moment" };
+  const lieu = String(champs.lieu ?? "").trim().slice(0, 120);
+  if (!lieu) return { ok: false, erreur: "lieu" };
+  const libelle = String(champs.libelle ?? "").trim().slice(0, 240);
+  if (!libelle) return { ok: false, erreur: "acces" };
+  const note = String(champs.note ?? "").trim().slice(0, 500);
+  const trace = {
+    id: nouvelId("trace"),
+    acces,
+    libelle,
+    lieu,
+    date,
+    heure,
+    note,
+  };
+  if (!Array.isArray(personne.tracesConsentement)) personne.tracesConsentement = [];
+  personne.tracesConsentement.unshift(trace);
+  noterAcces(personne, { date, heure }, `Consentement déjà donné : ${libelle}. Lieu : ${lieu}`);
+  return { ok: true, personne, trace };
 }
 
 export function repondreAccesEquipe(personnes, personneId, decision, moment) {
@@ -1257,7 +1288,7 @@ export function ouvrirBillet(personnes, personneId, champs, moment) {
   const billet = {
     id: `UN-${prochainNumeroBillet(personnes)}`,
     sujet,
-    titre: SUJETS_BILLET[sujet],
+    titre: String(champs.titre || "").trim().slice(0, 120) || SUJETS_BILLET[sujet],
     statut: "ouvert",
     urgent: sujet === "perte",
     date: moment.date,
