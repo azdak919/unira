@@ -178,5 +178,11 @@ const ongletConnexion = $("#onglet-connexion");
 const ongletDemande = $("#onglet-demande");
 ongletConnexion?.addEventListener("click", () => afficher("connexion"));
 ongletDemande?.addEventListener("click", () => afficher("demande"));
+// Après « Quitter rapidement », l’onglet garde une marque qui renvoie vers /sortie/.
+// Une nouvelle connexion volontaire la lève ; le serveur vérifie toujours les identifiants.
+const CLE_SORTIE = "unira-sortie-rapide";
+$("#formulaire-connexion")?.addEventListener("submit", () => {
+  try { sessionStorage.removeItem(CLE_SORTIE); } catch { /* stockage indisponible : rien à lever */ }
+}, true);
 brancher($("#formulaire-connexion"), preparerConnexion);
 brancher($("#formulaire-demande"), preparerDemande);
