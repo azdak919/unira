@@ -51,6 +51,22 @@
     }
     p { margin: 0; font-size: 1.125rem; }
     .rappel { margin-top: 0.85rem; color: #44403c; font-size: 1rem; }
+    .reconnexion {
+      display: inline-flex;
+      align-items: center;
+      min-height: 44px;
+      margin-top: 1.5rem;
+      padding: 0.6rem 1.1rem;
+      border: 1px solid #237F52;
+      border-radius: 0.5rem;
+      background: #fff;
+      color: #1b6542;
+      font-size: 1rem;
+      font-weight: 600;
+      text-decoration: none;
+    }
+    .reconnexion:hover { background: #eef6f1; }
+    .reconnexion:focus-visible { outline: 3px solid #1c1917; outline-offset: 2px; }
   </style>
 </head>
 <body>
@@ -69,6 +85,7 @@
     <h1>Vous avez quitté de façon sécuritaire</h1>
     <p>Votre session est fermée. Vous pouvez fermer cet onglet en toute sécurité.</p>
     <p class="rappel">Le bouton Précédent du navigateur ne rouvre pas la session.</p>
+    <a class="reconnexion" href="/connexion">Se reconnecter</a>
   </main>
 </body>
 </html>

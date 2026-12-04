@@ -273,12 +273,20 @@ test("la page de confirmation est calme, sans marque et sans retour", () => {
   assert.doesNotMatch(html, /2048|casse-tête|Nouvelle partie/i);
   assert.doesNotMatch(html, /unira/i);
   assert.doesNotMatch(html, /Retour/);
-  assert.doesNotMatch(html, /connexion/i);
   assert.doesNotMatch(html, /intervenant|Mathieu|Samira|tison\.pro/i);
-  assert.doesNotMatch(html, /<a\b/i);
+  // Un seul lien, neutre : se reconnecter, sans nommer le service.
+  assert.equal((html.match(/<a\b/gi) || []).length, 1);
+  assert.match(html, /<a class="reconnexion" href="\/connexion">Se reconnecter<\/a>/);
   assert.doesNotMatch(html, /favicon\.svg/);
   assert.doesNotMatch(html, /http-equiv="refresh"/i);
   assert.doesNotMatch(html, /location\.(?:replace|assign|href)/);
   assert.ok(contraste("#1c1917", "#f6f4f1") >= 4.5);
   assert.ok(contraste("#44403c", "#f6f4f1") >= 4.5);
+});
+
+test("une nouvelle connexion lève la marque de sortie rapide de l’onglet", () => {
+  const script = readFileSync(new URL("../js/connexion-compte.js", import.meta.url), "utf8");
+  assert.match(script, /CLE_SORTIE = "unira-sortie-rapide"/);
+  assert.match(script, /#formulaire-connexion"\)\?\.addEventListener\("submit", \(\) => \{\s*try \{ sessionStorage\.removeItem\(CLE_SORTIE\)/);
+  assert.equal(CLE_SORTIE, "unira-sortie-rapide");
 });
