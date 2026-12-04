@@ -222,7 +222,7 @@ test("le ruban fin et les heures restent alignés dans les deux thèmes", () => 
   assert.match(css, /\.accueil-col-secondaire \{ grid-area: secondaire; \}/);
   assert.match(css, /"calendrier secondaire"/);
   assert.match(css, /\.calendrier-ruban[\s\S]*grid-template-columns:\s*repeat\(7,\s*minmax\(0,\s*1fr\)\)/);
-  assert.match(css, /\.calendrier-jour[\s\S]*min-height:\s*1\.7rem/);
+  assert.match(css, /\.calendrier-jour[\s\S]*min-height:\s*2\.75rem/);
   assert.match(css, /\.calendrier-jour[\s\S]*flex-direction:\s*row/);
   assert.match(css, /\.calendrier-heure[\s\S]*font-variant-numeric:\s*tabular-nums/);
   assert.match(css, /\.calendrier-jour-num[\s\S]*font-variant-numeric:\s*tabular-nums/);

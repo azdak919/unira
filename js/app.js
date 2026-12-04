@@ -4528,7 +4528,7 @@ function onToucheSelecteur(event) {
 function afficherErreurLecture() {
   document.getElementById("titre").textContent = "Démo Unira";
   document.title = "Démo Unira";
-  document.getElementById("admin-main").innerHTML = `<div class="panel lecture-impossible"><h2>La démo n’a pas pu lire les données.</h2><p>Ouvrez-la avec un petit serveur, puis allez à l’adresse affichée. Par exemple&nbsp;: <code>python3 -m http.server 8765</code></p></div>`;
+  document.getElementById("admin-main").innerHTML = `<div class="panel lecture-impossible" role="alert"><h2>Votre espace n’a pas pu s’afficher.</h2><p>Rechargez la page. Si ça continue, demandez de l’aide au comptoir.</p><div class="actions"><a class="btn primary" href="${echapper(location.pathname + location.search)}">Recharger</a></div><details class="replie"><summary>Détail technique</summary><p class="meta">Les données de démonstration n’ont pas pu être lues. Ouvrez la démo avec un petit serveur, par exemple <code>python3 -m http.server 8765</code>.</p></details></div>`;
 }
 
 function appliquerBandeauReglage() {
