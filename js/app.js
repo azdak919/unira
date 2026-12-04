@@ -167,6 +167,7 @@ import {
 import {
   appliquerFiltreCalendrier,
   etatCalendrierInitial,
+  heureActuelle,
   htmlCalendrierApercu,
 } from "./calendrier-apercu.js";
 import {
@@ -189,7 +190,8 @@ import {
   libelleDuree,
 } from "./appel.js";
 import { memoriserRetour, transmettreRetour } from "./retours.js";
-import { demarrerMinuteur } from "./minuteur-session.js";
+import { demarrerMinuteur, motFourni } from "./minuteur-session.js";
+import { coffreResteOuvert, htmlCoffreVerrouille } from "./coffre.js";
 import { brancherCanevas, remplacerApercuFichier } from "./canevas-signature.js";
 import { basculerModeConsentement, htmlEcranSignature, htmlPieceSignee, htmlRecueilConsentement } from "./consentement-ui.js";
 
@@ -277,6 +279,9 @@ let retraitEquipe = null;
 let numeroCompose = "";
 let focusDiffere = "";
 let notesUi = { recherche: "", selection: "", brouillon: false, personne: "" };
+// Le coffre-fort redemande le mot de passe à chaque entrée, des deux côtés ; rien n’est gardé hors de la mémoire.
+// coffreOuvert vaut "", "membre" ou "intervenant" : le côté qui l’a ouvert.
+let coffreOuvert = "";
 let identiteUi = { ouvert: false, etape: 0, jeton: null, recto: "", verso: "" };
 let pdfEtat = { doc: null, page: 1, zoom: 1.15, url: "" };
 let canevasSignature = null;
@@ -2172,6 +2177,7 @@ function vuePapiers(role, sous) {
   const courant = onglets.some((onglet) => onglet.id === sous) ? sous : onglets[0].id;
   let corps = "";
   if (courant === "formulaires") corps = vueFormulaires();
+  else if (courant === "documents" && coffreOuvert !== role) corps = htmlCoffreVerrouille(role);
   else if (role === "membre") corps = courant === "courrier" ? vueCourrierMembre(membreDemo()) : vueDocumentsMembre(membreDemo());
   else if (courant === "documents") corps = vueDocumentsIntervenant();
   else if (courant === "courriel") corps = vueCourrielIntervenant();
@@ -4276,6 +4282,16 @@ function onEnvoyer(event) {
     toast("Contact ajouté à votre carnet.");
     return;
   }
+  if (form.dataset.action === "coffre") {
+    if (!motFourni(donnees.get("mot"))) {
+      montrerErreur(form, "Entrez votre mot de passe.", "#coffre-mot");
+      return;
+    }
+    coffreOuvert = lireRoute().role;
+    afficher({ focus: "titre" });
+    toast("Coffre-fort ouvert. Il se referme dès que vous en sortez.");
+    return;
+  }
   if (form.dataset.action === "procuration") {
     const resultat = reglerProcuration(personnes, scenario.membreDemo, {
       active: true,
@@ -4487,6 +4503,7 @@ function telechargerAttestation(personne) {
 }
 
 function cacherEcran() {
+  coffreOuvert = "";
   try { sessionStorage.setItem("unira-session-fermee", "1"); } catch { /* la sortie visuelle continue */ }
   afficher();
 }
@@ -4642,6 +4659,7 @@ function demarrer() {
   window.addEventListener("hashchange", () => {
     courrielUi.composition = null;
     const route = lireRoute();
+    if (!coffreResteOuvert(route, coffreOuvert)) coffreOuvert = "";
     const gardeContact = route.vue === "messages" && route.sous === "textos" && route.id === "nouveau";
     if (!gardeContact) texteUi.contactId = "";
     const focus = focusOngletClavier ? "onglet-courant" : (focusDiffere || "titre");
@@ -4652,6 +4670,14 @@ function demarrer() {
   setInterval(() => {
     const decompte = document.querySelector("[data-decompte]");
     if (decompte) decompte.textContent = texteDecompte(identiteUi.jeton);
+    const horloge = document.querySelector("[data-horloge]");
+    if (horloge) {
+      const heure = heureActuelle();
+      if (horloge.textContent !== heure) {
+        horloge.textContent = heure;
+        horloge.setAttribute("aria-label", `Heure : ${heure}`);
+      }
+    }
   }, 1000);
   demarrerMinuteur({ toast });
   afficher();

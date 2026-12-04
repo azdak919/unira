@@ -5,9 +5,11 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 
-import { DUREE_SECONDES, onRequest, prolongerSession } from "../functions/_middleware.js";
+import { DUREE_INTERVENANT_SECONDES, DUREE_SECONDES, dureeSession, expirationSession, onRequest, prolongerSession } from "../functions/_middleware.js";
 import {
   annoncePalier,
+  dureeEspace,
+  espaceDepuisAdresse,
   etatMinuteur,
   formaterRestant,
   libelleRestant,
@@ -45,8 +47,31 @@ async function connecter() {
   return cookie(entree.reponse);
 }
 
-test("la session dure 10 minutes", () => {
+test("la session dure 10 minutes côté usager et 30 minutes côté intervenant", async () => {
   assert.equal(DUREE_SECONDES, 600);
+  assert.equal(DUREE_INTERVENANT_SECONDES, 1800);
+  assert.equal(dureeSession("membre"), 600);
+  assert.equal(dureeSession("intervenant"), 1800);
+  const t = 1_800_000_000_000;
+  assert.equal(expirationSession(t + 3_600_000, t, "intervenant").exp, t + 30 * MIN);
+  assert.equal(expirationSession(t + 3_600_000, t).exp, t + 10 * MIN);
+  const entree = await appel("/connexion", {
+    method: "POST",
+    champs: { identifiant: env.DEMO_USER, mot_de_passe: env.DEMO_PASS, espace: "intervenant" },
+  });
+  assert.match(entree.reponse.headers.get("set-cookie"), /Max-Age=1800/);
+  const etat = await appel("/session", { cookie: cookie(entree.reponse), headers: { Accept: "application/json" } });
+  assert.equal(JSON.parse(etat.texte).duree, 1800);
+  assert.equal(dureeEspace("intervenant"), 30 * MIN);
+  assert.equal(dureeEspace("membre"), 10 * MIN);
+  assert.equal(espaceDepuisAdresse("#/intervenant/tableau"), "intervenant");
+  assert.equal(espaceDepuisAdresse("#/membre/accueil"), "membre");
+});
+
+test("côté intervenant, mêmes protections : +5 min seulement à 5 minutes ou moins", () => {
+  const t = 1_800_000_000_000;
+  assert.deepEqual(prolongerSession({ exp: t + 20 * MIN, espace: "intervenant" }, t), { ok: false, erreur: "trop-tot" });
+  assert.deepEqual(prolongerSession({ exp: t + 4 * MIN, espace: "intervenant" }, t), { ok: true, exp: t + 9 * MIN });
 });
 
 test("prolonger : seulement à 5 minutes ou moins, de 5 minutes, jamais après le lien", () => {
@@ -96,7 +121,7 @@ test("sans session, /session répond 401 en JSON ; la page de connexion explique
   assert.equal(sans.reponse.status, 401);
   assert.match(sans.reponse.headers.get("content-type"), /application\/json/);
   const page = await appel("/connexion?session=expiree");
-  assert.match(page.texte, /Votre session a expiré après 10 minutes, par sécurité/);
+  assert.match(page.texte, /Votre session a expiré, par sécurité \(10 minutes côté usager, 30 minutes côté intervenant\)/);
 });
 
 test("le minuteur affiche m:ss et ne propose +5 min qu’à 5 minutes ou moins", () => {
@@ -137,4 +162,31 @@ test("+5 min ouvre un écran assombri qui demande le mot de passe, fictif et dé
   assert.match(module, /dialogue\.showModal\(\)/);
   assert.equal(motFourni("demo-unira-2026"), true);
   assert.equal(motFourni("   "), false);
+});
+
+test("les 15 dernières secondes ouvrent la boîte d’elles-mêmes, avec un décompte et Se déconnecter", () => {
+  const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
+  const css = readFileSync(new URL("../css/unira.css", import.meta.url), "utf8");
+  const module = readFileSync(new URL("../js/minuteur-session.js", import.meta.url), "utf8");
+  const t = 1_000_000;
+  assert.equal(etatMinuteur(t + 16_000, t).dernieres, false);
+  assert.equal(etatMinuteur(t + 15_000, t).dernieres, true);
+  assert.equal(etatMinuteur(t, t).dernieres, false);
+  assert.match(html, /id="prolonger-decompte"/);
+  assert.match(html, /id="prolonger-deconnecter">Se déconnecter</);
+  assert.doesNotMatch(html, /btn-deconnexion" id="prolonger-deconnecter"/);
+  assert.match(module, /etat\.dernieres && !ouvertAuto/);
+  assert.match(css, /\.prolonger-dialogue\.dernieres \.prolonger-decompte-bloc/);
+});
+
+test("le minuteur est centré sous l’en-tête, rouge, et change franchement à 5 minutes", () => {
+  const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
+  const css = readFileSync(new URL("../css/unira.css", import.meta.url), "utf8");
+  const outils = html.slice(html.indexOf('<div class="outils">'), html.indexOf("</header>"));
+  assert.doesNotMatch(outils, /minuteur-session/);
+  assert.match(html, /<div class="barre-session" id="barre-session">\s*<div class="minuteur-session"/);
+  assert.match(css, /\.barre-session \{[^}]*position: sticky;[^}]*top: var\(--hauteur-entete/);
+  assert.match(css, /\.minuteur-session \{[^}]*grid-column: 2;[^}]*border: 2px solid #b91c1c/);
+  assert.match(css, /\.minuteur-session\.bientot \{[^}]*background: #dc2626;[^}]*animation: minuteur-pulse/);
+  assert.match(css, /@media \(prefers-reduced-motion: reduce\) \{\s*\.minuteur-session, \.minuteur-session\.bientot \{ animation: none/);
 });
