@@ -1044,7 +1044,7 @@ function clavierTelephone(suspendu) {
   const bloque = suspendu ? " disabled" : "";
   const boutons = touches.map((touche) => `<button type="button" class="btn touche" data-touche="${echapper(touche)}"${bloque}>${echapper(touche)}</button>`).join("");
   return `<section class="composeur panel" id="composeur"><h2>Composer un numéro</h2>
-    <div class="field"><label for="numero-compose">Numéro à appeler</label><div class="compose-ligne"><input id="numero-compose" inputmode="tel" autocomplete="off" maxlength="20" value="${echapper(numeroCompose)}"${bloque}><button type="button" class="btn" data-effacer-touche${bloque}>Effacer</button></div></div>
+    <div class="field"><label for="numero-compose">Numéro à appeler</label><div class="compose-ligne"><input id="numero-compose" inputmode="${ecranTactile() ? "none" : "tel"}" autocomplete="off" maxlength="20" value="${echapper(numeroCompose)}"${bloque}><button type="button" class="btn" data-effacer-touche${bloque}>Effacer</button></div></div>
     <div class="clavier" role="group" aria-label="Clavier téléphonique">${boutons}</div>
     <div class="actions"><button type="button" class="btn primary" data-appeler-numero${bloque}>Appeler</button></div>
   </section>`;
@@ -2578,6 +2578,11 @@ function figerDatesHorsSaisie(html) {
   });
 }
 
+// Sur un écran tactile, le pavé de l’application suffit : pas de clavier du système par-dessus.
+function ecranTactile() {
+  return typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches;
+}
+
 function reduitMouvement() {
   return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 }
@@ -2945,7 +2950,7 @@ function lancerAppel(nom, numero) {
   const propre = String(numero || "").trim();
   if (!propre) {
     toast("Indiquez un numéro.");
-    document.getElementById("numero-compose")?.focus();
+    if (!ecranTactile()) document.getElementById("numero-compose")?.focus();
     return;
   }
   const personne = membreDemo();
@@ -3134,7 +3139,7 @@ function gererClicInterface(event) {
     const champ = document.getElementById("numero-compose");
     if (champ) {
       champ.value = numeroCompose;
-      champ.focus();
+      if (!ecranTactile()) champ.focus();
     }
     return true;
   }
@@ -3143,7 +3148,7 @@ function gererClicInterface(event) {
     const champ = document.getElementById("numero-compose");
     if (champ) {
       champ.value = numeroCompose;
-      champ.focus();
+      if (!ecranTactile()) champ.focus();
     }
     return true;
   }
