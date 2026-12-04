@@ -148,7 +148,7 @@ test("le minuteur est dans l’en-tête et démarre avec l’application", () =>
   assert.match(html, /id="minuteur-session"[^>]*hidden/);
   assert.match(html, /id="prolonger-session" aria-label="Prolonger la session de 5 minutes" hidden>\+5 min</);
   assert.match(html, /id="minuteur-annonce" aria-live="polite"/);
-  assert.match(app, /demarrerMinuteur\(\{ toast \}\)/);
+  assert.match(app, /demarrerMinuteur\(\{ toast, avantDeconnexion: enregistrerBrouillonCourant \}\)/);
 });
 
 test("+5 min ouvre un écran assombri qui demande le mot de passe, fictif et déjà inscrit", () => {
@@ -179,14 +179,17 @@ test("les 15 dernières secondes ouvrent la boîte d’elles-mêmes, avec un dé
   assert.match(css, /\.prolonger-dialogue\.dernieres \.prolonger-decompte-bloc/);
 });
 
-test("le minuteur est centré sous l’en-tête, rouge, et change franchement à 5 minutes", () => {
+test("le minuteur est dans l’en-tête, entre le titre et le sélecteur, neutre puis rouge à 5 minutes", () => {
   const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
   const css = readFileSync(new URL("../css/unira.css", import.meta.url), "utf8");
-  const outils = html.slice(html.indexOf('<div class="outils">'), html.indexOf("</header>"));
-  assert.doesNotMatch(outils, /minuteur-session/);
-  assert.match(html, /<div class="barre-session" id="barre-session">\s*<div class="minuteur-session"/);
-  assert.match(css, /\.barre-session \{[^}]*position: sticky;[^}]*top: var\(--hauteur-entete/);
-  assert.match(css, /\.minuteur-session \{[^}]*grid-column: 2;[^}]*border: 2px solid #b91c1c/);
+  const entete = html.slice(html.indexOf('<header class="admin-header">'), html.indexOf("</header>"));
+  const titre = entete.indexOf('<h1 id="titre"');
+  const minuteur = entete.indexOf('id="minuteur-session"');
+  const selecteur = entete.indexOf('class="vue-switch"');
+  assert.ok(titre < minuteur && minuteur < selecteur);
+  assert.doesNotMatch(html, /barre-session/);
+  assert.match(css, /grid-template-areas: "title session actions";/);
+  assert.match(css, /\.minuteur-session \{[^}]*grid-area: session;[^}]*justify-self: center;[^}]*border: 1px solid var\(--border\);[^}]*background: var\(--card\)/);
   assert.match(css, /\.minuteur-session\.bientot \{[^}]*background: #dc2626;[^}]*animation: minuteur-pulse/);
   assert.match(css, /@media \(prefers-reduced-motion: reduce\) \{\s*\.minuteur-session, \.minuteur-session\.bientot \{ animation: none/);
 });

@@ -102,17 +102,9 @@ function expirationLocale(stockage, duree) {
   return exp;
 }
 
-// La barre du minuteur colle sous l’en-tête, dont la hauteur change avec l’écran.
-function suivreHauteurEntete() {
-  const entete = document.querySelector(".admin-header");
-  if (!entete) return;
-  const poser = () => document.documentElement.style.setProperty("--hauteur-entete", `${entete.offsetHeight}px`);
-  poser();
-  if (typeof ResizeObserver === "function") new ResizeObserver(poser).observe(entete);
-}
-
-export function demarrerMinuteur({ toast = () => {} } = {}) {
-  suivreHauteurEntete();
+export function demarrerMinuteur({ toast = () => {}, avantDeconnexion = () => {} } = {}) {
+  // Les brouillons partent avant toute déconnexion ; une erreur ici ne bloque jamais la sortie.
+  const garder = () => { try { avantDeconnexion(); } catch { /* la déconnexion continue */ } };
   const zone = document.getElementById("minuteur-session");
   const temps = document.getElementById("minuteur-temps");
   const bouton = document.getElementById("prolonger-session");
@@ -168,6 +160,7 @@ export function demarrerMinuteur({ toast = () => {} } = {}) {
     }
     if (etat.dernieres && !ouvertAuto && !etat.expire) {
       ouvertAuto = true;
+      garder();
       ouvrirDialogue(true);
       if (annonce) annonce.textContent = `Votre session se ferme dans ${Math.ceil(etat.restant / 1000)} secondes. Prolongez ou déconnectez-vous.`;
     }
@@ -177,6 +170,7 @@ export function demarrerMinuteur({ toast = () => {} } = {}) {
 
   const expirer = () => {
     if (fini) return;
+    garder();
     fini = true;
     window.clearInterval(horloge);
     temps.textContent = "0:00";
@@ -243,6 +237,7 @@ export function demarrerMinuteur({ toast = () => {} } = {}) {
   annuler?.addEventListener("click", () => dialogue.close());
   quitter?.addEventListener("click", () => {
     if (fini) return;
+    garder();
     fini = true;
     window.clearInterval(horloge);
     if (dialogue?.open) dialogue.close();

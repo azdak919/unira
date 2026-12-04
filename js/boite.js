@@ -27,7 +27,7 @@ export function urlVisio(id) {
 }
 
 export function courrielNonLu(courriel) {
-  return courriel?.dossier !== "envoyes" && courriel?.lu !== true;
+  return courriel?.dossier !== "envoyes" && courriel?.lu !== true && courriel?.corbeille !== true;
 }
 
 export function compterCanauxNonLus(personne) {
@@ -54,6 +54,8 @@ export function filtrerCourriels(courriels, dossier, recherche) {
   const question = String(recherche || "").trim().toLocaleLowerCase("fr");
   return [...(courriels || [])]
     .filter((courriel) => {
+      if (dossier === "corbeille") return courriel.corbeille === true;
+      if (courriel.corbeille === true) return false;
       if (dossier === "envoyes") return courriel.dossier === "envoyes";
       if (dossier === "nonlus") return courrielNonLu(courriel);
       return courriel.dossier !== "envoyes";
@@ -83,6 +85,62 @@ export function marquerCourrielLu(personnes, personneId, id) {
   if (courriel.lu === true) return { ok: true, change: false, courriel };
   courriel.lu = true;
   return { ok: true, change: true, courriel };
+}
+
+// Marquer comme non lu : pour y revenir plus tard. Un envoyé reste lu.
+export function marquerCourrielNonLu(personnes, personneId, id) {
+  const personne = trouverPersonne(personnes, personneId);
+  const courriel = personne?.courriels?.find((item) => item.id === id);
+  if (!courriel) return { ok: false, erreur: "introuvable" };
+  if (courriel.dossier === "envoyes") return { ok: false, erreur: "envoye" };
+  courriel.lu = false;
+  return { ok: true, courriel };
+}
+
+// La corbeille ne détruit rien : le courriel garde sa place et peut être restauré.
+export function placerCorbeille(personnes, personneId, id, dedans = true) {
+  const personne = trouverPersonne(personnes, personneId);
+  const courriel = personne?.courriels?.find((item) => item.id === id);
+  if (!courriel) return { ok: false, erreur: "introuvable" };
+  if (dedans) courriel.corbeille = true;
+  else delete courriel.corbeille;
+  return { ok: true, courriel };
+}
+
+// Brouillons : gardés à part des courriels, pour ne pas changer les compteurs partagés.
+const CHAMPS_BROUILLON = ["destinataire", "objet", "texte", "fil", "enReponseA", "mode", "source"];
+
+export function brouillonVide(champs) {
+  return !["destinataire", "objet", "texte"].some((cle) => String(champs?.[cle] ?? "").trim());
+}
+
+export function enregistrerBrouillon(personnes, personneId, champs, moment) {
+  const personne = trouverPersonne(personnes, personneId);
+  if (!personne) return { ok: false, erreur: "personne" };
+  if (!Array.isArray(personne.brouillons)) personne.brouillons = [];
+  const id = String(champs?.id || "").trim();
+  const existant = id ? personne.brouillons.find((item) => item.id === id) : null;
+  if (brouillonVide(champs)) {
+    if (existant) personne.brouillons = personne.brouillons.filter((item) => item.id !== id);
+    return { ok: true, vide: true, brouillon: null };
+  }
+  const valeurs = {};
+  for (const cle of CHAMPS_BROUILLON) valeurs[cle] = String(champs?.[cle] ?? "").slice(0, cle === "texte" ? 2000 : 400);
+  if (existant && CHAMPS_BROUILLON.every((cle) => existant[cle] === valeurs[cle])) {
+    return { ok: true, change: false, brouillon: existant };
+  }
+  const brouillon = existant || { id: nouvelId("brouillon") };
+  Object.assign(brouillon, valeurs, { date: moment.date, heure: moment.heure });
+  if (!existant) personne.brouillons.unshift(brouillon);
+  return { ok: true, change: true, brouillon };
+}
+
+export function supprimerBrouillon(personnes, personneId, id) {
+  const personne = trouverPersonne(personnes, personneId);
+  if (!personne || !Array.isArray(personne.brouillons)) return { ok: false };
+  const avant = personne.brouillons.length;
+  personne.brouillons = personne.brouillons.filter((item) => item.id !== id);
+  return { ok: personne.brouillons.length < avant };
 }
 
 export function assurerConversations(personne) {

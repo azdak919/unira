@@ -49,7 +49,7 @@
     <span class="pilule-icone" aria-hidden="true">✕</span><span class="pilule-texte">Quitter rapidement</span>
   </button>
   <button type="button" class="signaler-bogue" id="signaler-bogue" aria-label="Signaler un problème" title="Signaler un problème à l’administrateur d’Unira">
-    <span aria-hidden="true">🐛</span>
+    <svg class="icone-bogue" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 7.5V6a3 3 0 0 1 6 0v1.5"/><rect x="7" y="7.5" width="10" height="12" rx="5"/><path d="M12 11v8.5M3.5 13H7M17 13h3.5M4.5 8.5 7.3 10M19.5 8.5 16.7 10M4.5 18.5 7.4 17M19.5 18.5 16.6 17"/></g></svg>
   </button>
   <div class="admin-cadre">
   <div class="admin-app">
@@ -76,6 +76,13 @@
         <small id="marque-mobile"></small>
       </div>
       <h1 id="titre" tabindex="-1">Unira</h1>
+      <div class="minuteur-session" id="minuteur-session" role="group" aria-label="Temps de session restant" hidden>
+        <svg class="minuteur-icone" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="13" r="8" fill="none" stroke="currentColor" stroke-width="2"/><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M12 9v4l2.5 2M9.5 2.5h5"/></svg>
+        <span class="minuteur-libelle">Temps de session</span>
+        <time class="minuteur-temps" id="minuteur-temps">10:00</time>
+        <button type="button" class="btn minuteur-prolonger" id="prolonger-session" aria-label="Prolonger la session de 5 minutes" hidden>+5 min</button>
+        <span class="sr-only" id="minuteur-annonce" aria-live="polite"></span>
+      </div>
       <div class="admin-header-actions">
         <div class="vue-switch" role="radiogroup" aria-label="Démo : choisir l’espace à afficher" title="Démo : passer d’un espace à l’autre">
           <button type="button" role="radio" data-basculer="membre" aria-checked="true"><span class="pilule-texte">Usager</span></button>
@@ -106,16 +113,7 @@
         </div>
       </div>
     </header>
-    <div class="barre-session" id="barre-session">
-      <div class="minuteur-session" id="minuteur-session" role="group" aria-label="Temps de session restant" hidden>
-        <svg class="minuteur-icone" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="13" r="8" fill="none" stroke="currentColor" stroke-width="2"/><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M12 9v4l2.5 2M9.5 2.5h5"/></svg>
-        <span class="minuteur-libelle">Temps de session</span>
-        <time class="minuteur-temps" id="minuteur-temps">10:00</time>
-        <button type="button" class="btn minuteur-prolonger" id="prolonger-session" aria-label="Prolonger la session de 5 minutes" hidden>+5 min</button>
-        <span class="sr-only" id="minuteur-annonce" aria-live="polite"></span>
-      </div>
-      <p class="demo-banner" id="bandeau-demo" role="note">Démo — données fictives.<span id="bandeau-reglage" hidden></span></p>
-    </div>
+    <p class="demo-banner" id="bandeau-demo" role="note">Démo — données fictives.<span id="bandeau-reglage" hidden></span></p>
     <main id="admin-main" tabindex="-1">
       <p class="chargement" role="status" data-chargement>Chargement de votre espace…</p>
       <noscript>
