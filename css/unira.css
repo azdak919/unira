@@ -3794,3 +3794,165 @@ dialog.appel-plein::backdrop { background: #140c12; }
   .carte-usager:hover { background: var(--muted); }
 }
 
+.recueil-consentement {
+  display: grid;
+  gap: 0.85rem;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.recueil-consentement > p,
+.recueil-carte > p,
+.ecran-signature > p,
+.texte-consentement p,
+.piece-consentement p {
+  overflow-wrap: anywhere;
+}
+
+.recueil-grille {
+  display: grid;
+  gap: 0.85rem;
+  min-width: 0;
+}
+
+.recueil-carte {
+  display: grid;
+  gap: 0.75rem;
+  min-width: 0;
+  max-width: 100%;
+  margin: 0;
+  padding: 0.9rem;
+  background: var(--muted);
+  color: var(--foreground);
+  --r-ext: var(--rayon-carte);
+  --ecart: calc(1rem + 0.85rem);
+  --r-propre: var(--rayon-controle);
+  border-radius: var(--rayon-imbrique);
+}
+
+.recueil-carte h3 {
+  margin: 0;
+  font-size: 1.05rem;
+  line-height: 1.3;
+  letter-spacing: -0.02em;
+}
+
+.recueil-carte .field,
+.recueil-carte fieldset,
+.ecran-signature fieldset,
+.signature-clavier,
+.signature-bloc {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.recueil-carte fieldset,
+.ecran-signature .texte-consentement,
+.canevas-cadre,
+.apercu-depot,
+.piece-consentement {
+  --r-ext: var(--rayon-carte);
+  --ecart: calc(1rem + 0.85rem + 0.9rem);
+  --r-propre: var(--rayon-compact);
+  border-radius: var(--rayon-imbrique);
+}
+
+.apercu-depot {
+  min-width: 0;
+  overflow: hidden;
+  padding: 0.75rem;
+  background: var(--card);
+  color: var(--foreground);
+  border: 1px solid var(--border);
+}
+
+.apercu-depot p { margin: 0; }
+
+.apercu-consentement,
+.apercu-depot img {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  max-height: 12rem;
+  object-fit: contain;
+  background: #fff;
+  border-radius: var(--rayon-media);
+}
+
+.texte-consentement {
+  display: grid;
+  gap: 0.65rem;
+  min-width: 0;
+  padding: 0.9rem 1rem;
+  background: var(--muted);
+  color: var(--foreground);
+}
+
+.texte-consentement p { margin: 0; }
+
+.canevas-cadre {
+  min-width: 0;
+  overflow: hidden;
+  background: #fff;
+  color: #1c1917;
+  color-scheme: light;
+  border: 2px solid var(--ring);
+}
+
+.canevas-signature {
+  display: block;
+  width: 100%;
+  height: 9.5rem;
+  touch-action: none;
+  cursor: crosshair;
+  background: #fff;
+}
+
+.signature-bloc,
+.signature-clavier { margin: 0; }
+
+.piece-consentement {
+  display: grid;
+  gap: 0.45rem;
+  min-width: 0;
+  margin-top: 0.75rem;
+  padding: 0.75rem 0.85rem;
+  background: var(--muted);
+  color: var(--foreground);
+}
+
+.piece-consentement p { margin: 0; }
+
+.empreinte-ligne {
+  display: grid;
+  gap: 0.2rem;
+  min-width: 0;
+}
+
+.empreinte {
+  display: block;
+  color: var(--foreground);
+  font-size: 0.82rem;
+  font-weight: 700;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+  word-break: break-all;
+}
+
+.ecran-signature { min-width: 0; max-width: 100%; }
+
+@media (max-width: 40rem) {
+  .recueil-carte .actions .btn,
+  .ecran-signature .actions .btn,
+  .piece-consentement .actions .btn {
+    width: 100%;
+  }
+}
+
+@media (min-width: 64rem) {
+  .recueil-grille {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: start;
+  }
+}
+
