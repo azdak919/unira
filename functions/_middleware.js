@@ -18,7 +18,11 @@ import { baseReliee, creerStockage } from "./lib/stockage.js";
 
 const NOM_COOKIE = "unira_session";
 const NOM_COOKIE_ADMIN = "unira_admin";
-const DUREE_SECONDES = 12 * 60 * 60;
+// Session courte, pour un appareil partagé : 10 minutes, puis il faut se reconnecter.
+// On peut prolonger de 5 minutes, seulement quand il en reste 5 ou moins.
+export const DUREE_SECONDES = 10 * 60;
+export const PROLONGATION_SECONDES = 5 * 60;
+export const SEUIL_PROLONGER_SECONDES = 5 * 60;
 const DUREE_ADMIN = 8 * 60 * 60;
 const CSP = [
   "default-src 'none'",
@@ -86,6 +90,10 @@ export async function onRequest(contexte) {
     const cookie = enteteCookie("", 0);
     if (estNavigation(request, chemin)) return redirection("/connexion", cookie, 302);
     return pageCompte({ statut: 401, cookie });
+  }
+  if (chemin === "/session" || chemin === "/session/prolonger") {
+    if (!lecture.session) return reponseJson({ erreur: "Session expirée." }, 401);
+    return traiterSession(request, env, chemin, lecture.session);
   }
   if (lecture.session) return proteger(await next());
 
@@ -173,6 +181,7 @@ async function traiterArrivee(url, request, env) {
   return pageConnexion({
     statut: 200,
     lienInvalide: url.searchParams.get("lien") === "expire",
+    sessionExpiree: url.searchParams.get("session") === "expiree",
     demandeEnregistree: url.searchParams.get("demande") === "enregistree",
     ...(await contextePage(request, env)),
   });
@@ -381,6 +390,42 @@ function notifierDemande(contexte, valeurs) {
     }),
   })).then(() => {}, () => {});
   if (typeof contexte.waitUntil === "function") contexte.waitUntil(tache);
+}
+
+async function traiterSession(request, env, chemin, session) {
+  const maintenant = Date.now();
+  const infos = (exp) => ({
+    exp,
+    maintenant,
+    prolongation: PROLONGATION_SECONDES,
+    seuil: SEUIL_PROLONGER_SECONDES,
+  });
+  if (chemin === "/session") {
+    if (request.method !== "GET" && request.method !== "HEAD") return reponseJson({ erreur: "Méthode refusée." }, 405);
+    return reponseJson(infos(session.exp));
+  }
+  if (request.method !== "POST") return reponseJson({ erreur: "Méthode refusée." }, 405);
+  if (!origineFiable(request)) return reponseJson({ erreur: "Origine refusée." }, 403);
+  const prolongee = prolongerSession(session, maintenant);
+  if (!prolongee.ok) return reponseJson({ ...infos(session.exp), erreur: prolongee.erreur }, 409);
+  const cookie = await emettreCookie(env, session.espace, {
+    exp: prolongee.exp,
+    maxAge: Math.floor((prolongee.exp - maintenant) / 1000),
+    lim: session.lim,
+  }, session.compte || null);
+  const reponse = reponseJson(infos(prolongee.exp));
+  reponse.headers.set("Set-Cookie", cookie);
+  return reponse;
+}
+
+export function prolongerSession(session, maintenant = Date.now()) {
+  const restant = session.exp - maintenant;
+  if (!(restant > 0)) return { ok: false, erreur: "expiree" };
+  if (restant > SEUIL_PROLONGER_SECONDES * 1000) return { ok: false, erreur: "trop-tot" };
+  const plafond = Number.isFinite(session.lim) ? session.lim : Infinity;
+  const exp = Math.min(session.exp + PROLONGATION_SECONDES * 1000, plafond);
+  if (exp <= session.exp) return { ok: false, erreur: "plafond" };
+  return { ok: true, exp };
 }
 
 async function sessionActive(request, env) {
@@ -596,6 +641,7 @@ async function emettreCookie(env, espace, session = null, compte = null) {
   const maxAge = session?.maxAge ?? DUREE_SECONDES;
   const chargeUtile = { exp, espace };
   if (compte) chargeUtile.compte = compte;
+  if (Number.isFinite(session?.lim)) chargeUtile.lim = session.lim;
   const charge = versBase64Url(new TextEncoder().encode(JSON.stringify(chargeUtile)));
   const signature = versBase64Url(await signer(await cleSession(env), charge));
   return enteteCookie(`${charge}.${signature}`, maxAge);
@@ -604,7 +650,8 @@ async function emettreCookie(env, espace, session = null, compte = null) {
 export function expirationSession(expirationLien, maintenant = Date.now()) {
   const plafond = maintenant + DUREE_SECONDES * 1000;
   const exp = Math.min(plafond, expirationLien);
-  return { exp, maxAge: Math.floor((exp - maintenant) / 1000) };
+  // lim : la prolongation ne dépasse jamais l’échéance du lien d’accès.
+  return { exp, maxAge: Math.floor((exp - maintenant) / 1000), lim: expirationLien };
 }
 
 export async function genererJetonAcces(env, {
@@ -692,6 +739,7 @@ async function lireSession(request, env) {
   }
   if (!donnees || (donnees.espace !== "membre" && donnees.espace !== "intervenant")) return null;
   if (!Number.isFinite(donnees.exp) || donnees.exp <= Date.now()) return null;
+  if (donnees.lim != null && !Number.isFinite(donnees.lim)) return null;
   if (donnees.compte != null && (typeof donnees.compte !== "string" || !/^[A-Za-z0-9-]{8,80}$/.test(donnees.compte))) {
     return null;
   }
@@ -777,6 +825,7 @@ function pageConnexion({
   erreur = false,
   espace = "membre",
   lienInvalide = false,
+  sessionExpiree = false,
   vue = "connexion",
   valeurs,
   demandeEnregistree = false,
@@ -790,6 +839,7 @@ function pageConnexion({
     erreur: code,
     espace,
     lienInvalide,
+    sessionExpiree,
     vue,
     valeurs,
     demandeEnregistree,

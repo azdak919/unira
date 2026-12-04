@@ -58,12 +58,17 @@ test("l’accueil usager garde 4 actions et une seule bannière à décider", ()
   assert.match(app, /Rien ne change sans votre accord/);
 });
 
-test("côté usager, on parle de demande et non de billet", () => {
+test("côté usager, on pose une question en trois étapes, sans parler de billet", () => {
   const debut = app.indexOf("function formulaireBillet");
   const formulaire = app.slice(debut, app.indexOf("const personne = `", debut));
-  assert.match(formulaire, /Nouvelle demande/);
-  assert.match(formulaire, /Envoyer ma demande/);
+  assert.match(formulaire, /class="etapes-question"/);
+  assert.match(formulaire, /C’est à propos de quoi \?/);
+  assert.match(formulaire, /type: "radio"/);
+  assert.match(formulaire, /Envoyer ma question/);
+  assert.match(formulaire, /href="#\/membre\/support">Annuler/);
   assert.match(formulaire, /choixDestinataire/);
-  assert.match(app, /<legend>À qui \?<\/legend>/);
+  assert.match(app, /<legend>Qui doit répondre \?<\/legend>/);
+  assert.match(app, /class="btn primary btn-question" href="#\/membre\/support\/nouvelle">Poser une question</);
+  assert.doesNotMatch(app, /id="nouvelle-demande"/);
   assert.doesNotMatch(formulaire, /billet</i);
 });
