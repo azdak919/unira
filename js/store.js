@@ -2,6 +2,8 @@
    Les deux écrans lisent les mêmes personnes. Le contenu d’un courriel
    ou d’un message vocal ne sort jamais vers l’équipe d’accompagnement. */
 
+import { genererPdfConsentement } from "./pdf-consentement.js";
+
 export const CLE_STOCKAGE = "unira-demo-v10";
 export const QUOTA_ENVOIS = 15;
 export const QUOTA_DESTINATAIRES = 5;
@@ -69,6 +71,7 @@ export function depotVerrouille(personne) {
 export function contenuDocumentVisible(personne, document, role) {
   if (depotVerrouille(personne)) return false;
   if (role === "membre") return true;
+  if (document?.consentementAcces) return true;
   return Boolean(personne.consentements.partage && document.partage);
 }
 
@@ -264,6 +267,7 @@ export function classerAcces(personne) {
   return {
     actifs: liste.filter((acces) => acces.statut === "actif").sort(tri),
     attente: liste.filter((acces) => acces.statut === "en-attente").sort(tri),
+    aSigner: liste.filter((acces) => acces.statut === "a-signer").sort(tri),
     inactifs: liste.filter((acces) => acces.statut === "inactif" && (acces.dateActivation || acces.motif)).sort(tri),
   };
 }
@@ -391,7 +395,7 @@ export function changerAcces(personnes, personneId, accesId, action, moment, det
     acces.statut = "en-attente";
     acces.dateDemande = quand;
   } else if (action === "annuler") {
-    if (acces.statut !== "en-attente") return { ok: false, erreur: "etat", personne };
+    if (acces.statut !== "en-attente" && acces.statut !== "a-signer") return { ok: false, erreur: "etat", personne };
     if (acces.dateActivation || acces.motifAvant) {
       acces.statut = "inactif";
       acces.motif = acces.motifAvant || "retire";
@@ -1254,9 +1258,11 @@ export function retirerTousLesAcces(personnes, personneId, moment, detail) {
   if (!personne) return { ok: false, erreur: "personne" };
   const phrase = detail || "Retiré par la personne";
   const rendezVous = (personne.rendezvous || []).map((rdv) => ({ id: rdv.id, date: rdv.date, objet: rdv.objet }));
-  const cibles = listeAcces(personne).filter((acces) => acces.statut === "actif" || acces.statut === "en-attente");
+  const cibles = listeAcces(personne).filter((acces) => (
+    acces.statut === "actif" || acces.statut === "en-attente" || acces.statut === "a-signer"
+  ));
   for (const acces of cibles) {
-    const action = acces.statut === "en-attente" ? "refuser" : "retirer";
+    const action = acces.statut === "actif" ? "retirer" : acces.statut === "a-signer" ? "annuler" : "refuser";
     changerAcces(personnes, personneId, acces.id, action, moment, phrase);
   }
   personne.consentements.partage = false;
@@ -1521,4 +1527,278 @@ export function enregistrerDemandeAcces(personnes, personneId, champs, moment) {
   };
   listeAcces(personne).unshift(acces);
   return { ok: true, personne, acces };
+}
+
+function lirePortee(champs) {
+  const bruts = Array.isArray(champs.elements)
+    ? champs.elements.map((item) => String(item).trim())
+    : String(champs.elements ?? "").split(",").map((item) => item.trim());
+  const autre = bruts.includes("autre");
+  const precision = String(champs.precision ?? "").trim().slice(0, 160);
+  const elements = elementsDemandes(champs.elements);
+  if (autre && !precision) return { ok: false, erreur: "precision" };
+  if (!elements.length && !precision) return { ok: false, erreur: "elements" };
+  const libelles = new Map(ELEMENTS_ACCES);
+  const portee = [...elements.map((id) => libelles.get(id)), precision].filter(Boolean).join(", ");
+  return { ok: true, elements, precision, portee };
+}
+
+function lireDureeAcces(valeur) {
+  return DUREES_ACCES.find(([id]) => id === String(valeur ?? "")) || null;
+}
+
+function lireOrganismeAcces(champs) {
+  return {
+    organisme: String(champs.organisme ?? "Maison des Berges").trim().slice(0, 120) || "Maison des Berges",
+    contact: String(champs.contact ?? "").trim().slice(0, 120),
+  };
+}
+
+function contenuLocalValide(valeur) {
+  return /^data:(application\/pdf|image\/[a-z0-9.+-]+);base64,[a-z0-9+/=]+$/i.test(String(valeur || ""));
+}
+
+function mimeContenu(contenu) {
+  const fin = String(contenu).indexOf(";");
+  return fin > 5 ? contenu.slice(5, fin).toLowerCase() : "";
+}
+
+function documentConsentement({
+  id, nom, fichier, mime, contenu, date, heure, texte, empreinte, deposePar,
+}) {
+  return {
+    id,
+    nom,
+    fichier,
+    type: "consentement",
+    classe: "courrier",
+    categorie: "consentement",
+    genre: "m",
+    origine: deposePar === "intervenant" ? "depot-consentement" : "signature",
+    deposePar,
+    date,
+    heure,
+    apercu: String(texte || "").replace(/\s+/g, " ").slice(0, 180),
+    texte,
+    image: mime.startsWith("image/") ? contenu : "",
+    contenuLocal: contenu,
+    mime,
+    empreinte: empreinte || "",
+    consentementAcces: true,
+    partage: false,
+    papier: empreinte ? "Consentement horodaté" : "Document de consentement déposé",
+    consultations: [],
+    validite: "valide",
+  };
+}
+
+function accesConsentement({
+  id, organisme, contact, portee, elements, motif, duree, quand, consentement, statut, documentId, empreinte, charge,
+}) {
+  return {
+    id,
+    organisme,
+    equipe: "équipe d’accompagnement",
+    contact,
+    portee,
+    elements,
+    motifDemande: motif,
+    duree: duree[1],
+    dureeJours: duree[0] === "retrait" ? null : Number(duree[0]),
+    statut,
+    equipeSoins: false,
+    dateActivation: statut === "actif" ? (consentement?.date || quand) : null,
+    dateFin: statut === "actif" && duree[0] !== "retrait" && consentement?.date
+      ? ajouterJoursIso(consentement.date, Number(duree[0]))
+      : null,
+    dateDemande: quand,
+    motif: null,
+    motifDetail: null,
+    consentement,
+    documentId: documentId || null,
+    empreinte: empreinte || "",
+    charge: charge || "",
+  };
+}
+
+export function deposerConsentementSigne(personnes, personneId, champs, moment) {
+  const personne = trouverPersonne(personnes, personneId);
+  if (!personne) return { ok: false, erreur: "personne" };
+  const nom = String(champs.nom ?? "").trim().slice(0, 120);
+  if (!nom) return { ok: false, erreur: "nom" };
+  const fichier = String(champs.fichier ?? "").trim().slice(0, 180);
+  const contenu = String(champs.contenu ?? "");
+  if (!fichier || !contenuLocalValide(contenu)) return { ok: false, erreur: "fichier" };
+  if (contenu.length > 1600000) return { ok: false, erreur: "taille" };
+  const portee = lirePortee(champs);
+  if (!portee.ok) return portee;
+  const duree = lireDureeAcces(champs.duree || "retrait");
+  if (!duree) return { ok: false, erreur: "duree" };
+  const lieu = String(champs.lieu ?? "").trim().slice(0, 160);
+  const date = String(champs.date ?? "").trim();
+  const heure = String(champs.heure ?? moment?.heure ?? "").trim();
+  const note = String(champs.note ?? "").trim().slice(0, 400);
+  if (!lieu || !dateIsoValide(date) || !heureIsoValide(heure)) return { ok: false, erreur: "consentement" };
+  const { organisme, contact } = lireOrganismeAcces(champs);
+  const documentId = nouvelId("document");
+  const accesId = nouvelId("acces");
+  const mime = mimeContenu(contenu);
+  const texte = note
+    ? `${nom}. Déposé le ${date} à ${heure}, ${lieu}. ${note}`
+    : `${nom}. Déposé le ${date} à ${heure}, ${lieu}.`;
+  const document = documentConsentement({
+    id: documentId,
+    nom,
+    fichier,
+    mime,
+    contenu,
+    date,
+    heure,
+    texte,
+    empreinte: "",
+    deposePar: "intervenant",
+  });
+  document.accesId = accesId;
+  const acces = accesConsentement({
+    id: accesId,
+    organisme,
+    contact,
+    portee: portee.portee,
+    elements: portee.elements,
+    motif: note || "Document de consentement déposé",
+    duree,
+    quand: date,
+    statut: "actif",
+    documentId,
+    consentement: { lieu, date, heure, note, mode: "document" },
+  });
+  if (!Array.isArray(personne.documents)) personne.documents = [];
+  personne.documents.unshift(document);
+  listeAcces(personne).unshift(acces);
+  return { ok: true, personne, acces, document };
+}
+
+export function envoyerFormulaireConsentement(personnes, personneId, champs, moment) {
+  const personne = trouverPersonne(personnes, personneId);
+  if (!personne) return { ok: false, erreur: "personne" };
+  const portee = lirePortee(champs);
+  if (!portee.ok) return portee;
+  const duree = lireDureeAcces(champs.duree);
+  if (!duree) return { ok: false, erreur: "duree" };
+  const motif = String(champs.motif ?? "").trim().slice(0, 240);
+  if (!motif) return { ok: false, erreur: "motif" };
+  const quand = moment?.date || "";
+  if (!dateIsoValide(quand)) return { ok: false, erreur: "moment" };
+  const { organisme, contact } = lireOrganismeAcces(champs);
+  const acces = accesConsentement({
+    id: nouvelId("acces"),
+    organisme,
+    contact,
+    portee: portee.portee,
+    elements: portee.elements,
+    motif,
+    duree,
+    quand,
+    statut: "a-signer",
+    consentement: null,
+  });
+  acces.formulaire = true;
+  listeAcces(personne).unshift(acces);
+  return { ok: true, personne, acces };
+}
+
+function normaliserTraits(valeur) {
+  if (!Array.isArray(valeur)) return [];
+  const traits = [];
+  for (const trait of valeur.slice(0, 40)) {
+    if (!Array.isArray(trait)) continue;
+    const points = [];
+    for (const point of trait.slice(0, 500)) {
+      const x = Number(point?.x);
+      const y = Number(point?.y);
+      if (!Number.isFinite(x) || !Number.isFinite(y)) continue;
+      points.push({ x: Math.min(1, Math.max(0, x)), y: Math.min(1, Math.max(0, y)) });
+    }
+    if (points.length) traits.push(points);
+  }
+  return traits;
+}
+
+function signatureValide(champs) {
+  const mode = champs.mode === "typographique" ? "typographique" : "manuscrite";
+  const traits = normaliserTraits(champs.traits);
+  const nom = String(champs.nom ?? "").trim().slice(0, 80);
+  const confirme = champs.confirme === true || champs.confirme === "on" || champs.confirme === "oui";
+  if (mode === "typographique") {
+    if (nom.length < 2 || !confirme) return { ok: false, erreur: "signature" };
+    return { ok: true, mode, traits: [], nom };
+  }
+  if (!traits.some((trait) => trait.length >= 2)) return { ok: false, erreur: "signature" };
+  return { ok: true, mode, traits, nom: "" };
+}
+
+export async function signerConsentement(personnes, personneId, accesId, champs, moment) {
+  const personne = trouverPersonne(personnes, personneId);
+  if (!personne) return { ok: false, erreur: "personne" };
+  const acces = listeAcces(personne).find((item) => item.id === accesId);
+  if (!acces || acces.statut !== "a-signer") return { ok: false, erreur: "etat" };
+  const signature = signatureValide(champs || {});
+  if (!signature.ok) return signature;
+  const date = String(moment?.date ?? "").trim();
+  const heure = String(moment?.heure ?? "").trim();
+  if (!dateIsoValide(date) || !heureIsoValide(heure)) return { ok: false, erreur: "moment" };
+  const charge = {
+    personne: `${personne.prenom} ${personne.nom}`,
+    organisme: acces.organisme,
+    intervenant: acces.contact || "",
+    acces: acces.portee,
+    duree: acces.duree,
+    motif: acces.motifDemande || "",
+    date,
+    heure,
+    lieu: "Espace de la personne",
+    mode: signature.mode,
+    signatureNom: signature.nom,
+    traits: signature.traits,
+  };
+  let pdf;
+  try {
+    pdf = await genererPdfConsentement(charge);
+  } catch {
+    return { ok: false, erreur: "pdf" };
+  }
+  const documentId = nouvelId("document");
+  const nom = `Consentement signé — ${acces.organisme}`;
+  const texte = `Consentement signé et horodaté le ${date} à ${heure}. Empreinte SHA-256 : ${pdf.empreinte}`;
+  const document = documentConsentement({
+    id: documentId,
+    nom,
+    fichier: pdf.fichier,
+    mime: "application/pdf",
+    contenu: pdf.dataUrl,
+    date,
+    heure,
+    texte,
+    empreinte: pdf.empreinte,
+    deposePar: "membre",
+  });
+  document.accesId = acces.id;
+  if (!Array.isArray(personne.documents)) personne.documents = [];
+  personne.documents.unshift(document);
+  acces.statut = "actif";
+  acces.dateActivation = date;
+  acces.dateFin = acces.dureeJours ? ajouterJoursIso(date, acces.dureeJours) : null;
+  acces.motif = null;
+  acces.motifDetail = null;
+  acces.documentId = documentId;
+  acces.empreinte = pdf.empreinte;
+  acces.charge = pdf.charge;
+  acces.consentement = {
+    lieu: "Espace de la personne",
+    date,
+    heure,
+    note: "",
+    mode: "signature",
+  };
+  return { ok: true, personne, acces, document, empreinte: pdf.empreinte };
 }

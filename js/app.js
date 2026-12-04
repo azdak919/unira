@@ -47,6 +47,9 @@ import {
   DUREES_ACCES,
   ajouterUsager,
   enregistrerDemandeAcces,
+  deposerConsentementSigne,
+  envoyerFormulaireConsentement,
+  signerConsentement,
   listeAcces,
   traceConsentement,
   dateRappelDomiciliation,
@@ -168,6 +171,8 @@ import {
   libelleDuree,
 } from "./appel.js";
 import { memoriserRetour, transmettreRetour } from "./retours.js";
+import { brancherCanevas, remplacerApercuFichier } from "./canevas-signature.js";
+import { htmlEcranSignature, htmlPieceSignee, htmlRecueilConsentement } from "./consentement-ui.js";
 
 pdfjs.GlobalWorkerOptions.workerSrc = new URL("../vendor/pdfjs/pdf.worker.min.js", import.meta.url).href;
 const POLICE_PDF = new URL("../vendor/pdfjs/standard_fonts/", import.meta.url).href;
@@ -253,6 +258,8 @@ let focusDiffere = "";
 let notesUi = { recherche: "", selection: "", brouillon: false, personne: "" };
 let identiteUi = { ouvert: false, etape: 0, jeton: null, recto: "", verso: "" };
 let pdfEtat = { doc: null, page: 1, zoom: 1.15, url: "" };
+let canevasSignature = null;
+let apercuFichierUrl = "";
 const MOIS_FR = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
 const JOURS_FR = ["lun.", "mar.", "mer.", "jeu.", "ven.", "sam.", "dim."];
 const ETATS_PLI = {
@@ -322,6 +329,7 @@ function normaliserRoute(role, vue, reste) {
       const sous = ["documents", "courrier", "formulaires"].includes(reste[0]) ? reste[0] : "documents";
       return { vue, sous, id: null };
     }
+    if (vue === "acces" && reste[0] === "signer") return { vue, sous: "signer", id: reste[1] || null };
     if (vue === "support") return { vue, sous: reste[0] || null, id: null };
     return { vue, sous: null, id: reste[0] || null };
   }
@@ -423,6 +431,12 @@ function phraseDuree(acces, role) {
 
 function boutonsAcces(acces, personneId, role) {
   const base = `data-personne="${echapper(personneId)}" data-acces-id="${echapper(acces.id)}"`;
+  if (acces.statut === "a-signer") {
+    if (role === "membre") {
+      return `<a class="btn primary acces-bouton" href="#/membre/acces/signer/${echapper(acces.id)}">Lire et signer</a>`;
+    }
+    return `<button type="button" class="btn acces-bouton" data-acces-action="annuler" ${base}>Annuler le formulaire</button>`;
+  }
   if (role === "membre") {
     if (acces.statut === "actif") {
       return `<button type="button" class="btn acces-bouton" data-acces-action="retirer" ${base}>Retirer cet accès</button>`;
@@ -448,7 +462,13 @@ function htmlTraceAcces(acces) {
   const trace = traceConsentement(acces);
   if (!trace) return "";
   const note = trace.note ? `<div><dt>Note</dt><dd>${echapper(trace.note)}</dd></div>` : "";
-  return `<p class="meta">Un consentement a déjà été donné.</p>
+  const mode = acces.consentement?.mode;
+  const titre = mode === "document"
+    ? "Document de consentement déposé."
+    : mode === "signature"
+      ? "Consentement signé dans l’espace de la personne."
+      : "Un consentement a déjà été donné.";
+  return `<p class="meta">${titre}</p>
     <dl class="demande-faits trace-consentement">
       <div><dt>Lieu</dt><dd>${echapper(trace.lieu)}</dd></div>
       <div><dt>Date</dt><dd>${echapper(formaterMoment(trace.date))}</dd></div>
@@ -457,12 +477,19 @@ function htmlTraceAcces(acces) {
     </dl>`;
 }
 
+function pieceAcces(acces, personne) {
+  if (!acces?.documentId || depotVerrouille(personne)) return "";
+  const document = (personne.documents || []).find((item) => item.id === acces.documentId);
+  return htmlPieceSignee(acces, document, personne.id);
+}
+
 function carteAcces(acces, personne, role, options = {}) {
   const qui = phraseQui(acces);
   const actions = boutonsAcces(acces, personne.id, role);
   const duree = acces.duree || phraseDuree(acces, role);
   const motif = acces.motifDemande ? `<div><dt>Motif</dt><dd>${echapper(acces.motifDemande)}</dd></div>` : "";
   const cache = acces.cache ? `<p class="acces-cache">${echapper(acces.cache)}</p>` : "";
+  const piece = pieceAcces(acces, personne);
   const boutons = actions ? `<div class="actions">${actions}</div>` : "";
   if (role === "intervenant") {
     const titre = acces.organisme || qui;
@@ -476,11 +503,18 @@ function carteAcces(acces, personne, role, options = {}) {
       <p class="meta">${echapper(duree)}</p>
       ${motif ? `<p class="meta">${echapper(acces.motifDemande)}</p>` : ""}
       ${htmlTraceAcces(acces)}
+      ${piece}
       ${cache}
       ${boutons}
     </article>`;
   }
-  const etiquette = acces.statut === "en-attente" ? "Demande" : acces.statut === "actif" ? "Accès en cours" : "Accès passé";
+  const etiquette = acces.statut === "a-signer"
+    ? "À signer"
+    : acces.statut === "en-attente"
+      ? "Demande"
+      : acces.statut === "actif"
+        ? "Accès en cours"
+        : "Accès passé";
   return `<article class="panel demande-carte acces-carte" id="acces-${echapper(acces.id)}">
     <p class="etiquette">${etiquette}</p>
     <h3>${echapper(qui)}</h3>
@@ -490,6 +524,7 @@ function carteAcces(acces, personne, role, options = {}) {
       ${motif}
     </dl>
     ${htmlTraceAcces(acces)}
+    ${piece}
     ${cache}
     ${boutons}
   </article>`;
@@ -608,12 +643,25 @@ function htmlConsentementDeja() {
   </form>`;
 }
 
+function vueSignatureMembre(personne, accesId) {
+  const acces = listeAcces(personne).find((item) => item.id === accesId && item.statut === "a-signer");
+  if (!acces) {
+    return `<p class="notice">Aucun formulaire à signer.</p><p class="fil"><a href="#/membre/acces">Retour aux accès</a></p>`;
+  }
+  return htmlEcranSignature({ acces, personneNom: nomComplet(personne) });
+}
+
 function vueAccesMembre(personne) {
+  const route = lireRoute();
+  if (route.sous === "signer") return vueSignatureMembre(personne, route.id);
   const comptes = classerAcces(personne);
   const demandes = `${comptes.attente.map((acces) => carteAcces(acces, personne, "membre")).join("")}${htmlDemandes(personne)}`;
+  const aSigner = (comptes.aSigner || []).map((acces) => carteAcces(acces, personne, "membre")).join("");
+  const sectionSigner = aSigner ? sectionAcces("À signer", aSigner, "") : "";
   return `<p class="lede">Qui demande, pour quoi, et pour combien de temps.</p>
     ${blocAideGenerale(personne)}
     ${barreRetrait()}
+    ${sectionSigner}
     ${sectionAcces("Demandes", demandes, "Aucune demande.")}
     ${panneauAttestationResidence()}
     ${panneauCanaux(personne)}
@@ -634,11 +682,12 @@ function pastilleAccesEquipe(personne) {
 }
 
 function vueAccesIntervenant() {
-  const lignes = { actifs: [], attente: [], inactifs: [] };
+  const lignes = { actifs: [], attente: [], inactifs: [], aSigner: [] };
   for (const personne of personnes) {
     const comptes = classerAcces(personne);
-    const visibles = (liste) => liste.filter((acces) => accesEquipeActif(personne) || acces.equipeSoins || acces.elements || acces.consentement);
+    const visibles = (liste) => liste.filter((acces) => accesEquipeActif(personne) || acces.equipeSoins || acces.elements || acces.consentement || acces.formulaire);
     for (const acces of visibles(comptes.actifs)) lignes.actifs.push(carteAcces(acces, personne, "intervenant"));
+    for (const acces of visibles(comptes.aSigner || [])) lignes.aSigner.push(carteAcces(acces, personne, "intervenant"));
     for (const acces of visibles(comptes.attente)) lignes.attente.push(carteAcces(acces, personne, "intervenant"));
     for (const acces of visibles(comptes.inactifs)) lignes.inactifs.push(carteAcces(acces, personne, "intervenant"));
   }
@@ -650,6 +699,7 @@ function vueAccesIntervenant() {
     return `<article class="panel">${titre}<p>${echapper(fiche.langue)}. ${echapper(fiche.joindre)}</p>${ligneCanaux(fiche)}<p class="texte-libre">${echapper(fiche.accessibilite)}</p><p class="meta">${echapper(fiche.demarches)}</p></article>`;
   }).join("");
   return `<p class="lede">Qui a accès, pour quoi, et pour combien de temps. Sans consentement déjà noté, c’est la personne qui accepte.</p>
+    ${lignes.aSigner.length ? sectionAcces("Formulaires à signer", lignes.aSigner.join(""), "", true) : ""}
     ${sectionAcces("Demandes", lignes.attente.join(""), "Aucune demande.", true)}
     ${sectionAcces("Accès en cours", lignes.actifs.join(""), "Aucun accès en cours.", true)}
     ${sectionAcces("Accès passés", lignes.inactifs.join(""), "Aucun accès passé.", true)}
@@ -699,6 +749,13 @@ function prochainRendezVous(personne) {
 function vueAccueil(personne) {
   const enveloppes = enveloppesARetirer(personne).length;
   const attente = classerAcces(personne).attente.length;
+  const aSigner = classerAcces(personne).aSigner || [];
+  const carteSigner = aSigner.length
+    ? `<a class="carte-action principal" href="#/membre/acces/signer/${echapper(aSigner[0].id)}"><strong>Formulaire de consentement à signer</strong><small>Lire et signer</small></a>`
+    : "";
+  const phraseAcces = aSigner.length
+    ? `${aSigner.length} à signer`
+    : `${attente} demande${attente > 1 ? "s" : ""}`;
   const prochain = prochainRendezVous(personne);
   const phraseRdv = prochain
     ? `${prochain.objet}, ${formaterAvecArticle(prochain.date, prochain.heure)}`
@@ -731,6 +788,7 @@ function vueAccueil(personne) {
       <div class="accueil-actions">
         <p class="lede">${echapper(lede)}</p>
         <div class="cartes-action">
+          ${carteSigner}
           <a class="carte-action" href="#/membre/agenda"><strong>Mon prochain rendez-vous</strong><small>${echapper(phraseRdv)}</small></a>
           <a class="carte-action" href="#/membre/papiers/courrier"><strong>Lire mon courrier</strong><small>${phraseEnveloppes(enveloppes)}</small></a>
           ${carteDocuments}
@@ -742,7 +800,7 @@ function vueAccueil(personne) {
     ${secondaire}
     <div class="faits accueil-largeur">
       <article class="panel fait"><p class="etiquette">Au comptoir</p><p class="fait-valeur">${phraseEnveloppes(enveloppes)}</p></article>
-      <article class="panel fait"><p class="etiquette">Accès</p><p class="fait-valeur">${attente} demande${attente > 1 ? "s" : ""}</p><p class="meta"><a href="#/membre/acces">Gérer mes accès</a></p></article>
+      <article class="panel fait"><p class="etiquette">Accès</p><p class="fait-valeur">${phraseAcces}</p><p class="meta"><a href="#/membre/acces">Gérer mes accès</a></p></article>
       <article class="panel fait"><p class="etiquette">Numéro</p><p class="fait-valeur">${echapper(personne.numero)}</p></article>
       <article class="panel fait fait-courriel"><p class="etiquette">Courriel</p><p class="fait-valeur">${formaterAdresse(personne.courriel)}</p><p class="meta"><a href="#/membre/messages/courriel">Voir les courriels</a></p></article>
     </div>
@@ -808,6 +866,7 @@ function vignetteDocument(personne, document) {
 }
 
 function controlePartage(personne, document) {
+  if (document.consentementAcces) return `<p class="meta">Joint à un accès. Le retrait se fait dans Accès, en tout temps.</p>`;
   if (lireRoute().role !== "membre") return htmlBadgesPartage(personne, document);
   return htmlControlesPartage(personne, document, "document");
 }
@@ -822,20 +881,33 @@ function boutonRenouvellement(personne, document) {
   return `<button type="button" class="btn" data-renouveler="${echapper(document.id)}">Préparer le renouvellement</button>`;
 }
 
+function boutonDocumentLocal(personne, document) {
+  const image = String(document.mime || "").startsWith("image/");
+  const attribut = image ? "data-image-document" : "data-pdf-document";
+  return `<button type="button" class="btn" ${attribut}="${echapper(document.id)}" data-personne="${echapper(personne.id)}" data-pdf-titre="${echapper(document.nom)}">Ouvrir</button><button type="button" class="btn" data-telecharger-document="${echapper(document.id)}" data-personne="${echapper(personne.id)}">Télécharger</button>`;
+}
+
 function carteDocument(personne, document) {
   const verrouille = depotVerrouille(personne);
   const voir = verrouille
     ? `<p class="meta">Le dépôt est verrouillé.</p>`
-    : `<div class="actions">${document.pdf ? `<button type="button" class="btn" data-ouvrir-pdf="${echapper(document.pdf)}" data-pdf-titre="${echapper(document.nom)}">Ouvrir</button>` : `<button type="button" class="btn" data-voir="${echapper(document.id)}">Voir le spécimen</button>`}${boutonRenouvellement(personne, document)}</div>`;
+    : `<div class="actions">${document.contenuLocal ? boutonDocumentLocal(personne, document) : document.pdf ? `<button type="button" class="btn" data-ouvrir-pdf="${echapper(document.pdf)}" data-pdf-titre="${echapper(document.nom)}">Ouvrir</button>` : `<button type="button" class="btn" data-voir="${echapper(document.id)}">Voir le spécimen</button>`}${boutonRenouvellement(personne, document)}</div>`;
   const categorie = CATEGORIES[document.categorie] || libelleClasse(document.classe);
+  const empreinte = document.empreinte
+    ? `<p class="empreinte-ligne"><span class="meta">Empreinte SHA-256</span><span class="empreinte">${echapper(document.empreinte)}</span></p>`
+    : "";
+  const visuel = document.consentementAcces
+    ? (document.image ? `<img class="apercu-consentement" alt="Aperçu du document déposé" src="${document.image}">` : "")
+    : vignetteDocument(personne, document);
   return `<article class="panel doc-carte" id="document-${echapper(document.id)}">
-    ${verrouille ? "" : vignetteDocument(personne, document)}
+    ${verrouille ? "" : visuel}
     <div>
       <h2>${echapper(document.nom)}</h2>
       <p class="meta">${echapper(categorie)}${document.organisme ? ` · ${echapper(document.organisme)}` : ""}${document.fichier ? ` · ${echapper(document.fichier)}` : ""}${document.expiration ? ` · expire ${echapper(formaterAvecArticle(document.expiration))}` : ""}</p>
       ${ligneEcheance(document)}
       ${document.deposePar === "intervenant" ? `<p class="meta">Déposé par l’équipe d’accompagnement · ${echapper(scenario.organisme.nom)}</p>` : ""}
       <div class="doc-badges">${badgeValidite(document)}<span class="pill pill-cours">${echapper(document.conservation || document.papier || "Original à confirmer")}</span></div>
+      ${empreinte}
       ${voir}
       ${journalDocument(document)}
       ${controlePartage(personne, document)}
@@ -1331,9 +1403,17 @@ function zoneBillets(personne) {
 }
 
 function zoneAcces(personne) {
-  const recents = listeAcces(personne).filter((acces) => acces.elements || acces.consentement);
+  const recents = listeAcces(personne).filter((acces) => acces.elements || acces.consentement || acces.formulaire);
   const cartes = recents.map((acces) => carteAcces(acces, personne, "intervenant", { compact: true })).join("");
-  return `<section class="zone-usager zone-acces" aria-labelledby="demande-acces-titre">
+  const maintenant = new Date();
+  return `<section class="zone-usager zone-acces" aria-labelledby="recueil-titre">
+    ${htmlRecueilConsentement({
+      personneId: personne.id,
+      date: dateIsoLocale(maintenant),
+      elements: ELEMENTS_ACCES,
+      durees: DUREES_ACCES,
+      motifs: CHOIX["motifs-acces"],
+    })}
     ${formulaireDemandeAcces(personne)}
     ${cartes ? `<div class="pile demandes-enregistrees">${cartes}</div>` : ""}
   </section>`;
@@ -1404,9 +1484,11 @@ function vueDocumentsIntervenant() {
           : `<button type="button" class="btn" data-demander-acces="document" data-element-id="${echapper(document.id)}" data-personne="${echapper(personne.id)}">Demander l’accès</button>`;
         return `<div class="texte-libre"><strong>${echapper(document.nom)}</strong> <span class="pill pill-cours">Privé</span> ${bouton}</div>`;
       }
-      const pdf = document.pdf
-        ? `<button type="button" class="btn" data-ouvrir-pdf="${echapper(document.pdf)}" data-pdf-titre="${echapper(document.nom)}">Ouvrir</button>`
-        : `<button type="button" class="btn" data-voir="${echapper(document.id)}" data-personne="${echapper(personne.id)}">Voir le spécimen</button>`;
+      const pdf = document.contenuLocal
+        ? boutonDocumentLocal(personne, document)
+        : document.pdf
+          ? `<button type="button" class="btn" data-ouvrir-pdf="${echapper(document.pdf)}" data-pdf-titre="${echapper(document.nom)}">Ouvrir</button>`
+          : `<button type="button" class="btn" data-voir="${echapper(document.id)}" data-personne="${echapper(personne.id)}">Voir le spécimen</button>`;
       return `<div class="texte-libre"><strong>${echapper(document.nom)}</strong> — ${echapper(apercuIntervenant(personne, document))} ${htmlBadgesPartage(personne, document)} ${pdf}</div>`;
     }).join("");
     cartes.push(`<article class="panel">${pastilleAccesEquipe(personne)}<h2><a class="nom-lien" href="#/intervenant/personnes/${echapper(personne.id)}">${echapper(nomComplet(personne))}</a></h2>${corps}</article>`);
@@ -2003,7 +2085,7 @@ function titreDe(route) {
       papiers: "Courrier et papiers",
       agenda: "Agenda",
       notes: "Notes",
-      acces: "Accès",
+      acces: route.sous === "signer" ? "Lire et signer" : "Accès",
       pres: "Près d’ici",
       support: route.sous && billetVisiblePour(personnes, route.sous, "membre", membreDemo().id) ? `Billet ${route.sous}` : "Support",
     }[route.vue];
@@ -2136,7 +2218,10 @@ function appliquerThemeSysteme() {
 
 function nombreDemandesAcces(role) {
   const source = role === "membre" ? [membreDemo()] : personnes;
-  return source.reduce((total, personne) => total + classerAcces(personne).attente.length, 0);
+  return source.reduce((total, personne) => {
+    const comptes = classerAcces(personne);
+    return total + comptes.attente.length + (comptes.aSigner?.length || 0);
+  }, 0);
 }
 
 function remplirNavigation(route) {
@@ -2309,6 +2394,7 @@ function afficher(options = {}) {
   majSelecteur(route.role);
   remplirNavigation(route);
   document.getElementById("admin-main").innerHTML = figerDates(corpsDe(route));
+  preparerCanevasSignature();
   const bulles = document.querySelector(".bulles");
   if (bulles) bulles.scrollTop = bulles.scrollHeight;
   const focus = options.focus || (route.sous === "consentements" ? "qui-voit-quoi" : "");
@@ -2440,20 +2526,48 @@ async function rendrePagePdf() {
   if (nombre) nombre.textContent = `${pdfEtat.page} / ${pdfEtat.doc.numPages}`;
 }
 
-async function ouvrirPdf(url, titre) {
+function octetsDataUrl(url) {
+  const base64 = String(url).split(",")[1] || "";
+  const binaire = atob(base64);
+  const octets = new Uint8Array(binaire.length);
+  for (let indice = 0; indice < binaire.length; indice += 1) octets[indice] = binaire.charCodeAt(indice);
+  return octets;
+}
+
+function documentLocal(personneId, documentId) {
+  const personne = trouverPersonne(personnes, personneId);
+  if (!personne || depotVerrouille(personne)) return null;
+  const document = (personne.documents || []).find((item) => item.id === documentId && item.contenuLocal);
+  return document ? { personne, document } : null;
+}
+
+function telechargerDocumentLocal(personneId, documentId) {
+  const trouve = documentLocal(personneId, documentId);
+  if (!trouve) return;
+  const lien = document.createElement("a");
+  lien.href = trouve.document.contenuLocal;
+  lien.download = trouve.document.fichier || "consentement.pdf";
+  document.body.appendChild(lien);
+  lien.click();
+  lien.remove();
+}
+
+async function ouvrirPdf(url, titre, nomFichier) {
   const boite = document.getElementById("pdf");
   document.getElementById("pdf-titre").textContent = titre || "Document";
   const lien = document.getElementById("pdf-telecharger");
   lien.href = url;
-  lien.setAttribute("download", url.split("/").pop() || "document.pdf");
+  const nom = nomFichier || (String(url).startsWith("data:") ? "document.pdf" : (url.split("/").pop() || "document.pdf"));
+  lien.setAttribute("download", nom);
   pdfEtat.url = url;
   pdfEtat.page = 1;
   pdfEtat.zoom = 1.15;
   if (!boite.open) boite.showModal();
   try {
     if (pdfEtat.doc) await pdfEtat.doc.destroy().catch(() => {});
+    const source = String(url).startsWith("data:") ? { data: octetsDataUrl(url) } : { url };
     const tache = pdfjs.getDocument({
-      url,
+      ...source,
       standardFontDataUrl: POLICE_PDF,
       isEvalSupported: false,
     });
@@ -2722,6 +2836,41 @@ function gererClicInterface(event) {
   const pdf = event.target.closest("[data-ouvrir-pdf]");
   if (pdf) {
     ouvrirPdf(pdf.dataset.ouvrirPdf, pdf.dataset.pdfTitre);
+    return true;
+  }
+  const pdfLocal = event.target.closest("[data-pdf-document]");
+  if (pdfLocal) {
+    const trouve = documentLocal(pdfLocal.dataset.personne, pdfLocal.dataset.pdfDocument);
+    if (trouve?.document.contenuLocal) ouvrirPdf(trouve.document.contenuLocal, trouve.document.nom, trouve.document.fichier);
+    return true;
+  }
+  const imageLocale = event.target.closest("[data-image-document]");
+  if (imageLocale) {
+    const trouve = documentLocal(imageLocale.dataset.personne, imageLocale.dataset.imageDocument);
+    if (trouve?.document.contenuLocal) {
+      document.getElementById("apercu-titre").textContent = trouve.document.nom;
+      document.getElementById("telecharger-attestation").hidden = true;
+      document.getElementById("imprimer-attestation").hidden = true;
+      const corps = document.getElementById("apercu-corps");
+      corps.replaceChildren();
+      const image = document.createElement("img");
+      image.className = "apercu-consentement";
+      image.alt = trouve.document.nom;
+      image.src = trouve.document.contenuLocal;
+      corps.appendChild(image);
+      const boite = document.getElementById("apercu");
+      if (!boite.open) boite.showModal();
+    }
+    return true;
+  }
+  const telechargement = event.target.closest("[data-telecharger-document]");
+  if (telechargement) {
+    telechargerDocumentLocal(telechargement.dataset.personne, telechargement.dataset.telechargerDocument);
+    return true;
+  }
+  if (event.target.closest("#effacer-signature")) {
+    canevasSignature?.effacer();
+    majBoutonSignature();
     return true;
   }
   const rejoindre = event.target.closest("[data-rejoindre]");
@@ -3340,6 +3489,14 @@ function onChangement(event) {
     const nom = event.target.files?.[0]?.name;
     const zone = event.target.closest(".choix-fichier")?.querySelector("[data-nom-fichier]");
     if (zone) zone.textContent = nom || "Aucun fichier choisi";
+    if (event.target.id === "fichier-consentement") {
+      if (apercuFichierUrl) URL.revokeObjectURL(apercuFichierUrl);
+      apercuFichierUrl = remplacerApercuFichier(document.getElementById("apercu-depot"), event.target.files?.[0] || null);
+    }
+    return;
+  }
+  if (event.target.id === "signature-confirme") {
+    majBoutonSignature();
     return;
   }
   if (event.target.matches("[data-type-document]")) {
@@ -3478,6 +3635,119 @@ async function deposerDocument(form, donnees, moment) {
   toast(resultat.document.partage ? "Document déposé et partagé." : "Document déposé. Il n’est pas partagé.");
 }
 
+function majBoutonSignature() {
+  const bouton = document.getElementById("signer-accorder");
+  if (!bouton) return;
+  const traits = canevasSignature?.traits() || [];
+  const manuscrit = traits.some((trait) => trait.length >= 2);
+  const nom = document.getElementById("signature-nom")?.value.trim() || "";
+  const confirme = document.getElementById("signature-confirme")?.checked;
+  bouton.disabled = !(manuscrit || (nom.length >= 2 && confirme));
+}
+
+function preparerCanevasSignature() {
+  canevasSignature?.detruire();
+  canevasSignature = null;
+  const canvas = document.getElementById("canevas-signature");
+  if (!canvas) return;
+  canevasSignature = brancherCanevas(canvas, () => majBoutonSignature());
+  majBoutonSignature();
+}
+
+function messageDepotConsentement(erreur) {
+  return {
+    nom: "Indiquez le nom du document.",
+    fichier: "Choisissez un fichier PDF ou une image.",
+    taille: "Ce fichier est trop lourd pour cette démo. Choisissez un fichier plus petit.",
+    elements: "Cochez au moins un accès, ou précisez Autre.",
+    precision: "Précisez l’autre accès.",
+    duree: "Choisissez une durée.",
+    consentement: "Indiquez le lieu et une date valide.",
+    personne: "Choisissez un usager.",
+  }[erreur] || "Le document n’a pas pu être déposé.";
+}
+
+function messageEnvoiConsentement(erreur) {
+  return {
+    elements: "Cochez au moins un accès, ou précisez Autre.",
+    precision: "Précisez l’autre accès.",
+    duree: "Choisissez une durée.",
+    motif: "Cochez un motif, ou précisez Autre.",
+    personne: "Choisissez un usager.",
+  }[erreur] || "Le formulaire n’a pas pu être envoyé.";
+}
+
+async function lireContenuConsentement(fichier) {
+  if (!fichier) return "";
+  const type = fichier.type || "";
+  const nom = String(fichier.name || "").toLowerCase();
+  const pdf = type === "application/pdf" || nom.endsWith(".pdf");
+  const image = type.startsWith("image/");
+  if (!pdf && !image) return "";
+  if (fichier.size > 900000) return "trop-gros";
+  return new Promise((resolve) => {
+    const lecteur = new FileReader();
+    lecteur.onload = () => resolve(typeof lecteur.result === "string" ? lecteur.result : "");
+    lecteur.onerror = () => resolve("");
+    lecteur.readAsDataURL(fichier);
+  });
+}
+
+async function deposerConsentementDepuisFormulaire(form, donnees, moment) {
+  const acces = lireChoix(donnees, "depot-acces", ELEMENTS_ACCES);
+  if (!acces.ok) {
+    montrerErreur(form, messageDepotConsentement(acces.erreur === "vide" ? "elements" : acces.erreur), "#depot-nom");
+    return;
+  }
+  const fichier = form.querySelector("input[type=file]")?.files?.[0];
+  const contenu = await lireContenuConsentement(fichier);
+  const resultat = deposerConsentementSigne(personnes, String(donnees.get("personne") || ""), {
+    nom: donnees.get("nom"),
+    fichier: fichier?.name || "",
+    contenu: contenu === "trop-gros" ? "" : contenu,
+    elements: acces.ids,
+    precision: acces.precision,
+    duree: donnees.get("duree"),
+    lieu: donnees.get("lieu"),
+    date: donnees.get("date"),
+    heure: moment.heure,
+    note: donnees.get("note"),
+    organisme: scenario.organisme.nom,
+    contact: nomIntervenant(),
+  }, moment);
+  if (!resultat.ok) {
+    const erreur = contenu === "trop-gros" ? "taille" : resultat.erreur;
+    montrerErreur(form, messageDepotConsentement(erreur), erreur === "consentement" ? "#depot-lieu" : "#depot-nom");
+    return;
+  }
+  sauvegarder();
+  afficher({ focus: `acces-${resultat.acces.id}` });
+  toast("Document déposé. L’accès est actif.");
+}
+
+async function signerDepuisFormulaire(form, donnees, moment) {
+  const traits = canevasSignature?.traits() || [];
+  const manuscrit = traits.some((trait) => trait.length >= 2);
+  const resultat = await signerConsentement(personnes, scenario.membreDemo, String(donnees.get("acces") || ""), {
+    mode: manuscrit ? "manuscrite" : "typographique",
+    traits: manuscrit ? traits : [],
+    nom: donnees.get("nom"),
+    confirme: donnees.get("confirme") === "on",
+  }, moment);
+  if (!resultat.ok) {
+    montrerErreur(form, "Tracez une signature, ou confirmez votre nom.", "#signature-nom");
+    return;
+  }
+  sauvegarder();
+  const cible = "#/membre/acces";
+  if (location.hash === cible) afficher({ focus: `acces-${resultat.acces.id}` });
+  else {
+    focusDiffere = `acces-${resultat.acces.id}`;
+    location.hash = cible;
+  }
+  toast("Consentement signé. L’accès est accordé.");
+}
+
 function onEnvoyer(event) {
   const form = event.target;
   if (!(form instanceof HTMLFormElement) || !form.dataset.action) return;
@@ -3543,6 +3813,42 @@ function onEnvoyer(event) {
     focusDiffere = "demande-acces-titre";
     if (location.hash === cible) afficher({ focus: "demande-acces-titre" });
     else location.hash = cible;
+    return;
+  }
+  if (form.dataset.action === "depot-consentement") {
+    deposerConsentementDepuisFormulaire(form, donnees, moment);
+    return;
+  }
+  if (form.dataset.action === "envoi-consentement") {
+    const acces = lireChoix(donnees, "envoi-acces", ELEMENTS_ACCES);
+    const motif = lireChoix(donnees, "envoi-motif", CHOIX["motifs-acces"]);
+    if (!acces.ok) {
+      montrerErreur(form, messageEnvoiConsentement(acces.erreur === "vide" ? "elements" : acces.erreur), acces.erreur === "precision" ? "#envoi-acces-precision" : "#form-envoi-consentement");
+      return;
+    }
+    if (!motif.ok) {
+      montrerErreur(form, messageEnvoiConsentement(motif.erreur === "vide" ? "motif" : "precision"), motif.erreur === "precision" ? "#envoi-motif-precision" : "#form-envoi-consentement");
+      return;
+    }
+    const resultat = envoyerFormulaireConsentement(personnes, String(donnees.get("personne") || ""), {
+      elements: acces.ids,
+      precision: acces.precision,
+      duree: donnees.get("duree"),
+      motif: motif.texte,
+      organisme: scenario.organisme.nom,
+      contact: nomIntervenant(),
+    }, moment);
+    if (!resultat.ok) {
+      montrerErreur(form, messageEnvoiConsentement(resultat.erreur));
+      return;
+    }
+    sauvegarder();
+    afficher();
+    toast("Formulaire envoyé dans l’espace de la personne.");
+    return;
+  }
+  if (form.dataset.action === "signer-consentement") {
+    signerDepuisFormulaire(form, donnees, moment);
     return;
   }
   if (form.dataset.action === "demande-cible") {
@@ -4180,6 +4486,10 @@ function demarrer() {
 }
 
 function onSaisie(event) {
+  if (event.target.id === "signature-nom") {
+    majBoutonSignature();
+    return;
+  }
   if (event.target.id === "numero-compose") {
     numeroCompose = String(event.target.value || "").replace(/[^\d*#+\- ]/g, "").slice(0, 20);
     if (event.target.value !== numeroCompose) event.target.value = numeroCompose;
