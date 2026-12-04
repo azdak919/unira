@@ -43,7 +43,6 @@ import {
   contactsPourRole,
   dateIsoLocale,
   heureIsoLocale,
-  ELEMENTS_ACCES,
   DUREES_ACCES,
   ajouterUsager,
   enregistrerDemandeAcces,
@@ -84,6 +83,7 @@ import {
   passeFiltreDocument,
   passeFiltreBillet,
   billetVisiblePour,
+  accesCompletActif,
   accesEquipeActif,
   aideGeneraliseeActive,
   donnerAideGeneralisee,
@@ -161,7 +161,16 @@ import {
   etatCalendrierInitial,
   htmlCalendrierApercu,
 } from "./calendrier-apercu.js";
-import { CHOIX, basculerPrecision, htmlCases, lireChoix } from "./choix.js";
+import {
+  CHOIX,
+  appliquerAccesComplet,
+  basculerPrecision,
+  htmlAccesCouverts,
+  htmlCases,
+  idsAccesSoumis,
+  lireAccesCouverts,
+  lireChoix,
+} from "./choix.js";
 import {
   DELAI_RETOUR_MS,
   DELAI_SANS_REPONSE_MS,
@@ -410,6 +419,10 @@ function phrasePour(acces, personne) {
   if (aideGeneraliseeActive(personne) && acces.equipeSoins && acces.statut === "actif") {
     return "Courrier, papiers, agenda et démarches";
   }
+  if (acces.complet) {
+    const precision = String(acces.precision || "").trim();
+    return precision ? `Accès complet — ${precision}` : "Accès complet";
+  }
   return String(acces.portee || "Pour vous aider")
     .replace(/\.$/, "")
     .replace("Documents choisis un à un et suivi administratif", "Les documents que vous choisissez")
@@ -630,7 +643,7 @@ function htmlConsentementDeja() {
     <h2>Un consentement a déjà été donné</h2>
     <p class="meta">Le consentement a été recueilli hors de cet écran. Cochez les accès qu’il couvre. La personne peut toujours le retirer.</p>
     <div class="field"><label for="consent-personne">Personne</label><select id="consent-personne" name="personne">${choix}</select></div>
-    ${htmlCases({ nom: "acces", legende: "Accès couverts par ce consentement", options: CHOIX["acces-couverts"] })}
+    ${htmlAccesCouverts({ nom: "acces", legende: "Accès couverts par ce consentement" })}
     ${htmlCases({ nom: "lieu-type", legende: "Lieu courant", options: CHOIX["lieux-consentement"], obligatoire: false })}
     <div class="consentement-ligne">
       <div class="field"><label for="consent-lieu">Lieu</label><input id="consent-lieu" name="lieu" maxlength="120" autocomplete="off" placeholder="Comptoir, salle, adresse"></div>
@@ -704,7 +717,7 @@ function vueAccesIntervenant() {
     ${sectionAcces("Accès en cours", lignes.actifs.join(""), "Aucun accès en cours.", true)}
     ${sectionAcces("Accès passés", lignes.inactifs.join(""), "Aucun accès passé.", true)}
     <section class="section"><h2>Ce que la personne veut qu’on sache</h2><div class="pile">${fiches}</div></section>
-    <section class="section"><h2>Choix de la personne</h2><p class="meta">Ces choix se règlent chez la personne. Vous ne les changez pas.</p><div class="pile">${personnes.map((personne) => `<article class="panel"><h3><a class="nom-lien" href="#/intervenant/personnes/${echapper(personne.id)}">${echapper(nomComplet(personne))}</a></h3><p>Papiers\u00a0: ${personne.consentements.partage ? "partagés" : "fermés"}. Textos\u00a0: ${personne.consentements.textos ? "oui" : "non"}. Courrier\u00a0: ${personne.consentements.ouvrirCourrier ? "peut être ouvert" : "remettre fermé"}.${aideGeneraliseeActive(personne) ? " Accès complet activé." : ""}</p></article>`).join("")}</div></section>
+    <section class="section"><h2>Choix de la personne</h2><p class="meta">Ces choix se règlent chez la personne. Vous ne les changez pas.</p><div class="pile">${personnes.map((personne) => `<article class="panel"><h3><a class="nom-lien" href="#/intervenant/personnes/${echapper(personne.id)}">${echapper(nomComplet(personne))}</a></h3><p>Papiers\u00a0: ${personne.consentements.partage ? "partagés" : "fermés"}. Textos\u00a0: ${personne.consentements.textos ? "oui" : "non"}. Courrier\u00a0: ${personne.consentements.ouvrirCourrier ? "peut être ouvert" : "remettre fermé"}.${aideGeneraliseeActive(personne) || accesCompletActif(personne) ? " Accès complet activé." : ""}</p></article>`).join("")}</div></section>
     ${formulaire}`;
 }
 
@@ -1297,20 +1310,11 @@ function formulaireDemandeAcces(personne) {
   const date = dateIsoLocale(maintenant);
   const heure = heureIsoLocale(maintenant);
   const durees = DUREES_ACCES.map(([id, libelle]) => `<option value="${echapper(id)}"${id === "retrait" ? " selected" : ""}>${echapper(libelle)}</option>`).join("");
-  const elements = ELEMENTS_ACCES.map(([id, libelle]) => `<label class="ligne-choix"><input type="checkbox" name="element" id="element-${echapper(id)}" value="${echapper(id)}"> ${echapper(libelle)}</label>`).join("");
   return `<form class="demande-acces" id="form-demande-acces" data-action="demande-cible" novalidate>
     <h2 id="demande-acces-titre">Demander l’accès</h2>
     <p class="meta">Sans consentement déjà donné, la demande reste en attente. La personne accepte ou refuse.</p>
     <input type="hidden" name="personne" value="${echapper(personne.id)}">
-    <fieldset class="choix-elements" data-choix="element">
-      <legend>Accès couverts</legend>
-      ${elements}
-      <label class="ligne-choix"><input type="checkbox" name="element" value="autre" data-choix-autre="element"> Autre</label>
-      <div class="field choix-precision" data-precision-pour="element" hidden>
-        <label for="element-precision">Précision</label>
-        <input id="element-precision" name="precision" maxlength="160" autocomplete="off">
-      </div>
-    </fieldset>
+    ${htmlAccesCouverts({ nom: "element", legende: "Accès couverts", classe: "choix-elements" })}
     <div class="field"><label for="demande-duree">Durée</label><select id="demande-duree" name="duree">${durees}</select></div>
     <div class="field"><label for="demande-motif">Motif</label><input id="demande-motif" name="motif" maxlength="240" autocomplete="off"></div>
     <label class="ligne-choix consentement-option" for="consentement-deja">
@@ -1369,14 +1373,18 @@ function zoneDocuments(personne) {
   </section>`;
 }
 
+function rendezVousVisible(personne, rdv) {
+  return estPartageEquipe(personne, rdv) || accesCompletActif(personne);
+}
+
 function zoneSuivi(personne) {
   const prochain = (personne.rendezvous || [])
-    .filter((rdv) => rdv.date >= scenario.aujourdhui && estPartageEquipe(personne, rdv))
+    .filter((rdv) => rdv.date >= scenario.aujourdhui && rendezVousVisible(personne, rdv))
     .sort((a, b) => `${a.date}T${a.heure}`.localeCompare(`${b.date}T${b.heure}`))[0];
   const phrase = prochain
     ? `${prochain.objet}, ${formaterAvecArticle(prochain.date, prochain.heure)}`
     : "Aucun rendez-vous partagé à venir.";
-  const partagees = personne.voirDemarches === false
+  const partagees = personne.voirDemarches === false && !accesCompletActif(personne)
     ? null
     : (personne.demarches || []).filter((demarche) => demarche.statut !== "termine");
   const demarches = partagees
@@ -1410,7 +1418,6 @@ function zoneAcces(personne) {
     ${htmlRecueilConsentement({
       personneId: personne.id,
       date: dateIsoLocale(maintenant),
-      elements: ELEMENTS_ACCES,
       durees: DUREES_ACCES,
       motifs: CHOIX["motifs-acces"],
     })}
@@ -1526,7 +1533,7 @@ function vueDemarches() {
   const cartes = [];
   for (const personne of personnes) {
     if (filtreDemarche.personne && personne.id !== filtreDemarche.personne) continue;
-    if (personne.voirDemarches === false) continue;
+    if (personne.voirDemarches === false && !accesCompletActif(personne)) continue;
     for (const demarche of personne.demarches || []) {
       if (filtreDemarche.statut && demarche.statut !== filtreDemarche.statut) continue;
       const cours = avancement(demarche);
@@ -1580,7 +1587,7 @@ function vueRendezVous() {
   const tous = [];
   for (const personne of personnesAgenda()) {
     for (const rdv of personne.rendezvous || []) {
-      if (!estPartageEquipe(personne, rdv)) continue;
+      if (!rendezVousVisible(personne, rdv)) continue;
       tous.push({ personne, rdv, periode: periodeRendezVous(rdv, scenario.aujourdhui) });
     }
   }
@@ -1805,7 +1812,7 @@ function evenementsVisibles(role) {
   return evenements.filter((evenement) => {
     if (evenement.type !== "rendez-vous") return true;
     const rdv = evenement.personne.rendezvous?.find((item) => item.id === evenement.id);
-    return estPartageEquipe(evenement.personne, rdv);
+    return rendezVousVisible(evenement.personne, rdv);
   });
 }
 
@@ -3437,6 +3444,10 @@ function onClic(event) {
 }
 
 function onChangement(event) {
+  if (event.target.matches("[data-acces-complet], [data-acces-standard]")) {
+    appliquerAccesComplet(event.target);
+    return;
+  }
   if (event.target.matches("[data-choix-autre]")) {
     basculerPrecision(event.target);
     return;
@@ -3694,9 +3705,9 @@ async function lireContenuConsentement(fichier) {
 }
 
 async function deposerConsentementDepuisFormulaire(form, donnees, moment) {
-  const acces = lireChoix(donnees, "depot-acces", ELEMENTS_ACCES);
+  const acces = lireAccesCouverts(donnees, "depot-acces");
   if (!acces.ok) {
-    montrerErreur(form, messageDepotConsentement(acces.erreur === "vide" ? "elements" : acces.erreur), "#depot-nom");
+    montrerErreur(form, messageDepotConsentement(acces.erreur === "vide" ? "elements" : acces.erreur), acces.erreur === "precision" ? "#depot-acces-precision" : "#depot-nom");
     return;
   }
   const fichier = form.querySelector("input[type=file]")?.files?.[0];
@@ -3705,7 +3716,7 @@ async function deposerConsentementDepuisFormulaire(form, donnees, moment) {
     nom: donnees.get("nom"),
     fichier: fichier?.name || "",
     contenu: contenu === "trop-gros" ? "" : contenu,
-    elements: acces.ids,
+    elements: idsAccesSoumis(acces),
     precision: acces.precision,
     duree: donnees.get("duree"),
     lieu: donnees.get("lieu"),
@@ -3820,7 +3831,7 @@ function onEnvoyer(event) {
     return;
   }
   if (form.dataset.action === "envoi-consentement") {
-    const acces = lireChoix(donnees, "envoi-acces", ELEMENTS_ACCES);
+    const acces = lireAccesCouverts(donnees, "envoi-acces");
     const motif = lireChoix(donnees, "envoi-motif", CHOIX["motifs-acces"]);
     if (!acces.ok) {
       montrerErreur(form, messageEnvoiConsentement(acces.erreur === "vide" ? "elements" : acces.erreur), acces.erreur === "precision" ? "#envoi-acces-precision" : "#form-envoi-consentement");
@@ -3831,7 +3842,7 @@ function onEnvoyer(event) {
       return;
     }
     const resultat = envoyerFormulaireConsentement(personnes, String(donnees.get("personne") || ""), {
-      elements: acces.ids,
+      elements: idsAccesSoumis(acces),
       precision: acces.precision,
       duree: donnees.get("duree"),
       motif: motif.texte,
@@ -3853,10 +3864,18 @@ function onEnvoyer(event) {
   }
   if (form.dataset.action === "demande-cible") {
     const deja = donnees.get("consentement") === "on";
-    const precision = String(donnees.get("precision") || "").trim();
+    const acces = lireAccesCouverts(donnees, "element");
+    if (!acces.ok) {
+      montrerErreur(
+        form,
+        acces.erreur === "precision" ? "Précisez « Autre »." : "Choisissez au moins un élément.",
+        acces.erreur === "precision" ? "#element-precision" : "#element-complet",
+      );
+      return;
+    }
     const resultat = enregistrerDemandeAcces(personnes, String(donnees.get("personne") || ""), {
-      elements: donnees.getAll("element"),
-      precision,
+      elements: idsAccesSoumis(acces),
+      precision: acces.precision,
       duree: donnees.get("duree"),
       motif: donnees.get("motif"),
       consentementDejaDonne: deja,
@@ -3885,7 +3904,7 @@ function onEnvoyer(event) {
       montrerErreur(form, messages[resultat.erreur] || "La demande n’a pas pu être enregistrée.", cible);
       return;
     }
-    if (precision) noterSuggestion({ famille: "acces-couverts", precision }, "Usagers");
+    if (acces.suggestion) noterSuggestion(acces.suggestion, "Usagers");
     sauvegarder();
     afficher({ focus: `acces-${resultat.acces.id}` });
     toast(resultat.acces.statut === "actif"
@@ -4153,7 +4172,7 @@ function onEnvoyer(event) {
     return;
   }
   if (form.dataset.action === "consentement-deja") {
-    const acces = lireChoix(donnees, "acces", CHOIX["acces-couverts"]);
+    const acces = lireAccesCouverts(donnees, "acces");
     const lieux = choixOuVide(donnees, "lieu-type", CHOIX["lieux-consentement"]);
     if (!acces.ok || lieux.erreur === "precision") {
       const message = acces.erreur === "precision" || lieux.erreur === "precision" ? "Précisez « Autre »." : "Cochez au moins un accès.";
@@ -4167,8 +4186,10 @@ function onEnvoyer(event) {
     const heure = heureLue ? `${heureLue[1].padStart(2, "0")}:${heureLue[2]}` : heureBrute;
     if (acces.suggestion) noterSuggestion(acces.suggestion, "Accès");
     if (lieux.suggestion) noterSuggestion(lieux.suggestion, "Accès");
+    const soumis = idsAccesSoumis(acces);
     const resultat = enregistrerConsentementDeja(personnes, String(donnees.get("personne") || ""), {
-      acces: acces.ids.filter((id) => id !== "autre").length ? acces.ids.filter((id) => id !== "autre") : ["autre"],
+      acces: soumis.filter((id) => id !== "autre").length ? soumis : ["autre"],
+      complet: acces.complet,
       libelle: acces.texte,
       lieu,
       date: donnees.get("date"),
