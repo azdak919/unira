@@ -436,6 +436,11 @@ function coquille({ titre, corps, feuilles = "", scripts = "" }) {
   <meta name="theme-color" content="#1a1418" media="(prefers-color-scheme: dark)">
   <title>${echapper(titre)}</title>
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="apple-touch-icon" href="/icones/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Unira">
   <script src="/js/theme-connexion.js"></script>
   ${feuilles}
   <style>${STYLE}</style>
@@ -462,6 +467,8 @@ function texteAlerte(erreur, vue) {
   if (erreur === "captcha") return "La vérification antirobot a échoué. Réessayez.";
   if (erreur === "champs") return "Vérifiez le nom, l’identifiant, le type d’accès et le mot de passe (10 caractères au minimum).";
   if (erreur === "origine") return "La demande n’a pas pu être envoyée depuis cette page. Rechargez-la, puis réessayez.";
+  if (erreur === "nip-bloque") return "Trop d’essais : par sécurité, le NIP de ce téléphone est effacé. Connectez-vous avec votre mot de passe, puis choisissez un nouveau NIP.";
+  if (erreur === "nip-efface") return "Le NIP de ce téléphone n’est plus valide. Connectez-vous avec votre mot de passe, puis choisissez un nouveau NIP.";
   return "";
 }
 
@@ -525,8 +532,13 @@ export function htmlConnexion({
   origine = "",
   stockageTemporaire = false,
   inscriptionsOuvertes = true,
+  appli = false,
+  avisNip = "",
+  nipDisponible = false,
 } = {}) {
   const vueDemande = vue === "demande";
+  if (!erreur && avisNip === "bloque") erreur = "nip-bloque";
+  if (!erreur && avisNip === "efface") erreur = "nip-efface";
   const membre = espace !== "intervenant";
   const role = valeurs.role === "intervenant" ? "intervenant" : valeurs.role === "membre" ? "membre" : "";
   const texte = lienInvalide
@@ -535,6 +547,12 @@ export function htmlConnexion({
   const alerte = texte ? `<p class="erreur" role="alert">${texte}</p>` : "";
   const avisSession = !texte && sessionExpiree
     ? `<p class="succes" role="status">Vous avez été déconnecté pour protéger vos informations, après un moment sans activité (10 minutes côté usager, 30 minutes côté intervenant). Vos brouillons sont gardés. Reconnectez-vous pour continuer.</p>`
+    : "";
+  const avisOublie = !texte && avisNip === "oublie"
+    ? `<p class="succes" role="status">Ce téléphone a oublié votre NIP. Connectez-vous avec votre mot de passe.</p>`
+    : "";
+  const lienNip = nipDisponible && !vueDemande
+    ? `<p class="note"><a href="/app/">Déverrouiller avec mon NIP</a></p>`
     : "";
   const succes = !texte && demandeEnregistree
     ? `<p class="succes" role="status">Demande enregistrée. Vous pourrez vous connecter ici dès qu’elle aura été approuvée.</p>`
@@ -579,7 +597,8 @@ export function htmlConnexion({
     <p class="marque">Unira</p>
     <p class="mention">Démonstration protégée — données fictives</p>
     <h1 id="titre-connexion">${vueDemande ? "Demander un compte" : "Connexion"}</h1>
-    ${alerte}${avisSession}${succes}
+    ${alerte}${avisSession}${avisOublie}${succes}${lienNip}
+    ${appli && !nipDisponible && !vueDemande ? `<p class="note">Première fois dans l’application&nbsp;? Connectez-vous avec votre mot de passe : vous choisirez ensuite un NIP à 6 chiffres pour ce téléphone.</p>` : ""}
     <div class="onglets" role="tablist" aria-label="Connexion ou demande de compte">
       <button type="button" id="onglet-connexion" role="tab" aria-selected="${vueDemande ? "false" : "true"}" aria-controls="panneau-connexion">Se connecter</button>
       <button type="button" id="onglet-demande" role="tab" aria-selected="${vueDemande ? "true" : "false"}" aria-controls="panneau-demande">Demander un compte</button>
@@ -651,4 +670,80 @@ export function htmlMessage({ titre, message, lien, libelleLien }) {
     ${aller}
   </main>`;
   return coquille({ titre: `${titre} — Unira`, corps });
+}
+
+/* Écran de déverrouillage de l’application installée : 6 points, un pavé numérique, comme un
+   téléphone. Sans JavaScript, le champ suffit. */
+const STYLE_NIP = `
+    .carte-nip { text-align: center; }
+    .carte-nip h1 { margin-bottom: 0.25rem; }
+    .carte-nip .sous-titre { margin: 0 0 1.25rem; color: var(--muted-foreground); }
+    .points { display: flex; justify-content: center; gap: 0.875rem; margin: 0.5rem 0 1rem; }
+    .points span { width: 0.875rem; height: 0.875rem; border-radius: 999px; border: 2px solid var(--foreground); }
+    .points span.plein { background: var(--foreground); }
+    .champ-nip input { width: 100%; text-align: center; font-size: 1.5rem; letter-spacing: 0.5em; padding: 0.5rem; }
+    .js .champ-nip { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    .pave { display: none; grid-template-columns: repeat(3, 4.5rem); gap: 1rem 1.5rem; justify-content: center; margin: 0.5rem 0 1.25rem; }
+    .js .pave { display: grid; }
+    .pave button {
+      width: 4.5rem; height: 4.5rem; border-radius: 999px; border: 1px solid var(--border);
+      background: var(--muted); color: var(--foreground); font: 400 1.75rem/1 var(--font-sans); cursor: pointer;
+      touch-action: manipulation;
+    }
+    .pave button:active { background: var(--border); }
+    .pave button:focus-visible { outline: 3px solid var(--ring); outline-offset: 2px; }
+    .pave .effacer { background: transparent; border-color: transparent; font-size: 1rem; }
+    .js .envoyer-nip { display: none; }
+    .liens-nip { display: grid; gap: 0.25rem; justify-items: center; }
+    .liens-nip a, .liens-nip button { min-height: 2.75rem; display: inline-flex; align-items: center; }
+    .liens-nip a { color: var(--prune); font-weight: 600; }
+    html.dark .liens-nip a { color: var(--ring); }
+    .liens-nip button { background: none; border: 0; color: var(--muted-foreground); font: inherit; text-decoration: underline; cursor: pointer; }
+    .points.secoue { animation: secoue 0.35s; }
+    @keyframes secoue { 25% { transform: translateX(-8px); } 75% { transform: translateX(8px); } }
+    @media (prefers-reduced-motion: reduce) { .points.secoue { animation: none; } }
+`;
+
+export function htmlNip({ espace = "membre", restants = 5, erreur = "", avis = "" } = {}) {
+  const libelleEspace = espace === "intervenant" ? "Accès intervenant" : "Accès usager";
+  const texteErreur = erreur === "nip"
+    ? `NIP incorrect. ${restants > 1 ? `Encore ${restants} essais` : "Dernier essai"} avant qu’il soit effacé.`
+    : erreur === "limite"
+    ? "Trop d’essais depuis ce réseau. Réessayez dans quelques minutes."
+    : "";
+  const alerte = texteErreur ? `<p class="erreur" role="alert">${texteErreur}</p>` : "";
+  const texteAvis = avis === "expiree"
+    ? "Unira s’est verrouillée après un moment sans activité. Vos brouillons sont gardés."
+    : avis === "verrou"
+    ? "Unira s’est verrouillée pendant votre absence."
+    : "";
+  const info = !alerte && texteAvis ? `<p class="succes" role="status">${texteAvis}</p>` : "";
+  const touches = ["1", "2", "3", "4", "5", "6", "7", "8", "9"]
+    .map((chiffre) => `<button type="button" data-chiffre="${chiffre}">${chiffre}</button>`).join("");
+  const corps = `<main class="carte carte-nip">
+    <p class="marque">Unira</p>
+    <h1 id="titre-nip">Entrez votre NIP</h1>
+    <p class="sous-titre">${libelleEspace} · ce téléphone</p>
+    ${alerte}${info}
+    <form id="formulaire-nip" method="post" action="/appareil/deverrouiller" aria-labelledby="titre-nip">
+      <div class="points" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><span></span></div>
+      <label class="champ champ-nip">NIP à 6 chiffres
+        <input id="nip" name="nip" type="password" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="off" required autofocus>
+      </label>
+      <div class="pave" role="group" aria-label="Pavé numérique">
+        ${touches}<span></span><button type="button" data-chiffre="0">0</button><button type="button" class="effacer" data-effacer aria-label="Effacer le dernier chiffre">Effacer</button>
+      </div>
+      <button type="submit" class="envoyer-nip">Déverrouiller</button>
+    </form>
+    <div class="liens-nip">
+      <a href="/connexion?app=1">Utiliser mon mot de passe</a>
+      <form method="post" action="/appareil/oublier"><button type="submit">Oublier ce téléphone</button></form>
+    </div>
+  </main>`;
+  return coquille({
+    titre: "Déverrouiller — Unira",
+    corps,
+    feuilles: `<style>${STYLE_NIP}</style>`,
+    scripts: `<script type="module" src="/js/nip.js"></script>`,
+  });
 }

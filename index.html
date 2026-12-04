@@ -22,7 +22,19 @@
   <meta name="theme-color" content="#fffcfd">
   <title>Unira</title>
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="apple-touch-icon" href="/icones/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Unira">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <link rel="stylesheet" href="css/unira.css">
+  <script>
+    /* Application installée : marquée tout de suite, avant le premier rendu. */
+    if (matchMedia("(display-mode: standalone)").matches || navigator.standalone === true) {
+      document.documentElement.classList.add("appli");
+    }
+  </script>
   <script>
     (function () {
       var theme = null;
@@ -76,6 +88,9 @@
         <strong class="mot-unira">Unira</strong>
         <small id="marque-mobile"></small>
       </div>
+      <button type="button" class="bouton-retour" id="retour-ecran" aria-label="Retour" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
       <h1 id="titre" tabindex="-1">Unira</h1>
       <!-- Pas de compte à rebours visible : il crée de l’anxiété (recherche Home Office, conception tenant compte des traumas).
            La session se ferme après un temps sans activité ; un avertissement calme arrive 2 minutes avant. -->
@@ -120,6 +135,60 @@
     </main>
   </div>
   </div>
+  <!-- Téléphone : barre d’onglets en bas, comme une application. -->
+  <nav class="barre-onglets" id="barre-onglets" aria-label="Outils principaux"></nav>
+  <dialog id="feuille-plus" class="feuille" aria-labelledby="feuille-plus-titre">
+    <div class="feuille-poignee" aria-hidden="true"></div>
+    <div class="feuille-entete">
+      <div>
+        <h2 id="feuille-plus-titre">Toutes les applis</h2>
+        <p class="meta" id="feuille-qui"></p>
+      </div>
+      <button type="button" class="btn btn-fermer-feuille" data-fermer-feuille aria-label="Fermer">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+      </button>
+    </div>
+    <nav class="grille-applis" id="grille-applis" aria-label="Toutes les applis"></nav>
+    <h3 class="feuille-sous-titre">Réglages</h3>
+    <div class="feuille-reglages">
+      <div class="vue-switch vue-switch-feuille" role="radiogroup" aria-label="Démo : choisir l’espace à afficher">
+        <button type="button" role="radio" data-basculer="membre" aria-checked="true"><span class="pilule-texte">Usager</span></button>
+        <button type="button" role="radio" data-basculer="intervenant" aria-checked="false" tabindex="-1"><span class="pilule-texte">Intervenant</span></button>
+      </div>
+      <button type="button" class="reglage" data-relais="quitter">Cacher l’écran</button>
+      <button type="button" class="reglage" data-relais="theme">Changer de thème (clair ou sombre)</button>
+      <button type="button" class="reglage" data-relais="alleger">Alléger l’affichage</button>
+      <div class="reglages-appli" id="reglages-appli" hidden>
+        <button type="button" class="reglage" id="changer-nip">Changer mon NIP</button>
+        <button type="button" class="reglage" id="verrouiller">Verrouiller maintenant</button>
+        <button type="button" class="reglage" id="oublier-telephone">Oublier ce téléphone</button>
+      </div>
+      <button type="button" class="reglage" data-relais="revenir">Revenir au début de la démo</button>
+      <button type="button" class="reglage reglage-sortie" data-deconnecter>Se déconnecter</button>
+    </div>
+    <p class="pied-licence">Logiciel libre · <a href="/licences/">AGPL-3.0</a> · ©&nbsp;2026&nbsp;Azdak</p>
+  </dialog>
+  <!-- Application installée : NIP à 6 chiffres, choisi après la première connexion. -->
+  <dialog id="nip-creation" class="nip-dialogue" aria-labelledby="nip-creation-titre" aria-describedby="nip-creation-texte">
+    <form id="nip-creation-form" novalidate>
+      <h2 id="nip-creation-titre">Choisissez un NIP</h2>
+      <p id="nip-creation-texte">6 chiffres pour rouvrir Unira sur ce téléphone, sans votre mot de passe.</p>
+      <div class="points" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><span></span></div>
+      <label class="sr-only" for="nip-creation-champ">NIP à 6 chiffres</label>
+      <input class="nip-champ-cache" id="nip-creation-champ" type="password" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="off">
+      <p class="erreur" id="nip-creation-erreur" role="alert" hidden></p>
+      <div class="pave" role="group" aria-label="Pavé numérique">
+        <button type="button" data-chiffre="1">1</button><button type="button" data-chiffre="2">2</button><button type="button" data-chiffre="3">3</button>
+        <button type="button" data-chiffre="4">4</button><button type="button" data-chiffre="5">5</button><button type="button" data-chiffre="6">6</button>
+        <button type="button" data-chiffre="7">7</button><button type="button" data-chiffre="8">8</button><button type="button" data-chiffre="9">9</button>
+        <span></span><button type="button" data-chiffre="0">0</button><button type="button" class="effacer" data-effacer aria-label="Effacer le dernier chiffre">Effacer</button>
+      </div>
+      <p class="meta">Évitez 123456, 111111 ou une date connue. Après 5 erreurs, le NIP s’efface et le mot de passe est redemandé.</p>
+      <div class="actions">
+        <button type="button" class="btn" id="nip-creation-annuler">Se déconnecter</button>
+      </div>
+    </form>
+  </dialog>
   <div id="toast" role="status" aria-live="polite"></div>
   <dialog id="apercu" aria-labelledby="apercu-titre">
     <div class="apercu-barre">

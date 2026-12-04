@@ -34,7 +34,8 @@ export function effacerEtatLocal(stockageSession, stockageLocal) {
 export async function verrouillerSession(envoyer, attenteMs = ATTENTE_DECONNEXION_MS) {
   let deconnexionTerminee = false;
   const envoi = Promise.resolve()
-    .then(() => envoyer("/deconnexion", {
+    // tout=1 : efface aussi le NIP de l’application, comme le reste.
+    .then(() => envoyer("/deconnexion?tout=1", {
       method: "POST",
       credentials: "same-origin",
       redirect: "manual",

@@ -194,6 +194,8 @@ import {
 } from "./appel.js";
 import { memoriserRetour, transmettreRetour } from "./retours.js";
 import { demarrerMinuteur } from "./minuteur-session.js";
+import { demarrerBarreMobile, rendreBarreMobile } from "./barre-mobile.js";
+import { demarrerAppli, destinationFermeture } from "./appli.js";
 import { coffreResteOuvert, htmlCoffreVerrouille, motFourni } from "./coffre.js";
 import { brancherCanevas, remplacerApercuFichier } from "./canevas-signature.js";
 import { basculerModeConsentement, htmlEcranSignature, htmlPieceSignee, htmlRecueilConsentement } from "./consentement-ui.js";
@@ -2460,6 +2462,7 @@ function remplirNavigation(route) {
   if (route.role === "membre" && route.vue === "messages") courant = route.sous || "courriel";
   const navigation = document.getElementById("admin-nav");
   const nonLus = route.role === "membre" && membreDemo() ? compterCanauxNonLus(membreDemo()) : {};
+  const elementsMobile = [];
   navigation.innerHTML = navigationVisible(NAV[route.role], reglagesDemo).map(([vue, libelle, symbole, chemin]) => {
     const actuel = vue === courant ? ' aria-current="page"' : "";
     const canal = CANAUX_NAV[vue];
@@ -2472,8 +2475,13 @@ function remplirNavigation(route) {
     const badge = attente
       ? `<span class="nav-badge">${attente}<span class="sr-only">${etiquette}</span></span>`
       : "";
+    elementsMobile.push({ role: route.role, vue, libelle, symbole, chemin: chemin || vue, attente, etiquette: etiquette.trim(), actuel: vue === courant });
     return `<a href="#/${route.role}/${chemin || vue}"${actuel}>${icone(symbole)}${echapper(libelle)}${badge}</a>`;
   }).join("");
+  // Téléphone : la même liste, en barre d’onglets et en grille « Plus ».
+  rendreBarreMobile(route.role, elementsMobile, icone);
+  const qui = document.getElementById("feuille-qui");
+  if (qui) qui.textContent = document.getElementById("marque-mobile")?.textContent || "";
   const lienCourant = navigation.querySelector("[aria-current='page']");
   requestAnimationFrame(() => {
     if (lienCourant) calerMenu(navigation, lienCourant);
@@ -2759,7 +2767,8 @@ async function deconnecter() {
       toast("La déconnexion serveur n’est pas active dans cette copie locale.");
       return;
     }
-    location.assign("/connexion");
+    // Dans l’application installée, se déconnecter mène à l’écran du NIP.
+    location.assign(destinationFermeture() || "/connexion");
   } catch {
     toast("La déconnexion serveur n’est pas active dans cette copie locale.");
   }
@@ -4895,6 +4904,8 @@ function demarrer() {
     }
   }, 1000);
   demarrerMinuteur({ toast, avantDeconnexion: enregistrerBrouillonCourant, raisonPause: raisonPauseSession });
+  demarrerBarreMobile({ reduitMouvement });
+  demarrerAppli({ toast, avantDeconnexion: enregistrerBrouillonCourant });
   // Fermer l’onglet ou recharger garde aussi le brouillon.
   window.addEventListener("pagehide", () => { enregistrerBrouillonCourant(); });
   afficher();
