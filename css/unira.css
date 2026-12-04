@@ -2494,6 +2494,13 @@ html.dark .acces-attente { background: #4a3410; color: #fde68a; }
   #apercu-corps { overflow: visible; max-height: none; }
 }
 
+/* Quatre onglets tiennent sur une ligne dès 360 px ; en dessous seulement, deux rangées. */
+@media (max-width: 22rem) {
+  .segmente:not(.segmente-canaux) .segmente-piste[style*="--onglets: 4"] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 @media (max-width: 40rem) {
   .doc-carte { grid-template-columns: 1fr; }
   .vignette { height: 12.5rem; }
@@ -2509,9 +2516,7 @@ html.dark .acces-attente { background: #4a3410; color: #fde68a; }
   .segmente-canaux .segmente-piste {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
-  .segmente:not(.segmente-canaux) .segmente-piste[style*="--onglets: 4"] {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
+  .telephone-onglets .segmente-piste { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .segmente-piste [role="tab"] {
     flex-direction: column;
     gap: 0.125rem;
@@ -2788,6 +2793,26 @@ html.dark .acces-attente { background: #4a3410; color: #fde68a; }
 }
 
 .courriel-quota { margin: 0; }
+
+/* Téléphone : les dossiers sur une seule ligne qu’on fait glisser, sans libellé coupé en deux. */
+@media (max-width: 40rem) {
+  .courriel-barre .courriel-filtres {
+    display: flex;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x proximity;
+    scrollbar-width: none;
+    width: 100%;
+  }
+  .courriel-barre .courriel-filtres::-webkit-scrollbar { display: none; }
+  .courriel-barre .courriel-filtres button {
+    flex: none;
+    width: auto;
+    padding-inline: 0.75rem;
+    white-space: nowrap;
+    scroll-snap-align: start;
+  }
+}
 
 .compte-dossier {
   display: inline-grid;
@@ -3162,6 +3187,8 @@ html.dark .acces-attente { background: #4a3410; color: #fde68a; }
 .appel-statut-manque { color: var(--destructive); font-weight: 600; }
 
 @media (min-width: 60rem) {
+  /* Grand écran : tout est visible côte à côte, les onglets ne servent à rien. */
+  .telephone-onglets { display: none; }
   .telephone-corps { grid-template-columns: minmax(0, 1fr) minmax(16rem, 22rem); }
   .telephone-corps > .composeur {
     position: sticky;
@@ -3171,6 +3198,15 @@ html.dark .acces-attente { background: #4a3410; color: #fde68a; }
 
 @media (max-width: 59.99rem) {
   .telephone-corps { display: flex; flex-direction: column; }
+  /* Petit écran : une section à la fois, choisie par les onglets du haut. */
+  .telephone-onglets { margin: 0; }
+  .telephone-app[data-onglet="clavier"] [data-volet]:not([data-volet="clavier"]),
+  .telephone-app[data-onglet="recents"] [data-volet]:not([data-volet="recents"]),
+  .telephone-app[data-onglet="contacts"] [data-volet]:not([data-volet="contacts"]),
+  .telephone-app[data-onglet="messagerie"] [data-volet]:not([data-volet="messagerie"]) { display: none; }
+  /* Le pavé passe en premier ; le rappel sur l’appareil, après. */
+  .telephone-corps > .composeur { order: -1; }
+  .telephone-app > .avis-appareil { order: 1; }
 }
 
 @media (max-width: 40rem) {
@@ -3179,6 +3215,8 @@ html.dark .acces-attente { background: #4a3410; color: #fde68a; }
   .avis-appareil { padding: 0.75rem 0.75rem; }
   .numero-carte .fait-valeur { font-size: 1.5rem; letter-spacing: 0; }
   .appel-recent { flex-direction: column; align-items: flex-start; }
+  /* En colonne, la base de 12rem devenait une hauteur : de grands vides entre les appels. */
+  .appel-recent-corps { flex: none; width: 100%; }
 }
 
 .notes-outils input { flex: 1 1 10rem; min-width: 0; }
@@ -4255,6 +4293,17 @@ html.dark .btn[aria-pressed="true"] { border-color: var(--accent-foreground); bo
   #quitter { white-space: nowrap; }
   /* Plutôt que de couper « Bonjour Mathieu », le titre passe sur deux lignes. */
   #titre { white-space: normal; overflow: visible; text-overflow: clip; font-size: 1.25rem; line-height: 1.15; }
+}
+/* Tablette : à côté de la barre latérale, les actions ne laissaient plus de place au titre
+   (largeur nulle vers 800 px). Le sélecteur reste à côté du titre, les boutons passent dessous. */
+@media (min-width: 48rem) and (max-width: 63.99rem) {
+  .admin-header {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: "title switch" "outils outils";
+  }
+  .admin-header-actions { display: contents; }
+  .admin-header .vue-switch { grid-area: switch; }
+  .admin-header .outils { grid-area: outils; justify-self: end; }
 }
 /* Téléphone : marque et thème, puis le sélecteur, puis le titre. */
 @media (max-width: 47.99rem) {

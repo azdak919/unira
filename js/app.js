@@ -224,6 +224,9 @@ const ICONES = {
   pres: '<path d="M12 21s7-6.2 7-11a7 7 0 1 0-14 0c0 4.8 7 11 7 11z"/><circle cx="12" cy="10" r="2.2"/>',
   messages: '<path d="M5 6h14v9H8l-3 3z"/>',
   papiers: '<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v5h5"/>',
+  clavier: '<circle cx="6" cy="5" r="1.4"/><circle cx="12" cy="5" r="1.4"/><circle cx="18" cy="5" r="1.4"/><circle cx="6" cy="11" r="1.4"/><circle cx="12" cy="11" r="1.4"/><circle cx="18" cy="11" r="1.4"/><circle cx="6" cy="17" r="1.4"/><circle cx="12" cy="17" r="1.4"/><circle cx="18" cy="17" r="1.4"/><circle cx="12" cy="22" r="1.4"/>',
+  recents: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  vocal: '<circle cx="7" cy="12" r="3.5"/><circle cx="17" cy="12" r="3.5"/><path d="M7 15.5h10"/>',
   support: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.8.4-1.5 1-1.5 1.9V14"/><path d="M12 17h.01"/>',
 };
 
@@ -285,6 +288,14 @@ let appelMinuterie = 0;
 let appelHorloge = 0;
 let retraitEquipe = null;
 let numeroCompose = "";
+// Sur un téléphone, l’appli Téléphone montre une section à la fois, comme une vraie appli.
+const ONGLETS_TELEPHONE = [
+  { id: "clavier", texte: "Clavier", symbole: "clavier" },
+  { id: "recents", texte: "Récents", symbole: "recents" },
+  { id: "contacts", texte: "Contacts", symbole: "personnes" },
+  { id: "messagerie", texte: "Messagerie", symbole: "vocal" },
+];
+let ongletTelephone = "clavier";
 let focusDiffere = "";
 let notesUi = { recherche: "", selection: "", brouillon: false, personne: "" };
 // Le coffre-fort redemande le mot de passe à chaque entrée, des deux côtés ; rien n’est gardé hors de la mémoire.
@@ -1043,7 +1054,7 @@ function clavierTelephone(suspendu) {
   const touches = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "*", "0", "#"];
   const bloque = suspendu ? " disabled" : "";
   const boutons = touches.map((touche) => `<button type="button" class="btn touche" data-touche="${echapper(touche)}"${bloque}>${echapper(touche)}</button>`).join("");
-  return `<section class="composeur panel" id="composeur"><h2>Composer un numéro</h2>
+  return `<section class="composeur panel" id="composeur" data-volet="clavier"><h2>Composer un numéro</h2>
     <div class="field"><label for="numero-compose">Numéro à appeler</label><div class="compose-ligne"><input id="numero-compose" inputmode="${ecranTactile() ? "none" : "tel"}" autocomplete="off" maxlength="20" value="${echapper(numeroCompose)}"${bloque}><button type="button" class="btn" data-effacer-touche${bloque}>Effacer</button></div></div>
     <div class="clavier" role="group" aria-label="Clavier téléphonique">${boutons}</div>
     <div class="actions"><button type="button" class="btn primary" data-appeler-numero${bloque}>Appeler</button></div>
@@ -1079,7 +1090,7 @@ function htmlAppelsRecents(personne) {
   const corps = cartes
     ? `<ul class="appels-liste">${cartes}</ul>`
     : `<p class="empty-state">Aucun appel pour le moment.</p>`;
-  return `<section class="section panel" id="appels-recents"><h2>Appels récents</h2>${corps}</section>`;
+  return `<section class="section panel" id="appels-recents" data-volet="recents"><h2>Appels récents</h2>${corps}</section>`;
 }
 
 function contactDuNumero(numero) {
@@ -1094,16 +1105,21 @@ function vueTelephone(personne) {
   const suspension = suspendu
     ? `<p class="notice">La ligne est suspendue sur l’appareil perdu. Le numéro ${echapper(personne.numero)} reste le vôtre.</p>`
     : "";
-  return `<div class="telephone-app">
-    <aside class="avis-appareil" role="note"><p><strong>Téléphoner d’ici</strong></p><p>Le téléphone fonctionne sur un téléphone, en acceptant les autorisations demandées, comme le micro. Il fonctionne aussi sur un ordinateur muni d’un casque d’écoute avec micro branché.</p></aside>
-    <div class="telephone-corps">
+  const onglets = ONGLETS_TELEPHONE.map((onglet) => {
+    const actif = onglet.id === ongletTelephone;
+    return `<button type="button" id="onglet-telephone-${onglet.id}" class="segmente-onglet" role="tab" aria-selected="${actif}" aria-controls="telephone-volets" tabindex="${actif ? "0" : "-1"}" data-onglet-telephone="${onglet.id}"><span class="segmente-icone">${icone(onglet.symbole)}</span><span class="segmente-libelle">${onglet.texte}</span></button>`;
+  }).join("");
+  return `<div class="telephone-app" data-onglet="${ongletTelephone}">
+    <div class="segmente segmente-canaux telephone-onglets"><div class="segmente-piste" role="tablist" aria-label="Sections du téléphone" style="--onglets: 4">${onglets}</div></div>
+    <aside class="avis-appareil" role="note" data-volet="clavier"><p><strong>Téléphoner d’ici</strong></p><p>Le téléphone fonctionne sur un téléphone, en acceptant les autorisations demandées, comme le micro. Il fonctionne aussi sur un ordinateur muni d’un casque d’écoute avec micro branché.</p></aside>
+    <div class="telephone-corps" id="telephone-volets" role="tabpanel" aria-labelledby="onglet-telephone-${ongletTelephone}">
       <div class="telephone-principal">
-        <article class="panel numero-carte"><p class="etiquette">Votre numéro</p><p class="fait-valeur">${echapper(personne.numero)}</p><p>Ce numéro reste le vôtre, même depuis le téléphone de l’accueil. Le message d’accueil est votre voix. Le NIP n’est pas affiché.</p></article>
+        <article class="panel numero-carte" data-volet="clavier"><p class="etiquette">Votre numéro</p><p class="fait-valeur">${echapper(personne.numero)}</p><p>Ce numéro reste le vôtre, même depuis le téléphone de l’accueil. Le message d’accueil est votre voix. Le NIP n’est pas affiché.</p></article>
         ${suspension}
         ${htmlAppelsRecents(personne)}
         ${carnetContacts(personne)}
-        <section class="section"><h2>Boîte vocale</h2><div class="pile">${liste}</div></section>
-        ${panneauRecuperation(personne, "membre")}
+        <section class="section" id="boite-vocale" data-volet="messagerie"><h2>Boîte vocale</h2><div class="pile">${liste}</div></section>
+        <div data-volet="clavier">${panneauRecuperation(personne, "membre")}</div>
       </div>
       ${clavierTelephone(suspendu)}
     </div>
@@ -1181,7 +1197,7 @@ function panneauRecuperation(personne, role, options = {}) {
 function carnetContacts(personne) {
   const contacts = contactsPourRole(personne, "membre");
   const cartes = contacts.map((contact) => `<article class="panel contact-carte"><div class="contact-identite"><h3>${echapper(contact.nom)}</h3><p class="meta">${echapper(contact.lien)} · ${echapper(contact.numero)}</p></div><div class="actions"><button type="button" class="btn primary" data-appel="${echapper(contact.id)}">Appeler</button><button type="button" class="btn" data-texto-contact="${echapper(contact.id)}">Texto</button><button type="button" class="btn" data-retirer-contact="${echapper(contact.id)}">Retirer</button></div></article>`).join("");
-  return `<section class="section" id="contacts-utiles"><h2>Mes contacts utiles</h2><p class="meta">Ce carnet vous appartient. L’équipe ne voit pas ces numéros.</p><div class="pile">${cartes || `<p class="empty-state">Aucun contact pour le moment.</p>`}</div>
+  return `<section class="section" id="contacts-utiles" data-volet="contacts"><h2>Mes contacts utiles</h2><p class="meta">Ce carnet vous appartient. L’équipe ne voit pas ces numéros.</p><div class="pile">${cartes || `<p class="empty-state">Aucun contact pour le moment.</p>`}</div>
     <details class="panel replie"><summary>Ajouter un contact</summary><div class="replie-corps"><form class="panel" data-action="contact" novalidate>
       <div class="field"><label for="contact-nom">Nom</label><input id="contact-nom" name="nom" maxlength="80"></div>
       <div class="field"><label for="contact-lien">Lien</label><input id="contact-lien" name="lien" maxlength="80" placeholder="Proche, équipe, ressource"></div>
@@ -2946,6 +2962,22 @@ function echecAppel() {
   appelMinuterie = setTimeout(() => fermerAppel({ duree: "Appel non abouti" }), DELAI_RETOUR_MS);
 }
 
+// Change de section sans tout redessiner : le numéro en cours de composition reste là.
+function choisirOngletTelephone(id, { focus = true } = {}) {
+  if (!ONGLETS_TELEPHONE.some((onglet) => onglet.id === id)) return;
+  ongletTelephone = id;
+  const app = document.querySelector(".telephone-app");
+  if (!app) return;
+  app.dataset.onglet = id;
+  for (const bouton of app.querySelectorAll("[data-onglet-telephone]")) {
+    const actif = bouton.dataset.ongletTelephone === id;
+    bouton.setAttribute("aria-selected", String(actif));
+    bouton.tabIndex = actif ? 0 : -1;
+    if (actif && focus) bouton.focus();
+  }
+  document.getElementById("telephone-volets")?.setAttribute("aria-labelledby", `onglet-telephone-${id}`);
+}
+
 function lancerAppel(nom, numero) {
   const propre = String(numero || "").trim();
   if (!propre) {
@@ -3131,6 +3163,11 @@ function gererClicInterface(event) {
     texteUi.contactId = "";
     if (location.hash !== "#/membre/messages/textos") location.hash = "#/membre/messages/textos";
     else afficher();
+    return true;
+  }
+  const ongletTel = event.target.closest("[data-onglet-telephone]");
+  if (ongletTel) {
+    choisirOngletTelephone(ongletTel.dataset.ongletTelephone);
     return true;
   }
   const touche = event.target.closest("[data-touche]");
@@ -4800,6 +4837,10 @@ function onToucheSegment(event) {
   if (index < 0) return;
   event.preventDefault();
   const cible = onglets[prochainIndexOnglet(index, onglets.length, event.key)];
+  if (cible.dataset.ongletTelephone) {
+    choisirOngletTelephone(cible.dataset.ongletTelephone);
+    return;
+  }
   const href = cible.getAttribute("href") || "";
   if (href && location.hash !== href) {
     focusOngletClavier = true;
