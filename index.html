@@ -82,13 +82,6 @@
           <button type="button" role="radio" data-basculer="intervenant" aria-checked="false" tabindex="-1"><span class="pilule-texte">Intervenant</span></button>
         </div>
         <div class="outils">
-          <div class="minuteur-session" id="minuteur-session" role="group" aria-label="Temps de session restant" hidden>
-            <svg class="minuteur-icone" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="13" r="8" fill="none" stroke="currentColor" stroke-width="2"/><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M12 9v4l2.5 2M9.5 2.5h5"/></svg>
-            <span class="minuteur-libelle">Session</span>
-            <time class="minuteur-temps" id="minuteur-temps">10:00</time>
-            <button type="button" class="btn minuteur-prolonger" id="prolonger-session" aria-label="Prolonger la session de 5 minutes" hidden>+5 min</button>
-            <span class="sr-only" id="minuteur-annonce" aria-live="polite"></span>
-          </div>
           <button type="button" class="btn" id="quitter">Cacher l’écran</button>
           <button type="button" class="btn btn-deconnexion" data-deconnecter>Se déconnecter</button>
           <button type="button" class="btn btn-theme" id="theme" aria-pressed="false" aria-label="Activer le thème sombre" title="Activer le thème sombre">
@@ -113,7 +106,16 @@
         </div>
       </div>
     </header>
-    <p class="demo-banner" id="bandeau-demo" role="note">Démo — données fictives.<span id="bandeau-reglage" hidden></span></p>
+    <div class="barre-session" id="barre-session">
+      <div class="minuteur-session" id="minuteur-session" role="group" aria-label="Temps de session restant" hidden>
+        <svg class="minuteur-icone" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="13" r="8" fill="none" stroke="currentColor" stroke-width="2"/><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M12 9v4l2.5 2M9.5 2.5h5"/></svg>
+        <span class="minuteur-libelle">Temps de session</span>
+        <time class="minuteur-temps" id="minuteur-temps">10:00</time>
+        <button type="button" class="btn minuteur-prolonger" id="prolonger-session" aria-label="Prolonger la session de 5 minutes" hidden>+5 min</button>
+        <span class="sr-only" id="minuteur-annonce" aria-live="polite"></span>
+      </div>
+      <p class="demo-banner" id="bandeau-demo" role="note">Démo — données fictives.<span id="bandeau-reglage" hidden></span></p>
+    </div>
     <main id="admin-main" tabindex="-1">
       <p class="chargement" role="status" data-chargement>Chargement de votre espace…</p>
       <noscript>
@@ -160,6 +162,7 @@
   <dialog id="prolonger-dialogue" class="prolonger-dialogue" aria-labelledby="prolonger-titre" aria-describedby="prolonger-texte">
     <form id="prolonger-form" novalidate>
       <h2 id="prolonger-titre">Prolonger la session de 5&nbsp;minutes</h2>
+      <p class="prolonger-decompte-bloc" aria-hidden="true"><span class="prolonger-decompte" id="prolonger-decompte">15</span><span>secondes avant la déconnexion</span></p>
       <p id="prolonger-texte">Par sécurité, confirmez que c’est bien vous. Il reste <strong id="prolonger-restant">5:00</strong>.</p>
       <div class="field">
         <label for="prolonger-mot">Mot de passe</label>
@@ -168,6 +171,7 @@
         <span class="field-error" id="prolonger-erreur" hidden></span>
       </div>
       <div class="actions">
+        <button type="button" class="btn prolonger-quitter" id="prolonger-deconnecter">Se déconnecter</button>
         <button type="button" class="btn" id="prolonger-annuler">Annuler</button>
         <button type="submit" class="btn primary" id="prolonger-confirmer">Prolonger de 5 min</button>
       </div>

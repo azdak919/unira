@@ -18,9 +18,15 @@ import { baseReliee, creerStockage } from "./lib/stockage.js";
 
 const NOM_COOKIE = "unira_session";
 const NOM_COOKIE_ADMIN = "unira_admin";
-// Session courte, pour un appareil partagé : 10 minutes, puis il faut se reconnecter.
-// On peut prolonger de 5 minutes, seulement quand il en reste 5 ou moins.
+// Session courte : 10 minutes côté usager (appareil souvent partagé), 30 minutes côté
+// intervenant (poste de travail), puis il faut se reconnecter. Mêmes protections des deux côtés :
+// on peut prolonger de 5 minutes, seulement quand il en reste 5 ou moins.
 export const DUREE_SECONDES = 10 * 60;
+export const DUREE_INTERVENANT_SECONDES = 30 * 60;
+
+export function dureeSession(espace) {
+  return espace === "intervenant" ? DUREE_INTERVENANT_SECONDES : DUREE_SECONDES;
+}
 export const PROLONGATION_SECONDES = 5 * 60;
 export const SEUIL_PROLONGER_SECONDES = 5 * 60;
 const DUREE_ADMIN = 8 * 60 * 60;
@@ -172,7 +178,7 @@ async function traiterArrivee(url, request, env) {
   if (url.searchParams.has("jeton")) {
     const maintenant = Date.now();
     const acces = await verifierJetonAcces(url.searchParams.get("jeton"), env, maintenant);
-    const session = acces ? expirationSession(acces.expiration, maintenant) : null;
+    const session = acces ? expirationSession(acces.expiration, maintenant, acces.espace) : null;
     if (!acces || session.maxAge < 1) return redirection("/connexion?lien=expire", null, 302);
     const cookie = await emettreCookie(env, acces.espace, session);
     const lieu = acces.espace === "intervenant" ? "/#/intervenant/tableau" : "/#/membre/accueil";
@@ -397,6 +403,7 @@ async function traiterSession(request, env, chemin, session) {
   const infos = (exp) => ({
     exp,
     maintenant,
+    duree: dureeSession(session.espace),
     prolongation: PROLONGATION_SECONDES,
     seuil: SEUIL_PROLONGER_SECONDES,
   });
@@ -637,8 +644,8 @@ async function signer(cleBrute, texte) {
 }
 
 async function emettreCookie(env, espace, session = null, compte = null) {
-  const exp = session?.exp ?? (Date.now() + DUREE_SECONDES * 1000);
-  const maxAge = session?.maxAge ?? DUREE_SECONDES;
+  const exp = session?.exp ?? (Date.now() + dureeSession(espace) * 1000);
+  const maxAge = session?.maxAge ?? dureeSession(espace);
   const chargeUtile = { exp, espace };
   if (compte) chargeUtile.compte = compte;
   if (Number.isFinite(session?.lim)) chargeUtile.lim = session.lim;
@@ -647,8 +654,8 @@ async function emettreCookie(env, espace, session = null, compte = null) {
   return enteteCookie(`${charge}.${signature}`, maxAge);
 }
 
-export function expirationSession(expirationLien, maintenant = Date.now()) {
-  const plafond = maintenant + DUREE_SECONDES * 1000;
+export function expirationSession(expirationLien, maintenant = Date.now(), espace = "membre") {
+  const plafond = maintenant + dureeSession(espace) * 1000;
   const exp = Math.min(plafond, expirationLien);
   // lim : la prolongation ne dépasse jamais l’échéance du lien d’accès.
   return { exp, maxAge: Math.floor((exp - maintenant) / 1000), lim: expirationLien };

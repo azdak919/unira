@@ -7,6 +7,7 @@ import {
   appliquerFiltreCalendrier,
   destinationRendezVous,
   etatCalendrierInitial,
+  heureActuelle,
   htmlCalendrierApercu,
   lieuCourt,
   rendezVousTries,
@@ -82,6 +83,8 @@ test("le ruban montre les sept jours, teinte les jours occupés et la date du jo
   assert.match(html, /class="calendrier-date-jour" aria-label="Aujourd’hui : 3 décembre 2026"/);
   assert.match(html, /calendrier-gros-chiffre" aria-hidden="true">3</);
   assert.match(html, /<strong>jeudi<\/strong><span>décembre 2026<\/span>/);
+  assert.match(html, /<time class="calendrier-horloge" data-horloge aria-label="Heure : \d{1,2}\u00a0h\u00a0\d{2}">/);
+  assert.equal(heureActuelle(new Date(2026, 11, 4, 9, 5)), "9\u00a0h\u00a005");
   assert.doesNotMatch(boutonJour(html, "2026-12-01"), /a-rendez-vous/);
   const samedi = boutonJour(html, "2026-12-05");
   assert.match(samedi, /fin de semaine/);

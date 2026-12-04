@@ -157,7 +157,12 @@ function formulaireRappel(aujourdhui, ouvert) {
   </form>`;
 }
 
-export function htmlCalendrierApercu({ rendezvous, aujourdhui, etat, ancreAgenda = "#/membre/agenda" }) {
+// L’heure qui s’affiche sous la date du jour, en français (« 11 h 05 »).
+export function heureActuelle(date = new Date()) {
+  return formaterHeure(`${date.getHours()}:${String(date.getMinutes()).padStart(2, "0")}`);
+}
+
+export function htmlCalendrierApercu({ rendezvous, aujourdhui, etat, ancreAgenda = "#/membre/agenda", maintenant = new Date() }) {
   const courant = { ...etatCalendrierInitial(), ...(etat || {}) };
   const jours = semaineCivile(aujourdhui);
   const compte = new Map();
@@ -180,7 +185,7 @@ export function htmlCalendrierApercu({ rendezvous, aujourdhui, etat, ancreAgenda
     : `<p class="empty-state">${messageVide(courant.portee)}</p>`;
   const jourCourant = dateUtc(aujourdhui);
   const enGros = jourCourant
-    ? `<p class="calendrier-date-jour" aria-label="Aujourd’hui : ${echapper(libelleDate(aujourdhui, false))}"><span class="calendrier-gros-chiffre" aria-hidden="true">${jourCourant.jour}</span><span class="calendrier-gros-texte" aria-hidden="true"><strong>${echapper(JOURS_LONGS[jourCourant.utc.getUTCDay()])}</strong><span>${echapper(MOIS_LONGS[jourCourant.mois - 1])} ${jourCourant.annee}</span></span></p>`
+    ? `<p class="calendrier-date-jour" aria-label="Aujourd’hui : ${echapper(libelleDate(aujourdhui, false))}"><span class="calendrier-gros-chiffre" aria-hidden="true">${jourCourant.jour}</span><span class="calendrier-gros-texte" aria-hidden="true"><strong>${echapper(JOURS_LONGS[jourCourant.utc.getUTCDay()])}</strong><span>${echapper(MOIS_LONGS[jourCourant.mois - 1])} ${jourCourant.annee}</span></span><time class="calendrier-horloge" data-horloge aria-label="Heure : ${echapper(heureActuelle(maintenant))}">${echapper(heureActuelle(maintenant))}</time></p>`
     : "";
   const libelleAjout = courant.ajout ? "Fermer" : "+ Rappel";
   const ariaAjout = courant.ajout ? "Fermer le formulaire" : "Ajouter un rappel";
