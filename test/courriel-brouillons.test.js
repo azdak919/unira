@@ -119,12 +119,13 @@ test("la lecture offre Répondre, Transférer, Marquer non lu et Supprimer ; la 
 test("le brouillon est enregistré à la saisie, avant chaque rendu et avant toute déconnexion", () => {
   assert.match(app, /function afficher\(options = \{\}\) \{\s*if \(sortieEnCours\) return;[\s\S]{0,120}enregistrerBrouillonCourant\(\);/);
   assert.match(app, /async function deconnecter\(\) \{\s*enregistrerBrouillonCourant\(\);/);
-  assert.match(app, /demarrerMinuteur\(\{ toast, avantDeconnexion: enregistrerBrouillonCourant \}\)/);
+  assert.match(app, /demarrerMinuteur\(\{ toast, avantDeconnexion: enregistrerBrouillonCourant, raisonPause: raisonPauseSession \}\)/);
   assert.match(app, /addEventListener\("pagehide", \(\) => \{ enregistrerBrouillonCourant\(\); \}\)/);
   assert.match(app, /closest\?\.\("#courriel-composer"\)\) brouillonDiffere\(\)/);
   assert.match(app, /form\.dataset\.envoye = "1";/);
-  // Le minuteur garde avant d’expirer, avant « Se déconnecter » et quand l’écran des 15 secondes s’ouvre.
-  assert.equal((minuteur.match(/garder\(\);/g) || []).length, 3);
+  // Le minuteur garde à toute fermeture (expiration, plafond, « Se déconnecter ») et quand l’écran des 15 secondes s’ouvre.
+  assert.equal((minuteur.match(/garder\(\);/g) || []).length, 2);
+  assert.match(minuteur, /const fermer = \(vers, titre, texte\) => \{\s*if \(fini\) return;\s*garder\(\);/);
 });
 
 test("le texte d’une zone de saisie n’est jamais transformé en balises de date", () => {

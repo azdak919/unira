@@ -193,8 +193,8 @@ import {
   libelleDuree,
 } from "./appel.js";
 import { memoriserRetour, transmettreRetour } from "./retours.js";
-import { demarrerMinuteur, motFourni } from "./minuteur-session.js";
-import { coffreResteOuvert, htmlCoffreVerrouille } from "./coffre.js";
+import { demarrerMinuteur } from "./minuteur-session.js";
+import { coffreResteOuvert, htmlCoffreVerrouille, motFourni } from "./coffre.js";
 import { brancherCanevas, remplacerApercuFichier } from "./canevas-signature.js";
 import { basculerModeConsentement, htmlEcranSignature, htmlPieceSignee, htmlRecueilConsentement } from "./consentement-ui.js";
 
@@ -913,32 +913,49 @@ function boutonDocumentLocal(personne, document) {
   return `<button type="button" class="btn" ${attribut}="${echapper(document.id)}" data-personne="${echapper(personne.id)}" data-pdf-titre="${echapper(document.nom)}">Ouvrir</button><button type="button" class="btn" data-telecharger-document="${echapper(document.id)}" data-personne="${echapper(personne.id)}">Télécharger</button>`;
 }
 
+// Une seule phrase d’état : on ne répète pas « Échéance », « Expire bientôt » et la date.
+function etatDocument(document) {
+  const quand = document.expiration ? formaterAvecArticle(document.expiration) : "";
+  if (document.validite === "expire") return { classe: "pill pill-expire", texte: quand ? `Expiré ${quand}` : "Expiré" };
+  if (document.validite === "bientot") return { classe: "pill pill-recue", texte: quand ? `Expire ${quand}` : "Expire bientôt" };
+  return { classe: "", texte: quand ? `Valide jusqu’${quand.startsWith("le ") ? "au " + quand.slice(3) : "à " + quand}` : "Valide" };
+}
+
+function boutonVoirDocument(personne, document) {
+  if (document.contenuLocal) return boutonDocumentLocal(personne, document);
+  if (document.pdf) return `<button type="button" class="btn" data-ouvrir-pdf="${echapper(document.pdf)}" data-pdf-titre="${echapper(document.nom)}">Ouvrir</button>`;
+  return `<button type="button" class="btn" data-voir="${echapper(document.id)}">Voir</button>`;
+}
+
 function carteDocument(personne, document) {
   const verrouille = depotVerrouille(personne);
-  const voir = verrouille
-    ? `<p class="meta">Le dépôt est verrouillé.</p>`
-    : `<div class="actions">${document.contenuLocal ? boutonDocumentLocal(personne, document) : document.pdf ? `<button type="button" class="btn" data-ouvrir-pdf="${echapper(document.pdf)}" data-pdf-titre="${echapper(document.nom)}">Ouvrir</button>` : `<button type="button" class="btn" data-voir="${echapper(document.id)}">Voir le spécimen</button>`}${boutonRenouvellement(personne, document)}</div>`;
-  const categorie = CATEGORIES[document.categorie] || libelleClasse(document.classe);
+  const etat = etatDocument(document);
   const empreinte = document.empreinte
     ? `<p class="empreinte-ligne"><span class="meta">Empreinte SHA-256</span><span class="empreinte">${echapper(document.empreinte)}</span></p>`
     : "";
   const visuel = document.consentementAcces
     ? (document.image ? `<img class="apercu-consentement" alt="Aperçu du document déposé" src="${document.image}">` : "")
     : vignetteDocument(personne, document);
-  return `<article class="panel doc-carte" id="document-${echapper(document.id)}">
-    ${verrouille ? "" : visuel}
-    <div>
-      <h2>${echapper(document.nom)}</h2>
-      <p class="meta">${echapper(categorie)}${document.organisme ? ` · ${echapper(document.organisme)}` : ""}${document.fichier ? ` · ${echapper(document.fichier)}` : ""}${document.expiration ? ` · expire ${echapper(formaterAvecArticle(document.expiration))}` : ""}</p>
-      ${ligneEcheance(document)}
-      ${document.deposePar === "intervenant" ? `<p class="meta">Déposé par l’équipe d’accompagnement · ${echapper(scenario.organisme.nom)}</p>` : ""}
-      <div class="doc-badges">${badgeValidite(document)}<span class="pill pill-cours">${echapper(document.conservation || document.papier || "Original à confirmer")}</span></div>
-      ${voir}
-      ${lireRoute().role === "membre"
-        ? `<details class="doc-details"><summary>Partage et détails</summary>${controlePartage(personne, document)}${journalDocument(document)}${empreinte}</details>`
-        : `${empreinte}${journalDocument(document)}${controlePartage(personne, document)}`}
+  const original = document.conservation || document.papier || "";
+  const parEquipe = document.deposePar === "intervenant" ? ` · Déposé par ${echapper(scenario.organisme.nom)}` : "";
+  return `<li class="doc-ligne" id="document-${echapper(document.id)}">
+    ${verrouille ? "" : `<div class="doc-vignette">${visuel}</div>`}
+    <div class="doc-texte">
+      <h4>${echapper(document.nom)}</h4>
+      <p class="meta">${echapper(document.organisme || "")}${parEquipe}</p>
+      <p class="doc-etat">${etat.classe ? `<span class="${etat.classe}">${echapper(etat.texte)}</span>` : `<span>${echapper(etat.texte)}</span>`}${original ? `<span class="meta"> · ${echapper(original.replace(/\.$/, ""))}</span>` : ""}</p>
+      <details class="doc-details"><summary>Partage et historique</summary>${controlePartage(personne, document)}${journalDocument(document)}${empreinte}</details>
     </div>
-  </article>`;
+    <div class="doc-actions">${verrouille ? `<p class="meta">Dépôt verrouillé</p>` : boutonVoirDocument(personne, document)}</div>
+  </li>`;
+}
+
+function ligneARenouveler(personne, document) {
+  const etat = etatDocument(document);
+  const action = renouvellementPrepare(personne, document)
+    ? `<p class="meta">Renouvellement préparé</p>`
+    : `<button type="button" class="btn" data-renouveler="${echapper(document.id)}">Préparer le renouvellement</button>`;
+  return `<li class="panel a-faire-ligne"><div><strong>${echapper(document.nom)}</strong><p class="meta">${echapper(etat.texte)}${document.delai ? ` · ${echapper(document.delai)}` : ""}</p></div>${action}</li>`;
 }
 
 function optionsTypesDocument() {
@@ -991,38 +1008,33 @@ function formulaireDepot(role) {
     </form>`;
 }
 
-function ligneEcheance(document) {
-  if (!document.delai && !document.expiration) return "";
-  const morceaux = [];
-  if (document.delai) morceaux.push(document.delai);
-  if (document.expiration) morceaux.push(formaterJusqua(document.expiration));
-  return `<p class="echeance-doc"><span class="pill pill-recue">Échéance</span> <span>${echapper(morceaux.join(" · "))}</span></p>`;
-}
-
-function barreFiltresDocuments() {
-  const boutons = [
-    ["tous", "Tous"],
-    ["identite", "Identité"],
-    ["impots", "Impôts"],
-    ["sante", "Santé"],
-    ["logement", "Logement"],
-    ["aide", "Aide financière"],
-    ["justice", "Justice"],
-    ["bientot", "Expire bientôt"],
-  ];
-  return `<div class="actions filtres-documents">${boutons.map(([id, libelle]) => `<button type="button" class="btn" data-filtre-document="${id}" aria-pressed="${filtreDocument === id ? "true" : "false"}">${libelle}</button>`).join("")}</div>`;
-}
-
 function vueDocumentsMembre(personne) {
-  const visibles = personne.documents.filter((document) => passeFiltreDocument(document, filtreDocument));
-  const cartes = visibles.map((document) => carteDocument(personne, document)).join("");
-  return `${avisVerrou(personne)}
-    ${htmlDemandes(personne, "document")}
-    <details class="panel replie" id="depot-replie"><summary>Ajouter un document</summary><div class="replie-corps">${formulaireDepot("membre")}</div></details>
-    ${barreFiltresDocuments()}
-    <section class="section"><div class="doc-grille">${cartes || `<p class="empty-state">Aucun document pour ce filtre.</p>`}</div></section>
-    <p class="meta">Les documents Justice restent privés, sauf si vous les partagez vous-même.</p>
-    <details class="panel replie" id="identite-replie"${identiteUi.ouvert || identiteUi.jeton ? " open" : ""}><summary>Pièce d’identité par code QR</summary><div class="replie-corps">${htmlIdentite(identiteUi, Date.now())}</div></details>`;
+  const documents = personne.documents || [];
+  const aRenouveler = documents.filter((document) => document.validite === "bientot" || document.validite === "expire");
+  const demandes = htmlDemandes(personne, "document");
+  const aFaire = demandes || aRenouveler.length
+    ? `<section class="section" aria-labelledby="coffre-afaire-titre"><h2 id="coffre-afaire-titre">À faire</h2>
+        ${demandes}
+        ${aRenouveler.length ? `<ul class="liste-a-faire">${aRenouveler.map((document) => ligneARenouveler(personne, document)).join("")}</ul>` : ""}
+      </section>`
+    : "";
+  const groupes = Object.entries(CATEGORIES).map(([cle, titre]) => {
+    const liste = documents.filter((document) => (document.categorie || "identite") === cle);
+    if (!liste.length) return "";
+    const note = cle === "justice" ? `<p class="meta">Ces documents restent privés, sauf si vous les partagez vous-même.</p>` : "";
+    return `<section class="doc-groupe" aria-labelledby="doc-groupe-${cle}"><h3 id="doc-groupe-${cle}">${echapper(titre)} <span class="meta">${liste.length}</span></h3>${note}<ul class="liste-docs">${liste.map((document) => carteDocument(personne, document)).join("")}</ul></section>`;
+  }).join("");
+  return `<div class="coffre-page">
+    ${avisVerrou(personne)}
+    ${aFaire}
+    <section class="section" aria-labelledby="coffre-docs-titre">
+      <div class="coffre-entete"><h2 id="coffre-docs-titre">Mes documents <span class="meta">${documents.length}</span></h2></div>
+      <details class="panel replie" id="depot-replie"><summary>Ajouter un document</summary><div class="replie-corps">${formulaireDepot("membre")}</div></details>
+      ${groupes || `<p class="empty-state">Aucun document pour le moment.</p>`}
+    </section>
+    <details class="panel replie" id="identite-replie"${identiteUi.ouvert || identiteUi.jeton ? " open" : ""}><summary>Montrer une pièce d’identité par code QR</summary><div class="replie-corps">${htmlIdentite(identiteUi, Date.now())}</div></details>
+    <p class="meta coffre-note">Le coffre se referme dès que vous quittez cette page.</p>
+  </div>`;
 }
 
 function clavierTelephone(suspendu) {
@@ -2526,6 +2538,18 @@ function toast(texte) {
   zone.classList.add("visible");
   window.clearTimeout(toastTimer);
   toastTimer = window.setTimeout(() => zone.classList.remove("visible"), 4200);
+}
+
+// Le décompte de session s’arrête pendant un appel et pendant la rédaction d’un message.
+function raisonPauseSession() {
+  if (appelUi && appelUi.phase === "encours") return "appel";
+  const main = document.getElementById("admin-main");
+  if (!main) return "";
+  const champs = main.querySelectorAll("textarea, #courriel-composer input[name=\"objet\"], #courriel-composer input[name=\"destinataire\"]");
+  for (const champ of champs) {
+    if (String(champ.value || "").trim()) return "redaction";
+  }
+  return "";
 }
 
 function figerDates(html) {
@@ -4870,7 +4894,7 @@ function demarrer() {
       }
     }
   }, 1000);
-  demarrerMinuteur({ toast, avantDeconnexion: enregistrerBrouillonCourant });
+  demarrerMinuteur({ toast, avantDeconnexion: enregistrerBrouillonCourant, raisonPause: raisonPauseSession });
   // Fermer l’onglet ou recharger garde aussi le brouillon.
   window.addEventListener("pagehide", () => { enregistrerBrouillonCourant(); });
   afficher();

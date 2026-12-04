@@ -4041,6 +4041,8 @@ h3 > a.nom-lien {
 .outils-demo[open] > summary::after { transform: rotate(-135deg) translateY(-2px); }
 .outils-demo-corps { display: grid; justify-items: start; gap: 0.125rem; }
 .outils-demo-corps .lien-texte { min-height: 44px; }
+.pied-licence { margin: 0; color: var(--muted-foreground); font-size: 0.75rem; }
+.pied-licence a { color: inherit; display: inline-flex; align-items: center; min-height: 1.5rem; }
 
 /* Revue UI : tout repli ressemble à un bouton, avec un chevron. */
 details.replie > summary,
@@ -4239,83 +4241,10 @@ html.dark .btn[aria-pressed="true"] { border-color: var(--accent-foreground); bo
 }
 .agenda-col-avenir > .section { margin-top: 0.5rem; }
 
-/* Minuteur de session : dans l’en-tête, centré entre le titre et le sélecteur.
-   Neutre tant qu’il reste plus de 5 minutes. À 5 minutes ou moins : rouge plein, plus gros,
-   avec une pulsation ; la dernière minute, plus fort encore. */
-/* La colonne du minuteur ne descend jamais sous sa largeur : c’est le titre qui cède en dernier. */
+/* En-tête : le titre à gauche, les actions à droite. Pas de compte à rebours (voir minuteur-session.js). */
 .admin-header {
-  grid-template-columns: minmax(0, max-content) minmax(max-content, 1fr) auto;
-  grid-template-areas: "title session actions";
-}
-.minuteur-session[hidden] { display: none; }
-.minuteur-session {
-  grid-area: session;
-  justify-self: center;
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-  min-height: 2.5rem;
-  padding: 0.25rem 1rem;
-  border: 1px solid var(--border);
-  border-radius: var(--rayon-pilule);
-  background: var(--card);
-  color: var(--muted-foreground);
-  font-size: 0.875rem;
-  font-weight: 600;
-  white-space: nowrap;
-  transition: background-color 0.2s, color 0.2s, transform 0.2s;
-}
-.minuteur-icone { width: 1.1rem; height: 1.1rem; flex: none; }
-.minuteur-temps {
-  min-width: 2.7em;
-  color: var(--foreground);
-  font-size: 1.125rem;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-}
-.minuteur-prolonger {
-  min-height: 2.25rem;
-  padding: 0 1rem;
-  border: 0;
-  border-radius: var(--rayon-pilule);
-  background: #fff;
-  color: #991b1b;
-  font-size: 0.875rem;
-  font-weight: 600;
-}
-.minuteur-session.bientot {
-  padding: 0.25rem 0.375rem 0.25rem 1.25rem;
-  border: 2px solid #991b1b;
-  background: #dc2626;
-  color: #fff;
-  font-size: 1rem;
-  box-shadow: 0 0 0 4px rgb(220 38 38 / 0.25), 0 6px 18px rgb(153 27 27 / 0.35);
-  transform: scale(1.05);
-  animation: minuteur-pulse 1.6s ease-in-out infinite;
-}
-.minuteur-session.bientot .minuteur-temps { color: #fff; font-size: 1.375rem; }
-.minuteur-session.urgent { background: #991b1b; animation-duration: 0.8s; }
-@keyframes minuteur-pulse {
-  0%, 100% { box-shadow: 0 0 0 4px rgb(220 38 38 / 0.25), 0 6px 18px rgb(153 27 27 / 0.35); }
-  50% { box-shadow: 0 0 0 10px rgb(220 38 38 / 0.08), 0 6px 18px rgb(153 27 27 / 0.35); }
-}
-html.dark .minuteur-session.bientot { background: #dc2626; border-color: #fecaca; color: #fff; }
-html.dark .minuteur-session.bientot .minuteur-temps { color: #fff; }
-html.dark .minuteur-session.urgent { background: #b91c1c; }
-@media (prefers-reduced-motion: reduce) {
-  .minuteur-session, .minuteur-session.bientot { animation: none; transition: none; transform: none; }
-}
-html.leger .minuteur-session { animation: none; }
-/* Écran moyen : le mot « Temps de session » cède la place, l’icône et le temps restent. */
-@media (max-width: 89.99rem) {
-  .minuteur-libelle { display: none; }
-  .minuteur-session { padding-inline: 0.75rem; }
-}
-/* Écran moyen avec barre latérale : « Se déconnecter » passe dans la barre latérale (toujours visible),
-   pour laisser au titre et au minuteur la place dans l’en-tête. */
-@media (min-width: 48rem) and (max-width: 89.99rem) {
-  .admin-header .btn-deconnexion { display: none; }
-  .pied-deconnexion { display: inline-flex; }
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: "title actions";
 }
 /* Écran étroit avec barre latérale : sélecteur et boutons plus serrés, pour garder le titre entier. */
 @media (min-width: 48rem) and (max-width: 79.99rem) {
@@ -4324,26 +4253,18 @@ html.leger .minuteur-session { animation: none; }
   .outils { gap: 0.25rem; }
   .outils .btn { padding-inline: 0.75rem; }
   #quitter { white-space: nowrap; }
-  .minuteur-session.bientot { padding-left: 0.75rem; transform: none; }
-  .minuteur-session.bientot .minuteur-temps { font-size: 1.25rem; }
   /* Plutôt que de couper « Bonjour Mathieu », le titre passe sur deux lignes. */
-  .admin-header { grid-template-columns: minmax(min-content, max-content) minmax(max-content, 1fr) auto; }
   #titre { white-space: normal; overflow: visible; text-overflow: clip; font-size: 1.25rem; line-height: 1.15; }
 }
-/* Téléphone : le minuteur rejoint la ligne du titre, à droite. */
+/* Téléphone : marque et thème, puis le sélecteur, puis le titre. */
 @media (max-width: 47.99rem) {
   .admin-header {
     grid-template-columns: minmax(0, 1fr) auto;
     grid-template-areas:
       "brand theme"
       "switch switch"
-      "title session";
+      "title title";
   }
-  .minuteur-session { justify-self: end; }
-}
-@media (forced-colors: active) {
-  .minuteur-session { border: 1px solid CanvasText; }
-  .minuteur-session.bientot, .minuteur-session.urgent { outline: 3px solid CanvasText; }
 }
 .session-expiree {
   position: fixed;
@@ -4402,11 +4323,10 @@ html.dark .etapes-question > li::before { background: #e7b4d8; color: #1a1418; }
 
 /* Prolonger : écran assombri et flouté, mot de passe fictif déjà inscrit. */
 .prolonger-dialogue { width: min(26rem, calc(100vw - 2rem)); }
-.prolonger-dialogue::backdrop { background: rgb(20 12 18 / 0.7); backdrop-filter: blur(6px); }
-.prolonger-dialogue h2 { margin-top: 0; font-size: 1.25rem; }
-.prolonger-dialogue .field input { width: 100%; letter-spacing: 0.15em; }
-.prolonger-dialogue .meta { margin: 0.375rem 0 0; }
+.prolonger-dialogue::backdrop { background: rgb(20 12 18 / 0.5); backdrop-filter: blur(4px); }
 #prolonger-restant { font-variant-numeric: tabular-nums; }
+.prolonger-dialogue h2 { margin-top: 0; font-size: 1.25rem; }
+.prolonger-dialogue .meta { margin: 0.375rem 0 0; }
 
 /* Coffre-fort verrouillé : un écran calme, centré, le mot de passe fictif déjà inscrit. */
 .coffre-verrou {
@@ -4439,29 +4359,9 @@ html.dark .coffre-cadenas { color: #f0c4e4; }
 .coffre-pied { margin-top: 0.5rem; }
 
 /* Les 15 dernières secondes : la boîte s’ouvre seule, avec un gros décompte rouge. */
-.prolonger-decompte-bloc { display: none; }
-.prolonger-dialogue.dernieres { border-top: 6px solid #dc2626; }
-.prolonger-dialogue.dernieres .prolonger-decompte-bloc {
-  display: grid;
-  justify-items: center;
-  gap: 0.125rem;
-  margin: 0.25rem 0 0.75rem;
-  color: #991b1b;
-  font-weight: 600;
-  text-align: center;
-}
-.prolonger-decompte {
-  color: #dc2626;
-  font-size: 4rem;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-  line-height: 1;
-}
-html.dark .prolonger-dialogue.dernieres .prolonger-decompte-bloc { color: #fca5a5; }
-html.dark .prolonger-decompte { color: #f87171; }
 .prolonger-dialogue .actions { flex-wrap: wrap; }
 .prolonger-dialogue #prolonger-deconnecter { margin-right: auto; }
-.prolonger-dialogue.dernieres #prolonger-confirmer { flex: 1; min-height: 3rem; font-size: 1rem; }
+.prolonger-dialogue #prolonger-confirmer { flex: 1; }
 
 /* Petit écran : la date du jour et l’heure prennent toute la ligne, les liens passent dessous. */
 @media (max-width: 47.99rem) {
@@ -4588,3 +4488,47 @@ html.dark .billet-carte h3 .nom-lien,
 }
 
 .choix-protection > span { display: grid; gap: 0.125rem; }
+
+/* Coffre-fort : ce qui est à faire d’abord, puis les documents rangés par sorte, une ligne chacun. */
+.coffre-page { display: grid; gap: 1.5rem; }
+.coffre-page .section { margin: 0; }
+.coffre-page .section > h2, .coffre-entete h2 { margin: 0 0 0.75rem; font-size: 1.125rem; }
+.coffre-page .demandes-acces { margin: 0 0 0.5rem; }
+.demande-phrase { margin: 0.25rem 0; }
+.liste-a-faire, .liste-docs { display: grid; gap: 0.5rem; margin: 0; padding: 0; list-style: none; }
+.a-faire-ligne { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin: 0; }
+.a-faire-ligne p { margin: 0.25rem 0 0; }
+.a-faire-ligne .btn { flex: 0 0 auto; }
+.coffre-page #depot-replie { margin: 0 0 1rem; }
+.doc-groupe { margin: 0 0 1.25rem; }
+.doc-groupe h3 { margin: 0 0 0.5rem; font-size: 1rem; }
+.doc-groupe > .meta { margin: -0.25rem 0 0.5rem; }
+.doc-ligne {
+  display: grid;
+  grid-template-columns: 5.5rem minmax(0, 1fr) auto;
+  gap: 1rem;
+  align-items: start;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: var(--rayon-encart);
+  background: var(--card);
+}
+.doc-vignette .vignette { width: 5.5rem; height: 3.75rem; }
+.doc-vignette .vignette-cadre { transform: scale(0.16); }
+.doc-texte h4 { margin: 0; font-size: 1rem; }
+.doc-texte p { margin: 0.25rem 0 0; }
+.doc-etat { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem; }
+.doc-texte .doc-details { margin-top: 0.5rem; }
+.liste-docs details.doc-details > summary { display: inline-flex; width: auto; font-size: 0.875rem; }
+.coffre-page h2 .meta, .doc-groupe h3 .meta { display: inline; width: auto; margin-left: 0.25rem; font-weight: 400; }
+.doc-etat { display: block; font-size: 0.875rem; }
+.doc-etat .meta { display: inline; width: auto; }
+.doc-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; justify-content: flex-end; }
+.coffre-note { margin: 0; text-align: center; }
+@media (max-width: 40rem) {
+  .doc-ligne { grid-template-columns: 4rem minmax(0, 1fr); }
+  .doc-vignette .vignette { width: 4rem; height: 2.75rem; }
+  .doc-vignette .vignette-cadre { transform: scale(0.117); }
+  .doc-actions { grid-column: 2; justify-content: flex-start; }
+  .a-faire-ligne { flex-direction: column; align-items: stretch; }
+}

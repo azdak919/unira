@@ -113,7 +113,8 @@ test("la durée du cookie ne dépasse jamais l’expiration restante du lien", (
   const longue = expirationSession(MAINTENANT + 20 * 60 * 60 * 1000, MAINTENANT);
   assert.equal(longue.exp, MAINTENANT + 10 * 60 * 1000);
   assert.equal(longue.maxAge, 10 * 60);
-  assert.equal(longue.lim, MAINTENANT + 20 * 60 * 60 * 1000);
+  // Le plafond absolu de l’espace (4 h côté usager) passe avant un lien plus long.
+  assert.equal(longue.lim, MAINTENANT + 4 * 60 * 60 * 1000);
 
   const presqueEcoulee = expirationSession(MAINTENANT + 400, MAINTENANT);
   assert.equal(presqueEcoulee.maxAge, 0);

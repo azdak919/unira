@@ -486,6 +486,10 @@ function normes() {
           <p>Licence libre des polices Inter et Fraunces de l’interface. On peut les utiliser et les modifier sans redevance ni logiciel propriétaire.</p>
         </li>
         <li>
+          <p class="ligne">PDF.js, qrcode-generator, ALTCHA <span class="pastille en-place">En place</span></p>
+          <p>Briques libres (Apache-2.0 et MIT), servies par Unira : aucun script ni aucune police n’est chargé chez un tiers. <a href="/licences/">Voir toutes les licences</a>.</p>
+        </li>
+        <li>
           <p class="ligne"><a href="https://www.cai.gouv.qc.ca/protection-renseignements-personnels/sujets-et-domaines-dinteret/principaux-changements-loi-25" target="_blank" rel="noopener noreferrer">Loi 25 du Québec</a> <span class="pastille vise">Cadre visé</span></p>
           <p>Loi québécoise sur la protection des renseignements personnels. Pour Unira, elle vise un consentement qu’on donne et qu’on retire point par point, le moins de données possible, un journal des accès et un hébergement au Canada.</p>
         </li>
@@ -530,7 +534,7 @@ export function htmlConnexion({
     : texteAlerte(erreur, vueDemande ? "demande" : "connexion");
   const alerte = texte ? `<p class="erreur" role="alert">${texte}</p>` : "";
   const avisSession = !texte && sessionExpiree
-    ? `<p class="succes" role="status">Votre session a expiré, par sécurité (10 minutes côté usager, 30 minutes côté intervenant). Reconnectez-vous pour continuer.</p>`
+    ? `<p class="succes" role="status">Vous avez été déconnecté pour protéger vos informations, après un moment sans activité (10 minutes côté usager, 30 minutes côté intervenant). Vos brouillons sont gardés. Reconnectez-vous pour continuer.</p>`
     : "";
   const succes = !texte && demandeEnregistree
     ? `<p class="succes" role="status">Demande enregistrée. Vous pourrez vous connecter ici dès qu’elle aura été approuvée.</p>`

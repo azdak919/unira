@@ -316,7 +316,9 @@ test("l’écran Accès explique la demande et confirme le retrait deux fois", (
   assert.match(app, />Refuser</);
   assert.match(app, /<dt>Pour<\/dt>/);
   assert.match(app, /<dt>Durée<\/dt>/);
-  assert.match(ecrans, /<dt>Pour<\/dt>/);
+  // Les demandes de partage se lisent en une phrase : « X demande à voir : Y ».
+  assert.match(ecrans, /demande à voir : <strong>/);
+  assert.match(ecrans, /l’accès dure jusqu’à ce que vous le retiriez/);
   assert.match(ecrans, /Accepter/);
   assert.match(ecrans, /Refuser/);
   assert.match(app, /if \(!caseCompris\.checked\) return/);

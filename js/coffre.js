@@ -35,3 +35,8 @@ export function htmlCoffreVerrouille(role = "membre") {
     <p class="meta coffre-pied">Le coffre se referme dès que vous en sortez.</p>
   </section>`;
 }
+
+// Démo : le mot de passe est fictif ; on exige seulement qu’il soit présent.
+export function motFourni(valeur) {
+  return String(valeur ?? "").trim().length > 0;
+}
