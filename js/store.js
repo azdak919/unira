@@ -1134,6 +1134,47 @@ export function preparerRecuperation(personnes, personneId, voie, moment) {
   return { ok: true, personne };
 }
 
+// Démo seulement : en production, chaque collègue a son propre code, jamais affiché.
+export const COLLEGUES_DEMO = [
+  { id: "col-julie", nom: "Julie Tremblay", role: "Coordonnatrice", organisme: "Maison des Berges", code: "482913" },
+  { id: "col-marc", nom: "Marc-André Lavoie", role: "Intervenant", organisme: "Maison des Berges", code: "730551" },
+];
+
+// Première clé : l’intervenant présent avec la personne confirme son identité.
+export function poserPremiereCle(personnes, personneId, intervenant, moment) {
+  const personne = trouverPersonne(personnes, personneId);
+  const rec = personne?.recuperation;
+  if (!rec || rec.etat === "confirmee") return { ok: false, erreur: "etat" };
+  const nom = String(intervenant || "").trim();
+  if (!nom) return { ok: false, erreur: "intervenant" };
+  rec.etat = "premiere-cle";
+  rec.premiereCle = { nom, date: moment.date, heure: moment.heure };
+  noterAcces(personne, moment, `Récupération : première clé posée par ${nom}`);
+  return { ok: true, personne };
+}
+
+// Deuxième clé : un collègue du même organisme confirme avec son propre code.
+export function poserDeuxiemeCle(personnes, personneId, champs, moment, collegues = COLLEGUES_DEMO) {
+  const personne = trouverPersonne(personnes, personneId);
+  const rec = personne?.recuperation;
+  if (!rec || rec.etat !== "premiere-cle" || !rec.premiereCle) return { ok: false, erreur: "etat" };
+  const collegue = collegues.find((item) => item.id === champs?.collegue);
+  if (!collegue) return { ok: false, erreur: "collegue" };
+  if (collegue.nom === rec.premiereCle.nom) return { ok: false, erreur: "meme-personne" };
+  if (champs.organisme && collegue.organisme !== champs.organisme) return { ok: false, erreur: "organisme" };
+  if (String(champs.code ?? "").replace(/\s/g, "") !== collegue.code) {
+    noterAcces(personne, moment, `Récupération : code refusé pour ${collegue.nom}`);
+    return { ok: false, erreur: "code" };
+  }
+  rec.etat = "confirmee";
+  rec.deuxiemeCle = { nom: collegue.nom, role: collegue.role, date: moment.date, heure: moment.heure };
+  rec.date = moment.date;
+  rec.heure = moment.heure;
+  noterAcces(personne, moment, `Récupération confirmée à deux clés : ${rec.premiereCle.nom} et ${collegue.nom}`);
+  return { ok: true, personne };
+}
+
+// Ancien raccourci, gardé pour les données existantes : passe par les deux clés.
 export function confirmerRecuperation(personnes, personneId, moment) {
   const personne = trouverPersonne(personnes, personneId);
   if (!personne?.recuperation || personne.recuperation.etat === "confirmee") {

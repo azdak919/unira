@@ -4012,3 +4012,14 @@ details.journal-bloc > summary { display: flex; align-items: center; min-height:
 details.doc-details > summary { display: flex; align-items: center; min-height: 44px; cursor: pointer; font-weight: 600; color: var(--prune); }
 html.dark details.doc-details > summary { color: var(--accent-foreground); }
 details.doc-details[open] > summary { margin-bottom: 0.5rem; }
+
+/* Espace intervenant : conformité et accès groupés par usager. */
+.zone-conformite { grid-column: 1 / -1; }
+.table-conformite { width: 100%; border-collapse: collapse; }
+.table-conformite th, .table-conformite td { text-align: left; padding: 0.55rem 0.4rem; border-top: 1px solid var(--border); vertical-align: top; }
+.table-conformite thead th { border-top: 0; font-size: 0.9rem; color: var(--muted-foreground); }
+.cles { list-style: none; padding: 0; margin: 0 0 0.75rem; display: grid; gap: 0.4rem; }
+.demo-note { font-style: italic; }
+.acces-usager h2 { margin: 0; }
+.acces-usager h3 { margin: 1rem 0 0.5rem; font-size: 1rem; }
+a.lien-cible { display: inline-flex; align-items: center; min-height: 44px; }
