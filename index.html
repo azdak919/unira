@@ -43,6 +43,9 @@
   <button type="button" class="quitter-rapidement" id="quitter-rapidement" title="Échap deux fois de suite quitte tout de suite. Un seul Échap ferme une fenêtre ou cache l’écran.">
     <span class="pilule-icone" aria-hidden="true">✕</span><span class="pilule-texte">Quitter rapidement</span>
   </button>
+  <button type="button" class="signaler-bogue" id="signaler-bogue" aria-label="Signaler un problème" title="Signaler un problème à l’administrateur d’Unira">
+    <span aria-hidden="true">🐛</span>
+  </button>
   <div class="admin-cadre">
   <div class="admin-app">
     <aside class="admin-sidebar">
@@ -125,6 +128,16 @@
       </div>
     </form>
   </dialog>
+  <dialog id="retirer-mon-acces" aria-labelledby="retirer-mon-titre">
+    <form>
+      <h2 id="retirer-mon-titre">Retirer mon accès&nbsp;?</h2>
+      <p id="retirer-mon-texte">Vous ne verrez plus cet accès. Il passera dans les accès passés, des deux côtés.</p>
+      <div class="actions">
+        <button type="button" class="btn" data-fermer-retrait-equipe>Annuler</button>
+        <button type="button" class="btn primary" id="retirer-mon-confirmer">Retirer mon accès</button>
+      </div>
+    </form>
+  </dialog>
   <dialog id="boite-revenir">
     <form method="dialog">
       <h2>Revenir aux données de départ&nbsp;?</h2>
@@ -136,6 +149,40 @@
     </form>
   </dialog>
   <script type="module" src="js/app.js"></script>
+  <dialog id="signalement" aria-labelledby="signalement-titre">
+    <form id="form-signalement" data-action="signalement" novalidate>
+      <h2 id="signalement-titre">Signaler un problème</h2>
+      <p>Le signalement va à l’administrateur d’Unira. L’écran courant est noté tout seul.</p>
+      <p class="meta">Écran : <span id="signalement-ecran">Accueil</span></p>
+      <input type="hidden" name="ecran" id="signalement-ecran-valeur" value="Accueil">
+      <fieldset class="choix-groupe" data-choix="types">
+        <legend>Type de problème</legend>
+        <div class="choix-cases">
+          <label class="ligne-choix"><input type="checkbox" name="types" value="affichage"> Affichage</label>
+          <label class="ligne-choix"><input type="checkbox" name="types" value="bouton"> Bouton qui ne répond pas</label>
+          <label class="ligne-choix"><input type="checkbox" name="types" value="texte"> Texte peu clair</label>
+          <label class="ligne-choix"><input type="checkbox" name="types" value="confidentialite"> Confidentialité ou accès</label>
+          <label class="ligne-choix"><input type="checkbox" name="types" value="autre" data-choix-autre="types"> Autre</label>
+        </div>
+        <div class="field choix-precision" data-precision-pour="types" hidden>
+          <label for="signalement-precision">Précision</label>
+          <input id="signalement-precision" name="types-precision" maxlength="160" autocomplete="off">
+        </div>
+      </fieldset>
+      <div class="field">
+        <label for="signalement-description">Description <span class="meta">(facultatif)</span></label>
+        <textarea id="signalement-description" name="description" maxlength="500" rows="3"></textarea>
+      </div>
+      <span class="field-error" id="erreur-signalement" hidden></span>
+      <div class="actions">
+        <button type="button" class="btn" data-fermer-signalement>Fermer</button>
+        <button type="submit" class="btn primary">Envoyer le signalement</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="appel-plein" class="appel-plein" aria-labelledby="appel-plein-titre">
+    <div id="appel-plein-corps"></div>
+  </dialog>
   <dialog id="visio" aria-labelledby="visio-titre">
     <div class="visio-barre">
       <h2 id="visio-titre">Salle d’attente</h2>

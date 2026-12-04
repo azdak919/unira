@@ -29,6 +29,17 @@ export const ENONCES_ADMIN = [
   valeur TEXT NOT NULL
 )`,
   `ALTER TABLE comptes ADD COLUMN derniere_connexion_le INTEGER`,
+  `CREATE TABLE IF NOT EXISTS signalements (
+  id TEXT PRIMARY KEY,
+  cree_le INTEGER NOT NULL,
+  genre TEXT NOT NULL,
+  ecran TEXT,
+  famille TEXT,
+  types TEXT,
+  precision TEXT,
+  description TEXT
+)`,
+  `CREATE INDEX IF NOT EXISTS idx_signalements_cree ON signalements (cree_le)`,
 ];
 
 const MODES = new WeakMap();

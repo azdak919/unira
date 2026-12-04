@@ -13,6 +13,7 @@ import { comparerHmac, normaliserIdentifiant, scellerEmpreinte, selFactice, vali
 import { htmlConnexion, htmlMessage } from "./lib/pages.js";
 import { demandesOuvertes, reglagesPublics, lireReglages } from "./lib/reglages.js";
 import { espaceDuRole } from "./lib/roles.js";
+import { enregistrerSignalement, lireSignalements } from "./lib/signalements.js";
 import { baseReliee, creerStockage } from "./lib/stockage.js";
 
 const NOM_COOKIE = "unira_session";
@@ -70,6 +71,7 @@ export async function onRequest(contexte) {
   }
   if (chemin === "/admin") return traiterAdmin(contexte);
   if (chemin === "/demo/reglages") return reponseReglagesDemo(request, env);
+  if (chemin === "/api/signalements" || chemin === "/api/suggestions") return traiterSignalement(request, env, chemin);
 
   if (estActifPublic(chemin) || estPageSortie(chemin)) return proteger(await next());
 
@@ -432,7 +434,7 @@ async function traiterAdmin(contexte) {
     const statut = resultat.erreur && resultat.erreur !== "indisponible" ? 400 : 200;
     return renduAdmin(env, session, url, { ...resultat, statut });
   }
-  const onglet = ["comptes", "liens", "journal", "reglages"].includes(resultat.onglet) ? resultat.onglet : "comptes";
+  const onglet = ["comptes", "liens", "journal", "reglages", "signalements"].includes(resultat.onglet) ? resultat.onglet : "comptes";
   return redirection(`/admin?onglet=${onglet}`, null, 303);
 }
 
@@ -447,6 +449,24 @@ async function reponseReglagesDemo(request, env) {
   return reponseJson(reglagesPublics(reglages));
 }
 
+async function traiterSignalement(request, env, chemin) {
+  if (request.method !== "POST") return reponseJson({ erreur: "Méthode refusée." }, 405);
+  const lecture = await sessionActive(request, env);
+  if (lecture.indisponible) return reponseJson({ erreur: "Comptes indisponibles." }, 503);
+  if (!lecture.session) return reponseJson({ erreur: "Connexion requise." }, 401);
+  if (!origineFiable(request)) return reponseJson({ erreur: "Origine refusée." }, 403);
+  let corps;
+  try {
+    corps = await request.json();
+  } catch {
+    return reponseJson({ erreur: "Message illisible." }, 400);
+  }
+  const genre = chemin === "/api/suggestions" ? "autre" : "bogue";
+  const resultat = await enregistrerSignalement(env, { ...corps, genre });
+  if (!resultat.ok) return reponseJson({ erreur: "Le signalement est incomplet." }, 400);
+  return reponseJson({ ok: true });
+}
+
 function pageAdminRefusee() {
   return reponseHtml(htmlMessage({
     titre: "Session expirée",
@@ -458,7 +478,7 @@ function pageAdminRefusee() {
 
 function ongletDemande(url, impose) {
   const valeur = impose || url.searchParams.get("onglet") || "comptes";
-  return ["comptes", "liens", "journal", "reglages"].includes(valeur) ? valeur : "comptes";
+  return ["comptes", "liens", "journal", "reglages", "signalements"].includes(valeur) ? valeur : "comptes";
 }
 
 async function renduAdmin(env, session, url, extra = {}) {
@@ -478,11 +498,12 @@ async function renduAdmin(env, session, url, extra = {}) {
   } catch {
     comptesIndisponibles = true;
   }
-  const [liens, journal, reglages, mode] = await Promise.all([
+  const [liens, journal, reglages, mode, signalements] = await Promise.all([
     lireLiens(env),
     lireJournal(env, onglet === "journal" ? categorie : ""),
     lireReglages(env),
     modeStockageAdmin(env),
+    lireSignalements(env),
   ]);
   const statut = extra.statut || 200;
   return reponseHtml(htmlEspaceAdmin({
@@ -492,6 +513,7 @@ async function renduAdmin(env, session, url, extra = {}) {
     comptes,
     liens,
     journal,
+    signalements,
     reglages,
     filtre: {
       q: url.searchParams.get("q") || "",

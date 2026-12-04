@@ -2,6 +2,7 @@
    Fragments d’interface : courriel, messagerie, notes, partage. */
 
 import { echapper, extrait, formaterAdresse, formaterDateCourte, formaterDateLongue, formaterHeure, formaterMoment } from "./texte.js";
+import { CHOIX, htmlCases } from "./choix.js";
 import {
   TIERS,
   chargeUtileJeton,
@@ -41,7 +42,7 @@ export function htmlControlesPartage(personne, element, type) {
   return `<div class="partage-controles">${htmlBadgesPartage(personne, element)}<label class="ligne-choix"><input type="checkbox" data-partage-cible="equipe" data-element-type="${echapper(type)}" data-element-id="${echapper(element.id)}"${equipe ? " checked" : ""}> Partager avec mon équipe d’accompagnement</label><label class="ligne-choix"><input type="checkbox" data-partage-cible="tiers" data-element-type="${echapper(type)}" data-element-id="${echapper(element.id)}"${tiers ? " checked" : ""}> Tiers autorisé</label>${select}</div>`;
 }
 
-export function htmlDemandes(personne, type) {
+export function htmlDemandes(personne, type, etiquette = "Demande") {
   const demandes = demandesEnAttente(personne, type || "");
   if (!demandes.length) return "";
   const cartes = demandes.map((demande) => {
@@ -53,7 +54,7 @@ export function htmlDemandes(personne, type) {
     const qui = demande.demandeur === "tiers" ? libelleTiers(demande.tiersType) : "Votre équipe";
     const pour = titreElement(element, demande.elementType);
     return `<article class="panel demande-carte">
-      <p class="etiquette">Demande</p>
+      <p class="etiquette">${echapper(etiquette)}</p>
       <h3>${echapper(qui)}</h3>
       <dl class="demande-faits">
         <div><dt>Pour</dt><dd>${echapper(pour)}</dd></div>
@@ -222,13 +223,25 @@ export function htmlMessagerie(personne, etat) {
   return `<div class="messagerie-cadre"><div class="messagerie-app${ouvert ? " est-lecture" : ""}"><div class="conversations-colonne"><div class="messagerie-outils"><button type="button" class="btn primary" data-nouveau-texto aria-pressed="${nouveau ? "true" : "false"}">Nouveau message</button></div><ul class="conversations" aria-label="Conversations">${lignes || `<li><p class="empty-state">Aucun message.</p></li>`}</ul></div><div class="fil-zone">${fil}</div></div></div>`;
 }
 
+const CONTEXTES_NOTE = {
+  "note-rappel": "À apporter à la convocation de la Clinique du Quai.",
+  "note-logement": "Dossier transmis à l’office. Aucune offre confirmée.",
+  "note-suivi": "Rencontre à la Maison des Berges, bureau 2.",
+};
+
+function contexteNote(note) {
+  const texte = note?.contexte || CONTEXTES_NOTE[note?.id] || "";
+  if (!texte) return "";
+  return `<p class="meta note-contexte">${echapper(texte)}</p>`;
+}
+
 export function htmlNotes({ personne, role, notes, privees, recherche, selection, brouillon, choixPersonne }) {
   const question = String(recherche || "").trim().toLocaleLowerCase("fr");
   const visibles = notes.filter((note) => {
     if (!question) return true;
     return `${note.titre} ${note.texte}`.toLocaleLowerCase("fr").includes(question);
   });
-  const lignes = visibles.map((note) => `<li><button type="button" class="note-ligne${note.id === selection ? " active" : ""}" data-note="${echapper(note.id)}" aria-pressed="${note.id === selection ? "true" : "false"}"><strong>${echapper(note.titre || "Sans titre")}${note.epingle ? " · Épinglée" : ""}</strong><small>${echapper(formaterMoment(note.date, note.heure))}</small><span>${echapper(extrait(note.texte, 80))}</span></button></li>`).join("");
+  const lignes = visibles.map((note) => `<li><button type="button" class="note-ligne${note.id === selection ? " active" : ""}" data-note="${echapper(note.id)}" aria-pressed="${note.id === selection ? "true" : "false"}"><strong>${echapper(note.titre || "Sans titre")}${note.epingle ? " · Épinglée" : ""}</strong><small>${echapper(formaterMoment(note.date, note.heure))}${note.categorie ? ` · ${echapper(note.categorie)}` : ""}</small><span>${echapper(extrait(note.texte, 80))}</span></button></li>`).join("");
   const caches = role === "intervenant"
     ? privees.map((note) => `<li class="note-privee"><span>Note privée · ${echapper(formaterMoment(note.date, note.heure))}</span><button type="button" class="btn" data-demander-acces="note" data-element-id="${echapper(note.id)}" data-personne="${echapper(personne.id)}">Demander l’accès</button></li>`).join("")
     : "";
@@ -242,8 +255,8 @@ export function htmlNotes({ personne, role, notes, privees, recherche, selection
     ? ""
     : `<div class="actions">${note && !brouillon ? `<button type="button" class="btn" data-epingler-note="${echapper(note.id)}" data-epingle="${note.epingle ? "non" : "oui"}">${note.epingle ? "Désépingler" : "Épingler"}</button><button type="button" class="btn" data-supprimer-note="${echapper(note.id)}">Supprimer</button>` : ""}<button class="btn primary" type="submit">Enregistrer</button></div>`;
   const editeur = lectureSeule
-    ? `<article class="note-lecture"><h2>${echapper(note.titre || "Sans titre")}</h2>${badge}<p class="texte-libre">${echapper(note.texte)}</p><p class="meta">${echapper(formaterMoment(note.date, note.heure))}</p></article>`
-    : `<form class="note-editeur" data-action="note" novalidate><input type="hidden" name="id" value="${brouillon ? "" : echapper(note?.id || "")}"><div class="field"><label for="note-titre">Titre</label><input id="note-titre" name="titre" maxlength="120" value="${echapper(titre)}"></div><div class="field"><label for="note-texte">Texte</label><textarea id="note-texte" name="texte" maxlength="4000">${echapper(texte)}</textarea><span class="field-error" id="erreur-note" hidden></span></div>${partage}${actions}</form>`;
+    ? `<article class="note-lecture"><h2>${echapper(note.titre || "Sans titre")}</h2>${badge}${contexteNote(note)}<p class="texte-libre">${echapper(note.texte)}</p><p class="meta">${echapper(formaterMoment(note.date, note.heure))}</p></article>`
+    : `<form class="note-editeur" data-action="note" novalidate><input type="hidden" name="id" value="${brouillon ? "" : echapper(note?.id || "")}">${htmlCases({ nom: "categorie", legende: "Catégorie", options: CHOIX.notes })}${contexteNote(note)}<div class="field"><label for="note-titre">Titre <span class="meta">(facultatif)</span></label><input id="note-titre" name="titre" maxlength="120" value="${echapper(titre)}"></div><div class="field"><label for="note-texte">Texte</label><textarea id="note-texte" name="texte" maxlength="4000">${echapper(texte)}</textarea><span class="field-error" id="erreur-note" hidden></span></div>${partage}${actions}</form>`;
   return `<div class="notes-app"><div class="notes-liste">${choixPersonne || ""}<div class="notes-outils"><label class="sr-only" for="recherche-notes">Rechercher</label><input id="recherche-notes" type="search" value="${echapper(recherche || "")}" placeholder="Rechercher"><button type="button" class="btn primary" data-nouvelle-note>Nouvelle note</button></div><ul>${lignes}${caches || (!lignes ? `<li><p class="empty-state">Aucune note.</p></li>` : "")}</ul></div><div class="notes-detail">${note || brouillon ? editeur : `<p class="empty-state">Choisissez une note.</p>`}</div></div>`;
 }
 
@@ -254,7 +267,8 @@ export function htmlPlanifier(role, personnesHtml) {
   return `<form class="panel" id="planifier-rencontre" data-action="rendezvous" novalidate>
     <h2>Planifier une rencontre</h2>
     ${personne}
-    <div class="field"><label for="rdv-objet">Titre</label><input id="rdv-objet" name="objet" maxlength="120"></div>
+    ${htmlCases({ nom: "categorie", legende: "Type de rencontre", options: CHOIX.rencontres, obligatoire: false })}
+    <div class="field"><label for="rdv-objet">Titre <span class="meta">(facultatif si un type est coché)</span></label><input id="rdv-objet" name="objet" maxlength="120"></div>
     <div class="grille-formulaire">
       <div class="field"><label for="rdv-date">Date</label><input id="rdv-date" name="date" type="date"></div>
       <div class="field"><label for="rdv-heure">Heure</label><input id="rdv-heure" name="heure" type="time" value="10:00"></div>

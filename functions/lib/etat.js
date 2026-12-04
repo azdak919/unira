@@ -11,6 +11,7 @@ function creer() {
     liens: new Map(),
     journal: [],
     reglages: new Map(),
+    signalements: [],
   };
 }
 

@@ -235,11 +235,12 @@ export function ajouterNote(personnes, personneId, champs, moment) {
   if (!texte) return { ok: false, erreur: "vide" };
   const note = {
     id: nouvelId("note"),
-    titre: String(champs.titre ?? "").trim().slice(0, 120),
+    titre: String(champs.titre ?? "").trim().slice(0, 120) || String(champs.categorie ?? "").split(",")[0].trim().slice(0, 120),
     texte: texte.slice(0, 4000),
     date: moment.date,
     heure: moment.heure,
     modifie: `${moment.date}T${moment.heure}`,
+    categorie: String(champs.categorie ?? "").trim().slice(0, 160),
     epingle: false,
     auteur: champs.auteur === "intervenant" ? "intervenant" : "membre",
     partageEquipe: false,
@@ -262,6 +263,7 @@ export function modifierNote(personnes, noteId, champs, moment, auteur) {
     const texte = String(champs.texte ?? note.texte).trim();
     if (!texte) return { ok: false, erreur: "vide", personne, note };
     note.titre = String(champs.titre ?? note.titre).trim().slice(0, 120);
+    if (champs.categorie != null) note.categorie = String(champs.categorie).trim().slice(0, 160);
     note.texte = texte.slice(0, 4000);
     note.modifie = `${moment.date}T${moment.heure}`;
     note.date = moment.date;
