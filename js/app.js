@@ -39,7 +39,9 @@ import {
   enregistrerConsentementDeja,
   ajouterContact,
   ajouterLettre,
-  confirmerRecuperation,
+  COLLEGUES_DEMO,
+  poserDeuxiemeCle,
+  poserPremiereCle,
   contactsPourRole,
   dateIsoLocale,
   heureIsoLocale,
@@ -168,6 +170,7 @@ import {
   htmlCalendrierApercu,
 } from "./calendrier-apercu.js";
 import {
+  ACCES_STANDARDS,
   CHOIX,
   appliquerAccesComplet,
   basculerPrecision,
@@ -259,6 +262,7 @@ let filtreDemarche = { personne: "", statut: "" };
 let rechercheUsager = "";
 let ajoutUsagerOuvert = false;
 let signatureSurPlace = null;
+let perteAConfirmer = null;
 let filtreBillet = "tous";
 let filtreDocument = "tous";
 let agenda = { mois: "", jour: "", evenement: "", personne: "" };
@@ -695,30 +699,36 @@ function pastilleAccesEquipe(personne) {
 }
 
 function vueAccesIntervenant() {
-  const lignes = { actifs: [], attente: [], inactifs: [], aSigner: [] };
-  for (const personne of personnes) {
+  const groupes = personnes.map((personne) => {
     const comptes = classerAcces(personne);
     const visibles = (liste) => liste.filter((acces) => accesEquipeActif(personne) || acces.equipeSoins || acces.elements || acces.consentement || acces.formulaire);
-    for (const acces of visibles(comptes.actifs)) lignes.actifs.push(carteAcces(acces, personne, "intervenant"));
-    for (const acces of visibles(comptes.aSigner || [])) lignes.aSigner.push(carteAcces(acces, personne, "intervenant"));
-    for (const acces of visibles(comptes.attente)) lignes.attente.push(carteAcces(acces, personne, "intervenant"));
-    for (const acces of visibles(comptes.inactifs)) lignes.inactifs.push(carteAcces(acces, personne, "intervenant"));
-  }
-  const formulaire = `<p class="fil"><a href="#/intervenant/tableau">Choisir un usager</a> pour demander un accès.</p>`;
-  const fiches = personnes.map((personne) => {
+    const cartes = (liste) => visibles(liste).map((acces) => carteAcces(acces, personne, "intervenant", { compact: true })).join("");
+    const enAttente = `${cartes(comptes.aSigner || [])}${cartes(comptes.attente)}`;
+    const actifs = cartes(comptes.actifs);
+    const passes = cartes(comptes.inactifs);
+    if (!enAttente && !actifs && !passes) return "";
+    const nbAttente = visibles(comptes.aSigner || []).length + visibles(comptes.attente).length;
+    const nbActifs = visibles(comptes.actifs).length;
     const fiche = fichePourRole(personne, "intervenant");
-    const titre = `<h3><a class="nom-lien" href="#/intervenant/personnes/${echapper(personne.id)}">${echapper(nomComplet(personne))}</a></h3>`;
-    if (!fiche) return `<article class="panel">${titre}<p class="meta">Fiche non partagée.</p></article>`;
-    return `<article class="panel">${titre}<p>${echapper(fiche.langue)}. ${echapper(fiche.joindre)}</p>${ligneCanaux(fiche)}<p class="texte-libre">${echapper(fiche.accessibilite)}</p><p class="meta">${echapper(fiche.demarches)}</p></article>`;
-  }).join("");
-  return `<p class="lede">Qui a accès, pour quoi, et pour combien de temps. Sans consentement déjà noté, c’est la personne qui accepte.</p>
-    ${lignes.aSigner.length ? sectionAcces("Formulaires à signer", lignes.aSigner.join(""), "", true) : ""}
-    ${sectionAcces("Demandes", lignes.attente.join(""), "Aucune demande.", true)}
-    ${sectionAcces("Accès en cours", lignes.actifs.join(""), "Aucun accès en cours.", true)}
-    ${sectionAcces("Accès passés", lignes.inactifs.join(""), "Aucun accès passé.", true)}
-    <section class="section"><h2>Ce que la personne veut qu’on sache</h2><div class="pile">${fiches}</div></section>
-    <section class="section"><h2>Choix de la personne</h2><p class="meta">Ces choix se règlent chez la personne. Vous ne les changez pas.</p><div class="pile">${personnes.map((personne) => `<article class="panel"><h3><a class="nom-lien" href="#/intervenant/personnes/${echapper(personne.id)}">${echapper(nomComplet(personne))}</a></h3><p>Papiers\u00a0: ${personne.consentements.partage ? "partagés" : "fermés"}. Textos\u00a0: ${personne.consentements.textos ? "oui" : "non"}. Courrier\u00a0: ${personne.consentements.ouvrirCourrier ? "peut être ouvert" : "remettre fermé"}.${aideGeneraliseeActive(personne) || accesCompletActif(personne) ? " Accès complet activé." : ""}</p></article>`).join("")}</div></section>
-    ${formulaire}`;
+    const ficheHtml = fiche
+      ? `<p>${echapper(fiche.langue)}. ${echapper(fiche.joindre)}</p>${ligneCanaux(fiche)}<p class="texte-libre">${echapper(fiche.accessibilite)}</p><p class="meta">${echapper(fiche.demarches)}</p>`
+      : `<p class="meta">Fiche non partagée.</p>`;
+    const choix = `<p>Papiers\u00a0: ${personne.consentements.partage ? "partagés" : "fermés"}. Textos\u00a0: ${personne.consentements.textos ? "oui" : "non"}. Courrier\u00a0: ${personne.consentements.ouvrirCourrier ? "peut être ouvert" : "remettre fermé"}.${aideGeneraliseeActive(personne) || accesCompletActif(personne) ? " Accès complet activé." : ""}</p><p class="meta">Ces choix se règlent chez la personne. Vous ne les changez pas.</p>`;
+    return `<section class="panel acces-usager" aria-labelledby="acces-usager-${echapper(personne.id)}">
+      <h2 id="acces-usager-${echapper(personne.id)}"><a class="nom-lien lien-cible" href="#/intervenant/personnes/${echapper(personne.id)}">${echapper(nomComplet(personne))}</a></h2>
+      <p class="meta">${nbActifs} accès en cours${nbAttente ? ` · ${nbAttente} en attente` : ""}</p>
+      ${enAttente ? `<h3>En attente</h3><div class="pile">${enAttente}</div>` : ""}
+      ${actifs ? `<h3>En cours</h3><div class="pile">${actifs}</div>` : ""}
+      <details class="replie"><summary>Accès passés, fiche et choix</summary><div class="replie-corps">
+        ${passes ? `<div class="pile">${passes}</div>` : `<p class="meta">Aucun accès passé.</p>`}
+        <h3>Ce que la personne veut qu’on sache</h3>${ficheHtml}
+        <h3>Choix de la personne</h3>${choix}
+      </div></details>
+    </section>`;
+  }).filter(Boolean).join("");
+  return `<p class="lede">Un bloc par usager : ce qui attend, ce qui est en cours. Sans consentement déjà noté, c’est la personne qui accepte.</p>
+    <div class="pile">${groupes || `<p class="empty-state">Aucun accès pour le moment.</p>`}</div>
+    <p class="fil"><a href="#/intervenant/tableau">Choisir un usager</a> pour demander un consentement.</p>`;
 }
 
 function sessionFermee() {
@@ -1102,20 +1112,46 @@ function phrasePliIntervenant(pli) {
 function panneauRecuperation(personne, role) {
   const relais = personne.relais || { organisme: "Lauberivière", confiance: "" };
   const rec = personne.recuperation;
-  const etat = rec?.etat === "confirmee"
-    ? `Récupération confirmée ${formaterAvecArticle(rec.date, rec.heure)}, avec ${rec.voie === "confiance" ? (rec.confiance || "votre personne de confiance") : rec.organisme}.`
-    : rec
-      ? `Récupération préparée sans téléphone ni courriel, avec ${rec.voie === "confiance" ? (rec.confiance || "votre personne de confiance") : rec.organisme}.`
-      : "Le compte s’ouvre et se récupère sans téléphone ni courriel, avec un relais de confiance ou une personne désignée.";
-  const actions = role === "membre"
-    ? `<button type="button" class="btn primary" data-recuperation="relais">Avec ${echapper(relais.organisme)}</button><button type="button" class="btn" data-recuperation="confiance">Avec ${echapper(relais.confiance || "ma personne de confiance")}</button>`
-    : rec && rec.etat !== "confirmee"
-      ? `<button type="button" class="btn primary" data-confirmer-recuperation="${echapper(personne.id)}">Confirmer la récupération accompagnée</button>`
-      : "";
-  const accompagnement = role === "membre"
-    ? `Une personne de ${relais.organisme} peut vous accompagner sur place. ${relais.confiance || "Votre personne de confiance"} peut aussi être présente.`
-    : `Une personne de ${relais.organisme} peut l’accompagner sur place. Sa personne de confiance peut aussi être présente.`;
-  return `<section class="section" id="recuperation"><h2>Récupération sans appareil</h2><p>${echapper(etat)}</p><p class="meta">${echapper(accompagnement)}</p>${actions ? `<div class="actions">${actions}</div>` : ""}</section>`;
+  const avec = rec ? (rec.voie === "confiance" ? (rec.confiance || "votre personne de confiance") : rec.organisme) : "";
+  if (role === "membre") {
+    const etat = rec?.etat === "confirmee"
+      ? `C’est fait. Votre accès est rétabli ${formaterAvecArticle(rec.date, rec.heure)}.`
+      : rec?.etat === "premiere-cle"
+        ? "Votre identité est vérifiée. Une deuxième personne de l’équipe confirme, puis c’est fait."
+        : rec
+          ? `C’est prêt. Passez avec ${avec} pour retrouver votre accès, sans téléphone ni courriel.`
+          : "Vous pourrez retrouver votre accès sans téléphone ni courriel, avec quelqu’un de confiance.";
+    const actions = `<button type="button" class="btn primary" data-recuperation="relais">Avec ${echapper(relais.organisme)}</button><button type="button" class="btn" data-recuperation="confiance">Avec ${echapper(relais.confiance || "ma personne de confiance")}</button>`;
+    return `<section class="section" id="recuperation"><h2>Retrouver mon accès</h2><p>${echapper(etat)}</p>${rec?.etat === "confirmee" ? "" : `<div class="actions">${actions}</div>`}</section>`;
+  }
+  const regle = `<p class="meta">Double clé : deux personnes de ${echapper(scenario.organisme.nom)} confirment. Vous, avec la personne devant vous, puis un collègue avec son propre code. Personne, seul, ne peut redonner un accès.</p>`;
+  let corps;
+  if (!rec) {
+    corps = `<p>Aucune récupération en cours. Elle se prépare quand la personne signale un appareil perdu.</p>`;
+  } else if (rec.etat === "confirmee") {
+    const cles = rec.premiereCle && rec.deuxiemeCle ? ` Clés : ${rec.premiereCle.nom} et ${rec.deuxiemeCle.nom}.` : "";
+    corps = `<p><span class="pill pill-repondue">Confirmée</span> ${echapper(formaterAvecArticle(rec.date, rec.heure))}, avec ${echapper(avec)}.${echapper(cles)}</p>`;
+  } else if (rec.etat === "premiere-cle") {
+    const options = COLLEGUES_DEMO
+      .filter((item) => item.organisme === scenario.organisme.nom && item.nom !== rec.premiereCle?.nom)
+      .map((item) => `<option value="${echapper(item.id)}">${echapper(item.nom)} · ${echapper(item.role)}</option>`).join("");
+    corps = `<ol class="cles">
+        <li><span class="pill pill-repondue">Clé 1</span> ${echapper(rec.premiereCle?.nom || "")}, ${echapper(formaterAvecArticle(rec.premiereCle?.date, rec.premiereCle?.heure))}</li>
+        <li><span class="pill pill-recue">Clé 2</span> En attente d’un collègue</li>
+      </ol>
+      <form class="panel" data-action="deuxieme-cle" novalidate>
+        <input type="hidden" name="personne" value="${echapper(personne.id)}">
+        <div class="field"><label for="cle-collegue-${echapper(personne.id)}">Collègue qui confirme</label><select id="cle-collegue-${echapper(personne.id)}" name="collegue">${options}</select></div>
+        <div class="field"><label for="cle-code-${echapper(personne.id)}">Son code d’accès</label><input id="cle-code-${echapper(personne.id)}" name="code" type="password" inputmode="numeric" autocomplete="off" maxlength="12"></div>
+        <p class="meta demo-note">Démo : code de Julie Tremblay 482913, de Marc-André Lavoie 730551.</p>
+        <span class="field-error" id="erreur-cle-${echapper(personne.id)}" hidden></span>
+        <div class="actions"><button class="btn primary" type="submit">Confirmer la deuxième clé</button></div>
+      </form>`;
+  } else {
+    corps = `<p>Préparée avec ${echapper(avec)} ${echapper(formaterAvecArticle(rec.date, rec.heure))}.</p>
+      <div class="actions"><button type="button" class="btn primary" data-premiere-cle="${echapper(personne.id)}">Clé 1 : j’ai vérifié l’identité avec la personne</button></div>`;
+  }
+  return `<section class="section" id="recuperation"><h2>Récupération à double clé</h2>${regle}${corps}</section>`;
 }
 
 function carnetContacts(personne) {
@@ -1410,6 +1446,45 @@ function zoneMessages(personne) {
   </section>`;
 }
 
+function journalAccesUsager(personne) {
+  const lignes = [];
+  for (const entree of personne?.accesEquipe?.journal || []) lignes.push({ date: entree.date, heure: entree.heure, texte: entree.action });
+  for (const document of personne?.documents || []) {
+    for (const vu of document.consultations || []) lignes.push({ date: vu.date, heure: vu.heure, texte: `${vu.qui} a consulté « ${document.nom} »` });
+  }
+  return lignes.sort((a, b) => `${b.date}T${b.heure || ""}`.localeCompare(`${a.date}T${a.heure || ""}`));
+}
+
+function zoneConformite(personne) {
+  const actifs = listeAcces(personne).filter((acces) => acces.statut === "actif");
+  const rangees = ACCES_STANDARDS.map(([id, libelle]) => {
+    const couvrants = actifs.filter((acces) => acces.complet || (Array.isArray(acces.elements) && acces.elements.includes(id)));
+    const valeur = couvrants.length
+      ? `Oui · ${couvrants.map((acces) => `${acces.organisme}, ${String(acces.duree || "").toLowerCase()}`).join(" ; ")}`
+      : "Non";
+    return `<tr><th scope="row">${echapper(libelle)}</th><td>${echapper(valeur)}</td></tr>`;
+  }).join("");
+  const autres = actifs
+    .filter((acces) => !acces.complet && !(Array.isArray(acces.elements) && acces.elements.some((id) => ACCES_STANDARDS.some(([cle]) => cle === id))))
+    .map((acces) => `<li>${echapper(acces.organisme || phraseQui(acces))} : ${echapper(phrasePour(acces, personne))}</li>`).join("");
+  const journal = journalAccesUsager(personne);
+  const lignesJournal = journal.slice(0, 25).map((ligne) => `<li>${echapper(ligne.texte)} <span class="meta">${echapper(formaterMoment(ligne.date, ligne.heure))}</span></li>`).join("");
+  const recEnCours = personne.recuperation && personne.recuperation.etat !== "confirmee";
+  return `<section class="zone-usager zone-conformite" aria-labelledby="zone-conformite">
+    <h2 id="zone-conformite">Conformité</h2>
+    <p class="meta">Loi 25 et LPRPDE : ce qui est consenti, qui a vu quoi, et la récupération d’accès. La personne n’a pas à gérer ceci.</p>
+    <details class="replie"><summary>Consentements, point par point</summary><div class="replie-corps">
+      <table class="table-conformite"><caption class="sr-only">Ce que chaque consentement actif couvre</caption><thead><tr><th scope="col">Accès</th><th scope="col">Consenti</th></tr></thead><tbody>${rangees}</tbody></table>
+      ${autres ? `<h3>Autres accès en cours</h3><ul class="liste-claire">${autres}</ul>` : ""}
+      <p class="meta">Pour changer un point, demandez un nouveau consentement ci-dessus. La personne peut tout retirer de son côté.</p>
+    </div></details>
+    <details class="replie"><summary>Journal des accès (${journal.length})</summary><div class="replie-corps">
+      ${lignesJournal ? `<ul class="journal">${lignesJournal}</ul>` : `<p class="meta">Aucune entrée pour le moment.</p>`}
+    </div></details>
+    <details class="replie"${recEnCours ? " open" : ""}><summary>Récupération à double clé${recEnCours ? " · en cours" : ""}</summary><div class="replie-corps">${panneauRecuperation(personne, "intervenant")}</div></details>
+  </section>`;
+}
+
 function vueEspaceUsager(personne) {
   return `<div class="espace-usager">
     ${htmlEnteteUsager(personne)}
@@ -1419,6 +1494,7 @@ function vueEspaceUsager(personne) {
       ${zoneDocuments(personne)}
       ${zoneSuivi(personne)}
       ${zoneBillets(personne)}
+      ${zoneConformite(personne)}
     </div>
   </div>`;
 }
@@ -1608,7 +1684,9 @@ function vuePerte() {
       ? `<p class="meta">Remis ${echapper(formaterAvecArticle(personne.perte.date, personne.perte.heure))}.</p>`
       : depotVerrouille(personne)
         ? `<button type="button" class="btn primary" data-remise="${echapper(personne.id)}">Marquer l’appareil comme remis</button>`
-        : `<button type="button" class="btn primary" data-perte="${echapper(personne.id)}">Signaler une perte ou un vol</button>`;
+        : perteAConfirmer === personne.id
+          ? `<p class="notice">La ligne sera suspendue et le dépôt verrouillé sur l’appareil perdu. Le numéro ne change pas.</p><button type="button" class="btn primary" data-perte="${echapper(personne.id)}" data-perte-confirmee>Oui, signaler la perte pour ${echapper(personne.prenom)}</button><button type="button" class="btn" data-perte-annuler>Annuler</button>`
+          : `<button type="button" class="btn primary" data-perte="${echapper(personne.id)}">Signaler une perte ou un vol</button>`;
     return `<article class="panel"><h2><a class="nom-lien" href="#/intervenant/personnes/${echapper(personne.id)}">${echapper(nomComplet(personne))}</a></h2><p class="meta">${echapper(personne.numero)}</p>${etapesPerte(personne.perte)}<div class="actions">${action}</div>${panneauRecuperation(personne, "intervenant")}</article>`;
   }).join("");
   return `<p class="lede">Objectif\u00a0: moins de 48 h. Le signalement suspend la ligne et verrouille le dépôt sur l’appareil perdu. Le numéro ne change pas. Sans téléphone ni courriel, l’ouverture et la récupération se font avec un relais de confiance ou une personne désignée.</p><div class="pile">${cartes}</div>`;
@@ -3359,16 +3437,16 @@ function onClic(event) {
       : "Récupération préparée avec le relais de confiance.");
     return;
   }
-  const confirmerRecup = event.target.closest("[data-confirmer-recuperation]");
-  if (confirmerRecup) {
-    const resultat = confirmerRecuperation(personnes, confirmerRecup.dataset.confirmerRecuperation, momentDemo(scenario));
+  const premiereCle = event.target.closest("[data-premiere-cle]");
+  if (premiereCle) {
+    const resultat = poserPremiereCle(personnes, premiereCle.dataset.premiereCle, nomIntervenant(), momentDemo(scenario));
     if (!resultat.ok) {
       toast("Préparez d’abord la récupération avec la personne.");
       return;
     }
     sauvegarder();
     afficher({ focus: "recuperation" });
-    toast("Récupération accompagnée confirmée.");
+    toast("Clé 1 posée. Un collègue confirme maintenant avec son code.");
     return;
   }
   const appel = event.target.closest("[data-appel]");
@@ -3449,8 +3527,20 @@ function onClic(event) {
     telechargerAttestation(membreDemo());
     return;
   }
+  if (event.target.closest("[data-perte-annuler]")) {
+    perteAConfirmer = null;
+    afficher();
+    return;
+  }
   const perteBtn = event.target.closest("[data-perte]");
+  if (perteBtn && !perteBtn.hasAttribute("data-perte-confirmee")) {
+    perteAConfirmer = perteBtn.dataset.perte;
+    afficher();
+    document.querySelector("[data-perte-confirmee]")?.focus();
+    return;
+  }
   if (perteBtn) {
+    perteAConfirmer = null;
     const resultat = signalerPerte(personnes, perteBtn.dataset.perte, momentDemo(scenario));
     if (!resultat.ok) return;
     sauvegarder();
@@ -3887,6 +3977,29 @@ function onEnvoyer(event) {
   }
   if (form.dataset.action === "consentement") {
     recueillirConsentement(form, donnees, moment);
+    return;
+  }
+  if (form.dataset.action === "deuxieme-cle") {
+    const personneId = String(donnees.get("personne") || "");
+    const resultat = poserDeuxiemeCle(personnes, personneId, {
+      collegue: donnees.get("collegue"),
+      code: donnees.get("code"),
+      organisme: scenario.organisme.nom,
+    }, moment);
+    if (!resultat.ok) {
+      const messages = {
+        code: "Ce code ne correspond pas. Le collègue entre son propre code.",
+        "meme-personne": "La deuxième clé doit venir d’une autre personne.",
+        collegue: "Choisissez le collègue qui confirme.",
+        organisme: "Le collègue doit être du même organisme.",
+      };
+      montrerErreur(form, messages[resultat.erreur] || "La deuxième clé n’a pas pu être posée.", `#cle-code-${personneId}`);
+      sauvegarder();
+      return;
+    }
+    sauvegarder();
+    afficher({ focus: "recuperation" });
+    toast("Récupération confirmée à deux clés. L’accès est rétabli.");
     return;
   }
   if (form.dataset.action === "signer-consentement") {
