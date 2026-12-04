@@ -37,6 +37,11 @@
       if (meta) meta.setAttribute("content", sombre ? "#1a1418" : "#fffcfd");
     })();
   </script>
+<noscript><style>
+  /* Sans JavaScript, on cache les boutons qui ne répondraient pas. */
+  .admin-header-actions, .admin-nav, .admin-sidebar-foot, [data-chargement],
+  #quitter-rapidement, #signaler-bogue { display: none !important; }
+</style></noscript>
 </head>
 <body>
   <a class="admin-skip" href="#admin-main">Aller au contenu</a>
@@ -51,7 +56,7 @@
     <aside class="admin-sidebar">
       <div class="admin-brand">
         <strong class="mot-unira">Unira</strong>
-        <small id="marque-laterale">Mathieu Bérubé</small>
+        <small id="marque-laterale"></small>
       </div>
       <nav class="admin-nav" id="admin-nav" aria-label="Sections"></nav>
       <p class="admin-sidebar-foot">
@@ -64,7 +69,7 @@
     <header class="admin-header">
       <div class="admin-header-brand">
         <strong class="mot-unira">Unira</strong>
-        <small id="marque-mobile">Mathieu Bérubé</small>
+        <small id="marque-mobile"></small>
       </div>
       <h1 id="titre" tabindex="-1">Unira</h1>
       <div class="admin-header-actions">
@@ -99,8 +104,10 @@
     </header>
     <p class="demo-banner" id="bandeau-demo" role="note">Démo — données fictives.<span id="bandeau-reglage" hidden></span></p>
     <main id="admin-main" tabindex="-1">
+      <p class="chargement" role="status" data-chargement>Chargement de votre espace…</p>
       <noscript>
-        <p class="notice">Cette démo a besoin de JavaScript pour afficher les deux écrans.</p>
+        <p class="notice">Cette page a besoin de JavaScript. Ouvrez-la dans un autre navigateur, ou demandez de l’aide au comptoir.</p>
+        <p><a href="/sortie/">Fermer la session</a></p>
       </noscript>
     </main>
   </div>
