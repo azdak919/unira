@@ -3169,6 +3169,34 @@ html.dark .acces-attente { background: #4a3410; color: #fde68a; }
   .fil-zone .courriel-retour > a { display: none; }
 }
 
+/* Récupération d’accès : choisir un intervenant actif au dossier. */
+.rec-titre { margin: 1rem 0 0.25rem; font-size: 0.875rem; font-weight: 600; color: var(--muted-foreground); }
+.rec-liste { list-style: none; margin: 0 0 0.75rem; padding: 0; }
+.rec-liste > li + li { border-top: 1px solid var(--border); }
+.rec-ligne {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0 0.75rem;
+  width: 100%;
+  min-height: 3.5rem;
+  padding: 0.5rem 0.5rem;
+  border: 0;
+  border-radius: var(--rayon-carte);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+@media (hover: hover) and (pointer: fine) {
+  .rec-ligne:hover { background: var(--accent); }
+}
+.rec-ligne:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
+.rec-ligne[aria-pressed="true"] { background: var(--accent); }
+.rec-ligne[aria-pressed="true"]::after { content: "✓"; grid-column: 3; font-weight: 600; color: var(--accent-foreground); }
+.rec-texte { display: grid; min-width: 0; }
+
 /* ===================================================================
    Téléphone : une application de téléphone (Récents, Contacts, Messagerie vocale, clavier)
    =================================================================== */

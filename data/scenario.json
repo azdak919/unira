@@ -12,6 +12,14 @@
     "nom": "Nguyen",
     "role": "Intervenante communautaire"
   },
+  "personnel": [
+    { "id": "samira", "nom": "Samira Nguyen", "role": "Intervenante communautaire", "organisme": "Maison des Berges", "actif": true, "codeDemo": "615204" },
+    { "id": "col-julie", "nom": "Julie Tremblay", "role": "Coordonnatrice", "organisme": "Maison des Berges", "actif": true, "codeDemo": "482913" },
+    { "id": "col-marc", "nom": "Marc-André Lavoie", "role": "Intervenant", "organisme": "Maison des Berges", "actif": true, "codeDemo": "730551" },
+    { "id": "col-hugo", "nom": "Hugo Bélanger", "role": "Intervenant", "organisme": "Maison des Berges", "actif": false, "codeDemo": "204968" },
+    { "id": "lau-camille", "nom": "Camille Ouellet", "role": "Intervenante d’accueil", "organisme": "Lauberivière", "actif": true, "codeDemo": "390178" },
+    { "id": "lau-simon", "nom": "Simon Dufour", "role": "Intervenant d’accueil", "organisme": "Lauberivière", "actif": true, "codeDemo": "847362" }
+  ],
   "membreDemo": "mathieu",
   "ressources": [
     {
@@ -756,13 +764,11 @@
         }
       ],
       "relais": {
-        "organisme": "Lauberivière",
-        "confiance": ""
+        "organisme": "Lauberivière"
       },
       "recuperation": {
         "voie": "relais",
         "organisme": "Lauberivière",
-        "confiance": "",
         "etat": "prete",
         "date": "2026-11-30",
         "heure": "09:00"

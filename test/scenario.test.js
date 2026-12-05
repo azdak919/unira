@@ -18,7 +18,6 @@ import {
   changerAcces,
   changerStatutBillet,
   classerAcces,
-  confirmerRecuperation,
   confirmerRendezVous,
   contactsPourRole,
   dateRappelDomiciliation,
@@ -375,8 +374,10 @@ test("les cinq ajouts restent portables, privés et synchronisés", () => {
   assert.equal(mathieu.domiciliation.procuration.active, false);
   assert.equal(evenementsAgenda(mathieu).some((evenement) => evenement.id === "domiciliation"), true);
 
-  assert.equal(preparerRecuperation(personnes, "mathieu", "confiance", moment).personne.recuperation.voie, "confiance");
-  assert.equal(confirmerRecuperation(personnes, "mathieu", moment).personne.recuperation.etat, "confirmee");
+  assert.equal(preparerRecuperation(personnes, "mathieu", "confiance", moment).erreur, "voie");
+  // Maison des Berges a perdu son accès plus haut : ses intervenants ne sont plus au dossier, il reste l’organisme.
+  assert.equal(preparerRecuperation(personnes, "mathieu", "intervenant", moment, { personnel: scenario.personnel, intervenant: "samira" }).erreur, "intervenant");
+  assert.equal(preparerRecuperation(personnes, "mathieu", "relais", moment, { personnel: scenario.personnel }).personne.recuperation.voie, "relais");
 
   const liste = envoyerMiniListe(personnes, "mathieu", ["res-soupe", "res-spot"], scenario.ressources, moment);
   assert.equal(liste.ok, true);

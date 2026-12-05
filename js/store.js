@@ -1227,51 +1227,120 @@ export function reglerProtection(personnes, personneId, valeur) {
   return { ok: true, personne };
 }
 
-export function preparerRecuperation(personnes, personneId, voie, moment) {
+// Qui peut accompagner une récupération d’accès. Une seule source de vérité :
+// - l’accès de l’organisme au dossier (statut « actif », date de fin non dépassée), tel que la personne
+//   le donne, le renouvelle ou le retire dans Accès ;
+// - le registre du personnel de l’organisme (scenario.personnel), où « actif » dit que l’employé est en poste.
+// Sans registre, personne n’est admis : le refus est la valeur par défaut.
+export function accesValide(acces, aujourdhui) {
+  if (!acces || acces.statut !== "actif") return false;
+  if (!acces.dateFin) return true;
+  return /^\d{4}-\d{2}-\d{2}$/.test(String(aujourdhui || "")) && String(acces.dateFin) >= aujourdhui;
+}
+
+export function employeActif(employe) {
+  return Boolean(employe) && employe.actif === true;
+}
+
+export function organismeRelais(personne) {
+  return String(personne?.relais?.organisme || accesEquipeSoins(personne || {})?.organisme || "").trim();
+}
+
+function versPersonnelPublic(employe) {
+  return { id: employe.id, nom: employe.nom, role: employe.role || "", organisme: employe.organisme };
+}
+
+// Intervenants actifs au dossier : employé en poste, dont l’organisme détient un accès valide et non expiré.
+export function intervenantsActifs(personne, personnel, aujourdhui) {
+  if (!personne || !Array.isArray(personnel)) return [];
+  const organismes = new Set(
+    listeAcces(personne).filter((acces) => accesValide(acces, aujourdhui)).map((acces) => acces.organisme),
+  );
+  return personnel
+    .filter((employe) => employeActif(employe) && organismes.has(employe.organisme))
+    .map(versPersonnelPublic);
+}
+
+// Personnel actif de l’organisme du dossier (le relais) : le recours quand aucun intervenant n’est actif.
+export function personnelActifOrganisme(personne, personnel) {
+  const organisme = organismeRelais(personne);
+  if (!organisme || !Array.isArray(personnel)) return [];
+  return personnel.filter((employe) => employeActif(employe) && employe.organisme === organisme).map(versPersonnelPublic);
+}
+
+// Toute personne qui peut poser une clé : intervenants actifs au dossier, ou personnel actif de l’organisme.
+export function validateursRecuperation(personne, personnel, aujourdhui) {
+  const vus = new Set();
+  return [...intervenantsActifs(personne, personnel, aujourdhui), ...personnelActifOrganisme(personne, personnel)]
+    .filter((employe) => (vus.has(employe.id) ? false : vus.add(employe.id)));
+}
+
+export function preparerRecuperation(personnes, personneId, voie, moment, contexte = {}) {
   const personne = trouverPersonne(personnes, personneId);
   if (!personne) return { ok: false, erreur: "personne" };
-  if (voie !== "relais" && voie !== "confiance") return { ok: false, erreur: "voie" };
-  const relais = personne.relais || {};
-  personne.recuperation = {
+  if (voie !== "relais" && voie !== "intervenant") return { ok: false, erreur: "voie" };
+  const recuperation = {
     voie,
-    organisme: relais.organisme || "Lauberivière",
-    confiance: relais.confiance || "",
+    organisme: organismeRelais(personne),
     etat: "prete",
     date: moment.date,
     heure: moment.heure,
   };
+  if (voie === "relais" && Array.isArray(contexte.personnel) && !personnelActifOrganisme(personne, contexte.personnel).length) {
+    return { ok: false, erreur: "personnel" };
+  }
+  if (voie === "intervenant") {
+    const choisi = intervenantsActifs(personne, contexte.personnel, moment.date)
+      .find((employe) => employe.id === contexte.intervenant);
+    if (!choisi) return { ok: false, erreur: "intervenant" };
+    recuperation.intervenant = choisi;
+  }
+  personne.recuperation = recuperation;
   return { ok: true, personne };
 }
 
-// Démo seulement : en production, chaque collègue a son propre code, jamais affiché.
-export const COLLEGUES_DEMO = [
-  { id: "col-julie", nom: "Julie Tremblay", role: "Coordonnatrice", organisme: "Maison des Berges", code: "482913" },
-  { id: "col-marc", nom: "Marc-André Lavoie", role: "Intervenant", organisme: "Maison des Berges", code: "730551" },
-];
+// Un intervenant choisi qui a quitté, ou dont l’accès n’est plus valide, retombe sur l’organisme.
+export function recuperationValide(personne, personnel, aujourdhui) {
+  const rec = personne?.recuperation;
+  if (!rec) return null;
+  if (rec.voie !== "intervenant" || rec.etat === "confirmee") return rec;
+  const toujoursActif = intervenantsActifs(personne, personnel, aujourdhui).some((employe) => employe.id === rec.intervenant?.id);
+  return toujoursActif ? rec : null;
+}
 
-// Première clé : l’intervenant présent avec la personne confirme son identité.
-export function poserPremiereCle(personnes, personneId, intervenant, moment) {
+// Première clé : un intervenant actif, ou le personnel actif de l’organisme, confirme l’identité de la personne.
+// Si la personne a choisi un intervenant, c’est lui.
+export function poserPremiereCle(personnes, personneId, intervenant, moment, personnel = []) {
   const personne = trouverPersonne(personnes, personneId);
   const rec = personne?.recuperation;
   if (!rec || rec.etat === "confirmee") return { ok: false, erreur: "etat" };
   const nom = String(intervenant || "").trim();
   if (!nom) return { ok: false, erreur: "intervenant" };
+  const employe = validateursRecuperation(personne, personnel, moment.date).find((item) => item.nom === nom);
+  if (!employe) return { ok: false, erreur: "inactif" };
+  if (rec.voie === "intervenant" && rec.intervenant?.id !== employe.id) return { ok: false, erreur: "choisi" };
   rec.etat = "premiere-cle";
-  rec.premiereCle = { nom, date: moment.date, heure: moment.heure };
+  rec.premiereCle = { nom, organisme: employe.organisme, date: moment.date, heure: moment.heure };
   noterAcces(personne, moment, `Récupération : première clé posée par ${nom}`);
   return { ok: true, personne };
 }
 
-// Deuxième clé : un collègue du même organisme confirme avec son propre code.
-export function poserDeuxiemeCle(personnes, personneId, champs, moment, collegues = COLLEGUES_DEMO) {
+// Deuxième clé : un collègue actif, du même organisme, confirme avec son propre code.
+export function poserDeuxiemeCle(personnes, personneId, champs, moment, personnel = []) {
   const personne = trouverPersonne(personnes, personneId);
   const rec = personne?.recuperation;
   if (!rec || rec.etat !== "premiere-cle" || !rec.premiereCle) return { ok: false, erreur: "etat" };
-  const collegue = collegues.find((item) => item.id === champs?.collegue);
+  const collegue = personnel.find((item) => item.id === champs?.collegue);
   if (!collegue) return { ok: false, erreur: "collegue" };
   if (collegue.nom === rec.premiereCle.nom) return { ok: false, erreur: "meme-personne" };
   if (champs.organisme && collegue.organisme !== champs.organisme) return { ok: false, erreur: "organisme" };
-  if (String(champs.code ?? "").replace(/\s/g, "") !== collegue.code) {
+  if (rec.premiereCle.organisme && collegue.organisme !== rec.premiereCle.organisme) return { ok: false, erreur: "organisme" };
+  if (!validateursRecuperation(personne, personnel, moment.date).some((item) => item.id === collegue.id)) {
+    return { ok: false, erreur: "inactif" };
+  }
+  // Démo seulement : en production, chaque collègue a son propre code, jamais affiché ni stocké ici.
+  const code = String(collegue.codeDemo ?? "");
+  if (!code || String(champs.code ?? "").replace(/\s/g, "") !== code) {
     noterAcces(personne, moment, `Récupération : code refusé pour ${collegue.nom}`);
     return { ok: false, erreur: "code" };
   }
@@ -1280,18 +1349,6 @@ export function poserDeuxiemeCle(personnes, personneId, champs, moment, collegue
   rec.date = moment.date;
   rec.heure = moment.heure;
   noterAcces(personne, moment, `Récupération confirmée à deux clés : ${rec.premiereCle.nom} et ${collegue.nom}`);
-  return { ok: true, personne };
-}
-
-// Ancien raccourci, gardé pour les données existantes : passe par les deux clés.
-export function confirmerRecuperation(personnes, personneId, moment) {
-  const personne = trouverPersonne(personnes, personneId);
-  if (!personne?.recuperation || personne.recuperation.etat === "confirmee") {
-    return { ok: false, erreur: "etat" };
-  }
-  personne.recuperation.etat = "confirmee";
-  personne.recuperation.date = moment.date;
-  personne.recuperation.heure = moment.heure;
   return { ok: true, personne };
 }
 

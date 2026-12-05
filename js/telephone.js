@@ -131,7 +131,7 @@ export function iconeTelephone(nom, classe = "") {
   return `<svg${classe ? ` class="${classe}"` : ""} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${rempli ? 0 : 2}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${ICONES[nom]}</svg>`;
 }
 
-function avatar(nom) {
+export function avatar(nom) {
   const initiales = initialesAppel(nom);
   return `<span class="tel-avatar" aria-hidden="true">${initiales ? echapper(initiales) : iconeTelephone("contacts")}</span>`;
 }
