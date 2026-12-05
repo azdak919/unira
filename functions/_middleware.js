@@ -55,6 +55,30 @@ const CSP = [
   "base-uri 'none'",
   "frame-ancestors 'none'",
 ].join("; ");
+// Politique des pages de l’application (après la connexion). Elle est un peu plus large que celle
+// des pages de connexion : images tirées de fichiers choisis (blob:), polices et images intégrées
+// par la capture d’écran (data:). Aucun hôte tiers. Les scripts en ligne sont admis un par un,
+// par empreinte, calculée sur la page réellement servie (voir politiqueApplication).
+// base-uri 'self' (et non 'none') : la capture d’écran résout des adresses relatives dans un
+// document détaché, ce qui exige une base du même domaine.
+const CSP_APPLICATION_BASE = [
+  "default-src 'none'",
+  "worker-src 'self' blob:",
+  "style-src 'self' 'unsafe-inline'",
+  "font-src 'self' data:",
+  "img-src 'self' data: blob:",
+  "media-src 'self' data: blob:",
+  "connect-src 'self'",
+  "manifest-src 'self'",
+  "form-action 'self'",
+  "base-uri 'self'",
+  "object-src 'none'",
+  "frame-ancestors 'none'",
+];
+// Capteurs et API inutiles à Unira, refusés. Le micro (essai audio) et la caméra restent permis à Unira seul.
+const PERMISSIONS = "accelerometer=(), browsing-topics=(), camera=(self), display-capture=(), geolocation=(), gyroscope=(), interest-cohort=(), magnetometer=(), microphone=(self), payment=(), usb=()";
+// Un an, sans includeSubDomains ni preload : le domaine parent héberge d’autres projets.
+const HSTS = "max-age=31536000";
 const CONTEXTE_HMAC = "unira-demo-session-v1";
 const CONTEXTE_LIEN = "lien-acces-v1";
 const DUREE_LIEN_DEFAUT_HEURES = 12;
@@ -1085,13 +1109,20 @@ function depuisBase64Url(texte) {
   return octets;
 }
 
-function entetes(supplémentaires = {}) {
-  const headers = new Headers(supplémentaires);
+// En-têtes communs à toutes les réponses : aucun référent, aucun cache, aucune indexation,
+// HTTPS imposé, API du navigateur inutiles refusées.
+function appliquerEntetesCommuns(headers) {
   headers.set("X-Robots-Tag", "noindex, nofollow");
   headers.set("Cache-Control", "no-store");
   headers.set("X-Content-Type-Options", "nosniff");
   headers.set("Referrer-Policy", "no-referrer");
+  headers.set("Strict-Transport-Security", HSTS);
+  headers.set("Permissions-Policy", PERMISSIONS);
   return headers;
+}
+
+function entetes(supplémentaires = {}) {
+  return appliquerEntetesCommuns(new Headers(supplémentaires));
 }
 
 function redirection(lieu, cookie, statut = 303) {
@@ -1215,10 +1246,38 @@ async function lireSessionAdmin(request, env) {
   return donnees;
 }
 
+async function empreinteScript(texte) {
+  const octets = new TextEncoder().encode(texte);
+  const condense = new Uint8Array(await crypto.subtle.digest("SHA-256", octets));
+  let binaire = "";
+  for (const octet of condense) binaire += String.fromCharCode(octet);
+  return `'sha256-${btoa(binaire)}'`;
+}
+
+// Scripts en ligne exécutables d’une page : ni src, ni bloc de données (type autre que JavaScript).
+export async function politiqueApplication(html) {
+  const empreintes = new Set();
+  for (const trouvaille of String(html).matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)) {
+    const attributs = trouvaille[1];
+    if (/\bsrc\s*=/i.test(attributs)) continue;
+    const type = /\btype\s*=\s*["']?([^"'\s>]+)/i.exec(attributs)?.[1]?.toLowerCase();
+    if (type && type !== "text/javascript" && type !== "module") continue;
+    empreintes.add(await empreinteScript(trouvaille[2]));
+  }
+  return [`script-src 'self'${[...empreintes].map((e) => ` ${e}`).join("")}`, ...CSP_APPLICATION_BASE].join("; ");
+}
+
 async function proteger(reponse) {
-  const headers = new Headers(reponse.headers);
-  headers.set("X-Robots-Tag", "noindex, nofollow");
-  headers.set("Cache-Control", "no-store");
-  headers.set("X-Content-Type-Options", "nosniff");
+  const headers = appliquerEntetesCommuns(new Headers(reponse.headers));
+  // Pages la rend lisible depuis n’importe quel site ; aucun besoin ici, tout est du même domaine.
+  headers.delete("Access-Control-Allow-Origin");
+  const type = headers.get("Content-Type") || "";
+  if (/text\/html/i.test(type) && !headers.has("Content-Security-Policy")) {
+    const html = await reponse.text();
+    headers.set("Content-Security-Policy", await politiqueApplication(html));
+    headers.set("Cross-Origin-Opener-Policy", "same-origin");
+    headers.delete("Content-Length");
+    return new Response(html, { status: reponse.status, statusText: reponse.statusText, headers });
+  }
   return new Response(reponse.body, { status: reponse.status, statusText: reponse.statusText, headers });
 }
