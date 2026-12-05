@@ -374,10 +374,12 @@ const STYLE = `
       border-radius: 999px;
       font-size: 0.75rem;
       font-weight: 600;
+      white-space: nowrap;
     }
     .pastille.en-place { background: color-mix(in srgb, var(--prune) 14%, var(--card)); color: var(--prune); }
     .pastille.vise { background: var(--muted); color: var(--foreground); }
-    .pastille.horizon { background: transparent; color: var(--muted-foreground); border: 1px solid var(--input); }
+    .pastille.horizon,
+    .pastille.cible { background: transparent; color: var(--muted-foreground); border: 1px solid var(--input); }
     .normes li p + p { margin: 0.25rem 0 0; font-size: 0.9375rem; }
     .entete {
       display: flex;
@@ -596,6 +598,10 @@ function normes() {
           <p class="ligne">Audit indépendant <span class="pastille horizon">Horizon</span></p>
           <p class="normes-liens"><a href="https://www.aicpa-cima.com/topic/audit-assurance/audit-and-assurance-greater-than-soc-2" target="_blank" rel="noopener noreferrer">SOC 2 Type II</a> <span aria-hidden="true">·</span> <a href="https://www.iso.org/standard/27001" target="_blank" rel="noopener noreferrer">ISO/IEC 27001</a></p>
           <p>À mesure du déploiement national, Unira vise un audit indépendant de ses contrôles de sécurité et de gouvernance. C’est un objectif futur : aucune certification n’est revendiquée aujourd’hui.</p>
+        </li>
+        <li>
+          <p class="ligne">Hébergement hybride <span class="pastille cible">Cible de production</span></p>
+          <p>Unira prévoit de garder les dossiers, les courriels, les textos et les journaux d’accès sur un serveur au Québec, avec du logiciel libre qu’on peut vérifier, sans logiciel propriétaire au cœur du système. Entre la personne et ce serveur, Cloudflare servirait seulement de bouclier contre les attaques et d’accélérateur pour le site : les échanges seraient chiffrés, et aucune donnée personnelle n’y serait conservée. Les sauvegardes, elles aussi chiffrées, resteraient au Canada. Ce choix vise la résidence des données prévue par la Loi 25. Grâce au logiciel libre, il n’y a pas de licences à payer, sans rien céder sur la sécurité : chiffrement, sauvegardes, mises à jour et protection contre les attaques. La démo actuelle reste entièrement chez Cloudflare.</p>
         </li>
       </ul>
     </div>
