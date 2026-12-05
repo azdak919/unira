@@ -27,14 +27,22 @@ export function interpreterEchap({
   return { action: "cacher", dernier: maintenant };
 }
 
+// Tout ce qui est personnel sur ce poste : données de la démo (courriels, brouillons de courriel…),
+// brouillons de notes, textos et Support, choix de micro et de sortie (identifiants d’appareils).
+export const CLES_PERSONNELLES = [CLE_STOCKAGE, CLE_BROUILLONS_SAISIE, CLE_AUDIO];
+
+export function effacerDonneesPoste(...stockages) {
+  for (const stockage of stockages) {
+    for (const cle of CLES_PERSONNELLES) {
+      try { stockage?.removeItem(cle); } catch { /* on continue */ }
+    }
+  }
+}
+
 export function effacerEtatLocal(stockageSession, stockageLocal) {
   try { stockageSession?.setItem(CLE_SORTIE, "1"); } catch { /* navigation quand même */ }
   try { stockageSession?.removeItem("unira-session-fermee"); } catch { /* navigation quand même */ }
-  try { stockageLocal?.removeItem(CLE_STOCKAGE); } catch { /* navigation quand même */ }
-  // Les brouillons de notes, textos et Support partent aussi.
-  try { stockageLocal?.removeItem(CLE_BROUILLONS_SAISIE); } catch { /* navigation quand même */ }
-  // Et les choix de micro et de sortie (identifiants d’appareils).
-  try { stockageLocal?.removeItem(CLE_AUDIO); } catch { /* navigation quand même */ }
+  effacerDonneesPoste(stockageLocal, stockageSession);
 }
 
 export async function verrouillerSession(envoyer, attenteMs = ATTENTE_DECONNEXION_MS) {

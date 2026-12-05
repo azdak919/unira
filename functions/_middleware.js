@@ -19,17 +19,22 @@ import { baseReliee, creerStockage } from "./lib/stockage.js";
 
 const NOM_COOKIE = "unira_session";
 const NOM_COOKIE_ADMIN = "unira_admin";
-// La session se ferme après un temps SANS ACTIVITÉ : 10 minutes côté usager (appareil souvent
-// partagé), 30 minutes côté intervenant (poste de travail). Chaque activité la renouvelle
-// (/session/activite). Un plafond absolu la ferme quoi qu’il arrive : 4 h côté usager,
-// 10 h côté intervenant, jamais au-delà d’un lien d’accès.
-export const DUREE_SECONDES = 10 * 60;
-export const DUREE_INTERVENANT_SECONDES = 30 * 60;
+// La session se ferme après un temps SANS ACTIVITÉ. Côté usager, dans un navigateur : 3 minutes,
+// car ce peut être un ordinateur public, avec du monde autour (OWASP : 2 à 5 minutes pour des
+// données sensibles). Dans l’application installée, déverrouillée par NIP sur son propre
+// téléphone : 5 minutes. Côté intervenant (poste de travail) : 15 minutes (PCI DSS, NIST AAL3).
+// Chaque activité la renouvelle (/session/activite). Un plafond absolu la ferme quoi qu’il
+// arrive : 4 h côté usager, 10 h côté intervenant, jamais au-delà d’un lien d’accès.
+export const DUREE_SECONDES = 3 * 60;
+export const DUREE_APPLI_SECONDES = 5 * 60;
+export const DUREE_INTERVENANT_SECONDES = 15 * 60;
 export const PLAFOND_SECONDES = 4 * 60 * 60;
 export const PLAFOND_INTERVENANT_SECONDES = 10 * 60 * 60;
 
-export function dureeSession(espace) {
-  return espace === "intervenant" ? DUREE_INTERVENANT_SECONDES : DUREE_SECONDES;
+// appli : session ouverte dans l’application installée (NIP créé ou NIP saisi sur ce téléphone).
+export function dureeSession(espace, appli = false) {
+  if (espace === "intervenant") return DUREE_INTERVENANT_SECONDES;
+  return appli ? DUREE_APPLI_SECONDES : DUREE_SECONDES;
 }
 
 export function plafondSession(espace) {
@@ -283,7 +288,7 @@ async function traiterDeverrouiller(request, env) {
       detail: `${appareil.espace === "intervenant" ? "Accès intervenant" : "Accès usager"}, NIP de l’application`,
     });
     const headers = entetes({ Location: ACCUEIL_ESPACE[appareil.espace] });
-    headers.append("Set-Cookie", await emettreCookie(env, appareil.espace, null, appareil.compte || null));
+    headers.append("Set-Cookie", await emettreCookie(env, appareil.espace, null, appareil.compte || null, true));
     if (appareil.essais) headers.append("Set-Cookie", await emettreAppareil(env, { ...appareil, essais: 0 }));
     return new Response(null, { status: 303, headers });
   }
@@ -333,8 +338,16 @@ async function traiterAppareil(request, env, chemin, session) {
     exp: Date.now() + DUREE_APPAREIL_SECONDES * 1000,
   };
   if (session.compte) appareilNeuf.compte = session.compte;
-  const reponse = reponseJson({ ok: true, expire: appareilNeuf.exp });
-  reponse.headers.set("Set-Cookie", await emettreAppareil(env, appareilNeuf));
+  const reponse = reponseJson({ ok: true, expire: appareilNeuf.exp, duree: dureeSession(session.espace, true) });
+  reponse.headers.append("Set-Cookie", await emettreAppareil(env, appareilNeuf));
+  // Ce téléphone a maintenant un NIP : la session devient celle de l’application (5 minutes).
+  const maintenant = Date.now();
+  const exp = Math.min(maintenant + dureeSession(session.espace, true) * 1000, Number.isFinite(session.lim) ? session.lim : Infinity);
+  reponse.headers.append("Set-Cookie", await emettreCookie(env, session.espace, {
+    exp,
+    maxAge: Math.floor((exp - maintenant) / 1000),
+    lim: session.lim,
+  }, session.compte || null, true));
   return reponse;
 }
 
@@ -595,7 +608,7 @@ async function traiterSession(request, env, chemin, session) {
   const infos = (exp) => ({
     exp,
     maintenant,
-    duree: dureeSession(session.espace),
+    duree: dureeSession(session.espace, session.app === 1),
     lim: Number.isFinite(session.lim) ? session.lim : null,
   });
   if (chemin === "/session") {
@@ -610,7 +623,7 @@ async function traiterSession(request, env, chemin, session) {
     exp: renouvelee.exp,
     maxAge: Math.floor((renouvelee.exp - maintenant) / 1000),
     lim: session.lim,
-  }, session.compte || null);
+  }, session.compte || null, session.app === 1);
   const reponse = reponseJson(infos(renouvelee.exp));
   reponse.headers.set("Set-Cookie", cookie);
   return reponse;
@@ -621,7 +634,7 @@ export function renouvelerSession(session, maintenant = Date.now()) {
   if (!(session.exp - maintenant > 0)) return { ok: false, erreur: "expiree" };
   const plafond = Number.isFinite(session.lim) ? session.lim : Infinity;
   if (!(plafond - maintenant > 0)) return { ok: false, erreur: "plafond" };
-  const exp = Math.max(session.exp, Math.min(maintenant + dureeSession(session.espace) * 1000, plafond));
+  const exp = Math.max(session.exp, Math.min(maintenant + dureeSession(session.espace, session.app === 1) * 1000, plafond));
   return { ok: true, exp };
 }
 
@@ -833,12 +846,13 @@ async function signer(cleBrute, texte) {
   return new Uint8Array(await crypto.subtle.sign("HMAC", cle, new TextEncoder().encode(texte)));
 }
 
-async function emettreCookie(env, espace, session = null, compte = null) {
+async function emettreCookie(env, espace, session = null, compte = null, appli = false) {
   const maintenant = Date.now();
-  const exp = session?.exp ?? (maintenant + dureeSession(espace) * 1000);
-  const maxAge = session?.maxAge ?? dureeSession(espace);
+  const exp = session?.exp ?? (maintenant + dureeSession(espace, appli) * 1000);
+  const maxAge = session?.maxAge ?? dureeSession(espace, appli);
   const chargeUtile = { exp, espace };
   if (compte) chargeUtile.compte = compte;
+  if (appli) chargeUtile.app = 1;
   // Toute session a un plafond absolu, posé à la connexion et gardé ensuite.
   chargeUtile.lim = Number.isFinite(session?.lim) ? session.lim : maintenant + plafondSession(espace) * 1000;
   const charge = versBase64Url(new TextEncoder().encode(JSON.stringify(chargeUtile)));
@@ -939,6 +953,7 @@ async function lireSession(request, env) {
   if (!donnees || (donnees.espace !== "membre" && donnees.espace !== "intervenant")) return null;
   if (!Number.isFinite(donnees.exp) || donnees.exp <= Date.now()) return null;
   if (donnees.lim != null && !Number.isFinite(donnees.lim)) return null;
+  if (donnees.app != null && donnees.app !== 1) return null;
   if (donnees.compte != null && (typeof donnees.compte !== "string" || !/^[A-Za-z0-9-]{8,80}$/.test(donnees.compte))) {
     return null;
   }

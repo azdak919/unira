@@ -546,7 +546,7 @@ export function htmlConnexion({
     : texteAlerte(erreur, vueDemande ? "demande" : "connexion");
   const alerte = texte ? `<p class="erreur" role="alert">${texte}</p>` : "";
   const avisSession = !texte && sessionExpiree
-    ? `<p class="succes" role="status">Vous avez été déconnecté pour protéger vos informations. Vos brouillons sont gardés. Reconnectez-vous pour continuer.</p>`
+    ? `<p class="succes" role="status">Vous avez été déconnecté pour protéger vos informations. Ce que vous écriviez a été effacé de cet appareil. Reconnectez-vous pour continuer.</p>`
     : "";
   const avisOublie = !texte && avisNip === "oublie"
     ? `<p class="succes" role="status">Ce téléphone a oublié votre NIP. Connectez-vous avec votre mot de passe.</p>`
@@ -624,6 +624,7 @@ export function htmlConnexion({
         </label>
         <p data-retour role="status"></p>
         <button type="submit">Se connecter</button>
+        <p class="note note-poste-public"><strong>Sur un ordinateur public ou partagé&nbsp;:</strong> refusez d’enregistrer le mot de passe si le navigateur le propose, et déconnectez-vous en partant. Unira se ferme seule après 3 minutes sans activité et ne laisse rien sur l’ordinateur.</p>
         <p class="note">Pas encore de compte&nbsp;? Un intervenant peut le créer avec vous, sur place.</p>
       </form>
       <noscript><p class="note">La demande de compte a besoin de JavaScript. Le compte de démonstration se connecte sans.</p></noscript>

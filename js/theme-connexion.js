@@ -52,3 +52,20 @@
 
   if (systeme && systeme.addEventListener) systeme.addEventListener("change", appliquer);
 })();
+
+/* Ordinateur public : arriver sur une page de connexion efface ce qu’une session précédente aurait
+   laissé dans ce navigateur (données de la démo, brouillons, choix audio). Pas dans l’application
+   installée ni sur l’écran du NIP : là, c’est son propre téléphone et les brouillons restent.
+   Mêmes clés que js/sortie-rapide.js (CLES_PERSONNELLES). */
+(function () {
+  var CLES = ["unira-demo-v10", "unira-brouillons-saisie", "unira-audio"];
+  var installee = false;
+  try {
+    installee = (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches) || navigator.standalone === true;
+  } catch (e) { installee = false; }
+  if (installee || location.pathname.indexOf("/app") === 0) return;
+  for (var i = 0; i < CLES.length; i += 1) {
+    try { localStorage.removeItem(CLES[i]); } catch (e) { /* rien à effacer */ }
+    try { sessionStorage.removeItem(CLES[i]); } catch (e) { /* rien à effacer */ }
+  }
+})();
