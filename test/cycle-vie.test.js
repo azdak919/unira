@@ -35,7 +35,10 @@ import {
   poserDeuxiemeCle,
   poserPremiereCle,
   preparerRecuperation,
+  ajouterContact,
   reglerPersonneConfiance,
+  retirerPersonneConfiance,
+  synchroniserContactConfiance,
   reprendreCompte,
   restaurerCompte,
   trouverPersonne,
@@ -253,7 +256,7 @@ test("repli de récupération : confiance, intervenants actifs, organisme créat
   const ordre = ordreRepliRecuperation(personne, J0, [...COLLEGUES_DEMO, { id: "q", nom: "Q", role: "Infirmière", organisme: "Clinique du Quai", code: "1", emploi: { actif: true } }]);
   assert.deepEqual(ordre.map((e) => e.voie), ["confiance", "organisme-createur", "organisme-relais"]);
   const mathieu = trouverPersonne(personnes, "mathieu");
-  assert.deepEqual(ordreRepliRecuperation(mathieu, scenario.aujourdhui).map((e) => e.voie), ["intervenants", "organisme-createur"]);
+  assert.deepEqual(ordreRepliRecuperation(mathieu, scenario.aujourdhui).map((e) => e.voie), ["confiance", "intervenants", "organisme-createur"]);
   // Sans intervenant actif, le personnel actif de l’organisme créateur pose la première clé.
   assert.equal(peutPoserPremiereCle(personne, "Julie Tremblay", J0), true);
   assert.equal(peutPoserPremiereCle(personne, "Étienne Roy", J0), false);
@@ -285,6 +288,8 @@ test("zone Compte : pastille d’état, Restaurer seulement si désactivé, pas 
   assert.match(pause, />En pause</);
   assert.match(pause, /Thérapie, jusqu’au 1er janvier 2027/);
   assert.doesNotMatch(htmlChoixRecuperation({ confiance: "Josée Gagné" }), /Josée/);
+  assert.doesNotMatch(htmlChoixRecuperation({ confiance: "Sophie Tremblay" }), /Sophie/);
+  assert.match(htmlChoixRecuperation({ confiance: "Sophie Tremblay" }), /Avec ma personne de confiance/);
 });
 
 test("stockage : version 15, et une visite en version 14 migre sans rien perdre", () => {
@@ -306,4 +311,43 @@ test("stockage : version 15, et une visite en version 14 migre sans rien perdre"
   }
   assert.equal(trouverPersonne(lues, "aicha").cycleVie.etat, "pause");
   assert.equal(trouverPersonne(lues, "mathieu").relais.confianceJoindre, "");
+});
+
+test("la personne de confiance entre dans le bottin, sans doublon, et l’étiquette se retire sans effacer le contact", () => {
+  const { personnes, personne } = nouvelUsager();
+  assert.equal((personne.contacts || []).length, 0);
+  const premier = reglerPersonneConfiance(personnes, personne.id, { nom: "Josée Gagné", joindre: "418 555-0110" });
+  assert.equal(premier.ok, true);
+  assert.equal(personne.contacts.length, 1);
+  assert.equal(personne.contacts[0].nom, "Josée Gagné");
+  assert.equal(personne.contacts[0].confiance, true);
+  assert.match(personne.contacts[0].numero.replace(/\D/g, ""), /4185550110/);
+  const encore = reglerPersonneConfiance(personnes, personne.id, { nom: "Josée Gagné", joindre: "418-555-0110" });
+  assert.equal(personne.contacts.length, 1);
+  assert.equal(encore.contact.id, premier.contact.id);
+  reglerPersonneConfiance(personnes, personne.id, { nom: "Josée Lavoie", joindre: "418 555-0110" });
+  assert.equal(personne.contacts.length, 1);
+  assert.equal(personne.contacts[0].nom, "Josée Lavoie");
+  const autre = ajouterContact(personnes, personne.id, { nom: "Marc Côté", lien: "Proche", numero: "418 555-0177" });
+  assert.equal(autre.ok, true);
+  reglerPersonneConfiance(personnes, personne.id, { nom: "Marc Côté", joindre: "418 555-0177" });
+  assert.equal(personne.contacts.length, 2);
+  assert.equal(personne.contacts.filter((c) => c.confiance).length, 1);
+  assert.equal(personne.contacts.find((c) => c.numero.includes("177")).confiance, true);
+  assert.equal(personne.contacts.find((c) => c.nom === "Josée Lavoie").confiance, undefined);
+  const retrait = retirerPersonneConfiance(personnes, personne.id);
+  assert.equal(retrait.ok, true);
+  assert.equal(personne.relais.confiance, "");
+  assert.equal(personne.contacts.length, 2);
+  assert.ok(personne.contacts.every((c) => !c.confiance));
+  assert.equal(personne.contacts.some((c) => c.nom === "Marc Côté"), true);
+});
+
+test("un contact déjà présent au même courriel n’est pas doublé", () => {
+  const { personnes, personne } = nouvelUsager();
+  personne.contacts = [{ id: "ct-deja", nom: "Anne Roy", lien: "Proche", courriel: "anne.roy@example.ca" }];
+  reglerPersonneConfiance(personnes, personne.id, { nom: "Anne Roy", joindre: "Anne.Roy@example.ca" });
+  assert.equal(personne.contacts.length, 1);
+  assert.equal(personne.contacts[0].id, "ct-deja");
+  assert.equal(personne.contacts[0].confiance, true);
 });

@@ -3965,6 +3965,8 @@ html.dark {
     min-height: 0;
     overflow: auto;
     overscroll-behavior: contain;
+    container-type: size;
+    container-name: tel-suggeres;
     padding: 0.25rem 0.75rem 0.5rem;
     mask-image: linear-gradient(to bottom, #000 0, #000 calc(100% - 1rem), transparent);
     -webkit-mask-image: linear-gradient(to bottom, #000 0, #000 calc(100% - 1rem), transparent);
@@ -3988,6 +3990,7 @@ html.dark {
     --md-list-item-container-shape: 0.75rem;
     --md-list-item-one-line-container-height: 3.5rem;
     --md-list-item-two-line-container-height: 3.5rem;
+    --md-list-item-three-line-container-height: 4.5rem;
     --md-list-item-supporting-text-color: var(--muted-foreground);
     margin: 0 0 0.25rem;
     border-radius: 0.75rem;
@@ -4006,6 +4009,12 @@ html.dark {
     gap: 0.375rem;
     min-width: 0;
     overflow: hidden;
+  }
+  .tel-suggere-detail .etiquette-confiance {
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
   .tel-suggere-lien {
     flex: 0 1 auto;
@@ -4026,6 +4035,15 @@ html.dark {
     --md-icon-button-icon-size: 1.5rem;
   }
   .tel-suggere-appel svg { display: block; width: 1.5rem; height: 1.5rem; }
+  @container tel-suggeres (min-height: 20rem) {
+    .tel-suggere-confiance {
+      --md-list-item-two-line-container-height: 4.5rem;
+      --md-list-item-three-line-container-height: 4.5rem;
+      height: 4.5rem;
+      min-height: 4.5rem;
+    }
+    .tel-suggere-confiance .tel-suggere-detail { flex-wrap: wrap; }
+  }
   .tel-pave {
     position: relative;
     z-index: 2;
@@ -6962,4 +6980,21 @@ html.dark .source a { color: var(--md-sys-color-primary); }
 .vue-avis { display: grid; gap: 0.75rem; }
 @media (max-width: 47.99rem) { .fil-bureau { display: none; } }
 .compte-discret { color: var(--muted-foreground); }
+
+.etiquette-confiance {
+  display: inline;
+  margin: 0;
+  font-size: 0.8125rem;
+  font-weight: 400;
+  color: var(--muted-foreground);
+  white-space: nowrap;
+}
+.tel-suggere-detail .etiquette-confiance,
+.tel-suggere-detail .tel-suggere-lien {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+.tel-nom .etiquette-confiance,
+.conversation-nom .etiquette-confiance { margin-inline-start: 0.375rem; }
+
 .pastille-cycle[data-etat-cycle="archive"] { background: color-mix(in oklab, var(--foreground) 10%, transparent); color: var(--foreground); }

@@ -324,7 +324,7 @@ for (const [largeur, hauteur] of [[320, 640], [360, 640], [360, 740], [390, 844]
   await page.click("[data-effacer-touche]");
   for (const touche of "418") await page.click(`[data-touche="${touche}"]`);
   const parNumero = await noms();
-  verifier(parNumero.every((nom) => ["Samira Nguyen", "Personne de confiance", "Atelier du Quai", "Clinique du Quai"].includes(nom)) && parNumero.length >= 3, `418 filtre sur le numéro (${parNumero.join(", ")})`);
+  verifier(parNumero.every((nom) => ["Samira Nguyen", "Sophie Tremblay", "Atelier du Quai", "Clinique du Quai"].includes(nom)) && parNumero.length >= 3, `418 filtre sur le numéro (${parNumero.join(", ")})`);
   // Effacer pour revenir à la liste, puis appel direct.
   for (let i = 0; i < 3; i += 1) await page.click("[data-effacer-touche]");
   await page.click('.tel-suggere-appel[data-appel-nom="Samira Nguyen"]');

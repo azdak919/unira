@@ -117,11 +117,13 @@ test("le courriel et la messagerie texte montrent une lecture et une rédaction 
   const fil = htmlMessagerie(mathieu, { id: "conv-suivi", contacts: mathieu.contacts });
   assert.match(fil, /Nouveau message/);
   assert.match(fil, /Samira Nguyen/);
-  assert.match(fil, /Personne de confiance/);
+  assert.match(fil, /Sophie Tremblay/);
+  assert.match(fil, /etiquette-confiance/);
+  assert.doesNotMatch(fil, /<h2[^>]*>Personne de confiance/);
   assert.match(fil, /Atelier du Quai/);
   const nouveau = htmlMessagerie(mathieu, { nouveau: { contactId: "ct-louise" }, contacts: mathieu.contacts });
   assert.match(nouveau, /id="dest-texte"/);
-  assert.match(nouveau, /value="Personne de confiance"/);
+  assert.match(nouveau, /value="Sophie Tremblay"/);
   assert.match(nouveau, /id="texte-nouveau"/);
   assert.match(nouveau, /aria-pressed="true"/);
 });

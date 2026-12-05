@@ -140,6 +140,8 @@ await page.goto(`${ORIGINE}/index.html#/membre/accueil`);
 await page.waitForSelector("#compte-suspendu");
 const choix = await page.$$eval("#compte-suspendu [data-recuperation]", (boutons) => boutons.map((b) => b.textContent));
 verifier(choix.join(" | ") === "Avec un·e intervenant·e | Avec ma personne de confiance", `usager bloqué : seulement les deux choix de récupération (${choix.join(" | ")})`);
+const pageRecup = await page.textContent("#compte-suspendu");
+verifier(!/Sophie|Josée|Tremblay|Gagné/.test(pageRecup), "l’écran de récupération n’affiche jamais le nom de la personne de confiance");
 
 await navigateur.close();
 serveur.close();

@@ -1297,7 +1297,7 @@
         "protection": true,
         "procuration": {
           "active": true,
-          "nom": "Personne de confiance",
+          "nom": "Sophie Tremblay",
           "lien": "Proche",
           "jusqua": "2026-12-20"
         }
@@ -1323,9 +1323,10 @@
         },
         {
           "id": "ct-louise",
-          "nom": "Personne de confiance",
-          "lien": "Personne de confiance",
-          "numero": "418 555-0190"
+          "nom": "Sophie Tremblay",
+          "lien": "",
+          "numero": "418 555-0190",
+          "confiance": true
         },
         {
           "id": "ct-atelier",
@@ -1348,12 +1349,13 @@
         {
           "id": "appel-louise",
           "sens": "sortant",
-          "nom": "Personne de confiance",
-          "organisme": "Personne de confiance",
+          "nom": "Sophie Tremblay",
+          "organisme": "",
           "numero": "418 555-0190",
           "date": "2026-12-02",
           "heure": "18:40",
-          "duree": "6 min"
+          "duree": "6 min",
+          "confiance": true
         },
         {
           "id": "appel-atelier",
@@ -1378,8 +1380,8 @@
       ],
       "relais": {
         "organisme": "Maison des Berges",
-        "confiance": "",
-        "confianceJoindre": ""
+        "confiance": "Sophie Tremblay",
+        "confianceJoindre": "418 555-0190"
       },
       "recuperation": {
         "voie": "intervenant",
@@ -2101,10 +2103,10 @@
         },
         {
           "id": "conv-louise",
-          "nom": "Personne de confiance",
+          "nom": "Sophie Tremblay",
           "contactId": "ct-louise",
           "numero": "418 555-0190",
-          "lien": "Personne de confiance",
+          "lien": "",
           "messages": [
             {
               "id": "msg-louise-1",
@@ -2130,7 +2132,8 @@
               "heure": "11:15",
               "lu": false
             }
-          ]
+          ],
+          "confiance": true
         },
         {
           "id": "conv-atelier",

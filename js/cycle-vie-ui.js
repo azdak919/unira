@@ -43,7 +43,7 @@ function formConfiance(personne) {
     <input type="hidden" name="personne" value="${echapper(personne.id)}">
     <div class="grille-identite">${champsConfiance(`confiance-${personne.id}`, { nom: relais.confiance, joindre: relais.confianceJoindre })}</div>
     <span class="field-error" id="erreur-confiance-${echapper(personne.id)}" hidden></span>
-    <div class="actions"><button type="button" class="btn" data-compte-fermer>Annuler</button><button class="btn primary" type="submit">Enregistrer</button></div>
+    <div class="actions"><button type="button" class="btn" data-compte-fermer>Annuler</button>${relais.confiance ? `<button type="button" class="btn" data-retirer-confiance="${echapper(personne.id)}">Retirer</button>` : ""}<button class="btn primary" type="submit">Enregistrer</button></div>
   </form>`;
 }
 

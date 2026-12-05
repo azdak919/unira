@@ -120,6 +120,7 @@ import {
   personnelActifDossier,
   reglagesCyclePour,
   reglerPersonneConfiance,
+  retirerPersonneConfiance,
   reprendreCompte,
   restaurerCompte,
 } from "./store.js";
@@ -4787,6 +4788,17 @@ function onClic(event) {
   if (event.target.closest("[data-compte-fermer]")) {
     compteUi = { personne: "", ouvert: "" };
     afficher({ focus: "zone-compte-titre" });
+    return;
+  }
+  const retirerConfiance = event.target.closest("[data-retirer-confiance]");
+  if (retirerConfiance) {
+    const resultat = retirerPersonneConfiance(personnes, retirerConfiance.dataset.retirerConfiance);
+    if (!resultat.ok) return;
+    noterActionDossier(retirerConfiance.dataset.retirerConfiance);
+    compteUi = { personne: "", ouvert: "" };
+    sauvegarder();
+    afficher({ focus: "zone-compte-titre" });
+    toast("Personne de confiance retirée.");
     return;
   }
   const restaurer = event.target.closest("[data-restaurer-compte]");

@@ -1,7 +1,7 @@
 /* Démo Unira — AGPL-3.0-or-later. Copyright (C) 2026 Charles Tison.
    Fragments d’interface : courriel, messagerie, notes, partage. */
 
-import { echapper, extrait, formaterAdresse, formaterDateCourte, formaterDateLongue, formaterHeure, formaterMoment } from "./texte.js";
+import { echapper, extrait, formaterAdresse, formaterDateCourte, formaterDateLongue, formaterHeure, formaterMoment, htmlEtiquetteConfiance } from "./texte.js";
 import { CHOIX, htmlCases } from "./choix.js";
 import { LONGUEUR_NOM_DOSSIER, MAX_DOSSIERS_PERSO } from "./store.js";
 import {
@@ -598,13 +598,19 @@ function avatarMsg(nom) {
   return `<span class="tel-avatar" aria-hidden="true">${lettres ? echapper(lettres) : iconeMsg("utilisateur")}</span>`;
 }
 
+
+function estConversationConfiance(item, contacts = []) {
+  if (item?.confiance) return true;
+  if (item?.contactId) return (contacts || []).some((contact) => contact.id === item.contactId && contact.confiance);
+  return false;
+}
 /** Nouveau message, petit écran : champ « À » à pastille, contacts en liste, saisie ancrée en bas. */
 function formulaireNouveauMessageMateriel(contacts, contactId) {
   const choisi = (contacts || []).find((contact) => contact.id === contactId) || null;
   const lignes = (contacts || []).map((contact) => `<md-list-item type="button" class="tel-item msg-contact" data-choisir-contact="${echapper(contact.id)}" data-contact-nom="${echapper(contact.nom)}" data-recherche="${echapper(`${contact.nom} ${contact.lien || ""} ${contact.numero || ""}`.toLocaleLowerCase("fr"))}">
       <span slot="start">${avatarMsg(contact.nom)}</span>
       <div slot="headline" class="tel-nom">${echapper(contact.nom)}</div>
-      <div slot="supporting-text">${echapper(contact.lien || contact.numero || "")}</div>
+      <div slot="supporting-text">${contact.confiance ? htmlEtiquetteConfiance() : echapper(contact.lien || contact.numero || "")}${contact.confiance && contact.numero ? ` ${echapper(contact.numero)}` : ""}</div>
     </md-list-item>`).join("");
   return `<form class="nouveau-texte msg-materiel msg-nouveau" data-action="texto-nouveau" novalidate autocomplete="off">
     <div class="msg-a">
@@ -627,7 +633,7 @@ function formulaireNouveauMessageMateriel(contacts, contactId) {
 
 function formulaireNouveauMessage(contacts, contactId) {
   const choisi = (contacts || []).find((contact) => contact.id === contactId) || null;
-  const puces = (contacts || []).map((contact) => `<button type="button" class="puce-contact" data-choisir-contact="${echapper(contact.id)}" data-contact-nom="${echapper(contact.nom)}" aria-pressed="${contact.id === contactId ? "true" : "false"}"><strong>${echapper(contact.nom)}</strong><small>${echapper(contact.lien || contact.numero || "")}</small></button>`).join("");
+  const puces = (contacts || []).map((contact) => `<button type="button" class="puce-contact" data-choisir-contact="${echapper(contact.id)}" data-contact-nom="${echapper(contact.nom)}" aria-pressed="${contact.id === contactId ? "true" : "false"}"><strong>${echapper(contact.nom)}</strong><small>${contact.confiance ? "Personne de confiance" : echapper(contact.lien || contact.numero || "")}</small></button>`).join("");
   return `<form class="nouveau-texte" data-action="texto-nouveau" novalidate autocomplete="off">
     <div class="composer-barre"><h2>Nouveau message</h2><div class="actions"><button class="btn" type="button" data-fermer-texto>Annuler</button><button class="btn primary" type="submit">Envoyer</button></div></div>
     <div class="field"><label for="dest-texte">À</label><input id="dest-texte" name="destinataire" value="${echapper(choisi?.nom || "")}" maxlength="80" autocomplete="off" placeholder="Nom, numéro ou contact"><input type="hidden" name="contact" id="contact-choisi" value="${echapper(choisi?.id || "")}"></div>
@@ -663,9 +669,10 @@ function htmlMessagerieMateriel({ conversations, active, nouveau, contacts }) {
     const nonLus = messagesNonLus(conversation);
     const apercu = echapper(extrait(dernier?.texte || "", 140));
     const pastille = nonLus ? `<span class="msg-pastille-non-lu">${nonLus}<span class="sr-only"> non lu${nonLus > 1 ? "s" : ""}</span></span>` : "";
+    const confiance = estConversationConfiance(conversation, contacts);
     return `<md-list-item type="link" href="#/membre/messages/textos/${echapper(conversation.id)}" class="tel-item msg-conversation-item${nonLus ? " non-lu" : ""}">
       <span slot="start">${avatarMsg(conversation.nom)}</span>
-      <div slot="headline" class="tel-nom">${echapper(conversation.nom)}</div>
+      <div slot="headline" class="tel-nom">${echapper(conversation.nom)}${confiance ? ` ${htmlEtiquetteConfiance()}` : ""}</div>
       <div slot="supporting-text" class="msg-apercu">${apercu}</div>
       <div slot="end" class="msg-droite"><time class="msg-quand">${dernier ? echapper(formaterDateCourte(dernier.date)) : ""}</time>${pastille}</div>
     </md-list-item>`;
@@ -692,7 +699,8 @@ export function htmlMessagerie(personne, etat) {
     const nonLus = messagesNonLus(conversation);
     const apercu = echapper(extrait(dernier?.texte || "", 110));
     const badge = nonLus ? `<span class="pastille-non-lu">${nonLus}<span class="sr-only"> non lu${nonLus > 1 ? "s" : ""}</span></span>` : "";
-    return `<li><a class="conversation-ligne${conversation.id === active?.id ? " active" : ""}" href="#/membre/messages/textos/${echapper(conversation.id)}"${conversation.id === active?.id ? ` aria-current="true"` : ""}><span class="avatar" aria-hidden="true">${echapper(initiales(conversation.nom))}</span><span class="conversation-nom"><strong>${echapper(conversation.nom)}</strong><time>${dernier ? echapper(formaterDateCourte(dernier.date)) : ""}</time></span><span class="conversation-bas"><small class="conversation-apercu">${apercu}</small>${badge}</span></a></li>`;
+    const confiance = estConversationConfiance(conversation, contacts);
+    return `<li><a class="conversation-ligne${conversation.id === active?.id ? " active" : ""}" href="#/membre/messages/textos/${echapper(conversation.id)}"${conversation.id === active?.id ? ` aria-current="true"` : ""}><span class="avatar" aria-hidden="true">${echapper(initiales(conversation.nom))}</span><span class="conversation-nom"><strong>${echapper(conversation.nom)}</strong>${confiance ? htmlEtiquetteConfiance() : ""}<time>${dernier ? echapper(formaterDateCourte(dernier.date)) : ""}</time></span><span class="conversation-bas"><small class="conversation-apercu">${apercu}</small>${badge}</span></a></li>`;
   }).join("");
   if (typeof etat === "object" && etat?.mobile) return htmlMessagerieMateriel({ conversations, active, nouveau, contacts });
   let fil = `<p class="empty-state">Choisissez une conversation, ou écrivez un nouveau message.</p>`;
@@ -700,8 +708,9 @@ export function htmlMessagerie(personne, etat) {
   else if (active) {
     const tries = [...active.messages].sort((a, b) => `${a.date}T${a.heure}`.localeCompare(`${b.date}T${b.heure}`));
     const bulles = tries.map((message, index) => `${separateurDate(tries[index - 1], message)}${bulle(message)}`).join("");
-    const detail = [active.lien, active.numero].filter(Boolean).join(" · ");
-    fil = `<div class="fil-texte"><p class="courriel-retour"><a href="#/membre/messages/textos">Retour aux messages</a></p><header class="fil-entete"><h2>${echapper(active.nom)}</h2>${detail ? `<p class="meta">${echapper(detail)}</p>` : ""}</header><div class="bulles">${bulles}</div>
+    const confiance = estConversationConfiance(active, contacts);
+    const detail = [confiance ? "Personne de confiance" : active.lien, active.numero].filter(Boolean).join(" · ");
+    fil = `<div class="fil-texte"><p class="courriel-retour"><a href="#/membre/messages/textos">Retour aux messages</a></p><header class="fil-entete"><h2>${echapper(active.nom)}</h2>${detail ? `<p class="meta">${confiance ? htmlEtiquetteConfiance() + (active.numero ? ` · ${echapper(active.numero)}` : "") : echapper(detail)}</p>` : ""}</header><div class="bulles">${bulles}</div>
       <form class="saisie-texte" data-action="texto" novalidate><input type="hidden" name="conversation" value="${echapper(active.id)}"><label class="sr-only" for="texte-message">Message</label><textarea id="texte-message" name="texte" rows="2" maxlength="1000" autocomplete="off" placeholder="Écrire un message"></textarea><button class="btn primary" type="submit">Envoyer</button><span class="field-error" id="erreur-texto" hidden></span></form></div>`;
   }
   const ouvert = Boolean(active || nouveau);
