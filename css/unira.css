@@ -337,8 +337,7 @@ a.appli:active .appli-icone { background: var(--muted); }
   gap: 0.75rem 1rem;
   min-height: 4rem;
   padding: 0.75rem clamp(0.75rem, 4vw, 2rem);
-  background: color-mix(in oklab, var(--background) 90%, transparent);
-  backdrop-filter: blur(12px);
+  background: var(--background);
   border-bottom: 1px solid var(--border);
 }
 
@@ -2610,10 +2609,11 @@ html.dark .acces-attente { background: #4a3410; color: #fde68a; }
   }
   .segmente-canaux .segmente-badge {
     position: absolute;
-    top: -0.4rem;
-    right: -0.7rem;
+    top: -0.5rem;
+    left: calc(100% + 0.125rem);
     order: 0;
   }
+  .segmente-canaux .segmente-libelle { white-space: nowrap; text-wrap: nowrap; }
   .segmente-canaux .segmente-piste [role="tab"][aria-selected="true"] {
     padding-top: calc(0.375rem - 1px);
     padding-bottom: calc(0.5rem + 1px);
@@ -3169,33 +3169,276 @@ html.dark .acces-attente { background: #4a3410; color: #fde68a; }
   .fil-zone .courriel-retour > a { display: none; }
 }
 
+/* ===================================================================
+   Téléphone : une application de téléphone (Récents, Contacts, Messagerie vocale, clavier)
+   =================================================================== */
+:root { --appel-vert: #1b7f3b; --appel-vert-fonce: #14672e; --tel-fab: 3.5rem; --tel-fab-marge: 0.5rem; --tel-bande: calc(var(--tel-fab) + 2 * var(--tel-fab-marge)); --tel-bas: calc(var(--hauteur-onglets, 0px) + env(safe-area-inset-bottom, 0px)); }
+
 .telephone-app { display: grid; gap: 1rem; min-width: 0; }
-.telephone-corps {
-  display: grid;
-  gap: 1rem;
-  align-items: start;
-  min-width: 0;
+.telephone-corps { display: grid; gap: 1rem; align-items: start; min-width: 0; }
+.telephone-principal { display: grid; gap: 0.75rem; align-content: start; min-width: 0; }
+.telephone-principal > .segmente { margin: 0; }
+.tel-panneau { display: grid; gap: 0.75rem; align-content: start; min-width: 0; }
+.tel-note { margin: 0; }
+
+.tel-chip-numero {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  justify-self: start;
+  max-width: 100%;
+  min-height: 2.75rem;
+  padding: 0.375rem 1rem 0.375rem 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: var(--rayon-pilule);
+  background: var(--card);
+  color: var(--foreground);
+  text-decoration: none;
+  transition: background-color 160ms ease-out, border-color 160ms ease-out;
 }
-.telephone-principal {
+.tel-chip-icone { display: inline-grid; place-items: center; line-height: 0; color: var(--muted-foreground); }
+.tel-chip-icone svg { display: block; width: 1.25rem; height: 1.25rem; }
+.tel-chip-texte { color: var(--muted-foreground); }
+.tel-numero-ligne { font-variant-numeric: tabular-nums; font-weight: 600; white-space: nowrap; }
+
+/* Listes : Récents et Contacts. */
+.tel-jour { display: grid; gap: 0.25rem; }
+.tel-jour + .tel-jour { margin-top: 0.25rem; }
+.tel-jour-titre { margin: 0; padding-inline: 0.25rem; font-size: 0.875rem; font-weight: 600; color: var(--muted-foreground); }
+.tel-liste {
+  list-style: none;
+  margin: 0;
+  padding: 0 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: var(--rayon-carte);
+  background: var(--card);
+}
+.tel-liste > li + li { border-top: 1px solid var(--border); }
+.tel-ligne {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0 0.75rem;
+  padding: 0.625rem 0;
+}
+.tel-avatar {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: var(--rayon-pilule);
+  background: var(--accent);
+  color: var(--accent-foreground);
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1;
+}
+.tel-avatar svg { display: block; width: 1.5rem; height: 1.5rem; }
+.tel-texte { min-width: 0; }
+.tel-nom { margin: 0; font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; }
+.tel-detail { margin: 0.125rem 0 0; font-size: 0.875rem; line-height: 1.35; color: var(--muted-foreground); font-variant-numeric: tabular-nums; }
+.tel-bloc { white-space: nowrap; }
+/* Récents : une ligne pour le type d’appel, l’heure et la durée (sans séparateur qui traîne en bout de ligne),
+   une autre pour l’organisme, tronquée avec des points de suspension. */
+.tel-quand { display: flex; flex-wrap: wrap; align-items: center; gap: 0 0.5rem; }
+.tel-organisme { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.tel-sens { display: inline-flex; align-items: center; gap: 0.25rem; vertical-align: bottom; }
+.tel-sens-icone { display: block; flex: none; width: 1rem; height: 1rem; }
+/* Manqué : la couleur s’ajoute à l’icône et au mot, elle ne les remplace pas. */
+.tel-manque .tel-nom,
+.tel-manque .tel-sens { color: var(--destructive); }
+.tel-manque .tel-sens { font-weight: 600; }
+.tel-boutons { display: flex; gap: 0.25rem; }
+
+.tel-rond {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 2.75rem;
+  height: 2.75rem;
+  padding: 0;
+  border: 0;
+  border-radius: var(--rayon-pilule);
+  background: var(--accent);
+  color: var(--accent-foreground);
+  line-height: 0;
+  text-decoration: none;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: background-color 160ms ease-out, color 160ms ease-out;
+}
+.tel-rond svg { display: block; width: 1.375rem; height: 1.375rem; }
+.tel-rond:disabled { opacity: 0.55; cursor: not-allowed; }
+.tel-rond-discret { background: transparent; color: var(--muted-foreground); }
+
+.tel-retraits { list-style: none; margin: 0.75rem 0 0; padding: 0; display: grid; gap: 0.5rem; }
+.tel-retrait { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; }
+.tel-retrait span { min-width: 0; overflow-wrap: anywhere; }
+
+/* Messagerie vocale. */
+.tel-vocaux { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.75rem; }
+.tel-vocal {
   display: grid;
   gap: 0.75rem;
-  align-content: start;
+  padding: 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: var(--rayon-carte);
+  background: var(--card);
+}
+.tel-vocal-nouveau { border-inline-start: 4px solid var(--prune); }
+.tel-vocal .tel-ligne { padding: 0; }
+.tel-vocal .pastille-nouveau { margin-inline-start: 0.25rem; white-space: nowrap; }
+.tel-vocal .vocal-transcription { margin-top: 0; font-size: 0.9375rem; }
+.tel-vocal .actions { display: grid; grid-template-columns: 1fr 1fr; margin-top: 0; }
+.tel-vocal .actions .btn { min-width: 0; width: 100%; }
+.tel-lecture { background: var(--prune); color: #ffffff; }
+.tel-lecture .tel-icone-pause { display: none; stroke-width: 3.5; }
+.tel-lecture[aria-pressed="true"] .tel-icone-lecture { display: none; }
+.tel-lecture[aria-pressed="true"] .tel-icone-pause { display: block; }
+.tel-lecteur { display: grid; gap: 0.25rem; }
+.tel-progression {
+  appearance: none;
+  display: block;
+  width: 100%;
+  height: 0.5rem;
+  border: 0;
+  border-radius: var(--rayon-pilule);
+  background: var(--piste);
+  overflow: hidden;
+}
+.tel-progression::-webkit-progress-bar { background: var(--piste); }
+.tel-progression::-webkit-progress-value { background: var(--prune); }
+.tel-progression::-moz-progress-bar { background: var(--prune); }
+html.dark .tel-progression { background: var(--muted); }
+html.dark .tel-progression::-webkit-progress-bar { background: var(--muted); }
+html.dark .tel-progression::-webkit-progress-value { background: #e7b4d8; }
+html.dark .tel-progression::-moz-progress-bar { background: #e7b4d8; }
+.tel-temps { display: flex; justify-content: space-between; margin: 0; font-size: 0.8125rem; color: var(--muted-foreground); font-variant-numeric: tabular-nums; }
+
+/* Clavier de numérotation. */
+.composeur.tel-clavier {
+  display: grid;
+  gap: 0.75rem;
   min-width: 0;
+  padding: 1rem;
+  border: 1px solid var(--border);
+  border-radius: var(--rayon-carte);
+  background: var(--card);
 }
-.telephone-principal > .section { margin-top: 0; }
-#appels-recents { padding-block: 1rem; }
-#appels-recents h2 { margin-bottom: 0.5rem; }
-.telephone-corps > .composeur { min-width: 0; }
-.avis-appareil {
-  margin: 0;
-  padding: 1rem 1rem;
-  border-radius: var(--rayon-doux);
-  background: var(--accent);
+.tel-affichage { display: grid; grid-template-columns: 2.75rem minmax(0, 1fr) 2.75rem; align-items: center; gap: 0.25rem; }
+.tel-champ {
+  width: 100%;
+  min-width: 0;
+  padding: 0.5rem 0;
+  border: 0;
+  border-radius: var(--rayon-controle);
+  background: transparent;
   color: var(--foreground);
-  box-shadow: inset 4px 0 0 var(--prune);
+  font: inherit;
+  font-size: 1.75rem;
+  font-weight: 600;
+  line-height: 1.2;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
 }
-.avis-appareil p { margin: 0; }
-.avis-appareil strong { display: block; margin-bottom: 0.25rem; font-size: 1rem; }
+.tel-champ:focus-visible { outline: none; box-shadow: 0 2px 0 0 var(--ring); border-radius: 0; }
+.tel-champ::placeholder { color: var(--muted-foreground); font-size: 1.125rem; font-weight: 400; letter-spacing: 0; }
+.tel-touches { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.5rem; }
+.tel-touche {
+  display: grid;
+  place-items: center;
+  align-content: center;
+  min-height: clamp(3.75rem, 9dvh, 4.5rem);
+  padding: 0.25rem;
+  border: 0;
+  border-radius: var(--rayon-action);
+  background: var(--muted);
+  color: var(--foreground);
+  font: inherit;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: background-color 120ms ease-out;
+}
+.tel-touche:active { background: var(--accent); }
+.tel-touche-chiffre { font-size: 1.5rem; font-weight: 600; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.tel-touche-lettres { display: block; min-height: 0.875rem; font-size: 0.6875rem; font-weight: 600; letter-spacing: 0.12em; line-height: 1.3; color: var(--muted-foreground); }
+svg.tel-touche-lettres { width: 1.125rem; height: 0.5625rem; min-height: 0; margin-top: 0.25rem; fill: none; stroke: currentColor; stroke-width: 1.8; letter-spacing: 0; }
+.tel-appeler {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  width: 100%;
+  min-height: 3.5rem;
+  padding: 0 1.5rem;
+  border: 0;
+  border-radius: var(--rayon-pilule);
+  background: var(--appel-vert);
+  color: #ffffff;
+  font: inherit;
+  font-size: 1.125rem;
+  font-weight: 600;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: background-color 160ms ease-out;
+}
+.tel-appeler svg { display: block; width: 1.5rem; height: 1.5rem; }
+.tel-appeler:active { background: var(--appel-vert-fonce); }
+.tel-appeler:disabled { opacity: 0.55; cursor: not-allowed; }
+
+/* Bouton Clavier, en bas des listes (petit écran seulement). Il vit dans une bande réservée, de la hauteur
+   du bouton plus une marge, posée au-dessus de la barre d’onglets d’Unira : le contenu défile derrière une
+   bande pleine, comme derrière la barre d’onglets, et aucun bouton ne passe jamais sous celui-ci.
+   À la fin de la liste, la bande reste à sa place dans la page : rien n’est caché dessous. */
+.tel-fab-zone {
+  position: sticky;
+  bottom: var(--tel-bas);
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  min-height: var(--tel-bande);
+  padding: var(--tel-fab-marge) 0;
+  background: var(--background);
+  box-shadow: 0 -1px 0 var(--border);
+}
+.tel-fab {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: var(--tel-fab);
+  padding: 0 1.25rem;
+  border-radius: var(--rayon-hero);
+  background: var(--prune);
+  color: #ffffff;
+  font-weight: 600;
+  text-decoration: none;
+  box-shadow: 0 6px 16px rgb(28 25 23 / 0.28), 0 1px 3px rgb(28 25 23 / 0.2);
+  touch-action: manipulation;
+  transition: background-color 160ms ease-out, box-shadow 160ms ease-out;
+}
+.tel-fab svg { display: block; width: 1.5rem; height: 1.5rem; }
+.tel-fab:active { background: var(--prune-fonce); }
+
+/* Les liens de #admin-main sont prune : les liens-boutons du Téléphone gardent leur couleur. */
+#admin-main a.tel-fab:link, #admin-main a.tel-fab:visited,
+html.dark #admin-main a.tel-fab:link, html.dark #admin-main a.tel-fab:visited { color: #ffffff; text-decoration: none; }
+#admin-main a.tel-chip-numero:link, #admin-main a.tel-chip-numero:visited,
+html.dark #admin-main a.tel-chip-numero:link, html.dark #admin-main a.tel-chip-numero:visited { color: var(--foreground); text-decoration: none; }
+#admin-main a.tel-rond:link, #admin-main a.tel-rond:visited,
+html.dark #admin-main a.tel-rond:link, html.dark #admin-main a.tel-rond:visited { color: var(--muted-foreground); text-decoration: none; }
+@media (hover: hover) {
+  #admin-main a.tel-fab:hover, html.dark #admin-main a.tel-fab:hover { color: #ffffff; }
+  #admin-main a.tel-chip-numero:hover, html.dark #admin-main a.tel-chip-numero:hover { color: var(--foreground); }
+  #admin-main a.tel-rond:hover, html.dark #admin-main a.tel-rond:hover { color: var(--foreground); }
+}
+
+/* Mon numéro. */
+.tel-mon-numero { display: grid; gap: 0.75rem; max-width: 40rem; min-width: 0; }
+.tel-retour { justify-self: start; }
+.numero-carte .etiquette { margin: 0; font-size: 1rem; }
 .numero-carte .fait-valeur {
   margin: 0.125rem 0 0.5rem;
   font-size: 1.75rem;
@@ -3203,77 +3446,244 @@ html.dark .acces-attente { background: #4a3410; color: #fde68a; }
   font-variant-numeric: tabular-nums;
 }
 .numero-carte p:last-child { margin: 0; }
-.composeur { display: grid; gap: 0.75rem; }
-.composeur h2 { margin: 0; font-size: 1rem; }
-.compose-ligne { display: flex; gap: 0.5rem; align-items: center; }
-.compose-ligne input { flex: 1; min-width: 0; font-variant-numeric: tabular-nums; }
-.compose-ligne .btn { flex: none; }
-.clavier {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 0.5rem;
-}
-.touche { font-size: 1.25rem; font-variant-numeric: tabular-nums; }
-.composeur > .actions { justify-content: flex-start; }
-.composeur > .actions .btn.primary { min-width: 10rem; }
-.appel-encours { border: 2px solid var(--prune); }
-.appel-encours h2 { margin: 0.125rem 0; font-size: 1.25rem; }
-.appel-encours .fait-valeur { margin: 0; font-variant-numeric: tabular-nums; }
-.contact-carte { display: grid; gap: 0.75rem; justify-items: start; }
-.contact-carte h3 { margin: 0; font-size: 1rem; }
-.contact-carte .meta { margin: 0.125rem 0 0; }
-.contact-carte .actions {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-start;
-  gap: 0.5rem;
-  width: 100%;
-  margin-top: 0;
-}
-.vocal h3 { margin: 0 0 0.25rem; font-size: 1rem; }
-.vocal .texte-libre { margin-top: 0.5rem; }
+.tel-explications h2 { margin: 0 0 0.5rem; font-size: 1.125rem; }
+.tel-explications ul { display: grid; gap: 0.5rem; margin: 0; padding-left: 1.25rem; }
 
-.appels-liste {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  gap: 0.75rem;
-}
-.appel-recent {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem 0.75rem;
-  padding: 0.375rem 0;
-  border-bottom: 1px solid var(--border);
-}
-.appel-recent:last-child { border-bottom: 0; padding-bottom: 0; }
-.appel-recent-corps { min-width: 0; flex: 1 1 12rem; }
-.appel-nom { margin: 0; font-size: 1rem; font-weight: 600; }
-.appel-recent .meta { margin: 0.125rem 0 0; }
-.appel-recent .btn { flex: none; }
-.appel-statut-manque { color: var(--destructive); font-weight: 600; }
-
-@media (min-width: 60rem) {
-  .telephone-corps { grid-template-columns: minmax(0, 1fr) minmax(16rem, 22rem); }
-  .telephone-corps > .composeur {
-    position: sticky;
-    top: 4.75rem;
-  }
+@media (hover: hover) {
+  .tel-chip-numero:hover { background: var(--accent); border-color: var(--ring); }
+  .tel-rond:hover { background: color-mix(in oklab, var(--prune) 14%, var(--card)); }
+  .tel-rond-discret:hover { background: var(--accent); }
+  .tel-lecture:hover { background: var(--prune-fonce); }
+  .tel-touche:hover { background: var(--accent); }
+  .tel-appeler:hover { background: var(--appel-vert-fonce); }
+  .tel-fab:hover { background: var(--prune-fonce); }
 }
 
-@media (max-width: 59.99rem) {
+/* Petit écran : le clavier prend la place de la liste ; le bouton Clavier l’ouvre. */
+@media (max-width: 47.99rem) {
   .telephone-corps { display: flex; flex-direction: column; }
+  .telephone-app[data-clavier="ouvert"] .telephone-principal,
+  .telephone-app[data-clavier="ouvert"] .tel-fab-zone,
+  .telephone-app:not([data-clavier="ouvert"]) .tel-clavier { display: none; }
+  .composeur.tel-clavier { width: 100%; max-width: 26rem; margin-inline: auto; }
+}
+
+/* Tablette et bureau : la liste à gauche, le clavier toujours là, à droite. */
+@media (min-width: 48rem) {
+  .telephone-corps { grid-template-columns: minmax(0, 1fr) minmax(16rem, 22rem); }
+  .telephone-corps > .composeur { position: sticky; top: 4.75rem; }
+  .tel-fab-zone { display: none; }
+  .tel-masquer { visibility: hidden; }
 }
 
 @media (max-width: 40rem) {
   .telephone-app { gap: 0.75rem; }
-  .telephone-app .panel { padding: 0.75rem 1rem; }
-  .avis-appareil { padding: 0.75rem 0.75rem; }
   .numero-carte .fait-valeur { font-size: 1.5rem; letter-spacing: 0; }
-  .appel-recent { flex-direction: column; align-items: flex-start; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tel-chip-numero, .tel-rond, .tel-touche, .tel-appeler, .tel-fab { transition: none; }
+}
+
+@media (forced-colors: active) {
+  .tel-touche, .tel-rond, .tel-appeler, .tel-fab { border: 1px solid ButtonText; }
+}
+
+/* ===================================================================
+   Téléphone, petit écran : Material Web (Apache-2.0, vendor/material-web).
+   Les composants (onglets primaires, liste, bouton d’action flottant, boutons à icône) gardent leur
+   comportement et leur accessibilité. Seuls leurs jetons pointent vers ceux d’Unira : prune, polices,
+   rayons, thème sombre. Aucun composant dessiné à la main, sauf l’avatar et la pastille.
+   =================================================================== */
+:root {
+  --md-ref-typeface-brand: Inter, system-ui, sans-serif;
+  --md-ref-typeface-plain: Inter, system-ui, sans-serif;
+  --md-ref-typeface-weight-regular: 400;
+  --md-ref-typeface-weight-medium: 600;
+  --md-ref-typeface-weight-bold: 600;
+  --md-sys-color-primary: var(--prune);
+  --md-sys-color-on-primary: #ffffff;
+  --md-sys-color-primary-container: var(--prune);
+  --md-sys-color-on-primary-container: #ffffff;
+  --md-sys-color-secondary: var(--accent-foreground);
+  --md-sys-color-secondary-container: var(--accent);
+  --md-sys-color-on-secondary-container: var(--accent-foreground);
+  --md-sys-color-surface: var(--background);
+  --md-sys-color-surface-container: var(--background);
+  --md-sys-color-surface-container-highest: var(--muted);
+  --md-sys-color-on-surface: var(--foreground);
+  --md-sys-color-on-surface-variant: var(--muted-foreground);
+  --md-sys-color-outline: var(--muted-foreground);
+  --md-sys-color-outline-variant: var(--border);
+  --md-sys-color-surface-variant: var(--border);
+  --md-sys-color-error: var(--destructive);
+  --md-focus-ring-color: var(--ring);
+  --md-focus-ring-width: 3px;
+}
+html.dark {
+  --md-sys-color-primary: #f0c4e4;
+  --md-sys-color-on-primary: #3a0f35;
+}
+
+@media (max-width: 47.99rem) {
+  /* Pleine largeur, comme une application : plus de marge autour du contenu, les zones sûres en plus. */
+  body[data-canal="telephone"]:has(.telephone-materiel) #admin-main {
+    padding: 0 env(safe-area-inset-right, 0px) var(--reserve-quitter) env(safe-area-inset-left, 0px);
+  }
+  .telephone-materiel,
+  .telephone-materiel .telephone-corps,
+  .telephone-materiel .telephone-principal { gap: 0; }
+  .telephone-materiel .telephone-corps { align-items: stretch; }
+  .telephone-materiel .tel-panneau { gap: 0; }
+  .telephone-materiel > .notice { margin: 0.75rem 1rem 0; }
+  .telephone-materiel .tel-note { padding: 0.75rem 1rem 0.25rem; font-size: 0.875rem; }
+
+  /* Onglets primaires : texte et icône, indicateur souligné, pleine largeur. */
+  .tel-onglets {
+    position: sticky;
+    top: var(--hauteur-entete, 0px);
+    z-index: 5;
+    --md-primary-tab-container-color: var(--background);
+    --md-primary-tab-label-text-size: 0.875rem;
+    --md-primary-tab-active-indicator-height: 3px;
+    --md-primary-tab-icon-size: 1.5rem;
+    --md-divider-color: var(--border);
+    display: flex;
+    width: 100%;
+  }
+  .tel-onglet { min-width: 0; flex: 1 1 0; }
+  .tel-onglet-icone { position: relative; display: inline-flex; }
+  .tel-onglet-icone svg { display: block; width: 1.5rem; height: 1.5rem; }
+  .tel-pastille {
+    position: absolute;
+    top: -0.5rem;
+    left: calc(100% + 0.125rem);
+    min-width: 1.125rem;
+    height: 1.125rem;
+    padding: 0 0.25rem;
+    border-radius: var(--rayon-pilule);
+    background: var(--md-sys-color-primary);
+    color: var(--md-sys-color-on-primary);
+    font-size: 0.6875rem;
+    font-weight: 600;
+    line-height: 1.125rem;
+    text-align: center;
+  }
+
+  /* Liste à plat : avatar, nom, ligne icône + type + heure, organisme, bouton d’appel à droite. */
+  .tel-jour { display: block; margin: 0; }
+  .tel-jour + .tel-jour { margin-top: 0; }
+  .telephone-materiel .tel-jour-titre { margin: 0; padding: 1rem 1rem 0.25rem; font-size: 0.875rem; font-weight: 600; color: var(--muted-foreground); }
+  .tel-md-liste { display: block; padding: 0; --md-list-container-color: transparent; }
+  .tel-item {
+    --md-list-item-container-color: transparent;
+    --md-list-item-leading-space: 1rem;
+    --md-list-item-trailing-space: 1rem;
+    --md-list-item-two-line-container-height: 4rem;
+    --md-list-item-three-line-container-height: 5rem;
+    --md-list-item-label-text-size: 1rem;
+    --md-list-item-label-text-weight: 600;
+    --md-list-item-label-text-color: var(--foreground);
+    --md-list-item-supporting-text-size: 0.875rem;
+    --md-list-item-supporting-text-color: var(--muted-foreground);
+    --md-list-item-top-space: 0.5rem;
+    --md-list-item-bottom-space: 0.5rem;
+    --md-list-item-leading-icon-size: 2.5rem;
+    display: block;
+  }
+  .tel-item [slot="headline"] { white-space: normal; overflow-wrap: anywhere; }
+  .tel-item [slot="supporting-text"] { display: grid; white-space: normal; font-variant-numeric: tabular-nums; }
+  .tel-item .tel-quand { flex-wrap: nowrap; }
+  .tel-item .tel-sens { flex: none; }
+  .tel-item .tel-bloc { flex: none; }
+  .tel-item .tel-organisme { min-width: 0; }
+  .tel-item .tel-numero-ligne { color: var(--foreground); }
+  .telephone-materiel .tel-avatar { width: 2.5rem; height: 2.5rem; font-size: 0.9375rem; }
+  .tel-item.tel-manque { --md-list-item-label-text-color: var(--destructive); }
+  .tel-item.tel-manque .tel-sens { color: var(--destructive); }
+
+  /* Boutons à icône : 48 px de cible, forme ronde, couleurs d’Unira. */
+  .tel-appeler-rond, .tel-texto-rond, .tel-supprimer-rond, .tel-lecture {
+    --md-filled-tonal-icon-button-container-width: 3rem;
+    --md-filled-tonal-icon-button-container-height: 3rem;
+    --md-filled-tonal-icon-button-container-shape: 999px;
+    --md-filled-tonal-icon-button-icon-size: 1.5rem;
+    --md-filled-tonal-icon-button-state-layer-width: 3rem;
+    --md-filled-tonal-icon-button-state-layer-height: 3rem;
+    --md-filled-icon-button-container-width: 3rem;
+    --md-filled-icon-button-container-height: 3rem;
+    --md-filled-icon-button-container-shape: 999px;
+    --md-filled-icon-button-icon-size: 1.5rem;
+    --md-filled-icon-button-state-layer-width: 3rem;
+    --md-filled-icon-button-state-layer-height: 3rem;
+    --md-icon-button-state-layer-width: 3rem;
+    --md-icon-button-state-layer-height: 3rem;
+    --md-icon-button-icon-size: 1.5rem;
+    --md-icon-button-icon-color: var(--muted-foreground);
+    width: 3rem;
+    height: 3rem;
+  }
+  .tel-appeler-rond svg, .tel-texto-rond svg, .tel-supprimer-rond svg, .tel-lecture svg { display: block; width: 1.5rem; height: 1.5rem; }
+  .telephone-materiel .tel-boutons { gap: 0; align-items: center; }
+
+  /* Boîte vocale : la ligne se déplie sur le lecteur et la transcription. */
+  .tel-vocaux-md { display: block; }
+  .tel-vocal { display: block; padding: 0; border: 0; border-radius: 0; background: transparent; }
+  .tel-vocal-ligne { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; padding-inline-end: 1rem; }
+  .tel-vocal-entete { --md-list-item-trailing-space: 0.5rem; min-width: 0; }
+  .tel-vocal-entete .tel-organisme { white-space: normal; }
+  .tel-vocal-corps { display: grid; gap: 0.75rem; padding: 0.25rem 1rem 1rem; }
+  .tel-vocal-corps[hidden] { display: none; }
+  .tel-lecteur-ligne { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 0.75rem; }
+  .tel-vocal .tel-lecteur { display: grid; gap: 0.25rem; }
+  .tel-vocal .tel-progression {
+    --md-linear-progress-active-indicator-height: 0.25rem;
+    --md-linear-progress-track-height: 0.25rem;
+    --md-linear-progress-active-indicator-color: var(--md-sys-color-primary);
+    --md-linear-progress-track-color: var(--border);
+    width: 100%;
+    height: 0.25rem;
+    border-radius: var(--rayon-pilule);
+  }
+  .tel-vocal .tel-lecture { background: none; }
+  /* Le même « 3 » ne s’affiche pas deux fois : dans l’écran Téléphone, le compte est porté par l’onglet Boîte vocale,
+     là où se trouvent les messages à écouter. La barre du bas le garde partout ailleurs. */
+  body:has(.telephone-materiel) .barre-onglets .onglet[aria-current="page"] .onglet-badge { display: none; }
+  /* Barre du bas opaque, comme l’en-tête : la liste qui défile dessous ne transparaît pas. */
+  body:has(.telephone-materiel) .barre-onglets { background: var(--card); backdrop-filter: none; }
+  .tel-nouveau { color: var(--md-sys-color-primary); font-size: 0.75rem; font-weight: 600; line-height: 1.3; }
+  .tel-vocal .tel-lecture .tel-icone-pause { display: none; stroke-width: 3.5; }
+  .tel-vocal[data-lecture] .tel-lecture .tel-icone-lecture { display: none; }
+  .tel-vocal[data-lecture] .tel-lecture .tel-icone-pause { display: block; }
+  .tel-vocal .vocal-transcription { margin: 0; }
+  .tel-vocal [data-ouvert="true"] { --md-list-item-container-color: color-mix(in oklab, var(--accent) 45%, transparent); }
+
+  /* Contacts : la gestion reste un panneau replié, avec les marges de la page. */
+  .telephone-materiel .tel-gerer { margin: 0.75rem 1rem 0; }
+
+  /* Bouton Clavier : étendu (icône + texte) en haut de la liste, rond quand on descend.
+     Centré, entre les boutons d’appel (bord droit) et la lecture (bord gauche), pour ne jamais en couvrir un.
+     Au bas de la liste, .tel-fin réserve sa hauteur plus une marge : aucune action ne reste cachée dessous. */
+  .tel-bouton-clavier {
+    --tel-fab: 3.5rem;
+    --md-fab-container-color: var(--md-sys-color-primary-container);
+    --md-fab-icon-color: var(--md-sys-color-on-primary-container);
+    --md-fab-label-text-color: var(--md-sys-color-on-primary-container);
+    --md-fab-container-height: var(--tel-fab);
+    --md-fab-container-width: var(--tel-fab);
+    --md-fab-container-shape: 1.75rem;
+    position: fixed;
+    left: 50%;
+    translate: -50% 0;
+    bottom: calc(var(--tel-bas) + 1rem);
+    z-index: 6;
+  }
+  .tel-bouton-clavier svg { display: block; width: 1.5rem; height: 1.5rem; }
+  .tel-fin { height: calc(var(--tel-fab) + 1rem); }
+  .telephone-materiel[data-clavier="ouvert"] .tel-bouton-clavier { display: none; }
+}
+@media (min-width: 48rem) {
+  .tel-bouton-clavier, .tel-fin { display: none; }
 }
 
 .notes-outils input { flex: 1 1 10rem; min-width: 0; }
@@ -3671,13 +4081,14 @@ dialog.appel-plein::backdrop { background: #140c12; }
 }
 .appel-clavier {
   display: grid;
-  grid-template-columns: repeat(3, 3.5rem);
-  gap: 0.5rem;
+  grid-template-columns: repeat(3, 4.5rem);
+  gap: 0.5rem 0.75rem;
   justify-content: center;
   margin-inline: auto;
 }
 .appel-clavier .btn {
   min-height: 3rem;
+  border-radius: var(--rayon-pilule);
   background: transparent;
   color: #faf7f8;
   border-color: rgb(255 255 255 / 35%);
@@ -3759,8 +4170,6 @@ dialog.appel-plein::backdrop { background: #140c12; }
 }
 @keyframes appel-arrive { from { opacity: 0; transform: translateY(0.75rem); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { dialog.appel-plein.appel-flottant[open] { animation: none; } }
-
-.telephone-corps { align-items: start; }
 
 @media (max-width: 40rem) {
   .consentement-ligne { grid-template-columns: minmax(0, 1fr); }
@@ -4778,8 +5187,7 @@ html.dark .billet-carte h3 .nom-lien,
     gap: 0.25rem;
     min-height: 3.5rem;
     padding: max(0.375rem, env(safe-area-inset-top)) 0.75rem 0.375rem;
-    background: color-mix(in oklab, var(--background) 92%, transparent);
-    backdrop-filter: saturate(1.4) blur(10px);
+    background: var(--background);
     border-bottom: 1px solid var(--border);
   }
   .admin-header-actions { display: flex !important; grid-area: actions; }
@@ -4899,8 +5307,9 @@ html.dark .billet-carte h3 .nom-lien,
   html.saisie-active .barre-onglets { display: none; }
 
   /* Quitter rapidement et Signaler remplacent « Cacher l’écran » dans l’en-tête.
-     Ils restent hors de l’en-tête dans le DOM (backdrop-filter y casserait position:fixed).
-     Un emplacement réserve la place du titre ; les boutons se calent dessus. */
+     Ils restent hors de l’en-tête dans le DOM (un filtre d’arrière-plan y casserait position:fixed).
+     L’en-tête est opaque : le contenu qui défile ne transparaît plus. Un emplacement réserve
+     la place du titre ; les ronds se calent dessus, sans dépasser sous la limite de l’en-tête. */
   .actions-securite-place {
     display: block;
     flex: none;
@@ -5183,7 +5592,6 @@ html.dark .billet-carte h3 .nom-lien,
 #audio-etat:empty { display: none; }
 #audio-autoriser { margin-bottom: 0.75rem; }
 .audio-dialogue .actions { margin-top: 1rem; justify-content: flex-end; }
-.composeur .actions { flex-wrap: wrap; }
 #audio-texte { margin: 0.375rem 0 1rem; }
 
 /* Son test en cours : le bouton le montre (point qui pulse, sauf si le système demande moins de mouvement). */
@@ -5203,10 +5611,6 @@ html.dark .billet-carte h3 .nom-lien,
 }
 
 /* Boîte vocale : carte sur le Téléphone, messages avec leur transcription. */
-.carte-boite-vocale h2 { margin: 0 0 0.25rem; font-size: 1.125rem; }
-.carte-boite-vocale p { margin: 0 0 0.75rem; }
-.boite-vocale .lede { margin-bottom: 0.25rem; }
-.boite-vocale-astuce { margin: 0 0 1rem; }
 .vocal-entete h3 { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin: 0; }
 .vocal-entete .meta { margin: 0.25rem 0 0; }
 .vocal-nouveau { border-inline-start: 4px solid var(--prune, #6b2160); }
@@ -5217,9 +5621,6 @@ html.dark .billet-carte h3 .nom-lien,
 .mot-incertain { background: none; color: inherit; text-decoration: underline dotted 2px; text-underline-offset: 3px; cursor: help; }
 .passage-inaudible { color: var(--muted-foreground); font-style: italic; }
 .vocal-doute { margin: 0.5rem 0 0; }
-.vocal .actions { margin-top: 0.75rem; }
-.touche-vocale { position: relative; flex-direction: column; gap: 0; line-height: 1; }
-.touche-vocale svg { width: 1.125rem; height: 0.5625rem; fill: none; stroke: currentColor; stroke-width: 1.8; opacity: 0.7; margin-top: 0.25rem; }
 
 /* Dossiers du courriel créés par la personne, et « Déplacer vers ». */
 .courriel-filtres .pilule-ajout { border-style: dashed; color: var(--muted-foreground); }
@@ -5365,4 +5766,80 @@ html.dark .billet-carte h3 .nom-lien,
   .quitter-rapidement > :last-child { margin-inline: 0; }
   .signaler-bogue { right: 0.5rem; }
   #titre, #titre.titre-comme-menu { font-size: 0.9375rem; }
+}
+
+/* ===================================================================
+   Petit écran : en-tête de l’application (zones sûres, numéro du Téléphone en sous-titre),
+   bannière de démo discrète, Quitter rapidement et Signaler plus compacts et assortis.
+   =================================================================== */
+.titre-sous[hidden] { display: none; }
+@media (min-width: 48rem) {
+  .titre-sous { display: none; }
+}
+@media (max-width: 47.99rem) {
+  .admin-header {
+    padding-inline: max(0.75rem, env(safe-area-inset-left, 0px)) max(0.75rem, env(safe-area-inset-right, 0px));
+  }
+  .admin-header:has(#titre-sous:not([hidden])) {
+    grid-template-areas:
+      "retour title actions"
+      "retour sous actions";
+    align-content: center;
+    row-gap: 0;
+  }
+  .titre-sous {
+    grid-area: sous;
+    position: relative;
+    min-width: 0;
+    color: var(--muted-foreground);
+    font-size: 0.8125rem;
+    line-height: 1.3;
+    text-decoration: none;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+  /* Zone tactile de 44 px : tout le bloc titre et numéro ouvre « Mon numéro ». */
+  .titre-sous::after { content: ""; position: absolute; inset: -2rem -0.5rem -0.5rem; }
+  .titre-sous-numero { color: var(--foreground); font-weight: 600; }
+  #admin-main a.titre-sous:link, #admin-main a.titre-sous:visited { color: var(--muted-foreground); }
+
+  /* Bannière de démo : une ligne fine, sans bande ni filet. */
+  .demo-banner {
+    padding: 0.125rem 0.75rem;
+    background: transparent;
+    border-bottom: 0;
+    font-size: 0.6875rem;
+    line-height: 1.3;
+  }
+
+  /* Quitter rapidement : même hauteur que Signaler, teinte douce, texte rouge foncé. Il reste en haut à droite,
+     visible et à portée du pouce ; la couleur dit « sortie » sans dominer l’en-tête. */
+  .quitter-rapidement {
+    --quitter-fond: #fbe9e7;
+    --quitter-texte: #8f1d14;
+    --quitter-bord: #e8b4ae;
+    border: 1px solid var(--quitter-bord);
+    background: var(--quitter-fond);
+    color: var(--quitter-texte);
+    box-shadow: none;
+    font-size: 0.875rem;
+    letter-spacing: 0;
+    right: calc(max(0.75rem, env(safe-area-inset-right, 0px)) + 2.75rem + 0.375rem);
+  }
+  html.dark .quitter-rapidement {
+    --quitter-fond: #4a1f1c;
+    --quitter-texte: #ffb4ab;
+    --quitter-bord: #7a3d38;
+  }
+  .quitter-rapidement:active { background: color-mix(in oklab, var(--quitter-fond) 85%, var(--quitter-texte)); }
+  .quitter-rapidement:focus-visible { outline: 3px solid var(--ring); outline-offset: 2px; box-shadow: none; }
+  .signaler-bogue {
+    right: max(0.75rem, env(safe-area-inset-right, 0px));
+    background: var(--card);
+    box-shadow: none;
+  }
+}
+@media (max-width: 22.99rem) {
+  .quitter-rapidement { right: calc(max(0.5rem, env(safe-area-inset-right, 0px)) + 2.75rem + 0.25rem); }
+  .signaler-bogue { right: max(0.5rem, env(safe-area-inset-right, 0px)); }
 }
