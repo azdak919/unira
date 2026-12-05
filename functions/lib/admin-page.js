@@ -90,6 +90,7 @@ const STYLE = `
       --font-serif: Fraunces, Georgia, "Times New Roman", serif;
       --hauteur-pilule: 2.75rem;
       --compense-pilule: calc(var(--hauteur-pilule) / 2 * (1 - 3.14159265 / 4));
+      --reserve-quitter: calc(2.75rem + 2.5rem + env(safe-area-inset-bottom, 0px));
     }
     @media (prefers-color-scheme: dark) {
       :root {
@@ -172,11 +173,11 @@ const STYLE = `
       src: url("/fonts/fraunces-latin-600-normal.woff2") format("woff2");
     }
     * { box-sizing: border-box; }
-    html { overflow-x: clip; }
+    html { overflow-x: clip; scroll-padding-bottom: var(--reserve-quitter); }
     body {
       margin: 0;
       min-height: 100dvh;
-      padding: 1.25rem 1rem 2rem;
+      padding: 1.25rem 1rem calc(var(--reserve-quitter) + 1rem);
       background: var(--background);
       color: var(--foreground);
       font-family: var(--font-sans);
@@ -504,7 +505,7 @@ const STYLE = `
     }
     :focus-visible { outline: 3px solid var(--ring); outline-offset: 2px; }
     @media (max-width: 40rem) {
-      body { padding: 0.75rem 0.75rem 1.5rem; }
+      body { padding: 0.75rem 0.75rem calc(var(--reserve-quitter) + 0.75rem); }
       .etat, .onglets-admin, .durees { grid-template-columns: 1fr 1fr; }
       .durees { border-radius: var(--rayon-carte); }
       .entete-actions { width: 100%; }
