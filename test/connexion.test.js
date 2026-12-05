@@ -145,6 +145,9 @@ test("le tiroir des normes est fermé sous la carte et explique chaque repère",
   assert.doesNotMatch(audit, /[()]/);
   assert.doesNotMatch(audit, /<\/a>\s*\/\s*<a/);
   assert.match(html, /\.normes a \{[^}]*white-space:\s*nowrap/);
+  assert.match(html, /\.normes a \{ color: var\(--md-sys-color-primary\)/);
+  assert.match(html, /--md-sys-color-primary: var\(--prune\);/);
+  assert.match(html, /--md-sys-color-primary: #f0c4e4;/);
   assert.match(html, /objectif futur : aucune certification n’est revendiquée aujourd’hui/);
   assert.doesNotMatch(html, /encrypt/i);
   assert.doesNotMatch(html, /tison\.pro/i);
@@ -234,4 +237,37 @@ test("le bouton de déconnexion est dans la barre, et le secret explicite est di
   const autreSecret = await appel("/index.html", { env: { ...avecSecret, SESSION_SECRET: "autre-secret" }, cookie });
   assert.equal(autreSecret.aSuivi, false);
   assert.equal(autreSecret.reponse.status, 302);
+});
+
+function luminance(hex) {
+  const n = Number.parseInt(hex.slice(1), 16);
+  const canal = (valeur) => {
+    const c = valeur / 255;
+    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  };
+  const r = canal((n >> 16) & 255);
+  const g = canal((n >> 8) & 255);
+  const b = canal(n & 255);
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+function contraste(avant, arriere) {
+  const haut = Math.max(luminance(avant), luminance(arriere));
+  const bas = Math.min(luminance(avant), luminance(arriere));
+  return (haut + 0.05) / (bas + 0.05);
+}
+
+test("les liens en mode sombre atteignent le contraste AA, le mode clair reste prune", async () => {
+  const page = await appel("/connexion");
+  const html = page.texte;
+  assert.match(html, /\.normes a \{ color: var\(--md-sys-color-primary\)/);
+  const clair = html.slice(html.indexOf(":root"), html.indexOf("html.dark"));
+  assert.match(clair, /--md-sys-color-primary: var\(--prune\);/);
+  assert.doesNotMatch(clair, /--md-sys-color-primary: #f0c4e4/);
+  const primaire = "#f0c4e4";
+  const carte = html.match(/html\.dark[\s\S]*?--card:\s*(#[0-9a-fA-F]{6})/)[1];
+  const fond = html.match(/html\.dark[\s\S]*?--background:\s*(#[0-9a-fA-F]{6})/)[1];
+  assert.equal(primaire, html.match(/--md-sys-color-primary:\s*(#[0-9a-fA-F]{6})/)[1]);
+  assert.ok(contraste(primaire, fond) >= 4.5);
+  assert.ok(contraste(primaire, carte) >= 4.5);
 });

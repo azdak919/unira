@@ -89,6 +89,7 @@
 
 html.dark {
   color-scheme: dark;
+  --md-sys-color-primary: #f0c4e4;
   --background: #1a1418;
   --foreground: #faf7f8;
   --card: #241c22;
@@ -835,7 +836,7 @@ fieldset legend { padding: 0 0.25rem; font-weight: 600; }
 
 #admin-main a:link,
 #admin-main a:visited {
-  color: var(--prune);
+  color: var(--md-sys-color-primary);
 }
 
 #admin-main a.btn:link,
@@ -863,7 +864,7 @@ fieldset legend { padding: 0 0.25rem; font-weight: 600; }
 
 html.dark #admin-main a:link,
 html.dark #admin-main a:visited {
-  color: #f0c4e4;
+  color: var(--md-sys-color-primary);
 }
 
 html.dark #admin-main a.btn:link,
@@ -881,7 +882,7 @@ html.dark #admin-main a.btn.primary:visited {
   #admin-main a.btn:hover { color: var(--foreground); }
   #admin-main a.btn.primary:hover { color: #ffffff; }
   #admin-main a.carte-action.principal:hover { color: #ffffff; }
-  html.dark #admin-main a:hover { color: #f0c4e4; }
+  html.dark #admin-main a:hover { color: var(--md-sys-color-primary); }
   html.dark #admin-main a.btn:hover { color: var(--foreground); }
   html.dark #admin-main a.btn.primary:hover { color: #ffffff; }
 }
@@ -912,13 +913,13 @@ html.dark #admin-main .segmente-piste [role="tab"][aria-selected="true"]:visited
 }
 
 .nom-lien {
-  color: var(--prune);
+  color: var(--md-sys-color-primary);
   font-weight: 600;
   text-decoration: underline;
   text-underline-offset: 2px;
 }
 
-html.dark .nom-lien { color: #f0c4e4; }
+html.dark .nom-lien { color: var(--md-sys-color-primary); }
 
 .entity-list small,
 .meta {
@@ -1222,11 +1223,11 @@ html.dark .btn-theme .icone-soleil { opacity: 1; transform: none; }
 }
 
 .fil a {
-  color: var(--prune);
+  color: var(--md-sys-color-primary);
   font-weight: 600;
 }
 
-html.dark .fil a { color: #f0c4e4; }
+html.dark .fil a { color: var(--md-sys-color-primary); }
 
 .fils {
   display: grid;
@@ -4050,7 +4051,7 @@ html.dark {
 #admin-main .bulle.sortante a:link,
 #admin-main .bulle.sortante a:visited { color: #fff; text-decoration: underline; }
 #admin-main .bulle.entrante a:link,
-#admin-main .bulle.entrante a:visited { color: var(--prune); }
+#admin-main .bulle.entrante a:visited { color: var(--md-sys-color-primary); }
 
 @media (min-width: 48rem) {
   .notes-app { grid-template-columns: minmax(14rem, 20rem) minmax(0, 1fr); }
@@ -6046,8 +6047,8 @@ html.dark .billet-carte h3 .nom-lien,
   color: var(--muted-foreground);
   font-size: 0.9375rem;
 }
-.parcours-principes a { color: var(--prune); font-weight: 600; }
-html.dark .parcours-principes a { color: var(--accent-foreground); }
+.parcours-principes a { color: var(--md-sys-color-primary); font-weight: 600; }
+html.dark .parcours-principes a { color: var(--md-sys-color-primary); }
 .parcours-grille {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr));
@@ -6084,8 +6085,8 @@ html.dark .parcours-segment.atteint { background: #d9a2c9; }
 .parcours-etapes li + li { margin-top: 0.25rem; }
 .parcours-attente { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.5rem; margin: 0; }
 .parcours-attente .meta { width: auto; }
-.parcours-attente a { display: inline-flex; align-items: center; min-height: 44px; color: var(--prune); font-weight: 600; }
-html.dark .parcours-attente a { color: var(--accent-foreground); }
+.parcours-attente a { display: inline-flex; align-items: center; min-height: 44px; color: var(--md-sys-color-primary); font-weight: 600; }
+html.dark .parcours-attente a { color: var(--md-sys-color-primary); }
 /* Le repli d’action reste en bas à gauche de la carte : rien d’important sous les boutons flottants. */
 .parcours-carte .parcours-modifier { margin-top: auto; }
 .parcours-modifier > summary { align-self: flex-start; }
@@ -6220,8 +6221,8 @@ html.dark .qr-reponse { border-left-color: #d9a2c9; }
 .sources { list-style: none; margin: 0; padding: 0; display: grid; gap: 1rem; }
 .source p { margin: 0; }
 .source .meta { margin: 0.125rem 0 0.25rem; }
-.source a { color: var(--prune); font-weight: 600; }
-html.dark .source a { color: var(--accent-foreground); }
+.source a { color: var(--md-sys-color-primary); font-weight: 600; }
+html.dark .source a { color: var(--md-sys-color-primary); }
 @media (min-width: 64rem) {
   .parcours-duo { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); }
   .parcours-reglages { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; }
