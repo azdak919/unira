@@ -82,7 +82,7 @@ for (const theme of ["light", "dark"]) {
   const { contexte, page } = await ouvrir(390, 844, theme, "");
   verifier(await page.locator("md-list-item.tel-recent").count() >= 4, `${theme} : Récents en liste Material`);
   await page.click(".tel-bouton-clavier");
-  await page.waitForSelector("#numero-compose", { state: "visible" });
+  await page.waitForSelector(".tel-clavier-materiel, .tel-clavier");
   verifier(page.url().endsWith("/telephone/clavier"), `${theme} : le bouton Clavier ouvre le clavier`);
   for (const touche of "4185550143") await page.click(`[data-touche="${touche}"]`);
   verifier(await page.inputValue("#numero-compose") === "418 555-0143", `${theme} : numéro au format 418 555-0143`);

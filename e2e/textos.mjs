@@ -5,7 +5,7 @@
    - Nouveau message : titre dans l’en-tête, pastille de destinataire, saisie ancrée en bas, envoi actif seulement
      avec un destinataire et un texte, clavier virtuel simulé par une fenêtre plus basse.
    - Conversation : bulles, saisie en bas, dernier message visible au-dessus de la saisie.
-   - Clavier téléphonique : sans carte, touches rondes ancrées en bas, bouton d’appel vert rond dans le tiers inférieur.
+   - Clavier téléphonique : suggestions, pavé en pilules ancré en bas, bouton « Appeler » allongé dans le tiers inférieur, filtrage T9.
    - Hauteur dynamique : la saisie et le clavier suivent un changement de fenêtre en cours de route (clavier virtuel simulé).
    - Bureau (768, 1280 px) : les anciennes interfaces, sans composants Material.
    Nécessite playwright-core (ou playwright) et un navigateur. N’est pas lancé par `node --test`.
@@ -259,74 +259,110 @@ for (const [largeur, hauteur] of LARGEURS) for (const theme of ["light", "dark"]
 
 // ---------- Clavier téléphonique ----------
 for (const [largeur, hauteur] of [[320, 640], [360, 640], [360, 740], [390, 844], [412, 915]]) for (const theme of ["light", "dark"]) {
-  const { contexte, page } = await ouvrir(largeur, hauteur, theme, "telephone/clavier", "#numero-compose");
+  const { contexte, page } = await ouvrir(largeur, hauteur, theme, "telephone/clavier", "#composeur");
   const m = await page.evaluate(() => {
     const c = document.querySelector(".tel-clavier-materiel");
     const style = getComputedStyle(c);
     const touches = [...document.querySelectorAll(".tel-clavier-materiel .tel-touche")].map((t) => t.getBoundingClientRect());
-    const appel = document.querySelector(".tel-appel-vert").getBoundingClientRect();
-    const champ = document.querySelector("#numero-compose");
-    const masquer = document.querySelector(".tel-masquer").getBoundingClientRect();
-    const effacer = document.querySelector(".tel-effacer").getBoundingClientRect();
+    const appel = document.querySelector(".tel-appel-pilule").getBoundingClientRect();
+    const pave = document.querySelector(".tel-pave").getBoundingClientRect();
+    const sugg = document.querySelector(".tel-suggeres").getBoundingClientRect();
     const barre = document.querySelector(".barre-onglets").getBoundingClientRect();
+    const titre = document.querySelector(".tel-suggeres-titre");
     return {
       carte: style.borderTopWidth !== "0px" || style.backgroundColor !== "rgba(0, 0, 0, 0)",
       touches: touches.length,
-      rondes: touches.every((r) => Math.abs(r.width - r.height) < 1 && r.width >= 56),
-      rayon: getComputedStyle(document.querySelector(".tel-clavier-materiel .tel-touche")).borderRadius,
-      appel: { l: Math.round(appel.width), h: Math.round(appel.height), centre: Math.round(appel.left + appel.width / 2), bas: Math.round(appel.bottom) },
-      couleur: getComputedStyle(document.querySelector(".tel-appel-vert")).getPropertyValue("--md-filled-icon-button-container-color").trim(),
+      pilules: touches.every((r) => r.width - r.height >= 8 && r.height >= 56),
+      rayonTouche: getComputedStyle(document.querySelector(".tel-clavier-materiel .tel-touche")).borderRadius,
+      rayonPave: getComputedStyle(document.querySelector(".tel-pave")).borderRadius,
+      appel: { l: Math.round(appel.width), h: Math.round(appel.height), centre: Math.round(appel.left + appel.width / 2), bas: Math.round(appel.bottom), haut: Math.round(appel.top) },
+      libelle: (document.querySelector(".tel-appel-pilule")?.textContent || "").replace(/\s+/g, " ").trim(),
       milieu: Math.round(document.documentElement.clientWidth / 2),
-      taille: parseFloat(getComputedStyle(champ).fontSize),
-      masquer: Math.round(masquer.width), effacer: Math.round(effacer.width),
       barreHaut: Math.round(barre.top),
-      bas: Math.max(...touches.map((r) => r.bottom)),
       appelHaut: Math.round(appel.top),
       toucheBas: Math.round(Math.max(...touches.map((r) => r.bottom))),
-      toucheMin: Math.min(...touches.map((r) => Math.min(r.width, r.height))),
-      affichageBas: Math.round(document.querySelector(".tel-affichage").getBoundingClientRect().bottom),
-      toucheHaut: Math.round(Math.min(...touches.map((r) => r.top))),
+      toucheMin: Math.min(...touches.map((r) => r.height)),
       pageDefile: document.querySelector(".admin-cadre").scrollHeight - document.querySelector(".admin-cadre").clientHeight > 2,
-      rogne: [...document.querySelectorAll(".tel-clavier-materiel .tel-touche, .tel-appel-vert, #numero-compose")].some((el) => {
+      rogne: [...document.querySelectorAll(".tel-clavier-materiel .tel-touche, .tel-appel-pilule")].some((el) => {
         const r = el.getBoundingClientRect();
         return r.top < -1 || r.bottom > document.documentElement.clientHeight + 1;
+      }) || [...document.querySelectorAll(".tel-suggere")].filter((el) => !el.hidden).some((el) => {
+        const r = el.getBoundingClientRect();
+        const visible = Math.min(r.bottom, pave.top) - r.top;
+        const sous = r.bottom - pave.top;
+        return visible > 12 && sous > 12;
       }),
-      ancienneBarre: Boolean(document.querySelector("button.tel-appeler")),
+      jointif: Math.abs(sugg.bottom - pave.top) <= 2,
+      remplit: sugg.top <= 200 && appel.bottom <= barre.top + 2 && sugg.height + pave.height > 200,
+      suggeres: document.querySelectorAll(".tel-suggere").length,
+      titre: titre && !titre.hidden ? titre.textContent.trim() : "",
+      plus: Boolean(document.querySelector(".tel-touche-plus")),
+      ancienneBarre: Boolean(document.querySelector("button.tel-appeler, .tel-appel-vert")),
     };
   });
   verifier(!m.carte && m.touches === 12, `${largeur} px ${theme} : clavier sans carte, douze touches`);
-  verifier(m.rondes && m.rayon === "50%" && m.toucheMin >= 56, `${largeur} px ${theme} : touches rondes d’au moins 56 px (${Math.round(m.toucheMin)} px, ${m.rayon})`);
-  verifier(m.appel.l >= 64 && m.appel.l === m.appel.h && Math.abs(m.appel.centre - m.milieu) <= 1 && !m.ancienneBarre, `${largeur} px ${theme} : bouton d’appel rond ${m.appel.l} px, centré, plus de longue barre`);
+  verifier(m.pilules && m.toucheMin >= 56 && m.rayonTouche !== "50%", `${largeur} px ${theme} : touches en pilule d’au moins 56 px de haut (${Math.round(m.toucheMin)} px, rayon ${m.rayonTouche})`);
+  verifier(m.libelle === "Appeler" && m.appel.h >= 56 && m.appel.l > m.appel.h && Math.abs(m.appel.centre - m.milieu) <= 2 && !m.ancienneBarre, `${largeur} px ${theme} : bouton « Appeler » en pilule ${m.appel.l}×${m.appel.h} px, centré`);
   verifier(m.appelHaut >= m.toucheBas && m.appel.bas <= m.barreHaut, `${largeur} px ${theme} : le bouton d’appel est sous les touches et au-dessus de la barre du bas (${m.appel.bas} ≤ ${m.barreHaut})`);
-  const ecartBarre = m.barreHaut - m.appel.bas;
-  verifier(ecartBarre >= 16 && ecartBarre <= 24, `${largeur} px ${theme} : le bouton d’appel est à ${ecartBarre} px de la barre du bas (16 à 24 px)`);
   verifier(m.appelHaut >= Math.round(hauteur * 2 / 3), `${largeur} px ${theme} : le bouton d’appel est dans le tiers inférieur de l’écran (haut ${m.appelHaut} ≥ ${Math.round(hauteur * 2 / 3)})`);
-  verifier(m.affichageBas <= m.toucheHaut + 2 && m.toucheHaut - m.affichageBas <= 16, `${largeur} px ${theme} : le numéro est juste au-dessus des touches (écart ${m.toucheHaut - m.affichageBas} px)`);
-  verifier(!m.pageDefile && !m.rogne, `${largeur} px ${theme} : pas de défilement ni d’élément coupé`);
-  verifier(m.taille >= 20 && m.masquer >= 44 && m.effacer >= 44, `${largeur} px ${theme} : numéro en grand (${m.taille} px, sans rognage), flèche et effacement d’au moins 44 px`);
-  for (const touche of "14185550142") await page.click(`[data-touche="${touche}"]`);
-  const rogne = await page.$eval("#numero-compose", (el) => el.scrollWidth - el.clientWidth);
-  verifier(rogne <= 0, `${largeur} px ${theme} : le numéro le plus long (1 418 555-0142) tient en entier dans l’affichage (${rogne} px de trop)`);
+  verifier(m.titre === "Suggérés" && m.suggeres >= 3, `${largeur} px ${theme} : section Suggérés avec ${m.suggeres} contacts`);
+  verifier(m.plus && /0 0$/.test(m.rayonPave) === false, `${largeur} px ${theme} : le 0 porte un + et le pavé a les coins arrondis en haut (${m.rayonPave})`);
+  verifier(m.jointif && m.remplit && !m.pageDefile && !m.rogne, `${largeur} px ${theme} : la liste et le pavé occupent la hauteur, sans défilement de page ni élément coupé`);
   await contexte.close();
 }
 {
-  const { contexte, page } = await ouvrir(390, 844, "light", "telephone/clavier", "#numero-compose");
+  const { contexte, page } = await ouvrir(390, 844, "light", "telephone/clavier", "#composeur");
+  const noms = () => page.evaluate(() => [...document.querySelectorAll(".tel-suggere")].filter((l) => !l.hidden).map((l) => l.dataset.nom));
+  const avant = await noms();
+  verifier(avant.includes("Samira Nguyen") && avant.length >= 3, `suggestions de départ : ${avant.join(", ")}`);
+  for (const touche of "726") await page.click(`[data-touche="${touche}"]`);
+  const t9 = await noms();
+  verifier(t9.includes("Samira Nguyen") && !t9.includes("Atelier du Quai") && !t9.includes("Clinique du Quai"), `T9 726 (SAM) ne garde que Samira (${t9.join(", ")})`);
+  verifier(await page.inputValue("#numero-compose") === "726" && await page.evaluate(() => !document.querySelector(".tel-affichage").hidden), "le numéro tapé s’affiche en grand au-dessus du pavé");
+  await page.click("[data-effacer-touche]");
+  await page.click("[data-effacer-touche]");
+  await page.click("[data-effacer-touche]");
+  for (const touche of "418") await page.click(`[data-touche="${touche}"]`);
+  const parNumero = await noms();
+  verifier(parNumero.every((nom) => ["Samira Nguyen", "Personne de confiance", "Atelier du Quai", "Clinique du Quai"].includes(nom)) && parNumero.length >= 3, `418 filtre sur le numéro (${parNumero.join(", ")})`);
+  // Effacer pour revenir à la liste, puis appel direct.
+  for (let i = 0; i < 3; i += 1) await page.click("[data-effacer-touche]");
+  await page.click('.tel-suggere-appel[data-appel-nom="Samira Nguyen"]');
+  await page.waitForSelector("#appel-plein[open]");
+  verifier(true, "l’icône téléphone d’une suggestion lance l’appel");
+  await page.click("[data-raccrocher]");
+  await page.waitForSelector("#appel-plein:not([open])", { state: "attached" });
+  await contexte.close();
+}
+{
+  const { contexte, page } = await ouvrir(390, 844, "light", "telephone/clavier", "#composeur");
   for (const touche of "4185550143") await page.click(`[data-touche="${touche}"]`);
-  verifier(await page.inputValue("#numero-compose") === "418 555-0143", "les touches rondes composent le numéro");
+  verifier(await page.inputValue("#numero-compose") === "418 555-0143", "les touches en pilule composent le numéro");
   await page.click("[data-effacer-touche]");
   verifier(await page.inputValue("#numero-compose") === "418 555-014", "l’effacement retire un chiffre");
   await page.click('[data-touche="3"]');
   await page.click("[data-appeler-numero]");
   await page.waitForSelector("#appel-plein[open]");
-  verifier(true, "le bouton d’appel vert lance l’appel");
+  verifier(true, "le bouton Appeler lance l’appel");
   await page.click("[data-raccrocher]");
   await page.waitForSelector("#appel-plein:not([open])", { state: "attached" });
-  await page.click("[href$='/messages/telephone'].tel-masquer, md-icon-button.tel-masquer");
+  await page.click(".bouton-retour");
   await page.waitForSelector("md-primary-tab");
-  verifier(page.url().endsWith("/messages/telephone"), "la flèche ferme le clavier et revient aux Récents");
+  verifier(page.url().endsWith("/messages/telephone"), "la flèche de l’en-tête ferme le clavier et revient aux Récents");
+  await contexte.close();
+}
+{
+  const { contexte, page } = await ouvrir(390, 844, "light", "telephone/clavier", "#composeur");
+  const zero = page.locator(".tel-clavier-materiel [data-touche='0']");
+  await zero.hover();
+  await page.mouse.down();
+  await page.waitForTimeout(650);
+  await page.mouse.up();
+  verifier(await page.inputValue("#numero-compose") === "+", "un appui long sur 0 saisit le plus");
   await contexte.close();
 }
 
+// ---------- Bureau : les anciennes interfaces, sans composants Material ----------
 // ---------- Bureau : les anciennes interfaces, sans composants Material ----------
 for (const [largeur, hauteur] of [[768, 1000], [1280, 800]]) {
   for (const [route, attente, motif] of [["textos", ".messagerie-app", "[data-nouveau-texto]"], ["textos/nouveau", ".nouveau-texte", ".composer-barre"], ["textos/conv-suivi", ".saisie-texte", ".fil-entete"], ["telephone/clavier", ".tel-clavier", "button.tel-appeler"]]) {

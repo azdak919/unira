@@ -2,7 +2,7 @@
 
 `material-web.js` est un paquet unique des composants Material Web 2.5.0 utilisés par les écrans Téléphone et Textos sur petit écran
 (`md-tabs`, `md-primary-tab`, `md-fab`, `md-list`, `md-list-item`, `md-icon-button`, `md-filled-icon-button`,
-`md-filled-tonal-icon-button`, `md-outlined-button`, `md-text-button`, `md-linear-progress`, `md-chip-set`, `md-input-chip`, `md-ripple`). Rien n’est chargé chez un tiers.
+`md-filled-tonal-icon-button`, `md-filled-button`, `md-outlined-button`, `md-text-button`, `md-linear-progress`, `md-chip-set`, `md-input-chip`, `md-ripple`). Rien n’est chargé chez un tiers.
 
 Licences : `LICENSE` (Material Web, Apache-2.0) et `LICENSE-lit` (Lit, BSD-3-Clause). tslib est sous 0BSD.
 
