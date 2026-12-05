@@ -374,6 +374,13 @@ export function htmlMonNumero({ numero = "", suspendu = false, recuperation = ""
   </div>`;
 }
 
+/* ---------- Retrouver mon accès ---------- */
+
+/** Deux choix, sans liste de noms : un·e intervenant·e, ou la personne de confiance. */
+export function htmlChoixRecuperation({ confiance = "" } = {}) {
+  return `<div class="actions actions-recuperation"><button type="button" class="btn primary" data-recuperation="intervenant">Avec un·e intervenant·e</button><button type="button" class="btn" data-recuperation="confiance">Avec ${echapper(confiance || "ma personne de confiance")}</button></div>`;
+}
+
 /* ---------- Page ---------- */
 
 export function ongletsTelephone({ nonLus = 0 } = {}) {
