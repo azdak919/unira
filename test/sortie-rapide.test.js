@@ -105,7 +105,7 @@ test("le bouton Quitter rapidement est dans la coquille des écrans membre et in
   const z = Number(regle.match(/z-index:\s*(\d+)/)[1]);
   assert.ok(z > 20 && z < 40);
   assert.match(css, /\.quitter-rapidement:hover\s*\{[^}]*background:\s*#b91c1c/);
-  assert.match(css, /body:has\(dialog\[open\]\) \.quitter-rapidement/);
+  assert.match(css, /body:has\(dialog\[open\]:modal\) \.quitter-rapidement/);
   assert.match(css, /html\.sortie-en-cours[\s\S]*\.quitter-rapidement/);
   assert.doesNotMatch(css, /\[data-vue="(?:membre|intervenant)"\][^{]*\.quitter-rapidement/);
   assert.ok(contraste("#ffffff", "#c8281e") >= 4.5);

@@ -1232,8 +1232,8 @@ html.dark .fil a { color: #f0c4e4; }
   box-shadow: 0 0 0 5px #1c1917, 0 8px 18px rgb(80 12 8 / 0.28);
 }
 
-body:has(dialog[open]) .quitter-rapidement,
-body:has(dialog[open]) .signaler-bogue {
+body:has(dialog[open]:modal) .quitter-rapidement,
+body:has(dialog[open]:modal) .signaler-bogue {
   visibility: hidden;
   pointer-events: none;
 }
@@ -3466,6 +3466,8 @@ select,
 .agenda-detail .etiquette { margin-bottom: 0.25rem; }
 .note-contexte { margin: 0.25rem 0 0.5rem; }
 
+/* Appel. Téléphone : plein écran, sombre, gros boutons. Ordinateur (.appel-flottant) : fenêtre
+   flottante en bas à droite, non modale, qu’on peut réduire. */
 dialog.appel-plein {
   width: 100%;
   max-width: none;
@@ -3490,72 +3492,173 @@ dialog.appel-plein::backdrop { background: #140c12; }
   padding: max(2.5rem, env(safe-area-inset-top)) 1rem max(1.75rem, env(safe-area-inset-bottom));
   text-align: center;
 }
-.appel-identite { display: grid; align-content: start; justify-items: center; gap: 0.375rem; min-width: 0; padding-top: 1.5rem; }
-.appel-identite .appel-nom { margin: 0; font-size: clamp(1.7rem, 5vw, 2.4rem); line-height: 1.15; overflow-wrap: anywhere; }
-.appel-numero { margin: 0; font-size: 1.375rem; font-variant-numeric: tabular-nums; letter-spacing: 0.02em; }
-.appel-etat { margin: 0.375rem 0 0; font-size: 1.125rem; font-weight: 600; }
-.appel-chrono { margin: 0; font-variant-numeric: tabular-nums; }
-.appel-detail { max-width: 26rem; margin: 0.375rem 0 0; }
+.appel-identite { display: grid; justify-items: center; gap: 1rem; min-width: 0; padding-top: 1.5rem; }
+.appel-texte { display: grid; gap: 0.25rem; min-width: 0; }
+.appel-avatar {
+  display: grid;
+  place-items: center;
+  width: 6rem;
+  height: 6rem;
+  border-radius: 999px;
+  background: #4a2a43;
+  color: #f4dcef;
+  font-size: 2.25rem;
+  font-weight: 600;
+}
+.appel-avatar svg { width: 55%; height: 55%; }
+.appel-texte p { margin: 0; }
+#appel-plein-titre:focus { outline: none; }
+#appel-plein-titre:focus-visible { outline: 2px solid #f4dcef; outline-offset: 2px; border-radius: 0.25rem; }
+.appel-identite .appel-nom { font-size: clamp(1.75rem, 5vw, 2.25rem); line-height: 1.15; overflow-wrap: anywhere; }
+.appel-numero { font-size: 1.125rem; font-variant-numeric: tabular-nums; letter-spacing: 0.02em; color: #e7d5e2; }
+.appel-etat { margin-top: 0.25rem; font-weight: 600; color: #e7d5e2; }
+.appel-chrono { font-variant-numeric: tabular-nums; }
+.appel-detail { max-width: 26rem; margin-top: 0.5rem; }
+.appel-reduire { display: none; }
 .appel-commandes {
   grid-row: 3;
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 0.75rem 0.5rem;
+  gap: 1.25rem 0.5rem;
   justify-items: center;
-  width: min(22rem, 100%);
+  width: min(20rem, 100%);
   margin-inline: auto;
 }
-.appel-rond {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
+.appel-commandes-fin { grid-template-columns: 1fr; }
+.appel-rond, .appel-raccrocher {
+  display: grid;
+  justify-items: center;
+  gap: 0.375rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #faf7f8;
+  font: inherit;
+  font-size: 0.8125rem;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.appel-rond-icone {
+  display: grid;
+  place-items: center;
   width: 4.25rem;
   height: 4.25rem;
-  padding: 0.375rem;
-  border: 0;
-  border-radius: var(--rayon-pilule);
-  background: #f4eef2;
-  color: #1c1917;
-  font: inherit;
-  font-size: 0.75rem;
-  font-weight: 600;
-  line-height: 1.1;
-  text-align: center;
-  cursor: pointer;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 14%);
+  transition: background-color 120ms ease-out;
 }
-.appel-rond[aria-pressed="true"] { outline: 3px solid #f4eef2; outline-offset: 2px; }
-.appel-raccrocher {
-  grid-column: 1 / -1;
-  width: auto;
-  min-width: 9.5rem;
-  height: 3.35rem;
-  padding: 0 1.25rem;
-  border-radius: var(--rayon-pilule);
+.appel-rond svg, .appel-raccrocher svg { width: 1.625rem; height: 1.625rem; }
+.appel-rond:hover .appel-rond-icone { background: rgb(255 255 255 / 22%); }
+.appel-rond[aria-pressed="true"] .appel-rond-icone { background: #faf7f8; color: #241820; }
+.appel-raccrocher { grid-column: 1 / -1; }
+.appel-raccrocher svg {
+  box-sizing: content-box;
+  padding: 1.25rem;
+  border-radius: 999px;
   background: #c8281e;
-  color: #ffffff;
-  font-size: 1rem;
+  color: #fff;
+}
+.appel-raccrocher:hover svg { background: #b91c1c; }
+.appel-rond:focus-visible, .appel-raccrocher:focus-visible, .appel-reduire:focus-visible {
+  outline: 3px solid #f4dcef;
+  outline-offset: 3px;
+  border-radius: 1rem;
 }
 .appel-clavier {
   display: grid;
-  grid-template-columns: repeat(3, 3.1rem);
-  gap: 0.375rem;
-  margin-top: 0.5rem;
+  grid-template-columns: repeat(3, 3.5rem);
+  gap: 0.5rem;
+  justify-content: center;
+  margin-inline: auto;
 }
 .appel-clavier .btn {
-  min-height: 2.5rem;
+  min-height: 3rem;
   background: transparent;
   color: #faf7f8;
   border-color: rgb(255 255 255 / 35%);
+  font-size: 1.125rem;
 }
 .appel-fermer { margin-top: 0.5rem; }
+
+@media (min-width: 48rem) {
+  dialog.appel-plein.appel-flottant[open] {
+    inset: auto max(1.25rem, env(safe-area-inset-right)) 4.5rem auto;
+    z-index: 40;
+    width: 22rem;
+    height: auto;
+    max-height: calc(100dvh - 6rem);
+    overflow-y: auto;
+    border-radius: 1rem;
+    box-shadow: 0 18px 48px rgb(20 12 18 / 45%), 0 2px 6px rgb(20 12 18 / 30%);
+    animation: appel-arrive 180ms ease-out;
+  }
+  .appel-flottant .appel-ecran {
+    min-height: 0;
+    grid-template-rows: none;
+    gap: 1rem;
+    padding: 1rem;
+    text-align: left;
+  }
+  .appel-flottant .appel-identite {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    justify-items: start;
+    gap: 0.75rem;
+    padding: 0;
+  }
+  .appel-flottant .appel-avatar { width: 3rem; height: 3rem; font-size: 1.125rem; }
+  .appel-flottant .appel-identite .appel-nom { font-size: 1.0625rem; }
+  .appel-flottant .appel-numero { font-size: 0.875rem; }
+  .appel-flottant .appel-etat { margin: 0; font-size: 0.875rem; font-weight: 400; }
+  .appel-flottant .appel-detail { font-size: 0.875rem; }
+  .appel-flottant .appel-reduire {
+    display: grid;
+    place-items: center;
+    align-self: start;
+    width: 2.25rem;
+    height: 2.25rem;
+    padding: 0;
+    border: 0;
+    border-radius: 999px;
+    background: transparent;
+    color: #e7d5e2;
+    cursor: pointer;
+  }
+  .appel-flottant .appel-reduire:hover { background: rgb(255 255 255 / 12%); }
+  .appel-flottant .appel-reduire svg { width: 1.125rem; height: 1.125rem; }
+  .appel-flottant .appel-commandes {
+    grid-row: auto;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0.5rem;
+    width: 100%;
+  }
+  .appel-flottant .appel-commandes-fin { grid-template-columns: 1fr; justify-items: end; }
+  .appel-flottant .appel-rond-icone { width: 3rem; height: 3rem; }
+  .appel-flottant .appel-rond svg, .appel-flottant .appel-raccrocher svg { width: 1.25rem; height: 1.25rem; }
+  .appel-flottant .appel-raccrocher { grid-column: auto; }
+  .appel-flottant .appel-raccrocher svg { padding: 0.875rem; }
+  .appel-flottant .appel-rond, .appel-flottant .appel-raccrocher { font-size: 0.75rem; }
+  .appel-flottant .appel-clavier { grid-template-columns: repeat(3, 3rem); }
+  .appel-flottant .appel-clavier .btn { min-height: 2.5rem; }
+  /* Réduite : nom, durée et Raccrocher sur une ligne. */
+  .appel-flottant .appel-ecran[data-reduit] { grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0.5rem; padding: 0.625rem 0.75rem; }
+  .appel-flottant [data-reduit] .appel-numero,
+  .appel-flottant [data-reduit] .appel-rond { display: none; }
+  .appel-flottant [data-reduit] .appel-avatar { width: 2.25rem; height: 2.25rem; font-size: 0.875rem; }
+  .appel-flottant [data-reduit] .appel-commandes { display: block; width: auto; }
+  .appel-flottant [data-reduit] .appel-raccrocher span { display: none; }
+  .appel-flottant [data-reduit] .appel-raccrocher svg { padding: 0.625rem; }
+  .appel-flottant [data-reduit] .appel-identite { gap: 0.5rem; }
+}
+@keyframes appel-arrive { from { opacity: 0; transform: translateY(0.75rem); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { dialog.appel-plein.appel-flottant[open] { animation: none; } }
+html.leger dialog.appel-plein.appel-flottant[open] { animation: none; }
 
 .telephone-corps { align-items: start; }
 
 @media (max-width: 40rem) {
   .consentement-ligne { grid-template-columns: minmax(0, 1fr); }
   .ressource-faits div { grid-template-columns: minmax(0, 1fr); }
-  .appel-rond { width: 4rem; height: 4rem; }
-  .appel-raccrocher { width: auto; min-width: 9.25rem; height: 3.25rem; padding: 0 1.25rem; }
 }
 
 .entree-usagers,

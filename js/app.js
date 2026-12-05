@@ -2915,8 +2915,25 @@ function peindreAppel(maintenant = Date.now()) {
   const corps = document.getElementById("appel-plein-corps");
   const boite = document.getElementById("appel-plein");
   if (!corps || !boite || !appelUi) return;
+  // Le contenu est redessiné : le bouton qui avait le focus le retrouve.
+  const actif = document.activeElement;
+  const attributFocus = actif?.closest?.("#appel-plein")
+    ? ["data-appel-muet", "data-appel-clavier", "data-appel-hautparleur", "data-appel-reduire"].find((nom) => actif.hasAttribute(nom))
+    : "";
+  const focusAvant = attributFocus ? `[${attributFocus}]` : "";
   corps.innerHTML = htmlAppelPlein(appelUi, maintenant);
-  if (!boite.open) boite.showModal();
+  // Ordinateur : fenêtre d’appel flottante, non modale ; on garde la main sur le reste d’Unira.
+  // Téléphone : plein écran, modal.
+  const flottant = window.matchMedia("(min-width: 48rem)").matches;
+  boite.classList.toggle("appel-flottant", flottant);
+  if (!boite.open) {
+    if (flottant) boite.show();
+    else boite.showModal();
+    // Le focus va sur le nom, pas sur Raccrocher : une touche Entrée ne coupe pas l’appel par accident.
+    document.getElementById("appel-plein-titre")?.focus({ preventScroll: true });
+  } else if (focusAvant) {
+    boite.querySelector(focusAvant)?.focus({ preventScroll: true });
+  }
 }
 
 function fermerAppel({ duree = "Moins d’une minute", message = "" } = {}) {
@@ -3163,6 +3180,11 @@ function gererClicInterface(event) {
   }
   if (event.target.closest("[data-appel-hautparleur]") && appelUi) {
     appelUi = { ...appelUi, hautParleur: !appelUi.hautParleur };
+    peindreAppel();
+    return true;
+  }
+  if (event.target.closest("[data-appel-reduire]") && appelUi) {
+    appelUi = { ...appelUi, reduit: !appelUi.reduit, clavier: false };
     peindreAppel();
     return true;
   }
