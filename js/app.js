@@ -1114,8 +1114,21 @@ function contactDuNumero(numero) {
   return contactsPourRole(membreDemo(), "membre").find((contact) => memeNumero(contact.numero, numero)) || null;
 }
 
+// Petit écran : composants Material Web (onglets, liste à plat, bouton Clavier). Sans eux, la page garde sa mise en page de bureau.
+const MEDIA_PETIT_ECRAN = "(max-width: 47.99rem)";
+function telephoneMateriel() {
+  return window.matchMedia(MEDIA_PETIT_ECRAN).matches && Boolean(customElements.get("md-primary-tab"));
+}
+let promesseMateriel = null;
+function chargerMateriel() {
+  if (!window.matchMedia(MEDIA_PETIT_ECRAN).matches) return Promise.resolve(false);
+  promesseMateriel ??= import("../vendor/material-web/material-web.js").then(() => true, () => false);
+  return promesseMateriel;
+}
+
 function vueTelephone(personne, segment) {
   const suspendu = depotVerrouille(personne);
+  const mobile = telephoneMateriel();
   const contacts = contactsPourRole(personne, "membre");
   const nonLus = (personne.vocaux || []).filter((vocal) => vocal.lu === false).length;
   const etat = etatTelephone(segment);
@@ -1124,9 +1137,10 @@ function vueTelephone(personne, segment) {
     numero: personne.numero,
     suspendu,
     nonLus,
-    recents: etat.onglet === "recents" ? htmlRecents(personne.appelsRecents, { libelleJour: quandAppel }) : "",
-    contacts: etat.onglet === "contacts" ? htmlContacts(contacts) : "",
-    messagerie: etat.onglet === "messagerie" ? htmlMessagerieVocale(personne.vocaux, { formaterMoment: (date, heure) => formaterMoment(date, heure) }) : "",
+    mobile,
+    recents: etat.onglet === "recents" ? htmlRecents(personne.appelsRecents, { libelleJour: quandAppel, mobile }) : "",
+    contacts: etat.onglet === "contacts" ? htmlContacts(contacts, { mobile }) : "",
+    messagerie: etat.onglet === "messagerie" ? htmlMessagerieVocale(personne.vocaux, { formaterMoment: (date, heure) => formaterMoment(date, heure), mobile }) : "",
     monNumero: etat.numero ? htmlMonNumero({ numero: personne.numero, suspendu, recuperation: panneauRecuperation(personne, "membre") }) : "",
     clavier: htmlClavierTelephone({ numero: numeroCompose, suspendu }),
   });
@@ -2636,6 +2650,35 @@ function afficherSortie() {
   titreEl.focus({ preventScroll: true });
 }
 
+// En-tête du Téléphone (petit écran) : le numéro de la personne sous le titre, à la place de la pastille « Mon numéro ».
+function majSousTitre(route) {
+  const lien = document.getElementById("titre-sous");
+  if (!lien) return;
+  const etat = route.role === "membre" && route.vue === "messages" && route.sous === "telephone" ? etatTelephone(route.id) : null;
+  const visible = Boolean(etat) && !etat.clavier && !etat.numero;
+  lien.hidden = !visible;
+  lien.innerHTML = visible
+    ? `<span>Mon numéro</span> <span class="titre-sous-numero">${echapper(formaterNumeroNA(membreDemo()?.numero || ""))}</span>`
+    : "";
+}
+
+// Bouton Clavier (Material) : étendu en haut de la liste et en remontant, réduit en rond en descendant.
+// Sous 360 px il reste rond : étendu, il toucherait les boutons d’appel des Contacts.
+let dernierDefilement = 0;
+function peindreBoutonClavier(enDefilement = false) {
+  const cadre = document.querySelector(".admin-cadre");
+  const y = cadre ? cadre.scrollTop : 0;
+  if (enDefilement && Math.abs(y - dernierDefilement) < 6) return;
+  const descend = enDefilement && y > dernierDefilement;
+  dernierDefilement = y;
+  const assezLarge = window.matchMedia("(min-width: 22.5rem)").matches;
+  const etendu = assezLarge && (y < 24 || !descend);
+  const bouton = document.querySelector(".tel-bouton-clavier");
+  if (!bouton) return;
+  if (etendu) bouton.setAttribute("label", "Clavier");
+  else bouton.removeAttribute("label");
+}
+
 function afficher(options = {}) {
   if (sortieEnCours) return;
   // Le formulaire va être remplacé : ce qui est tapé part d’abord dans les brouillons.
@@ -2667,12 +2710,17 @@ function afficher(options = {}) {
   reprendreSaisies();
   document.body.dataset.canal = route.role === "membre" && route.vue === "messages" ? (route.sous || "courriel") : "";
   remplirNavigation(route);
+  majSousTitre(route);
+  peindreBoutonClavier();
   preparerCanevasSignature();
   const bulles = document.querySelector(".bulles");
   if (bulles) bulles.scrollTop = bulles.scrollHeight;
   const focus = options.focus || (route.sous === "consentements" ? "qui-voit-quoi" : "");
   if (focus === "onglet-courant") {
-    document.querySelector("#admin-main [role='tab'][aria-selected='true']")?.focus({ preventScroll: true });
+    const onglet = document.querySelector("#admin-main [role='tab'][aria-selected='true'], #admin-main md-primary-tab[active]");
+    // Un composant Material n’accepte le focus qu’une fois son premier rendu terminé.
+    if (onglet?.updateComplete) onglet.updateComplete.then(() => onglet.focus({ preventScroll: true }));
+    else onglet?.focus({ preventScroll: true });
     garderFocusSelecteur = false;
     return;
   }
@@ -3155,6 +3203,7 @@ function arreterLectureVocale() {
     : null;
   if (ancien) {
     ancien.setAttribute("aria-pressed", "false");
+    if ("selected" in ancien) ancien.selected = false;
     ancien.closest("[data-vocal]")?.removeAttribute("data-lecture");
   }
   lectureVocale = { id: "", depart: 0, duree: 0, minuterie: 0 };
@@ -3175,6 +3224,7 @@ function basculerLectureVocale(bouton) {
   }
   const duree = Math.max(1, Number(bouton.dataset.duree) || 1);
   bouton.setAttribute("aria-pressed", "true");
+  if ("selected" in bouton) bouton.selected = true;
   ligne?.setAttribute("data-lecture", "1");
   lectureVocale = { id, depart: Date.now(), duree, minuterie: 0 };
   lectureVocale.minuterie = setInterval(() => {
@@ -3340,6 +3390,22 @@ function gererClicInterface(event) {
     return true;
   }
   if (event.target.closest(".tel-fab")) focusDiffere = "numero-compose";
+  const boutonClavier = event.target.closest(".tel-bouton-clavier");
+  if (boutonClavier) {
+    focusDiffere = "numero-compose";
+    location.hash = boutonClavier.dataset.href;
+    return true;
+  }
+  const deplierVocal = event.target.closest("[data-deplier-vocal]");
+  if (deplierVocal) {
+    const corps = document.getElementById(`vocal-corps-${deplierVocal.dataset.deplierVocal}`);
+    // Les composants Material déplacent les attributs aria-* de l’hôte vers leur bouton interne : l’état se lit sur le corps.
+    const ouvrir = corps ? corps.hidden : deplierVocal.dataset.ouvert !== "true";
+    deplierVocal.setAttribute("aria-expanded", String(ouvrir));
+    deplierVocal.dataset.ouvert = String(ouvrir);
+    if (corps) corps.hidden = !ouvrir;
+    return true;
+  }
   const supprimerVocal = event.target.closest("[data-supprimer-vocal]");
   if (supprimerVocal) {
     const personne = membreDemo();
@@ -4191,6 +4257,14 @@ function onClic(event) {
 }
 
 function onChangement(event) {
+  if (event.target.matches("md-tabs.tel-onglets")) {
+    const href = event.target.activeTab?.dataset.href;
+    if (href && location.hash !== href) {
+      focusOngletClavier = true;
+      location.hash = href;
+    }
+    return;
+  }
   if (event.target.matches("[data-acces-complet], [data-acces-standard]")) {
     appliquerAccesComplet(event.target);
     return;
@@ -5286,6 +5360,18 @@ function demarrer() {
   });
   document.querySelector(".vue-switch").addEventListener("keydown", onToucheSelecteur);
   document.addEventListener("keydown", onToucheSegment);
+  document.querySelector(".admin-cadre")?.addEventListener("scroll", () => peindreBoutonClavier(true), { passive: true });
+  // Les onglets du Téléphone restent collés sous l’en-tête, dont la hauteur change (sous-titre, zone sûre du haut).
+  const entete = document.querySelector(".admin-header");
+  if (entete && "ResizeObserver" in window) {
+    const mesurer = () => document.documentElement.style.setProperty("--hauteur-entete", `${Math.round(entete.getBoundingClientRect().height)}px`);
+    new ResizeObserver(mesurer).observe(entete);
+    mesurer();
+  }
+  window.matchMedia(MEDIA_PETIT_ECRAN).addEventListener("change", async () => {
+    await chargerMateriel();
+    if (lireRoute().sous === "telephone") afficher();
+  });
   document.getElementById("signalement")?.addEventListener("close", () => oublierSignalement());
   document.getElementById("boite-revenir").addEventListener("close", (event) => {
     if (event.target.returnValue !== "ok") return;
@@ -5378,6 +5464,7 @@ try {
   personnes = lirePersonnes(scenario, stockage);
   reglagesDemo = await chargerReglagesDemo(fetch);
   appliquerBandeauReglage();
+  await chargerMateriel();
   demarrer();
 } catch {
   afficherErreurLecture();

@@ -289,3 +289,83 @@ test("Boîte vocale : Rappeler et Supprimer se partagent la largeur intérieure 
   assert.match(css, /\.tel-vocal \.actions \{ display: grid; grid-template-columns: 1fr 1fr;/);
   assert.match(css, /\.tel-vocal \.actions \.btn \{ min-width: 0; width: 100%; \}/);
 });
+
+/* ---------- Petit écran : composants Material Web, liste à plat ---------- */
+
+const appelsDemo = scenario.personnes[0].appelsRecents;
+
+test("petit écran, Récents : liste Material à plat, une ligne type et heure, organisme en texte secondaire, appel à droite", () => {
+  const html = htmlRecents(appelsDemo, { libelleJour: (date) => `jour ${date}`, mobile: true });
+  assert.equal((html.match(/<h3 class="tel-jour-titre">/g) || []).length, 4, "les en-têtes de date restent");
+  assert.equal((html.match(/<md-list class="tel-md-liste"/g) || []).length, 4);
+  assert.equal((html.match(/<md-list-item class="tel-item tel-recent/g) || []).length, appelsDemo.length);
+  assert.doesNotMatch(html, /<li |class="tel-carte"|<article/, "plus de cartes à bordure");
+  assert.match(html, /slot="start"><span class="tel-avatar" aria-hidden="true">SN<\/span>/, "avatar à gauche");
+  assert.match(html, /slot="headline" class="tel-nom">Samira Nguyen/);
+  assert.match(html, /slot="supporting-text"><span class="tel-quand">/);
+  assert.match(html, /class="tel-organisme">Maison des Berges/);
+  assert.match(html, /<md-filled-tonal-icon-button slot="end" class="tel-appeler-rond" data-composer-numero="418 555-0108" data-appel-nom="Samira Nguyen" aria-label="Rappeler Samira Nguyen">/);
+  for (const ligne of html.split("<md-list-item ").filter((l) => l.includes("tel-manque"))) {
+    assert.match(ligne, /tel-sens-icone/);
+    assert.match(ligne, /<span>Manqué<\/span>/, "le manqué n’est jamais la couleur seule");
+  }
+  assert.doesNotMatch(htmlRecents([{ id: "y", sens: "manque", nom: "<img src=x onerror=1>", numero: "1", date: "2026-12-03", heure: "10:00" }], { mobile: true }), /<img/);
+});
+
+test("petit écran, Contacts et Boîte vocale : même liste à plat, le message se déplie dans sa ligne", () => {
+  const contacts = htmlContacts([{ id: "c2", nom: "Samira Nguyen", lien: "Intervenante", numero: "418 555-0108" }], { mobile: true });
+  assert.match(contacts, /<md-list-item class="tel-item/);
+  assert.match(contacts, /<md-icon-button class="tel-texto-rond"[^>]*data-texto-contact=/);
+  assert.match(contacts, /<md-filled-tonal-icon-button[^>]*class="tel-appeler-rond"[^>]*data-appel=/);
+  assert.match(contacts, /data-action="contact"/, "ajouter ou retirer un contact reste");
+  const vocaux = scenario.personnes[0].vocaux;
+  const html = htmlMessagerieVocale(vocaux, { mobile: true });
+  assert.equal((html.match(/data-deplier-vocal="/g) || []).length, vocaux.length);
+  assert.equal((html.match(/data-lire-vocal="/g) || []).length, vocaux.length);
+  assert.match(html, /<md-list-item type="button" class="tel-item tel-vocal-entete"[^>]*aria-expanded="true"[^>]*aria-controls="vocal-corps-/, "le premier est déplié");
+  assert.equal((html.match(/class="tel-vocal-corps"[^>]* hidden/g) || []).length, vocaux.length - 1, "les autres sont repliés");
+  assert.match(html, /<md-linear-progress class="tel-progression" max="34" value="0"/);
+  assert.match(html, /<md-filled-icon-button class="tel-lecture" toggle data-lire-vocal=/);
+  assert.match(html, /slot="overline" class="tel-nouveau">Nouveau</);
+  assert.match(html, /Transcription automatique/);
+});
+
+test("petit écran, page : onglets primaires, panneau, réserve de fin et bouton Clavier étendu", () => {
+  const page = htmlPageTelephone({ numero: "4185550142", nonLus: 3, recents: "<p>r</p>", mobile: true, segment: null });
+  assert.match(page, /<md-tabs class="tel-onglets" aria-label="Téléphone" auto-activate/);
+  assert.equal((page.match(/<md-primary-tab /g) || []).length, 3);
+  assert.match(page, /<span class="tel-pastille">3<span class="sr-only">/, "le compte est porté par l’onglet Boîte vocale");
+  assert.match(page, /role="tabpanel"[^>]*>.*<div class="tel-fin" aria-hidden="true"><\/div>/s, "réserve de fin de liste");
+  assert.match(page, /<md-fab class="tel-bouton-clavier" variant="primary" label="Clavier" aria-label="Clavier" data-href="[^"]*\/clavier">/);
+  assert.doesNotMatch(page, /tel-fab-zone|segmente-canaux|tel-chip-numero/, "ni bande, ni onglets segmentés, ni pastille du numéro");
+  // Le bureau garde sa mise en page.
+  const bureau = htmlPageTelephone({ numero: "4185550142", nonLus: 3, recents: "<p>r</p>" });
+  assert.match(bureau, /segmente-canaux/);
+  assert.doesNotMatch(bureau, /<md-/);
+});
+
+test("petit écran, style : jetons Material reliés à ceux d’Unira, bouton réduit, réserve, zones sûres, bureau intact", () => {
+  assert.match(css, /--md-sys-color-primary: var\(--prune\)/);
+  assert.match(css, /html\.dark \{[^}]*--md-sys-color-primary: #f0c4e4/s);
+  assert.match(css, /\.tel-fin \{ height: calc\(var\(--tel-fab\) \+ 1rem\); \}/);
+  assert.match(css, /\.tel-bouton-clavier \{[^}]*position: fixed;[^}]*left: 50%;[^}]*bottom: calc\(var\(--tel-bas\) \+ 1rem\)/s);
+  assert.match(css, /@media \(min-width: 48rem\) \{\s*\.tel-bouton-clavier, \.tel-fin \{ display: none; \}/);
+  assert.match(css, /\.admin-header \{\s*padding-inline: max\(0\.75rem, env\(safe-area-inset-left, 0px\)\)/);
+  assert.match(css, /body:has\(\.telephone-materiel\) \.barre-onglets \.onglet\[aria-current="page"\] \.onglet-badge \{ display: none; \}/);
+  assert.match(css, /body:has\(\.telephone-materiel\) \.barre-onglets \{ background: var\(--card\); backdrop-filter: none; \}/);
+  assert.match(css, /\.tel-onglets \{\s*position: sticky;\s*top: var\(--hauteur-entete, 0px\);/);
+  assert.match(css, /\.titre-sous::after \{ content: ""; position: absolute; inset: -2rem -0\.5rem -0\.5rem; \}/);
+  assert.doesNotMatch(css.slice(css.indexOf(".titre-sous {")), /\.titre-sous \{[^}]*overflow: hidden/, "overflow rognerait la zone tactile");
+  assert.match(app, /classList\.toggle|peindreBoutonClavier/);
+  assert.match(app, /removeAttribute\("label"\)/, "le bouton se réduit en rond au défilement");
+  assert.match(lire("vendor/material-web/LICENSE"), /Apache License/);
+  assert.match(lire("THIRD_PARTY.md"), /Material Web.*Apache-2\.0/);
+  assert.match(lire("licences/index.html"), /Material Web/);
+});
+
+test("petit écran, numéro dans l’en-tête : sous-titre cliquable placé dans le gabarit", () => {
+  const index = lire("index.html");
+  assert.match(index, /<a class="titre-sous" id="titre-sous" href="#\/membre\/messages\/telephone\/numero" data-prive hidden><\/a>/);
+  assert.match(app, /majSousTitre\(route\)/);
+  assert.match(app, /titre-sous-numero/);
+});

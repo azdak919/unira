@@ -156,7 +156,7 @@ export function grouperParJour(appels) {
   return groupes;
 }
 
-export function htmlRecents(appels, { libelleJour = (date) => date } = {}) {
+export function htmlRecents(appels, { libelleJour = (date) => date, mobile = false } = {}) {
   if (!Array.isArray(appels) || !appels.length) {
     return `<p class="empty-state">Aucun appel pour le moment. Touchez Clavier pour appeler.</p>`;
   }
@@ -168,25 +168,46 @@ export function htmlRecents(appels, { libelleJour = (date) => date } = {}) {
       const numerique = /^[\d\s+*#()-]+$/.test(nom);
       const nomAppel = numerique ? "" : nom;
       const nomAffiche = numerique ? formaterNumeroNA(nom) : nom;
+      const quand = `<span class="tel-sens">${iconeTelephone(sens.icone, "tel-sens-icone")}<span>${sens.libelle}</span></span>${appel.heure ? `<span class="tel-bloc">${echapper(formaterHeure(appel.heure))}</span>` : ""}${appel.duree ? `<span class="tel-bloc">${echapper(appel.duree)}</span>` : ""}`;
+      if (mobile) {
+        return `<md-list-item class="tel-item tel-recent${sens.classe}">
+          <span slot="start">${avatar(nomAppel)}</span>
+          <div slot="headline" class="tel-nom">${echapper(nomAffiche)}</div>
+          <div slot="supporting-text"><span class="tel-quand">${quand}</span>${organisme ? `<span class="tel-organisme">${echapper(organisme)}</span>` : ""}</div>
+          <md-filled-tonal-icon-button slot="end" class="tel-appeler-rond" data-composer-numero="${echapper(appel.numero)}" data-appel-nom="${echapper(nomAppel)}" aria-label="Rappeler ${echapper(nomAffiche)}">${iconeTelephone("appeler")}</md-filled-tonal-icon-button>
+        </md-list-item>`;
+      }
       return `<li class="tel-ligne tel-recent${sens.classe}">
         ${avatar(nomAppel)}
         <div class="tel-texte">
           <p class="tel-nom">${echapper(nomAffiche)}</p>
-          <p class="tel-detail tel-quand"><span class="tel-sens">${iconeTelephone(sens.icone, "tel-sens-icone")}<span>${sens.libelle}</span></span>${appel.heure ? `<span class="tel-bloc">${echapper(formaterHeure(appel.heure))}</span>` : ""}${appel.duree ? `<span class="tel-bloc">${echapper(appel.duree)}</span>` : ""}</p>
+          <p class="tel-detail tel-quand">${quand}</p>
           ${organisme ? `<p class="tel-detail tel-organisme">${echapper(organisme)}</p>` : ""}
         </div>
         <button type="button" class="tel-rond" data-composer-numero="${echapper(appel.numero)}" data-appel-nom="${echapper(nomAppel)}" aria-label="Rappeler ${echapper(nomAffiche)}">${iconeTelephone("appeler")}</button>
       </li>`;
     }).join("");
-    return `<section class="tel-jour" aria-label="${echapper(libelleJour(groupe.date))}"><h3 class="tel-jour-titre">${echapper(libelleJour(groupe.date))}</h3><ul class="tel-liste">${lignes}</ul></section>`;
+    const titre = echapper(libelleJour(groupe.date));
+    return mobile
+      ? `<section class="tel-jour" aria-label="${titre}"><h3 class="tel-jour-titre">${titre}</h3><md-list class="tel-md-liste">${lignes}</md-list></section>`
+      : `<section class="tel-jour" aria-label="${titre}"><h3 class="tel-jour-titre">${titre}</h3><ul class="tel-liste">${lignes}</ul></section>`;
   }).join("");
 }
 
 /* ---------- Contacts ---------- */
 
-export function htmlContacts(contacts) {
+export function htmlContacts(contacts, { mobile = false } = {}) {
   const tries = [...(contacts || [])].sort((a, b) => String(a.nom).localeCompare(String(b.nom), "fr-CA"));
-  const lignes = tries.map((contact) => `<li class="tel-ligne tel-contact">
+  const lignesMobile = tries.map((contact) => `<md-list-item class="tel-item tel-contact">
+      <span slot="start">${avatar(contact.nom)}</span>
+      <div slot="headline" class="tel-nom">${echapper(contact.nom)}</div>
+      <div slot="supporting-text">${contact.lien && contact.lien !== contact.nom ? `<span class="tel-organisme">${echapper(contact.lien)}</span>` : ""}<span class="tel-numero-ligne">${echapper(formaterNumeroNA(contact.numero))}</span></div>
+      <div slot="end" class="tel-boutons">
+        <md-icon-button class="tel-texto-rond" data-texto-contact="${echapper(contact.id)}" aria-label="Écrire un texto à ${echapper(contact.nom)}">${iconeTelephone("texto")}</md-icon-button>
+        <md-filled-tonal-icon-button class="tel-appeler-rond" data-appel="${echapper(contact.id)}" aria-label="Appeler ${echapper(contact.nom)}">${iconeTelephone("appeler")}</md-filled-tonal-icon-button>
+      </div>
+    </md-list-item>`).join("");
+  const lignes = mobile ? lignesMobile : tries.map((contact) => `<li class="tel-ligne tel-contact">
       ${avatar(contact.nom)}
       <div class="tel-texte">
         <p class="tel-nom">${echapper(contact.nom)}</p>
@@ -200,7 +221,7 @@ export function htmlContacts(contacts) {
     </li>`).join("");
   const retirer = tries.map((contact) => `<li class="tel-retrait"><span>${echapper(contact.nom)}</span><button type="button" class="btn" data-retirer-contact="${echapper(contact.id)}" aria-label="Retirer ${echapper(contact.nom)} de mes contacts">Retirer</button></li>`).join("");
   const liste = lignes
-    ? `<ul class="tel-liste">${lignes}</ul>`
+    ? (mobile ? `<md-list class="tel-md-liste">${lignes}</md-list>` : `<ul class="tel-liste">${lignes}</ul>`)
     : `<p class="empty-state">Aucun contact pour le moment.</p>`;
   return `<p class="meta tel-note">Ce carnet vous appartient. L’équipe ne voit pas ces numéros.</p>
     ${liste}
@@ -222,13 +243,14 @@ function trierVocaux(vocaux) {
   return [...(vocaux || [])].sort((a, b) => `${b.date}T${b.heure}`.localeCompare(`${a.date}T${a.heure}`));
 }
 
-export function htmlMessagerieVocale(vocaux, { formaterMoment = (date, heure) => `${date} ${heure}` } = {}) {
+export function htmlMessagerieVocale(vocaux, { formaterMoment = (date, heure) => `${date} ${heure}`, mobile = false } = {}) {
   const liste = trierVocaux(vocaux);
-  const lignes = liste.map((vocal) => {
+  const lignes = liste.map((vocal, index) => {
     const nouveau = vocal.lu === false;
     const secondes = dureeEnSecondes(vocal.duree);
     const inconnu = vocal.de === "Numéro inconnu";
     const nom = inconnu && vocal.numero ? formaterNumeroNA(vocal.numero) : vocal.de;
+    if (mobile) return ligneVocaleMobile(vocal, { nom, inconnu, nouveau, secondes, moment: formaterMoment(vocal.date, vocal.heure), ouvert: index === 0 });
     const appeler = vocal.numero
       ? `<button type="button" class="btn btn-avec-icone" data-composer-numero="${echapper(vocal.numero)}" data-appel-nom="${echapper(inconnu ? "" : vocal.de)}" aria-label="Rappeler ${echapper(nom)}">${iconeTelephone("appeler")}<span>Rappeler</span></button>`
       : "";
@@ -256,11 +278,46 @@ export function htmlMessagerieVocale(vocaux, { formaterMoment = (date, heure) =>
     </li>`;
   }).join("");
   const corps = lignes
-    ? `<ul class="tel-vocaux">${lignes}</ul>`
+    ? (mobile ? `<div class="tel-vocaux tel-vocaux-md">${lignes}</div>` : `<ul class="tel-vocaux">${lignes}</ul>`)
     : `<p class="empty-state">Aucun message vocal pour le moment.</p>`;
   return `<p class="meta tel-note">Vous êtes la seule personne à y avoir accès : l’équipe voit qu’un message existe, pas son contenu. Raccourci : composez 1, puis Appeler.</p>
     ${corps}
     <p class="meta tel-note">Démo : ces messages sont des exemples. La lecture est simulée, sans son, et la transcription peut contenir des erreurs.</p>`;
+}
+
+/** Une ligne de la boîte vocale, petit écran : la ligne se déplie sur le lecteur et la transcription. */
+function ligneVocaleMobile(vocal, { nom, inconnu, nouveau, secondes, moment, ouvert }) {
+  const id = echapper(vocal.id);
+  const appeler = vocal.numero
+    ? `<md-filled-tonal-icon-button class="tel-appeler-rond" data-composer-numero="${echapper(vocal.numero)}" data-appel-nom="${echapper(inconnu ? "" : vocal.de)}" aria-label="Rappeler ${echapper(nom)}">${iconeTelephone("appeler")}</md-filled-tonal-icon-button>`
+    : "";
+  return `<div class="tel-vocal${nouveau ? " tel-vocal-nouveau" : ""}" data-vocal="${id}">
+    <div class="tel-vocal-ligne">
+      <md-list-item type="button" class="tel-item tel-vocal-entete" data-deplier-vocal="${id}" data-ouvert="${ouvert ? "true" : "false"}" aria-expanded="${ouvert ? "true" : "false"}" aria-controls="vocal-corps-${id}">
+        <span slot="start">${avatar(inconnu ? "" : vocal.de)}</span>
+        ${nouveau ? `<span slot="overline" class="tel-nouveau">Nouveau</span>` : ""}
+        <div slot="headline" class="tel-nom">${echapper(nom)}</div>
+        <div slot="supporting-text"><span class="tel-organisme">${echapper(moment)}</span></div>
+      </md-list-item>
+      ${appeler}
+    </div>
+    <div class="tel-vocal-corps" id="vocal-corps-${id}"${ouvert ? "" : " hidden"}>
+      <div class="tel-lecteur-ligne">
+        <md-filled-icon-button class="tel-lecture" toggle data-lire-vocal="${id}" data-duree="${secondes}" aria-pressed="false" aria-label="Écouter le message de ${echapper(nom)}, ${echapper(vocal.duree)}">${iconeTelephone("lecture", "tel-icone-lecture")}${iconeTelephone("pause", "tel-icone-pause")}</md-filled-icon-button>
+        <div class="tel-lecteur">
+          <md-linear-progress class="tel-progression" max="${secondes || 1}" value="0" aria-label="Avancement du message"></md-linear-progress>
+          <p class="tel-temps" aria-hidden="true"><span data-vocal-temps>0:00</span><span>${echapper(formaterMinuteur(secondes))}</span></p>
+        </div>
+        <md-icon-button class="tel-supprimer-rond" data-supprimer-vocal="${id}" aria-label="Supprimer le message de ${echapper(nom)}">${iconeTelephone("corbeille")}</md-icon-button>
+      </div>
+      <div class="vocal-transcription">
+        <p class="etiquette">Transcription automatique</p>
+        <p class="texte-libre" aria-hidden="true">${htmlTranscription(vocal.texte)}</p>
+        <p class="sr-only">${echapper(texteTranscription(vocal.texte))}</p>
+        ${aDesDoutes(vocal.texte) ? `<p class="meta vocal-doute">Certains mots sont incertains (soulignés). En cas de doute, rappelez.</p>` : ""}
+      </div>
+    </div>
+  </div>`;
 }
 
 /* ---------- Clavier ---------- */
@@ -325,14 +382,42 @@ export function ongletsTelephone({ nonLus = 0 } = {}) {
   ];
 }
 
-export function htmlPageTelephone({ segment = null, numero = "", suspendu = false, nonLus = 0, recents = "", contacts = "", messagerie = "", monNumero = "", clavier = "" } = {}) {
+/** Onglets primaires Material (texte et icône, indicateur souligné, pleine largeur). */
+function ongletsMateriel({ nonLus = 0, actif = "recents" } = {}) {
+  const onglets = ongletsTelephone({ nonLus }).map((onglet) => {
+    const pastille = onglet.compteur > 0
+      ? `<span class="tel-pastille">${onglet.compteur}<span class="sr-only"> ${echapper(onglet.compteurLibelle)}</span></span>`
+      : "";
+    return `<md-primary-tab id="onglet-panneau-telephone-${onglet.id}" class="tel-onglet" data-href="${echapper(onglet.href)}" aria-controls="panneau-telephone"${onglet.id === actif ? " active" : ""}>
+      <span slot="icon" class="tel-onglet-icone">${onglet.icone}${pastille}</span>${echapper(onglet.texte)}
+    </md-primary-tab>`;
+  }).join("");
+  return `<md-tabs class="tel-onglets" aria-label="Téléphone" auto-activate>${onglets}</md-tabs>`;
+}
+
+export function htmlPageTelephone({ segment = null, numero = "", suspendu = false, nonLus = 0, recents = "", contacts = "", messagerie = "", monNumero = "", clavier = "", mobile = false } = {}) {
   const etat = etatTelephone(segment);
   if (etat.numero) return typographierHtml(`<div class="telephone-app" data-ecran="numero">${monNumero}</div>`);
   const panneaux = { recents, contacts, messagerie };
-  const onglets = segmenteHtml({ libelle: "Téléphone", onglets: ongletsTelephone({ nonLus }), actif: etat.onglet, panneauId: "panneau-telephone", variante: "canaux" });
   const suspension = suspendu
     ? `<p class="notice">La ligne est suspendue sur l’appareil perdu. Le numéro ${echapper(formaterNumeroNA(numero))} reste le vôtre.</p>`
     : "";
+  if (mobile) {
+    // Petit écran : numéro dans l’en-tête, onglets Material, liste à plat, bouton Clavier étendu qui se réduit.
+    // Le bouton est centré : les boutons d’appel sont au bord droit, la lecture au bord gauche.
+    return typographierHtml(`<div class="telephone-app telephone-materiel" data-ecran="${etat.onglet}" data-clavier="${etat.clavier ? "ouvert" : "ferme"}">
+    ${suspension}
+    <div class="telephone-corps">
+      <div class="telephone-principal">
+        ${ongletsMateriel({ nonLus, actif: etat.onglet })}
+        <div id="panneau-telephone" class="tel-panneau" role="tabpanel" aria-labelledby="onglet-panneau-telephone-${etat.onglet}" tabindex="0">${panneaux[etat.onglet]}<div class="tel-fin" aria-hidden="true"></div></div>
+      </div>
+      ${clavier}
+    </div>
+    <md-fab class="tel-bouton-clavier" variant="primary" label="Clavier" aria-label="Clavier" data-href="${ROUTE_TELEPHONE}/clavier">${iconeTelephone("clavier").replace("<svg", '<svg slot="icon"')}</md-fab>
+  </div>`);
+  }
+  const onglets = segmenteHtml({ libelle: "Téléphone", onglets: ongletsTelephone({ nonLus }), actif: etat.onglet, panneauId: "panneau-telephone", variante: "canaux" });
   return typographierHtml(`<div class="telephone-app" data-ecran="${etat.onglet}" data-clavier="${etat.clavier ? "ouvert" : "ferme"}">
     ${suspension}
     <div class="telephone-corps">
