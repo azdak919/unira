@@ -20,6 +20,7 @@ function milieu(extra = {}) {
     SESSION_SECRET: "secret-de-session-pour-les-tests",
     ALTCHA_SECRET: "secret-altcha-pour-les-tests",
     PASSWORD_PEPPER: "poivre-de-test-distinct",
+    ADMIN_USER: "responsable",
     ADMIN_PASS: "phrase-administration-distincte",
     ...extra,
   };
@@ -395,17 +396,44 @@ test("l’approbation refuse l’absence de secret et le mot de passe de démons
   assert.equal(pareil.reponse.status, 503);
 
   const env = milieu();
-  const demo = await appel("/admin", {
+  // Sans session, /admin renvoie vers la page de connexion, accès Administration présélectionné.
+  const porte = await appel("/admin", { env });
+  assert.equal(porte.reponse.status, 303);
+  assert.equal(porte.reponse.headers.get("location"), "/connexion?acces=admin");
+  const ancien = await appel("/admin", { env, method: "POST", champs: { mot_de_passe: env.ADMIN_PASS } });
+  assert.equal(ancien.reponse.status, 303);
+  assert.equal(ancien.reponse.headers.get("set-cookie"), null);
+  const page = await appel("/connexion?acces=admin", { env });
+  assert.match(page.texte, /value="admin" checked/);
+
+  const demo = await appel("/connexion", {
     env,
     method: "POST",
-    champs: { mot_de_passe: env.DEMO_PASS },
+    champs: { identifiant: env.ADMIN_USER, mot_de_passe: env.DEMO_PASS, espace: "admin" },
   });
   assert.equal(demo.reponse.status, 401);
-  assert.match(demo.texte, /Mot de passe incorrect/);
+  assert.match(demo.texte, /Identifiant ou mot de passe incorrect/);
   assert.equal(demo.reponse.headers.get("set-cookie"), null);
-  assert.doesNotMatch(demo.texte, /Demandes en attente/);
+  const mauvaisNom = await appel("/connexion", {
+    env,
+    method: "POST",
+    champs: { identifiant: "quelqu-un", mot_de_passe: env.ADMIN_PASS, espace: "admin" },
+  });
+  assert.equal(mauvaisNom.reponse.status, 401);
+  const sansCompte = await appel("/connexion", {
+    env: milieu({ ADMIN_USER: "" }),
+    method: "POST",
+    champs: { identifiant: "responsable", mot_de_passe: env.ADMIN_PASS, espace: "admin" },
+  });
+  assert.equal(sansCompte.reponse.status, 503);
+  assert.match(sansCompte.texte, /pas encore configuré/);
 
-  const politique = (await appel("/admin", { env })).reponse.headers.get("content-security-policy");
+  const ouverte = await appel("/connexion", {
+    env,
+    method: "POST",
+    champs: { identifiant: env.ADMIN_USER, mot_de_passe: env.ADMIN_PASS, espace: "admin" },
+  });
+  const politique = ouverte.reponse.headers.get("content-security-policy") || (await appel("/connexion", { env })).reponse.headers.get("content-security-policy");
   assert.match(politique, /script-src 'self'/);
   assert.match(politique, /form-action 'self'/);
   assert.match(politique, /frame-ancestors 'none'/);
@@ -428,10 +456,10 @@ test("le propriétaire approuve, refuse, révoque, et la session du compte suit 
   assert.equal(membre.reponse.status, 200);
   assert.equal(intervenant.reponse.status, 200);
 
-  const entree = await appel("/admin", {
+  const entree = await appel("/connexion", {
     env,
     method: "POST",
-    champs: { mot_de_passe: env.ADMIN_PASS },
+    champs: { identifiant: env.ADMIN_USER, mot_de_passe: env.ADMIN_PASS, espace: "admin" },
   });
   assert.equal(entree.reponse.status, 303);
   const cookieAdmin = cookieEmis(entree.reponse, "unira_admin");
@@ -550,7 +578,8 @@ test("le propriétaire approuve, refuse, révoque, et la session du compte suit 
   assert.match(sortie.reponse.headers.get("set-cookie"), /Path=\/admin/);
   assert.match(sortie.reponse.headers.get("set-cookie"), /Max-Age=0/);
   const ferme = await appel("/admin", { env, cookie: cookieEmis(sortie.reponse, "unira_admin") });
-  assert.match(ferme.texte, /Mot de passe d’approbation/);
+  assert.equal(ferme.reponse.status, 303);
+  assert.equal(ferme.reponse.headers.get("location"), "/connexion?acces=admin");
 });
 
 test("D1 conserve le HMAC, prévient le propriétaire et masque le bandeau", async () => {
@@ -693,7 +722,9 @@ test("la connexion exige l’antirobot, et une solution ne sert qu’une fois", 
 test("la page de connexion lance l’antirobot seule, sans case à cocher", async () => {
   const page = await appel("/connexion", { env: milieu() });
   const formulaire = page.texte.slice(page.texte.indexOf('id="formulaire-connexion"'), page.texte.indexOf("</form>", page.texte.indexOf('id="formulaire-connexion"')));
-  assert.match(formulaire, /<altcha-widget id="altcha-connexion" auto="onload" challengeurl="\/captcha"/);
+  assert.match(formulaire, /<altcha-widget id="altcha-connexion" class="altcha-discret" auto="onload" challengeurl="\/captcha"/);
+  assert.match(formulaire, /Protection antirobot : vérifiée/);
+  assert.doesNotMatch(formulaire, /Je ne suis pas un robot/);
   const client = readFileSync(new URL("../js/connexion-compte.js", import.meta.url), "utf8");
   assert.match(client, /function attendreCaptcha/);
   assert.match(client, /if \(!\(await attendreCaptcha\(form\)\)\)/);
