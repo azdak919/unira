@@ -111,6 +111,625 @@
   "personnes": [
     {
       "id": "mathieu",
+      "parcours": {
+        "partage": [
+          "Maison des Berges"
+        ],
+        "domainesSuivis": [
+          "logement",
+          "revenu",
+          "emploi",
+          "sante",
+          "bienEtre",
+          "papiers",
+          "reseau",
+          "justice",
+          "quotidien"
+        ],
+        "historique": [
+          {
+            "id": "rep-1",
+            "domaine": "logement",
+            "stade": 1,
+            "date": "2026-09-16",
+            "heure": "10:00",
+            "par": {
+              "nom": "Samira Nguyen",
+              "organisme": "Maison des Berges",
+              "role": "intervenant"
+            },
+            "validePar": "Mathieu Bérubé",
+            "source": {
+              "type": "bilan"
+            },
+            "note": "Premier bilan ensemble. Au refuge depuis la fin d’août."
+          },
+          {
+            "id": "rep-2",
+            "domaine": "revenu",
+            "stade": 2,
+            "date": "2026-09-16",
+            "heure": "10:00",
+            "par": {
+              "nom": "Samira Nguyen",
+              "organisme": "Maison des Berges",
+              "role": "intervenant"
+            },
+            "validePar": "Mathieu Bérubé",
+            "source": {
+              "type": "bilan"
+            },
+            "note": "Plus de versement depuis la perte du portefeuille."
+          },
+          {
+            "id": "rep-3",
+            "domaine": "papiers",
+            "stade": 1,
+            "date": "2026-09-16",
+            "heure": "10:00",
+            "par": {
+              "nom": "Samira Nguyen",
+              "organisme": "Maison des Berges",
+              "role": "intervenant"
+            },
+            "validePar": "Mathieu Bérubé",
+            "source": {
+              "type": "bilan"
+            },
+            "note": "Portefeuille volé : carte d’assurance maladie et permis à refaire."
+          },
+          {
+            "id": "rep-4",
+            "domaine": "sante",
+            "stade": 2,
+            "date": "2026-09-16",
+            "heure": "10:00",
+            "par": {
+              "nom": "Samira Nguyen",
+              "organisme": "Maison des Berges",
+              "role": "intervenant"
+            },
+            "validePar": "Mathieu Bérubé",
+            "source": {
+              "type": "bilan"
+            },
+            "note": "Mal de dos, pas de suivi médical."
+          },
+          {
+            "id": "rep-5",
+            "domaine": "bienEtre",
+            "stade": 2,
+            "date": "2026-09-16",
+            "heure": "10:00",
+            "par": {
+              "nom": "Samira Nguyen",
+              "organisme": "Maison des Berges",
+              "role": "intervenant"
+            },
+            "validePar": "Mathieu Bérubé",
+            "source": {
+              "type": "bilan"
+            },
+            "note": "Sommeil difficile au refuge."
+          },
+          {
+            "id": "rep-6",
+            "domaine": "reseau",
+            "stade": 2,
+            "date": "2026-09-16",
+            "heure": "10:00",
+            "par": {
+              "nom": "Samira Nguyen",
+              "organisme": "Maison des Berges",
+              "role": "intervenant"
+            },
+            "validePar": "Mathieu Bérubé",
+            "source": {
+              "type": "bilan"
+            },
+            "note": "Plus de contact avec la famille depuis l’été."
+          },
+          {
+            "id": "rep-7",
+            "domaine": "quotidien",
+            "stade": 3,
+            "date": "2026-09-16",
+            "heure": "10:00",
+            "par": {
+              "nom": "Samira Nguyen",
+              "organisme": "Maison des Berges",
+              "role": "intervenant"
+            },
+            "validePar": "Mathieu Bérubé",
+            "source": {
+              "type": "bilan"
+            },
+            "note": "Repas du midi au comptoir alimentaire."
+          },
+          {
+            "id": "rep-8",
+            "domaine": "emploi",
+            "stade": 2,
+            "date": "2026-09-30",
+            "heure": "14:10",
+            "par": {
+              "nom": "Mathieu Bérubé",
+              "role": "membre"
+            },
+            "validePar": "Mathieu Bérubé",
+            "source": {
+              "type": "membre"
+            },
+            "note": "J’aimerais retourner travailler en cuisine plus tard."
+          },
+          {
+            "id": "rep-9",
+            "domaine": "papiers",
+            "stade": 2,
+            "date": "2026-10-01",
+            "heure": "11:20",
+            "par": {
+              "nom": "Mathieu Bérubé",
+              "role": "membre"
+            },
+            "validePar": "Mathieu Bérubé",
+            "source": {
+              "type": "reponse",
+              "questionId": "q-papiers"
+            },
+            "note": "Liste des papiers à demander faite avec Samira."
+          },
+          {
+            "id": "rep-10",
+            "domaine": "logement",
+            "stade": 3,
+            "date": "2026-10-07",
+            "heure": "15:00",
+            "par": {
+              "nom": "Samira Nguyen",
+              "organisme": "Maison des Berges",
+              "role": "intervenant"
+            },
+            "validePar": "Mathieu Bérubé",
+            "source": {
+              "type": "proposition",
+              "questionId": "q-prop-logement"
+            },
+            "note": "Demande à l’Office municipal d’habitation déposée avec l’adresse Unira."
+          },
+          {
+            "id": "rep-11",
+            "domaine": "justice",
+            "stade": 2,
+            "date": "2026-10-14",
+            "heure": "09:30",
+            "par": {
+              "nom": "Mathieu Bérubé",
+              "role": "membre"
+            },
+            "validePar": "Mathieu Bérubé",
+            "source": {
+              "type": "membre"
+            },
+            "note": "J’ai un constat d’infraction de la Ville à régler."
+          },
+          {
+            "id": "rep-12",
+            "domaine": "revenu",
+            "stade": 4,
+            "date": "2026-10-21",
+            "heure": "10:45",
+            "par": {
+              "nom": "Samira Nguyen",
+              "organisme": "Maison des Berges",
+              "role": "intervenant"
+            },
+            "validePar": "Mathieu Bérubé",
+            "source": {
+              "type": "proposition",
+              "questionId": "q-prop-revenu"
+            },
+            "note": "Aide sociale rétablie, dépôt direct."
+          },
+          {
+            "id": "rep-13",
+            "domaine": "bienEtre",
+            "stade": 3,
+            "date": "2026-10-28",
+            "heure": "13:15",
+            "par": {
+              "nom": "Mathieu Bérubé",
+              "role": "membre"
+            },
+            "validePar": "Mathieu Bérubé",
+            "source": {
+              "type": "membre"
+            },
+            "note": "Je vais au groupe du mardi, au centre de jour."
+          },
+          {
+            "id": "rep-14",
+            "domaine": "logement",
+            "stade": 4,
+            "date": "2026-11-04",
+            "heure": "09:05",
+            "par": {
+              "nom": "Mathieu Bérubé",
+              "role": "membre"
+            },
+            "validePar": "Mathieu Bérubé",
+            "source": {
+              "type": "reponse",
+              "questionId": "q-dormir"
+            },
+            "note": "Réponse à « Où dormez-vous ces temps-ci ? » : En logement transitoire ou en chambre"
+          },
+          {
+            "id": "rep-15",
+            "domaine": "quotidien",
+            "stade": 4,
+            "date": "2026-11-06",
+            "heure": "16:40",
+            "par": {
+              "nom": "Mathieu Bérubé",
+              "role": "membre"
+            },
+            "validePar": "Mathieu Bérubé",
+            "source": {
+              "type": "membre"
+            },
+            "note": "Je cuisine dans ma chambre et j’utilise l’agenda Unira."
+          },
+          {
+            "id": "rep-16",
+            "domaine": "reseau",
+            "stade": 3,
+            "date": "2026-11-08",
+            "heure": "18:20",
+            "par": {
+              "nom": "Mathieu Bérubé",
+              "role": "membre"
+            },
+            "validePar": "Mathieu Bérubé",
+            "source": {
+              "type": "membre"
+            },
+            "note": "J’ai repris contact avec ma sœur, à Lévis."
+          },
+          {
+            "id": "rep-17",
+            "domaine": "papiers",
+            "stade": 3,
+            "date": "2026-11-12",
+            "heure": "10:10",
+            "par": {
+              "nom": "Samira Nguyen",
+              "organisme": "Maison des Berges",
+              "role": "intervenant"
+            },
+            "validePar": "Mathieu Bérubé",
+            "source": {
+              "type": "proposition",
+              "questionId": "q-prop-papiers"
+            },
+            "note": "Formulaire 4622 rempli pour la carte d’assurance maladie (PACAM)."
+          },
+          {
+            "id": "rep-18",
+            "domaine": "sante",
+            "stade": 3,
+            "date": "2026-11-20",
+            "heure": "11:00",
+            "par": {
+              "nom": "Samira Nguyen",
+              "organisme": "Maison des Berges",
+              "role": "intervenant"
+            },
+            "validePar": "Mathieu Bérubé",
+            "source": {
+              "type": "proposition",
+              "questionId": "q-prop-sante"
+            },
+            "note": "Rendez-vous pris au CLSC de la Haute-Ville."
+          },
+          {
+            "id": "rep-19",
+            "domaine": "revenu",
+            "stade": 3,
+            "date": "2026-11-25",
+            "heure": "14:30",
+            "par": {
+              "nom": "Samira Nguyen",
+              "organisme": "Maison des Berges",
+              "role": "intervenant"
+            },
+            "validePar": "Mathieu Bérubé",
+            "source": {
+              "type": "proposition",
+              "questionId": "q-prop-revenu-2"
+            },
+            "note": "Versement suspendu : une pièce d’identité est demandée. Ça arrive souvent ; la demande de carte est en cours."
+          }
+        ],
+        "questions": [
+          {
+            "id": "q-papiers",
+            "type": "multiple",
+            "titre": "Quels papiers avez-vous en main ?",
+            "contexte": "Pour savoir lesquels demander, et ne pas vous les redemander.",
+            "domaine": "papiers",
+            "options": [
+              {
+                "id": "o1",
+                "libelle": "Acte de naissance"
+              },
+              {
+                "id": "o2",
+                "libelle": "Carte d’assurance maladie"
+              },
+              {
+                "id": "o3",
+                "libelle": "Numéro d’assurance sociale"
+              },
+              {
+                "id": "o4",
+                "libelle": "Permis de conduire"
+              },
+              {
+                "id": "o5",
+                "libelle": "Aucun pour le moment"
+              }
+            ],
+            "autre": true,
+            "modele": "papiers",
+            "auteur": {
+              "nom": "Samira Nguyen",
+              "organisme": "Maison des Berges",
+              "role": "intervenant"
+            },
+            "date": "2026-09-30",
+            "heure": "16:00",
+            "statut": "repondue",
+            "reponse": {
+              "date": "2026-10-01",
+              "heure": "11:20",
+              "valeurs": [
+                "o1",
+                "autre"
+              ],
+              "libelles": [
+                "Acte de naissance",
+                "une photocopie du permis expiré"
+              ],
+              "precision": "une photocopie du permis expiré",
+              "texte": "Acte de naissance, une photocopie du permis expiré"
+            }
+          },
+          {
+            "id": "q-dormir",
+            "type": "unique",
+            "titre": "Où dormez-vous ces temps-ci ?",
+            "contexte": "Pour savoir quoi préparer pour votre logement.",
+            "domaine": "logement",
+            "options": [
+              {
+                "id": "o1",
+                "libelle": "Dehors ou dans un endroit qui n’est pas fait pour dormir",
+                "stade": 1
+              },
+              {
+                "id": "o2",
+                "libelle": "Au refuge ou en hébergement d’urgence",
+                "stade": 1
+              },
+              {
+                "id": "o3",
+                "libelle": "Chez quelqu’un, pour un temps",
+                "stade": 2
+              },
+              {
+                "id": "o4",
+                "libelle": "En logement transitoire ou en chambre",
+                "stade": 4
+              },
+              {
+                "id": "o5",
+                "libelle": "Dans mon logement",
+                "stade": 5
+              }
+            ],
+            "autre": true,
+            "modele": "dormir",
+            "auteur": {
+              "nom": "Samira Nguyen",
+              "organisme": "Maison des Berges",
+              "role": "intervenant"
+            },
+            "date": "2026-11-03",
+            "heure": "15:30",
+            "statut": "repondue",
+            "reponse": {
+              "date": "2026-11-04",
+              "heure": "09:05",
+              "valeurs": [
+                "o4"
+              ],
+              "libelles": [
+                "En logement transitoire ou en chambre"
+              ],
+              "precision": "",
+              "texte": "En logement transitoire ou en chambre"
+            }
+          },
+          {
+            "id": "q-ressenti",
+            "type": "echelle",
+            "titre": "Comment vous sentez-vous cette semaine ?",
+            "contexte": "Pour ajuster l’aide à ce que vous vivez.",
+            "domaine": "bienEtre",
+            "options": [
+              {
+                "id": "o1",
+                "libelle": "Pas bien du tout"
+              },
+              {
+                "id": "o2",
+                "libelle": "Pas très bien"
+              },
+              {
+                "id": "o3",
+                "libelle": "Correct"
+              },
+              {
+                "id": "o4",
+                "libelle": "Bien"
+              },
+              {
+                "id": "o5",
+                "libelle": "Très bien"
+              }
+            ],
+            "autre": false,
+            "modele": "ressenti",
+            "auteur": {
+              "nom": "Samira Nguyen",
+              "organisme": "Maison des Berges",
+              "role": "intervenant"
+            },
+            "date": "2026-11-17",
+            "heure": "10:00",
+            "statut": "repondue",
+            "reponse": {
+              "date": "2026-11-18",
+              "heure": "08:50",
+              "valeurs": [
+                "o3"
+              ],
+              "libelles": [
+                "Correct"
+              ],
+              "precision": "",
+              "texte": "Correct"
+            }
+          },
+          {
+            "id": "q-compter",
+            "type": "multiple",
+            "titre": "Sur qui pouvez-vous compter en ce moment ?",
+            "contexte": "Pour savoir qui joindre si vous le voulez.",
+            "domaine": "reseau",
+            "options": [
+              {
+                "id": "o1",
+                "libelle": "Ma famille"
+              },
+              {
+                "id": "o2",
+                "libelle": "Des amis ou amies"
+              },
+              {
+                "id": "o3",
+                "libelle": "Une personne intervenante"
+              },
+              {
+                "id": "o4",
+                "libelle": "Un groupe ou un lieu que je fréquente"
+              },
+              {
+                "id": "o5",
+                "libelle": "Personne pour le moment"
+              }
+            ],
+            "autre": true,
+            "modele": "compter",
+            "auteur": {
+              "nom": "Samira Nguyen",
+              "organisme": "Maison des Berges",
+              "role": "intervenant"
+            },
+            "date": "2026-11-24",
+            "heure": "11:00",
+            "statut": "sans-reponse",
+            "reponse": {
+              "date": "2026-11-24",
+              "heure": "17:30",
+              "valeurs": [],
+              "libelles": [],
+              "precision": "",
+              "texte": "Préfère ne pas répondre"
+            }
+          },
+          {
+            "id": "q-logement-compte",
+            "type": "multiple",
+            "titre": "Pour votre prochain logement, qu’est-ce qui compte le plus pour vous ?",
+            "contexte": "Pour compléter la demande à l’Office municipal d’habitation de Québec.",
+            "domaine": "logement",
+            "options": [
+              {
+                "id": "o1",
+                "libelle": "Un loyer que je peux payer"
+              },
+              {
+                "id": "o2",
+                "libelle": "Près du transport en commun"
+              },
+              {
+                "id": "o3",
+                "libelle": "Vivre seul ou seule"
+              },
+              {
+                "id": "o4",
+                "libelle": "Pouvoir garder un animal"
+              },
+              {
+                "id": "o5",
+                "libelle": "Près de mes proches"
+              }
+            ],
+            "autre": true,
+            "modele": "logement-compte",
+            "auteur": {
+              "nom": "Samira Nguyen",
+              "organisme": "Maison des Berges",
+              "role": "intervenant"
+            },
+            "date": "2026-12-02",
+            "heure": "14:05",
+            "statut": "en-attente"
+          },
+          {
+            "id": "q-prop-emploi",
+            "type": "stade",
+            "titre": "Emploi, études et occupations : passer à « On s’organise » ?",
+            "contexte": "Vous m’avez demandé l’horaire de la formation en cuisine d’établissement. On pourrait préparer l’inscription ensemble.",
+            "domaine": "emploi",
+            "options": [],
+            "autre": false,
+            "modele": "",
+            "auteur": {
+              "nom": "Samira Nguyen",
+              "organisme": "Maison des Berges",
+              "role": "intervenant"
+            },
+            "date": "2026-12-02",
+            "heure": "14:12",
+            "statut": "en-attente",
+            "proposition": {
+              "domaine": "emploi",
+              "de": 2,
+              "vers": 3
+            }
+          }
+        ],
+        "journal": [
+          {
+            "date": "2026-09-16",
+            "heure": "10:05",
+            "action": "Parcours partagé avec Maison des Berges"
+          }
+        ]
+      },
       "prenom": "Mathieu",
       "nom": "Bérubé",
       "code": "U-1042",

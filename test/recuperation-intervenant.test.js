@@ -130,7 +130,8 @@ test("l’écran usager n’affiche aucun nom, ni de bouton d’organisme, et ga
   const app = readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
   assert.match(app, /C’est prêt\. Vous pouvez aller voir un·e intervenant·e\./);
   assert.doesNotMatch(app, /Passez avec \$\{/);
-  assert.doesNotMatch(app, /En attente de/);
+  // Le titre « En attente de réponse » appartient au parcours, pas à la récupération.
+  assert.doesNotMatch(app, /En attente de \$\{/);
 });
 
 test("le bouton de la personne de confiance est toujours présent", () => {

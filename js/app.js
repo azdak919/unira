@@ -182,6 +182,15 @@ import {
   reglagesDemoParDefaut,
 } from "./reglages-demo.js";
 import {
+  assurerPrefsSources,
+  jourIso,
+  mentionsSourcesVisibles,
+  reglerChoixSources,
+  reglerDelaiSources,
+  simulerAncienneteSources,
+} from "./sources-affichage.js";
+import { htmlReglageSources, htmlSourcesDocument } from "./sources-mention.js";
+import {
   appliquerFiltreCalendrier,
   etatCalendrierInitial,
   heureActuelle,
@@ -244,12 +253,44 @@ import {
 import { coffreResteOuvert, htmlCoffreVerrouille, motFourni } from "./coffre.js";
 import { brancherCanevas, remplacerApercuFichier } from "./canevas-signature.js";
 import { basculerModeConsentement, htmlEcranSignature, htmlPieceSignee, htmlRecueilConsentement } from "./consentement-ui.js";
+import {
+  assurerParcours,
+  declinerQuestion,
+  domainesSuivis,
+  envoyerQuestion,
+  peutVoirParcours,
+  placerStade,
+  proposerStade,
+  questionsEnAttente,
+  questionsTraitees,
+  reglerDomainesSuivis,
+  reglerPartageParcours,
+  repondreQuestion,
+  retirerQuestion,
+  stade as stadeParcours,
+  stadeActuel,
+} from "./parcours.js";
+import {
+  appliquerModele,
+  basculerTypeComposer,
+  htmlAttenteIntervenant,
+  htmlCartes,
+  htmlComposer,
+  htmlDomainesSuivis,
+  htmlEchelle,
+  htmlFrise,
+  htmlHistoriqueQuestions,
+  htmlLegende,
+  htmlPartage,
+  htmlPrincipes,
+  htmlQuestionMembre,
+} from "./parcours-ui.js";
 
 pdfjs.GlobalWorkerOptions.workerSrc = new URL("../vendor/pdfjs/pdf.worker.min.js", import.meta.url).href;
 const POLICE_PDF = new URL("../vendor/pdfjs/standard_fonts/", import.meta.url).href;
 
-const VUES_MEMBRE = ["accueil", "messages", "papiers", "agenda", "notes", "acces", "pres", "support"];
-const VUES_INTERVENANT = ["tableau", "personnes", "agenda", "notes", "acces", "papiers", "pres", "support"];
+const VUES_MEMBRE = ["accueil", "messages", "papiers", "agenda", "parcours", "notes", "acces", "pres", "support"];
+const VUES_INTERVENANT = ["tableau", "personnes", "agenda", "notes", "acces", "papiers", "pres", "support", "parcours"];
 
 // Données personnelles : localStorage dans l’application installée, sessionStorage dans un
 // navigateur (ordinateur public possible). Voir stockage-poste.js.
@@ -275,6 +316,7 @@ const ICONES = {
   pres: '<path d="M12 21s7-6.2 7-11a7 7 0 1 0-14 0c0 4.8 7 11 7 11z"/><circle cx="12" cy="10" r="2.2"/>',
   messages: '<path d="M5 6h14v9H8l-3 3z"/>',
   papiers: '<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v5h5"/>',
+  parcours: '<circle cx="6" cy="18" r="2"/><circle cx="18" cy="6" r="2"/><path d="M8 18h5a3 3 0 0 0 0-6h-2a3 3 0 0 1 0-6h5"/>',
   support: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.8.4-1.5 1-1.5 1.9V14"/><path d="M12 17h.01"/>',
   fermer: '<path d="M6 6l12 12M18 6 6 18"/>',
   ajouter: '<path d="M12 6v12M6 12h12"/>',
@@ -292,6 +334,7 @@ const NAV = {
     ["textos", "Messagerie texte", "textos", "messages/textos"],
     ["telephone", "Téléphone", "telephone", "messages/telephone"],
     ["papiers", "Courrier et documents", "papiers"],
+    ["parcours", "Mon parcours", "parcours"],
     ["notes", "Notes", "notes"],
     ["acces", "Accès", "acces"],
     ["pres", "Près d’ici", "pres"],
@@ -377,6 +420,28 @@ const ETAPES_PERTE = [
 
 let scenario = null;
 let reglagesDemo = reglagesDemoParDefaut();
+
+function aujourdHuiSources() {
+  return jourIso();
+}
+
+function prefsSourcesActuelles() {
+  return assurerPrefsSources(localStorage, aujourdHuiSources());
+}
+
+function mentionsSourcesActuelles() {
+  return mentionsSourcesVisibles(prefsSourcesActuelles(), aujourdHuiSources());
+}
+
+function synchroniserReglageSources() {
+  const prefs = prefsSourcesActuelles();
+  const jour = aujourdHuiSources();
+  const zones = [["sources-reglage-demo", "sources-demo"], ["sources-reglage-feuille", "sources-feuille"]];
+  for (const [id, prefixe] of zones) {
+    const zone = document.getElementById(id);
+    if (zone) zone.innerHTML = htmlReglageSources(prefixe, prefs, jour);
+  }
+}
 let personnes = [];
 let garderFocusSelecteur = false;
 let focusOngletClavier = false;
@@ -421,6 +486,7 @@ function normaliserRoute(role, vue, reste) {
       return { vue, sous, id: null };
     }
     if (vue === "acces" && reste[0] === "signer") return { vue, sous: "signer", id: reste[1] || null };
+    if (vue === "parcours") return { vue, sous: reste[0] === "echelle" ? "echelle" : null, id: null };
     if (vue === "support") return { vue, sous: reste[0] || null, id: null };
     return { vue, sous: null, id: reste[0] || null };
   }
@@ -431,8 +497,9 @@ function normaliserRoute(role, vue, reste) {
   if (vue === "perte") return { vue: "support", sous: "perte", id: null };
   if (vue === "personnes") {
     if (reste[0] === "demarches") return { vue, sous: "demarches", id: null };
-    return { vue, sous: null, id: reste[0] || null };
+    return { vue, sous: reste[1] === "parcours" && reste[0] ? "parcours" : null, id: reste[0] || null };
   }
+  if (vue === "parcours") return { vue, sous: "echelle", id: null };
   if (vue === "papiers") {
     const sous = ["courriel", "documents", "courrier", "formulaires"].includes(reste[0]) ? reste[0] : "courrier";
     return { vue, sous, id: null };
@@ -455,6 +522,9 @@ function routeValide(route) {
 }
 
 function vueCorrespondante(roleCible, route) {
+  if (route.vue === "parcours" && route.sous === "echelle") return "parcours/echelle";
+  if (route.vue === "parcours" && roleCible === "intervenant") return `personnes/${scenario.membreDemo}/parcours`;
+  if (route.vue === "personnes" && route.sous === "parcours" && roleCible === "membre") return "parcours";
   if (route.vue === "agenda" || route.vue === "acces" || route.vue === "pres" || route.vue === "notes") return route.vue;
   if (route.vue === "support") {
     if (roleCible === "membre") {
@@ -732,7 +802,7 @@ function vueAccesMembre(personne) {
   const aDecider = [
     ...(comptes.aSigner || []).map((acces) => carteAcces(acces, personne, "membre")),
     ...comptes.attente.map((acces) => carteAcces(acces, personne, "membre")),
-  ].join("") + htmlDemandes(personne);
+  ].join("") + htmlDemandes(personne) + questionsEnAttente(personne).map((question) => htmlQuestionMembre(question, personne)).join("");
   const blocDecider = aDecider
     ? `<section class="section acces-section" id="a-decider"><h2>À décider</h2><p class="meta">Oui ou non. Vous pouvez changer d’avis plus tard.</p><div class="pile">${aDecider}</div></section>`
     : "";
@@ -838,14 +908,17 @@ function prochainRendezVous(personne) {
 
 function nombreADecider(personne) {
   const comptes = classerAcces(personne);
-  return comptes.attente.length + (comptes.aSigner?.length || 0) + demandesEnAttente(personne, "").length;
+  return comptes.attente.length + (comptes.aSigner?.length || 0) + demandesEnAttente(personne, "").length + questionsEnAttente(personne).length;
 }
 
 function banniereADecider(personne) {
   const total = nombreADecider(personne);
   if (!total) return "";
   const aSigner = classerAcces(personne).aSigner || [];
-  const cible = total === 1 && aSigner.length === 1 ? `#/membre/acces/signer/${echapper(aSigner[0].id)}` : "#/membre/acces";
+  const questions = questionsEnAttente(personne).length;
+  // Seulement des questions du parcours : on va droit au parcours, où elles sont en tête.
+  const cible = total === 1 && aSigner.length === 1 ? `#/membre/acces/signer/${echapper(aSigner[0].id)}`
+    : questions === total ? "#/membre/parcours" : "#/membre/acces";
   return `<section class="panel a-decider" aria-labelledby="a-decider-titre">
     <h2 id="a-decider-titre">${total === 1 ? "1 choix à faire" : `${total} choix à faire`}</h2>
     <p>Rien ne change sans votre accord.</p>
@@ -1016,6 +1089,7 @@ function carteDocument(personne, document) {
       <p class="meta">${echapper(document.organisme || "")}${parEquipe}</p>
       <p class="doc-etat">${etat.classe ? `<span class="${etat.classe}">${echapper(etat.texte)}</span>` : `<span>${echapper(etat.texte)}</span>`}${original ? `<span class="meta"> · ${echapper(original.replace(/\.$/, ""))}</span>` : ""}</p>
       <details class="doc-details"><summary>Partage et historique</summary>${controlePartage(personne, document)}${journalDocument(document)}${empreinte}</details>
+      ${htmlSourcesDocument(document, { visible: mentionsSourcesActuelles() })}
     </div>
     <div class="doc-actions">${verrouille ? `<p class="meta">Dépôt verrouillé</p>` : boutonVoirDocument(personne, document)}</div>
   </li>`;
@@ -1486,6 +1560,95 @@ function zoneSuivi(personne) {
   </section>`;
 }
 
+function auteurIntervenant() {
+  return { nom: nomIntervenant(), organisme: scenario.organisme.nom, role: "intervenant" };
+}
+
+function zoneParcours(personne) {
+  const lien = `#/intervenant/personnes/${echapper(personne.id)}/parcours`;
+  if (!peutVoirParcours(personne, "intervenant", scenario.organisme.nom)) {
+    return `<section class="zone-usager" aria-labelledby="zone-parcours">
+      <h2 id="zone-parcours">Parcours</h2>
+      <p>Le parcours n’est pas partagé avec ${echapper(scenario.organisme.nom)}.</p>
+      <p class="meta">C’est ${echapper(personne.prenom)} qui choisit de le partager, dans son espace.</p>
+    </section>`;
+  }
+  const attente = questionsEnAttente(personne).length;
+  const recents = domainesSuivis(personne)
+    .map((d) => ({ d, actuel: stadeActuel(personne, d.id) }))
+    .filter((item) => item.actuel.stade)
+    .sort((a, b) => String(b.actuel.depuis).localeCompare(String(a.actuel.depuis)))
+    .slice(0, 3)
+    .map((item) => `<li>${echapper(item.d.nom)} : <strong>${echapper(stadeParcours(item.actuel.stade).nom)}</strong></li>`).join("");
+  return `<section class="zone-usager" aria-labelledby="zone-parcours">
+    <h2 id="zone-parcours">Parcours</h2>
+    ${recents ? `<ul class="liste-claire">${recents}</ul>` : `<p>Aucun repère noté pour le moment.</p>`}
+    <p class="meta">${attente ? `${attente} question${attente > 1 ? "s" : ""} en attente de réponse` : "Aucune question en attente"} · ${questionsTraitees(personne).length} réponse${questionsTraitees(personne).length > 1 ? "s" : ""} au dossier</p>
+    <div class="actions"><a class="btn primary" href="${lien}">Voir le parcours</a></div>
+  </section>`;
+}
+
+function vueParcoursMembre(personne) {
+  assurerParcours(personne);
+  const attente = questionsEnAttente(personne).map((question) => htmlQuestionMembre(question, personne)).join("");
+  return `<div class="parcours-page">
+    <p class="lede">Où vous en êtes, domaine par domaine. C’est vous qui validez chaque changement.</p>
+    ${attente ? `<section class="section parcours-section" id="a-repondre" aria-labelledby="a-repondre-titre"><h2 id="a-repondre-titre">À répondre</h2><p class="meta">Répondez quand vous voulez. Vous pouvez aussi ne pas répondre.</p><div class="pile">${attente}</div></section>` : ""}
+    <section class="section parcours-section" aria-labelledby="parcours-domaines-titre">
+      <h2 id="parcours-domaines-titre">Mes domaines</h2>
+      ${htmlPrincipes("#/membre/parcours/echelle")}
+      ${htmlCartes(personne, { role: "membre", personneId: personne.id, prenom: personne.prenom, mentionsSources: mentionsSourcesActuelles() })}
+      ${htmlLegende()}
+    </section>
+    <section class="section parcours-section" aria-labelledby="parcours-frise-titre">
+      <h2 id="parcours-frise-titre">Ce qui a changé</h2>
+      <div class="panel">${htmlFrise(personne, { role: "membre" })}</div>
+    </section>
+    <section class="section parcours-section" aria-labelledby="parcours-qr-titre">
+      <h2 id="parcours-qr-titre">Mes réponses</h2>
+      <div class="panel">${htmlHistoriqueQuestions(personne, { role: "membre" })}</div>
+    </section>
+    <div class="parcours-reglages">
+      ${htmlPartage(personne)}
+      ${htmlDomainesSuivis(personne)}
+    </div>
+  </div>`;
+}
+
+function vueParcoursIntervenant(personne) {
+  const retour = `<p class="fil"><a href="#/intervenant/personnes/${echapper(personne.id)}">Retour à ${echapper(nomComplet(personne))}</a></p>`;
+  if (!peutVoirParcours(personne, "intervenant", scenario.organisme.nom)) {
+    return `<p class="notice">${echapper(personne.prenom)} n’a pas partagé son parcours avec ${echapper(scenario.organisme.nom)}. Il faut un accès actif et son accord, donné dans son espace.</p>${retour}`;
+  }
+  assurerParcours(personne);
+  const attente = htmlAttenteIntervenant(personne);
+  return `<div class="parcours-page">
+    ${retour}
+    <p class="lede">Ce que ${echapper(personne.prenom)} a validé, domaine par domaine. Vos propositions attendent son accord.</p>
+    <section class="section parcours-section" aria-labelledby="parcours-domaines-titre">
+      <h2 id="parcours-domaines-titre">Domaines</h2>
+      ${htmlPrincipes("#/intervenant/parcours/echelle")}
+      ${htmlCartes(personne, { role: "intervenant", personneId: personne.id, prenom: personne.prenom, mentionsSources: mentionsSourcesActuelles() })}
+      ${htmlLegende("intervenant")}
+    </section>
+    <div class="parcours-duo">
+      <section class="section parcours-section" aria-labelledby="parcours-questions-titre">
+        <h2 id="parcours-questions-titre">Poser une question à ${echapper(personne.prenom)}</h2>
+        ${htmlComposer(personne)}
+        ${attente ? `<div class="panel parcours-envoyees"><h3>En attente de réponse</h3>${attente}</div>` : ""}
+      </section>
+      <section class="section parcours-section" aria-labelledby="parcours-qr-titre">
+        <h2 id="parcours-qr-titre">Questions et réponses</h2>
+        <div class="panel">${htmlHistoriqueQuestions(personne, { role: "intervenant" })}</div>
+      </section>
+    </div>
+    <section class="section parcours-section" aria-labelledby="parcours-frise-titre">
+      <h2 id="parcours-frise-titre">Ce qui a changé</h2>
+      <div class="panel">${htmlFrise(personne, { role: "intervenant" })}</div>
+    </section>
+  </div>`;
+}
+
 function zoneBillets(personne) {
   const ouverts = billetsPersonne(personne).filter((billet) => billet.statut !== "regle");
   const premier = ouverts[0];
@@ -1592,6 +1755,7 @@ function vueEspaceUsager(personne) {
       ${zoneMessages(personne)}
       ${zoneDocuments(personne)}
       ${zoneSuivi(personne)}
+      ${zoneParcours(personne)}
       ${zoneBillets(personne)}
       ${zoneConformite(personne)}
     </div>
@@ -1656,7 +1820,7 @@ function vueDocumentsIntervenant() {
         : document.pdf
           ? `<button type="button" class="btn" data-ouvrir-pdf="${echapper(document.pdf)}" data-pdf-titre="${echapper(document.nom)}">Ouvrir</button>`
           : `<button type="button" class="btn" data-voir="${echapper(document.id)}" data-personne="${echapper(personne.id)}">Voir le spécimen</button>`;
-      return `<div class="texte-libre"><strong>${echapper(document.nom)}</strong> — ${echapper(apercuIntervenant(personne, document))} ${htmlBadgesPartage(personne, document)} ${pdf}</div>`;
+      return `<div class="texte-libre"><strong>${echapper(document.nom)}</strong> — ${echapper(apercuIntervenant(personne, document))} ${htmlBadgesPartage(personne, document)} ${pdf}${htmlSourcesDocument(document, { visible: mentionsSourcesActuelles() })}</div>`;
     }).join("");
     cartes.push(`<article class="panel">${pastilleAccesEquipe(personne)}<h2><a class="nom-lien" href="#/intervenant/personnes/${echapper(personne.id)}">${echapper(nomComplet(personne))}</a></h2>${corps}</article>`);
   }
@@ -2343,6 +2507,7 @@ function titreDe(route) {
       messages: route.sous === "telephone" && route.id === "numero" ? "Mon numéro" : { textos: "Messagerie texte", telephone: "Téléphone" }[route.sous] || "Courriel",
       papiers: "Courrier et documents",
       agenda: "Agenda",
+      parcours: route.sous === "echelle" ? "Sur quoi repose cette échelle" : "Mon parcours",
       notes: "Notes",
       acces: route.sous === "signer" ? "Lire et signer" : "Accès",
       pres: "Près d’ici",
@@ -2351,6 +2516,7 @@ function titreDe(route) {
   }
   if (route.vue === "personnes" && route.id) {
     const personne = trouverPersonne(personnes, route.id);
+    if (personne && route.sous === "parcours") return "Parcours";
     return personne ? nomComplet(personne) : "Personne introuvable";
   }
   return {
@@ -2361,6 +2527,7 @@ function titreDe(route) {
     acces: "Accès",
     papiers: "Courrier et documents",
     pres: "Près d’ici",
+    parcours: "Sur quoi repose cette échelle",
     support: route.sous === "perte" ? "Perte ou vol" : route.sous && trouverBillet(personnes, route.sous) ? `Billet ${route.sous}` : "Support",
   }[route.vue];
 }
@@ -2375,6 +2542,7 @@ function corpsDe(route) {
     if (route.vue === "messages") return vueMessages(personne, route.sous, route.id);
     if (route.vue === "papiers") return vuePapiers("membre", route.sous);
     if (route.vue === "agenda") return vueAgendaMembre();
+    if (route.vue === "parcours") return route.sous === "echelle" ? htmlEchelle("#/membre/parcours") : vueParcoursMembre(personne);
     if (route.vue === "notes") return vueNotes("membre");
     if (route.vue === "acces") return vueAccesMembre(personne);
     if (route.vue === "pres") return vuePres("membre");
@@ -2387,6 +2555,7 @@ function corpsDe(route) {
     if (!route.id) return vueEntreeUsagers();
     const personne = trouverPersonne(personnes, route.id);
     if (!personne) return `<p class="notice">Cet usager n’est pas dans la démo.</p><p class="fil"><a href="#/intervenant/tableau">Tous les usagers</a></p>`;
+    if (route.sous === "parcours") return vueParcoursIntervenant(personne);
     return vueFiche(personne);
   }
   if (route.vue === "agenda") return vueAgendaIntervenant();
@@ -2395,6 +2564,7 @@ function corpsDe(route) {
   if (route.vue === "papiers") return vuePapiers("intervenant", route.sous);
   if (route.vue === "pres") return vuePres("intervenant");
   if (route.vue === "support") return vueSupport("intervenant");
+  if (route.vue === "parcours") return htmlEchelle("#/intervenant/tableau", "intervenant");
   return vueInconnue("intervenant");
 }
 
@@ -2811,6 +2981,7 @@ function afficher(options = {}) {
   reprendreSaisies();
   document.body.dataset.canal = route.role === "membre" && route.vue === "messages" ? (route.sous || "courriel") : "";
   remplirNavigation(route);
+  synchroniserReglageSources();
   majSousTitre(route);
   peindreBoutonClavier();
   preparerMessagerieMateriel();
@@ -3959,6 +4130,34 @@ function nomsPourCapture() {
 }
 
 function onClic(event) {
+  const simuler = event.target.closest("[data-sources-simuler]");
+  if (simuler) {
+    const champ = simuler.closest(".sources-reglage")?.querySelector("[data-sources-simuler-jours]");
+    simulerAncienneteSources(localStorage, aujourdHuiSources(), Number(champ?.value));
+    afficher();
+    toast("Délai simulé. Les mentions suivent maintenant cette date de première visite.");
+    return;
+  }
+  const decliner = event.target.closest("[data-parcours-decliner]");
+  if (decliner) {
+    const resultat = declinerQuestion(personnes, scenario.membreDemo, decliner.dataset.parcoursDecliner, momentDemo(scenario));
+    if (resultat.ok) {
+      sauvegarder();
+      afficher({ focus: "titre" });
+      toast("C’est noté. Personne ne vous le redemandera sans raison.");
+    }
+    return;
+  }
+  const retirer = event.target.closest("[data-parcours-retirer]");
+  if (retirer) {
+    const resultat = retirerQuestion(personnes, retirer.dataset.personne, retirer.dataset.parcoursRetirer, auteurIntervenant());
+    if (resultat.ok) {
+      sauvegarder();
+      afficher({ focus: "parcours-questions-titre" });
+      toast("Question retirée.");
+    }
+    return;
+  }
   if (event.target.closest("#quitter-rapidement")) {
     quitterRapidement();
     return;
@@ -4369,6 +4568,34 @@ function onClic(event) {
 }
 
 function onChangement(event) {
+  if (event.target.matches("[data-sources-choix]")) {
+    reglerChoixSources(localStorage, aujourdHuiSources(), event.target.dataset.sourcesChoix);
+    afficher();
+    return;
+  }
+  if (event.target.matches("[data-sources-delai]")) {
+    reglerDelaiSources(localStorage, aujourdHuiSources(), Number(event.target.value));
+    afficher();
+    return;
+  }
+  if (event.target.id === "parcours-modele") {
+    appliquerModele(event.target.form, event.target.value);
+    return;
+  }
+  if (event.target.matches("#parcours-composer input[name=type]")) {
+    basculerTypeComposer(event.target.form);
+    return;
+  }
+  if (event.target.matches("[data-parcours-partage]")) {
+    const resultat = reglerPartageParcours(personnes, scenario.membreDemo, event.target.dataset.parcoursPartage, event.target.checked, momentDemo(scenario));
+    if (!resultat.ok) {
+      event.target.checked = !event.target.checked;
+      return;
+    }
+    sauvegarder();
+    toast(event.target.checked ? `Parcours partagé avec ${event.target.dataset.parcoursPartage}.` : `${event.target.dataset.parcoursPartage} ne voit plus votre parcours.`);
+    return;
+  }
   if (event.target.matches("md-tabs.tel-onglets")) {
     const href = event.target.activeTab?.dataset.href;
     if (href && location.hash !== href) {
@@ -4731,12 +4958,118 @@ async function signerDepuisFormulaire(form, donnees, moment) {
   toast("Consentement signé. L’accès est accordé.");
 }
 
+const ERREURS_PARCOURS = {
+  titre: "Écrivez la question (au moins quelques mots).",
+  type: "Choisissez un type de réponse.",
+  options: "Donnez au moins deux choix, un par ligne (huit au plus ; de trois à sept pour une échelle).",
+  domaine: "Ce domaine n’est pas suivi.",
+  acces: "Le parcours n’est pas partagé avec votre organisme.",
+  stade: "Choisissez un stade.",
+  pareil: "C’est déjà le stade actuel.",
+  deja: "Une proposition attend déjà une réponse pour ce domaine.",
+  vide: "Choisissez une réponse, ou touchez « Je préfère ne pas répondre ».",
+  precision: "Précisez « Autre ».",
+  "un-seul": "Un seul choix pour cette question.",
+};
+
+function envoyerParcours(form, donnees, moment) {
+  const action = form.dataset.action;
+  const erreur = (code, selecteur) => montrerErreur(form, ERREURS_PARCOURS[code] || "Vérifiez le formulaire.", selecteur);
+  if (action === "parcours-question") {
+    const personneId = String(donnees.get("personne") || "");
+    const resultat = envoyerQuestion(personnes, personneId, {
+      modele: donnees.get("modele"),
+      type: donnees.get("type"),
+      titre: donnees.get("titre"),
+      options: donnees.get("options"),
+      autre: donnees.get("autre") === "1",
+      domaine: donnees.get("domaine"),
+      contexte: donnees.get("contexte"),
+    }, moment, auteurIntervenant());
+    if (!resultat.ok) {
+      erreur(resultat.erreur, resultat.erreur === "options" ? "#parcours-options" : "#parcours-titre");
+      return;
+    }
+    sauvegarder();
+    const personne = trouverPersonne(personnes, personneId);
+    afficher({ focus: "parcours-questions-titre" });
+    toast(`Question envoyée à ${personne?.prenom || "la personne"}. Elle est dans ses choix à faire.`);
+    return;
+  }
+  if (action === "parcours-proposer") {
+    const personneId = String(donnees.get("personne") || "");
+    const resultat = proposerStade(personnes, personneId, {
+      domaine: donnees.get("domaine"),
+      stade: donnees.get("stade"),
+      motif: donnees.get("motif"),
+    }, moment, auteurIntervenant());
+    if (!resultat.ok) {
+      erreur(resultat.erreur, "input[name=stade]:not(:disabled)");
+      return;
+    }
+    sauvegarder();
+    const personne = trouverPersonne(personnes, personneId);
+    afficher({ focus: `domaine-intervenant-${resultat.question.domaine}` });
+    toast(`Proposition envoyée. Rien ne change tant que ${personne?.prenom || "la personne"} n’a pas dit oui.`);
+    return;
+  }
+  if (action === "parcours-repondre") {
+    const questionId = String(donnees.get("question") || "");
+    const nom = `q-${questionId}`;
+    const resultat = repondreQuestion(personnes, scenario.membreDemo, questionId, {
+      valeurs: donnees.getAll(nom),
+      precision: donnees.get(`${nom}-precision`),
+      texte: donnees.get("texte"),
+      majParcours: donnees.get("majParcours") === "1",
+      decision: donnees.get("decision"),
+      stade: donnees.get("stade"),
+    }, moment);
+    if (!resultat.ok) {
+      erreur(resultat.erreur, resultat.erreur === "precision" ? `[name="${nom}-precision"]` : "input:not([type=hidden])");
+      return;
+    }
+    sauvegarder();
+    afficher({ focus: "titre" });
+    toast(resultat.repere ? `Réponse envoyée. Votre parcours est à jour : « ${stadeParcours(resultat.repere.stade).nom} ».` : "Réponse envoyée. Elle est gardée dans votre dossier.");
+    return;
+  }
+  if (action === "parcours-placer") {
+    const resultat = placerStade(personnes, scenario.membreDemo, {
+      domaine: donnees.get("domaine"),
+      stade: donnees.get("stade"),
+      note: donnees.get("note"),
+    }, moment);
+    if (!resultat.ok) {
+      erreur(resultat.erreur, "input[name=stade]:not(:disabled)");
+      return;
+    }
+    sauvegarder();
+    afficher({ focus: `domaine-membre-${resultat.repere.domaine}` });
+    toast(`C’est noté : « ${stadeParcours(resultat.repere.stade).nom} ».`);
+    return;
+  }
+  if (action === "parcours-domaines") {
+    const resultat = reglerDomainesSuivis(personnes, scenario.membreDemo, donnees.getAll("domaines"));
+    if (!resultat.ok) {
+      montrerErreur(form, "Gardez au moins un domaine.", "input[name=domaines]");
+      return;
+    }
+    sauvegarder();
+    afficher({ focus: "parcours-domaines-titre" });
+    toast("Domaines suivis enregistrés.");
+  }
+}
+
 function onEnvoyer(event) {
   const form = event.target;
   if (!(form instanceof HTMLFormElement) || !form.dataset.action) return;
   event.preventDefault();
   const donnees = new FormData(form);
   const moment = momentDemo(scenario);
+  if (form.dataset.action.startsWith("parcours-")) {
+    envoyerParcours(form, donnees, moment);
+    return;
+  }
   if (form.dataset.action === "creer-dossier" || form.dataset.action === "renommer-dossier") {
     const creation = form.dataset.action === "creer-dossier";
     const resultat = creation
@@ -5602,6 +5935,11 @@ try {
   // Navigateur : ce qu’une ancienne version aurait laissé dans localStorage part tout de suite.
   if (!estAppliDocument()) effacerDonneesPoste(localStorage);
   personnes = lirePersonnes(scenario, stockage);
+  // Une visite enregistrée avant le parcours le reçoit du scénario, sans perdre le reste.
+  for (const personne of personnes) {
+    const source = scenario.personnes.find((item) => item.id === personne.id);
+    if (!personne.parcours && source?.parcours) personne.parcours = structuredClone(source.parcours);
+  }
   reglagesDemo = await chargerReglagesDemo(fetch);
   appliquerBandeauReglage();
   await chargerMateriel();
