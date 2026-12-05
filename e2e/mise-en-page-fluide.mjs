@@ -119,7 +119,7 @@ function executableChrome() {
 const MESURER_LARGEUR = () => {
   const vp = window.innerWidth;
   const el = document.querySelector(".admin-cadre")
-    || document.querySelector(".entete-page")
+    || document.querySelector(".carte")
     || document.querySelector("main")
     || document.body;
   const r = el.getBoundingClientRect();
@@ -242,7 +242,7 @@ async function verifierNavigateur(nom, factory, lancement) {
       for (const route of routesPour(largeur)) {
         const url = route.startsWith("#") ? `${ORIGINE}/${route}` : `${ORIGINE}${route}`;
         await page.goto(url, { waitUntil: "domcontentloaded", timeout: 20000 });
-        await page.waitForSelector("main, .admin-header, .carte, .entete-page, body", { timeout: 12000 });
+        await page.waitForSelector("main, .admin-header, .carte, body", { timeout: 12000 });
         await page.evaluate(() => document.fonts.ready).catch(() => {});
         await page.waitForTimeout(120);
         const m = await page.evaluate(MESURER_LARGEUR);

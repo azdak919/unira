@@ -14,7 +14,9 @@ const script = readFileSync(new URL("../js/theme-connexion.js", import.meta.url)
 test("la connexion a un bouton clair/sombre et charge le script de thème tôt", () => {
   for (const page of [htmlConnexion({}), htmlMessage({ titre: "Test", message: "Bonjour" })]) {
     assert.match(page, /<script src="\/js\/theme-connexion\.js"><\/script>[\s\S]*<style>/);
-    assert.match(page, /<button type="button" class="bouton-theme" id="theme-connexion" aria-pressed="false" aria-label="Activer le thème sombre"/);
+    assert.match(page, /<div class="entete-carte">[\s\S]*<button type="button" class="bouton-theme" id="theme-connexion" aria-pressed="false" aria-label="Activer le thème sombre"/);
+    assert.match(page, /<main class="carte[^"]*">[\s\S]*id="theme-connexion"/);
+    assert.doesNotMatch(page, /<header class="entete-page">/);
     assert.match(page, /html\.dark \{[\s\S]*--background: #1a1418;/);
     assert.match(page, /@media \(prefers-color-scheme: dark\) \{\s*html:not\(\.clair\) \{[\s\S]*--background: #1a1418;/);
     assert.doesNotMatch(page, /<script>(?!<\/script>)/);
