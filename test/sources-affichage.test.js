@@ -69,7 +69,7 @@ test("le choix manuel l’emporte sur le délai", () => {
 });
 
 test("l’icône d’information est toujours présente, mentions visibles ou masquées", () => {
-  const lignes = ["Émis par Unira."];
+  const lignes = ["Émetteur : Unira."];
   const ouverte = htmlMentionSources(lignes, { visible: true, id: "s-ouverte" });
   const discrete = htmlMentionSources(lignes, { visible: false, id: "s-discrete" });
   assert.match(ouverte, /class="sources-icone"/);
@@ -89,12 +89,21 @@ test("document : on ne cite que ce qui est dans la démo, sans inventer qui a d�
   assert.match(textes, /Régie de l’assurance maladie du Québec/);
   assert.ok(lignes.some((ligne) => ligne.typ === "date" && ligne.date === ramq.date));
   assert.ok(lignes.includes("Copie numérisée."));
-  assert.ok(!textes.includes("Déposé par"), textes);
+  assert.ok(!textes.includes("Déposé par") && !textes.includes("Émis par"), textes);
   const avecDepot = lignesSourcesDocument({ ...ramq, deposePar: "intervenant" });
-  assert.ok(avecDepot.includes("Déposé par l’équipe d’accompagnement."));
+  assert.ok(avecDepot.includes("Dépôt : l’équipe d’accompagnement."));
   const html = htmlSourcesDocument(ramq, { visible: true });
-  assert.match(html, /Émis par/);
+  assert.match(html, /Émetteur :/);
+  assert.match(html, /Réception :/);
+  assert.doesNotMatch(html, /Émis par|Émise par|Reçu le/);
+  assert.match(html, /Régie de l’assurance maladie du Québec/);
   assert.match(html, /Copie numérisée/);
+  for (const document of personne.documents) {
+    const rendu = htmlSourcesDocument(document, { visible: true });
+    assert.doesNotMatch(rendu, /Émis par|Émise par|Reçu le lun|Reçu le |Reçue /, document.nom);
+    if (document.organisme) assert.match(rendu, /Émetteur :/);
+    if (document.date) assert.match(rendu, /Réception :/);
+  }
 });
 
 test("parcours : le stade cite la validation, la réponse ou la proposition, et l’échelle", () => {

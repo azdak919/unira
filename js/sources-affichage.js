@@ -11,8 +11,8 @@ export const DELAI_SOURCES_DEFAUT = 30;
 const ORIGINES = {
   numerisation: "Copie numérisée.",
   televerse: "Fichier déposé dans le coffre.",
-  "capture-qr": "Ajouté par la lecture d’un code.",
-  "depot-consentement": "Déposé avec un consentement.",
+  "capture-qr": "Ajout par la lecture d’un code.",
+  "depot-consentement": "Dépôt avec un consentement.",
   signature: "Document signé dans Unira.",
 };
 
@@ -99,11 +99,11 @@ export function simulerAncienneteSources(stockage, aujourdHui, jours) {
 
 export function lignesSourcesDocument(document) {
   const lignes = [];
-  if (document?.organisme) lignes.push(`Émis par ${document.organisme}.`);
+  if (document?.organisme) lignes.push(`Émetteur : ${document.organisme}.`);
   if (document?.date) lignes.push({ typ: "date", date: document.date, heure: document.heure || "" });
   if (document?.origine && ORIGINES[document.origine]) lignes.push(ORIGINES[document.origine]);
-  if (document?.deposePar === "intervenant") lignes.push("Déposé par l’équipe d’accompagnement.");
-  else if (document?.deposePar === "membre") lignes.push("Déposé par la personne.");
+  if (document?.deposePar === "intervenant") lignes.push("Dépôt : l’équipe d’accompagnement.");
+  else if (document?.deposePar === "membre") lignes.push("Dépôt : la personne.");
   if (!lignes.length) lignes.push("Aucune indication de provenance n’est enregistrée pour ce document.");
   return lignes;
 }
@@ -136,7 +136,7 @@ export function lignesSourcesParcours(personne, domaineId, questions = []) {
     } else if (source.type === "membre") {
       lignes.push("Repère posé par la personne elle-même.");
     } else if (source.type === "bilan") {
-      lignes.push("Issu d’un bilan fait ensemble.");
+      lignes.push("Repère issu d’un bilan fait ensemble.");
     }
   }
   lignes.push({ typ: "echelle" });

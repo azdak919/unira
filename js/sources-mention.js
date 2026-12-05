@@ -19,7 +19,7 @@ function htmlLigneSource(ligne, cheminEchelle) {
   if (typeof ligne === "string") return `<li>${echapper(ligne)}</li>`;
   if (ligne.typ === "date") {
     const quand = formaterAvecArticle(ligne.date, ligne.heure);
-    return `<li>Reçu ${echapper(quand)}.</li>`;
+    return `<li>Réception : ${echapper(quand)}.</li>`;
   }
   if (ligne.typ === "stade") {
     return `<li>Stade actuel : ${entreGuillemets(stade(ligne.stade).nom)}.</li>`;
