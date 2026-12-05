@@ -25,6 +25,10 @@ Le sélecteur **Membre / Intervenant** est dans l’en-tête. Un clic, ou les fl
 
 Le même scénario est des deux côtés. La convocation du 2026-12-02 à 14 h 30 est dans le dépôt de Mathieu et sur le tableau de bord de Samira, parce que Mathieu a accepté le partage de ce document. Un courriel envoyé par Mathieu augmente le compteur que Samira voit, sans en montrer le texte. **Revenir au début**, en bas de l’écran sur un téléphone et dans la barre sur un grand écran, efface les ajouts de ce navigateur.
 
+## Cycle de vie des comptes
+
+Un compte usager passe d’Actif à Désactivé après 180 jours sans aucune activité (connexion de la personne, action ou rendez-vous de l’équipe), puis à Archivé 12 mois plus tard. Un rappel part à l’équipe active 30 jours avant. Une pause (hospitalisation, thérapie, détention) gèle le décompte. Les délais se règlent par organisme. Le détail, et ce qui reste à brancher en production, est dans [CHANTIERS.md](CHANTIERS.md).
+
 ## Parcours et choix tracés
 
 **Mon parcours** (menu usager) montre une carte par domaine de vie : logement, revenu, emploi et études, santé, papiers, réseau, justice, consommation, vie quotidienne. Chaque carte donne un stade en mots (Ça presse, On en parle, On s’organise, Ça avance, Ça tient), jamais une note, et une ligne pleine qui avance par stade. La frise **Ce qui a changé** garde chaque changement, reculs compris, sans les traiter comme des échecs. Aucun domaine n’en débloque un autre : le logement ne dépend de rien.
