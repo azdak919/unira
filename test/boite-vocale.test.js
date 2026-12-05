@@ -27,7 +27,7 @@ test("transcription : mots incertains soulignés, passages inaudibles marqués, 
   assert.equal(aDesDoutes("Tout est clair."), false);
 });
 
-test("onglet Messagerie vocale : nouveaux en premier, lecture, Rappeler, Supprimer, mention de confidentialité", () => {
+test("onglet Messagerie vocale : nouveaux en premier, lecture, Rappeler, Supprimer", () => {
   const vocaux = [
     { id: "a", de: "Atelier", numero: "418 555-0133", duree: "0 min 28", date: "2026-11-27", heure: "11:02", lu: true, texte: "Bonjour." },
     { id: "b", de: "Numéro inconnu", numero: "418 555-0164", duree: "0 min 22", date: "2026-12-02", heure: "16:05", lu: false, texte: "Pour [[monsieur]]." },
@@ -38,9 +38,11 @@ test("onglet Messagerie vocale : nouveaux en premier, lecture, Rappeler, Supprim
   assert.match(html, /data-composer-numero="418 555-0164" data-appel-nom=""/);
   assert.match(html, /data-supprimer-vocal="a"/);
   assert.match(html, /data-lire-vocal="b" data-duree="22"/);
-  assert.match(html, /Certains mots sont incertains/);
-  assert.match(html, /l’équipe voit qu’un message existe, pas son contenu/);
-  assert.match(html, /La lecture est simulée, sans son/);
+  assert.doesNotMatch(html, /Certains mots sont incertains/);
+  assert.doesNotMatch(html, /l’équipe voit qu’un message existe, pas son contenu/);
+  assert.doesNotMatch(html, /Vous êtes la seule personne/);
+  assert.doesNotMatch(html, /Raccourci : composez 1/);
+  assert.doesNotMatch(html, /La lecture est simulée, sans son/);
   assert.match(htmlMessagerieVocale([]), /Aucun message vocal pour le moment\./);
 });
 

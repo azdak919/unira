@@ -139,14 +139,33 @@ test("onglets : Récents, Contacts, Boîte vocale, segmentés en haut, avec rôl
   assert.match(numero, /418 555-0142/);
 });
 
-test("Mon numéro : mots simples, micro, casque, test audio", () => {
+test("Mon numéro : numéro, test audio, ligne suspendue", () => {
   const html = htmlMonNumero({ numero: "418 555-0142", suspendu: true });
-  assert.match(html, /Ce numéro est à vous/);
-  assert.match(html, /Sur un téléphone\.<\/strong> Touchez Appeler, puis acceptez les autorisations demandées, comme le micro\./);
-  assert.match(html, /Sur un ordinateur\.<\/strong> Branchez un casque d’écoute avec micro, puis appelez\./);
+  assert.match(html, /418 555-0142/);
   assert.match(html, /data-tester-audio/);
   assert.match(html, /La ligne est suspendue/);
+  assert.match(html, /aria-label="Mon numéro"/);
+  assert.match(html, /aria-label="Mon numéro, 418 555-0142"/);
+  assert.match(html, /id="mon-numero-titre">Mon numéro</);
+  // Sur un ordinateur, l’en-tête n’a pas de Retour : le bouton reste dans la page.
+  assert.match(html, /class="btn btn-avec-icone tel-retour" href="#\/membre\/messages\/telephone"/);
+  assert.match(html, /Retour au téléphone/);
+  assert.doesNotMatch(html, /Ce numéro est à vous/);
+  assert.doesNotMatch(html, /Comment téléphoner d’ici/);
+  assert.doesNotMatch(html, /NIP ne s’affiche jamais ici/);
   assert.doesNotMatch(html + module + app, /Le téléphone fonctionne sur un téléphone/);
+  // Sur un téléphone, l’en-tête a déjà la flèche Retour : le bouton dans la page est masqué.
+  const debut = css.indexOf(".tel-retour { justify-self: start; }");
+  const mobile = css.slice(css.indexOf("@media (max-width: 47.99rem)", debut), css.indexOf("}", css.indexOf(".tel-retour { display: none;", debut)) + 1);
+  assert.match(mobile, /\.tel-retour \{ display: none; \}/);
+  // Sur un téléphone, l’en-tête porte déjà « Mon numéro » : l’étiquette de la carte est masquée.
+  const titres = css.slice(css.indexOf(".numero-carte .etiquette,"), css.indexOf(".numero-carte .fait-valeur { margin-top: 0; }") + 50);
+  assert.match(titres, /\.numero-carte \.etiquette,/);
+  assert.match(titres, /\.titre-deja-en-tete \{ display: none; \}/);
+  // Les vues racines n’ont pas ce bouton : l’en-tête n’y montre pas non plus de Retour.
+  assert.doesNotMatch(htmlRecents([]), /tel-retour|Retour au téléphone/);
+  assert.doesNotMatch(htmlContacts([]), /tel-retour|Retour au téléphone/);
+  assert.doesNotMatch(htmlMessagerieVocale([]), /tel-retour|Retour au téléphone/);
 });
 
 test("Récents : par jour, avatar, nom, organisme, heure, manqué en couleur plus icône plus mot, Rappeler", () => {
@@ -189,7 +208,8 @@ test("Contacts : tri, appeler, texto, retirer et ajouter gardés", () => {
   assert.match(html, /data-texto-contact="/);
   assert.match(html, /data-retirer-contact="/);
   assert.match(html, /data-action="contact"/);
-  assert.match(html, /L’équipe ne voit pas ces numéros/);
+  assert.doesNotMatch(html, /L’équipe ne voit pas ces numéros/);
+  assert.doesNotMatch(html, /Ce carnet vous appartient/);
   assert.match(htmlContacts([]), /Aucun contact pour le moment\./);
 });
 

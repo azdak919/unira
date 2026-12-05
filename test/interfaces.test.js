@@ -277,8 +277,8 @@ test("l’interface nomme les nouveaux écrans sans anglicisme ni terme clinique
     "Demander l’accès",
     "Nouvelle note",
     "Coffre-fort",
-    "autorisations demandées",
-    "casque d’écoute avec micro",
+    "Tester l’audio",
+    "Mon numéro",
   ]) {
     assert.match(tout, new RegExp(attendu.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
   }

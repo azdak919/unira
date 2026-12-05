@@ -51,8 +51,8 @@ test("branchements : déconnexion, fermeture par le minuteur, démarrage, page d
   assert.match(connexion, /if \(installee \|\| location\.pathname\.indexOf\("\/app"\) === 0\) return;/);
 });
 
-test("la page de connexion rappelle les gestes pour un ordinateur public", () => {
+test("la page de connexion n’affiche plus les consignes pour un ordinateur public", () => {
   const pages = readFileSync(new URL("../functions/lib/pages.js", import.meta.url), "utf8");
-  assert.match(pages, /Sur un ordinateur public ou partagé&nbsp;:<\/strong> refusez d’enregistrer le mot de passe/);
-  assert.match(pages, /se ferme seule après 3 minutes sans activité et ne laisse rien sur l’ordinateur/);
+  assert.doesNotMatch(pages, /Sur un ordinateur public ou partagé/);
+  assert.doesNotMatch(pages, /ne laisse rien sur l’ordinateur/);
 });

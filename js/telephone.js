@@ -10,7 +10,7 @@
 import { echapper, formaterHeure, typographierHtml } from "./texte.js";
 import { initialesAppel } from "./appel.js";
 import { segmenteHtml } from "./segments.js";
-import { aDesDoutes, htmlTranscription, texteTranscription } from "./boite-vocale.js";
+import { htmlTranscription, texteTranscription } from "./boite-vocale.js";
 
 export const ROUTE_TELEPHONE = "#/membre/messages/telephone";
 export const ONGLETS_TELEPHONE = ["recents", "contacts", "messagerie"];
@@ -223,8 +223,7 @@ export function htmlContacts(contacts, { mobile = false } = {}) {
   const liste = lignes
     ? (mobile ? `<md-list class="tel-md-liste">${lignes}</md-list>` : `<ul class="tel-liste">${lignes}</ul>`)
     : `<p class="empty-state">Aucun contact pour le moment.</p>`;
-  return `<p class="meta tel-note">Ce carnet vous appartient. L’équipe ne voit pas ces numéros.</p>
-    ${liste}
+  return `${liste}
     <details class="panel replie tel-gerer"><summary>Ajouter ou retirer un contact</summary><div class="replie-corps">
       <form class="panel" data-action="contact" novalidate>
         <div class="field"><label for="contact-nom">Nom</label><input id="contact-nom" name="nom" maxlength="80"></div>
@@ -272,7 +271,6 @@ export function htmlMessagerieVocale(vocaux, { formaterMoment = (date, heure) =>
         <p class="etiquette">Transcription automatique</p>
         <p class="texte-libre" aria-hidden="true">${htmlTranscription(vocal.texte)}</p>
         <p class="sr-only">${echapper(texteTranscription(vocal.texte))}</p>
-        ${aDesDoutes(vocal.texte) ? `<p class="meta vocal-doute">Certains mots sont incertains (soulignés). En cas de doute, rappelez.</p>` : ""}
       </div>
       <div class="actions">${appeler}<button type="button" class="btn btn-avec-icone" data-supprimer-vocal="${echapper(vocal.id)}" aria-label="Supprimer le message de ${echapper(nom)}">${iconeTelephone("corbeille")}<span>Supprimer</span></button></div>
     </li>`;
@@ -280,9 +278,7 @@ export function htmlMessagerieVocale(vocaux, { formaterMoment = (date, heure) =>
   const corps = lignes
     ? (mobile ? `<div class="tel-vocaux tel-vocaux-md">${lignes}</div>` : `<ul class="tel-vocaux">${lignes}</ul>`)
     : `<p class="empty-state">Aucun message vocal pour le moment.</p>`;
-  return `<p class="meta tel-note">Vous êtes la seule personne à y avoir accès : l’équipe voit qu’un message existe, pas son contenu. Raccourci : composez 1, puis Appeler.</p>
-    ${corps}
-    <p class="meta tel-note">Démo : ces messages sont des exemples. La lecture est simulée, sans son, et la transcription peut contenir des erreurs.</p>`;
+  return corps;
 }
 
 /** Une ligne de la boîte vocale, petit écran : la ligne se déplie sur le lecteur et la transcription. */
@@ -314,7 +310,6 @@ function ligneVocaleMobile(vocal, { nom, inconnu, nouveau, secondes, moment, ouv
         <p class="etiquette">Transcription automatique</p>
         <p class="texte-libre" aria-hidden="true">${htmlTranscription(vocal.texte)}</p>
         <p class="sr-only">${echapper(texteTranscription(vocal.texte))}</p>
-        ${aDesDoutes(vocal.texte) ? `<p class="meta vocal-doute">Certains mots sont incertains (soulignés). En cas de doute, rappelez.</p>` : ""}
       </div>
     </div>
   </div>`;
@@ -353,21 +348,12 @@ export function htmlMonNumero({ numero = "", suspendu = false, recuperation = ""
     : "";
   return `<div class="tel-mon-numero">
     <a class="btn btn-avec-icone tel-retour" href="${ROUTE_TELEPHONE}">${iconeTelephone("precedent")}<span>Retour au téléphone</span></a>
-    <section class="panel numero-carte" aria-labelledby="mon-numero-titre">
+    <section class="panel numero-carte" aria-label="Mon numéro">
       <h2 class="etiquette" id="mon-numero-titre">Mon numéro</h2>
-      <p class="fait-valeur">${echapper(formaterNumeroNA(numero))}</p>
-      <p>Ce numéro est à vous. Vous le gardez même si vous changez de téléphone, et même quand vous appelez depuis l’accueil.</p>
-    </section>
-    ${suspension}
-    <section class="panel tel-explications" aria-labelledby="telephoner-titre">
-      <h2 id="telephoner-titre">Comment téléphoner d’ici</h2>
-      <ul>
-        <li><strong>Sur un téléphone.</strong> Touchez Appeler, puis acceptez les autorisations demandées, comme le micro.</li>
-        <li><strong>Sur un ordinateur.</strong> Branchez un casque d’écoute avec micro, puis appelez.</li>
-        <li>Votre message d’accueil est votre voix. Votre NIP ne s’affiche jamais ici.</li>
-      </ul>
+      <p class="fait-valeur" aria-label="Mon numéro, ${echapper(formaterNumeroNA(numero))}">${echapper(formaterNumeroNA(numero))}</p>
       <div class="actions"><button type="button" class="btn" data-tester-audio>Tester l’audio</button></div>
     </section>
+    ${suspension}
     ${recuperation}
   </div>`;
 }
