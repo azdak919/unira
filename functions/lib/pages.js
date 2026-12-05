@@ -99,6 +99,7 @@ const STYLE = `
       --altcha-color-error-text: #9f1239;
       --font-sans: Inter, "Segoe UI", sans-serif;
       --font-serif: Fraunces, Georgia, "Times New Roman", serif;
+      --reserve-quitter: calc(2.75rem + 2.5rem + env(safe-area-inset-bottom, 0px));
     }
     /* Sombre : choisi avec le bouton (html.dark), ou suivi du système si rien n’est choisi (html.clair l’empêche). */
     html.dark { ${VARS_SOMBRE} }
@@ -127,7 +128,7 @@ const STYLE = `
       src: url("/fonts/fraunces-latin-600-normal.woff2") format("woff2");
     }
     * { box-sizing: border-box; }
-    html { overflow-x: clip; }
+    html { overflow-x: clip; scroll-padding-bottom: var(--reserve-quitter); }
     body {
       margin: 0;
       min-height: 100dvh;
@@ -136,7 +137,7 @@ const STYLE = `
       align-items: center;
       justify-content: center;
       gap: 1.25rem;
-      padding: 1.5rem 1.25rem 2rem;
+      padding: 1.5rem 1.25rem calc(var(--reserve-quitter) + 1rem);
       background: var(--background);
       color: var(--foreground);
       font-family: var(--font-sans);
