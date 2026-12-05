@@ -594,13 +594,44 @@
       ],
       "vocaux": [
         {
+          "id": "vocal-clinique",
+          "de": "Clinique de proximité",
+          "numero": "418 555-0177",
+          "duree": "0 min 34",
+          "date": "2026-12-03",
+          "heure": "14:12",
+          "lu": false,
+          "texte": "Bonjour, ici Nadia de la clinique de proximité. Je vous appelle pour confirmer votre rendez-vous de samedi à 9 h 15, au CLSC de la Haute-Ville. Apportez votre carte d’assurance maladie si vous l’avez ; sinon, ce n’est pas grave, on va s’arranger. Si vous ne pouvez pas venir, rappelez-nous au 418 555-0177. Bonne journée !"
+        },
+        {
+          "id": "vocal-samira",
+          "de": "Samira Nguyen",
+          "numero": "418 555-0108",
+          "duree": "0 min 51",
+          "date": "2026-12-03",
+          "heure": "09:40",
+          "lu": false,
+          "texte": "Salut Mathieu, c’est Samira de la Maison des Berges. J’ai vu passer un logement à [[Limoilou]], un trois et demie, pas trop cher. Le propriétaire fait des visites [[jeudi]] en fin de journée. Si ça t’intéresse, rappelle-moi avant midi demain et je t’accompagne. À plus !"
+        },
+        {
+          "id": "vocal-inconnu",
+          "de": "Numéro inconnu",
+          "numero": "418 555-0164",
+          "duree": "0 min 22",
+          "date": "2026-12-02",
+          "heure": "16:05",
+          "lu": false,
+          "texte": "Oui, bonjour, c’est pour [[monsieur Bérubé]]. Ici le bureau du logement, au sujet de votre demande, dossier numéro [[4 2 1 7]]. Il manque [[une signature]] sur le formulaire. [[inaudible]] Merci de nous rappeler."
+        },
+        {
           "id": "vocal-atelier",
           "de": "Atelier du Quai",
+          "numero": "418 555-0133",
           "duree": "0 min 28",
-          "texte": "Rappelez-nous pour les quarts de la semaine du 2026-12-07.",
           "date": "2026-11-27",
           "heure": "11:02",
-          "lu": false
+          "lu": true,
+          "texte": "Bonjour, c’est Julie de l’Atelier du Quai. Rappelez-nous pour les quarts de la semaine du 2026-12-07. On a besoin de vous lundi et mardi, de 8 h à midi."
         }
       ],
       "plis": [
