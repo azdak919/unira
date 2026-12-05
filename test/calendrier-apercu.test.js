@@ -259,12 +259,12 @@ test("le ruban fin et les heures restent alignés dans les deux thèmes", () => 
   assert.ok(contraste("#e7b4d8", "#241c22") >= 3);
 });
 
-test("accueil : le calendrier d’abord, puis les cartes, puis un vrai bouton Besoin d’aide", () => {
+test("accueil : le calendrier d’abord, puis les cartes ; Besoin d’aide bien visible dans la colonne de droite", () => {
   const app = readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
   const accueil = app.slice(app.indexOf("function vueAccueil("), app.indexOf("function vueCourrielMembre"));
   const cal = accueil.indexOf("htmlCalendrierApercu(");
   const cartes = accueil.indexOf('class="cartes-action"');
-  const aide = accueil.indexOf("Besoin d’aide ? Poser une question");
-  assert.ok(cal > 0 && cal < cartes && cartes < aide);
-  assert.match(accueil, /<a class="btn btn-aide" href="#\/membre\/support\/nouvelle">\$\{icone\("support"\)\}<span>Besoin d’aide \? Poser une question<\/span><\/a>/);
+  assert.ok(cal > 0 && cal < cartes);
+  assert.match(accueil, /<a class="btn primary btn-aide" href="#\/membre\/support\/nouvelle">\$\{icone\("support"\)\}<span>Poser une question<\/span><\/a>/);
+  assert.match(accueil, /const secondaire = `<div class="accueil-col accueil-col-secondaire">\$\{banniere\}\$\{aide\}<\/div>`;/);
 });

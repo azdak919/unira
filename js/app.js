@@ -829,7 +829,13 @@ function vueAccueil(personne) {
     ? `<a class="carte-action" href="#/membre/messages/courriel"><strong>Mes messages</strong><small>Courriel et messagerie texte</small></a>`
     : "";
   const banniere = banniereADecider(personne);
-  const secondaire = banniere ? `<div class="accueil-col accueil-col-secondaire">${banniere}</div>` : "";
+  // Colonne de droite : les choix à faire, puis l’aide, bien visible (sous la bannière sur un téléphone).
+  const aide = `<section class="panel accueil-aide" aria-labelledby="accueil-aide-titre">
+      <h2 id="accueil-aide-titre">Besoin d’aide&nbsp;?</h2>
+      <p>Une personne de l’équipe vous répond. Quelques mots suffisent.</p>
+      <a class="btn primary btn-aide" href="#/membre/support/nouvelle">${icone("support")}<span>Poser une question</span></a>
+    </section>`;
+  const secondaire = `<div class="accueil-col accueil-col-secondaire">${banniere}${aide}</div>`;
   return `<div class="accueil-grille">
     <div class="accueil-calendrier">
       ${htmlCalendrierApercu({
@@ -844,7 +850,6 @@ function vueAccueil(personne) {
           <a class="carte-action" href="#/membre/papiers/courrier"><strong>Mon courrier</strong><small>${phraseEnveloppes(enveloppes)}</small></a>
           ${carteDocuments}
         </div>
-        <div class="accueil-aide"><a class="btn btn-aide" href="#/membre/support/nouvelle">${icone("support")}<span>Besoin d’aide ? Poser une question</span></a></div>
       </div>
     </div>
     ${secondaire}
