@@ -30,7 +30,7 @@ export function lirePersonnes(scenario, stockage) {
         const lu = JSON.parse(brut);
         if (
           lu
-          && lu.version === 12
+          && lu.version === 13
           && lu.ancre === scenario.aujourdhui
           && Array.isArray(lu.personnes)
           && lu.personnes.length > 0
@@ -47,7 +47,7 @@ export function lirePersonnes(scenario, stockage) {
 
 export function ecrirePersonnes(personnes, stockage, ancre = "") {
   try {
-    stockage.setItem(CLE_STOCKAGE, JSON.stringify({ version: 12, ancre, personnes }));
+    stockage.setItem(CLE_STOCKAGE, JSON.stringify({ version: 13, ancre, personnes }));
   } catch {
     /* le navigateur refuse le stockage : la visite en cours continue */
   }

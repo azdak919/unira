@@ -140,7 +140,7 @@ test("les formulaires québécois vérifiés et les demandes d’accès sont en 
   assert.equal(confirmation.delai, "Valide 45 jours");
   assert.match(mathieu.documents.find((document) => document.id === "doc-pajic").texte, /Programme d’accompagnement justice et intervention communautaire \(PAJIC\)/);
   assert.match(mathieu.documents.find((document) => document.id === "doc-nas").texte, /cartes plastiques ne sont plus émises/);
-  assert.equal(compterCanauxNonLus(mathieu).telephone, 1);
+  assert.equal(compterCanauxNonLus(mathieu).telephone, 3);
   assert.equal(compterCanauxNonLus(mathieu).textos >= 1, true);
   assert.equal(canauxContact(mathieu).includes("telephone"), false);
   const vide = reglerCanaux(personnesInitiales(scenario), "mathieu", []);
