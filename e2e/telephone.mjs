@@ -209,6 +209,70 @@ for (const largeur of [320, 390]) {
   }
 }
 
+// En-tête : fond opaque (clair et sombre), ronds ✕ et bogue entièrement dans l’en-tête.
+for (const largeur of [320, 390]) {
+  for (const theme of ["light", "dark"]) {
+    const { contexte, page } = await ouvrir(largeur, 700, theme, "/boite-vocale");
+    await page.waitForSelector(".tel-vocal");
+    const mesure = await page.evaluate(async () => {
+      const cadre = document.querySelector(".admin-cadre");
+      cadre.scrollTo(0, 330);
+      await new Promise((ok) => setTimeout(ok, 80));
+      const header = document.querySelector(".admin-header");
+      const boite = header.getBoundingClientRect();
+      const fond = getComputedStyle(header).backgroundColor;
+      const alpha = (() => {
+        const m = fond.match(/[\d.]+/g);
+        if (!m) return 1;
+        if (/^rgba?\(/.test(fond) && m.length >= 4) return Number(m[3]);
+        if (fond.startsWith("oklab") && m.length >= 4) return Number(m[3]);
+        if (fond.startsWith("oklch") && m.length >= 4) return Number(m[3]);
+        return 1;
+      })();
+      const filtre = getComputedStyle(header).backdropFilter || getComputedStyle(header).webkitBackdropFilter;
+      const ronds = ["quitter-rapidement", "signaler-bogue"].map((classe) => {
+        const el = document.querySelector("." + classe);
+        const r = el.getBoundingClientRect();
+        return {
+          classe,
+          hors: r.top < boite.top - 0.5 || r.bottom > boite.bottom + 0.5 || r.right > boite.right + 0.5 || r.left < boite.left - 0.5,
+          dessus: +(r.top - boite.top).toFixed(2),
+          dessous: +(boite.bottom - r.bottom).toFixed(2),
+        };
+      });
+      return { alpha, filtre, fond, ronds, hauteur: Math.round(boite.height) };
+    });
+    verifier(mesure.alpha >= 0.99 && (!mesure.filtre || mesure.filtre === "none"),
+      `${largeur} px ${theme} : en-tête opaque (alpha ${mesure.alpha}, filtre « ${mesure.filtre} »)`);
+    verifier(mesure.ronds.every((r) => !r.hors),
+      `${largeur} px ${theme} : ronds ✕ et bogue dans l’en-tête (${mesure.ronds.map((r) => `${r.classe} +${r.dessus}/-${r.dessous}`).join(", ")})`);
+    await contexte.close();
+  }
+}
+
+// Boîte vocale : la rangée Rappeler / Supprimer est équilibrée (marges gauche et droite à 1 px près).
+for (const largeur of [320, 390]) {
+  const { contexte, page } = await ouvrir(largeur, 700, "light", "/boite-vocale");
+  await page.waitForSelector(".tel-vocal .actions");
+  const mesure = await page.evaluate(() => {
+    return [...document.querySelectorAll(".tel-vocal")].map((carte) => {
+      const style = getComputedStyle(carte);
+      const boite = carte.getBoundingClientRect();
+      const boutons = [...carte.querySelectorAll(".actions .btn")].map((b) => b.getBoundingClientRect());
+      const interieurGauche = boite.left + parseFloat(style.borderLeftWidth);
+      const interieurDroite = boite.right - parseFloat(style.borderRightWidth);
+      const gauche = boutons[0].left - interieurGauche;
+      const droite = interieurDroite - boutons[boutons.length - 1].right;
+      return { gauche, droite, delta: Math.abs(droite - gauche), largeurs: boutons.map((b) => Math.round(b.width)) };
+    });
+  });
+  const fautes = mesure.filter((m) => m.delta > 1);
+  verifier(fautes.length === 0 && mesure.every((m) => m.largeurs[0] === m.largeurs[1]),
+    `${largeur} px : Rappeler / Supprimer équilibrés (${mesure.map((m) => `Δ${m.delta.toFixed(2)} px, ${m.largeurs.join("/")}`).join(" ; ")})`);
+  await contexte.close();
+}
+
+
 await navigateur.close();
 serveur.close();
 console.log(echecs ? `${echecs} échec(s)` : "Tout est bon.");

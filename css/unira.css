@@ -337,8 +337,7 @@ a.appli:active .appli-icone { background: var(--muted); }
   gap: 0.75rem 1rem;
   min-height: 4rem;
   padding: 0.75rem clamp(0.75rem, 4vw, 2rem);
-  background: color-mix(in oklab, var(--background) 90%, transparent);
-  backdrop-filter: blur(12px);
+  background: var(--background);
   border-bottom: 1px solid var(--border);
 }
 
@@ -3291,7 +3290,8 @@ html.dark .acces-attente { background: #4a3410; color: #fde68a; }
 .tel-vocal .tel-ligne { padding: 0; }
 .tel-vocal .pastille-nouveau { margin-inline-start: 0.25rem; white-space: nowrap; }
 .tel-vocal .vocal-transcription { margin-top: 0; font-size: 0.9375rem; }
-.tel-vocal .actions { margin-top: 0; }
+.tel-vocal .actions { display: grid; grid-template-columns: 1fr 1fr; margin-top: 0; }
+.tel-vocal .actions .btn { min-width: 0; width: 100%; }
 .tel-lecture { background: var(--prune); color: #ffffff; }
 .tel-lecture .tel-icone-pause { display: none; stroke-width: 3.5; }
 .tel-lecture[aria-pressed="true"] .tel-icone-lecture { display: none; }
@@ -4990,8 +4990,7 @@ html.dark .billet-carte h3 .nom-lien,
     gap: 0.25rem;
     min-height: 3.5rem;
     padding: max(0.375rem, env(safe-area-inset-top)) 0.75rem 0.375rem;
-    background: color-mix(in oklab, var(--background) 92%, transparent);
-    backdrop-filter: saturate(1.4) blur(10px);
+    background: var(--background);
     border-bottom: 1px solid var(--border);
   }
   .admin-header-actions { display: flex !important; grid-area: actions; }
@@ -5111,8 +5110,9 @@ html.dark .billet-carte h3 .nom-lien,
   html.saisie-active .barre-onglets { display: none; }
 
   /* Quitter rapidement et Signaler remplacent « Cacher l’écran » dans l’en-tête.
-     Ils restent hors de l’en-tête dans le DOM (backdrop-filter y casserait position:fixed).
-     Un emplacement réserve la place du titre ; les boutons se calent dessus. */
+     Ils restent hors de l’en-tête dans le DOM (un filtre d’arrière-plan y casserait position:fixed).
+     L’en-tête est opaque : le contenu qui défile ne transparaît plus. Un emplacement réserve
+     la place du titre ; les ronds se calent dessus, sans dépasser sous la limite de l’en-tête. */
   .actions-securite-place {
     display: block;
     flex: none;

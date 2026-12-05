@@ -273,3 +273,19 @@ test("bouton Clavier : bande réservée de sa hauteur plus une marge, au-dessus 
   assert.match(css, /--tel-bande: calc\(var\(--tel-fab\) \+ 2 \* var\(--tel-fab-marge\)\)/);
   assert.match(css, /--tel-bas: calc\(var\(--hauteur-onglets, 0px\) \+ env\(safe-area-inset-bottom, 0px\)\)/);
 });
+
+test("en-tête opaque : le contenu qui défile ne transparaît pas", () => {
+  const debut = css.indexOf(".admin-header {");
+  const blocBase = css.slice(debut, css.indexOf("}", debut) + 1);
+  assert.match(blocBase, /background: var\(--background\);/);
+  assert.doesNotMatch(blocBase, /color-mix|backdrop-filter|transparent/);
+  const mobile = css.slice(css.indexOf("En-tête compact, collé en haut"));
+  const blocMobile = mobile.slice(mobile.indexOf(".admin-header {"), mobile.indexOf("}", mobile.indexOf(".admin-header {")) + 1);
+  assert.match(blocMobile, /background: var\(--background\);/);
+  assert.doesNotMatch(blocMobile, /color-mix|backdrop-filter|transparent/);
+});
+
+test("Boîte vocale : Rappeler et Supprimer se partagent la largeur intérieure à parts égales", () => {
+  assert.match(css, /\.tel-vocal \.actions \{ display: grid; grid-template-columns: 1fr 1fr;/);
+  assert.match(css, /\.tel-vocal \.actions \.btn \{ min-width: 0; width: 100%; \}/);
+});
