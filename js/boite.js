@@ -50,14 +50,28 @@ export function marquerVocauxLus(personne) {
   return change;
 }
 
+// Dossiers de la personne : « perso:<id> » dans l’interface, pour ne jamais croiser un dossier fixe.
+export const PREFIXE_DOSSIER_PERSO = "perso:";
+
+export function estDossierPerso(dossier) {
+  return String(dossier ?? "").startsWith(PREFIXE_DOSSIER_PERSO);
+}
+
+export function idDossierPerso(dossier) {
+  return estDossierPerso(dossier) ? String(dossier).slice(PREFIXE_DOSSIER_PERSO.length) : "";
+}
+
 export function filtrerCourriels(courriels, dossier, recherche) {
   const question = String(recherche || "").trim().toLocaleLowerCase("fr");
   return [...(courriels || [])]
     .filter((courriel) => {
       if (dossier === "corbeille") return courriel.corbeille === true;
       if (courriel.corbeille === true) return false;
-      if (dossier === "envoyes") return courriel.dossier === "envoyes";
+      if (estDossierPerso(dossier)) return courriel.classement === idDossierPerso(dossier);
       if (dossier === "nonlus") return courrielNonLu(courriel);
+      // Un courriel classé dans un dossier quitte la réception (ou Envoyés).
+      if (courriel.classement) return false;
+      if (dossier === "envoyes") return courriel.dossier === "envoyes";
       return courriel.dossier !== "envoyes";
     })
     .filter((courriel) => {

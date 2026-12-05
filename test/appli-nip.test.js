@@ -7,6 +7,7 @@ import test from "node:test";
 
 import { onRequest } from "../functions/_middleware.js";
 import { nipTropSimple, raisonNipRefuse } from "../functions/lib/appareil.js";
+import { avecCaptcha } from "./aide-captcha.js";
 import { nipTropSimpleClient } from "../js/appli.js";
 import { estRacine, parentDe, repartirOnglets } from "../js/barre-mobile.js";
 
@@ -15,7 +16,8 @@ let ip = 0;
 const env = () => ({ DEMO_USER: "porte-demo", DEMO_PASS: "phrase-secrete-de-demonstration" });
 const ENV = env();
 
-async function appel(chemin, { method = "GET", cookies = {}, champs, json, headers = {} } = {}) {
+async function appel(chemin, brutes = {}) {
+  const { method = "GET", cookies = {}, champs, json, headers = {} } = await avecCaptcha(chemin, brutes, ENV);
   const entetes = new Headers({ Origin: ORIGINE, "CF-Connecting-IP": `10.0.0.${ip}`, ...headers });
   const brut = Object.entries(cookies).filter(([, v]) => v).map(([k, v]) => `${k}=${v}`).join("; ");
   if (brut) entetes.set("Cookie", brut);

@@ -4,7 +4,11 @@
 
 import { depuisHex, hmacHex, identique, sha256Hex } from "./codec.js";
 
-export const MAX_NUMBER = 50_000;
+// Difficulté : de l’ordre de 125 000 calculs SHA-256 en moyenne. Quelques secondes au plus
+// sur un vieux téléphone ; coûteux pour un robot qui multiplie les essais. Le serveur, lui,
+// ne vérifie qu’un seul calcul.
+export const MAX_NUMBER = 250_000;
+export const MAX_NUMBER_PLAFOND = 1_000_000;
 const DUREE_MS = 5 * 60 * 1000;
 
 async function secretAltcha(env) {
@@ -25,7 +29,7 @@ function expirationDe(sel) {
 }
 
 export async function creerDefi(env, { maxnumber = MAX_NUMBER, maintenant = Date.now() } = {}) {
-  const plafond = Math.min(Math.max(Number(maxnumber) || MAX_NUMBER, 1), 100_000);
+  const plafond = Math.min(Math.max(Number(maxnumber) || MAX_NUMBER, 1), MAX_NUMBER_PLAFOND);
   const alea = [...crypto.getRandomValues(new Uint8Array(12))].map((o) => o.toString(16).padStart(2, "0")).join("");
   const expire = Math.floor((maintenant + DUREE_MS) / 1000);
   const salt = `${alea}?expires=${expire}`;
@@ -60,7 +64,7 @@ export async function verifierSolution(env, payload, { maintenant = Date.now(), 
   if (typeof challenge !== "string" || !/^[0-9a-f]{64}$/i.test(challenge)) return { ok: false, raison: "invalide" };
   if (typeof salt !== "string" || salt.length < 8 || salt.length > 200) return { ok: false, raison: "invalide" };
   if (typeof signature !== "string" || !/^[0-9a-f]{64}$/i.test(signature)) return { ok: false, raison: "invalide" };
-  if (!Number.isInteger(number) || number < 0 || number > 100_000) return { ok: false, raison: "invalide" };
+  if (!Number.isInteger(number) || number < 0 || number > MAX_NUMBER_PLAFOND) return { ok: false, raison: "invalide" };
 
   const attendue = await hmacHex(await secretAltcha(env), challenge.toLowerCase());
   const signatureOk = identique(depuisHex(signature), depuisHex(attendue));

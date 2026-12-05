@@ -70,9 +70,43 @@ function afficher(vue) {
   if (titre) titre.textContent = demande ? "Demander un compte" : "Connexion";
 }
 
+// Le widget résout le défi dès l’ouverture de la page, pendant la saisie.
+// Si ce n’est pas fini au moment d’envoyer, on attend (au plus 60 secondes).
+function attendreCaptcha(form, delaiMs = 60_000) {
+  const champ = () => form.querySelector("input[name=altcha]")?.value ?? "";
+  if (champ()) return Promise.resolve(true);
+  const widget = form.querySelector("altcha-widget");
+  if (!widget) return Promise.resolve(false);
+  return new Promise((resolve) => {
+    const fin = (ok) => {
+      clearTimeout(minuterie);
+      widget.removeEventListener("statechange", suivi);
+      resolve(ok);
+    };
+    const suivi = (evenement) => {
+      const etat = evenement.detail?.state;
+      if (etat === "verified") fin(true);
+      else if (etat === "error" || etat === "expired") fin(false);
+    };
+    const minuterie = setTimeout(() => fin(Boolean(champ())), delaiMs);
+    widget.addEventListener("statechange", suivi);
+    try {
+      const etat = typeof widget.getState === "function" ? widget.getState() : "";
+      if (etat !== "verifying" && typeof widget.verify === "function") widget.verify();
+    } catch {
+      /* le widget relancera lui-même ; la minuterie tranche */
+    }
+  });
+}
+
 async function preparerConnexion(form) {
   const identifiant = $("#identifiant-connexion", form).value;
   const mot = $("#mot-connexion", form).value;
+  zone(form, "Vérification antirobot…");
+  if (!(await attendreCaptcha(form))) {
+    zone(form, "La vérification antirobot n’a pas abouti. Rechargez la page, puis réessayez.");
+    return false;
+  }
   zone(form, "Vérification du compte…");
   const reponse = await fetch(`/connexion/sel?identifiant=${encodeURIComponent(identifiant)}`, {
     headers: { Accept: "application/json" },
@@ -104,7 +138,7 @@ async function preparerDemande(form) {
   const role = form.querySelector("[name=role]:checked")?.value;
   const mot = $("#mot-demande", form).value;
   const confirmation = $("#confirmation-demande", form).value;
-  const altcha = form.querySelector("[name=altcha]")?.value ?? "";
+  const altcha = form.querySelector("input[name=altcha]")?.value ?? "";
   if ([...nom].length < 1) {
     zone(form, "Le nom d’affichage est obligatoire.");
     return false;

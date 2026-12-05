@@ -1,0 +1,27 @@
+/* Démo Unira — AGPL-3.0-or-later. Copyright (C) 2026 Azdak.
+   Aide de test : résout un défi ALTCHA facile, signé avec le secret du milieu de test,
+   pour que les tests de connexion passent la vérification antirobot comme un navigateur. */
+
+import { createHash } from "node:crypto";
+
+import { creerDefi } from "../functions/lib/altcha.js";
+
+export async function solutionCaptcha(env, maxnumber = 50) {
+  const defi = await creerDefi(env, { maxnumber });
+  for (let nombre = 0; nombre <= defi.maxnumber; nombre += 1) {
+    const essai = createHash("sha256").update(defi.salt + String(nombre)).digest("hex");
+    if (essai === defi.challenge) {
+      const charge = { algorithm: defi.algorithm, challenge: defi.challenge, number: nombre, salt: defi.salt, signature: defi.signature };
+      return Buffer.from(JSON.stringify(charge)).toString("base64");
+    }
+  }
+  throw new Error("défi introuvable");
+}
+
+// Ajoute le champ altcha à un POST /connexion qui n’en a pas.
+export async function avecCaptcha(chemin, options, env) {
+  const methode = String(options?.method || "GET").toUpperCase();
+  if (String(chemin).split("?")[0] !== "/connexion" || methode !== "POST" || !options?.champs) return options;
+  if ("altcha" in options.champs) return options;
+  return { ...options, champs: { ...options.champs, altcha: await solutionCaptcha(env) } };
+}

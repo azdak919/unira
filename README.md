@@ -18,7 +18,7 @@ Puis ouvrez <http://127.0.0.1:8765/>. `npm start` fait la même chose. Ouvrir `i
 
 Le sélecteur **Membre / Intervenant** est dans l’en-tête. Un clic, ou les flèches gauche et droite, change de côté.
 
-- **Membre** : Mathieu Bérubé. Courriel, messagerie texte et téléphone (chacun dans le menu), coffre-fort, agenda, notes et accès. Le courriel a ses dossiers (réception, non lus, brouillons, envoyés, corbeille), répond, transfère, marque non lu et tient dans l’écran sans faire défiler la page.
+- **Membre** : Mathieu Bérubé. Courriel, messagerie texte et téléphone (chacun dans le menu), coffre-fort, agenda, notes et accès. Le courriel a ses dossiers (réception, non lus, brouillons, envoyés, corbeille) et ceux que la personne crée (**+ Nouveau dossier**, puis **Déplacer vers** sur un courriel ouvert). Il répond, transfère, marque non lu et tient dans l’écran sans faire défiler la page.
 - **Intervenant** : Samira Nguyen. Personnes accompagnées, agenda, notes de suivi, courrier et documents partagés. Elle ne lit pas les courriels.
 
 **Cacher l’écran**, dans l’en-tête, masque tout de suite ce qui est personnel. Un seul Échap fait la même chose quand aucun dialogue n’est ouvert. C’est prévu pour un téléphone partagé. **Reprendre** ramène exactement à la vue d’avant. **Quitter rapidement**, le bouton rouge fixé en bas à droite, ou Échap une deuxième fois tout de suite, ferme la session et remplace la page par une confirmation neutre (`/sortie/`). Le bouton Précédent ne ramène pas à la démo. Le survol du bouton rappelle le raccourci. **Alléger l’affichage**, à côté de Revenir au début, enlève les effets visuels. La recherche qui a mené à ces ajouts, et ce qui a été écarté, est dans [docs/meilleures-pratiques.md](docs/meilleures-pratiques.md).
@@ -54,6 +54,24 @@ Sous 48 rem de large, Unira se navigue comme une application :
 | Carte prépayée, mention « à venir » seulement | Une page par phases ; Dossier unifié ; Comparatif des fournisseurs (aucun émetteur n’est retenu) |
 
 Les courriels et les messages vocaux restent à la personne : l’intervenante voit qu’ils existent, pas leur contenu. Une pièce officielle ne montre que son type et sa date d’expiration. Le numéro d’une pièce n’est pas enregistré.
+
+## Courriel : dossiers, limite d’envois et serveur retenu
+
+**Dossiers.** La personne crée jusqu’à 12 dossiers (40 caractères au plus ; pas de doublon ni de nom déjà pris par Unira). Un courriel déplacé dans un dossier quitte la boîte de réception, ou Envoyés, et y revient avec **Déplacer vers**. Supprimer un dossier ne supprime aucun courriel : ils retournent à leur place. La corbeille garde le dossier d’origine. Rien de cela n’est visible côté intervenant.
+
+**Limite d’envois.** Elle protège la réputation des envois d’Unira (listes antipourriel, certificats) et empêche qu’un compte volé serve à envoyer du pourriel. Elle compte les **destinataires**, pas les courriels :
+
+| Règle | Valeur |
+| --- | --- |
+| Destinataires par courriel | 5 au plus |
+| Destinataires par jour, sans vérification | 15 |
+| Au-delà de 15 | antirobot ALTCHA à **chaque** envoi, résolu sans clic en quelques secondes et vérifié par le serveur (`POST /courriel/verification`, une solution = un envoi) |
+| Plafond ferme | 40 destinataires par jour ; les envois reprennent le lendemain |
+| Organisme qui accompagne (`scenario.organisme.domaines`) | ne compte jamais : écrire à son intervenante n’est jamais freiné |
+
+L’antirobot seul ne suffit pas : un script peut résoudre une preuve de travail. C’est le plafond ferme qui borne le dégât. Dans la démo, le compteur vit dans le navigateur. En production, ces limites sont appliquées par le serveur de courriel, et l’équipe d’Unira est avisée quand un compte touche le plafond. Dans une copie locale sans serveur, un bouton **Confirmer l’envoi** remplace l’antirobot.
+
+**Serveur retenu.** [Stalwart Mail Server](https://github.com/stalwartlabs/mail-server) (édition communautaire, AGPL-3.0, comme Unira), auto-hébergé sur le serveur canadien réservé à Unira. Il fait SMTP, IMAP et JMAP. Les dossiers ci-dessus correspondent aux boîtes JMAP (`Mailbox`, avec `parentId` pour des sous-dossiers plus tard). L’interface reste celle d’Unira, branchée en JMAP : aucun webmail tiers n’est repris. À vérifier avant le déploiement : que l’édition communautaire couvre les limites d’envoi par compte voulues ; la licence exacte de la version installée sera inscrite dans `THIRD_PARTY.md`.
 
 ## Protéger la démo sur Cloudflare Pages
 
@@ -99,6 +117,8 @@ Les liens créés par ce script n’ont pas d’identifiant en base : ils ne peu
 ## Demander un compte
 
 La page `/connexion` propose aussi **Demander un compte**. La personne indique un nom, un identifiant ou un courriel, le type d’accès (membre ou intervenant), un mot de passe d’au moins 10 caractères et, au besoin, un motif. Un captcha [ALTCHA](https://altcha.org/) auto-hébergé (`vendor/altcha/`, licence MIT) confirme qu’il ne s’agit pas d’un robot. Aucun appel n’est fait à un service externe, et aucun témoin tiers n’est déposé.
+
+**Antirobot à la connexion.** Le même ALTCHA protège aussi **Se connecter**, sans case à cocher : le navigateur résout le défi dès l’ouverture de la page, pendant qu’on tape (`auto="onload"`). La difficulté est de 250 000 (environ 125 000 calculs SHA-256 en moyenne, quelques secondes au plus sur un vieux téléphone) ; le serveur ne vérifie qu’un calcul. Chaque solution est signée, expire après 5 minutes et ne sert qu’une fois. S’ajoutent deux limites d’échecs : 10 par adresse IP et 8 par identifiant en 15 minutes, pour qu’un attaquant qui change d’adresse ne puisse pas essayer le même compte sans fin. La connexion demande donc JavaScript.
 
 Le mot de passe n’arrive jamais en clair. Le navigateur calcule PBKDF2-SHA256 (100 000 itérations, sel aléatoire de 16 octets) avec l’API Web Crypto. Le serveur ne conserve qu’un HMAC-SHA256 de ce résultat, poivré avec `PASSWORD_PEPPER` ou un secret dérivé. Ce partage laisse le calcul lourd hors du plafond de 10 ms de temps processeur du forfait gratuit.
 

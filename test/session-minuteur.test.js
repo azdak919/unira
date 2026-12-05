@@ -32,12 +32,14 @@ import {
   INTERVALLE_ACTIVITE_MS,
 } from "../js/minuteur-session.js";
 import { motFourni } from "../js/coffre.js";
+import { avecCaptcha } from "./aide-captcha.js";
 
 const ORIGINE = "https://unira.exemple";
 const env = { DEMO_USER: "porte-demo", DEMO_PASS: "phrase-secrete-de-demonstration" };
 const MIN = 60 * 1000;
 
-async function appel(chemin, { method = "GET", cookie = "", champs, headers = {} } = {}) {
+async function appel(chemin, brutes = {}) {
+  const { method = "GET", cookie = "", champs, headers = {} } = await avecCaptcha(chemin, brutes, env);
   const entetes = new Headers(headers);
   if (cookie) entetes.set("Cookie", cookie);
   let body;

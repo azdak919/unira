@@ -3,7 +3,8 @@
   "cooperative": "Unira",
   "organisme": {
     "nom": "Maison des Berges",
-    "ville": "Québec"
+    "ville": "Québec",
+    "domaines": ["maison-des-berges.exemple"]
   },
   "intervenant": {
     "id": "samira",
@@ -105,6 +106,7 @@
     }
   ],
   "quotaEnvois": 15,
+  "plafondEnvois": 40,
   "quotaDestinataires": 5,
   "personnes": [
     {
