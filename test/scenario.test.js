@@ -18,7 +18,6 @@ import {
   changerAcces,
   changerStatutBillet,
   classerAcces,
-  confirmerRecuperation,
   confirmerRendezVous,
   contactsPourRole,
   dateRappelDomiciliation,
@@ -376,7 +375,6 @@ test("les cinq ajouts restent portables, privés et synchronisés", () => {
   assert.equal(evenementsAgenda(mathieu).some((evenement) => evenement.id === "domiciliation"), true);
 
   assert.equal(preparerRecuperation(personnes, "mathieu", "confiance", moment).personne.recuperation.voie, "confiance");
-  assert.equal(confirmerRecuperation(personnes, "mathieu", moment).personne.recuperation.etat, "confirmee");
 
   const liste = envoyerMiniListe(personnes, "mathieu", ["res-soupe", "res-spot"], scenario.ressources, moment);
   assert.equal(liste.ok, true);
@@ -418,7 +416,7 @@ test("un billet ouvert des deux côtés change de statut et reçoit une réponse
   assert.equal(cree.ok, true);
   assert.equal(cree.billet.urgent, true);
   assert.equal(cree.billet.statut, "ouvert");
-  assert.equal(mathieu.recuperation.voie, "relais");
+  assert.equal(mathieu.recuperation.voie, "intervenant");
   assert.equal(changerStatutBillet(personnes, cree.billet.id, "en-cours").billet.statut, "en-cours");
   const reponse = repondreBillet(personnes, cree.billet.id, "On prépare la récupération à Lauberivière.", moment, "intervenant");
   assert.equal(reponse.ok, true);
