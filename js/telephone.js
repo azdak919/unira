@@ -89,6 +89,77 @@ export const TOUCHES_CLAVIER = [
   { touche: "#", lettres: "" },
 ];
 
+const CHIFFRE_T9 = Object.fromEntries(
+  TOUCHES_CLAVIER.flatMap(({ touche, lettres }) => [...lettres.toLowerCase()].map((lettre) => [lettre, touche])),
+);
+
+/** Convertit un nom ou un libellé en chiffres du clavier (T9), accents retirés. */
+export function chiffresT9(texte) {
+  return String(texte ?? "")
+    .normalize("NFD")
+    .replace(/\p{M}/gu, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, "")
+    .replace(/[a-z]/g, (lettre) => CHIFFRE_T9[lettre] || "");
+}
+
+/** La saisie correspond au numéro ou aux lettres T9 du nom. Sans saisie, tout convient. */
+export function correspondT9(entree, saisie) {
+  const tape = chiffresNumero(saisie);
+  if (!tape) return true;
+  const numero = chiffresNumero(entree?.numero);
+  const nom = chiffresT9(entree?.nom);
+  return numero.includes(tape) || nom.includes(tape);
+}
+
+/** Suggestions d’appel : récents d’abord, puis contacts, puis intervenants, sans doublon de numéro. */
+export function suggeresTelephone({ contacts = [], recents = [], intervenants = [] } = {}) {
+  const liste = [];
+  const vus = new Set();
+  const cleDe = (numero) => {
+    const cle = chiffresNumero(numero);
+    return cle.length === 11 && cle.startsWith("1") ? cle.slice(1) : cle;
+  };
+  const connus = new Map((contacts || []).map((contact) => [cleDe(contact.numero), contact]).filter(([cle]) => cle));
+  const ajouter = (item) => {
+    const numero = String(item?.numero || "").trim();
+    if (!numero) return;
+    const normalise = cleDe(numero);
+    if (!normalise || vus.has(normalise)) return;
+    vus.add(normalise);
+    const connu = connus.get(normalise);
+    liste.push({
+      id: item.id || connu?.id || `num-${normalise}`,
+      nom: String(item.nom || connu?.nom || formaterNumeroNA(numero)).trim() || formaterNumeroNA(numero),
+      lien: String(item.lien || connu?.lien || [item.role, item.organisme].filter(Boolean).join(", ")).trim(),
+      numero,
+    });
+  };
+  for (const appel of recents) ajouter(appel);
+  for (const contact of contacts) ajouter(contact);
+  for (const intervenant of intervenants) ajouter(intervenant);
+  return liste;
+}
+
+function htmlSuggeres(suggeres, { suspendu = false } = {}) {
+  const bloque = suspendu ? " disabled" : "";
+  const lignes = (suggeres || []).map((item) => {
+    const nom = echapper(item.nom);
+    const numero = echapper(item.numero);
+    const lien = item.lien && item.lien !== item.nom ? `<span class="tel-suggere-lien">${echapper(item.lien)}</span>` : "";
+    return `<md-list-item type="button" class="tel-suggere" data-composer-numero="${echapper(item.numero)}" data-appel-nom="${nom}" data-nom="${nom}" data-lien="${echapper(item.lien || "")}" data-numero="${numero}">
+      <span slot="start">${avatar(item.nom)}</span>
+      <div slot="headline" class="tel-nom">${nom}</div>
+      <div slot="supporting-text" class="tel-suggere-detail">${lien}<span class="tel-numero-ligne">${echapper(formaterNumeroNA(item.numero))}</span></div>
+      <md-icon-button slot="end" class="tel-suggere-appel" data-composer-numero="${echapper(item.numero)}" data-appel-nom="${nom}" aria-label="Appeler ${nom}"${bloque}>${iconeTelephone("appeler")}</md-icon-button>
+    </md-list-item>`;
+  }).join("");
+  return `<section class="tel-suggeres">
+    <h2 class="tel-suggeres-titre" id="tel-suggeres-titre"${lignes ? "" : " hidden"}>Suggérés</h2>
+    <md-list class="tel-suggeres-liste" aria-labelledby="tel-suggeres-titre">${lignes}</md-list>
+  </section>`;
+}
+
 /* ---------- Durées ---------- */
 
 /** « 0 min 34 » → 34 ; « 6 min » → 360 ; « 1 min 05 » → 65. Sinon 0. */
@@ -317,29 +388,34 @@ function ligneVocaleMobile(vocal, { nom, inconnu, nouveau, secondes, moment, ouv
 
 /* ---------- Clavier ---------- */
 
-export function htmlClavierTelephone({ numero = "", suspendu = false, mobile = false } = {}) {
+export function htmlClavierTelephone({ numero = "", suspendu = false, mobile = false, suggeres = [] } = {}) {
   const bloque = suspendu ? " disabled" : "";
   const touches = TOUCHES_CLAVIER.map(({ touche, lettres }) => {
     if (touche === "1") {
       return `<button type="button" class="tel-touche" data-touche="1" aria-label="1, boîte vocale"${bloque}><span class="tel-touche-chiffre">1</span><svg class="tel-touche-lettres" viewBox="0 0 24 12" aria-hidden="true"><circle cx="6" cy="6" r="4"/><circle cx="18" cy="6" r="4"/><path d="M6 10h12"/></svg></button>`;
     }
-    const libelle = lettres ? `${touche}, ${lettres.split("").join(" ")}` : touche === "*" ? "Étoile" : touche === "#" ? "Dièse" : touche;
-    return `<button type="button" class="tel-touche" data-touche="${echapper(touche)}" aria-label="${echapper(libelle)}"${bloque}><span class="tel-touche-chiffre" aria-hidden="true">${echapper(touche)}</span>${lettres ? `<span class="tel-touche-lettres" aria-hidden="true">${lettres}</span>` : ""}</button>`;
+    const libelle = lettres ? `${touche}, ${lettres.split("").join(" ")}` : touche === "*" ? "Étoile" : touche === "#" ? "Dièse" : mobile && touche === "0" ? "0, plus, appui long pour le plus" : touche;
+    const plus = mobile && touche === "0" ? `<span class="tel-touche-plus" aria-hidden="true">+</span>` : "";
+    const lettresHtml = lettres ? `<span class="tel-touche-lettres" aria-hidden="true">${lettres}</span>` : plus;
+    return `<button type="button" class="tel-touche" data-touche="${echapper(touche)}" aria-label="${echapper(libelle)}"${bloque}><span class="tel-touche-chiffre" aria-hidden="true">${echapper(touche)}</span>${lettresHtml}</button>`;
   }).join("");
   if (mobile) {
-    // Petit écran : sans carte, touches rondes, numéro en grand, gros bouton d’appel vert rond au bas du clavier.
-    const rondes = touches.replaceAll("</button>", `<md-ripple></md-ripple></button>`);
+    // Petit écran : suggestions en haut, pavé en pilules dans un panneau ancré en bas, bouton « Appeler » allongé.
+    const vide = !nettoyerNumero(numero);
+    const pave = touches.replaceAll("</button>", `<md-ripple></md-ripple></button>`);
     return `<section class="composeur tel-clavier tel-clavier-materiel" id="composeur" aria-labelledby="clavier-titre">
     <h2 class="sr-only" id="clavier-titre">Clavier</h2>
-    <div class="tel-affichage">
-      <md-icon-button class="tel-masquer" href="${ROUTE_TELEPHONE}" aria-label="Masquer le clavier">${iconeTelephone("masquer")}</md-icon-button>
-      <label class="sr-only" for="numero-compose">Numéro à appeler</label>
-      <input id="numero-compose" class="tel-champ" inputmode="none" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="24" placeholder="Entrez un numéro" value="${echapper(formaterNumeroNA(numero))}"${bloque}>
-      <md-icon-button class="tel-effacer" data-effacer-touche aria-label="Effacer le dernier chiffre"${bloque}>${iconeTelephone("effacer")}</md-icon-button>
+    ${htmlSuggeres(suggeres, { suspendu })}
+    <div class="tel-pave">
+      <div class="tel-affichage"${vide ? " hidden" : ""}>
+        <label class="sr-only" for="numero-compose">Numéro à appeler</label>
+        <input id="numero-compose" class="tel-champ" inputmode="none" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="24" value="${echapper(formaterNumeroNA(numero))}"${bloque}>
+        <md-icon-button class="tel-effacer" data-effacer-touche aria-label="Effacer le dernier chiffre"${bloque}>${iconeTelephone("effacer")}</md-icon-button>
+      </div>
+      <p class="sr-only" id="numero-annonce" role="status"></p>
+      <div class="tel-touches" role="group" aria-label="Clavier téléphonique">${pave}</div>
+      <div class="tel-appel-zone"><md-filled-button class="tel-appel-pilule" data-appeler-numero${bloque}>${iconeTelephone("appeler", "").replace("<svg", '<svg slot="icon"')}<span>Appeler</span></md-filled-button></div>
     </div>
-    <p class="sr-only" id="numero-annonce" role="status"></p>
-    <div class="tel-touches" role="group" aria-label="Clavier téléphonique">${rondes}</div>
-    <div class="tel-appel-zone"><md-filled-icon-button class="tel-appel-vert" data-appeler-numero aria-label="Appeler"${bloque}>${iconeTelephone("appeler")}</md-filled-icon-button></div>
   </section>`;
   }
   return `<section class="composeur tel-clavier" id="composeur" aria-labelledby="clavier-titre">
@@ -378,7 +454,7 @@ export function htmlMonNumero({ numero = "", suspendu = false, recuperation = ""
 
 /** Deux choix, sans liste de noms : un·e intervenant·e, ou la personne de confiance. */
 export function htmlChoixRecuperation({ confiance = "" } = {}) {
-  return `<div class="actions actions-recuperation"><button type="button" class="btn primary" data-recuperation="intervenant">Avec un·e intervenant·e</button><button type="button" class="btn" data-recuperation="confiance">Avec ${echapper(confiance || "ma personne de confiance")}</button></div>`;
+  return `<div class="actions actions-recuperation"><button type="button" class="btn primary" data-recuperation="intervenant">Avec un·e intervenant·e</button><button type="button" class="btn" data-recuperation="confiance">Avec ma personne de confiance</button></div>`;
 }
 
 /* ---------- Page ---------- */

@@ -31,6 +31,7 @@ const CHAINES_ALTCHA_CONNEXION = {
 
 const VARS_SOMBRE = `
         --marque-couleur: #f0c4e4;
+        --md-sys-color-primary: #f0c4e4;
         color-scheme: dark;
         --background: #1a1418;
         --foreground: #faf7f8;
@@ -72,6 +73,7 @@ const STYLE = `
       color-scheme: light;
       --prune: #6c2163;
       --prune-fonce: #581a52;
+      --md-sys-color-primary: var(--prune);
       --background: #fffcfd;
       --foreground: #1c1917;
       --card: #ffffff;
@@ -170,6 +172,7 @@ const STYLE = `
       letter-spacing: -0.03em;
     }
     .mention, .aide, .bandeau, small { color: var(--muted-foreground); }
+    a { color: var(--md-sys-color-primary); }
     .pied-licence { margin: 0; color: var(--muted-foreground); font-size: 0.75rem; text-align: center; }
     .pied-licence a { color: inherit; }
     .symbole-copyleft { display: inline-block; transform: scaleX(-1); }
@@ -272,6 +275,7 @@ const STYLE = `
       button:hover, .lien-bouton:hover { background: var(--prune-fonce); }
       button.secondaire:hover { background: color-mix(in srgb, var(--prune) 8%, var(--card)); }
       button.danger:hover { background: var(--erreur-fond); }
+      .bouton-theme:hover { background: var(--muted); color: var(--foreground); }
     }
     @media (prefers-reduced-motion: reduce) {
       button, .lien-bouton, .bouton-theme { transition: none; }
@@ -341,8 +345,9 @@ const STYLE = `
     .normes ul { list-style: none; margin: 0.375rem 0 0; padding: 0; }
     .normes li { margin: 0; padding: 0.75rem 0; border-top: 1px solid var(--border); }
     .normes li:first-child { border-top: 0; }
-    .normes .ligne { display: flex; flex-wrap: wrap; align-items: center; gap: 0.375rem; margin: 0; }
-    .normes a { color: var(--prune); font-weight: 600; display: inline-flex; align-items: center; min-height: 44px; }
+    .normes .ligne { display: flex; flex-wrap: wrap; align-items: center; gap: 0.375rem; margin: 0; font-weight: 600; }
+    .normes a { color: var(--md-sys-color-primary); font-weight: 600; display: inline-flex; align-items: center; min-height: 44px; white-space: nowrap; }
+    .normes-liens { display: flex; flex-wrap: wrap; align-items: center; column-gap: 0.5rem; }
     .autres summary small { display: block; font-size: 0.8125rem; font-weight: 400; }
     /* Même largeur que la carte, ouvert ou fermé : rien ne saute à l’ouverture. */
     .pour-organismes {
@@ -370,10 +375,12 @@ const STYLE = `
       border-radius: 999px;
       font-size: 0.75rem;
       font-weight: 600;
+      white-space: nowrap;
     }
     .pastille.en-place { background: color-mix(in srgb, var(--prune) 14%, var(--card)); color: var(--prune); }
     .pastille.vise { background: var(--muted); color: var(--foreground); }
-    .pastille.horizon { background: transparent; color: var(--muted-foreground); border: 1px solid var(--input); }
+    .pastille.horizon,
+    .pastille.cible { background: transparent; color: var(--muted-foreground); border: 1px solid var(--input); }
     .normes li p + p { margin: 0.25rem 0 0; font-size: 0.9375rem; }
     .entete {
       display: flex;
@@ -443,36 +450,41 @@ const STYLE = `
     }
     :focus-visible { outline: 3px solid var(--ring); outline-offset: 2px; }
     @media (max-width: 40rem) {
-      body { justify-content: flex-start; padding: clamp(0.5rem, 3vw, 0.75rem) clamp(0.5rem, 3vw, 0.75rem) 1.5rem; }
+      body {
+        justify-content: flex-start;
+        padding: calc(env(safe-area-inset-top, 0px) + 0.5rem) max(0.5rem, env(safe-area-inset-right, 0px)) calc(1.5rem + env(safe-area-inset-bottom, 0px)) max(0.5rem, env(safe-area-inset-left, 0px));
+      }
       .carte { padding: 1.25rem clamp(0.75rem, 3vw, 1rem) 1rem; }
       .onglets { grid-template-columns: 1fr; }
       .entete button, .actions button, .confirmer button, .confirmer summary { width: 100%; max-width: none; }
       .confirmer { flex-basis: 100%; }
     }
-    /* Bouton clair / sombre : dans l’en-tête de page, aligné sur la carte, sans déborder. */
-    .entete-page {
+    /* Bouton clair / sombre : dans la carte, sur la ligne de la marque. */
+    .entete-carte {
       display: flex;
-      justify-content: flex-end;
       align-items: center;
-      width: min(28rem, 100%);
-      max-width: 100%;
-      margin: 0;
+      justify-content: space-between;
+      gap: 0.75rem;
+      margin: 0 0 0.25rem;
     }
+    .entete-carte .marque { margin: 0; min-width: 0; }
     .bouton-theme {
       position: static;
       z-index: 5;
+      flex: none;
       display: inline-grid;
       place-items: center;
       width: 2.75rem;
       height: 2.75rem;
       min-width: 2.75rem;
       min-height: 2.75rem;
+      margin: 0;
       padding: 0;
       border: 1px solid var(--border);
       border-radius: 999px;
-      background: var(--card);
+      background: var(--muted);
       color: var(--foreground);
-      box-shadow: var(--ombre);
+      box-shadow: none;
       cursor: pointer;
     }
     .bouton-theme:active { background: var(--muted); color: var(--foreground); }
@@ -486,6 +498,13 @@ const STYLE = `
       html:not(.clair) .bouton-theme .icone-lune { display: none; }
     }
 `;
+
+function htmlEnteteCarte() {
+  return `<div class="entete-carte">
+    <p class="marque">Unira</p>
+    <button type="button" class="bouton-theme" id="theme-connexion" aria-pressed="false" aria-label="Activer le thème sombre" title="Activer le thème sombre">${ICONE_LUNE}${ICONE_SOLEIL}</button>
+  </div>`;
+}
 
 export const MENTION_COPYLEFT = `<span class="symbole-copyleft" aria-label="Copyleft">©</span>&nbsp;2026&nbsp;Charles Tison`;
 
@@ -518,9 +537,6 @@ function coquille({ titre, corps, feuilles = "", scripts = "" }) {
   <style>${STYLE}</style>
 </head>
 <body>
-  <header class="entete-page">
-    <button type="button" class="bouton-theme" id="theme-connexion" aria-pressed="false" aria-label="Activer le thème sombre" title="Activer le thème sombre">${ICONE_LUNE}${ICONE_SOLEIL}</button>
-  </header>
   ${corps}
   ${htmlPiedLicence()}
   ${scripts}
@@ -589,8 +605,13 @@ function normes() {
           <p>Standard d’accessibilité Web du gouvernement du Québec. Il reprend les règles du WCAG pour les services publics ; Unira s’en sert comme repère, sans attestation déjà délivrée.</p>
         </li>
         <li>
-          <p class="ligne">Audit indépendant (<a href="https://www.aicpa-cima.com/topic/audit-assurance/audit-and-assurance-greater-than-soc-2" target="_blank" rel="noopener noreferrer">SOC 2 Type II</a> / <a href="https://www.iso.org/standard/27001" target="_blank" rel="noopener noreferrer">ISO/IEC 27001</a>) <span class="pastille horizon">Horizon</span></p>
+          <p class="ligne">Audit indépendant <span class="pastille horizon">Horizon</span></p>
+          <p class="normes-liens"><a href="https://www.aicpa-cima.com/topic/audit-assurance/audit-and-assurance-greater-than-soc-2" target="_blank" rel="noopener noreferrer">SOC 2 Type II</a> <span aria-hidden="true">·</span> <a href="https://www.iso.org/standard/27001" target="_blank" rel="noopener noreferrer">ISO/IEC 27001</a></p>
           <p>À mesure du déploiement national, Unira vise un audit indépendant de ses contrôles de sécurité et de gouvernance. C’est un objectif futur : aucune certification n’est revendiquée aujourd’hui.</p>
+        </li>
+        <li>
+          <p class="ligne">Hébergement hybride <span class="pastille cible">Cible de production</span></p>
+          <p>Unira prévoit de garder les dossiers, les courriels, les textos et les journaux d’accès sur un serveur au Québec, avec du logiciel libre qu’on peut vérifier, sans logiciel propriétaire au cœur du système. Entre la personne et ce serveur, Cloudflare servirait seulement de bouclier contre les attaques et d’accélérateur pour le site : les échanges seraient chiffrés, et aucune donnée personnelle n’y serait conservée. Les sauvegardes, elles aussi chiffrées, resteraient au Canada. Ce choix vise la résidence des données prévue par la Loi 25. Grâce au logiciel libre, il n’y a pas de licences à payer, sans rien céder sur la sécurité : chiffrement, sauvegardes, mises à jour et protection contre les attaques. La démo actuelle reste entièrement chez Cloudflare.</p>
         </li>
       </ul>
     </div>
@@ -671,7 +692,7 @@ export function htmlConnexion({
       </form>`
     : `<p class="avis" role="status">Les demandes de compte sont temporairement fermées.</p><p class="aide">Vous pourrez envoyer une demande lorsque l’ouverture sera rétablie.</p>`;
   const corps = `<main class="carte">
-    <p class="marque">Unira</p>
+    ${htmlEnteteCarte()}
     <p class="mention">Démonstration protégée — données fictives</p>
     <h1 id="titre-connexion">${vueDemande ? "Demander un compte" : "Connexion"}</h1>
     ${alerte}${avisSession}${avisOublie}${succes}${lienNip}
@@ -746,7 +767,7 @@ export function htmlMessage({ titre, message, lien, libelleLien }) {
     ? `<p><a class="lien-bouton" href="${echapper(lien)}">${echapper(libelleLien || "Continuer")}</a></p>`
     : "";
   const corps = `<main class="carte">
-    <p class="marque">Unira</p>
+    ${htmlEnteteCarte()}
     <h1>${echapper(titre)}</h1>
     <p>${echapper(message)}</p>
     ${aller}
@@ -778,8 +799,7 @@ const STYLE_NIP = `
     .js .envoyer-nip { display: none; }
     .liens-nip { display: grid; gap: 0.25rem; justify-items: center; }
     .liens-nip a, .liens-nip button { min-height: 2.75rem; display: inline-flex; align-items: center; }
-    .liens-nip a { color: var(--prune); font-weight: 600; }
-    html.dark .liens-nip a { color: var(--ring); }
+    .liens-nip a { color: var(--md-sys-color-primary); font-weight: 600; }
     .liens-nip button { background: none; border: 0; color: var(--muted-foreground); font: inherit; text-decoration: underline; cursor: pointer; }
     .points.secoue { animation: secoue 0.35s; }
     @keyframes secoue { 25% { transform: translateX(-8px); } 75% { transform: translateX(8px); } }
@@ -803,7 +823,7 @@ export function htmlNip({ espace = "membre", restants = 5, erreur = "", avis = "
   const touches = ["1", "2", "3", "4", "5", "6", "7", "8", "9"]
     .map((chiffre) => `<button type="button" data-chiffre="${chiffre}">${chiffre}</button>`).join("");
   const corps = `<main class="carte carte-nip">
-    <p class="marque">Unira</p>
+    ${htmlEnteteCarte()}
     <h1 id="titre-nip">Entrez votre NIP</h1>
     <p class="sous-titre">${libelleEspace} · ce téléphone</p>
     ${alerte}${info}

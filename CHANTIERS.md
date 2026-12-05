@@ -1,10 +1,196 @@
-# Chantiers
+# Chantiers ouverts — unira
 
-Ce qui reste à brancher avant la production. Rien de ceci n’est créé : aucune ressource Cloudflare n’existe pour ces points, la démo tourne sans.
+Fichier de passation entre IA (Claude Code, Codex, Cursor, OpenCode…). Détails dans les issues étiquetées `chantier`.
+
+## Index
+- [Hébergement de production hybride](https://github.com/azdak919/unira/issues/81)
+- [Cycle de vie des comptes usagers](#cycle-de-vie-des-comptes-usagers) (PR #83)
+- [Brouillons de courriel : du stockage de démo à Worker et D1](#brouillons-de-courriel--du-stockage-de-démo-à-worker-et-d1)
+
+## Règles de travail (obligatoires pour toute IA)
+- Commits signés `Charles Tison <charles@tison.pro>` avec `git commit -s`.
+- Ajouter les fichiers un par un ; jamais `git add -A` ni `git add .`.
+- Aucun force-push, aucune réécriture d’historique.
+- Fusions en local avec `--no-ff`, puis poussée simple.
+- Ne jamais fusionner si la CI est rouge.
+- Ne jamais désactiver un test ni un flux de travail.
+- Captures d’aperçu avant de fusionner une refonte visuelle.
+- Ne rien présenter comme déjà en place s’il s’agit d’une cible (libellés « Cadre visé », « Horizon », « Cible de production »).
+- Contenu juridique : sources officielles uniquement, jamais inventé.
+- Secrets uniquement dans les secrets GitHub ou du serveur, jamais dans le code.
+- Le courriel `tison.pro` ne doit pas apparaître dans le site, le code exécuté ou les pages servies.
+- Aucun dépôt rendu public sans l’accord du propriétaire.
+- Ne pas toucher aux branches ou PR d’un autre agent en cours de travail.
+
+## Tenir à jour
+Quand un chantier avance ou se termine : cocher la liste de l’issue, fermer l’issue, et mettre à jour cet index dans le même PR.
+
+## Hébergement de production hybride
+
+Issue : [#81](https://github.com/azdak919/unira/issues/81). Décision de Charles, 5 décembre 2026.
+
+### Décision
+
+Pour la production, Unira vise un modèle hybride :
+
+- les données (dossiers, courriels, textos, brouillons, journaux d’accès) resteront sur un serveur au Québec, chez un fournisseur canadien (par exemple OVHcloud, centre de Beauharnois), avec du logiciel libre éprouvé ;
+- Cloudflare restera devant, en forfait gratuit, uniquement comme façade : diffusion du site, cache des fichiers publics, protection contre les attaques par déni de service, pare-feu applicatif. Aucune donnée personnelle n’y sera conservée ; seulement du transit chiffré.
+
+La raison est la résidence des données au Canada et la Loi 25, pas l’économie. Le logiciel libre évite toutefois les licences propriétaires, sans abaisser la barre de sécurité. La démo actuelle ([unira.le-radar.ca](https://unira.le-radar.ca)) reste entièrement sur Cloudflare Pages, avec les Functions et D1, jusqu’à la bascule de production.
+
+### Schéma
+
+```mermaid
+flowchart LR
+  P[Personnes et organismes] -->|Échanges chiffrés| CF[Cloudflare<br/>forfait gratuit]
+  CF -->|Fichiers publics en cache<br/>Pare-feu et protection contre les attaques| APP[Application Unira<br/>serveur au Québec]
+  APP --> PG[(PostgreSQL<br/>dossiers, brouillons,<br/>journaux d’accès)]
+  APP --> MAIL[Stalwart<br/>courriel]
+  PG --> SAV[Sauvegardes chiffrées<br/>hors site au Canada]
+  MAIL --> SAV
+```
+
+### Composants libres visés
+
+| Rôle | Logiciel visé | Notes |
+| --- | --- | --- |
+| Application | Unira (AGPL-3.0-or-later) | Aujourd’hui servie par Cloudflare Pages Functions pour la démo. En production, elle tournerait sur le serveur québécois. |
+| Données de dossiers, comptes, journaux, brouillons | PostgreSQL | Logiciel libre éprouvé. Remplace D1 pour la production. |
+| Courriel | Stalwart Mail Server, édition communautaire (AGPL-3.0) | Déjà retenu dans le README : SMTP, IMAP et JMAP ; l’interface reste celle d’Unira. À vérifier avant le déploiement : couverture des limites d’envoi par compte. |
+| Système du serveur | Distribution GNU/Linux maintenue, à choisir | Mises à jour de sécurité à automatiser autant que possible. |
+| Certificats | Let’s Encrypt ou équivalent libre | Chiffrement des échanges vers le serveur d’origine. |
+| Sauvegardes | Outil libre à choisir (par ex. un outil de copie chiffrée vers un espace d’objets au Canada) | Chiffrées avant de quitter le serveur. Produit et offre : à confirmer. |
+
+Aucun logiciel propriétaire n’est prévu au cœur du système. Un choix de fournisseur d’hébergement (OVHcloud ou un autre fournisseur canadien) n’est pas un logiciel : il faudra le documenter dans l’EFVP et le contrat.
+
+### Flux
+
+1. La personne ouvre le site. Cloudflare sert les fichiers publics (mise en page, polices, scripts d’interface) depuis le cache, et bloque les attaques de masse.
+2. Les pages et les actions authentifiées sont transmises, chiffrées, jusqu’au serveur québécois, qui exécute l’application.
+3. L’application lit et écrit dans PostgreSQL (dossiers, brouillons, journaux) et dialogue avec Stalwart pour le courriel.
+4. Les textos transactionnels, s’ils restent nécessaires, partent du serveur québécois vers le fournisseur de textos retenu (à documenter séparément dans l’EFVP).
+5. Des sauvegardes chiffrées sont copiées hors site, toujours au Canada, selon un calendrier à définir.
+
+### Chiffrement
+
+- **En transit.** Entre la personne et Cloudflare, puis entre Cloudflare et le serveur d’origine, les échanges sont chiffrés (TLS, version minimale à figer au moment de l’installation). Le certificat d’origine est vérifié (mode « Full Strict » de Cloudflare, ou un tunnel équivalent).
+- **Nuance à documenter dans l’EFVP.** Dans le modèle habituel, Cloudflare termine le chiffrement à son relais, puis le rétablit jusqu’au Québec. Les données ne sont pas conservées chez Cloudflare, mais elles transitent un instant dans la mémoire de ses relais. Ce point, et le fait que des relais puissent se trouver hors du Québec, doit figurer dans l’évaluation et le registre. Ce n’est pas une conclusion juridique : une personne compétente devra le revoir.
+- **Au repos.** Disques du serveur chiffrés, base PostgreSQL chiffrée au repos (mécanisme exact à choisir à l’installation), sauvegardes chiffrées avec des clés que Cloudflare ne détient pas. Les clés de chiffrement des sauvegardes restent sous contrôle d’Unira, hors du serveur de production et hors de Cloudflare.
+
+### Ce que Cloudflare voit, et ce qu’il ne voit pas
+
+Cloudflare **peut voir**, le temps du transit : l’adresse IP de la personne, le nom d’hôte, les en-têtes nécessaires au relais, et — tant que le relais termine le TLS — le contenu de la requête. Il peut aussi conserver, selon les journaux activés, des métadonnées techniques (horaire, code de réponse, éventuellement l’adresse IP). Il faut n’activer que les journaux nécessaires, en fixer la durée, et les décrire dans l’EFVP.
+
+Cloudflare **ne doit pas conserver** : le contenu des dossiers, courriels, textos, brouillons ou journaux d’accès. Le cache ne portera que des fichiers publics, jamais une page authentifiée ni une réponse contenant des renseignements personnels.
+
+Cloudflare **ne doit pas exécuter** l’application de production ni héberger la base. C’est la différence avec la démo actuelle, où Pages Functions et D1 tournent chez Cloudflare.
+
+### Sauvegardes et rétention
+
+- Sauvegardes automatiques de PostgreSQL, de la configuration de Stalwart, et des boîtes courriel.
+- Copie hors site au Canada (autre site ou autre fournisseur canadien), chiffrée avant le transfert.
+- Durée de rétention : à définir avec l’EFVP et les obligations légales, puis à inscrire ici. Aucune durée n’est fixée pour le moment.
+- Une restauration complète doit être testée avant l’ouverture de la production, puis à intervalle régulier (périodicité à définir). Un test non fait ne compte pas.
+
+### Mises à jour
+
+- Mises à jour de sécurité du système, de PostgreSQL, de Stalwart et de l’application, avec un journal de ce qui a été appliqué.
+- Fenêtre et procédure de retour arrière à documenter avant la bascule.
+- Veille sur les avis de sécurité des composants retenus.
+
+### Surveillance
+
+À mettre en place avant la bascule, avec des outils libres à choisir : disponibilité du site et du courriel, espace disque, échec d’une sauvegarde, expiration des certificats, file d’envoi des courriels, tentatives d’accès anormales. Les journaux de surveillance ne doivent pas recopier le contenu des dossiers. Les alertes partent vers l’équipe technique d’Unira, pas vers un outil qui conserverait des renseignements personnels hors du Canada sans que l’EFVP l’ait prévu.
+
+### Plan de reprise
+
+- Objectifs de temps de rétablissement et de perte de données maximale : à définir (aucune valeur n’est inventée ici).
+- Procédure écrite : rétablir le serveur, restaurer la dernière sauvegarde vérifiée, contrôler le courriel, rouvrir Cloudflare vers l’origine.
+- Un exercice de reprise précède la production.
+
+### Loi 25
+
+Avant d’ouvrir la production sur ce modèle, Unira doit notamment :
+
+- rédiger (ou mettre à jour) l’évaluation des facteurs relatifs à la vie privée, en y traitant le transit par Cloudflare, le fournisseur d’hébergement au Québec, le lieu des sauvegardes, et tout fournisseur de textos ;
+- tenir le registre des communications de renseignements personnels ;
+- encadrer par contrat le fournisseur d’hébergement et, le cas échéant, Cloudflare, selon les exigences applicables ;
+- limiter les données au nécessaire, journaliser les accès, et permettre le consentement et son retrait, déjà visés par la page d’accueil.
+
+Les textes officiels à consulter : [Loi 25, principaux changements (CAI)](https://www.cai.gouv.qc.ca/protection-renseignements-personnels/sujets-et-domaines-dinteret/principaux-changements-loi-25). Ce fichier ne remplace pas un avis juridique.
+
+### Étapes de migration depuis la démo
+
+La démo reste sur Cloudflare jusqu’à nouvel ordre. Rien de ce qui suit n’est encore fait.
+
+1. Choisir le fournisseur et l’offre, en confirmant le centre de données au Québec.
+2. Provisionner le serveur, le durcir, installer PostgreSQL, Stalwart et l’application.
+3. Décrire le schéma PostgreSQL et le plan de passage depuis D1 (comptes, réglages, journaux, signalements, liens temporaires, pièces).
+4. Mettre en place le chiffrement, les sauvegardes et un test de restauration.
+5. Brancher Cloudflare devant (cache public, pare-feu, protection contre les attaques), sans y laisser tourner l’application ni la base de production.
+6. Faire une période de double marche, limitée et contrôlée, puis basculer le nom de production vers cette origine.
+7. Couper D1 et les Pages Functions pour la production. La démo peut continuer à vivre sur Cloudflare, avec des données fictives.
+
+### Risques
+
+- **Transit hors Québec.** Voir la nuance TLS ci-dessus : à traiter dans l’EFVP, pas à ignorer.
+- **Cache trop large.** Un mauvais réglage pourrait mettre en cache une page personnelle. Le cache doit être limité aux fichiers publics, avec des essais de contrôle.
+- **Charge d’exploitation.** Un serveur à nous demande des mises à jour, des sauvegardes et une astreinte. Ce coût humain doit être prévu ; il ne doit pas conduire à relâcher la sécurité.
+- **Courriel.** La réputation d’envoi (listes antipourriel, authentification des domaines) se construit ; à planifier avant d’ouvrir les boîtes.
+- **Migration D1 vers PostgreSQL.** Les schémas diffèrent ; un plan de copie et de vérification est nécessaire, même si la démo ne contient que des données fictives.
+- **Dépendance à un fournisseur d’hébergement.** Le choix d’une pile libre (PostgreSQL, Stalwart, Unira) vise à pouvoir changer de fournisseur canadien sans tout réécrire.
+
+### Coûts à estimer
+
+Aucun montant n’est inscrit ici : les tarifs changent, et ils doivent être lus à la source au moment de la commande.
+
+| Poste | Source à consulter | Statut |
+| --- | --- | --- |
+| Serveur au Québec (VPS ou nuage public) | [Tarifs VPS OVHcloud Canada](https://www.ovhcloud.com/fr-ca/vps/) et [nuage public OVHcloud Canada](https://www.ovhcloud.com/fr-ca/public-cloud/) ; équivalent chez un autre fournisseur canadien si retenu | À vérifier, en confirmant le centre de Beauharnois ou un autre centre au Québec |
+| Espace de sauvegarde hors site au Canada | Offre d’objets ou d’archives du même fournisseur, ou d’un second fournisseur canadien | À vérifier |
+| Nom de domaine et courriel (authentification des domaines) | Registraire et documentation du serveur de courriel | À vérifier |
+| Cloudflare, forfait gratuit | [Forfaits Cloudflare](https://www.cloudflare.com/plans/) et documentation du forfait gratuit | À vérifier : le modèle visé doit tenir dans le forfait gratuit ; un passage au payant n’est pas décidé |
+| Logiciel (Unira, PostgreSQL, Stalwart communautaire, certificats Let’s Encrypt) | Licences de chaque projet | Pas de licence propriétaire prévue au cœur du système ; à confirmer pour l’édition de Stalwart réellement installée |
+| Temps d’exploitation (mises à jour, surveillance, reprises) | Estimation interne, à faire avant la bascule | À évaluer : c’est souvent le vrai coût |
+
+## Cycle de vie des comptes usagers
+
+**Fait (démo)**
+
+- **États** : Actif, En pause, Désactivé, Archivé. La logique est dans `js/cycle-vie.js`, un module pur et testé (`etapeCycleVie(compte, maintenant, reglages)`, `transitionsAFaire`, `appliquerTransition`, `poserPause`, `leverPause`, `restaurerCycle`). L’orchestration (permissions, destinataires, avis) est dans `js/store.js` (`evaluerCycleVie`, `restaurerCompte`, `mettreEnPause`, `reprendreCompte`).
+- **Activité** : toute connexion de l’usager, toute action d’un intervenant ou du personnel actif au dossier, tout rendez-vous passé et toute note de suivi remettent le compteur à zéro. Une date future ne compte pas.
+- **Délais par défaut**, réglables par organisme (liste des usagers, « Inactivité des comptes ») :
+  - rappel à l’équipe active 30 jours avant la désactivation ;
+  - désactivation après 180 jours sans aucune activité ;
+  - archivage 12 mois après la désactivation.
+  Bornes : rappel de 7 à 90 jours, désactivation de 60 à 730 jours, archivage de 3 à 60 mois.
+- **Pause** (hospitalisation, thérapie, détention ou autre, motif et fin prévue facultatifs) : posée par un intervenant actif au dossier ou le personnel actif de l’organisme. Elle gèle le décompte et ne suspend pas le numéro. Elle se lève d’un geste, à la date prévue ou à la première connexion de l’usager. Le décompte repart de la date de reprise.
+- **Désactivation** : sessions révoquées, numéro, textos et courriel suspendus, messages entrants gardés en file, données conservées chiffrées, connexion bloquée. L’espace usager n’offre plus que « Retrouver mon accès ».
+- **Restauration** tant que le compte n’est pas archivé : en un geste par un intervenant actif au dossier ou le personnel actif de l’organisme, ou par l’usager avec la récupération à deux clés existante (aucun raccourci à une seule clé). Depuis l’archive, une personne de la coordination de l’organisme confirme avec son code.
+- **Archivage** : dossier en lecture seule, `facturable=false` et `finFacturation` dans le modèle, compteur « Comptes facturés » des réglages. Une restauration depuis l’archive remet `facturable=true` et une nouvelle `debutFacturation`.
+- **Numéro à l’archivage : en réserve, jamais réattribué.** C’est le choix prudent : des organismes, des proches ou des services publics peuvent encore écrire ou appeler ce numéro, et un nouveau titulaire recevrait leurs messages. Une restauration rend le même numéro. La réserve est portée par la coopérative et n’est pas facturée à l’organisme.
+- **Journal d’audit** : chaque transition (rappel, pause, reprise, désactivation, archivage, restauration) est notée dans `cycleVie.journal`, avec la date, l’auteur et le détail. Les gestes de l’équipe vont aussi au journal des accès du dossier.
+- **Avis par courriel** à chaque étape (rappel, désactivation, archivage, restauration) à toute l’équipe intervenue au dossier qui a encore un statut actif : emploi actif, et accès valide et non expiré (désignation sur un accès du dossier, ou membre de l’organisme créateur). Les anciens employés ne reçoivent rien. S’il ne reste personne, le personnel actif de l’organisme créateur reçoit l’avis. Un rattrapage de plusieurs échéances n’envoie que le dernier avis. Dans la démo, aucun courriel ne part : l’avis est mis en file dans le dossier (« Avis envoyés ») et s’ouvre comme un courriel, derrière l’interface `creerEnvoyeurDemo().envoyer(compte, avis)`.
+- **Inscription** : après « Créer l’usager », l’étape « Personne de confiance » (nom, téléphone ou courriel) avec « Plus tard ». Elle s’ajoute ou se change ensuite dans la zone Compte du dossier. Le compte garde `organismeCreateur` et `creePar`.
+- **Repli pour retrouver l’accès** (`ordreRepliRecuperation`) : personne de confiance, puis intervenants actifs au dossier, puis personnel actif de l’organisme créateur, puis de `relais.organisme` s’il diffère.
+- **Planification (démo)** : évaluation au chargement de la page, au retour sur l’onglet et toutes les heures, et un workflow GitHub Actions planifié une fois par jour (`.github/workflows/cycle-vie.yml`, `scripts/cycle-vie-quotidien.mjs`) qui évalue le scénario fictif et publie un rapport sans adresse.
+- **Stockage de démo** : version 15, avec la migration `migrerV14versV15` (une visite enregistrée en version 14 garde tout).
+
+**À brancher en production** (cible : l’hébergement hybride ci-dessus ; Cloudflare reste une façade sans données personnelles)
+
+- **Tâche planifiée** : une minuterie quotidienne sur le serveur au Québec (cron ou minuterie systemd) appelle `evaluerCycleVie` sur les comptes dans PostgreSQL et écrit le résultat dans la même transaction que le journal d’audit. Tant que la démo reste sur Cloudflare Pages, qui n’a pas de déclencheur cron, le workflow GitHub Actions quotidien et l’évaluation au chargement en tiennent lieu. Un Worker cron gratuit serait possible, mais il ferait passer des données de dossier par Cloudflare, ce que la décision d’hébergement écarte.
+- **Envoi des avis** : remplacer l’envoyeur de démo par un envoyeur SMTP vers Stalwart, sur le serveur. Les avis restent en file dans PostgreSQL tant que l’envoi échoue. Aucun service payant, aucune donnée personnelle stockée chez Cloudflare.
+- **Révocation des sessions** : supprimer les sessions du compte et refuser la connexion tant que `cycleVie.etat` vaut `desactive` ou `archive`, sauf par la récupération à deux clés.
+- **Chiffrement** : dans la démo, les données restent dans le navigateur, et « chiffrées » n’est qu’un état du modèle. En production : chiffrement au repos du serveur et des sauvegardes, plus une clé par compte, mise de côté à la désactivation et réactivée à la restauration.
+- **Numéro et textos** : suspendre la ligne chez le fournisseur et mettre les textos entrants en file, puis mettre la ligne en réserve à l’archivage.
+- **Facturation** : le calcul de facturation n’existe pas encore. Il devra lire `facturable` et `finFacturation`.
+- **Réglages par organisme** : dans la démo, ils sont gardés dans ce navigateur (`unira-demo-cycle-vie`). Il faudra les mettre dans PostgreSQL, avec la table des organismes.
 
 ## Brouillons de courriel : du stockage de démo à Worker et D1
 
-### Où on en est
+Rien de ceci n’est créé côté Cloudflare : aucune ressource n’existe pour ce point, la démo tourne sans. Le courriel mobile (PR « Courriel mobile ») ne fait que préparer l’interface de stockage.
+
+**Fait (démo)**
 
 Tout le code passe par une interface, `js/brouillons-store.js` (`creerBrouillonsStore`) :
 
@@ -19,7 +205,7 @@ Tout le code passe par une interface, `js/brouillons-store.js` (`creerBrouillons
 
 En démo, le stockage est celui des données de la démo (`personne.brouillons`, `sessionStorage` dans un navigateur, `localStorage` dans l’application installée). Le journal local est sous la clé `unira-brouillons-courriel`, effacée avec les autres clés personnelles (`CLES_PERSONNELLES`, sortie rapide, page de connexion). `synchroniser(null)` ne fait rien : il n’y a pas de serveur.
 
-### Modèle visé
+**Cible de production**
 
 1. **Copie locale immédiate** après une pause de saisie d’environ 1 s (`DELAI_ENREGISTREMENT_MS`) : IndexedDB en production (même interface, remplace `stockage`).
 2. **Envoi groupé** au serveur toutes les 10 à 15 s (`CADENCE_SYNCHRO_MS`, 12 s) quand il y a des écritures en attente, et tout de suite à `pagehide` et `visibilitychange` (page cachée). Un seul appel porte tous les brouillons modifiés et toutes les suppressions.
@@ -27,7 +213,7 @@ En démo, le stockage est celui des données de la démo (`personne.brouillons`,
 4. **Dernière écriture gagne** : le serveur n’accepte une écriture que si son `modifieLe` est plus récent que celui qu’il a. À égalité, il garde la version qu’il a. Le client applique la même règle à la lecture (`fusionner`).
 5. **Déconnexion** : dernier envoi groupé, puis la copie locale est effacée, journal compris (téléphone partagé). Couvert par `test/brouillons-store.test.js`.
 
-### Branchement en production (Cloudflare, forfait gratuit)
+**Cible de production : branchement (Cloudflare, forfait gratuit)**
 
 - **Worker** (Pages Functions, comme `functions/`), derrière la session existante :
   - `POST /api/brouillons/lot` : `{ brouillons: [...], supprimes: [{ id, modifieLe }] }` ; réponse : les versions retenues ;
@@ -36,7 +222,7 @@ En démo, le stockage est celui des données de la démo (`personne.brouillons`,
 - **Chiffrement des brouillons** : destinataire, objet et corps sont chiffrés dans le Worker avec AES-GCM 256 (WebCrypto) avant d’aller dans D1. La clé de chaque personne est dérivée (HKDF) d’un secret du Worker (`BROUILLONS_CLE`) et de l’identifiant de la personne ; un identifiant de version de clé accompagne chaque ligne pour permettre la rotation. D1 ne voit que `id`, `personne_id`, `modifie_le`, `supprime`. Le journal local d’IndexedDB n’est pas chiffré : c’est la raison de l’effacement à la déconnexion.
 - **Aucune ressource n’est créée** tant que ce chantier n’est pas lancé : ni base D1, ni secret, ni Cron.
 
-### Budget : environ 100 000 écritures par jour en gratuit
+**Cible de production : budget, environ 100 000 écritures par jour en gratuit**
 
 Le forfait gratuit de D1 compte environ 100 000 lignes écrites par jour (à vérifier au moment du branchement, avec les index, qui comptent aussi). Une écriture par brouillon modifié et par envoi groupé :
 

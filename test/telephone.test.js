@@ -24,6 +24,9 @@ import {
   htmlRecents,
   memeNumero,
   nettoyerNumero,
+  chiffresT9,
+  correspondT9,
+  suggeresTelephone,
   ongletsTelephone,
   segmentTelephoneValide,
 } from "../js/telephone.js";
@@ -104,6 +107,28 @@ test("clavier : 12 touches, lettres, étoile, dièse, effacer, appel vert, numé
   // Ligne suspendue : tout est désactivé.
   const suspendu = htmlClavierTelephone({ suspendu: true });
   assert.equal((suspendu.match(/ disabled/g) || []).length, 12 + 3);
+});
+
+
+test("suggestions et T9 : fusion sans doublon, correspondance sur le numéro et les lettres", () => {
+  const liste = suggeresTelephone({
+    recents: [
+      { id: "r1", nom: "Samira Nguyen", numero: "418 555-0108" },
+      { id: "r2", nom: "Clinique du Quai", numero: "418 555-0142" },
+    ],
+    contacts: [
+      { id: "ct-samira", nom: "Samira Nguyen", lien: "Intervenante, Maison des Berges", numero: "418 555-0108" },
+      { id: "ct-louise", nom: "Personne de confiance", lien: "Personne de confiance", numero: "418 555-0190" },
+    ],
+    intervenants: [{ id: "col-samira", nom: "Samira Nguyen", role: "Intervenante", organisme: "Maison des Berges" }],
+  });
+  assert.deepEqual(liste.map((s) => s.nom), ["Samira Nguyen", "Clinique du Quai", "Personne de confiance"]);
+  assert.equal(chiffresT9("Samira"), "726472");
+  assert.equal(chiffresT9("Étienne"), "3843663");
+  assert.equal(correspondT9({ nom: "Samira Nguyen", numero: "418 555-0108" }, "726"), true);
+  assert.equal(correspondT9({ nom: "Atelier du Quai", numero: "418 555-0133" }, "726"), false);
+  assert.equal(correspondT9({ nom: "Samira Nguyen", numero: "418 555-0108" }, "418"), true);
+  assert.equal(correspondT9({ nom: "Samira Nguyen", numero: "418 555-0108" }, ""), true);
 });
 
 test("onglets : Récents, Contacts, Boîte vocale, segmentés en haut, avec rôles et compteur", () => {

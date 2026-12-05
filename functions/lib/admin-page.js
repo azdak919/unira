@@ -1,7 +1,7 @@
 /* Démo Unira — AGPL-3.0-or-later. Copyright (C) 2026 Charles Tison.
    Espace d’administration : comptes, liens, journal et réglages. */
 
-import { journalEnTexte } from "../../js/nettoyage-journal.js";
+import { journalAUnContexte, texteContexteJournal, texteEntreesJournal } from "../../js/nettoyage-journal.js";
 import { DUREES_LIEN } from "./liens.js";
 import { libelleMode, precisionMode } from "./migration-admin.js";
 import { REGLAGES_DEFAUT } from "./reglages.js";
@@ -20,6 +20,7 @@ const LIBELLES_EVENEMENT = {
   changement_role: "Rôle modifié",
   reglages_modifies: "Réglages modifiés",
   reglages_reinitialises: "Réglages rétablis",
+  signalement_retire: "Signalement retiré",
 };
 
 const LIBELLES_CATEGORIE = {
@@ -27,6 +28,7 @@ const LIBELLES_CATEGORIE = {
   connexion: "Connexions",
   lien: "Liens",
   reglages: "Réglages",
+  signalement: "Signalements",
 };
 
 const ONGLET = {
@@ -66,6 +68,7 @@ const STYLE = `
       color-scheme: light;
       --prune: #6c2163;
       --prune-fonce: #581a52;
+      --md-sys-color-primary: var(--prune);
       --secondaire: #6c2163;
       --marque: #6c2163;
       --background: #fffcfd;
@@ -81,6 +84,7 @@ const STYLE = `
       --succes-texte: #14532d;
       --erreur-fond: #fde8ee;
       --erreur-texte: #9f1239;
+      --danger-plein-texte: #fff;
       --r-ext: 1.125rem;
       --ecart: 1rem;
       --rayon-carte: var(--r-ext);
@@ -109,9 +113,11 @@ const STYLE = `
         --succes-texte: #d1fae5;
         --erreur-fond: #4c1d2a;
         --erreur-texte: #fecdd3;
+        --danger-plein-texte: #1a1418;
         --ombre: 0 1px 2px rgb(0 0 0 / 40%), 0 12px 32px rgb(0 0 0 / 35%);
         --secondaire: #f4d7ea;
         --marque: #f0c6e2;
+        --md-sys-color-primary: #f0c4e4;
       }
     }
     html.clair {
@@ -129,9 +135,11 @@ const STYLE = `
       --succes-texte: #14532d;
       --erreur-fond: #fde8ee;
       --erreur-texte: #9f1239;
+      --danger-plein-texte: #fff;
       --ombre: 0 1px 2px rgb(28 25 23 / 6%), 0 12px 32px rgb(88 26 82 / 8%);
       --secondaire: #6c2163;
       --marque: #6c2163;
+      --md-sys-color-primary: var(--prune);
     }
     html.dark {
       color-scheme: dark;
@@ -148,9 +156,11 @@ const STYLE = `
       --succes-texte: #d1fae5;
       --erreur-fond: #4c1d2a;
       --erreur-texte: #fecdd3;
+      --danger-plein-texte: #1a1418;
       --ombre: 0 1px 2px rgb(0 0 0 / 40%), 0 12px 32px rgb(0 0 0 / 35%);
       --secondaire: #f4d7ea;
       --marque: #f0c6e2;
+      --md-sys-color-primary: #f0c4e4;
     }
     @font-face {
       font-family: Inter;
@@ -209,6 +219,7 @@ const STYLE = `
     }
     h1 { margin: 0.125rem 0 0; font-size: 1.375rem; font-weight: 600; letter-spacing: -0.02em; }
     h2 { margin: 1.25rem 0 0.375rem; font-size: 1rem; }
+    a { color: var(--md-sys-color-primary); }
     .mention, .aide, .precision { color: var(--muted-foreground); }
     .mention { margin: 0.375rem 0 0; font-size: 0.9375rem; }
     .entete {
@@ -242,7 +253,7 @@ const STYLE = `
     .precision { margin: 0.5rem 0 0; font-size: 0.875rem; }
     .onglets-admin {
       display: grid;
-      grid-template-columns: repeat(4, minmax(0, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 7rem), 1fr));
       gap: 0.375rem;
       margin: 1rem 0 0;
     }
@@ -262,7 +273,8 @@ const STYLE = `
       line-height: 1.2;
       text-align: center;
       text-decoration: none;
-      overflow-wrap: anywhere;
+      overflow-wrap: break-word;
+      hyphens: auto;
     }
     .onglets-admin a[aria-current="page"] {
       background: var(--prune);
@@ -362,13 +374,33 @@ const STYLE = `
       border-top: 1px solid var(--border);
       min-width: 0;
     }
-    .fiche-texte { min-width: 0; flex: 1 1 16rem; }
+    .fiche-entete {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 0.5rem 0.75rem;
+      width: 100%;
+      min-width: 0;
+    }
+    .fiche-texte { min-width: 0; flex: 1 1 12rem; }
+    .fiche-entete .actions {
+      flex: 0 0 auto;
+      margin-left: auto;
+      justify-content: flex-end;
+      align-items: flex-start;
+    }
+    .fiche-entete .actions:has(.confirmer[open]) {
+      flex: 1 1 100%;
+      margin-left: 0;
+    }
     .fiche-pieces { flex: 1 1 100%; display: grid; gap: 0.625rem; min-width: 0; }
     .fiche-capture { display: block; width: fit-content; max-width: 100%; border: 1px solid var(--border); border-radius: var(--rayon-interne); overflow: hidden; background: var(--card); }
     .fiche-capture img { display: block; max-width: 100%; max-height: 18rem; height: auto; }
-    .fiche-journal summary { min-height: 2.75rem; display: flex; align-items: center; cursor: pointer; font-weight: 600; }
+    .fiche-journal h3 { margin: 0; font-size: inherit; font-weight: 600; }
+    .fiche-journal .vide { margin: 0.5rem 0 0; }
     .fiche-journal pre {
-      margin: 0.25rem 0 0;
+      margin: 0.5rem 0 0;
       padding: 0.625rem 0.75rem;
       max-height: 16rem;
       overflow: auto;
@@ -400,19 +432,41 @@ const STYLE = `
       display: inline-flex;
       align-items: center;
       justify-content: center;
+      min-width: var(--hauteur-pilule);
       min-height: var(--hauteur-pilule);
       padding: 0.5rem calc(0.75rem + var(--compense-pilule));
       border: 1px solid var(--destructive);
       border-radius: 999px;
+      background: transparent;
       color: var(--destructive);
       font-weight: 600;
       list-style: none;
       cursor: pointer;
     }
+    .confirmer summary:hover, .confirmer summary:focus-visible { background: var(--erreur-fond); }
     .confirmer summary::-webkit-details-marker { display: none; }
     .confirmer summary::marker { content: ""; }
     .confirmer[open] { flex-basis: 100%; }
-    .confirmer p { margin: 0.375rem 0; color: var(--muted-foreground); font-size: 0.875rem; font-weight: 400; }
+    .confirmer[open] > summary { display: none; }
+    .confirmer p { margin: 0 0 0.5rem; color: var(--muted-foreground); font-size: 0.875rem; font-weight: 400; }
+    .confirmer-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      justify-content: flex-end;
+      align-items: center;
+    }
+    .confirmer-actions button {
+      min-width: var(--hauteur-pilule);
+      width: auto;
+      flex: 0 0 auto;
+    }
+    .confirmer-actions button.danger {
+      background: var(--destructive);
+      border-color: var(--destructive);
+      color: var(--danger-plein-texte);
+    }
+    .confirmer-actions button.danger:hover { background: var(--destructive); filter: brightness(0.92); }
     .vide { margin: 0.375rem 0 0.75rem; color: var(--muted-foreground); }
     .compte-pastille {
       display: inline-block;
@@ -523,14 +577,35 @@ const STYLE = `
     :focus-visible { outline: 3px solid var(--ring); outline-offset: 2px; }
     @media (max-width: 40rem) {
       body { padding: 0.75rem 0.75rem calc(var(--reserve-quitter) + 0.75rem); }
-      .etat, .onglets-admin, .durees { grid-template-columns: 1fr 1fr; }
-      .durees { border-radius: var(--rayon-carte); }
+      .durees { grid-template-columns: 1fr 1fr; border-radius: var(--rayon-carte); }
+      .onglets-admin {
+        display: flex;
+        flex-wrap: nowrap;
+        align-items: stretch;
+        gap: 0.375rem;
+        overflow-x: auto;
+        overflow-y: hidden;
+        max-width: 100%;
+        min-width: 0;
+        scrollbar-width: thin;
+        -webkit-overflow-scrolling: touch;
+      }
+      .onglets-admin a {
+        flex: 0 0 auto;
+        height: var(--hauteur-pilule);
+        min-height: var(--hauteur-pilule);
+        font-size: 0.875rem;
+        padding-inline: 0.75rem;
+        white-space: nowrap;
+        overflow-wrap: normal;
+        hyphens: manual;
+      }
       .entete-actions { width: 100%; }
       .entete-actions form { flex: 1 1 auto; }
       .entete-actions form button { width: 100%; }
       .entete-actions .icone { flex: none; width: var(--hauteur-pilule); }
       .actions {
-        justify-content: flex-start;
+        justify-content: flex-end;
         align-items: stretch;
       }
       .actions .champ {
@@ -540,15 +615,47 @@ const STYLE = `
         margin: 0;
         text-align: left;
       }
-      .actions button, .actions select, .confirmer, .confirmer summary, .filtre button {
+      .actions button, .actions select, .filtre button {
         width: 100%;
         max-width: none;
         flex-basis: 100%;
       }
-      .confirmer { flex-basis: 100%; }
+      .confirmer, .confirmer-actions { flex-basis: 100%; width: 100%; }
+      .confirmer-actions { justify-content: stretch; }
+      .confirmer-actions button { flex: 1 1 100%; width: 100%; }
     }
-    @media (max-width: 22rem) {
-      .onglets-admin { grid-template-columns: 1fr; }
+    @media (max-width: 37.5rem) {
+      .etat {
+        grid-template-columns: 1fr;
+        gap: 0;
+        border: 1px solid var(--border);
+        border-radius: var(--rayon-interne);
+        background: var(--muted);
+        overflow: hidden;
+      }
+      .etat li {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 0.75rem;
+        box-sizing: border-box;
+        min-height: 2.75rem;
+        padding: 0.75rem;
+        border: 0;
+        border-top: 1px solid var(--border);
+        border-radius: 0;
+        background: transparent;
+      }
+      .etat li:first-child { border-top: 0; }
+      .etat span, .etat strong {
+        display: inline;
+        margin: 0;
+        font-size: 0.875rem;
+        line-height: 1.25;
+        overflow-wrap: normal;
+        white-space: nowrap;
+      }
+      .etat strong { font-size: 0.875rem; }
     }
 `;
 
@@ -690,7 +797,10 @@ function panneauComptes({ comptes, jeton, filtre, comptesIndisponibles }) {
       <details class="confirmer">
         <summary>Révoquer</summary>
         <p>Cette personne ne pourra plus ouvrir son espace.</p>
-        <button class="danger" type="submit" name="action" value="revoquer">Confirmer la révocation</button>
+        <div class="confirmer-actions">
+          <button class="danger" type="submit" name="action" value="revoquer">Confirmer la révocation</button>
+          <button class="secondaire" type="button" data-annuler>Annuler</button>
+        </div>
       </details>
     `))}` : ""}
     ${voir("refuse") || voir("revoque") ? `<details class="repli" open>
@@ -763,7 +873,18 @@ function panneauLiens({ liens, jeton, lienCree, maintenant }) {
 
 const NOMS_FOURNISSEUR = { freescout: "FreeScout", courriel: "FreeScout par courriel" };
 
-function panneauSignalements(signalements) {
+function blocJournalTechnique(journal) {
+  const contexte = texteContexteJournal(journal);
+  const aEntrees = Array.isArray(journal?.entrees) && journal.entrees.length > 0;
+  if (!journalAUnContexte(journal) && !aEntrees) {
+    return `<div class="fiche-journal"><h3>Journal technique</h3><p class="vide">Aucun journal joint.</p></div>`;
+  }
+  const texte = [contexte, texteEntreesJournal(journal)].filter(Boolean).join("\n\n");
+  return `<div class="fiche-journal"><h3>Journal technique</h3><pre>${echapper(texte)}</pre></div>`;
+}
+
+function panneauSignalements(signalements, jeton) {
+
   const liste = Array.isArray(signalements) ? signalements : [];
   const bogues = liste.filter((entree) => entree.genre === "bogue");
   const autres = liste.filter((entree) => entree.genre === "autre");
@@ -778,18 +899,29 @@ function panneauSignalements(signalements) {
     const capture = entree.a_capture
       ? `<a class="fiche-capture" href="/admin/capture?id=${encodeURIComponent(entree.id)}" target="_blank" rel="noopener"><img src="/admin/capture?id=${encodeURIComponent(entree.id)}" alt="Capture de l’écran jointe au signalement, contenus privés brouillés" loading="lazy"></a>`
       : "";
-    const journal = entree.journal
-      ? `<details class="fiche-journal"><summary>Journal technique (${entree.journal.entrees?.length ?? 0} entrées)</summary><pre>${echapper(journalEnTexte(entree.journal))}</pre></details>`
-      : "";
-    return capture || journal ? `<div class="fiche-pieces">${capture}${journal}</div>` : "";
+    const journal = blocJournalTechnique(entree.journal);
+    return `<div class="fiche-pieces">${capture}${journal}</div>`;
   };
   const carte = (entree) => `<article class="fiche">
-    <div class="fiche-texte">
-      <strong>${echapper(entree.types || entree.famille || "Précision")}</strong>
-      <span class="meta">${entree.ecran ? `${echapper(entree.ecran)} · ` : ""}${echapper(formaterDate(entree.cree_le))}</span>
-      ${externe(entree)}
-      ${entree.precision ? `<p>${echapper(entree.precision)}</p>` : ""}
-      ${entree.description ? `<p>${echapper(entree.description)}</p>` : ""}
+    <div class="fiche-entete">
+      <div class="fiche-texte">
+        <strong>${echapper(entree.types || entree.famille || "Précision")}</strong>
+        <span class="meta">${entree.ecran ? `${echapper(entree.ecran)} · ` : ""}${echapper(formaterDate(entree.cree_le))}</span>
+        ${externe(entree)}
+        ${entree.precision ? `<p>${echapper(entree.precision)}</p>` : ""}
+        ${entree.description ? `<p>${echapper(entree.description)}</p>` : ""}
+      </div>
+      <form class="actions" method="post" action="/admin">
+        ${champsCaches(jeton, `<input type="hidden" name="onglet" value="signalements"><input type="hidden" name="id" value="${echapper(entree.id)}">`)}
+        <details class="confirmer">
+          <summary>Retirer</summary>
+          <p>Ce signalement, sa capture et son journal technique seront effacés. Cette action est définitive.</p>
+          <div class="confirmer-actions">
+            <button class="danger" type="submit" name="action" value="supprimer_signalement">Confirmer le retrait</button>
+            <button class="secondaire" type="button" data-annuler>Annuler</button>
+          </div>
+        </details>
+      </form>
     </div>
     ${pieces(entree)}
   </article>`;
@@ -892,7 +1024,7 @@ export function htmlEspaceAdmin({
   let panneau = "";
   if (courant === "liens") panneau = panneauLiens({ liens, jeton: session.csrf, lienCree, maintenant });
   else if (courant === "journal") panneau = panneauJournal({ journal, categorie });
-  else if (courant === "signalements") panneau = panneauSignalements(signalements);
+  else if (courant === "signalements") panneau = panneauSignalements(signalements, session.csrf);
   else if (courant === "reglages") panneau = panneauReglages({ reglages, jeton: session.csrf });
   else panneau = panneauComptes({ comptes, jeton: session.csrf, filtre, comptesIndisponibles });
   const corps = `<div class="cadre">

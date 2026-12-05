@@ -25,6 +25,18 @@ Le sélecteur **Membre / Intervenant** est dans l’en-tête. Un clic, ou les fl
 
 Le même scénario est des deux côtés. La convocation du 2026-12-02 à 14 h 30 est dans le dépôt de Mathieu et sur le tableau de bord de Samira, parce que Mathieu a accepté le partage de ce document. Un courriel envoyé par Mathieu augmente le compteur que Samira voit, sans en montrer le texte. **Revenir au début**, en bas de l’écran sur un téléphone et dans la barre sur un grand écran, efface les ajouts de ce navigateur.
 
+## Cycle de vie des comptes
+
+Un compte usager passe d’Actif à Désactivé après 180 jours sans aucune activité (connexion de la personne, action ou rendez-vous de l’équipe), puis à Archivé 12 mois plus tard. Un rappel part à l’équipe active 30 jours avant. Une pause (hospitalisation, thérapie, détention) gèle le décompte. Les délais se règlent par organisme. Le détail, et ce qui reste à brancher en production, est dans [CHANTIERS.md](CHANTIERS.md).
+
+## Parcours et choix tracés
+
+**Mon parcours** (menu usager) montre une carte par domaine de vie : logement, revenu, emploi et études, santé, papiers, réseau, justice, consommation, vie quotidienne. Chaque carte donne un stade en mots (Ça presse, On en parle, On s’organise, Ça avance, Ça tient), jamais une note, et une ligne pleine qui avance par stade. La frise **Ce qui a changé** garde chaque changement, reculs compris, sans les traiter comme des échecs. Aucun domaine n’en débloque un autre : le logement ne dépend de rien.
+
+Côté intervenant, l’espace de l’usager mène à son parcours, s’il l’a partagé avec l’organisme. On y pose une question (cases à cocher avec « Autre », choix unique, échelle, texte court, ou un modèle prêt à l’emploi) et on propose un changement de stade. Les deux arrivent dans les **choix à faire** de la personne ; rien ne change sans son accord. Les réponses restent au dossier avec la date, l’auteur et le motif, pour ne pas faire répéter son histoire à chaque nouvel intervenant. L’échelle et ses sources sont dans [docs/echelle-parcours.md](docs/echelle-parcours.md).
+
+En bas de chaque document et de chaque carte de parcours, une mention **Sources** (dépliable) indique d’où vient l’information, à partir de ce que la démo contient déjà : organisme émetteur, date de réception, mode d’ajout, validation du stade et lien vers la page de l’échelle. Les mentions se masquent toutes seules 30 jours après la première visite (délai réglable). Un interrupteur, dans **Réglages** et dans **Affichage et démo**, permet de les afficher ou de les cacher tout de suite : ce choix l’emporte sur le délai. Même cachées, une icône d’information reste là pour les lire. On peut aussi simuler le délai depuis ces mêmes panneaux.
+
 ## Sur un téléphone et en application
 
 Sous 48 rem de large, Unira se navigue comme une application :
@@ -177,7 +189,7 @@ Le bouton d’insecte (à côté de « Quitter rapidement ») ouvre un billet po
   1. **API FreeScout**, seulement si les trois secrets `FREESCOUT_URL` (https), `FREESCOUT_API_KEY` et `FREESCOUT_MAILBOX_ID` existent. Ce chemin demande le module payant « API & Webhooks » de FreeScout : ce n’est pas le défaut.
   2. **Courriel vers la boîte FreeScout** (chemin gratuit, forfait Cloudflare). FreeScout crée le billet à la réception du courriel (IMAP), avec la capture et le journal en pièces jointes. Voir [la configuration](docs/billets-freescout.md).
   3. **Repli de la démo** : l’onglet **Signalements** de l’espace d’administration, avec la capture (servie par `/admin/capture`, réservée à la session d’administration) et le journal.
-  Si l’envoi vers FreeScout refuse ou ne répond pas, le billet va dans l’administration : rien ne se perd. Quand le billet est transmis, l’administration ne garde ni image ni journal, seulement le texte et la référence. Dans D1, les pièces sont dans la table `signalements_pieces` (migration idempotente, `schema/002_admin.sql`).
+  Si l’envoi vers FreeScout refuse ou ne répond pas, le billet va dans l’administration : rien ne se perd. Quand le billet est transmis, l’administration ne garde ni image ni journal, seulement le texte et la référence. Dans D1, les pièces sont dans la table `signalements_pieces` (migration idempotente, `schema/002_admin.sql`). Un signalement traité peut être retiré depuis l’onglet Signalements, après confirmation ; l’événement est noté dans le Journal.
 
 ## Publier
 
@@ -195,6 +207,6 @@ Node 22 ou plus récent. Aucun paquet à installer.
 
 [GNU AGPL-3.0 ou ultérieure](LICENSE). Droits d’auteur : Charles Tison, 2026. Contact : [charles@tison.pro](mailto:charles@tison.pro).
 
-Le code repris (PDF.js sous Apache-2.0 ; qrcode-generator et ALTCHA sous MIT), les polices (Inter et Fraunces sous SIL OFL 1.1 ; Foxit et Liberation, jointes à PDF.js) et la charte reprise du Socle sont crédités dans [`THIRD_PARTY.md`](THIRD_PARTY.md). Le texte de chaque licence est joint à côté des fichiers.
+Le code repris (PDF.js sous Apache-2.0 ; qrcode-generator et ALTCHA sous MIT ; pictogramme Accès [Lucide](https://lucide.dev) `key-round` sous ISC), les polices (Inter et Fraunces sous SIL OFL 1.1 ; Foxit et Liberation, jointes à PDF.js) et la charte reprise du Socle sont crédités dans [`THIRD_PARTY.md`](THIRD_PARTY.md). Le texte de chaque licence est joint à côté des fichiers.
 
 La même liste est publiée dans la démo, sans connexion, à `/licences/`. La page de connexion (« Normes, sécurité et licences libres ») et le bas de la barre de navigation y mènent.
