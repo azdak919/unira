@@ -262,12 +262,13 @@ const ICONES = {
 const NAV = {
   membre: [
     ["accueil", "Accueil", "accueil"],
-    // Les trois services de base, chacun à portée d’un clic : Unira peut démarrer avec eux seuls.
+    // L’ordre est pédagogique : on part de son agenda, puis les trois services de base,
+    // chacun à portée d’un clic (Unira peut démarrer avec eux seuls).
+    ["agenda", "Agenda", "agenda"],
     ["courriel", "Courriel", "courriel", "messages/courriel"],
     ["textos", "Messagerie texte", "textos", "messages/textos"],
     ["telephone", "Téléphone", "telephone", "messages/telephone"],
     ["papiers", "Courrier et documents", "papiers"],
-    ["agenda", "Agenda", "agenda"],
     ["notes", "Notes", "notes"],
     ["acces", "Accès", "acces"],
     ["pres", "Près d’ici", "pres"],
