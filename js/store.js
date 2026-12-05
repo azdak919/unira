@@ -1284,30 +1284,28 @@ export function intervenantsActifs(personne, aujourdhui, personnel = COLLEGUES_D
   return liste;
 }
 
-// Qui peut poser une clé : un intervenant actif au dossier ou un membre actif du personnel.
+// Qui peut poser la deuxième clé : un membre actif du personnel de l’organisme.
 export function peutValiderRecuperation(personne, nom, personnel = COLLEGUES_DEMO) {
   const cherche = String(nom || "").trim();
   return Boolean(cherche) && personnelActif(personne, personnel).some((membre) => membre.nom === cherche);
 }
 
-// Avec qui la récupération se fait : l’intervenant choisi tant qu’il est actif au dossier,
-// sinon l’organisme, dont n’importe quel membre actif du personnel peut valider.
-export function recuperationAvec(personne, aujourdhui, personnel = COLLEGUES_DEMO) {
-  const rec = personne?.recuperation;
-  if (!rec) return "";
-  if (rec.voie === "confiance") return rec.confiance || "";
-  if (rec.voie === "intervenant" && intervenantsActifs(personne, aujourdhui, personnel).some((item) => item.id === rec.intervenant?.id)) {
-    return rec.intervenant.nom;
-  }
-  return rec.organisme;
+// Première clé : un intervenant actif au dossier ; s’il n’y en a aucun, le personnel actif de l’organisme.
+export function peutPoserPremiereCle(personne, nom, aujourdhui, personnel = COLLEGUES_DEMO) {
+  const cherche = String(nom || "").trim();
+  if (!cherche) return false;
+  const intervenants = intervenantsActifs(personne, aujourdhui, personnel);
+  const candidats = intervenants.length ? intervenants : personnelActif(personne, personnel);
+  return candidats.some((membre) => membre.nom === cherche);
 }
 
-export function preparerRecuperation(personnes, personneId, voie, moment, choix = {}, personnel = COLLEGUES_DEMO) {
+export function preparerRecuperation(personnes, personneId, voie, moment) {
   const personne = trouverPersonne(personnes, personneId);
   if (!personne) return { ok: false, erreur: "personne" };
-  if (voie !== "relais" && voie !== "confiance" && voie !== "intervenant") return { ok: false, erreur: "voie" };
+  if (voie === "relais") voie = "intervenant";
+  if (voie !== "confiance" && voie !== "intervenant") return { ok: false, erreur: "voie" };
   const relais = personne.relais || {};
-  const recuperation = {
+  personne.recuperation = {
     voie,
     organisme: organismeRelais(personne),
     confiance: relais.confiance || "",
@@ -1315,12 +1313,6 @@ export function preparerRecuperation(personnes, personneId, voie, moment, choix 
     date: moment.date,
     heure: moment.heure,
   };
-  if (voie === "intervenant") {
-    const choisi = intervenantsActifs(personne, moment.date, personnel).find((item) => item.id === choix?.intervenant);
-    if (!choisi) return { ok: false, erreur: "intervenant" };
-    recuperation.intervenant = { id: choisi.id, nom: choisi.nom, organisme: choisi.organisme };
-  }
-  personne.recuperation = recuperation;
   return { ok: true, personne };
 }
 
@@ -1331,17 +1323,9 @@ export function poserPremiereCle(personnes, personneId, intervenant, moment, per
   if (!rec || rec.etat === "confirmee") return { ok: false, erreur: "etat" };
   const nom = String(intervenant || "").trim();
   if (!nom) return { ok: false, erreur: "intervenant" };
-  if (!peutValiderRecuperation(personne, nom, personnel)) {
-    noterAcces(personne, moment, `Récupération : clé refusée, ${nom} n’est pas actif dans l’organisme`);
+  if (!peutPoserPremiereCle(personne, nom, moment.date, personnel)) {
+    noterAcces(personne, moment, `Récupération : clé refusée, ${nom} n’est pas actif au dossier`);
     return { ok: false, erreur: "inactif" };
-  }
-  // Si la personne a choisi un intervenant encore actif au dossier, c’est lui qui pose la première clé.
-  if (rec.voie === "intervenant") {
-    const choisi = intervenantsActifs(personne, moment.date, personnel).find((item) => item.id === rec.intervenant?.id);
-    if (choisi && choisi.nom !== nom) {
-      noterAcces(personne, moment, `Récupération : clé refusée, en attente de ${choisi.nom}`);
-      return { ok: false, erreur: "choisi" };
-    }
   }
   rec.etat = "premiere-cle";
   rec.premiereCle = { nom, date: moment.date, heure: moment.heure };
@@ -1577,7 +1561,7 @@ export function ouvrirBillet(personnes, personneId, champs, moment) {
     messages: [{ de: champs.de === "intervenant" ? "intervenant" : "membre", texte: texte.slice(0, 2000), date: moment.date, heure: moment.heure }],
   };
   personne.billets.unshift(billet);
-  if (sujet === "perte") preparerRecuperation(personnes, personneId, "relais", moment);
+  if (sujet === "perte") preparerRecuperation(personnes, personneId, "intervenant", moment);
   return { ok: true, personne, billet };
 }
 

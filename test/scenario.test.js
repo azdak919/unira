@@ -416,7 +416,7 @@ test("un billet ouvert des deux côtés change de statut et reçoit une réponse
   assert.equal(cree.ok, true);
   assert.equal(cree.billet.urgent, true);
   assert.equal(cree.billet.statut, "ouvert");
-  assert.equal(mathieu.recuperation.voie, "relais");
+  assert.equal(mathieu.recuperation.voie, "intervenant");
   assert.equal(changerStatutBillet(personnes, cree.billet.id, "en-cours").billet.statut, "en-cours");
   const reponse = repondreBillet(personnes, cree.billet.id, "On prépare la récupération à Lauberivière.", moment, "intervenant");
   assert.equal(reponse.ok, true);

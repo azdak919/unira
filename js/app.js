@@ -47,10 +47,7 @@ import {
   ajouterContact,
   ajouterLettre,
   COLLEGUES_DEMO,
-  intervenantsActifs,
-  organismeRelais,
   personnelActif,
-  recuperationAvec,
   poserDeuxiemeCle,
   poserPremiereCle,
   contactsPourRole,
@@ -383,7 +380,6 @@ let reglagesDemo = reglagesDemoParDefaut();
 let personnes = [];
 let garderFocusSelecteur = false;
 let focusOngletClavier = false;
-let recuperationListeOuverte = false;
 let attestationGenre = "domiciliation";
 let dernierEchap = 0;
 let sortieEnCours = false;
@@ -1171,19 +1167,17 @@ function panneauRecuperation(personne, role, options = {}) {
   const relais = personne.relais || { confiance: "" };
   const rec = personne.recuperation;
   const aujourdhui = momentDemo(scenario).date;
-  const avec = rec ? (recuperationAvec(personne, aujourdhui) || "votre personne de confiance") : "";
   if (role === "membre") {
     const etat = rec?.etat === "confirmee"
       ? `C’est fait. Votre accès est rétabli ${formaterAvecArticle(rec.date, rec.heure)}.`
       : rec?.etat === "premiere-cle"
         ? "Votre identité est vérifiée. Une deuxième personne de l’équipe confirme, puis c’est fait."
-        : "";
-    const actions = htmlChoixRecuperation({
-      intervenants: intervenantsActifs(personne, aujourdhui),
-      listeOuverte: recuperationListeOuverte,
-      organisme: organismeRelais(personne),
-      confiance: relais.confiance,
-    });
+        : rec?.voie === "intervenant" || rec?.voie === "relais"
+          ? "C’est prêt. Vous pouvez aller voir un·e intervenant·e."
+          : rec?.voie === "confiance"
+            ? "C’est prêt. Vous pouvez aller voir votre personne de confiance."
+            : "";
+    const actions = htmlChoixRecuperation({ confiance: relais.confiance });
     return `<section class="section" id="recuperation"><h2>Retrouver mon accès</h2>${etat ? `<p>${echapper(etat)}</p>` : ""}${rec?.etat === "confirmee" ? "" : actions}</section>`;
   }
   const regle = `<p class="meta">Double clé : deux personnes de ${echapper(scenario.organisme.nom)} confirment. Vous, avec la personne devant vous, puis un collègue avec son propre code. Personne, seul, ne peut redonner un accès.</p>`;
@@ -1192,7 +1186,7 @@ function panneauRecuperation(personne, role, options = {}) {
     corps = `<p>Aucune récupération en cours. Elle se prépare quand la personne signale un appareil perdu.</p>`;
   } else if (rec.etat === "confirmee") {
     const cles = rec.premiereCle && rec.deuxiemeCle ? ` Clés : ${rec.premiereCle.nom} et ${rec.deuxiemeCle.nom}.` : "";
-    corps = `<p><span class="pill pill-repondue">Confirmée</span> ${echapper(formaterAvecArticle(rec.date, rec.heure))}, avec ${echapper(avec)}.${echapper(cles)}</p>`;
+    corps = `<p><span class="pill pill-repondue">Confirmée</span> ${echapper(formaterAvecArticle(rec.date, rec.heure))}.${echapper(cles)}</p>`;
   } else if (rec.etat === "premiere-cle") {
     const collegues = personnelActif(personne).filter((item) => item.nom !== rec.premiereCle?.nom);
     const options = collegues
@@ -1210,12 +1204,8 @@ function panneauRecuperation(personne, role, options = {}) {
         <div class="actions"><button class="btn primary" type="submit">Confirmer la deuxième clé</button></div>
       </form>`;
   } else {
-    const choisiEncore = rec.voie === "intervenant" && intervenantsActifs(personne, aujourdhui).some((item) => item.id === rec.intervenant?.id);
-    const attendu = choisiEncore && rec.intervenant?.nom !== nomIntervenant() ? rec.intervenant.nom : "";
-    const action = attendu
-      ? `<p class="meta">En attente de ${echapper(attendu)}.</p>`
-      : `<div class="actions"><button type="button" class="btn primary" data-premiere-cle="${echapper(personne.id)}">Clé 1 : j’ai vérifié l’identité avec la personne</button></div>`;
-    corps = `<p>Préparée avec ${echapper(avec)} ${echapper(formaterAvecArticle(rec.date, rec.heure))}.</p>${action}`;
+    corps = `<p>Préparée ${echapper(formaterAvecArticle(rec.date, rec.heure))}.</p>
+      <div class="actions"><button type="button" class="btn primary" data-premiere-cle="${echapper(personne.id)}">Clé 1 : j’ai vérifié l’identité avec la personne</button></div>`;
   }
   return options.sansTitre
     ? `<section class="recuperation-corps" id="recuperation" aria-label="Récupération à double clé">${regle}${corps}</section>`
@@ -4126,27 +4116,13 @@ function onClic(event) {
   }
   const recuperation = event.target.closest("[data-recuperation]");
   if (recuperation) {
-    if (recuperation.dataset.recuperation === "liste-intervenants") {
-      recuperationListeOuverte = !recuperationListeOuverte;
-      afficher({ focus: "recuperation" });
-      return;
-    }
-    const resultat = preparerRecuperation(personnes, scenario.membreDemo, recuperation.dataset.recuperation, momentDemo(scenario), { intervenant: recuperation.dataset.intervenant });
-    if (!resultat.ok) {
-      recuperationListeOuverte = false;
-      afficher({ focus: "recuperation" });
-      toast("Cet intervenant n’est plus actif au dossier.");
-      return;
-    }
-    recuperationListeOuverte = false;
+    const resultat = preparerRecuperation(personnes, scenario.membreDemo, recuperation.dataset.recuperation, momentDemo(scenario));
+    if (!resultat.ok) return;
     sauvegarder();
     afficher({ focus: "recuperation" });
-    const voie = resultat.personne.recuperation.voie;
-    toast(voie === "confiance"
-      ? "Récupération préparée avec votre personne de confiance."
-      : voie === "intervenant"
-        ? `Récupération préparée avec ${resultat.personne.recuperation.intervenant.nom}.`
-        : `Récupération préparée avec ${resultat.personne.recuperation.organisme}.`);
+    toast(resultat.personne.recuperation.voie === "confiance"
+      ? "C’est prêt. Vous pouvez aller voir votre personne de confiance."
+      : "C’est prêt. Vous pouvez aller voir un·e intervenant·e.");
     return;
   }
   const premiereCle = event.target.closest("[data-premiere-cle]");
@@ -4154,11 +4130,7 @@ function onClic(event) {
     const resultat = poserPremiereCle(personnes, premiereCle.dataset.premiereCle, nomIntervenant(), momentDemo(scenario));
     if (!resultat.ok) {
       sauvegarder();
-      const messages = {
-        inactif: "Seul le personnel actif de l’organisme peut poser une clé.",
-        choisi: `En attente de ${trouverPersonne(personnes, premiereCle.dataset.premiereCle)?.recuperation?.intervenant?.nom || "l’intervenant choisi"}.`,
-      };
-      toast(messages[resultat.erreur] || "Préparez d’abord la récupération avec la personne.");
+      toast(resultat.erreur === "inactif" ? "Cette personne ne peut pas poser la première clé." : "Préparez d’abord la récupération avec la personne.");
       return;
     }
     sauvegarder();
