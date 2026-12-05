@@ -317,7 +317,7 @@ function ligneVocaleMobile(vocal, { nom, inconnu, nouveau, secondes, moment, ouv
 
 /* ---------- Clavier ---------- */
 
-export function htmlClavierTelephone({ numero = "", suspendu = false } = {}) {
+export function htmlClavierTelephone({ numero = "", suspendu = false, mobile = false } = {}) {
   const bloque = suspendu ? " disabled" : "";
   const touches = TOUCHES_CLAVIER.map(({ touche, lettres }) => {
     if (touche === "1") {
@@ -326,6 +326,22 @@ export function htmlClavierTelephone({ numero = "", suspendu = false } = {}) {
     const libelle = lettres ? `${touche}, ${lettres.split("").join(" ")}` : touche === "*" ? "Étoile" : touche === "#" ? "Dièse" : touche;
     return `<button type="button" class="tel-touche" data-touche="${echapper(touche)}" aria-label="${echapper(libelle)}"${bloque}><span class="tel-touche-chiffre" aria-hidden="true">${echapper(touche)}</span>${lettres ? `<span class="tel-touche-lettres" aria-hidden="true">${lettres}</span>` : ""}</button>`;
   }).join("");
+  if (mobile) {
+    // Petit écran : sans carte, touches rondes, numéro en grand, gros bouton d’appel vert rond au bas du clavier.
+    const rondes = touches.replaceAll("</button>", `<md-ripple></md-ripple></button>`);
+    return `<section class="composeur tel-clavier tel-clavier-materiel" id="composeur" aria-labelledby="clavier-titre">
+    <h2 class="sr-only" id="clavier-titre">Clavier</h2>
+    <div class="tel-affichage">
+      <md-icon-button class="tel-masquer" href="${ROUTE_TELEPHONE}" aria-label="Masquer le clavier">${iconeTelephone("masquer")}</md-icon-button>
+      <label class="sr-only" for="numero-compose">Numéro à appeler</label>
+      <input id="numero-compose" class="tel-champ" inputmode="none" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="24" placeholder="Entrez un numéro" value="${echapper(formaterNumeroNA(numero))}"${bloque}>
+      <md-icon-button class="tel-effacer" data-effacer-touche aria-label="Effacer le dernier chiffre"${bloque}>${iconeTelephone("effacer")}</md-icon-button>
+    </div>
+    <p class="sr-only" id="numero-annonce" role="status"></p>
+    <div class="tel-touches" role="group" aria-label="Clavier téléphonique">${rondes}</div>
+    <div class="tel-appel-zone"><md-filled-icon-button class="tel-appel-vert" data-appeler-numero aria-label="Appeler"${bloque}>${iconeTelephone("appeler")}</md-filled-icon-button></div>
+  </section>`;
+  }
   return `<section class="composeur tel-clavier" id="composeur" aria-labelledby="clavier-titre">
     <h2 class="sr-only" id="clavier-titre">Clavier</h2>
     <div class="tel-affichage">
