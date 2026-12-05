@@ -168,3 +168,15 @@ test("l’espace intervenant nomme le choix d’usager et le consentement déjà
   assert.doesNotMatch(app, /équipe de soins/);
   assert.doesNotMatch(app, /tison\.pro/i);
 });
+
+test("le dossier n’affiche le nom de l’usager qu’une fois, dans l’en-tête de l’écran", () => {
+  const debut = app.indexOf("function htmlEnteteUsager");
+  const fin = app.indexOf("function zoneDocuments");
+  assert.ok(debut >= 0 && fin > debut);
+  const bloc = app.slice(debut, fin);
+  assert.match(bloc, /class="kicker"/);
+  assert.match(bloc, /scenario\.organisme\.nom/);
+  assert.doesNotMatch(bloc, /<h2>\$\{echapper\(nomComplet\(personne\)\)\}<\/h2>/);
+  assert.match(bloc, /class="btn fil-bureau"[^>]*>Tous les usagers/);
+  assert.match(app, /return personne \? nomComplet\(personne\) : "Personne introuvable"/);
+});
