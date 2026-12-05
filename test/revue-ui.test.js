@@ -11,7 +11,7 @@ const index = lire("../index.html");
 
 test("le pied de la barre latérale range les outils de démo dans un repli", () => {
   assert.doesNotMatch(index, /Les changements restent dans ce navigateur/);
-  assert.match(index, /<details class="outils-demo">\s*<summary>Affichage et démo<\/summary>/);
+  assert.match(index, /<details class="outils-demo">\s*<summary title="Affichage et démo">.*<span class="nav-libelle">Affichage et démo<\/span><span class="nav-court">Démo<\/span><\/summary>/);
   assert.match(index, /id="alleger"/);
   assert.match(index, /id="revenir"/);
 });
