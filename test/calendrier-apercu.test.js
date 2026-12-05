@@ -268,3 +268,11 @@ test("accueil : le calendrier d’abord, puis les cartes ; Besoin d’aide bien 
   assert.match(accueil, /<a class="btn primary btn-aide" href="#\/membre\/support\/nouvelle">\$\{icone\("support"\)\}<span>Poser une question<\/span><\/a>/);
   assert.match(accueil, /const secondaire = `<div class="accueil-col accueil-col-secondaire">\$\{banniere\}\$\{aide\}<\/div>`;/);
 });
+
+test("téléphone : l’aide passe sous les cartes, les choix à faire restent en haut", () => {
+  const css = readFileSync(new URL("../css/unira.css", import.meta.url), "utf8");
+  const regle = css.slice(css.lastIndexOf("@container contenu (max-width: 45.999rem)"));
+  assert.match(regle, /grid-template-areas: "banniere" "calendrier" "aide" "faits" "note";/);
+  assert.match(regle, /\.accueil-col-secondaire \{ display: contents; \}/);
+  assert.match(regle, /\.accueil-aide \{ grid-area: aide; \}/);
+});
