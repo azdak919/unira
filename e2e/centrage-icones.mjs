@@ -1,0 +1,241 @@
+#!/usr/bin/env node
+/**
+ * Vérifie que le centre de la boîte de chaque SVG coïncide
+ * avec le centre de son bouton-icône (tolérance 0,5 px),
+ * en téléphone 390 et 320 et en bureau 1280.
+ */
+import { createServer } from "node:http";
+import { existsSync, readFileSync } from "node:fs";
+import { extname, join, normalize } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+
+const RACINE = fileURLToPath(new URL("..", import.meta.url));
+const PORT = Number(process.env.PORT || 0);
+let ORIGINE = "http://127.0.0.1";
+const TOLERANCE = 0.5;
+const VIEWPORTS = [
+  { nom: "telephone-390", width: 390, height: 844 },
+  { nom: "telephone-320", width: 320, height: 844 },
+  { nom: "bureau-1280", width: 1280, height: 800 },
+];
+
+const TYPES = {
+  ".html": "text/html; charset=utf-8",
+  ".css": "text/css; charset=utf-8",
+  ".js": "text/javascript; charset=utf-8",
+  ".mjs": "text/javascript; charset=utf-8",
+  ".svg": "image/svg+xml",
+  ".png": "image/png",
+  ".woff2": "font/woff2",
+  ".webmanifest": "application/manifest+json",
+  ".json": "application/json",
+};
+
+async function chargerPlaywright() {
+  for (const paquet of ["playwright", "playwright-core"]) {
+    try {
+      const mod = await import(paquet);
+      if (mod.chromium) return mod.chromium;
+    } catch { /* essai suivant */ }
+  }
+  const candidats = [
+    join(RACINE, "node_modules/playwright/index.js"),
+    join(RACINE, "node_modules/playwright-core/index.js"),
+  ];
+  for (const chemin of candidats) {
+    if (existsSync(chemin)) {
+      const mod = await import(pathToFileURL(chemin).href);
+      if (mod.chromium) return mod.chromium;
+    }
+  }
+  throw new Error("Playwright est requis pour le test de centrage.");
+}
+
+function servir() {
+  const serveur = createServer((req, res) => {
+    const url = new URL(req.url, ORIGINE);
+    let rel = decodeURIComponent(url.pathname);
+    if (rel.endsWith("/")) rel += "index.html";
+    const cible = normalize(join(RACINE, rel));
+    if (!cible.startsWith(normalize(RACINE))) {
+      res.writeHead(403);
+      return res.end("interdit");
+    }
+    try {
+      const contenu = readFileSync(cible);
+      res.writeHead(200, { "content-type": TYPES[extname(cible)] || "application/octet-stream" });
+      res.end(contenu);
+    } catch {
+      res.writeHead(404);
+      res.end("introuvable");
+    }
+  });
+  return new Promise((ok) => serveur.listen(PORT, "127.0.0.1", () => {
+    const addr = serveur.address();
+    ORIGINE = `http://127.0.0.1:${addr.port}`;
+    ok(serveur);
+  }));
+}
+
+function executableChrome() {
+  for (const chemin of [
+    process.env.CHROME,
+    "/usr/bin/google-chrome",
+    "/usr/bin/chromium-browser",
+    "/usr/bin/chromium",
+  ]) {
+    if (chemin && existsSync(chemin)) return chemin;
+  }
+  return undefined;
+}
+
+const MESURER = () => {
+  const TOLERANCE = 0.5;
+  const paires = [];
+
+  const visible = (el) => {
+    if (!el || !(el instanceof Element)) return false;
+    const st = getComputedStyle(el);
+    if (st.display === "none" || st.visibility === "hidden" || Number(st.opacity) === 0) return false;
+    const r = el.getBoundingClientRect();
+    return r.width > 0 && r.height > 0;
+  };
+
+  const etiquette = (el) => {
+    const aria = el.getAttribute("aria-label") || el.closest("[aria-label]")?.getAttribute("aria-label") || "";
+    const classe = el.className && String(el.className);
+    const nomAppli = el.closest(".appli")?.querySelector(".appli-nom")?.textContent?.trim();
+    const id = el.id;
+    return [id && `#${id}`, nomAppli && `appli:${nomAppli}`, aria, classe].filter(Boolean).join(" | ");
+  };
+
+  const deja = new Set();
+  const ajouter = (boite, svg, extra) => {
+    if (!visible(boite) || !visible(svg)) return;
+    if (deja.has(svg)) return;
+    deja.add(svg);
+    const b = boite.getBoundingClientRect();
+    const s = svg.getBoundingClientRect();
+    const dx = (s.left + s.width / 2) - (b.left + b.width / 2);
+    const dy = (s.top + s.height / 2) - (b.top + b.height / 2);
+    paires.push({
+      etiquette: extra || etiquette(boite),
+      dx: Math.round(dx * 1000) / 1000,
+      dy: Math.round(dy * 1000) / 1000,
+      ok: Math.abs(dx) <= TOLERANCE && Math.abs(dy) <= TOLERANCE,
+      boite: { w: Math.round(b.width * 10) / 10, h: Math.round(b.height * 10) / 10 },
+    });
+  };
+
+  for (const sel of [".appli-icone", ".onglet-icone", ".pilule-icone", ".appel-rond-icone"]) {
+    for (const boite of document.querySelectorAll(sel)) {
+      const svg = boite.querySelector("svg");
+      if (svg) ajouter(boite, svg);
+    }
+  }
+
+  for (const bouton of document.querySelectorAll("button, a.appli, .signaler-bogue, .bouton-retour, .btn-theme, .btn-fermer-feuille, .btn-icone")) {
+    if (!visible(bouton)) continue;
+    if (bouton.matches(".appli")) continue;
+    const svg = bouton.querySelector("svg");
+    if (!svg || !visible(svg)) continue;
+    const clone = bouton.cloneNode(true);
+    for (const ignorer of clone.querySelectorAll("svg, .sr-only, [hidden], [aria-hidden='true']")) ignorer.remove();
+    const texte = (clone.textContent || "").replace(/\s+/g, " ").trim();
+    if (texte) continue;
+    ajouter(bouton, svg);
+  }
+
+  return paires;
+};
+
+async function preparer(page, theme) {
+  await page.addInitScript((valeur) => {
+    try {
+      localStorage.setItem("unira-theme", valeur);
+      localStorage.removeItem("unira-leger");
+    } catch { /* mode privé */ }
+  }, theme);
+}
+
+async function aller(page, hash) {
+  await page.goto(`${ORIGINE}/${hash}`, { waitUntil: "domcontentloaded", timeout: 20000 });
+  await page.waitForSelector("#admin-main, #titre, .barre-onglets, .admin-header", { timeout: 12000 });
+  await page.evaluate(() => document.fonts.ready).catch(() => {});
+  await page.waitForTimeout(200);
+}
+
+async function ouvrirFeuille(page) {
+  const plus = page.locator("#ouvrir-plus");
+  if (await plus.count() && await plus.isVisible().catch(() => false)) {
+    await plus.click();
+    await page.waitForSelector("#feuille-plus[open], dialog.feuille[open]", { timeout: 4000 });
+    await page.waitForTimeout(200);
+    return true;
+  }
+  return false;
+}
+
+const ecarts = [];
+
+const chromium = await chargerPlaywright();
+const serveur = await servir();
+const navigateur = await chromium.launch({
+  executablePath: executableChrome(),
+  args: ["--no-sandbox", "--disable-dev-shm-usage"],
+});
+
+try {
+  for (const vp of VIEWPORTS) {
+    const page = await navigateur.newPage({
+      viewport: { width: vp.width, height: vp.height },
+      colorScheme: "light",
+      deviceScaleFactor: 1,
+    });
+    await preparer(page, "clair");
+
+    await aller(page, "#/membre/accueil");
+    const avant = await page.evaluate(MESURER);
+    for (const m of avant) ecarts.push({ vue: vp.nom, etape: "accueil", ...m });
+
+    await aller(page, "#/membre/agenda");
+    const agenda = await page.evaluate(MESURER);
+    for (const m of agenda) ecarts.push({ vue: vp.nom, etape: "agenda", ...m });
+
+    await aller(page, "#/membre/accueil");
+    if (await ouvrirFeuille(page)) {
+      const feuille = await page.evaluate(MESURER);
+      for (const m of feuille) ecarts.push({ vue: vp.nom, etape: "feuille-applis", ...m });
+    }
+
+    await page.close();
+  }
+} finally {
+  await navigateur.close();
+  serveur.close();
+}
+
+const echecs = ecarts.filter((e) => !e.ok);
+const vus = new Map();
+for (const e of ecarts) {
+  const cle = `${e.vue}|${e.etape}|${e.etiquette}`;
+  if (!vus.has(cle)) vus.set(cle, e);
+}
+
+console.log(`Mesures : ${vus.size} paires uniques, tolérance ${TOLERANCE} px`);
+for (const e of vus.values()) {
+  const marque = e.ok ? "ok" : "ÉCHEC";
+  console.log(`  ${marque}  ${e.vue} / ${e.etape} / ${e.etiquette}  dx=${e.dx} dy=${e.dy}  (${e.boite.w}×${e.boite.h})`);
+}
+
+if (echecs.length) {
+  console.error(`\n${echecs.length} icône(s) hors tolérance de ${TOLERANCE} px.`);
+  process.exit(1);
+}
+
+if (vus.size < 8) {
+  console.error(`Trop peu de boutons-icônes mesurés (${vus.size}).`);
+  process.exit(1);
+}
+
+console.log("Centrage : tous les boutons-icônes sont dans la tolérance.");
