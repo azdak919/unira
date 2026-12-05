@@ -358,6 +358,23 @@ export function htmlMonNumero({ numero = "", suspendu = false, recuperation = ""
   </div>`;
 }
 
+/* ---------- Retrouver mon accès ---------- */
+
+/** Au plus trois choix. Sans intervenant actif au dossier, l’organisme devient le choix principal.
+ *  Le choix « personne de confiance » est toujours là. */
+export function htmlChoixRecuperation({ intervenants = [], listeOuverte = false, organisme = "", confiance = "" } = {}) {
+  const avecIntervenants = intervenants.length > 0;
+  const liste = avecIntervenants && listeOuverte
+    ? `<ul class="choix-intervenants" aria-label="Intervenants">${intervenants.map((item) => `<li><button type="button" class="btn choix-intervenant" data-recuperation="intervenant" data-intervenant="${echapper(item.id)}"><span class="choix-intervenant-nom">${echapper(item.nom)}</span><span class="choix-intervenant-organisme">${echapper(item.organisme)}</span></button></li>`).join("")}</ul>`
+    : "";
+  const boutonIntervenant = avecIntervenants
+    ? `<button type="button" class="btn primary" data-recuperation="liste-intervenants" aria-expanded="${listeOuverte ? "true" : "false"}">Avec un intervenant</button>`
+    : "";
+  const boutonOrganisme = `<button type="button" class="btn${avecIntervenants ? "" : " primary"}" data-recuperation="relais">Avec ${echapper(organisme)}</button>`;
+  const boutonConfiance = `<button type="button" class="btn" data-recuperation="confiance">Avec ${echapper(confiance || "ma personne de confiance")}</button>`;
+  return `<div class="actions actions-recuperation">${boutonIntervenant}${liste}${boutonOrganisme}${boutonConfiance}</div>`;
+}
+
 /* ---------- Page ---------- */
 
 export function ongletsTelephone({ nonLus = 0 } = {}) {
