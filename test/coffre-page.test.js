@@ -14,7 +14,8 @@ test("le coffre montre À faire, puis Mes documents groupés par sorte", () => {
   assert.ok(vue.indexOf("À faire") < vue.indexOf("Mes documents"));
   assert.match(vue, /Object\.entries\(CATEGORIES\)/);
   assert.match(vue, /document\.validite === "bientot" \|\| document\.validite === "expire"/);
-  assert.match(vue, /Le coffre se referme dès que vous quittez cette page\./);
+  assert.doesNotMatch(vue, /Le coffre se referme dès que vous quittez cette page\./);
+  assert.doesNotMatch(vue, /Ces documents restent privés/);
   assert.doesNotMatch(vue, /barreFiltresDocuments/);
 });
 

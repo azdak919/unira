@@ -10,7 +10,7 @@ const CHAINES_ALTCHA = {
   loading: "Chargement…",
   verify: "Vérifier",
   verificationRequired: "Vérification requise.",
-  waitAlert: "Vérification en cours. Veuillez patienter.",
+  waitAlert: "", // vide : pas d’alerte native ; la page affiche l’état sous le champ
   reload: "Recharger",
   enterCode: "Entrez le code",
   enterCodeAria: "Entrez le code que vous entendez. Appuyez sur la barre d’espace pour écouter l’audio.",
@@ -341,8 +341,9 @@ const STYLE = `
     .normes ul { list-style: none; margin: 0.375rem 0 0; padding: 0; }
     .normes li { margin: 0; padding: 0.75rem 0; border-top: 1px solid var(--border); }
     .normes li:first-child { border-top: 0; }
-    .normes .ligne { display: flex; flex-wrap: wrap; align-items: center; gap: 0.375rem; margin: 0; }
-    .normes a { color: var(--prune); font-weight: 600; display: inline-flex; align-items: center; min-height: 44px; }
+    .normes .ligne { display: flex; flex-wrap: wrap; align-items: center; gap: 0.375rem; margin: 0; font-weight: 600; }
+    .normes a { color: var(--prune); font-weight: 600; display: inline-flex; align-items: center; min-height: 44px; white-space: nowrap; }
+    .normes-liens { display: flex; flex-wrap: wrap; align-items: center; column-gap: 0.5rem; }
     .autres summary small { display: block; font-size: 0.8125rem; font-weight: 400; }
     /* Même largeur que la carte, ouvert ou fermé : rien ne saute à l’ouverture. */
     .pour-organismes {
@@ -589,7 +590,8 @@ function normes() {
           <p>Standard d’accessibilité Web du gouvernement du Québec. Il reprend les règles du WCAG pour les services publics ; Unira s’en sert comme repère, sans attestation déjà délivrée.</p>
         </li>
         <li>
-          <p class="ligne">Audit indépendant (<a href="https://www.aicpa-cima.com/topic/audit-assurance/audit-and-assurance-greater-than-soc-2" target="_blank" rel="noopener noreferrer">SOC 2 Type II</a> / <a href="https://www.iso.org/standard/27001" target="_blank" rel="noopener noreferrer">ISO/IEC 27001</a>) <span class="pastille horizon">Horizon</span></p>
+          <p class="ligne">Audit indépendant <span class="pastille horizon">Horizon</span></p>
+          <p class="normes-liens"><a href="https://www.aicpa-cima.com/topic/audit-assurance/audit-and-assurance-greater-than-soc-2" target="_blank" rel="noopener noreferrer">SOC 2 Type II</a> <span aria-hidden="true">·</span> <a href="https://www.iso.org/standard/27001" target="_blank" rel="noopener noreferrer">ISO/IEC 27001</a></p>
           <p>À mesure du déploiement national, Unira vise un audit indépendant de ses contrôles de sécurité et de gouvernance. C’est un objectif futur : aucune certification n’est revendiquée aujourd’hui.</p>
         </li>
       </ul>
@@ -637,7 +639,7 @@ export function htmlConnexion({
   const chainesConnexion = echapper(JSON.stringify(CHAINES_ALTCHA_CONNEXION));
   const worker = echapper(`${origine}/vendor/altcha/worker.js`);
   const formulaireDemande = inscriptionsOuvertes
-    ? `<form id="formulaire-demande" method="post" action="/connexion/demande">
+    ? `<form id="formulaire-demande" method="post" action="/connexion/demande" novalidate>
         <label class="champ">Nom d’affichage
           <input id="nom-demande" name="nom" type="text" autocomplete="name" maxlength="80" value="${echapper(valeurs.nom ?? "")}" required>
         </label>
@@ -681,7 +683,7 @@ export function htmlConnexion({
       <button type="button" id="onglet-demande" role="tab" aria-selected="${vueDemande ? "true" : "false"}" aria-controls="panneau-demande">Demander un compte</button>
     </div>
     <div id="panneau-connexion" role="tabpanel" aria-labelledby="onglet-connexion"${vueDemande ? " hidden" : ""}>
-      <form id="formulaire-connexion" method="post" action="/connexion">
+      <form id="formulaire-connexion" method="post" action="/connexion" novalidate>
         <fieldset>
           <legend>Type d’accès</legend>
           <label class="choix">
@@ -706,7 +708,6 @@ export function htmlConnexion({
         <altcha-widget id="altcha-connexion" class="altcha-discret" auto="onload" challengeurl="/captcha" workerurl="${worker}" workers="1" hidefooter hidelogo name="altcha" strings="${chainesConnexion}"></altcha-widget>
         <p data-retour role="status"></p>
         <button type="submit">Se connecter</button>
-        <p class="note note-poste-public"><strong>Sur un ordinateur public ou partagé&nbsp;:</strong> refusez d’enregistrer le mot de passe si le navigateur le propose, et déconnectez-vous en partant. Unira se ferme seule après 3 minutes sans activité et ne laisse rien sur l’ordinateur.</p>
         <p class="note">Pas encore de compte&nbsp;? Un intervenant peut le créer avec vous, sur place.</p>
       </form>
       <noscript><p class="note">La connexion et la demande de compte ont besoin de JavaScript : la vérification antirobot se fait dans le navigateur.</p></noscript>

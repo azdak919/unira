@@ -1,0 +1,18 @@
+# Material Web (copie locale)
+
+`material-web.js` est un paquet unique des composants Material Web 2.5.0 utilisés par les écrans Téléphone et Textos sur petit écran
+(`md-tabs`, `md-primary-tab`, `md-fab`, `md-list`, `md-list-item`, `md-icon-button`, `md-filled-icon-button`,
+`md-filled-tonal-icon-button`, `md-outlined-button`, `md-text-button`, `md-linear-progress`, `md-chip-set`, `md-input-chip`, `md-ripple`). Rien n’est chargé chez un tiers.
+
+Licences : `LICENSE` (Material Web, Apache-2.0) et `LICENSE-lit` (Lit, BSD-3-Clause). tslib est sous 0BSD.
+
+## Refaire le paquet
+
+```sh
+mkdir mw && cd mw && cp ../vendor/material-web/entree.js .
+npm init -y && npm i @material/web@2.5.0 esbuild
+npx esbuild entree.js --bundle --minify --format=esm --target=es2022 --legal-comments=none --outfile=material-web.js
+```
+
+Le module est importé à la demande par `js/app.js`, seulement sur petit écran (`max-width: 47.99rem`). Si le chargement échoue,
+les pages Téléphone et Textos reprennent la mise en page de bureau. Les jetons `--md-sys-color-*` et `--md-*` sont définis dans `css/unira.css`.

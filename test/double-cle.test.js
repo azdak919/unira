@@ -23,8 +23,8 @@ test("la récupération exige deux personnes : la première clé seule ne suffit
 
 test("le collègue doit entrer son propre code, et ne peut pas être la même personne", () => {
   const personnes = prete();
-  poserPremiereCle(personnes, "mathieu", "Julie Tremblay", moment);
-  assert.equal(poserDeuxiemeCle(personnes, "mathieu", { collegue: "col-julie", code: "482913" }, moment).erreur, "meme-personne");
+  poserPremiereCle(personnes, "mathieu", "Samira Nguyen", moment);
+  assert.equal(poserDeuxiemeCle(personnes, "mathieu", { collegue: "col-samira", code: "615208" }, moment).erreur, "meme-personne");
   assert.equal(poserDeuxiemeCle(personnes, "mathieu", { collegue: "col-marc", code: "482913" }, moment).erreur, "code");
   const ok = poserDeuxiemeCle(personnes, "mathieu", { collegue: "col-marc", code: "730 551", organisme: "Maison des Berges" }, moment);
   assert.equal(ok.ok, true);
@@ -32,9 +32,9 @@ test("le collègue doit entrer son propre code, et ne peut pas être la même pe
   assert.equal(rec.etat, "confirmee");
   assert.equal(rec.deuxiemeCle.nom, "Marc-André Lavoie");
   const journal = ok.personne.accesEquipe.journal.map((entree) => entree.action).join("\n");
-  assert.match(journal, /première clé posée par Julie Tremblay/);
+  assert.match(journal, /première clé posée par Samira Nguyen/);
   assert.match(journal, /code refusé pour Marc-André Lavoie/);
-  assert.match(journal, /confirmée à deux clés : Julie Tremblay et Marc-André Lavoie/);
+  assert.match(journal, /confirmée à deux clés : Samira Nguyen et Marc-André Lavoie/);
 });
 
 test("un collègue d’un autre organisme ne peut pas poser la deuxième clé", () => {

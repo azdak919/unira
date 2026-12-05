@@ -46,9 +46,13 @@ export function repartirOnglets(role, elements) {
 }
 
 /** Le bouton Retour apparaît dès qu’on n’est pas sur la racine d’un outil. */
+// Onglets frères d’un outil : ils sont au même niveau que la racine, donc sans bouton Retour.
+// Le Téléphone : Récents (la racine), Contacts et Boîte vocale ; Clavier et Mon numéro sont plus loin.
+const ONGLETS_FRERES = ["#/membre/messages/telephone/contacts", "#/membre/messages/telephone/boite-vocale"];
+
 export function estRacine(hash, elements) {
   const propre = String(hash || "").replace(/\/+$/, "");
-  return elements.some((element) => propre === `#/${element.role}/${element.chemin}`);
+  return ONGLETS_FRERES.includes(propre) || elements.some((element) => propre === `#/${element.role}/${element.chemin}`);
 }
 
 /** Destination de Retour quand l’historique de l’application est vide : l’outil parent. */
