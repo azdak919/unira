@@ -255,7 +255,8 @@ test("l’interface nomme les nouveaux écrans sans anglicisme ni terme clinique
   const app = readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
   const ecrans = readFileSync(new URL("../js/ecrans.js", import.meta.url), "utf8");
   const page = readFileSync(new URL("../index.html", import.meta.url), "utf8");
-  const tout = `${app}\n${ecrans}\n${page}`;
+  const telephone = readFileSync(new URL("../js/telephone.js", import.meta.url), "utf8");
+  const tout = `${app}\n${ecrans}\n${page}\n${telephone}`;
   for (const attendu of [
     "Boîte de réception",
     "Envoyés",

@@ -48,7 +48,7 @@ test("les choix restent sur l’appareil ; Quitter rapidement les efface", () =>
   assert.deepEqual(lirePreferencesAudio(local), { micro: "", sortie: "" });
 });
 
-test("la boîte : bouton sur le composeur, micro ouvert dès le clic, coupé à la fermeture", () => {
+test("la boîte : bouton dans Mon numéro, micro ouvert dès le clic, coupé à la fermeture", () => {
   const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
   const app = readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
   const module = readFileSync(new URL("../js/test-audio.js", import.meta.url), "utf8");
@@ -57,7 +57,10 @@ test("la boîte : bouton sur le composeur, micro ouvert dès le clic, coupé à 
   // Pas d’étape « Autoriser » : le micro s’ouvre au clic sur Tester l’audio ; Réessayer seulement après un refus.
   assert.match(html, /id="audio-autoriser" hidden>Réessayer</);
   assert.match(module, /if \(!dialogue\.open\) dialogue\.showModal\(\);\s*\/\/[^\n]*\n\s*ouvrirMicro\(\);/);
-  assert.match(app, /data-appeler-numero\$\{bloque\}>Appeler<\/button><button type="button" class="btn" data-tester-audio>Tester l’audio<\/button>/);
+  // Le bouton vit dans « Mon numéro », une fois, avec les explications du micro.
+  const telephone = readFileSync(new URL("../js/telephone.js", import.meta.url), "utf8");
+  assert.match(telephone, /<button type="button" class="btn" data-tester-audio>Tester l’audio<\/button>/);
+  assert.equal((telephone.match(/data-tester-audio/g) || []).length, 1);
   assert.match(module, /autoriser\.addEventListener\("click", ouvrirMicro\)/);
   assert.match(module, /dialogue\.addEventListener\("close", \(\) => \{\s*couperMicro\(\);/);
   assert.match(module, /piste\.stop\(\)/);

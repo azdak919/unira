@@ -1,0 +1,239 @@
+/* Démo Unira — AGPL-3.0-or-later. Copyright (C) 2026 Charles Tison.
+   Page Téléphone : format des numéros, clavier, onglets, Récents, garde-fous de style. */
+
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+
+import scenario from "../data/scenario.json" with { type: "json" };
+import {
+  ONGLETS_TELEPHONE,
+  TOUCHES_CLAVIER,
+  chiffresNumero,
+  dureeEnSecondes,
+  etatTelephone,
+  formaterMinuteur,
+  formaterNumeroNA,
+  grouperParJour,
+  hrefTelephone,
+  htmlClavierTelephone,
+  htmlContacts,
+  htmlMessagerieVocale,
+  htmlMonNumero,
+  htmlPageTelephone,
+  htmlRecents,
+  memeNumero,
+  nettoyerNumero,
+  ongletsTelephone,
+  segmentTelephoneValide,
+} from "../js/telephone.js";
+
+const lire = (chemin) => readFileSync(new URL(`../${chemin}`, import.meta.url), "utf8");
+const css = lire("css/unira.css");
+const app = lire("js/app.js");
+const module = lire("js/telephone.js");
+
+test("format nord-américain, progressif pendant la saisie", () => {
+  assert.equal(formaterNumeroNA(""), "");
+  assert.equal(formaterNumeroNA("4"), "4");
+  assert.equal(formaterNumeroNA("418"), "418");
+  assert.equal(formaterNumeroNA("4185"), "418 5");
+  assert.equal(formaterNumeroNA("418555"), "418 555");
+  assert.equal(formaterNumeroNA("4185550"), "418 555-0");
+  assert.equal(formaterNumeroNA("4185550142"), "418 555-0142");
+  assert.equal(formaterNumeroNA("418 555-0142"), "418 555-0142");
+  assert.equal(formaterNumeroNA("(418) 555-0142"), "418 555-0142");
+  assert.equal(formaterNumeroNA("14185550142"), "1 418 555-0142");
+  // Numéros d’urgence et courts : tels quels.
+  assert.equal(formaterNumeroNA("911"), "911");
+  assert.equal(formaterNumeroNA("811"), "811");
+  // Codes de service et numéros internationaux : jamais reformatés.
+  assert.equal(formaterNumeroNA("*69"), "*69");
+  assert.equal(formaterNumeroNA("#31#"), "#31#");
+  assert.equal(formaterNumeroNA("+33 1 23 45 67 89"), "+33123456789");
+});
+
+test("nettoyage : seuls les chiffres, *, # et un + au début", () => {
+  assert.equal(nettoyerNumero("418 555-0142"), "4185550142");
+  assert.equal(nettoyerNumero("abc12*#x"), "12*#");
+  assert.equal(nettoyerNumero("+1 418"), "+1418");
+  assert.equal(nettoyerNumero("4+1"), "41");
+  assert.equal(nettoyerNumero(null), "");
+  assert.equal(chiffresNumero("+1 (418) 555-0142"), "14185550142");
+});
+
+test("deux écritures du même numéro sont reconnues, avec ou sans le 1", () => {
+  assert.equal(memeNumero("418 555-0190", "4185550190"), true);
+  assert.equal(memeNumero("1 418 555-0190", "418 555-0190"), true);
+  assert.equal(memeNumero("418 555-0190", "418 555-0191"), false);
+  assert.equal(memeNumero("", ""), false);
+});
+
+test("durées de la messagerie vocale", () => {
+  assert.equal(dureeEnSecondes("0 min 34"), 34);
+  assert.equal(dureeEnSecondes("1 min 05"), 65);
+  assert.equal(dureeEnSecondes("6 min"), 360);
+  assert.equal(dureeEnSecondes("n’importe quoi"), 0);
+  assert.equal(formaterMinuteur(34), "0:34");
+  assert.equal(formaterMinuteur(125), "2:05");
+  assert.equal(formaterMinuteur(-3), "0:00");
+});
+
+test("clavier : 12 touches, lettres, étoile, dièse, effacer, appel vert, numéro formaté", () => {
+  assert.equal(TOUCHES_CLAVIER.length, 12);
+  assert.deepEqual(TOUCHES_CLAVIER.map((t) => t.touche).join(""), "123456789*0#");
+  assert.deepEqual(TOUCHES_CLAVIER.filter((t) => t.lettres).map((t) => `${t.touche}${t.lettres}`), ["2ABC", "3DEF", "4GHI", "5JKL", "6MNO", "7PQRS", "8TUV", "9WXYZ"]);
+  const html = htmlClavierTelephone({ numero: "4185550143" });
+  assert.equal((html.match(/data-touche="/g) || []).length, 12);
+  assert.match(html, /value="418 555-0143"/);
+  assert.match(html, /aria-label="2, A B C"/);
+  assert.match(html, /aria-label="7, P Q R S"/);
+  assert.match(html, /aria-label="Étoile"/);
+  assert.match(html, /aria-label="Dièse"/);
+  assert.match(html, /aria-label="1, messagerie vocale"/);
+  assert.match(html, /data-effacer-touche aria-label="Effacer le dernier chiffre"/);
+  assert.match(html, /<button type="button" class="tel-appeler" data-appeler-numero>.*<span>Appeler<\/span><\/button>/s);
+  assert.match(html, /<label class="sr-only" for="numero-compose">Numéro à appeler<\/label>/);
+  assert.match(html, /role="group" aria-label="Clavier téléphonique"/);
+  // Ordre au clavier : masquer, champ, effacer, touches, appeler.
+  const ordre = ["tel-masquer", "id=\"numero-compose\"", "data-effacer-touche", "data-touche=\"1\"", "data-touche=\"#\"", "data-appeler-numero"].map((m) => html.indexOf(m));
+  assert.deepEqual(ordre, [...ordre].sort((a, b) => a - b));
+  assert.ok(ordre.every((i) => i > 0));
+  // Le clavier de l’appareil ne recouvre pas celui d’Unira.
+  assert.match(html, /inputmode="none"/);
+  // Ligne suspendue : tout est désactivé.
+  const suspendu = htmlClavierTelephone({ suspendu: true });
+  assert.equal((suspendu.match(/ disabled/g) || []).length, 12 + 3);
+});
+
+test("onglets : Récents, Contacts, Messagerie vocale, segmentés en haut, avec rôles et compteur", () => {
+  assert.deepEqual(ONGLETS_TELEPHONE, ["recents", "contacts", "messagerie"]);
+  const onglets = ongletsTelephone({ nonLus: 3 });
+  assert.deepEqual(onglets.map((o) => o.texte), ["Récents", "Contacts", "Messagerie vocale"]);
+  assert.equal(onglets[2].compteur, 3);
+  assert.equal(hrefTelephone("recents"), "#/membre/messages/telephone");
+  assert.equal(hrefTelephone("contacts"), "#/membre/messages/telephone/contacts");
+  // L’ancienne route de la boîte vocale reste valide.
+  assert.equal(hrefTelephone("messagerie"), "#/membre/messages/telephone/boite-vocale");
+  for (const [segment, onglet] of [[null, "recents"], ["contacts", "contacts"], ["boite-vocale", "messagerie"], ["messagerie", "messagerie"], ["clavier", "recents"], ["numero", "recents"], ["n’importe quoi", "recents"]]) {
+    assert.equal(etatTelephone(segment).onglet, onglet, String(segment));
+  }
+  assert.equal(etatTelephone("clavier").clavier, true);
+  assert.equal(etatTelephone("numero").numero, true);
+  assert.equal(etatTelephone("contacts").clavier, false);
+  assert.equal(segmentTelephoneValide("clavier"), "clavier");
+  assert.equal(segmentTelephoneValide("toString"), null);
+  assert.equal(segmentTelephoneValide("inconnu"), null);
+  const page = htmlPageTelephone({ segment: "contacts", numero: "418 555-0142", nonLus: 3, contacts: "<p>c</p>", clavier: htmlClavierTelephone() });
+  assert.equal((page.match(/role="tab"/g) || []).length, 3);
+  assert.match(page, /role="tablist" aria-label="Téléphone"/);
+  assert.match(page, /id="onglet-panneau-telephone-contacts"[^>]*aria-selected="true"/);
+  assert.match(page, /role="tabpanel" aria-labelledby="onglet-panneau-telephone-contacts"/);
+  assert.match(page, /data-clavier="ferme"/);
+  assert.match(htmlPageTelephone({ segment: "clavier", clavier: "" }), /data-clavier="ouvert"/);
+  assert.match(page, /class="tel-fab" href="#\/membre\/messages\/telephone\/clavier"/);
+  assert.match(page, /Mon numéro<\/span><span class="tel-numero-ligne">418 555-0142/);
+  // « Mon numéro » est un écran à part, sans onglets.
+  const numero = htmlPageTelephone({ segment: "numero", monNumero: htmlMonNumero({ numero: "4185550142" }) });
+  assert.doesNotMatch(numero, /role="tab"/);
+  assert.match(numero, /418 555-0142/);
+});
+
+test("Mon numéro : mots simples, micro, casque, test audio", () => {
+  const html = htmlMonNumero({ numero: "418 555-0142", suspendu: true });
+  assert.match(html, /Ce numéro est à vous/);
+  assert.match(html, /Sur un téléphone\.<\/strong> Touchez Appeler, puis acceptez les autorisations demandées, comme le micro\./);
+  assert.match(html, /Sur un ordinateur\.<\/strong> Branchez un casque d’écoute avec micro, puis appelez\./);
+  assert.match(html, /data-tester-audio/);
+  assert.match(html, /La ligne est suspendue/);
+  assert.doesNotMatch(html + module + app, /Le téléphone fonctionne sur un téléphone/);
+});
+
+test("Récents : par jour, avatar, nom, organisme, heure, manqué en couleur plus icône plus mot, Rappeler", () => {
+  const appels = scenario.personnes[0].appelsRecents;
+  const groupes = grouperParJour(appels);
+  assert.deepEqual(groupes.map((g) => g.date), ["2026-12-03", "2026-12-02", "2026-12-01", "2026-11-30"]);
+  const html = htmlRecents(appels, { libelleJour: (date) => `jour ${date}` });
+  assert.equal((html.match(/<h3 class="tel-jour-titre">/g) || []).length, 4);
+  assert.match(html, /jour 2026-12-03/);
+  assert.equal((html.match(/class="tel-avatar"/g) || []).length, 4);
+  assert.match(html, /<span class="tel-avatar" aria-hidden="true">SN<\/span>/);
+  assert.match(html, /Maison des Berges/);
+  assert.match(html, /9&nbsp;h&nbsp;12|9\u00a0h\u00a012/);
+  // Manqué : classe de couleur, icône et mot « Manqué », jamais la couleur seule.
+  const manque = html.split("<li ").filter((ligne) => ligne.includes("tel-manque"));
+  assert.equal(manque.length, 2);
+  for (const ligne of manque) {
+    assert.match(ligne, /tel-sens-icone/);
+    assert.match(ligne, /<span>Manqué<\/span>/);
+  }
+  assert.match(html, /<span>Entrant<\/span>/);
+  assert.match(html, /<span>Sortant<\/span>/);
+  assert.match(html, /data-composer-numero="418 555-0108" data-appel-nom="Samira Nguyen" aria-label="Rappeler Samira Nguyen"/);
+  // Plus de grand vide : une liste vide dit quoi faire.
+  assert.match(htmlRecents([]), /Aucun appel pour le moment\. Touchez Clavier pour appeler\./);
+  // Un numéro composé sans nom s’affiche au format nord-américain, sans nom d’appel.
+  const inconnu = htmlRecents([{ id: "x", sens: "sortant", nom: "4185550199", numero: "418 555-0199", date: "2026-12-03", heure: "10:00" }]);
+  assert.match(inconnu, /<p class="tel-nom">418 555-0199<\/p>/);
+  assert.match(inconnu, /data-appel-nom=""/);
+  // Rien d’injecté.
+  assert.doesNotMatch(htmlRecents([{ id: "y", sens: "manque", nom: "<img src=x onerror=1>", numero: "1", date: "2026-12-03", heure: "10:00" }]), /<img/);
+});
+
+test("Contacts : tri, appeler, texto, retirer et ajouter gardés", () => {
+  const html = htmlContacts(scenario.personnes[0].contacts || [
+    { id: "c2", nom: "Samira Nguyen", lien: "Intervenante", numero: "418 555-0108" },
+    { id: "c1", nom: "Atelier du Quai", lien: "Travail", numero: "418 555-0133" },
+  ]);
+  assert.match(html, /data-appel="/);
+  assert.match(html, /data-texto-contact="/);
+  assert.match(html, /data-retirer-contact="/);
+  assert.match(html, /data-action="contact"/);
+  assert.match(html, /L’équipe ne voit pas ces numéros/);
+  assert.match(htmlContacts([]), /Aucun contact pour le moment\./);
+});
+
+test("Messagerie vocale : lecture, transcription, durée en minuterie", () => {
+  const vocaux = scenario.personnes[0].vocaux;
+  const html = htmlMessagerieVocale(vocaux);
+  assert.equal((html.match(/data-lire-vocal="/g) || []).length, vocaux.length);
+  assert.match(html, /aria-label="Écouter le message de Clinique de proximité, 0 min 34"/);
+  assert.match(html, /<progress class="tel-progression" max="34" value="0"/);
+  assert.match(html, /<span>0:34<\/span>/);
+  assert.match(html, /Transcription automatique/);
+  assert.match(html, /\(inaudible\)/);
+});
+
+test("le menu garde ses onglets d’app, la route accepte les nouveaux segments", () => {
+  assert.match(app, /segmentTelephoneValide\(reste\[0\]\)/);
+  assert.match(app, /segmentTelephoneValide\(reste\[1\]\)/);
+  assert.match(app, /if \(event\.target\.closest\("\.tel-fab"\)\) focusDiffere = "numero-compose";/);
+  assert.match(app, /numeroCompose = nettoyerNumero\(event\.target\.value\)/);
+  assert.match(app, /memeNumero\(contact\.numero, numero\)/);
+});
+
+test("style : cibles de 44 px, appel vert, une seule colonne puis deux, hover réservé aux pointeurs fins", () => {
+  assert.match(css, /--appel-vert: #1b7f3b;/);
+  assert.match(css, /\.tel-rond \{[^}]*width: 2\.75rem;[^}]*height: 2\.75rem;/);
+  assert.match(css, /\.tel-appeler \{[^}]*min-height: 3\.5rem;/);
+  assert.match(css, /\.tel-fab \{[^}]*min-height: 3\.5rem;/);
+  assert.match(css, /\.tel-touche \{[^}]*min-height: clamp\(3\.75rem/);
+  assert.match(css, /\.tel-fab-zone \{[^}]*bottom: var\(--reserve-quitter\)/);
+  assert.match(css, /\.telephone-app\[data-clavier="ouvert"\] \.telephone-principal,[\s\S]*display: none;/);
+  assert.match(css, /@media \(min-width: 60rem\) \{[^}]*\.telephone-corps \{[^}]*grid-template-columns: minmax\(0, 1fr\) minmax\(16rem, 22rem\)/);
+  assert.match(css, /@media \(prefers-reduced-motion: reduce\) \{\s*\.tel-chip-numero, \.tel-rond, \.tel-touche, \.tel-appeler, \.tel-fab \{ transition: none; \}/);
+  // Aucun :hover du bloc Téléphone hors d’un @media (hover: hover).
+  const debut = css.indexOf("Téléphone : une application de téléphone");
+  const fin = css.indexOf(".notes-outils input");
+  const bloc = css.slice(debut, fin);
+  const sansHover = bloc.replace(/@media \(hover: hover\) \{[\s\S]*?\n\}\n/g, "");
+  assert.doesNotMatch(sansHover, /:hover/);
+  // Manqué : couleur de texte, doublée par l’icône et le mot dans le HTML.
+  assert.match(css, /\.tel-manque \.tel-nom,\s*\.tel-manque \.tel-sens \{ color: var\(--destructive\); \}/);
+});
+
+test("identité d’Unira : ni marque ni icône d’un tiers dans la page Téléphone", () => {
+  const tout = `${module}\n${css.slice(css.indexOf("Téléphone : une application de téléphone"), css.indexOf(".notes-outils input"))}`;
+  assert.doesNotMatch(tout, /google|material icons|gstatic|googleapis/i);
+  assert.doesNotMatch(module, /<img|<link|https?:\/\//);
+});

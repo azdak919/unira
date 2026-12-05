@@ -211,7 +211,22 @@ import { demarrerMinuteur } from "./minuteur-session.js";
 import { demarrerBarreMobile, libelleCourt, rendreBarreMobile } from "./barre-mobile.js";
 import { demarrerAppli, destinationFermeture } from "./appli.js";
 import { demarrerTestAudio } from "./test-audio.js";
-import { ROUTE_BOITE_VOCALE, composeBoiteVocale, htmlBoiteVocale, htmlCarteBoiteVocale } from "./boite-vocale.js";
+import { composeBoiteVocale } from "./boite-vocale.js";
+import {
+  ROUTE_TELEPHONE,
+  etatTelephone,
+  formaterMinuteur,
+  formaterNumeroNA,
+  htmlClavierTelephone,
+  htmlContacts,
+  htmlMessagerieVocale,
+  htmlMonNumero,
+  htmlPageTelephone,
+  htmlRecents,
+  memeNumero,
+  nettoyerNumero,
+  segmentTelephoneValide,
+} from "./telephone.js";
 import { estAppliDocument, stockageDonnees } from "./stockage-poste.js";
 import { arreterSonnerie, demarrerSonnerie, jouerFinAppel, jouerTouche, reglerVolumeSonnerie } from "./sons-appel.js";
 import {
@@ -388,7 +403,7 @@ function normaliserRoute(role, vue, reste) {
   if (vue === "rendezvous") return { vue: "agenda", sous: null, id: null };
   if (role === "membre") {
     if (vue === "courriel") return { vue: "messages", sous: "courriel", id: reste[0] || null };
-    if (vue === "telephone") return { vue: "messages", sous: "telephone", id: reste[0] === "boite-vocale" ? "boite-vocale" : null };
+    if (vue === "telephone") return { vue: "messages", sous: "telephone", id: segmentTelephoneValide(reste[0]) };
     if (vue === "textos") return { vue: "messages", sous: "textos", id: null };
     if (vue === "documents") return { vue: "papiers", sous: "documents", id: null };
     if (vue === "courrier") return { vue: "papiers", sous: "courrier", id: null };
@@ -396,7 +411,7 @@ function normaliserRoute(role, vue, reste) {
     if (vue === "messages") {
       const sous = ["courriel", "telephone", "textos"].includes(reste[0]) ? reste[0] : "courriel";
       const id = sous === "courriel" || sous === "textos" ? reste[1] || null
-        : sous === "telephone" && reste[1] === "boite-vocale" ? "boite-vocale" : null;
+        : sous === "telephone" ? segmentTelephoneValide(reste[1]) : null;
       return { vue, sous, id };
     }
     if (vue === "papiers") {
@@ -1091,75 +1106,30 @@ function vueDocumentsMembre(personne) {
   </div>`;
 }
 
-function clavierTelephone(suspendu) {
-  const touches = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "*", "0", "#"];
-  const bloque = suspendu ? " disabled" : "";
-  // Comme sur un cellulaire : la touche 1 porte le symbole de la boîte vocale.
-  const boutons = touches.map((touche) => touche === "1"
-    ? `<button type="button" class="btn touche touche-vocale" data-touche="1" aria-label="1, boîte vocale"${bloque}>1<svg viewBox="0 0 24 12" aria-hidden="true"><circle cx="6" cy="6" r="4"/><circle cx="18" cy="6" r="4"/><path d="M6 10h12"/></svg></button>`
-    : `<button type="button" class="btn touche" data-touche="${echapper(touche)}"${bloque}>${echapper(touche)}</button>`).join("");
-  return `<section class="composeur panel" id="composeur"><h2>Composer un numéro</h2>
-    <div class="field"><label for="numero-compose">Numéro à appeler</label><div class="compose-ligne"><input id="numero-compose" inputmode="tel" autocomplete="off" maxlength="20" value="${echapper(numeroCompose)}"${bloque}><button type="button" class="btn" data-effacer-touche${bloque}>Effacer</button></div></div>
-    <div class="clavier" role="group" aria-label="Clavier téléphonique">${boutons}</div>
-    <div class="actions"><button type="button" class="btn primary" data-appeler-numero${bloque}>Appeler</button><button type="button" class="btn" data-tester-audio>Tester l’audio</button></div>
-  </section>`;
-}
-
-function panneauAppel() {
-  if (!appelUi) return "";
-  return `<section class="appel-encours panel" id="appel-encours"><p class="etiquette">Appel en cours</p><h2>${echapper(appelUi.nom)}</h2><p class="fait-valeur">${echapper(appelUi.numero)}</p><div class="actions"><button type="button" class="btn" data-raccrocher>Raccrocher</button></div></section>`;
-}
-
 function quandAppel(date) {
   return libelleJourRelatif(date, scenario.aujourdhui) || formaterDateCourte(date);
 }
 
-function htmlAppelsRecents(personne) {
-  const appels = Array.isArray(personne.appelsRecents) ? personne.appelsRecents : [];
-  const sensLibelle = { entrant: "Entrant", sortant: "Sortant", manque: "Manqué" };
-  const cartes = appels.map((appel) => {
-    const sens = sensLibelle[appel.sens] || "Sortant";
-    const classe = appel.sens === "manque" ? " appel-statut-manque" : "";
-    const organisme = appel.organisme ? `${echapper(appel.organisme)} · ` : "";
-    const duree = appel.duree ? ` · ${echapper(appel.duree)}` : "";
-    const heure = appel.heure ? ` · ${echapper(formaterHeure(appel.heure))}` : "";
-    return `<li class="appel-recent">
-      <div class="appel-recent-corps">
-        <p class="appel-nom">${echapper(appel.nom)}</p>
-        <p class="meta">${organisme}<span class="appel-statut${classe}">${sens}</span>${duree} · ${echapper(quandAppel(appel.date))}${heure}</p>
-      </div>
-      <button type="button" class="btn" data-composer-numero="${echapper(appel.numero)}" data-appel-nom="${echapper(appel.nom)}">Rappeler</button>
-    </li>`;
-  }).join("");
-  const corps = cartes
-    ? `<ul class="appels-liste">${cartes}</ul>`
-    : `<p class="empty-state">Aucun appel pour le moment.</p>`;
-  return `<section class="section panel" id="appels-recents"><h2>Appels récents</h2>${corps}</section>`;
-}
-
 function contactDuNumero(numero) {
-  return contactsPourRole(membreDemo(), "membre").find((contact) => contact.numero === numero) || null;
+  return contactsPourRole(membreDemo(), "membre").find((contact) => memeNumero(contact.numero, numero)) || null;
 }
 
-function vueTelephone(personne) {
+function vueTelephone(personne, segment) {
   const suspendu = depotVerrouille(personne);
-  const suspension = suspendu
-    ? `<p class="notice">La ligne est suspendue sur l’appareil perdu. Le numéro ${echapper(personne.numero)} reste le vôtre.</p>`
-    : "";
-  return `<div class="telephone-app">
-    <aside class="avis-appareil" role="note"><p><strong>Téléphoner d’ici</strong></p><p>Le téléphone fonctionne sur un téléphone, en acceptant les autorisations demandées, comme le micro. Il fonctionne aussi sur un ordinateur muni d’un casque d’écoute avec micro branché.</p></aside>
-    <div class="telephone-corps">
-      <div class="telephone-principal">
-        <article class="panel numero-carte"><p class="etiquette">Votre numéro</p><p class="fait-valeur">${echapper(personne.numero)}</p><p>Ce numéro reste le vôtre, même depuis le téléphone de l’accueil. Le message d’accueil est votre voix. Le NIP n’est pas affiché.</p></article>
-        ${suspension}
-        ${htmlCarteBoiteVocale(personne.vocaux)}
-        ${htmlAppelsRecents(personne)}
-        ${carnetContacts(personne)}
-        ${panneauRecuperation(personne, "membre")}
-      </div>
-      ${clavierTelephone(suspendu)}
-    </div>
-  </div>`;
+  const contacts = contactsPourRole(personne, "membre");
+  const nonLus = (personne.vocaux || []).filter((vocal) => vocal.lu === false).length;
+  const etat = etatTelephone(segment);
+  return htmlPageTelephone({
+    segment,
+    numero: personne.numero,
+    suspendu,
+    nonLus,
+    recents: etat.onglet === "recents" ? htmlRecents(personne.appelsRecents, { libelleJour: quandAppel }) : "",
+    contacts: etat.onglet === "contacts" ? htmlContacts(contacts) : "",
+    messagerie: etat.onglet === "messagerie" ? htmlMessagerieVocale(personne.vocaux, { formaterMoment: (date, heure) => formaterMoment(date, heure) }) : "",
+    monNumero: etat.numero ? htmlMonNumero({ numero: personne.numero, suspendu, recuperation: panneauRecuperation(personne, "membre") }) : "",
+    clavier: htmlClavierTelephone({ numero: numeroCompose, suspendu }),
+  });
 }
 
 function phraseEnveloppes(nombre) {
@@ -1228,19 +1198,6 @@ function panneauRecuperation(personne, role, options = {}) {
   return options.sansTitre
     ? `<section class="recuperation-corps" id="recuperation" aria-label="Récupération à double clé">${regle}${corps}</section>`
     : `<section class="section" id="recuperation"><h2>Récupération à double clé</h2>${regle}${corps}</section>`;
-}
-
-function carnetContacts(personne) {
-  const contacts = contactsPourRole(personne, "membre");
-  const cartes = contacts.map((contact) => `<article class="panel contact-carte"><div class="contact-identite"><h3>${echapper(contact.nom)}</h3><p class="meta">${echapper(contact.lien)} · ${echapper(contact.numero)}</p></div><div class="actions"><button type="button" class="btn primary" data-appel="${echapper(contact.id)}">Appeler</button><button type="button" class="btn" data-texto-contact="${echapper(contact.id)}">Texto</button><button type="button" class="btn" data-retirer-contact="${echapper(contact.id)}">Retirer</button></div></article>`).join("");
-  return `<section class="section" id="contacts-utiles"><h2>Mes contacts utiles</h2><p class="meta">Ce carnet vous appartient. L’équipe ne voit pas ces numéros.</p><div class="pile">${cartes || `<p class="empty-state">Aucun contact pour le moment.</p>`}</div>
-    <details class="panel replie"><summary>Ajouter un contact</summary><div class="replie-corps"><form class="panel" data-action="contact" novalidate>
-      <div class="field"><label for="contact-nom">Nom</label><input id="contact-nom" name="nom" maxlength="80"></div>
-      <div class="field"><label for="contact-lien">Lien</label><input id="contact-lien" name="lien" maxlength="80" placeholder="Proche, équipe, ressource"></div>
-      <div class="field"><label for="contact-numero">Numéro</label><input id="contact-numero" name="numero" maxlength="20"></div>
-      <span class="field-error" id="erreur-contact" hidden></span>
-      <div class="actions"><button class="btn primary" type="submit">Ajouter le contact</button></div>
-    </form></div></details></section>`;
 }
 
 function blocProcuration(personne) {
@@ -2274,9 +2231,9 @@ function vueSupport(role) {
 
 function vueMessages(personne, sous, id) {
   const canal = sous || "courriel";
-  // Les messages vocaux sont « écoutés » quand on ouvre la boîte vocale, pas le téléphone.
-  if (canal === "telephone" && id === "boite-vocale") {
-    const html = htmlBoiteVocale(personne.vocaux);
+  // Les messages vocaux sont « écoutés » quand on ouvre la messagerie vocale, pas le téléphone.
+  if (canal === "telephone" && etatTelephone(id).onglet === "messagerie" && !etatTelephone(id).clavier && !etatTelephone(id).numero) {
+    const html = vueTelephone(personne, id);
     if (marquerVocauxLus(personne)) sauvegarder();
     return html;
   }
@@ -2285,7 +2242,7 @@ function vueMessages(personne, sous, id) {
     if (marque.change) sauvegarder();
   }
   // Chaque canal a sa propre entrée dans le menu : plus d’onglets ici, la place va au contenu.
-  if (canal === "telephone") return vueTelephone(personne);
+  if (canal === "telephone") return vueTelephone(personne, id);
   if (canal === "textos") return vueTextos(personne);
   return vueCourrielMembre(personne, id);
 }
@@ -2363,7 +2320,7 @@ function titreDe(route) {
     const personne = membreDemo();
     return {
       accueil: `Bonjour ${personne.prenom}`,
-      messages: route.sous === "telephone" && route.id === "boite-vocale" ? "Boîte vocale" : { textos: "Messagerie texte", telephone: "Téléphone" }[route.sous] || "Courriel",
+      messages: route.sous === "telephone" && route.id === "numero" ? "Mon numéro" : { textos: "Messagerie texte", telephone: "Téléphone" }[route.sous] || "Courriel",
       papiers: "Courrier et documents",
       agenda: "Agenda",
       notes: "Notes",
@@ -2705,6 +2662,7 @@ function afficher(options = {}) {
   document.getElementById("marque-mobile").textContent = marque;
   majSelecteur(route.role);
   // Le contenu d’abord (il marque ce qui est lu), puis le menu et ses compteurs.
+  arreterLectureVocale();
   document.getElementById("admin-main").innerHTML = figerDates(corpsDe(route));
   reprendreSaisies();
   document.body.dataset.canal = route.role === "membre" && route.vue === "messages" ? (route.sous || "courriel") : "";
@@ -3164,7 +3122,7 @@ function fermerAppel({ duree = "Moins d’une minute", message = "" } = {}) {
   appelUi = null;
   const boite = document.getElementById("appel-plein");
   if (boite?.open) boite.close();
-  afficher({ focus: "composeur" });
+  afficher({ focus: "composeur", repli: ["panneau-telephone", "titre"] });
   if (message) toast(message);
 }
 
@@ -3176,6 +3134,61 @@ function echecAppel() {
   jouerTonaliteEchec();
   peindreAppel(maintenant);
   appelMinuterie = setTimeout(() => fermerAppel({ duree: "Appel non abouti" }), DELAI_RETOUR_MS);
+}
+
+function afficherNumeroCompose() {
+  const champ = document.getElementById("numero-compose");
+  if (!champ) return;
+  champ.value = formaterNumeroNA(numeroCompose);
+  // Le focus reste sur la touche pressée : pas de cadre de focus qui saute sur le numéro. Le lecteur d’écran l’entend.
+  const annonce = document.getElementById("numero-annonce");
+  if (annonce) annonce.textContent = champ.value ? `Numéro : ${champ.value}` : "Numéro effacé";
+}
+
+// Messagerie vocale : la lecture est simulée (la démo n’a pas d’enregistrement audio). Un seul message à la fois.
+let lectureVocale = { id: "", depart: 0, duree: 0, minuterie: 0 };
+
+function arreterLectureVocale() {
+  if (lectureVocale.minuterie) clearInterval(lectureVocale.minuterie);
+  const ancien = lectureVocale.id
+    ? document.querySelector(`[data-lire-vocal="${CSS.escape(lectureVocale.id)}"]`)
+    : null;
+  if (ancien) {
+    ancien.setAttribute("aria-pressed", "false");
+    ancien.closest("[data-vocal]")?.removeAttribute("data-lecture");
+  }
+  lectureVocale = { id: "", depart: 0, duree: 0, minuterie: 0 };
+}
+
+function basculerLectureVocale(bouton) {
+  const id = bouton.dataset.lireVocal;
+  const etaitEnCours = lectureVocale.id === id;
+  arreterLectureVocale();
+  const ligne = bouton.closest("[data-vocal]");
+  if (etaitEnCours) {
+    // Pause : la barre revient au début, comme un message qu’on réécoute.
+    const barre = ligne?.querySelector(".tel-progression");
+    if (barre) barre.value = 0;
+    const temps = ligne?.querySelector("[data-vocal-temps]");
+    if (temps) temps.textContent = formaterMinuteur(0);
+    return;
+  }
+  const duree = Math.max(1, Number(bouton.dataset.duree) || 1);
+  bouton.setAttribute("aria-pressed", "true");
+  ligne?.setAttribute("data-lecture", "1");
+  lectureVocale = { id, depart: Date.now(), duree, minuterie: 0 };
+  lectureVocale.minuterie = setInterval(() => {
+    const ecoule = Math.min(duree, (Date.now() - lectureVocale.depart) / 1000);
+    const barre = ligne?.querySelector(".tel-progression");
+    if (barre) barre.value = ecoule;
+    const temps = ligne?.querySelector("[data-vocal-temps]");
+    if (temps) temps.textContent = formaterMinuteur(ecoule);
+    if (ecoule >= duree) {
+      arreterLectureVocale();
+      if (barre) barre.value = 0;
+      if (temps) temps.textContent = formaterMinuteur(0);
+    }
+  }, 250);
 }
 
 function lancerAppel(nom, numero) {
@@ -3194,19 +3207,19 @@ function lancerAppel(nom, numero) {
   if (appelUi?.id) cloreAppelRecent(personnes, personne.id, appelUi.id);
   const contact = contactDuNumero(propre);
   const indique = String(nom || "").trim();
-  const nomConnu = indique && indique !== propre ? indique : (contact?.nom || "");
+  const nomConnu = indique && indique !== propre && indique !== formaterNumeroNA(propre) ? indique : (contact?.nom || "");
   const moment = momentDemo(scenario);
   const resultat = ajouterAppelRecent(personnes, personne.id, {
     sens: "sortant",
-    nom: nomConnu || propre,
+    nom: nomConnu || formaterNumeroNA(propre),
     organisme: contact?.lien || "",
-    numero: propre,
+    numero: formaterNumeroNA(propre),
     date: moment.date,
     heure: moment.heure,
   });
-  numeroCompose = propre;
+  numeroCompose = nettoyerNumero(propre);
   const depart = Date.now();
-  appelUi = { ...creerAppel({ nom: nomConnu, numero: propre, maintenant: depart }), id: resultat.appel?.id || "" };
+  appelUi = { ...creerAppel({ nom: nomConnu, numero: formaterNumeroNA(propre), maintenant: depart }), id: resultat.appel?.id || "" };
   if (resultat.ok) sauvegarder();
   demarrerSonnerie({ hautParleur: false });
   peindreAppel(depart);
@@ -3326,6 +3339,7 @@ function gererClicInterface(event) {
     } else afficher({ focus: "texte-courriel" });
     return true;
   }
+  if (event.target.closest(".tel-fab")) focusDiffere = "numero-compose";
   const supprimerVocal = event.target.closest("[data-supprimer-vocal]");
   if (supprimerVocal) {
     const personne = membreDemo();
@@ -3427,32 +3441,29 @@ function gererClicInterface(event) {
   }
   const touche = event.target.closest("[data-touche]");
   if (touche && !touche.disabled) {
-    if (numeroCompose.length < 20) numeroCompose += touche.dataset.touche;
+    if (numeroCompose.length < 20) numeroCompose = nettoyerNumero(`${numeroCompose}${touche.dataset.touche}`);
     jouerTouche(touche.dataset.touche);
-    const champ = document.getElementById("numero-compose");
-    if (champ) {
-      champ.value = numeroCompose;
-      champ.focus();
-    }
+    afficherNumeroCompose();
     return true;
   }
   if (event.target.closest("[data-effacer-touche]")) {
     numeroCompose = numeroCompose.slice(0, -1);
-    const champ = document.getElementById("numero-compose");
-    if (champ) {
-      champ.value = numeroCompose;
-      champ.focus();
-    }
+    afficherNumeroCompose();
     return true;
   }
   if (event.target.closest("[data-appeler-numero]")) {
-    // 1, ou son propre numéro : la boîte vocale, comme sur un cellulaire.
+    // 1, ou son propre numéro : la messagerie vocale, comme sur un cellulaire.
     if (composeBoiteVocale(numeroCompose, membreDemo()?.numero)) {
       numeroCompose = "";
-      location.hash = ROUTE_BOITE_VOCALE;
+      location.hash = `${ROUTE_TELEPHONE}/boite-vocale`;
       return true;
     }
     lancerAppel(numeroCompose, numeroCompose);
+    return true;
+  }
+  const lireVocal = event.target.closest("[data-lire-vocal]");
+  if (lireVocal) {
+    basculerLectureVocale(lireVocal);
     return true;
   }
   const composer = event.target.closest("[data-composer-numero]");
@@ -3484,7 +3495,7 @@ function gererClicInterface(event) {
   const toucheAppel = event.target.closest("[data-touche-appel]");
   if (toucheAppel && appelUi) {
     jouerTouche(toucheAppel.dataset.toucheAppel, { hautParleur: appelUi.hautParleur });
-    appelUi = { ...appelUi, numero: `${appelUi.numero}${toucheAppel.dataset.toucheAppel}`.slice(0, 20) };
+    appelUi = { ...appelUi, numero: formaterNumeroNA(`${nettoyerNumero(appelUi.numero)}${toucheAppel.dataset.toucheAppel}`.slice(0, 20)) };
     peindreAppel();
     return true;
   }
@@ -5334,8 +5345,9 @@ function onSaisie(event) {
     return;
   }
   if (event.target.id === "numero-compose") {
-    numeroCompose = String(event.target.value || "").replace(/[^\d*#+\- ]/g, "").slice(0, 20);
-    if (event.target.value !== numeroCompose) event.target.value = numeroCompose;
+    numeroCompose = nettoyerNumero(event.target.value).slice(0, 20);
+    const affiche = formaterNumeroNA(numeroCompose);
+    if (event.target.value !== affiche) event.target.value = affiche;
     return;
   }
   if (event.target.id === "recherche-usager") {

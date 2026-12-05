@@ -1,0 +1,346 @@
+/* Démo Unira — AGPL-3.0-or-later. Copyright (C) 2026 Charles Tison.
+   Page Téléphone : une application de téléphone, sur le modèle des motifs que les gens connaissent déjà
+   (onglets Récents, Contacts et Messagerie vocale ; clavier de numérotation ; bouton d’appel vert),
+   dessinée avec l’identité d’Unira et ses propres icônes.
+   - Les onglets sont segmentés en haut de la page : la barre du bas appartient à la navigation
+     d’Unira (Accueil, Courriel, Textos, Téléphone), deux barres du bas se disputeraient le pouce.
+   - Petit écran : un bouton « Clavier » flottant ouvre le clavier. Grand écran : le clavier reste à droite.
+   - Les numéros s’affichent au format nord-américain : 418 555-0142. */
+
+import { echapper, formaterHeure } from "./texte.js";
+import { initialesAppel } from "./appel.js";
+import { segmenteHtml } from "./segments.js";
+import { aDesDoutes, htmlTranscription, texteTranscription } from "./boite-vocale.js";
+
+export const ROUTE_TELEPHONE = "#/membre/messages/telephone";
+export const ONGLETS_TELEPHONE = ["recents", "contacts", "messagerie"];
+// Segment de route (après « telephone/ ») → écran. « boite-vocale » est l’ancien nom, gardé pour les liens existants.
+const SEGMENTS = { contacts: "contacts", "boite-vocale": "messagerie", messagerie: "messagerie", numero: "numero", clavier: "clavier" };
+
+/** Segments de route reconnus pour la page Téléphone (le reste mène aux Récents). */
+export function segmentTelephoneValide(segment) {
+  return Object.hasOwn(SEGMENTS, segment) ? segment : null;
+}
+
+/** Écran à afficher d’après le segment de route. */
+export function etatTelephone(segment) {
+  const ecran = SEGMENTS[segment] || "recents";
+  return {
+    ecran,
+    onglet: ONGLETS_TELEPHONE.includes(ecran) ? ecran : "recents",
+    clavier: ecran === "clavier",
+    numero: ecran === "numero",
+  };
+}
+
+export function hrefTelephone(ecran) {
+  return ecran === "recents" ? ROUTE_TELEPHONE : `${ROUTE_TELEPHONE}/${ecran === "messagerie" ? "boite-vocale" : ecran}`;
+}
+
+/* ---------- Numéros ---------- */
+
+/** Ne garde que ce qu’un clavier de téléphone produit : chiffres, *, # et un + au début. */
+export function nettoyerNumero(brut) {
+  const texte = String(brut ?? "");
+  const plus = texte.trimStart().startsWith("+") ? "+" : "";
+  return plus + texte.replace(/[^\d*#]/g, "");
+}
+
+export function chiffresNumero(brut) {
+  return String(brut ?? "").replace(/\D/g, "");
+}
+
+/** Format nord-américain, progressif pendant la saisie : 418 · 418 5 · 418 555 · 418 555-0142 · 1 418 555-0142.
+    Les codes de service (*69, #31#) et les numéros internationaux (+33…) restent tels quels. */
+export function formaterNumeroNA(brut) {
+  const propre = nettoyerNumero(brut);
+  if (!propre || /[*#+]/.test(propre)) return propre;
+  const indicatif = propre.startsWith("1") && propre.length > 1 ? "1 " : "";
+  const chiffres = indicatif ? propre.slice(1) : propre;
+  if (chiffres.length > 10) return `${indicatif}${chiffres.slice(0, 3)} ${chiffres.slice(3, 6)}-${chiffres.slice(6)}`;
+  if (chiffres.length <= 3) return `${indicatif}${chiffres}`;
+  if (chiffres.length <= 6) return `${indicatif}${chiffres.slice(0, 3)} ${chiffres.slice(3)}`;
+  return `${indicatif}${chiffres.slice(0, 3)} ${chiffres.slice(3, 6)}-${chiffres.slice(6)}`;
+}
+
+/** Deux numéros désignent la même ligne quand leurs chiffres sont les mêmes (1 devant ou non). */
+export function memeNumero(a, b) {
+  const nettoyer = (valeur) => {
+    const chiffres = chiffresNumero(valeur);
+    return chiffres.length === 11 && chiffres.startsWith("1") ? chiffres.slice(1) : chiffres;
+  };
+  const x = nettoyer(a);
+  return x.length > 0 && x === nettoyer(b);
+}
+
+/** Lettres sous les chiffres, comme sur tous les claviers de téléphone. */
+export const TOUCHES_CLAVIER = [
+  { touche: "1", lettres: "" },
+  { touche: "2", lettres: "ABC" },
+  { touche: "3", lettres: "DEF" },
+  { touche: "4", lettres: "GHI" },
+  { touche: "5", lettres: "JKL" },
+  { touche: "6", lettres: "MNO" },
+  { touche: "7", lettres: "PQRS" },
+  { touche: "8", lettres: "TUV" },
+  { touche: "9", lettres: "WXYZ" },
+  { touche: "*", lettres: "" },
+  { touche: "0", lettres: "" },
+  { touche: "#", lettres: "" },
+];
+
+/* ---------- Durées ---------- */
+
+/** « 0 min 34 » → 34 ; « 6 min » → 360 ; « 1 min 05 » → 65. Sinon 0. */
+export function dureeEnSecondes(texte) {
+  const trouve = /^\s*(\d+)\s*min(?:\s*(\d+))?\s*(?:s)?\s*$/i.exec(String(texte || ""));
+  if (!trouve) return 0;
+  return Number(trouve[1]) * 60 + Number(trouve[2] || 0);
+}
+
+/** 34 → « 0:34 » ; 125 → « 2:05 ». */
+export function formaterMinuteur(secondes) {
+  const total = Math.max(0, Math.floor(Number(secondes) || 0));
+  return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, "0")}`;
+}
+
+/* ---------- Icônes ---------- */
+
+const ICONES = {
+  // Combiné : le même dessin que Raccrocher, tourné.
+  appeler: '<path fill="currentColor" stroke="none" transform="rotate(-135 12 12.5)" d="M1.5 13.2C7.6 7.6 16.4 7.6 22.5 13.2c.5.5.5 1.2 0 1.7l-2.2 2.2c-.4.4-1.1.5-1.6.2l-2.6-1.6c-.4-.3-.7-.8-.6-1.3l.2-1.6c-2.4-.9-5-.9-7.4 0l.2 1.6c.1.5-.2 1-.6 1.3l-2.6 1.6c-.5.3-1.2.2-1.6-.2L1.5 14.9c-.5-.5-.5-1.2 0-1.7z"/>',
+  recents: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.2 2"/>',
+  contacts: '<circle cx="12" cy="8.5" r="3.5"/><path d="M5 20a7 7 0 0 1 14 0"/>',
+  messagerie: '<circle cx="6.5" cy="12" r="3.5"/><circle cx="17.5" cy="12" r="3.5"/><path d="M6.5 15.5h11"/>',
+  clavier: '<circle cx="6" cy="5" r="1.4"/><circle cx="12" cy="5" r="1.4"/><circle cx="18" cy="5" r="1.4"/><circle cx="6" cy="11" r="1.4"/><circle cx="12" cy="11" r="1.4"/><circle cx="18" cy="11" r="1.4"/><circle cx="6" cy="17" r="1.4"/><circle cx="12" cy="17" r="1.4"/><circle cx="18" cy="17" r="1.4"/><circle cx="12" cy="22" r="1.4"/>',
+  effacer: '<path d="M21 5H9l-6 7 6 7h12z"/><path d="m12.5 9.5 5 5M17.5 9.5l-5 5"/>',
+  masquer: '<path d="m6 9 6 6 6-6"/>',
+  entrant: '<path d="M17 7 7 17M7 8v9h9"/>',
+  sortant: '<path d="M7 17 17 7M8 7h9v9"/>',
+  manque: '<path d="M15 9 6 18M6 9v9h9"/><path d="m16 3.5 4.5 4.5M20.5 3.5 16 8"/>',
+  lecture: '<path fill="currentColor" d="M8 5.5v13l10.5-6.5z"/>',
+  pause: '<path d="M8.5 5.5v13M15.5 5.5v13"/>',
+  texto: '<path d="M5 6h14v9H8l-3 3z"/>',
+  corbeille: '<path d="M5 7h14M10 7V4.5h4V7M7 7l1 13h8l1-13"/>',
+  info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.5h.01"/>',
+  precedent: '<path d="M15 5l-7 7 7 7"/>',
+};
+
+export function iconeTelephone(nom, classe = "") {
+  const rempli = nom === "appeler" || nom === "lecture";
+  return `<svg${classe ? ` class="${classe}"` : ""} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${rempli ? 0 : 2}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${ICONES[nom]}</svg>`;
+}
+
+function avatar(nom) {
+  const initiales = initialesAppel(nom);
+  return `<span class="tel-avatar" aria-hidden="true">${initiales ? echapper(initiales) : iconeTelephone("contacts")}</span>`;
+}
+
+/* ---------- Récents ---------- */
+
+const SENS = {
+  manque: { libelle: "Manqué", icone: "manque", classe: " tel-manque" },
+  entrant: { libelle: "Entrant", icone: "entrant", classe: "" },
+  sortant: { libelle: "Sortant", icone: "sortant", classe: "" },
+};
+
+/** Les appels groupés par jour, du plus récent au plus ancien. */
+export function grouperParJour(appels) {
+  const tries = [...(appels || [])].sort((a, b) => `${b.date}T${b.heure || ""}`.localeCompare(`${a.date}T${a.heure || ""}`));
+  const groupes = [];
+  for (const appel of tries) {
+    const dernier = groupes[groupes.length - 1];
+    if (dernier && dernier.date === appel.date) dernier.appels.push(appel);
+    else groupes.push({ date: appel.date, appels: [appel] });
+  }
+  return groupes;
+}
+
+export function htmlRecents(appels, { libelleJour = (date) => date } = {}) {
+  if (!Array.isArray(appels) || !appels.length) {
+    return `<p class="empty-state">Aucun appel pour le moment. Touchez Clavier pour appeler.</p>`;
+  }
+  return grouperParJour(appels).map((groupe) => {
+    const lignes = groupe.appels.map((appel) => {
+      const sens = SENS[appel.sens] || SENS.sortant;
+      const nom = String(appel.nom || appel.numero || "");
+      const detail = [appel.organisme && appel.organisme !== nom ? appel.organisme : "", appel.heure ? formaterHeure(appel.heure) : "", appel.duree || ""]
+        .filter(Boolean).map((texte) => `<span class="tel-bloc">${echapper(texte)}</span>`).join(" · ");
+      const numerique = /^[\d\s+*#()-]+$/.test(nom);
+      const nomAppel = numerique ? "" : nom;
+      const nomAffiche = numerique ? formaterNumeroNA(nom) : nom;
+      return `<li class="tel-ligne tel-recent${sens.classe}">
+        ${avatar(nomAppel)}
+        <div class="tel-texte">
+          <p class="tel-nom">${echapper(nomAffiche)}</p>
+          <p class="tel-detail"><span class="tel-sens">${iconeTelephone(sens.icone, "tel-sens-icone")}<span>${sens.libelle}</span></span>${detail ? ` · ${detail}` : ""}</p>
+        </div>
+        <button type="button" class="tel-rond" data-composer-numero="${echapper(appel.numero)}" data-appel-nom="${echapper(nomAppel)}" aria-label="Rappeler ${echapper(nomAffiche)}">${iconeTelephone("appeler")}</button>
+      </li>`;
+    }).join("");
+    return `<section class="tel-jour" aria-label="${echapper(libelleJour(groupe.date))}"><h3 class="tel-jour-titre">${echapper(libelleJour(groupe.date))}</h3><ul class="tel-liste">${lignes}</ul></section>`;
+  }).join("");
+}
+
+/* ---------- Contacts ---------- */
+
+export function htmlContacts(contacts) {
+  const tries = [...(contacts || [])].sort((a, b) => String(a.nom).localeCompare(String(b.nom), "fr-CA"));
+  const lignes = tries.map((contact) => `<li class="tel-ligne tel-contact">
+      ${avatar(contact.nom)}
+      <div class="tel-texte">
+        <p class="tel-nom">${echapper(contact.nom)}</p>
+        <p class="tel-detail">${contact.lien && contact.lien !== contact.nom ? `${echapper(contact.lien)} · ` : ""}<span class="tel-numero-ligne">${echapper(formaterNumeroNA(contact.numero))}</span></p>
+      </div>
+      <div class="tel-boutons">
+        <button type="button" class="tel-rond tel-rond-discret" data-texto-contact="${echapper(contact.id)}" aria-label="Écrire un texto à ${echapper(contact.nom)}">${iconeTelephone("texto")}</button>
+        <button type="button" class="tel-rond" data-appel="${echapper(contact.id)}" aria-label="Appeler ${echapper(contact.nom)}">${iconeTelephone("appeler")}</button>
+      </div>
+    </li>`).join("");
+  const retirer = tries.map((contact) => `<li class="tel-retrait"><span>${echapper(contact.nom)}</span><button type="button" class="btn" data-retirer-contact="${echapper(contact.id)}" aria-label="Retirer ${echapper(contact.nom)} de mes contacts">Retirer</button></li>`).join("");
+  const liste = lignes
+    ? `<ul class="tel-liste">${lignes}</ul>`
+    : `<p class="empty-state">Aucun contact pour le moment.</p>`;
+  return `<p class="meta tel-note">Ce carnet vous appartient. L’équipe ne voit pas ces numéros.</p>
+    ${liste}
+    <details class="panel replie tel-gerer"><summary>Ajouter ou retirer un contact</summary><div class="replie-corps">
+      <form class="panel" data-action="contact" novalidate>
+        <div class="field"><label for="contact-nom">Nom</label><input id="contact-nom" name="nom" maxlength="80"></div>
+        <div class="field"><label for="contact-lien">Lien</label><input id="contact-lien" name="lien" maxlength="80" placeholder="Proche, équipe, ressource"></div>
+        <div class="field"><label for="contact-numero">Numéro</label><input id="contact-numero" name="numero" maxlength="20" inputmode="tel"></div>
+        <span class="field-error" id="erreur-contact" hidden></span>
+        <div class="actions"><button class="btn primary" type="submit">Ajouter le contact</button></div>
+      </form>
+      ${retirer ? `<ul class="tel-retraits" aria-label="Retirer un contact">${retirer}</ul>` : ""}
+    </div></details>`;
+}
+
+/* ---------- Messagerie vocale ---------- */
+
+function trierVocaux(vocaux) {
+  return [...(vocaux || [])].sort((a, b) => `${b.date}T${b.heure}`.localeCompare(`${a.date}T${a.heure}`));
+}
+
+export function htmlMessagerieVocale(vocaux, { formaterMoment = (date, heure) => `${date} ${heure}` } = {}) {
+  const liste = trierVocaux(vocaux);
+  const lignes = liste.map((vocal) => {
+    const nouveau = vocal.lu === false;
+    const secondes = dureeEnSecondes(vocal.duree);
+    const inconnu = vocal.de === "Numéro inconnu";
+    const nom = inconnu && vocal.numero ? formaterNumeroNA(vocal.numero) : vocal.de;
+    const appeler = vocal.numero
+      ? `<button type="button" class="btn btn-avec-icone" data-composer-numero="${echapper(vocal.numero)}" data-appel-nom="${echapper(inconnu ? "" : vocal.de)}" aria-label="Rappeler ${echapper(nom)}">${iconeTelephone("appeler")}<span>Rappeler</span></button>`
+      : "";
+    return `<li class="tel-vocal${nouveau ? " tel-vocal-nouveau" : ""}" data-vocal="${echapper(vocal.id)}">
+      <div class="tel-ligne">
+        ${avatar(inconnu ? "" : vocal.de)}
+        <div class="tel-texte">
+          <p class="tel-nom">${echapper(nom)}${nouveau ? ` <span class="pastille-nouveau">Nouveau</span>` : ""}</p>
+          <p class="tel-detail">${inconnu && vocal.numero ? "" : vocal.numero ? `<span class="tel-numero-ligne">${echapper(formaterNumeroNA(vocal.numero))}</span> · ` : ""}${echapper(formaterMoment(vocal.date, vocal.heure))}</p>
+        </div>
+        <button type="button" class="tel-rond tel-lecture" data-lire-vocal="${echapper(vocal.id)}" data-duree="${secondes}" aria-pressed="false" aria-label="Écouter le message de ${echapper(nom)}, ${echapper(vocal.duree)}">${iconeTelephone("lecture", "tel-icone-lecture")}${iconeTelephone("pause", "tel-icone-pause")}</button>
+      </div>
+      <div class="tel-lecteur">
+        <progress class="tel-progression" max="${secondes || 1}" value="0" aria-label="Avancement du message"></progress>
+        <p class="tel-temps" aria-hidden="true"><span data-vocal-temps>0:00</span><span>${echapper(formaterMinuteur(secondes))}</span></p>
+      </div>
+      <div class="vocal-transcription">
+        <p class="etiquette">Transcription automatique</p>
+        <p class="texte-libre" aria-hidden="true">${htmlTranscription(vocal.texte)}</p>
+        <p class="sr-only">${echapper(texteTranscription(vocal.texte))}</p>
+        ${aDesDoutes(vocal.texte) ? `<p class="meta vocal-doute">Certains mots sont incertains (soulignés). En cas de doute, rappelez.</p>` : ""}
+      </div>
+      <div class="actions">${appeler}<button type="button" class="btn btn-avec-icone" data-supprimer-vocal="${echapper(vocal.id)}" aria-label="Supprimer le message de ${echapper(nom)}">${iconeTelephone("corbeille")}<span>Supprimer</span></button></div>
+    </li>`;
+  }).join("");
+  const corps = lignes
+    ? `<ul class="tel-vocaux">${lignes}</ul>`
+    : `<p class="empty-state">Aucun message vocal pour le moment.</p>`;
+  return `<p class="meta tel-note">Vous êtes la seule personne à y avoir accès : l’équipe voit qu’un message existe, pas son contenu. Raccourci : composez 1, puis Appeler.</p>
+    ${corps}
+    <p class="meta tel-note">Démo : ces messages sont des exemples. La lecture est simulée, sans son, et la transcription peut contenir des erreurs.</p>`;
+}
+
+/* ---------- Clavier ---------- */
+
+export function htmlClavierTelephone({ numero = "", suspendu = false } = {}) {
+  const bloque = suspendu ? " disabled" : "";
+  const touches = TOUCHES_CLAVIER.map(({ touche, lettres }) => {
+    if (touche === "1") {
+      return `<button type="button" class="tel-touche" data-touche="1" aria-label="1, messagerie vocale"${bloque}><span class="tel-touche-chiffre">1</span><svg class="tel-touche-lettres" viewBox="0 0 24 12" aria-hidden="true"><circle cx="6" cy="6" r="4"/><circle cx="18" cy="6" r="4"/><path d="M6 10h12"/></svg></button>`;
+    }
+    const libelle = lettres ? `${touche}, ${lettres.split("").join(" ")}` : touche === "*" ? "Étoile" : touche === "#" ? "Dièse" : touche;
+    return `<button type="button" class="tel-touche" data-touche="${echapper(touche)}" aria-label="${echapper(libelle)}"${bloque}><span class="tel-touche-chiffre" aria-hidden="true">${echapper(touche)}</span>${lettres ? `<span class="tel-touche-lettres" aria-hidden="true">${lettres}</span>` : ""}</button>`;
+  }).join("");
+  return `<section class="composeur tel-clavier" id="composeur" aria-labelledby="clavier-titre">
+    <h2 class="sr-only" id="clavier-titre">Clavier</h2>
+    <div class="tel-affichage">
+      <a class="tel-rond tel-rond-discret tel-masquer" href="${ROUTE_TELEPHONE}" aria-label="Masquer le clavier">${iconeTelephone("masquer")}</a>
+      <label class="sr-only" for="numero-compose">Numéro à appeler</label>
+      <input id="numero-compose" class="tel-champ" inputmode="none" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="24" placeholder="Entrez un numéro" value="${echapper(formaterNumeroNA(numero))}"${bloque}>
+      <button type="button" class="tel-rond tel-rond-discret tel-effacer" data-effacer-touche aria-label="Effacer le dernier chiffre"${bloque}>${iconeTelephone("effacer")}</button>
+    </div>
+    <p class="sr-only" id="numero-annonce" role="status"></p>
+    <div class="tel-touches" role="group" aria-label="Clavier téléphonique">${touches}</div>
+    <button type="button" class="tel-appeler" data-appeler-numero${bloque}>${iconeTelephone("appeler")}<span>Appeler</span></button>
+  </section>`;
+}
+
+/* ---------- Mon numéro ---------- */
+
+export function htmlMonNumero({ numero = "", suspendu = false, recuperation = "" } = {}) {
+  const suspension = suspendu
+    ? `<p class="notice">La ligne est suspendue sur l’appareil perdu. Le numéro ${echapper(formaterNumeroNA(numero))} reste le vôtre.</p>`
+    : "";
+  return `<div class="tel-mon-numero">
+    <a class="btn btn-avec-icone tel-retour" href="${ROUTE_TELEPHONE}">${iconeTelephone("precedent")}<span>Retour au téléphone</span></a>
+    <section class="panel numero-carte" aria-labelledby="mon-numero-titre">
+      <h2 class="etiquette" id="mon-numero-titre">Mon numéro</h2>
+      <p class="fait-valeur">${echapper(formaterNumeroNA(numero))}</p>
+      <p>Ce numéro est à vous. Vous le gardez même si vous changez de téléphone, et même quand vous appelez depuis l’accueil.</p>
+    </section>
+    ${suspension}
+    <section class="panel tel-explications" aria-labelledby="telephoner-titre">
+      <h2 id="telephoner-titre">Comment téléphoner d’ici</h2>
+      <ul>
+        <li><strong>Sur un téléphone.</strong> Touchez Appeler, puis acceptez les autorisations demandées, comme le micro.</li>
+        <li><strong>Sur un ordinateur.</strong> Branchez un casque d’écoute avec micro, puis appelez.</li>
+        <li>Votre message d’accueil est votre voix. Votre NIP ne s’affiche jamais ici.</li>
+      </ul>
+      <div class="actions"><button type="button" class="btn" data-tester-audio>Tester l’audio</button></div>
+    </section>
+    ${recuperation}
+  </div>`;
+}
+
+/* ---------- Page ---------- */
+
+export function ongletsTelephone({ nonLus = 0 } = {}) {
+  return [
+    { id: "recents", texte: "Récents", href: hrefTelephone("recents"), icone: iconeTelephone("recents") },
+    { id: "contacts", texte: "Contacts", href: hrefTelephone("contacts"), icone: iconeTelephone("contacts") },
+    { id: "messagerie", texte: "Messagerie vocale", href: hrefTelephone("messagerie"), icone: iconeTelephone("messagerie"), compteur: nonLus, compteurLibelle: nonLus > 1 ? "messages non lus" : "message non lu" },
+  ];
+}
+
+export function htmlPageTelephone({ segment = null, numero = "", suspendu = false, nonLus = 0, recents = "", contacts = "", messagerie = "", monNumero = "", clavier = "" } = {}) {
+  const etat = etatTelephone(segment);
+  if (etat.numero) return `<div class="telephone-app" data-ecran="numero">${monNumero}</div>`;
+  const panneaux = { recents, contacts, messagerie };
+  const onglets = segmenteHtml({ libelle: "Téléphone", onglets: ongletsTelephone({ nonLus }), actif: etat.onglet, panneauId: "panneau-telephone", variante: "canaux" });
+  const suspension = suspendu
+    ? `<p class="notice">La ligne est suspendue sur l’appareil perdu. Le numéro ${echapper(formaterNumeroNA(numero))} reste le vôtre.</p>`
+    : "";
+  return `<div class="telephone-app" data-ecran="${etat.onglet}" data-clavier="${etat.clavier ? "ouvert" : "ferme"}">
+    ${suspension}
+    <div class="telephone-corps">
+      <div class="telephone-principal">
+        <a class="tel-chip-numero" href="${ROUTE_TELEPHONE}/numero"><span class="tel-chip-icone">${iconeTelephone("info")}</span><span class="tel-chip-texte">Mon numéro</span><span class="tel-numero-ligne">${echapper(formaterNumeroNA(numero))}</span></a>
+        ${onglets}
+        <div id="panneau-telephone" class="segmente-panneau tel-panneau" role="tabpanel" aria-labelledby="onglet-panneau-telephone-${etat.onglet}" tabindex="0">${panneaux[etat.onglet]}</div>
+      </div>
+      ${clavier}
+    </div>
+    <div class="tel-fab-zone"><a class="tel-fab" href="${ROUTE_TELEPHONE}/clavier">${iconeTelephone("clavier")}<span>Clavier</span></a></div>
+  </div>`;
+}
