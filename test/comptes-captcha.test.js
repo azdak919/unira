@@ -724,12 +724,17 @@ test("la connexion exige l’antirobot, et une solution ne sert qu’une fois", 
 test("la page de connexion lance l’antirobot seule, sans case à cocher", async () => {
   const page = await appel("/connexion", { env: milieu() });
   const formulaire = page.texte.slice(page.texte.indexOf('id="formulaire-connexion"'), page.texte.indexOf("</form>", page.texte.indexOf('id="formulaire-connexion"')));
+  assert.match(formulaire, /id="formulaire-connexion"[^>]*novalidate/);
   assert.match(formulaire, /<altcha-widget id="altcha-connexion" class="altcha-discret" auto="onload" challengeurl="\/captcha"/);
   assert.match(formulaire, /Protection antirobot : vérifiée/);
   assert.doesNotMatch(formulaire, /Je ne suis pas un robot/);
+  assert.doesNotMatch(formulaire, /Vérification en cours/);
+  assert.match(formulaire, /&quot;waitAlert&quot;:&quot;&quot;/);
   const client = readFileSync(new URL("../js/connexion-compte.js", import.meta.url), "utf8");
   assert.match(client, /function attendreCaptcha/);
   assert.match(client, /if \(!\(await attendreCaptcha\(form\)\)\)/);
+  assert.match(client, /Vérification antirobot…/);
+  assert.doesNotMatch(client, /\balert\s*\(/);
 });
 
 test("le défi est assez coûteux pour un robot, sans dépasser le plafond", async () => {
