@@ -207,3 +207,12 @@ test("/courriel/verification exige une session et une solution neuve", async () 
   const get = await requete("/courriel/verification", { cookie });
   assert.equal(get.status, 405);
 });
+
+test("sur un grand écran, les dossiers forment une colonne à gauche et la page ne défile pas", () => {
+  const css = readFileSync(new URL("../css/unira.css", import.meta.url), "utf8");
+  const bloc = css.slice(css.indexOf("@media (min-width: 75rem) {\n  .courriel-app {"));
+  assert.ok(bloc.length > 0);
+  assert.match(bloc, /grid-template-columns: 13\.5rem minmax\(0, 1fr\);/);
+  assert.match(bloc, /\.courriel-app \.courriel-barre \.courriel-filtres \{\s*display: flex;\s*flex-direction: column;/);
+  assert.match(bloc, /overflow: auto;/);
+});

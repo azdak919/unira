@@ -5112,3 +5112,84 @@ html.leger #audio-son-test.en-cours::before { animation: none; }
 }
 .verif-envoi p { margin: 0; }
 .verif-envoi altcha-widget { display: block; max-width: 22rem; }
+
+/* Grand écran : les dossiers dans une colonne à gauche, comme un logiciel de courriel.
+   Trois colonnes (dossiers, liste, lecture) qui tiennent dans la fenêtre : la page ne défile pas,
+   chaque colonne défile seule. Plus étroit, la barre du haut reste. */
+@media (min-width: 75rem) {
+  .courriel-app {
+    display: grid;
+    grid-template-columns: 13.5rem minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+    gap: 0.75rem;
+    align-items: stretch;
+  }
+  .courriel-app .courriel-barre,
+  .courriel-app.est-lecture .courriel-barre {
+    display: flex;
+    flex-direction: column;
+    flex-wrap: nowrap;
+    align-items: stretch;
+    gap: 0.5rem;
+    min-height: 0;
+    overflow: auto;
+    overscroll-behavior: contain;
+  }
+  .courriel-app .courriel-barre > .btn.primary { width: 100%; }
+  .courriel-app .courriel-barre .courriel-filtres {
+    display: flex;
+    flex-direction: column;
+    gap: 0.125rem;
+    width: 100%;
+  }
+  .courriel-app .courriel-barre .courriel-filtres button {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    width: 100%;
+    min-height: 2.5rem;
+    padding: 0.375rem 0.625rem;
+    border: 0;
+    border-radius: var(--rayon-menu);
+    font-size: 0.9375rem;
+    text-align: left;
+    white-space: normal;
+  }
+  .courriel-app .courriel-barre .courriel-filtres button > :first-child,
+  .courriel-app .courriel-barre .courriel-filtres button > :last-child { margin-inline: 0; }
+  .courriel-app .courriel-barre .courriel-filtres button .pilule-texte { min-width: 0; overflow-wrap: anywhere; }
+  /* Les dossiers de la personne, sous un filet. */
+  .courriel-app .courriel-filtres .filtre-pilule:not(.pilule-perso):not(.pilule-ajout) + .pilule-perso,
+  .courriel-app .courriel-filtres .filtre-pilule:not(.pilule-perso):not(.pilule-ajout) + .pilule-ajout {
+    margin-top: 0.375rem;
+    position: relative;
+  }
+  .courriel-app .courriel-filtres .filtre-pilule:not(.pilule-perso):not(.pilule-ajout) + .pilule-perso::before,
+  .courriel-app .courriel-filtres .filtre-pilule:not(.pilule-perso):not(.pilule-ajout) + .pilule-ajout::before {
+    content: "";
+    position: absolute;
+    inset: -0.25rem 0.625rem auto;
+    border-top: 1px solid var(--border);
+  }
+  .courriel-app .courriel-filtres .pilule-ajout { color: var(--muted-foreground); font-size: 0.875rem; }
+  .courriel-app .dossier-form,
+  .courriel-app .dossier-gestion { grid-template-columns: 1fr; padding-top: 0.5rem; }
+  .courriel-app .dossier-gestion .actions { display: flex; flex-wrap: nowrap; gap: 0.375rem; }
+  .courriel-app .dossier-gestion .btn,
+  .courriel-app .dossier-form .btn {
+    flex: 1 1 0;
+    min-width: 0;
+    min-height: 2.5rem;
+    padding: 0.25rem 0.5rem;
+    font-size: 0.875rem;
+    white-space: normal;
+  }
+  .courriel-app .dossier-nom { font-size: 0.875rem; color: var(--muted-foreground); }
+  .courriel-app .dossier-form-ligne input { flex-basis: 100%; }
+  .courriel-app .courriel-quota { order: 10; margin: auto 0 0; padding-top: 0.5rem; font-size: 0.8125rem; }
+  .courriel-app .courriel-corps {
+    grid-template-columns: minmax(18rem, 38%) minmax(0, 1fr);
+    min-height: 0;
+  }
+}
