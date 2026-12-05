@@ -15,13 +15,13 @@ import { accesCompletActif, accesEquipeActif, listeAcces, nouvelId } from "./sto
 
 export const STADES = [
   { id: 1, nom: "Ça presse", sens: "Un besoin urgent. On s’occupe d’abord de l’essentiel, avec de l’aide tout de suite." },
-  { id: 2, nom: "On en parle", sens: "La situation pèse. On met des mots dessus et on regarde ce qui est possible, à votre rythme." },
+  { id: 2, nom: "On en parle", sens: "La situation pèse. On met des mots dessus et on regarde ce qui est possible, à votre rythme.", sensEquipe: "La situation pèse. On met des mots dessus et on regarde ce qui est possible, au rythme de la personne." },
   { id: 3, nom: "On s’organise", sens: "Un plan prend forme. On choisit une première étape et ce qu’il faut pour la faire." },
   { id: 4, nom: "Ça avance", sens: "Des démarches sont en cours et donnent des résultats. Il peut encore y avoir des hauts et des bas." },
   { id: 5, nom: "Ça tient", sens: "C’est stable pour le moment. On garde ce qui marche ; l’aide reste là au besoin." },
 ];
 
-export const SANS_REPERE = { id: 0, nom: "Pas encore regardé", sens: "Rien n’est noté. On en parle seulement si vous le voulez." };
+export const SANS_REPERE = { id: 0, nom: "Pas encore regardé", sens: "Rien n’est noté. On en parle seulement si vous le voulez.", sensEquipe: "Rien n’est noté. On en parle seulement si la personne le veut." };
 
 // Domaines retenus après lecture de l’Outcomes Star (10 domaines), de la Self-Sufficiency
 // Matrix (17 à 19 selon la version) et de sa version néerlandaise (11). Le domaine
@@ -268,6 +268,13 @@ export const MODELES_QUESTIONS = [
 export function stade(id) {
   return STADES.find((item) => item.id === Number(id)) || SANS_REPERE;
 }
+
+/** Description du stade : « vous » du côté de la personne, formulation d’équipe sinon. */
+export function texteSens(repere, role = "membre") {
+  if (role === "intervenant" && repere.sensEquipe) return repere.sensEquipe;
+  return repere.sens;
+}
+
 
 export function domaine(id) {
   return DOMAINES.find((item) => item.id === id) || null;

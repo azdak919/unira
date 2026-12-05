@@ -56,6 +56,15 @@ test("échelle : cinq stades en mots, jamais de pourcentage ni de score", () => 
   const carte = htmlCarteDomaine(personne, DOMAINES[0], { role: "membre", personneId: "mathieu", prenom: "Mathieu" });
   assert.doesNotMatch(carte, /\d+\s?%|\b\d\s?\/\s?5\b|score/i);
   assert.match(carte, /Ça avance/);
+  const emploi = DOMAINES.find((item) => item.id === "emploi");
+  const vuePersonne = htmlCarteDomaine(personne, emploi, { role: "membre", personneId: "mathieu", prenom: "Mathieu" });
+  const vueEquipe = htmlCarteDomaine(personne, emploi, { role: "intervenant", personneId: "mathieu", prenom: "Mathieu" });
+  assert.match(vuePersonne, /à votre rythme/);
+  assert.doesNotMatch(vueEquipe, /à votre rythme|si vous le voulez/);
+  assert.match(vueEquipe, /au rythme de la personne/);
+  const revenu = htmlCarteDomaine(personne, DOMAINES.find((item) => item.id === "revenu"), { role: "membre", personneId: "mathieu", prenom: "Mathieu" });
+  assert.match(revenu, /Retour depuis «\u00A0Ça avance\u00A0»/);
+  assert.doesNotMatch(revenu, /depuis « /);
 });
 
 test("domaines : dix domaines, justice et consommation facultatifs, logement sans prérequis", () => {

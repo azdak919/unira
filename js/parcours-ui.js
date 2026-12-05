@@ -22,6 +22,7 @@ import {
   questionsTraitees,
   stade,
   stadeActuel,
+  texteSens,
 } from "./parcours.js";
 
 const SENS = {
@@ -35,6 +36,11 @@ export const ROUTE_ECHELLE = "parcours/echelle";
 
 function sansNumero(nom) {
   return echapper(nom);
+}
+
+/** Guillemets typographiques collés au mot par une espace insécable. */
+function entreGuillemets(texte) {
+  return `« ${echapper(texte)} »`;
 }
 
 /** Ligne de progression : cinq segments pleins jusqu’au stade, et le nom du stade à côté (pas seulement la couleur). */
@@ -75,7 +81,7 @@ function changementRecent(liste) {
   if (!derniere) return "";
   if (derniere.sens === "debut") return `<p class="meta parcours-depuis">Depuis ${echapper(formaterAvecArticle(derniere.date))}</p>`;
   const verbe = derniere.sens === "recul" ? "Retour depuis" : "Avant";
-  return `<p class="meta parcours-depuis">Depuis ${echapper(formaterAvecArticle(derniere.date))} · ${verbe} « ${echapper(stade(derniere.de).nom)} »</p>`;
+  return `<p class="meta parcours-depuis">Depuis ${echapper(formaterAvecArticle(derniere.date))} · ${verbe} ${entreGuillemets(stade(derniere.de).nom)}</p>`;
 }
 
 function radiosStades(nom, actuel, prefixe, avecSens = true) {
@@ -87,7 +93,7 @@ function formulaireStade(d, actuel, options) {
   const { role, personneId, prenom, enAttente } = options;
   const id = `stade-${role}-${d.id}`;
   if (role === "intervenant") {
-    if (enAttente) return `<p class="parcours-attente"><span class="pill pill-recue">Proposition envoyée</span> <span class="meta">${echapper(prenom)} n’a pas encore répondu : « ${echapper(stade(enAttente.proposition.vers).nom)} ».</span></p>`;
+    if (enAttente) return `<p class="parcours-attente"><span class="pill pill-recue">Proposition envoyée</span> <span class="meta">${echapper(prenom)} n’a pas encore répondu : ${entreGuillemets(stade(enAttente.proposition.vers).nom)}.</span></p>`;
     return `<details class="doc-details parcours-modifier">
       <summary>Proposer un changement</summary>
       <form class="parcours-form" data-action="parcours-proposer" novalidate>
@@ -128,7 +134,7 @@ export function htmlCarteDomaine(personne, d, options) {
     <p class="parcours-stade"><strong>${sansNumero(s.nom)}</strong></p>
     ${htmlLigne(n)}
     <p class="sr-only">${echapper(descriptionLigne(n))}</p>
-    <p class="parcours-sens">${echapper(s.sens)}</p>
+    <p class="parcours-sens">${echapper(texteSens(s, options.role))}</p>
     ${changementRecent(liste)}
     ${d.note ? `<p class="meta parcours-note">${echapper(d.note)}</p>` : ""}
     <div class="parcours-etapes">
@@ -140,8 +146,8 @@ export function htmlCarteDomaine(personne, d, options) {
   </article>`;
 }
 
-export function htmlLegende() {
-  const items = STADES.map((item) => `<li><span class="parcours-legende-marque" data-stade="${item.id}" aria-hidden="true"></span><span><strong>${echapper(item.nom)}</strong> <span class="meta">${echapper(item.sens)}</span></span></li>`).join("");
+export function htmlLegende(role = "membre") {
+  const items = STADES.map((item) => `<li><span class="parcours-legende-marque" data-stade="${item.id}" aria-hidden="true"></span><span><strong>${echapper(item.nom)}</strong> <span class="meta">${echapper(texteSens(item, role))}</span></span></li>`).join("");
   return `<details class="panel replie parcours-legende">
     <summary>Les cinq stades</summary>
     <div class="replie-corps">
@@ -158,8 +164,8 @@ export function htmlFrise(personne, options = {}) {
   const ligne = (entree) => {
     const d = domaine(entree.domaine);
     const passage = entree.sens === "debut"
-      ? `« ${echapper(stade(entree.stade).nom)} »`
-      : `« ${echapper(stade(entree.de).nom)} » → « ${echapper(stade(entree.stade).nom)} »`;
+      ? entreGuillemets(stade(entree.stade).nom)
+      : `${entreGuillemets(stade(entree.de).nom)} → ${entreGuillemets(stade(entree.stade).nom)}`;
     return `<li class="frise-point" data-sens="${entree.sens}">
       <span class="frise-marque" aria-hidden="true"></span>
       <div class="frise-corps">
@@ -218,8 +224,8 @@ export function htmlQuestionMembre(question, personne) {
       <form class="parcours-form" data-action="parcours-repondre" novalidate>
         <input type="hidden" name="question" value="${echapper(question.id)}">
         ${enteteQuestion(question)}
-        <h3 id="${id}-titre">Passer à « ${echapper(stade(p.vers).nom)} » ?</h3>
-        <p class="meta">Aujourd’hui : « ${echapper(stade(stadeActuel(personne, p.domaine).stade).nom)} ». « ${echapper(stade(p.vers).nom)} » veut dire : ${echapper(stade(p.vers).sens.charAt(0).toLocaleLowerCase("fr-CA") + stade(p.vers).sens.slice(1))}</p>
+        <h3 id="${id}-titre">Passer à ${entreGuillemets(stade(p.vers).nom)} ?</h3>
+        <p class="meta">Aujourd’hui : ${entreGuillemets(stade(stadeActuel(personne, p.domaine).stade).nom)}. ${entreGuillemets(stade(p.vers).nom)} veut dire : ${echapper(texteSens(stade(p.vers), "membre").charAt(0).toLocaleLowerCase("fr-CA") + texteSens(stade(p.vers), "membre").slice(1))}</p>
         ${question.contexte ? `<p class="parcours-contexte">${echapper(question.contexte)}</p>` : ""}
         <fieldset class="choix-groupe" data-choix="decision-${echapper(question.id)}"><legend class="sr-only">Votre réponse</legend><div class="choix-cases">
           <label class="ligne-choix"><input type="radio" name="decision" value="oui"> Oui, c’est juste</label>
@@ -262,7 +268,7 @@ export function htmlHistoriqueQuestions(personne, options = {}) {
   if (!liste.length) return `<p class="empty-state">Aucune réponse pour le moment.</p>`;
   const ligne = (question) => {
     const d = domaine(question.domaine);
-    const titre = question.type === "stade" ? `${d?.nom || ""} : « ${stade(question.proposition?.vers).nom} » ?` : question.titre;
+    const titre = question.type === "stade" ? `${d?.nom || ""} : « ${stade(question.proposition?.vers).nom} » ?` : question.titre;
     const sans = question.statut === "sans-reponse";
     const auteur = role === "membre" ? `Posée par ${question.auteur?.nom}` : `Posée par ${question.auteur?.nom} (${question.auteur?.organisme})`;
     const libelles = Array.isArray(question.reponse?.libelles) && question.reponse.libelles.length > 1 ? question.reponse.libelles.join(" · ") : "";
@@ -283,7 +289,7 @@ export function htmlAttenteIntervenant(personne) {
   const liste = questionsEnAttente(personne);
   if (!liste.length) return "";
   const lignes = liste.map((question) => {
-    const titre = question.type === "stade" ? `${domaine(question.domaine)?.nom} : « ${stade(question.proposition.vers).nom} » ?` : question.titre;
+    const titre = question.type === "stade" ? `${domaine(question.domaine)?.nom} : « ${stade(question.proposition.vers).nom} » ?` : question.titre;
     return `<li><span><strong>${echapper(titre)}</strong><span class="meta">Envoyée ${echapper(formaterAvecArticle(question.date, question.heure))} · ${echapper(libelleType(question.type))}</span></span><button type="button" class="btn btn-discret" data-parcours-retirer="${echapper(question.id)}" data-personne="${echapper(personne.id)}">Retirer</button></li>`;
   }).join("");
   return `<ul class="parcours-attentes">${lignes}</ul>`;
@@ -430,8 +436,8 @@ export const SOURCES = [
   },
 ];
 
-export function htmlEchelle(retour) {
-  const stades = STADES.map((item) => `<li><span class="parcours-legende-marque" data-stade="${item.id}" aria-hidden="true"></span><span><strong>${echapper(item.nom)}</strong> <span class="meta">${echapper(item.sens)}</span></span></li>`).join("");
+export function htmlEchelle(retour, role = "membre") {
+  const stades = STADES.map((item) => `<li><span class="parcours-legende-marque" data-stade="${item.id}" aria-hidden="true"></span><span><strong>${echapper(item.nom)}</strong> <span class="meta">${echapper(texteSens(item, role))}</span></span></li>`).join("");
   const domaines = DOMAINES.map((d) => `<li><strong>${echapper(d.nom)}</strong> <span class="meta">${echapper(d.couvre)}</span></li>`).join("");
   const sources = SOURCES.map((s) => `<li class="source"><p><strong>${echapper(s.titre)}</strong></p><p class="meta">${echapper(s.ref)} <a href="${echapper(s.lien)}" rel="noopener" target="_blank">Lire la source<span class="sr-only"> (nouvel onglet)</span></a></p><p>${echapper(s.apport)}</p></li>`).join("");
   return `<div class="parcours-echelle">

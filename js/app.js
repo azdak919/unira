@@ -1627,7 +1627,7 @@ function vueParcoursIntervenant(personne) {
       <h2 id="parcours-domaines-titre">Domaines</h2>
       ${htmlPrincipes("#/intervenant/parcours/echelle")}
       ${htmlCartes(personne, { role: "intervenant", personneId: personne.id, prenom: personne.prenom })}
-      ${htmlLegende()}
+      ${htmlLegende("intervenant")}
     </section>
     <div class="parcours-duo">
       <section class="section parcours-section" aria-labelledby="parcours-questions-titre">
@@ -2507,7 +2507,7 @@ function titreDe(route) {
   }
   if (route.vue === "personnes" && route.id) {
     const personne = trouverPersonne(personnes, route.id);
-    if (personne && route.sous === "parcours") return `Parcours de ${nomComplet(personne)}`;
+    if (personne && route.sous === "parcours") return "Parcours";
     return personne ? nomComplet(personne) : "Personne introuvable";
   }
   return {
@@ -2555,7 +2555,7 @@ function corpsDe(route) {
   if (route.vue === "papiers") return vuePapiers("intervenant", route.sous);
   if (route.vue === "pres") return vuePres("intervenant");
   if (route.vue === "support") return vueSupport("intervenant");
-  if (route.vue === "parcours") return htmlEchelle("#/intervenant/tableau");
+  if (route.vue === "parcours") return htmlEchelle("#/intervenant/tableau", "intervenant");
   return vueInconnue("intervenant");
 }
 

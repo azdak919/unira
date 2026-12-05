@@ -16,6 +16,8 @@ Le parcours montre où en est une personne dans chaque domaine de sa vie, avec d
 
 Un domaine sans repère affiche « Pas encore regardé ».
 
+Dans la vue de l’équipe, deux formulations passent à la troisième personne : « au rythme de la personne » (au lieu de « à votre rythme ») et « si la personne le veut » (au lieu de « si vous le voulez »). La personne continue de voir le « vous ».
+
 ## Règles
 
 1. **Jamais de note ni de pourcentage.** Un stade est un mot. On n’additionne jamais les domaines et on ne calcule aucun score global. L’outil sert à suivre une personne avec elle, pas à classer des gens ou des organismes (Johnson et Pleace, 2016).
