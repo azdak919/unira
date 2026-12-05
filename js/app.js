@@ -194,7 +194,7 @@ import {
 } from "./appel.js";
 import { memoriserRetour, transmettreRetour } from "./retours.js";
 import { demarrerMinuteur } from "./minuteur-session.js";
-import { demarrerBarreMobile, rendreBarreMobile } from "./barre-mobile.js";
+import { demarrerBarreMobile, libelleCourt, rendreBarreMobile } from "./barre-mobile.js";
 import { demarrerAppli, destinationFermeture } from "./appli.js";
 import { coffreResteOuvert, htmlCoffreVerrouille, motFourni } from "./coffre.js";
 import { brancherCanevas, remplacerApercuFichier } from "./canevas-signature.js";
@@ -2476,7 +2476,9 @@ function remplirNavigation(route) {
       ? `<span class="nav-badge">${attente}<span class="sr-only">${etiquette}</span></span>`
       : "";
     elementsMobile.push({ role: route.role, vue, libelle, symbole, chemin: chemin || vue, attente, etiquette: etiquette.trim(), actuel: vue === courant });
-    return `<a href="#/${route.role}/${chemin || vue}"${actuel}>${icone(symbole)}${echapper(libelle)}${badge}</a>`;
+    // Deux libellés : le long pour la barre latérale, le court pour le rail d’icônes (demi-écran).
+    const court = libelleCourt(vue, libelle);
+    return `<a href="#/${route.role}/${chemin || vue}"${actuel} title="${echapper(libelle)}">${icone(symbole)}<span class="nav-libelle">${echapper(libelle)}</span><span class="nav-court">${echapper(court)}</span>${badge}</a>`;
   }).join("");
   // Téléphone : la même liste, en barre d’onglets et en grille « Plus ».
   rendreBarreMobile(route.role, elementsMobile, icone);

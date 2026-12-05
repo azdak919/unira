@@ -1,0 +1,33 @@
+/* Démo Unira — AGPL-3.0-or-later. Copyright (C) 2026 Azdak.
+   Demi-écran et fenêtres étroites : la plateforme s’ajuste à la place qu’elle a. */
+
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+
+const css = readFileSync(new URL("../css/unira.css", import.meta.url), "utf8");
+const app = readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
+const index = readFileSync(new URL("../index.html", import.meta.url), "utf8");
+
+test("de 48 à 75 rem, la barre latérale devient un rail d’icônes à libellés courts", () => {
+  const rail = css.slice(css.indexOf("@media (min-width: 48rem) and (max-width: 74.99rem) {\n  .admin-app {"));
+  assert.match(rail, /grid-template-columns: 5\.5rem minmax\(0, 1fr\);/);
+  assert.match(rail, /\.admin-nav \.nav-libelle \{ display: none; \}/);
+  assert.match(rail, /\.admin-nav \.nav-court \{ display: block;/);
+  assert.match(app, /<span class="nav-libelle">\$\{echapper\(libelle\)\}<\/span><span class="nav-court">\$\{echapper\(court\)\}<\/span>/);
+  assert.match(app, /title="\$\{echapper\(libelle\)\}"/);
+  assert.match(index, /<span class="nav-court">Démo<\/span>/);
+  assert.match(index, /<p class="pied-licence"><span class="nav-libelle">Logiciel libre · <\/span><a href="\/licences\/">AGPL-3\.0<\/a>/);
+});
+
+test("l’en-tête passe à la ligne au lieu d’écraser le titre", () => {
+  assert.match(css, /\.admin-header \{\s*display: flex;\s*flex-wrap: wrap;/);
+  assert.match(css, /#titre \{\s*flex: 1 1 14rem;\s*min-width: min\(14rem, 100%\);/);
+});
+
+test("l’accueil et le calendrier se règlent sur la largeur du contenu (requêtes de conteneur)", () => {
+  assert.match(css, /#admin-main \{ container: contenu \/ inline-size; \}/);
+  assert.match(css, /@container contenu \(min-width: 46rem\) \{\s*\.accueil-grille/);
+  assert.match(css, /@container \(min-width: 31rem\) \{\s*\.accueil-actions \.cartes-action/);
+  assert.match(css, /@container \(max-width: 28rem\) \{\s*\.calendrier-apercu \.calendrier-entete \{ flex-wrap: wrap; \}/);
+});
