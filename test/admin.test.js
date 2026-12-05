@@ -557,7 +557,7 @@ test("un signalement traité se retire après confirmation, et l’événement v
     types: "Affichage",
     ecran: "Accueil",
     description: "Bouton trop petit.",
-  }, 2_000, { capture: { type: "image/jpeg", base64: "aabb" }, journal: { entrees: [] } });
+  }, 2_000, { capture: { type: "image/jpeg", base64: "aabb" }, journal: { app: { version: "demo-2026.12" }, contexte: { ecran: "Accueil" }, entrees: [] } });
   assert.equal(garde.ok, true);
   assert.equal(cible.ok, true);
   const { cookie, jeton } = await ouvrirAdmin(env);
@@ -568,8 +568,9 @@ test("un signalement traité se retire après confirmation, et l’événement v
   assert.match(page.texte, /Confirmer le retrait/);
   assert.match(page.texte, /Cette action est définitive/);
   assert.match(page.texte, /data-annuler>Annuler</);
-  assert.match(page.texte, /Journal technique \(0 entrée\)/);
-  assert.match(page.texte, /Aucune entrée\./);
+  assert.match(page.texte, /<h3>Journal technique<\/h3>/);
+  assert.match(page.texte, /Entrées : aucune/);
+  assert.doesNotMatch(page.texte, /Aucune entrée/);
 
   const refuse = await appel("/admin", {
     env, method: "POST", cookie,

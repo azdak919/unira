@@ -99,14 +99,14 @@ const navigateur = await chromium.launch({
 });
 
 const vues = [
-  { theme: "clair", largeur: 1280, hauteur: 900, confirmation: false, journal: true },
-  { theme: "clair", largeur: 1280, hauteur: 900, confirmation: true, journal: false },
-  { theme: "sombre", largeur: 1280, hauteur: 900, confirmation: false, journal: true },
-  { theme: "sombre", largeur: 1280, hauteur: 900, confirmation: true, journal: false },
-  { theme: "clair", largeur: 390, hauteur: 844, confirmation: false, journal: true },
-  { theme: "clair", largeur: 390, hauteur: 844, confirmation: true, journal: false },
-  { theme: "sombre", largeur: 390, hauteur: 844, confirmation: false, journal: true },
-  { theme: "sombre", largeur: 390, hauteur: 844, confirmation: true, journal: false },
+  { theme: "clair", largeur: 1280, hauteur: 900, confirmation: false },
+  { theme: "clair", largeur: 1280, hauteur: 900, confirmation: true },
+  { theme: "sombre", largeur: 1280, hauteur: 900, confirmation: false },
+  { theme: "sombre", largeur: 1280, hauteur: 900, confirmation: true },
+  { theme: "clair", largeur: 390, hauteur: 844, confirmation: false },
+  { theme: "clair", largeur: 390, hauteur: 844, confirmation: true },
+  { theme: "sombre", largeur: 390, hauteur: 844, confirmation: false },
+  { theme: "sombre", largeur: 390, hauteur: 844, confirmation: true },
 ];
 
 function boite(el) {
@@ -142,10 +142,6 @@ for (const vue of vues) {
   }, vue.theme);
   const page = await contexte.newPage();
   await page.goto(`${ORIGINE}/admin?onglet=signalements`, { waitUntil: "networkidle" });
-  if (vue.journal) {
-    const journal = page.locator(".fiche-journal").first();
-    if (await journal.count()) await journal.evaluate((el) => { el.open = true; });
-  }
   if (vue.confirmation) {
     await page.locator(".confirmer summary").first().click();
     await page.locator(".confirmer-actions button.danger").first().waitFor();
@@ -158,18 +154,30 @@ for (const vue of vues) {
       actuel: a.getAttribute("aria-current") === "page",
       ...boite(a),
     }));
-    const stats = [...document.querySelectorAll(".etat li")].map((li) => ({
-      texte: (li.querySelector("span")?.textContent || "").trim(),
-      ...boite(li),
-    }));
+    const stats = [...document.querySelectorAll(".etat li")].map((li) => {
+      const label = li.querySelector("span");
+      const valeur = li.querySelector("strong");
+      const ligneLabel = label?.getClientRects()[0];
+      const ligneValeur = valeur?.getClientRects()[0];
+      return {
+        texte: (label?.textContent || "").trim(),
+        valeur: (valeur?.textContent || "").trim(),
+        lignesLabel: label?.getClientRects().length ?? 0,
+        lignesValeur: valeur?.getClientRects().length ?? 0,
+        baseLabel: ligneLabel ? Math.round(ligneLabel.bottom) : null,
+        baseValeur: ligneValeur ? Math.round(ligneValeur.bottom) : null,
+        ...boite(li),
+      };
+    });
     const nav = document.querySelector(".onglets-admin");
     const fiche = document.querySelector(".fiche");
     const titre = document.querySelector(".fiche-texte strong");
     const resume = document.querySelector(".confirmer summary");
     const confirmer = document.querySelector(".confirmer-actions button.danger");
     const annuler = document.querySelector(".confirmer [data-annuler]");
-    const journalTitre = document.querySelector(".fiche-journal summary");
-    const videJournal = document.querySelector(".fiche-journal .vide");
+    const journalTitre = document.querySelector(".fiche-journal h3");
+    const journalPre = document.querySelector(".fiche-journal pre");
+    const description = document.querySelector(".fiche-texte p")?.textContent.trim() || "";
     const navBox = boite(nav);
     const actif = onglets.find((o) => o.actuel);
     const actifVisible = Boolean(actif && navBox && actif.x < navBox.x + navBox.w && actif.x + actif.w > navBox.x);
@@ -184,7 +192,9 @@ for (const vue of vues) {
       confirmer: boite(confirmer),
       annuler: boite(annuler),
       journalTitre: journalTitre?.textContent.trim() || "",
-      aucuneEntree: Boolean(videJournal && videJournal.textContent.includes("Aucune entrée")),
+      journalTexte: journalPre?.textContent || "",
+      journalPre: boite(journalPre),
+      description,
       actifVisible,
       fondConfirmer: confirmer ? getComputedStyle(confirmer).backgroundColor : "",
       fondResume: resume ? getComputedStyle(resume).backgroundColor : "",
@@ -207,11 +217,20 @@ for (const vue of vues) {
   if (vue.largeur === 390 && !m.actifVisible) erreurs.push(`${etiquette} : l’onglet actif n’est pas visible`);
 
   const lignesStats = [...new Set(m.stats.map((s) => s.y))];
+  const hauteursStats = [...new Set(m.stats.map((s) => s.h))];
   if (vue.largeur === 390) {
-    const uneRangee = lignesStats.length === 1 && m.stats.length === 3;
-    const empile = m.stats.length === 3 && lignesStats.length === 3 && m.stats.every((s) => s.w >= m.client - 40);
-    if (!uneRangee && !empile) {
-      erreurs.push(`${etiquette} : stats en ${lignesStats.length} rangée(s) (${m.stats.map((s) => s.texte + " y=" + s.y).join(", ")})`);
+    if (m.stats.length !== 3 || lignesStats.length !== 3) {
+      erreurs.push(`${etiquette} : les statistiques doivent être empilées (${lignesStats.length} rangée(s))`);
+    }
+    if (hauteursStats.length !== 1) erreurs.push(`${etiquette} : hauteurs de stats inégales ${hauteursStats}`);
+    if (m.stats.some((s) => s.w < m.client - 48)) {
+      erreurs.push(`${etiquette} : une rangée de stats n’est pas pleine largeur (${m.stats.map((s) => s.w).join(", ")})`);
+    }
+    if (m.stats.some((s) => s.lignesLabel !== 1 || s.lignesValeur !== 1)) {
+      erreurs.push(`${etiquette} : un libellé ou une valeur passe sur plusieurs lignes`);
+    }
+    if (m.stats.some((s) => s.baseLabel != null && s.baseValeur != null && Math.abs(s.baseLabel - s.baseValeur) > 1)) {
+      erreurs.push(`${etiquette} : libellé et valeur ne partagent pas la même ligne de base`);
     }
   } else if (lignesStats.length !== 1) {
     erreurs.push(`${etiquette} : stats pas sur une rangée à ${vue.largeur}`);
@@ -245,13 +264,18 @@ for (const vue of vues) {
       }
     }
   }
-  if (vue.journal && !/0 entrée/.test(m.journalTitre)) {
-    erreurs.push(`${etiquette} : titre de journal attendu « 0 entrée », reçu « ${m.journalTitre} »`);
+  if (m.journalTitre !== "Journal technique") {
+    erreurs.push(`${etiquette} : titre de journal attendu « Journal technique », reçu « ${m.journalTitre} »`);
   }
-  if (vue.journal && /0 entrées/.test(m.journalTitre)) {
-    erreurs.push(`${etiquette} : pluriel indésirable dans « ${m.journalTitre} »`);
+  if (!m.journalPre?.visible) erreurs.push(`${etiquette} : le bloc de journal n’est pas visible`);
+  if (!m.journalTexte.includes("Entrées : aucune")) erreurs.push(`${etiquette} : « Entrées : aucune » manquant dans le bloc`);
+  if (!m.journalTexte.includes("Application :")) erreurs.push(`${etiquette} : le contexte est absent du bloc`);
+  if (/Aucune entrée/.test(m.journalTexte) || /Aucun journal joint/.test(m.journalTexte)) {
+    erreurs.push(`${etiquette} : formulation contradictoire dans le journal`);
   }
-  if (vue.journal && !m.aucuneEntree) erreurs.push(`${etiquette} : « Aucune entrée. » manquant`);
+  if (m.description !== "Exemple traité, à retirer après vérification.") {
+    erreurs.push(`${etiquette} : le signalement de test n’est pas le même (« ${m.description} »)`);
+  }
 
   const suffixe = vue.confirmation ? "-confirmation" : "";
   const nom = `signalements-${vue.theme}-${vue.largeur}${suffixe}.png`;
@@ -264,6 +288,11 @@ serveur.close();
 
 const aGarder = new Set(vues.map((vue) => `signalements-${vue.theme}-${vue.largeur}${vue.confirmation ? "-confirmation" : ""}.png`));
 // Les anciennes captures partielles portent déjà un de ces noms.
+
+const journaux = [...new Set(mesuresVues.map((v) => v.mesures.journalTexte))];
+const descriptions = [...new Set(mesuresVues.map((v) => v.mesures.description))];
+if (journaux.length !== 1) erreurs.push(`Le journal n’est pas identique sur les ${mesuresVues.length} captures (${journaux.length} variantes).`);
+if (descriptions.length !== 1) erreurs.push("Le texte du signalement n’est pas identique sur toutes les captures.");
 
 if (erreurs.length) {
   console.error(JSON.stringify({ erreurs, apercu: mesuresVues.map((v) => ({
@@ -286,5 +315,8 @@ console.log(JSON.stringify(mesuresVues.map((v) => ({
   fiche: v.mesures.fiche,
   titre: v.mesures.titre,
   journalTitre: v.mesures.journalTitre,
+  journalTexte: v.mesures.journalTexte,
+  description: v.mesures.description,
+  statsBase: v.mesures.stats.map((s) => ({ texte: s.texte, h: s.h, w: s.w, y: s.y, base: [s.baseLabel, s.baseValeur], lignes: [s.lignesLabel, s.lignesValeur] })),
 })), null, 2));
 console.log("captures ok", [...aGarder].sort().join(" "));

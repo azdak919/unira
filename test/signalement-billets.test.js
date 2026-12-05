@@ -374,7 +374,8 @@ test("l’administration affiche la capture et le journal, et sert l’image à 
   assert.ok(cookieAdmin);
   const page = await (await http(env, "/admin?onglet=signalements", { cookie: cookieAdmin })).text();
   assert.match(page, new RegExp(`/admin/capture\\?id=${entree.id}`));
-  assert.match(page, /Journal technique \(2 entrées\)/);
+  assert.match(page, /<h3>Journal technique<\/h3>/);
+  assert.match(page, /Entrées : 2/);
   assert.match(page, /Échec pour \(courriel\)/);
   assert.doesNotMatch(page, /marie@exemple\.ca/);
   assert.match(page, /Le bouton ne répond pas\./);

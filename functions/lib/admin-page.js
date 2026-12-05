@@ -1,7 +1,7 @@
 /* Démo Unira — AGPL-3.0-or-later. Copyright (C) 2026 Charles Tison.
    Espace d’administration : comptes, liens, journal et réglages. */
 
-import { journalEnTexte } from "../../js/nettoyage-journal.js";
+import { journalAUnContexte, texteContexteJournal, texteEntreesJournal } from "../../js/nettoyage-journal.js";
 import { DUREES_LIEN } from "./liens.js";
 import { libelleMode, precisionMode } from "./migration-admin.js";
 import { REGLAGES_DEFAUT } from "./reglages.js";
@@ -392,9 +392,10 @@ const STYLE = `
     .fiche-pieces { flex: 1 1 100%; display: grid; gap: 0.625rem; min-width: 0; }
     .fiche-capture { display: block; width: fit-content; max-width: 100%; border: 1px solid var(--border); border-radius: var(--rayon-interne); overflow: hidden; background: var(--card); }
     .fiche-capture img { display: block; max-width: 100%; max-height: 18rem; height: auto; }
-    .fiche-journal summary { min-height: 2.75rem; display: flex; align-items: center; cursor: pointer; font-weight: 600; }
+    .fiche-journal h3 { margin: 0; font-size: inherit; font-weight: 600; }
+    .fiche-journal .vide { margin: 0.5rem 0 0; }
     .fiche-journal pre {
-      margin: 0.25rem 0 0;
+      margin: 0.5rem 0 0;
       padding: 0.625rem 0.75rem;
       max-height: 16rem;
       overflow: auto;
@@ -571,13 +572,6 @@ const STYLE = `
     :focus-visible { outline: 3px solid var(--ring); outline-offset: 2px; }
     @media (max-width: 40rem) {
       body { padding: 0.75rem 0.75rem calc(var(--reserve-quitter) + 0.75rem); }
-      .etat {
-        grid-template-columns: repeat(3, minmax(0, 1fr));
-        gap: 0.25rem;
-      }
-      .etat li { padding: 0.5rem; }
-      .etat span { font-size: 0.75rem; }
-      .etat strong { font-size: 1rem; }
       .durees { grid-template-columns: 1fr 1fr; border-radius: var(--rayon-carte); }
       .onglets-admin {
         display: flex;
@@ -624,6 +618,39 @@ const STYLE = `
       .confirmer, .confirmer-actions { flex-basis: 100%; width: 100%; }
       .confirmer-actions { justify-content: stretch; }
       .confirmer-actions button { flex: 1 1 100%; width: 100%; }
+    }
+    @media (max-width: 37.5rem) {
+      .etat {
+        grid-template-columns: 1fr;
+        gap: 0;
+        border: 1px solid var(--border);
+        border-radius: var(--rayon-interne);
+        background: var(--muted);
+        overflow: hidden;
+      }
+      .etat li {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 0.75rem;
+        box-sizing: border-box;
+        min-height: 2.75rem;
+        padding: 0.75rem;
+        border: 0;
+        border-top: 1px solid var(--border);
+        border-radius: 0;
+        background: transparent;
+      }
+      .etat li:first-child { border-top: 0; }
+      .etat span, .etat strong {
+        display: inline;
+        margin: 0;
+        font-size: 0.875rem;
+        line-height: 1.25;
+        overflow-wrap: normal;
+        white-space: nowrap;
+      }
+      .etat strong { font-size: 0.875rem; }
     }
 `;
 
@@ -841,20 +868,14 @@ function panneauLiens({ liens, jeton, lienCree, maintenant }) {
 
 const NOMS_FOURNISSEUR = { freescout: "FreeScout", courriel: "FreeScout par courriel" };
 
-function libelleJournalTechnique(n) {
-  const nombre = Number.isFinite(Number(n)) ? Number(n) : 0;
-  return nombre < 2 ? `${nombre} entrée` : `${nombre} entrées`;
-}
-
 function blocJournalTechnique(journal) {
-  const nombre = Array.isArray(journal?.entrees) ? journal.entrees.length : 0;
-  const titre = `Journal technique (${libelleJournalTechnique(nombre)})`;
-  if (nombre === 0) {
-    const brut = journalEnTexte(journal).replace(/\n*Entrées \(0\) :\n\(aucune\)\s*$/, "").trim();
-    const contexte = brut ? `<pre>${echapper(brut)}</pre>` : "";
-    return `<details class="fiche-journal"><summary>${titre}</summary>${contexte}<p class="vide">Aucune entrée.</p></details>`;
+  const contexte = texteContexteJournal(journal);
+  const aEntrees = Array.isArray(journal?.entrees) && journal.entrees.length > 0;
+  if (!journalAUnContexte(journal) && !aEntrees) {
+    return `<div class="fiche-journal"><h3>Journal technique</h3><p class="vide">Aucun journal joint.</p></div>`;
   }
-  return `<details class="fiche-journal"><summary>${titre}</summary><pre>${echapper(journalEnTexte(journal))}</pre></details>`;
+  const texte = [contexte, texteEntreesJournal(journal)].filter(Boolean).join("\n\n");
+  return `<div class="fiche-journal"><h3>Journal technique</h3><pre>${echapper(texte)}</pre></div>`;
 }
 
 function panneauSignalements(signalements, jeton) {
@@ -873,8 +894,8 @@ function panneauSignalements(signalements, jeton) {
     const capture = entree.a_capture
       ? `<a class="fiche-capture" href="/admin/capture?id=${encodeURIComponent(entree.id)}" target="_blank" rel="noopener"><img src="/admin/capture?id=${encodeURIComponent(entree.id)}" alt="Capture de l’écran jointe au signalement, contenus privés brouillés" loading="lazy"></a>`
       : "";
-    const journal = entree.journal ? blocJournalTechnique(entree.journal) : "";
-    return capture || journal ? `<div class="fiche-pieces">${capture}${journal}</div>` : "";
+    const journal = blocJournalTechnique(entree.journal);
+    return `<div class="fiche-pieces">${capture}${journal}</div>`;
   };
   const carte = (entree) => `<article class="fiche">
     <div class="fiche-entete">
