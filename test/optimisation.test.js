@@ -65,6 +65,11 @@ test("l’écran d’appel plein écran échoue puis se ferme", () => {
   assert.match(cours, />Clavier</);
   assert.match(cours, />Haut-parleur</);
   assert.match(cours, />Raccrocher</);
+  // Ordinateur : fenêtre flottante qu’on peut réduire ; avatar ; le focus va sur le nom.
+  assert.match(cours, /data-appel-reduire aria-expanded="true" aria-label="Réduire la fenêtre d’appel"/);
+  assert.match(cours, /class="appel-avatar"/);
+  assert.match(cours, /id="appel-plein-titre" tabindex="-1"/);
+  assert.match(htmlAppelPlein({ ...appel, reduit: true }, 1_000), /data-reduit="1"/);
   const rate = htmlAppelPlein(echec, echec.echec);
   assert.match(rate, /Appel non abouti/);
   assert.match(rate, /Aucun appel réel n’est passé/);
@@ -192,4 +197,18 @@ test("l’intervenant retire son accès, et le consentement déjà donné garde 
   assert.equal(note.trace.note, "Signé au comptoir.");
   assert.match(mathieu.accesEquipe.journal[0].action, /Consentement déjà donné/);
   assert.equal(enregistrerConsentementDeja(personnes, "mathieu", { acces: ["courrier"], libelle: "Courrier", lieu: "", date: "2026-12-03", heure: "10:30" }).ok, false);
+});
+
+test("appel sur ordinateur : fenêtre non modale ; Quitter rapidement reste visible", async () => {
+  const { readFileSync } = await import("node:fs");
+  const { initialesAppel } = await import("../js/appel.js");
+  const app = readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
+  const css = readFileSync(new URL("../css/unira.css", import.meta.url), "utf8");
+  assert.match(app, /const flottant = window\.matchMedia\("\(min-width: 48rem\)"\)\.matches;/);
+  assert.match(app, /if \(flottant\) boite\.show\(\);\s*else boite\.showModal\(\);/);
+  assert.match(css, /dialog\.appel-plein\.appel-flottant\[open\] \{\s*inset: auto/);
+  assert.match(css, /body:has\(dialog\[open\]:modal\) \.quitter-rapidement/);
+  assert.equal(initialesAppel("Samira Nguyen"), "SN");
+  assert.equal(initialesAppel("Numéro inconnu"), "");
+  assert.equal(initialesAppel("418 555-0199"), "");
 });
