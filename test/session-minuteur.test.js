@@ -190,19 +190,21 @@ test("pas de compte à rebours visible : l’en-tête n’a plus de minuteur", (
   assert.match(css, /grid-template-areas: "title actions";/);
 });
 
-test("avertissement calme 2 minutes avant (WCAG 2.2.1 : au moins 20 s), une seule action, sans mot de passe", () => {
+test("avertissement calme 1 minute avant (WCAG 2.2.1 : au moins 20 s), écran masqué, une seule action", () => {
   const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
   const css = readFileSync(new URL("../css/unira.css", import.meta.url), "utf8");
   const module = readFileSync(new URL("../js/minuteur-session.js", import.meta.url), "utf8");
-  assert.equal(SEUIL_AVERTIR_MS, 2 * MIN);
+  assert.equal(SEUIL_AVERTIR_MS, MIN);
   assert.ok(SEUIL_AVERTIR_MS >= 20_000);
   const t = 1_000_000;
-  assert.equal(etatMinuteur(t + 2 * MIN + 1000, t).avertir, false);
-  assert.equal(etatMinuteur(t + 2 * MIN, t).avertir, true);
+  assert.equal(etatMinuteur(t + MIN + 1000, t).avertir, false);
+  assert.equal(etatMinuteur(t + MIN, t).avertir, true);
+  // L’écran est masqué derrière la boîte : fond opaque, pas de flou transparent.
+  assert.match(css, /\.prolonger-dialogue::backdrop \{ background: var\(--background\); \}/);
   const boite = html.slice(html.indexOf('<dialog id="prolonger-dialogue"'), html.indexOf("</dialog>", html.indexOf('<dialog id="prolonger-dialogue"')));
   assert.match(boite, /role="alertdialog"/);
   assert.match(boite, /<h2 id="prolonger-titre">Toujours là&nbsp;\?<\/h2>/);
-  assert.match(boite, /Pour protéger vos informations, la session se fermera dans/);
+  assert.match(boite, /Pour protéger vos informations, l’écran est masqué\. La session se fermera dans/);
   assert.match(boite, /Ce que vous écriviez est gardé dans vos brouillons\./);
   assert.match(boite, /id="prolonger-confirmer">Rester connecté</);
   assert.match(boite, /id="prolonger-deconnecter">Se déconnecter</);
@@ -212,9 +214,9 @@ test("avertissement calme 2 minutes avant (WCAG 2.2.1 : au moins 20 s), une seul
   // Échap garde la session ouverte ; l’avertissement enregistre les brouillons à l’ouverture.
   assert.match(module, /addEventListener\("cancel", \(evenement\) => \{\s*evenement\.preventDefault\(\);\s*rester\(\);/);
   assert.match(module, /garder\(\);\s*dialogue\.showModal\(\);/);
-  assert.match(annoncePalier(2 * MIN + 1000, 2 * MIN), /Toujours là \?/);
-  assert.match(annoncePalier(61_000, 60_000), /1 minute/);
-  assert.equal(annoncePalier(90_000, 89_000), "");
+  assert.match(annoncePalier(MIN + 1000, MIN), /Toujours là \?.*1 minute/);
+  assert.match(annoncePalier(21_000, 20_000), /20 secondes/);
+  assert.equal(annoncePalier(45_000, 44_000), "");
 });
 
 test("le coffre-fort garde son mot de passe (contrôle volontaire, pas un délai)", () => {

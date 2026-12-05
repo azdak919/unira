@@ -93,7 +93,7 @@
       </button>
       <h1 id="titre" tabindex="-1">Unira</h1>
       <!-- Pas de compte à rebours visible : il crée de l’anxiété (recherche Home Office, conception tenant compte des traumas).
-           La session se ferme après un temps sans activité ; un avertissement calme arrive 2 minutes avant. -->
+           La session se ferme après un temps sans activité ; un avertissement calme arrive 1 minute avant, et l’écran est masqué pendant ce temps. -->
       <span class="sr-only" id="minuteur-annonce" aria-live="polite"></span>
       <div class="admin-header-actions">
         <div class="vue-switch" role="radiogroup" aria-label="Démo : choisir l’espace à afficher" title="Démo : passer d’un espace à l’autre">
@@ -226,7 +226,7 @@
   <dialog id="prolonger-dialogue" class="prolonger-dialogue" role="alertdialog" aria-labelledby="prolonger-titre" aria-describedby="prolonger-texte">
     <form id="prolonger-form" novalidate>
       <h2 id="prolonger-titre">Toujours là&nbsp;?</h2>
-      <p id="prolonger-texte">Pour protéger vos informations, la session se fermera dans <strong><time id="prolonger-restant">2 min</time></strong> si rien ne se passe.</p>
+      <p id="prolonger-texte">Pour protéger vos informations, l’écran est masqué. La session se fermera dans <strong><time id="prolonger-restant">1 min</time></strong> si rien ne se passe.</p>
       <p class="meta">Ce que vous écriviez est gardé dans vos brouillons.</p>
       <div class="actions">
         <button type="button" class="btn" id="prolonger-deconnecter">Se déconnecter</button>
