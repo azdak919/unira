@@ -11,6 +11,8 @@ const REGLES = {
   // NIP : 5 essais par téléphone (compteur du cookie), et au plus 10 par adresse en 15 minutes.
   nip: { max: 10, fenetre: 15 * 60 },
   admin: { max: 10, fenetre: 15 * 60 },
+  // Signalements de bogue : 10 par quart d’heure et par adresse (chacun peut porter une image).
+  signalement: { max: 10, fenetre: 15 * 60 },
   // Par compte, quelle que soit l’adresse IP : un attaquant qui change d’IP ne peut pas
   // essayer sans fin le même identifiant. Seuls les échecs comptent.
   compte: { max: 8, fenetre: 15 * 60 },

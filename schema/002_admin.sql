@@ -47,3 +47,14 @@ CREATE TABLE IF NOT EXISTS signalements (
 );
 
 CREATE INDEX IF NOT EXISTS idx_signalements_cree ON signalements (cree_le);
+
+-- Pièces d’un signalement : capture d’écran (base64, JPEG ou WebP), journal technique (JSON)
+-- et, si un fournisseur de billets l’a reçu, son nom et la référence du billet.
+CREATE TABLE IF NOT EXISTS signalements_pieces (
+  id TEXT PRIMARY KEY,
+  capture TEXT,
+  capture_type TEXT,
+  journal TEXT,
+  fournisseur TEXT,
+  reference TEXT
+);

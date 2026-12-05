@@ -71,7 +71,8 @@ test("le ruban montre les sept jours, teinte les jours occupés et la date du jo
   assert.equal(html.match(/data-cal-jour="/g).length, 7);
   assert.match(html, /id="calendrier-titre">Calendrier</);
   assert.match(html, /Voir l’agenda/);
-  assert.match(html, /\+ Rappel/);
+  assert.match(html, /id="cal-ajout"[\s\S]*?class="pilule-texte">Rappel<\/span>/);
+  assert.match(html, /class="icone-ajouter"/);
   assert.doesNotMatch(html, /data-cal-portee|calendrier-puce|calendrier-portee/);
   assert.match(html, /aria-label="Semaine du 30 novembre 2026 au 6 décembre 2026"/);
   const jeudi = boutonJour(html, "2026-12-03");
@@ -217,7 +218,8 @@ test("l’aperçu reste sur l’accueil sans nouveau module dans les réglages",
   assert.doesNotMatch(`${source}\n${accueil}`, /weekend|e-mail|courriel électronique|\bSMS\b|\bemail\b/i);
   assert.match(source, /fin de semaine/);
   assert.match(source, /Ajouter un rappel/);
-  assert.match(source, /\+ Rappel/);
+  assert.match(source, /class="pilule-texte">Rappel<\/span>/);
+  assert.match(source, /class="icone-ajouter"/);
   assert.match(source, /Voir l’agenda/);
   assert.doesNotMatch(source, /data-cal-portee|calendrier-puce/);
 });

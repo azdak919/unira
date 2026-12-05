@@ -21,7 +21,7 @@ Le sélecteur **Membre / Intervenant** est dans l’en-tête. Un clic, ou les fl
 - **Membre** : Mathieu Bérubé. Courriel, messagerie texte et téléphone (chacun dans le menu), coffre-fort, agenda, notes et accès. Le courriel a ses dossiers (réception, non lus, brouillons, envoyés, corbeille) et ceux que la personne crée (**+ Nouveau dossier**, puis **Déplacer vers** sur un courriel ouvert). Il répond, transfère, marque non lu et tient dans l’écran sans faire défiler la page.
 - **Intervenant** : Samira Nguyen. Personnes accompagnées, agenda, notes de suivi, courrier et documents partagés. Elle ne lit pas les courriels.
 
-**Cacher l’écran**, dans l’en-tête, masque tout de suite ce qui est personnel. Un seul Échap fait la même chose quand aucun dialogue n’est ouvert. C’est prévu pour un téléphone partagé. **Reprendre** ramène exactement à la vue d’avant. **Quitter rapidement**, le bouton rouge fixé en bas à droite, ou Échap une deuxième fois tout de suite, ferme la session et remplace la page par une confirmation neutre (`/sortie/`). Le bouton Précédent ne ramène pas à la démo. Le survol du bouton rappelle le raccourci. **Alléger l’affichage**, à côté de Revenir au début, enlève les effets visuels. La recherche qui a mené à ces ajouts, et ce qui a été écarté, est dans [docs/meilleures-pratiques.md](docs/meilleures-pratiques.md).
+**Cacher l’écran**, dans l’en-tête, masque tout de suite ce qui est personnel. Un seul Échap fait la même chose quand aucun dialogue n’est ouvert. C’est prévu pour un téléphone partagé. **Reprendre** ramène exactement à la vue d’avant. **Quitter rapidement**, le bouton rouge fixé en bas à droite, ou Échap une deuxième fois tout de suite, ferme la session et remplace la page par une confirmation neutre (`/sortie/`). Le bouton Précédent ne ramène pas à la démo. Le survol du bouton rappelle le raccourci. Les animations et les flous suivent les réglages du système (`prefers-reduced-motion` et `prefers-reduced-transparency`). La recherche qui a mené à ces ajouts, et ce qui a été écarté, est dans [docs/meilleures-pratiques.md](docs/meilleures-pratiques.md).
 
 Le même scénario est des deux côtés. La convocation du 2026-12-02 à 14 h 30 est dans le dépôt de Mathieu et sur le tableau de bord de Samira, parce que Mathieu a accepté le partage de ce document. Un courriel envoyé par Mathieu augmente le compteur que Samira voit, sans en montrer le texte. **Revenir au début**, en bas de l’écran sur un téléphone et dans la barre sur un grand écran, efface les ajouts de ce navigateur.
 
@@ -36,7 +36,7 @@ Côté intervenant, l’espace de l’usager mène à son parcours, s’il l’a
 Sous 48 rem de large, Unira se navigue comme une application :
 
 - **barre d’onglets en bas**, à portée du pouce : Accueil, Courriel, Textos, Téléphone et **Plus** côté usager ; Usagers, Agenda, Notes, Documents et Plus côté intervenant. Les pastilles comptent ce qui est nouveau. Toucher l’onglet actif remonte en haut.
-- **Plus** ouvre un panneau avec toutes les applis en grille, puis les réglages (espace de la démo, Cacher l’écran, thème, Alléger, Revenir au début, Se déconnecter). On le ferme en le glissant vers le bas.
+- **Plus** ouvre un panneau avec toutes les applis en grille, puis les réglages (espace de la démo, Cacher l’écran, thème, Revenir au début, Se déconnecter). On le ferme en le glissant vers le bas.
 - **Retour** (‹) dans l’en-tête dès qu’on est plus loin qu’un outil ; dans l’application installée, glisser depuis le bord gauche fait pareil. Le bouton Retour du téléphone suit le même chemin.
 - La barre s’efface quand le clavier est ouvert. **Quitter rapidement** reste toujours visible, au-dessus des onglets.
 
@@ -169,6 +169,19 @@ Quatre volets :
 - **Réglages** : bandeau d’accueil, ouverture des demandes, affichage de la messagerie, des documents, des demandes d’accès et des formulaires. Un bouton rétablit les valeurs par défaut.
 
 Le compte de démonstration partagé et les liens `?jeton=` continuent de fonctionner, y compris sans JavaScript pour le compte partagé.
+
+## Signaler un problème : capture, journal et billets
+
+Le bouton d’insecte (à côté de « Quitter rapidement ») ouvre un billet pour l’administrateur.
+
+- **Capture.** Le navigateur redessine la fenêtre visible avec [modern-screenshot](https://github.com/qq15725/modern-screenshot) (MIT, copie dans `vendor/modern-screenshot/`). Aucune invite de partage d’écran. Elle est prise avant l’ouverture du formulaire, pour montrer l’écran réel, et compressée en JPEG (260 Ko au plus).
+- **Confidentialité.** Le masquage se fait dans une copie du DOM ; la page affichée ne change pas. Sont brouillés d’office : champs de saisie, images, canvas, messages, courriels, documents, notes, noms, numéros, adresses, et tout élément portant `data-prive`. Le texte masqué est remplacé par des « x » de même longueur : le contenu d’origine n’existe plus dans l’image. Les courriels, numéros de téléphone, adresses et jetons qui resteraient dans un texte sont aussi remplacés. L’usager voit l’aperçu, peut décocher « Joindre la capture » et lit en mots simples ce qui part.
+- **Journal technique.** Tampon circulaire de 100 entrées gardé en mémoire (alertes et erreurs de la console, erreurs non capturées, rejets de promesses, requêtes échouées : méthode, chemin sans paramètres ni identifiants, statut), plus la route sans identifiants, la version, le navigateur, la taille de l’écran, le thème et l’heure. Les objets de la console ne sont jamais copiés. Le nettoyage (`js/nettoyage-journal.js`) retire courriels, téléphones, adresses, codes postaux, numéros longs et jetons dans le navigateur, puis le serveur le refait. L’heure est conservée en UTC et affichée en heure de Montréal.
+- **Envoi.** `POST /api/signalements` (session requise, 10 par quart d’heure et par adresse, 640 Ko au plus). Le fournisseur se choisit dans cet ordre :
+  1. **API FreeScout**, seulement si les trois secrets `FREESCOUT_URL` (https), `FREESCOUT_API_KEY` et `FREESCOUT_MAILBOX_ID` existent. Ce chemin demande le module payant « API & Webhooks » de FreeScout : ce n’est pas le défaut.
+  2. **Courriel vers la boîte FreeScout** (chemin gratuit, forfait Cloudflare). FreeScout crée le billet à la réception du courriel (IMAP), avec la capture et le journal en pièces jointes. Voir [la configuration](docs/billets-freescout.md).
+  3. **Repli de la démo** : l’onglet **Signalements** de l’espace d’administration, avec la capture (servie par `/admin/capture`, réservée à la session d’administration) et le journal.
+  Si l’envoi vers FreeScout refuse ou ne répond pas, le billet va dans l’administration : rien ne se perd. Quand le billet est transmis, l’administration ne garde ni image ni journal, seulement le texte et la référence. Dans D1, les pièces sont dans la table `signalements_pieces` (migration idempotente, `schema/002_admin.sql`).
 
 ## Publier
 

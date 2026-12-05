@@ -2,6 +2,7 @@
    Infrastructure commune : courriel, documents, numéro, courrier, textos.
    Unira ne touche pas à l’argent. L’équipe d’accompagnement ne lit pas les courriels. */
 
+import "./journal-bogue-demarrage.js";
 import {
   ancrerAffichage,
   echapper,
@@ -205,6 +206,7 @@ import {
   libelleDuree,
 } from "./appel.js";
 import { memoriserRetour, transmettreRetour } from "./retours.js";
+import { oublierSignalement, ouvrirSignalement, piecesJointes, titreEcranNeutre } from "./signalement-ui.js";
 import { demarrerMinuteur } from "./minuteur-session.js";
 import { demarrerBarreMobile, libelleCourt, rendreBarreMobile } from "./barre-mobile.js";
 import { demarrerAppli, destinationFermeture } from "./appli.js";
@@ -283,13 +285,17 @@ const ICONES = {
   demarches: '<path d="M8 6h12M8 12h12M8 18h12"/><path d="m4 6 .8.8L6.5 5M4 12l.8.8L6.5 11M4 18l.8.8L6.5 17"/>',
   agenda: '<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M8 3v4M16 3v4M4 10h16"/>',
   notes: '<path d="M6 3h9l3 3v15H6z"/><path d="M15 3v4h4M8 11h8M8 15h5"/>',
-  acces: '<circle cx="9" cy="14" r="3.2"/><path d="M11.4 12.2 20 4.5 18 7.5h-2.2L14.2 9"/>',
+  acces: '<circle cx="11.75" cy="7.25" r="3.25"/><path d="M11.75 10.5v9.2M11.75 17h3.25M11.75 19.7h4.75"/>',
   perte: '<path d="M12 4 3 19h18z"/><path d="M12 10v4M12 16h.01"/>',
   pres: '<path d="M12 21s7-6.2 7-11a7 7 0 1 0-14 0c0 4.8 7 11 7 11z"/><circle cx="12" cy="10" r="2.2"/>',
   messages: '<path d="M5 6h14v9H8l-3 3z"/>',
   papiers: '<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v5h5"/>',
   parcours: '<circle cx="6" cy="18" r="2"/><circle cx="18" cy="6" r="2"/><path d="M8 18h5a3 3 0 0 0 0-6h-2a3 3 0 0 1 0-6h5"/>',
   support: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.8.4-1.5 1-1.5 1.9V14"/><path d="M12 17h.01"/>',
+  fermer: '<path d="M6 6l12 12M18 6 6 18"/>',
+  ajouter: '<path d="M12 6v12M6 12h12"/>',
+  precedent: '<path d="M15 5l-7 7 7 7"/>',
+  suivant: '<path d="M9 5l7 7-7 7"/>',
 };
 
 const NAV = {
@@ -1891,7 +1897,7 @@ function carteRendezVous(personne, rdv) {
     ? `<button type="button" class="btn" data-reporter-rdv="${echapper(rdv.id)}">Reporter d’une semaine</button>`
     : "";
   const pastille = `<span class="pill ${rdv.statut === "confirme" ? "pill-repondue" : "pill-recue"}">${echapper(STATUTS_RDV[rdv.statut] || rdv.statut)}</span>`;
-  return `<article class="panel"><p class="agenda-detail-entete"><span class="etiquette">Rendez-vous</span>${pastille}</p><h3>${echapper(rdv.objet)}</h3><p><a class="nom-lien" href="#/intervenant/personnes/${echapper(personne.id)}">${echapper(nomComplet(personne))}</a> · ${echapper(rdv.organisme)}${rdv.service ? ` · ${echapper(rdv.service)}` : ""}</p><p class="meta">${echapper(formaterMoment(rdv.date, rdv.heure))} · ${echapper(rdv.lieu)}</p>${rdv.rappelVocal?.libelle ? `<p class="meta">${echapper(rdv.rappelVocal.libelle)}</p>` : ""}<div class="actions">${texto}${confirmation}${reporter}${lien}</div></article>`;
+  return `<article class="panel"><p class="agenda-detail-entete"><span class="etiquette">Rendez-vous</span>${pastille}</p><h3>${echapper(rdv.objet)}</h3><p><a class="nom-lien" href="#/intervenant/personnes/${echapper(personne.id)}">${echapper(nomComplet(personne))}</a> · ${echapper(rdv.organisme)}${rdv.service ? ` · ${echapper(rdv.service)}` : ""}</p><p class="meta" data-prive>${echapper(formaterMoment(rdv.date, rdv.heure))} · ${echapper(rdv.lieu)}</p>${rdv.rappelVocal?.libelle ? `<p class="meta">${echapper(rdv.rappelVocal.libelle)}</p>` : ""}<div class="actions">${texto}${confirmation}${reporter}${lien}</div></article>`;
 }
 
 function vueRendezVous() {
@@ -2129,7 +2135,7 @@ function grilleAgenda(evenements) {
     const libelleJour = `${Number(jourJour)} ${MOIS_FR[Number(moisJour) - 1]} ${anneeJour}`;
     return `<button type="button" class="${classes.join(" ")}" data-agenda-jour="${cellule.iso}" aria-pressed="${cellule.iso === agenda.jour ? "true" : "false"}" aria-label="${libelleJour}${nombre}"><span>${Number(cellule.iso.slice(-2))}</span><span class="agenda-points">${points}</span></button>`;
   }).join("");
-  return `<div class="agenda-barre"><p class="agenda-mois">${libelle}</p><div class="agenda-nav"><button type="button" class="btn" data-agenda-mois="${decalerMois(agenda.mois, -1)}"><span aria-hidden="true">‹ </span><span class="sr-only">Mois </span>Précédent</button><button type="button" class="btn" data-agenda-aujourdhui="1">Aujourd’hui</button><button type="button" class="btn" data-agenda-mois="${decalerMois(agenda.mois, 1)}"><span class="sr-only">Mois </span>Suivant<span aria-hidden="true"> ›</span></button></div></div>
+  return `<div class="agenda-barre"><p class="agenda-mois">${libelle}</p><div class="agenda-nav"><button type="button" class="btn btn-avec-icone" data-agenda-mois="${decalerMois(agenda.mois, -1)}">${icone("precedent")}<span class="sr-only">Mois </span>Précédent</button><button type="button" class="btn" data-agenda-aujourdhui="1">Aujourd’hui</button><button type="button" class="btn btn-avec-icone" data-agenda-mois="${decalerMois(agenda.mois, 1)}"><span class="sr-only">Mois </span>Suivant${icone("suivant")}</button></div></div>
     <div class="agenda-grille" role="group" aria-label="Calendrier de ${libelle}">${entetes}${cellules}</div>
     <p class="meta agenda-legende"><span class="agenda-point"></span> Rendez-vous <span class="agenda-point echeance"></span> Échéance</p>`;
 }
@@ -2139,7 +2145,7 @@ function listeChrono(evenements, role) {
   const lignes = aVenir.map((evenement) => {
     const heure = evenement.heure ? ` · ${formaterMoment(evenement.date, evenement.heure)}` : ` · ${formaterMoment(evenement.date)}`;
     const qui = role === "intervenant" ? `${nomComplet(evenement.personne)} · ` : "";
-    return `<li><button type="button" class="agenda-ligne" data-agenda-event="${echapper(evenement.id)}" data-agenda-jour="${echapper(evenement.date)}"><strong class="nom-lien">${echapper(evenement.titre)}</strong><small>${echapper(qui)}${echapper(evenement.organisme)}${heure}</small></button></li>`;
+    return `<li><button type="button" class="agenda-ligne" data-agenda-event="${echapper(evenement.id)}" data-agenda-jour="${echapper(evenement.date)}"><strong class="nom-lien">${echapper(evenement.titre)}</strong><small data-prive>${echapper(qui)}${echapper(evenement.organisme)}${heure}</small></button></li>`;
   }).join("");
   return `<section class="section"><h2>À venir</h2><ul class="entity-list">${lignes || `<li><p class="empty-state">Rien à venir.</p></li>`}</ul></section>`;
 }
@@ -2796,14 +2802,6 @@ function journaliserVues(route) {
   if (change) sauvegarder();
 }
 
-function majOutils() {
-  const leger = document.documentElement.classList.contains("leger");
-  const bouton = document.getElementById("alleger");
-  if (!bouton) return;
-  bouton.textContent = leger ? "Affichage complet" : "Alléger l’affichage";
-  bouton.setAttribute("aria-pressed", leger ? "true" : "false");
-}
-
 function afficherSortie() {
   document.body.dataset.vue = "fermee";
   document.body.dataset.ecran = "";
@@ -2816,7 +2814,6 @@ function afficherSortie() {
   document.getElementById("admin-nav").innerHTML = "";
   for (const bouton of document.querySelectorAll(".vue-switch [data-basculer]")) bouton.disabled = true;
   document.getElementById("admin-main").innerHTML = `<div class="panel"><h2>Vous avez quitté</h2><p>Rien de personnel n’est affiché. Les données de la démo restent dans ce navigateur jusqu’au retour au début.</p><div class="actions"><button type="button" class="btn primary" id="reprendre">Reprendre</button></div></div>`;
-  majOutils();
   titreEl.focus({ preventScroll: true });
 }
 
@@ -2825,7 +2822,6 @@ function afficher(options = {}) {
   // Le formulaire va être remplacé : ce qui est tapé part d’abord dans les brouillons.
   enregistrerBrouillonCourant();
   document.getElementById("apercu")?.close();
-  majOutils();
   for (const bouton of document.querySelectorAll(".vue-switch [data-basculer]")) bouton.disabled = false;
   if (sessionFermee()) {
     afficherSortie();
@@ -3884,6 +3880,34 @@ function choixOuVide(donnees, nom, options) {
   return choix;
 }
 
+// Noms à brouiller dans la capture, où qu’ils s’affichent : personnes, contacts, équipe, organisme.
+function nomsPourCapture() {
+  const noms = new Set();
+  const ajouter = (valeur) => {
+    const texte = String(valeur ?? "").trim();
+    if (texte.length >= 3 && texte !== "Unira") noms.add(texte);
+  };
+  const personne = (p) => {
+    ajouter(p?.prenom);
+    ajouter(p?.nom);
+    if (p?.prenom && p?.nom) ajouter(`${p.prenom} ${p.nom}`);
+  };
+  personne(scenario.intervenant);
+  ajouter(scenario.organisme?.nom);
+  for (const p of personnes) {
+    personne(p);
+    for (const c of p.contacts || []) ajouter(c.nom);
+    for (const c of p.conversations || []) ajouter(c.nom);
+    for (const c of p.appelsRecents || []) ajouter(c.nom);
+    for (const a of p.acces || []) {
+      ajouter(a.contact);
+      ajouter(a.organisme);
+      ajouter(a.equipe);
+    }
+  }
+  return [...noms];
+}
+
 function onClic(event) {
   const decliner = event.target.closest("[data-parcours-decliner]");
   if (decliner) {
@@ -3910,12 +3934,9 @@ function onClic(event) {
     return;
   }
   if (event.target.closest("#signaler-bogue")) {
-    const titre = titreDe(lireRoute());
-    const visible = document.getElementById("signalement-ecran");
-    const cache = document.getElementById("signalement-ecran-valeur");
-    if (visible) visible.textContent = titre;
-    if (cache) cache.value = titre;
-    document.getElementById("signalement")?.showModal();
+    // La capture se prend avant l’ouverture de la fenêtre, pour montrer l’écran réel.
+    const route = lireRoute();
+    ouvrirSignalement({ titre: titreEcranNeutre(titreDe(route), route), noms: nomsPourCapture() });
     return;
   }
   if (event.target.closest("[data-fermer-signalement]")) {
@@ -3990,13 +4011,6 @@ function onClic(event) {
     sauvegarder();
     afficher({ focus: `document-${renouveler.dataset.renouveler}` });
     toast("Renouvellement préparé : démarche, rendez-vous et rappel texto.");
-    return;
-  }
-  if (event.target.closest("#alleger")) {
-    const leger = !document.documentElement.classList.contains("leger");
-    document.documentElement.classList.toggle("leger", leger);
-    try { localStorage.setItem("unira-leger", leger ? "1" : "0"); } catch { /* l’affichage change pour cette visite */ }
-    majOutils();
     return;
   }
   if (event.target.closest("#theme")) {
@@ -5265,11 +5279,15 @@ function onEnvoyer(event) {
       precision: choix.precision,
       description: String(donnees.get("description") || "").trim(),
     };
+    // Le journal local ne garde ni l’image ni le journal technique : ils ne servent qu’à l’envoi.
     memoriserRetour(localStorage, entree);
-    transmettreRetour(fetch, "/api/signalements", entree);
+    const { capture, journal } = piecesJointes();
+    transmettreRetour(fetch, "/api/signalements", { ...entree, capture, journal }).then((envoye) => {
+      toast(envoye ? "Signalement envoyé à l’administrateur d’Unira." : "Le signalement n’a pas pu partir. Réessayez dans un moment.");
+    });
     form.reset();
+    oublierSignalement();
     document.getElementById("signalement")?.close();
-    toast("Signalement envoyé à l’administrateur d’Unira.");
     return;
   }
   if (form.dataset.action === "reponse-billet") {
@@ -5539,6 +5557,7 @@ function demarrer() {
   });
   document.querySelector(".vue-switch").addEventListener("keydown", onToucheSelecteur);
   document.addEventListener("keydown", onToucheSegment);
+  document.getElementById("signalement")?.addEventListener("close", () => oublierSignalement());
   document.getElementById("boite-revenir").addEventListener("close", (event) => {
     if (event.target.returnValue !== "ok") return;
     effacerPersonnes(stockage);

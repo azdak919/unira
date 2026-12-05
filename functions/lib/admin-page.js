@@ -1,6 +1,7 @@
 /* Démo Unira — AGPL-3.0-or-later. Copyright (C) 2026 Charles Tison.
    Espace d’administration : comptes, liens, journal et réglages. */
 
+import { journalEnTexte } from "../../js/nettoyage-journal.js";
 import { DUREES_LIEN } from "./liens.js";
 import { libelleMode, precisionMode } from "./migration-admin.js";
 import { REGLAGES_DEFAUT } from "./reglages.js";
@@ -362,6 +363,22 @@ const STYLE = `
       min-width: 0;
     }
     .fiche-texte { min-width: 0; flex: 1 1 16rem; }
+    .fiche-pieces { flex: 1 1 100%; display: grid; gap: 0.625rem; min-width: 0; }
+    .fiche-capture { display: block; width: fit-content; max-width: 100%; border: 1px solid var(--border); border-radius: var(--rayon-interne); overflow: hidden; background: var(--card); }
+    .fiche-capture img { display: block; max-width: 100%; max-height: 18rem; height: auto; }
+    .fiche-journal summary { min-height: 2.75rem; display: flex; align-items: center; cursor: pointer; font-weight: 600; }
+    .fiche-journal pre {
+      margin: 0.25rem 0 0;
+      padding: 0.625rem 0.75rem;
+      max-height: 16rem;
+      overflow: auto;
+      border: 1px solid var(--border);
+      border-radius: var(--rayon-interne);
+      background: var(--card);
+      font: 0.75rem/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
     .fiche-texte strong { display: block; overflow-wrap: anywhere; }
     .identifiant, .meta { display: block; overflow-wrap: anywhere; }
     .identifiant { font-weight: 400; }
@@ -744,20 +761,40 @@ function panneauLiens({ liens, jeton, lienCree, maintenant }) {
     ${bloc("Liens révoqués", revoques)}`;
 }
 
+const NOMS_FOURNISSEUR = { freescout: "FreeScout", courriel: "FreeScout par courriel" };
+
 function panneauSignalements(signalements) {
   const liste = Array.isArray(signalements) ? signalements : [];
   const bogues = liste.filter((entree) => entree.genre === "bogue");
   const autres = liste.filter((entree) => entree.genre === "autre");
+  const externe = (entree) => {
+    if (!entree.fournisseur) return "";
+    const nom = echapper(NOMS_FOURNISSEUR[entree.fournisseur] || entree.fournisseur);
+    const ref = entree.reference ? echapper(entree.reference) : "";
+    const suite = !ref ? "" : entree.fournisseur === "freescout" ? ` · billet n° ${ref}` : ` · réf. ${ref}`;
+    return `<span class="meta">Transmis à ${nom}${suite}</span>`;
+  };
+  const pieces = (entree) => {
+    const capture = entree.a_capture
+      ? `<a class="fiche-capture" href="/admin/capture?id=${encodeURIComponent(entree.id)}" target="_blank" rel="noopener"><img src="/admin/capture?id=${encodeURIComponent(entree.id)}" alt="Capture de l’écran jointe au signalement, contenus privés brouillés" loading="lazy"></a>`
+      : "";
+    const journal = entree.journal
+      ? `<details class="fiche-journal"><summary>Journal technique (${entree.journal.entrees?.length ?? 0} entrées)</summary><pre>${echapper(journalEnTexte(entree.journal))}</pre></details>`
+      : "";
+    return capture || journal ? `<div class="fiche-pieces">${capture}${journal}</div>` : "";
+  };
   const carte = (entree) => `<article class="fiche">
     <div class="fiche-texte">
       <strong>${echapper(entree.types || entree.famille || "Précision")}</strong>
       <span class="meta">${entree.ecran ? `${echapper(entree.ecran)} · ` : ""}${echapper(formaterDate(entree.cree_le))}</span>
+      ${externe(entree)}
       ${entree.precision ? `<p>${echapper(entree.precision)}</p>` : ""}
       ${entree.description ? `<p>${echapper(entree.description)}</p>` : ""}
     </div>
+    ${pieces(entree)}
   </article>`;
   const bloc = (titre, items, vide) => `<h2>${titre}</h2>${items.length ? items.map(carte).join("") : `<p class="vide">${vide}</p>`}`;
-  return `<p class="mention">Les signalements et les précisions « Autre » servent à ajuster les choix de la plateforme. Aucun mot de passe n’y figure.</p>
+  return `<p class="mention">Les signalements et les précisions « Autre » servent à ajuster les choix de la plateforme. Aucun mot de passe n’y figure. Une capture d’écran jointe a ses contenus privés brouillés avant l’envoi, et le journal technique ne contient rien de personnel.</p>
     ${bloc("Signalements de problème", bogues, "Aucun signalement pour le moment.")}
     ${bloc("Suggestions « Autre »", autres, "Aucune suggestion « Autre » pour le moment.")}`;
 }
