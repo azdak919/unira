@@ -107,11 +107,15 @@ for (const [theme, largeur, hauteur] of vues) {
   await page.waitForSelector("#signalement[open]");
   await page.locator('#signalement input[name="types"][value="affichage"]').check();
   await page.fill("#signalement-description", "Le message du courriel déborde de sa carte.");
-  await page.locator("#signalement-journal-texte").evaluate((el) => { el.closest("details").open = true; });
-  await page.locator("#signalement-apercu").scrollIntoViewIfNeeded();
-  await page.waitForTimeout(150);
+  const journalOuvert = await page.locator(".signalement-journal").evaluate((el) => el.open);
+  if (journalOuvert) throw new Error("Le journal technique doit être replié par défaut");
+  // La capture d’écran a déjà été prise à la taille réelle. On agrandit ensuite
+  // seulement pour photographier le formulaire en entier, sans le couper.
+  await page.setViewportSize({ width: largeur, height: Math.max(hauteur, 1800) });
+  await page.waitForTimeout(200);
   const nom = `${theme}-${largeur}`;
-  await page.screenshot({ path: join(SORTIE, `formulaire-${nom}.png`) });
+  await page.locator("#signalement").screenshot({ path: join(SORTIE, `formulaire-${nom}.png`) });
+  await page.setViewportSize({ width: largeur, height: hauteur });
   const apercu = await page.locator("#signalement-capture-img").evaluate((img) => img.src);
   await writeFile(join(SORTIE, `capture-jointe-${nom}.jpg`), Buffer.from(apercu.split(",")[1], "base64"));
   resume.push({ nom, octets: Math.round(apercu.length * 0.75), journal: (await page.locator("#signalement-journal-texte").innerText()).split("\n").length });

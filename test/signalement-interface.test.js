@@ -12,6 +12,10 @@ test("la fenêtre de signalement montre l’aperçu, la case à décocher et le 
   assert.match(dialogue, /Joindre la capture de l’écran/);
   assert.match(dialogue, /<img id="signalement-capture-img"[^>]*alt="[^"]+"/);
   assert.match(dialogue, /<details class="signalement-journal">[\s\S]*Voir le journal technique[\s\S]*id="signalement-journal-texte"/);
+  assert.doesNotMatch(dialogue, /<details[^>]*\bopen\b/);
+  assert.match(dialogue, /<section class="signalement-pieces"[\s\S]*<h3 id="signalement-pieces-titre">Ce qui part avec votre message<\/h3>/);
+  assert.doesNotMatch(dialogue, /<legend>Ce qui part avec votre message<\/legend>/);
+  assert.equal((dialogue.match(/brouillés avant l’envoi/g) || []).length, 1);
   assert.match(dialogue, /brouillés avant l’envoi/);
   assert.match(dialogue, /Le journal ne contient rien de personnel/);
   assert.match(index, /href="css\/signalement\.css"/);
@@ -53,4 +57,13 @@ test("le titre d’écran envoyé et l’en-tête n’ont aucun nom de personne"
 test("les zones sensibles de l’interface portent data-prive", () => {
   assert.match(app, /<small data-prive>/);
   assert.match(app, /<p class="meta" data-prive>/);
+});
+
+test("sous l’aperçu, seul l’état de l’image est répété, pas la phrase de masquage", () => {
+  const ui = lire("js/signalement-ui.js");
+  assert.match(ui, /Image prête \(\$\{/);
+  assert.doesNotMatch(ui, /Image prête[\s\S]{0,80}brouillés/);
+  assert.match(ui, /removeAttribute\("open"\)/);
+  const css = lire("css/signalement.css");
+  assert.match(css, /signalement-journal > summary::after/);
 });

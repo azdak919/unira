@@ -46,7 +46,7 @@ export function afficherApercu(doc, { capture, journal, titre }) {
   }
   if (el.etat) {
     el.etat.textContent = ok
-      ? `Image prête (${Math.max(1, Math.round(capture.dataUrl.length * 0.75 / 1024))}\u00a0Ko). Ce qui est écrit, les noms, les messages, les documents, les numéros et les adresses y sont brouillés.`
+      ? `Image prête (${Math.max(1, Math.round(capture.dataUrl.length * 0.75 / 1024))}\u00a0Ko)`
       : "La capture n’a pas pu être prise sur cet appareil. Le signalement peut partir sans image.";
   }
 }
@@ -65,6 +65,7 @@ export async function ouvrirSignalement({ doc = document, titre, noms = [] }) {
   try {
     etat = { capture, journal: composerJournal({ ecran: titre }) };
     afficherApercu(doc, { ...etat, titre });
+    doc.querySelector("#signalement .signalement-journal")?.removeAttribute("open");
     elements(doc).dialogue?.showModal();
   } finally {
     occupe = false;

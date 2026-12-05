@@ -178,12 +178,39 @@ export function nettoyerJournal(brut) {
   return journal;
 }
 
+
+export const FUSEAU_AFFICHAGE = "America/Toronto";
+
+// Heure stockée en UTC ; affichage en heure de Montréal, sans le suffixe Z.
+export function formaterHeureAffichee(valeur, { fuseau = FUSEAU_AFFICHAGE, court = false } = {}) {
+  const texte = String(valeur ?? "").trim();
+  const date = new Date(texte);
+  if (!texte || Number.isNaN(date.getTime())) return "";
+  const parties = new Intl.DateTimeFormat("fr-CA", {
+    timeZone: fuseau,
+    year: "numeric",
+    month: court ? "short" : "long",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+    second: "2-digit",
+    hourCycle: "h23",
+  }).formatToParts(date);
+  const get = (type) => parties.find((p) => p.type === type)?.value ?? "";
+  const jour = String(Number(get("day")));
+  const mois = get("month");
+  const annee = get("year");
+  const horaire = `${Number(get("hour"))} h ${get("minute")} min ${get("second")} s`;
+  if (court) return `${jour} ${mois} ${annee}, ${horaire}`;
+  return `${jour} ${mois} ${annee} à ${horaire} (heure de Montréal)`;
+}
+
 export function journalEnTexte(journal) {
   if (!journal) return "";
   const c = journal.contexte || {};
   const lignes = [
     `Application : ${journal.app?.version || "?"}${journal.app?.commit ? ` (${journal.app.commit})` : ""}`,
-    `Heure : ${c.heure || "?"}`,
+    `Heure : ${formaterHeureAffichee(c.heure) || "?"}`,
     `Écran : ${c.ecran || "?"} · route ${c.route || "/"}`,
     `Navigateur : ${c.navigateur || "?"}${c.systeme ? ` · ${c.systeme}` : ""}`,
     `Taille : écran ${c.taille_ecran || "?"}, fenêtre ${c.taille_fenetre || "?"}${c.ratio_pixels ? ` ×${c.ratio_pixels}` : ""}`,
@@ -192,8 +219,9 @@ export function journalEnTexte(journal) {
     `Entrées (${journal.entrees?.length ?? 0}) :`,
   ];
   for (const e of journal.entrees || []) {
-    if (e.type === "requete") lignes.push(`${e.t} ${e.methode} ${e.chemin} → ${e.statut || "échec réseau"}`);
-    else lignes.push(`${e.t} [${e.type}] ${e.message}${e.source ? ` (${e.source}${e.ligne != null ? `:${e.ligne}` : ""})` : ""}`);
+    const quand = formaterHeureAffichee(e.t, { court: true }) || "?";
+    if (e.type === "requete") lignes.push(`${quand} ${e.methode} ${e.chemin} → ${e.statut || "échec réseau"}`);
+    else lignes.push(`${quand} [${e.type}] ${e.message}${e.source ? ` (${e.source}${e.ligne != null ? `:${e.ligne}` : ""})` : ""}`);
   }
   if (!(journal.entrees || []).length) lignes.push("(aucune)");
   return lignes.join("\n");

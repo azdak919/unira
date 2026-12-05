@@ -272,8 +272,8 @@
         <label for="signalement-description">Description <span class="meta">(facultatif, sans renseignements personnels)</span></label>
         <textarea id="signalement-description" name="description" maxlength="500" rows="3"></textarea>
       </div>
-      <fieldset class="signalement-pieces">
-        <legend>Ce qui part avec votre message</legend>
+      <section class="signalement-pieces" aria-labelledby="signalement-pieces-titre">
+        <h3 id="signalement-pieces-titre">Ce qui part avec votre message</h3>
         <p class="meta">Une image de ce que vous voyiez et un petit journal technique (navigateur, taille de l’écran, erreurs). Dans l’image, les noms, les messages, les documents, les numéros, les adresses et tout ce qui est écrit dans un champ sont brouillés avant l’envoi. Le journal ne contient rien de personnel.</p>
         <label class="ligne-choix"><input type="checkbox" name="joindre-capture" id="signalement-joindre-capture" checked disabled> Joindre la capture de l’écran</label>
         <figure class="signalement-apercu" id="signalement-apercu" hidden>
@@ -284,7 +284,7 @@
           <summary>Voir le journal technique</summary>
           <pre id="signalement-journal-texte" tabindex="0"></pre>
         </details>
-      </fieldset>
+      </section>
       <span class="field-error" id="erreur-signalement" hidden></span>
       <div class="actions">
         <button type="button" class="btn" data-fermer-signalement>Fermer</button>

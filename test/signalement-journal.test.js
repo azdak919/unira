@@ -6,6 +6,7 @@ import {
   cheminSansParametres,
   creerTampon,
   journalEnTexte,
+  formaterHeureAffichee,
   nettoyerJournal,
   nettoyerTexte,
   routeSansIdentifiants,
@@ -123,6 +124,17 @@ test("le journal en texte est lisible et sans contenu personnel", () => {
   assert.match(texte, /Navigateur : Firefox 130/);
   assert.match(texte, /hors ligne/);
   assert.match(texte, /GET \/session → échec réseau/);
+  assert.match(texte, /5 décembre 2026 à 5 h 00 min 00 s \(heure de Montréal\)/);
+  assert.match(texte, /5 déc\. 2026, 5 h 00 min 01 s/);
+  assert.doesNotMatch(texte, /2026-12-05T10:00:00Z/);
+  assert.doesNotMatch(texte, /2026-12-05T10:00:01Z/);
+});
+
+test("l’heure affichée est celle de Montréal, le stockage reste en UTC", () => {
+  assert.equal(formaterHeureAffichee("2026-12-05T10:00:00Z"), "5 décembre 2026 à 5 h 00 min 00 s (heure de Montréal)");
+  assert.equal(formaterHeureAffichee("2026-12-05T10:00:01Z", { court: true }), "5 déc. 2026, 5 h 00 min 01 s");
+  assert.equal(formaterHeureAffichee(""), "");
+  assert.equal(formaterHeureAffichee("pas une date"), "");
 });
 
 test("le titre d’écran n’a jamais de nom de personne", () => {

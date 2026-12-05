@@ -6,6 +6,7 @@ import test from "node:test";
 import { onRequest } from "../functions/_middleware.js";
 import { CAPTURE_OCTETS_MAX, choisirFournisseur, traiterBillet, validerCapture } from "../functions/lib/billets.js";
 import { configFreeScout, corpsConversation, envoyerVersFreeScout, sujetBillet } from "../functions/lib/freescout.js";
+import { configCourrielBillet, envoyerParCourriel, texteBilletBrut } from "../functions/lib/courriel-billet.js";
 import { lireCapture, lireSignalements } from "../functions/lib/signalements.js";
 import { avecCaptcha } from "./aide-captcha.js";
 
@@ -53,6 +54,25 @@ const SECRETS = {
   FREESCOUT_API_KEY: "cle-api-freescout-de-test",
   FREESCOUT_MAILBOX_ID: "3",
 };
+
+const COURRIEL = {
+  FREESCOUT_BOITE_COURRIEL: "boite@freescout.exemple",
+  FREESCOUT_EXPEDITEUR: "signalements@unira.exemple",
+};
+
+function liaisonCourriel({ ok = true, messageId = "msg-42", erreur } = {}) {
+  const appels = [];
+  return {
+    appels,
+    send: async (message) => {
+      appels.push(message);
+      if (erreur) throw erreur;
+      if (!ok) throw new Error("envoi refusé");
+      return { messageId };
+    },
+  };
+}
+
 
 function SECRETS_ENV(extra = {}) {
   return { ...SECRETS, ...extra };
@@ -202,6 +222,68 @@ test("les erreurs de FreeScout ne laissent filtrer ni la clé ni l’adresse", a
     (erreur) => !erreur.message.includes(SECRETS.FREESCOUT_API_KEY) && !erreur.message.includes("billets.exemple") && /403/.test(erreur.message),
   );
   await assert.rejects(envoyerVersFreeScout({}, {}, { fetchImpl: fetchSimule() }), /non configuré/);
+});
+
+
+test("l’envoi par courriel s’active seulement avec le rattachement et les deux adresses", () => {
+  const liaison = liaisonCourriel();
+  assert.equal(configCourrielBillet({}), null);
+  assert.equal(configCourrielBillet({ ...COURRIEL }), null);
+  assert.equal(configCourrielBillet({ COURRIEL: liaison, FREESCOUT_BOITE_COURRIEL: COURRIEL.FREESCOUT_BOITE_COURRIEL }), null);
+  assert.equal(configCourrielBillet({ COURRIEL: liaison, ...COURRIEL, FREESCOUT_BOITE_COURRIEL: "pas-un-courriel" }), null);
+  assert.equal(configCourrielBillet({ COURRIEL: { send: "non" }, ...COURRIEL }), null);
+  const config = configCourrielBillet({ COURRIEL: liaison, ...COURRIEL });
+  assert.equal(config.boite, COURRIEL.FREESCOUT_BOITE_COURRIEL);
+  assert.equal(config.expediteur, COURRIEL.FREESCOUT_EXPEDITEUR);
+  assert.equal(configCourrielBillet({ EMAIL: liaison, ...COURRIEL }).liaison, liaison);
+  assert.equal(choisirFournisseur({ COURRIEL: liaison, ...COURRIEL }).nom, "courriel");
+  assert.equal(choisirFournisseur({ COURRIEL: liaison, ...COURRIEL, ...SECRETS }).nom, "freescout");
+});
+
+test("l’adaptateur courriel envoie le sujet, le texte, la capture et le journal en pièces jointes", async () => {
+  const liaison = liaisonCourriel();
+  const env = { COURRIEL: liaison, ...COURRIEL };
+  const resultat = await traiterBillet(env, champs());
+  assert.deepEqual(resultat, { ok: true, fournisseur: "courriel", reference: "msg-42" });
+  assert.equal(liaison.appels.length, 1);
+  const message = liaison.appels[0];
+  assert.equal(message.to, COURRIEL.FREESCOUT_BOITE_COURRIEL);
+  assert.deepEqual(message.from, { email: COURRIEL.FREESCOUT_EXPEDITEUR, name: "Unira" });
+  assert.equal(message.subject, "[Unira] Affichage — Accueil");
+  assert.match(message.text, /La carte déborde\./);
+  assert.match(message.text, /Capture jointe : oui/);
+  assert.match(message.text, /\(courriel\)/);
+  assert.doesNotMatch(message.text, /marie@exemple\.ca/);
+  assert.match(message.html, /La carte déborde\./);
+  const noms = message.attachments.map((p) => p.filename);
+  assert.deepEqual(noms, ["capture.jpg", "journal.txt"]);
+  assert.equal(message.attachments[0].type, "image/jpeg");
+  assert.equal(message.attachments[0].disposition, "attachment");
+  assert.equal(Buffer.from(message.attachments[0].content, "base64")[0], 0xff);
+  assert.match(message.attachments[1].content, /heure de Montréal/);
+  assert.match(message.attachments[1].content, /Application : demo-2026\.12/);
+  const [entree] = await lireSignalements(env);
+  assert.equal(entree.fournisseur, "courriel");
+  assert.equal(entree.reference, "msg-42");
+  assert.equal(entree.a_capture, false);
+  assert.equal(entree.journal, null);
+});
+
+test("si l’envoi par courriel échoue, rien ne se perd : repli de la démo", async () => {
+  const liaison = liaisonCourriel({ ok: false });
+  const env = { COURRIEL: liaison, ...COURRIEL };
+  const resultat = await traiterBillet(env, champs());
+  assert.deepEqual(resultat, { ok: true, fournisseur: "demo", repli: true });
+  const [entree] = await lireSignalements(env);
+  assert.equal(entree.a_capture, true);
+  assert.equal(entree.fournisseur, "");
+});
+
+test("sans configuration, l’adaptateur courriel refuse sans exposer d’adresse", async () => {
+  await assert.rejects(envoyerParCourriel({}, { entree: {}, capture: null, journal: null }), /non configuré/);
+  const texte = texteBilletBrut({ entree: { ecran: "Accueil", types: "Affichage", description: "x" }, capture: null, journal: null });
+  assert.match(texte, /Écran : Accueil/);
+  assert.doesNotMatch(texte, /</);
 });
 
 test("le sujet et le corps échappent le HTML et gardent le texte court", () => {

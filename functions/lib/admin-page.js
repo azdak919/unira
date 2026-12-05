@@ -761,15 +761,19 @@ function panneauLiens({ liens, jeton, lienCree, maintenant }) {
     ${bloc("Liens révoqués", revoques)}`;
 }
 
-const NOMS_FOURNISSEUR = { freescout: "FreeScout" };
+const NOMS_FOURNISSEUR = { freescout: "FreeScout", courriel: "FreeScout par courriel" };
 
 function panneauSignalements(signalements) {
   const liste = Array.isArray(signalements) ? signalements : [];
   const bogues = liste.filter((entree) => entree.genre === "bogue");
   const autres = liste.filter((entree) => entree.genre === "autre");
-  const externe = (entree) => entree.fournisseur
-    ? `<span class="meta">Transmis à ${echapper(NOMS_FOURNISSEUR[entree.fournisseur] || entree.fournisseur)}${entree.reference ? ` · billet n° ${echapper(entree.reference)}` : ""}</span>`
-    : "";
+  const externe = (entree) => {
+    if (!entree.fournisseur) return "";
+    const nom = echapper(NOMS_FOURNISSEUR[entree.fournisseur] || entree.fournisseur);
+    const ref = entree.reference ? echapper(entree.reference) : "";
+    const suite = !ref ? "" : entree.fournisseur === "freescout" ? ` · billet n° ${ref}` : ` · réf. ${ref}`;
+    return `<span class="meta">Transmis à ${nom}${suite}</span>`;
+  };
   const pieces = (entree) => {
     const capture = entree.a_capture
       ? `<a class="fiche-capture" href="/admin/capture?id=${encodeURIComponent(entree.id)}" target="_blank" rel="noopener"><img src="/admin/capture?id=${encodeURIComponent(entree.id)}" alt="Capture de l’écran jointe au signalement, contenus privés brouillés" loading="lazy"></a>`

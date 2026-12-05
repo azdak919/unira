@@ -1,10 +1,12 @@
 /* Démo Unira — AGPL-3.0-or-later. Copyright (C) 2026 Charles Tison.
    Billets de signalement de bogue : validation de la capture et du journal, puis envoi à un
-   « fournisseur de billets » interchangeable. Aujourd’hui : FreeScout si ses secrets existent ;
-   sinon (et si FreeScout est injoignable), le repli de la démo : l’espace d’administration. */
+   « fournisseur de billets » interchangeable. Par défaut, courriel vers la boîte FreeScout (gratuit, forfait Cloudflare).
+   L’API REST de FreeScout reste une option si ses secrets existent. Sinon (et si l’envoi
+   échoue), le repli de la démo : l’espace d’administration. */
 
 import { nettoyerJournal } from "../../js/nettoyage-journal.js";
 import { envoyerVersFreeScout, configFreeScout, NOM_FREESCOUT } from "./freescout.js";
+import { envoyerParCourriel, configCourrielBillet, NOM_COURRIEL } from "./courriel-billet.js";
 import { conserverSignalement, preparerSignalement } from "./signalements.js";
 
 export const CORPS_OCTETS_MAX = 640 * 1024;
@@ -41,6 +43,9 @@ function commitDeploye(env) {
 export function choisirFournisseur(env) {
   if (configFreeScout(env)) {
     return { nom: NOM_FREESCOUT, envoyer: (billet, options) => envoyerVersFreeScout(env, billet, options) };
+  }
+  if (configCourrielBillet(env)) {
+    return { nom: NOM_COURRIEL, envoyer: (billet) => envoyerParCourriel(env, billet) };
   }
   return null;
 }
