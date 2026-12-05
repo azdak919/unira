@@ -1,0 +1,294 @@
+#!/usr/bin/env node
+/* Démo Unira — AGPL-3.0-or-later. Copyright (C) 2026 Charles Tison.
+   Parcours et mesures des Textos et du clavier téléphonique sur petit écran, dans un vrai navigateur.
+   - Liste à plat, bouton « Nouveau » flottant, pastille des non lus, aperçus sur deux lignes au plus.
+   - Nouveau message : titre dans l’en-tête, pastille de destinataire, saisie ancrée en bas, envoi actif seulement
+     avec un destinataire et un texte, clavier virtuel simulé par une fenêtre plus basse.
+   - Conversation : bulles, saisie en bas, dernier message visible au-dessus de la saisie.
+   - Clavier téléphonique : sans carte, touches rondes, bouton d’appel vert rond, centré.
+   - Bureau (768, 1280 px) : les anciennes interfaces, sans composants Material.
+   Nécessite playwright-core (ou playwright) et un navigateur. N’est pas lancé par `node --test`.
+   Usage : node e2e/textos.mjs */
+
+import { createServer } from "node:http";
+import { existsSync, readFileSync } from "node:fs";
+import { extname, join, normalize } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const RACINE = fileURLToPath(new URL("..", import.meta.url));
+const TYPES = { ".html": "text/html; charset=utf-8", ".css": "text/css", ".js": "text/javascript", ".mjs": "text/javascript", ".svg": "image/svg+xml", ".png": "image/png", ".woff2": "font/woff2", ".webmanifest": "application/manifest+json", ".json": "application/json" };
+
+let moteur;
+for (const paquet of ["playwright", "playwright-core"]) {
+  try { moteur = (await import(paquet)).chromium; if (moteur) break; } catch { /* essai suivant */ }
+}
+if (!moteur) throw new Error("Playwright est requis pour ce parcours.");
+
+const serveur = createServer((req, res) => {
+  const url = new URL(req.url, "http://x");
+  let rel = decodeURIComponent(url.pathname);
+  if (rel.endsWith("/")) rel += "index.html";
+  const cible = normalize(join(RACINE, rel));
+  if (!cible.startsWith(normalize(RACINE)) || !existsSync(cible)) { res.writeHead(404); return res.end("introuvable"); }
+  res.writeHead(200, { "content-type": TYPES[extname(cible)] || "application/octet-stream" });
+  res.end(readFileSync(cible));
+});
+await new Promise((ok) => serveur.listen(0, "127.0.0.1", ok));
+const ORIGINE = `http://127.0.0.1:${serveur.address().port}`;
+const chrome = [process.env.CHROME, "/usr/bin/google-chrome", "/usr/bin/chromium-browser", "/usr/bin/chromium"].find((c) => c && existsSync(c));
+const navigateur = await moteur.launch({ executablePath: chrome, args: ["--no-sandbox"] });
+
+let echecs = 0;
+const verifier = (condition, message) => {
+  if (!condition) { echecs += 1; console.log("ÉCHEC", message); } else console.log("ok", message);
+};
+
+async function ouvrir(largeur, hauteur, theme, route, attente) {
+  const contexte = await navigateur.newContext({ viewport: { width: largeur, height: hauteur }, colorScheme: theme, hasTouch: largeur < 600, isMobile: largeur < 600 });
+  const page = await contexte.newPage();
+  page.on("pageerror", (erreur) => { echecs += 1; console.log("ERREUR DE PAGE", erreur.message); });
+  await page.addInitScript((valeur) => localStorage.setItem("unira-theme", valeur), theme);
+  await page.goto(`${ORIGINE}/index.html#/membre/messages/${route}`);
+  await page.waitForSelector(attente);
+  await page.waitForTimeout(300);
+  return { contexte, page };
+}
+
+// Les composants Material déplacent les attributs aria-* de l’hôte vers le bouton de leur ombre.
+const ariaInterne = (page, selecteur, nom) => page.$eval(selecteur, (el, attribut) => (el.shadowRoot?.querySelector(`[${attribut}]`) || el).getAttribute(attribut), nom);
+const envoiActif = (page) => page.$eval(".msg-envoyer", (el) => !el.disabled);
+const LARGEURS = [[390, 844], [412, 915]];
+
+console.log("Navigateur : chromium");
+
+// ---------- Liste des conversations ----------
+for (const [largeur, hauteur] of LARGEURS) for (const theme of ["light", "dark"]) {
+  const { contexte, page } = await ouvrir(largeur, hauteur, theme, "textos", "md-fab");
+  const m = await page.evaluate(() => {
+    const cadre = document.querySelector(".messagerie-materiel");
+    const style = getComputedStyle(cadre);
+    const lignes = [...document.querySelectorAll("md-list-item.msg-conversation-item")];
+    const fab = document.querySelector(".msg-bouton-nouveau").getBoundingClientRect();
+    const nom = lignes[0].querySelector(".tel-nom");
+    const apercus = lignes.map((l) => {
+      const el = l.querySelector(".msg-apercu");
+      return Math.round(el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight));
+    });
+    const bord = Math.round(cadre.getBoundingClientRect().left);
+    const droite = Math.round(document.documentElement.clientWidth - cadre.getBoundingClientRect().right);
+    return {
+      lignes: lignes.length,
+      carte: style.borderTopWidth !== "0px" || style.backgroundColor !== "rgba(0, 0, 0, 0)",
+      bordABord: bord === 0 && droite === 0,
+      fab: { gauche: Math.round(fab.left), droite: Math.round(document.documentElement.clientWidth - fab.right), bas: Math.round(document.documentElement.clientHeight - fab.bottom), largeur: Math.round(fab.width), hauteur: Math.round(fab.height) },
+      libelleFab: document.querySelector(".msg-bouton-nouveau").getAttribute("label"),
+      graisseNom: Number(getComputedStyle(nom).fontWeight),
+      apercus,
+      pastilles: [...document.querySelectorAll(".msg-pastille-non-lu")].map((p) => p.textContent.trim()),
+      nonLus: lignes.filter((l) => l.classList.contains("non-lu")).length,
+      ancienBouton: Boolean(document.querySelector("[data-nouveau-texto]:not(md-fab)")),
+      carteListe: Boolean(document.querySelector(".conversations-colonne")),
+      debordement: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    };
+  });
+  verifier(m.lignes === 5 && !m.carteListe, `${largeur} px ${theme} : cinq conversations en liste Material, sans carte`);
+  verifier(!m.carte && m.bordABord, `${largeur} px ${theme} : liste à plat, bord à bord`);
+  verifier(!m.ancienBouton && m.libelleFab === "Nouveau" && m.fab.largeur > 56 && m.fab.hauteur === 56, `${largeur} px ${theme} : bouton flottant étendu « Nouveau » (${m.fab.largeur}×${m.fab.hauteur}), plus de gros bouton en haut`);
+  verifier(m.fab.droite >= 12 && m.fab.droite <= 24 && m.fab.bas > 60, `${largeur} px ${theme} : le bouton est en bas à droite (${m.fab.droite} px du bord droit, ${m.fab.bas} px du bas)`);
+  verifier(m.graisseNom >= 600, `${largeur} px ${theme} : noms en gras (${m.graisseNom})`);
+  verifier(m.apercus.every((n) => n >= 1 && n <= 2), `${largeur} px ${theme} : aperçus sur une ou deux lignes (${m.apercus})`);
+  verifier(m.pastilles.length === m.nonLus && m.pastilles.length >= 4, `${largeur} px ${theme} : une pastille par conversation non lue (${m.pastilles})`);
+  verifier(m.debordement <= 0, `${largeur} px ${theme} : aucun débordement horizontal`);
+  await contexte.close();
+}
+
+// ---------- Bouton « Nouveau » : étendu en haut, rond en descendant, et rien dessous en fin de liste ----------
+{
+  const { contexte, page } = await ouvrir(390, 500, "light", "textos", "md-fab");
+  const mesure = await page.evaluate(async () => {
+    const cadre = document.querySelector(".admin-cadre");
+    const attendre = (ms) => new Promise((ok) => setTimeout(ok, ms));
+    const fab = () => document.querySelector(".msg-bouton-nouveau");
+    const sortie = { defile: cadre.scrollHeight - cadre.clientHeight > 40, etendu0: fab().hasAttribute("label") };
+    cadre.scrollTo(0, cadre.scrollHeight); await attendre(150);
+    const f = fab().getBoundingClientRect();
+    sortie.rond = !fab().hasAttribute("label") && Math.round(f.width) === 56;
+    const dernier = [...document.querySelectorAll("md-list-item")].at(-1).getBoundingClientRect();
+    sortie.degage = dernier.bottom <= f.top - 8;
+    cadre.scrollTo(0, 0); await attendre(150);
+    sortie.etendu1 = fab().hasAttribute("label");
+    return sortie;
+  });
+  verifier(mesure.defile, "fenêtre basse : la liste défile");
+  verifier(mesure.etendu0 && mesure.rond && mesure.etendu1, "le bouton « Nouveau » se réduit en rond en descendant et revient étendu en haut");
+  verifier(mesure.degage, "en fin de liste, la dernière conversation reste entièrement visible au-dessus du bouton");
+  await contexte.close();
+}
+
+// ---------- Nouveau message ----------
+for (const theme of ["light", "dark"]) {
+  const { contexte, page } = await ouvrir(390, 844, theme, "textos", "md-fab");
+  await page.click(".msg-bouton-nouveau");
+  await page.waitForSelector("#dest-texte");
+  verifier(page.url().endsWith("/textos/nouveau"), `${theme} : le bouton ouvre Nouveau message`);
+  verifier(await page.textContent("#titre") === "Nouveau message", `${theme} : l’en-tête porte le titre « Nouveau message »`);
+  verifier(await page.evaluate(() => !document.querySelector(".composer-barre, [data-fermer-texto]")), `${theme} : plus de boutons Annuler et Envoyer en haut`);
+  verifier(await page.evaluate(() => document.activeElement?.id === "dest-texte"), `${theme} : le champ « À » a le focus`);
+  verifier(await page.locator("md-list-item.msg-contact").count() === 3, `${theme} : les suggestions sont une liste de contacts avec avatar`);
+  verifier(!await envoiActif(page), `${theme} : envoi inactif sans destinataire ni texte`);
+  await page.keyboard.type("Atelier");
+  verifier(await page.evaluate(() => [...document.querySelectorAll(".msg-contact")].filter((l) => !l.hidden).length) === 1, `${theme} : la liste se filtre à la frappe`);
+  await page.fill("#dest-texte", "");
+  await page.dispatchEvent("#dest-texte", "input");
+  await page.click('md-list-item[data-choisir-contact="ct-samira"]');
+  await page.waitForSelector("md-input-chip");
+  verifier(await page.getAttribute("md-input-chip", "label") === "Samira Nguyen", `${theme} : le contact devient une pastille`);
+  verifier(await page.evaluate(() => document.querySelector("#dest-texte").hidden && document.querySelector(".msg-contacts").hidden), `${theme} : champ et suggestions s’effacent sous la pastille`);
+  verifier(await page.evaluate(() => document.activeElement?.id === "texte-nouveau"), `${theme} : le focus passe à la zone de message`);
+  verifier(!await envoiActif(page), `${theme} : un destinataire sans texte, envoi encore inactif`);
+  // Retirer la pastille
+  await page.evaluate(() => document.querySelector("md-input-chip").shadowRoot.querySelector("button.trailing").click());
+  await page.waitForTimeout(200);
+  verifier(await page.evaluate(() => !document.querySelector("md-input-chip") && !document.querySelector("#dest-texte").hidden && document.querySelector("#contact-choisi").value === ""), `${theme} : retirer la pastille rend le champ et les suggestions`);
+  // Numéro libre validé avec Entrée
+  await page.keyboard.type("418 555-0100");
+  await page.keyboard.press("Enter");
+  await page.waitForSelector("md-input-chip");
+  verifier(await page.getAttribute("md-input-chip", "label") === "418 555-0100", `${theme} : Entrée valide un numéro en pastille`);
+  await page.keyboard.type("Bonjour");
+  verifier(await envoiActif(page), `${theme} : envoi actif avec un destinataire et un texte`);
+  await page.keyboard.press("Enter");
+  verifier(await page.$eval("#texte-nouveau", (el) => el.value) === "Bonjour\n" && page.url().endsWith("/nouveau"), `${theme} : Entrée passe à la ligne, le message ne part pas`);
+  await page.keyboard.type("Merci");
+  const haut = await page.$eval("#texte-nouveau", (el) => el.getBoundingClientRect().height);
+  verifier(haut > 48 && haut <= 128, `${theme} : la zone de saisie grandit avec le texte (${Math.round(haut)} px)`);
+  await page.mouse.click(1, 1).catch(() => {});
+  await page.click(".msg-envoyer");
+  await page.waitForFunction(() => /textos\/conv-/.test(location.hash));
+  await page.waitForSelector(".bulles .bulle.sortante");
+  verifier(await page.textContent("#titre") === "418 555-0100", `${theme} : la conversation s’ouvre avec le numéro comme titre`);
+  verifier(await page.evaluate(() => [...document.querySelectorAll(".bulle.sortante")].at(-1).textContent.includes("Bonjour")), `${theme} : le message envoyé est la dernière bulle`);
+  await contexte.close();
+}
+
+// ---------- Saisie ancrée et clavier virtuel simulé (fenêtre plus basse) ----------
+for (const [largeur, hauteur] of LARGEURS) for (const theme of ["light", "dark"]) for (const route of ["textos/conv-suivi", "textos/nouveau"]) {
+  const { contexte, page } = await ouvrir(largeur, hauteur, theme, route, ".msg-saisie");
+  const nom = route.endsWith("nouveau") ? "nouveau message" : "conversation";
+  const mesure = async () => page.evaluate(() => {
+    // Bas de la zone visible de la saisie : le bas du champ plus sa marge de 8 px (le remplissage du bas passe sous la barre).
+    const champ = document.querySelector(".msg-saisie textarea").getBoundingClientRect();
+    const saisie = { top: document.querySelector(".msg-saisie").getBoundingClientRect().top, bottom: champ.bottom + 8 };
+    const barre = document.querySelector(".barre-onglets");
+    const bulle = [...document.querySelectorAll(".bulle")].at(-1)?.getBoundingClientRect();
+    return {
+      bas: Math.round(document.documentElement.clientHeight - saisie.bottom),
+      barreVisible: getComputedStyle(barre).display !== "none",
+      barreHaut: barre.getBoundingClientRect().top,
+      saisieBas: saisie.bottom,
+      dernierVisible: bulle ? bulle.bottom <= saisie.top + 1 && bulle.top >= 0 : null,
+    };
+  });
+  const repos = await mesure();
+  verifier(repos.barreVisible && Math.abs(repos.saisieBas - repos.barreHaut) <= 1.5, `${largeur} px ${theme} ${nom} : au repos, la saisie est ancrée juste au-dessus de la barre du bas`);
+  if (route.includes("conv")) verifier(repos.dernierVisible, `${largeur} px ${theme} ${nom} : la dernière bulle est visible au-dessus de la saisie`);
+  await page.focus("#texte-nouveau, #texte-message");
+  await page.setViewportSize({ width: largeur, height: Math.round(hauteur * 0.52) });
+  await page.waitForTimeout(400);
+  const clavier = await mesure();
+  verifier(!clavier.barreVisible && clavier.bas <= 1, `${largeur} px ${theme} ${nom} : clavier ouvert, la barre du bas s’efface et la saisie touche le bas de la fenêtre, à 1 px près de l’arrondi (${clavier.bas} px)`);
+  if (route.includes("conv")) verifier(clavier.dernierVisible, `${largeur} px ${theme} ${nom} : clavier ouvert, la dernière bulle reste visible`);
+  await contexte.close();
+}
+
+// ---------- Conversation ----------
+{
+  const { contexte, page } = await ouvrir(390, 844, "light", "textos", "md-fab");
+  await page.click("md-list-item.msg-conversation-item");
+  await page.waitForSelector(".msg-fil");
+  const m = await page.evaluate(() => ({
+    titre: document.querySelector("#titre").textContent,
+    retour: Boolean(document.querySelector(".fil-texte .courriel-retour, .fil-entete")),
+    bulles: document.querySelectorAll(".bulle").length,
+    bouton: document.querySelector(".msg-envoyer")?.disabled,
+    html: location.hash,
+    nonLus: document.querySelectorAll(".msg-pastille-non-lu").length,
+  }));
+  verifier(m.titre === "Samira Nguyen" && !m.retour && m.bulles === 5, "toucher une conversation l’ouvre : nom dans l’en-tête, bulles, pas de lien « Retour » en double");
+  await page.click(".bouton-retour");
+  await page.waitForSelector("md-fab");
+  verifier(await page.evaluate(() => document.querySelectorAll(".msg-pastille-non-lu").length) === 3, "la conversation ouverte est marquée lue : la flèche de retour ramène à la liste avec une pastille de moins (4 → 3)");
+  await contexte.close();
+}
+
+// ---------- Clavier téléphonique ----------
+for (const [largeur, hauteur] of [[320, 640], [360, 740], [390, 844], [412, 915]]) for (const theme of ["light", "dark"]) {
+  const { contexte, page } = await ouvrir(largeur, hauteur, theme, "telephone/clavier", "#numero-compose");
+  const m = await page.evaluate(() => {
+    const c = document.querySelector(".tel-clavier-materiel");
+    const style = getComputedStyle(c);
+    const touches = [...document.querySelectorAll(".tel-clavier-materiel .tel-touche")].map((t) => t.getBoundingClientRect());
+    const appel = document.querySelector(".tel-appel-vert").getBoundingClientRect();
+    const champ = document.querySelector("#numero-compose");
+    const masquer = document.querySelector(".tel-masquer").getBoundingClientRect();
+    const effacer = document.querySelector(".tel-effacer").getBoundingClientRect();
+    const barre = document.querySelector(".barre-onglets").getBoundingClientRect();
+    return {
+      carte: style.borderTopWidth !== "0px" || style.backgroundColor !== "rgba(0, 0, 0, 0)",
+      touches: touches.length,
+      rondes: touches.every((r) => Math.abs(r.width - r.height) < 1 && r.width >= 64),
+      rayon: getComputedStyle(document.querySelector(".tel-clavier-materiel .tel-touche")).borderRadius,
+      appel: { l: Math.round(appel.width), h: Math.round(appel.height), centre: Math.round(appel.left + appel.width / 2), bas: Math.round(appel.bottom) },
+      couleur: getComputedStyle(document.querySelector(".tel-appel-vert")).getPropertyValue("--md-filled-icon-button-container-color").trim(),
+      milieu: Math.round(document.documentElement.clientWidth / 2),
+      taille: parseFloat(getComputedStyle(champ).fontSize),
+      masquer: Math.round(masquer.width), effacer: Math.round(effacer.width),
+      barreHaut: Math.round(barre.top),
+      bas: Math.max(...touches.map((r) => r.bottom)),
+      appelHaut: Math.round(appel.top),
+      toucheBas: Math.round(Math.max(...touches.map((r) => r.bottom))),
+      ancienneBarre: Boolean(document.querySelector("button.tel-appeler")),
+    };
+  });
+  verifier(!m.carte && m.touches === 12, `${largeur} px ${theme} : clavier sans carte, douze touches`);
+  verifier(m.rondes && m.rayon === "50%", `${largeur} px ${theme} : touches rondes d’au moins 64 px (${m.rayon})`);
+  verifier(m.appel.l >= 64 && m.appel.l === m.appel.h && Math.abs(m.appel.centre - m.milieu) <= 1 && !m.ancienneBarre, `${largeur} px ${theme} : bouton d’appel rond ${m.appel.l} px, centré, plus de longue barre`);
+  verifier(m.appelHaut >= m.toucheBas && m.appel.bas <= m.barreHaut, `${largeur} px ${theme} : le bouton d’appel est sous les touches et au-dessus de la barre du bas (${m.appel.bas} ≤ ${m.barreHaut})`);
+  verifier(m.taille >= 20 && m.masquer >= 44 && m.effacer >= 44, `${largeur} px ${theme} : numéro en grand (${m.taille} px, sans rognage), flèche et effacement d’au moins 44 px`);
+  for (const touche of "14185550142") await page.click(`[data-touche="${touche}"]`);
+  const rogne = await page.$eval("#numero-compose", (el) => el.scrollWidth - el.clientWidth);
+  verifier(rogne <= 0, `${largeur} px ${theme} : le numéro le plus long (1 418 555-0142) tient en entier dans l’affichage (${rogne} px de trop)`);
+  await contexte.close();
+}
+{
+  const { contexte, page } = await ouvrir(390, 844, "light", "telephone/clavier", "#numero-compose");
+  for (const touche of "4185550143") await page.click(`[data-touche="${touche}"]`);
+  verifier(await page.inputValue("#numero-compose") === "418 555-0143", "les touches rondes composent le numéro");
+  await page.click("[data-effacer-touche]");
+  verifier(await page.inputValue("#numero-compose") === "418 555-014", "l’effacement retire un chiffre");
+  await page.click('[data-touche="3"]');
+  await page.click("[data-appeler-numero]");
+  await page.waitForSelector("#appel-plein[open]");
+  verifier(true, "le bouton d’appel vert lance l’appel");
+  await page.click("[data-raccrocher]");
+  await page.waitForSelector("#appel-plein:not([open])", { state: "attached" });
+  await page.click("[href$='/messages/telephone'].tel-masquer, md-icon-button.tel-masquer");
+  await page.waitForSelector("md-primary-tab");
+  verifier(page.url().endsWith("/messages/telephone"), "la flèche ferme le clavier et revient aux Récents");
+  await contexte.close();
+}
+
+// ---------- Bureau : les anciennes interfaces, sans composants Material ----------
+for (const [largeur, hauteur] of [[768, 1000], [1280, 800]]) {
+  for (const [route, attente, motif] of [["textos", ".messagerie-app", "[data-nouveau-texto]"], ["textos/nouveau", ".nouveau-texte", ".composer-barre"], ["textos/conv-suivi", ".saisie-texte", ".fil-entete"], ["telephone/clavier", ".tel-clavier", "button.tel-appeler"]]) {
+    const { contexte, page } = await ouvrir(largeur, hauteur, "light", route, attente);
+    const m = await page.evaluate((selecteur) => ({ ancien: Boolean(document.querySelector(selecteur)), md: document.querySelectorAll("#admin-main md-fab, #admin-main md-list-item, #admin-main md-filled-icon-button, #admin-main md-input-chip").length }), motif);
+    verifier(m.ancien && m.md === 0, `${largeur} px ${route} : mise en page de bureau conservée, sans composant Material`);
+    await contexte.close();
+  }
+}
+
+await navigateur.close();
+serveur.close();
+if (echecs) { console.log(`${echecs} échec(s)`); process.exit(1); }
+console.log("Tout est bon.");
