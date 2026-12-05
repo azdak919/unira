@@ -6,6 +6,7 @@ Fichier de passation entre IA (Claude Code, Codex, Cursor, OpenCode…). Détail
 - [Hébergement de production hybride](https://github.com/azdak919/unira/issues/81)
 - [Cycle de vie des comptes usagers](#cycle-de-vie-des-comptes-usagers) (PR #83)
 - [Brouillons de courriel : du stockage de démo à l’API du serveur au Québec](#brouillons-de-courriel--du-stockage-de-démo-à-lapi-du-serveur-au-québec)
+- [Conformité Loi 25 et sécurité](#conformité-loi-25-et-sécurité) ([#89](https://github.com/azdak919/unira/issues/89))
 
 ## Règles de travail (obligatoires pour toute IA)
 - Commits signés `Charles Tison <charles@tison.pro>` avec `git commit -s`.
@@ -226,3 +227,30 @@ En démo, le stockage est celui des données de la démo (`personne.brouillons`,
 **Cible de production : si l’envoi échoue**
 
 Si le serveur refuse ou ne répond pas, le client garde la copie locale et réessaie au prochain envoi (le journal n’est vidé qu’après une réponse réussie).
+
+## Conformité Loi 25 et sécurité
+
+Issue : [#89](https://github.com/azdak919/unira/issues/89). Audit du 5 décembre 2026. Ce n’est pas un avis juridique.
+
+### Où lire
+
+- [docs/audit-vie-privee.md](docs/audit-vie-privee.md) : tableau des constats (statut, gravité, source officielle).
+- [docs/efvp-brouillon.md](docs/efvp-brouillon.md) : brouillon d’EFVP **à valider** par le responsable ; contient le gabarit du registre des incidents.
+
+### Fait
+
+- En-têtes de sécurité de toutes les réponses : CSP applicative sans hôte tiers, avec empreintes des scripts en ligne calculées à la volée ; `Referrer-Policy: no-referrer` ; HSTS d’un an sans `includeSubDomains` ; `Permissions-Policy` ; `Access-Control-Allow-Origin` retiré.
+- Contrôle en CI : `test/en-tetes-securite.test.js` et `e2e/en-tetes.mjs` (zéro violation de CSP, zéro requête vers un autre hôte, après connexion, côté usager et côté intervenant).
+- Constaté conforme : aucune police ni aucun script tiers, aucun outil d’analyse, aucun secret dans le dépôt.
+
+### Reste (voir la liste à cocher de l’issue)
+
+- Décisions de Charles : âge et consentement parental (art. 4.1), formulaire public de demande de compte et information à la collecte (art. 8), responsable de la protection des renseignements personnels (art. 3.1), courriel de `/licences/`.
+- Documents à faire valider : EFVP, politique de gouvernance, procédure d’incidents et registre, durées de conservation, ententes écrites (art. 17).
+- À la bascule de production : RLS PostgreSQL, Argon2id, jeton hors de l’adresse, réglages Cloudflare à vérifier, analyse de secrets, stockage des signalements au Québec.
+
+### Règles qui découlent de l’audit
+
+- Aucun hôte tiers dans la CSP : tout composant s’auto-héberge dans `vendor/` ou `fonts/`.
+- Toute nouvelle page HTML avec un script en ligne reste couverte par l’empreinte calculée ; ne pas ajouter `unsafe-inline` aux scripts.
+- Ne jamais ajouter d’analytique, d’enregistrement de session ni de service tiers sans EFVP préalable (art. 3.3 et 17).

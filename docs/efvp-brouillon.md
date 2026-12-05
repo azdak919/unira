@@ -1,0 +1,113 @@
+# Évaluation des facteurs relatifs à la vie privée (EFVP) — BROUILLON À VALIDER
+
+> **Statut : brouillon technique du 5 décembre 2026. Ce n’est pas une EFVP réalisée.** Il rassemble ce que le dépôt permet d’établir. La personne qui exerce la fonction de responsable de la protection des renseignements personnels doit le compléter, le corriger et le signer. Il ne remplace pas un avis juridique. Aucun fait ni aucun chiffre n’y est inventé : tout ce qui manque est marqué **[À COMPLÉTER]**.
+
+## Fondement et méthode
+
+- Obligation : la Loi sur la protection des renseignements personnels dans le secteur privé (RLRQ, c. P-39.1), art. 3.3, exige une EFVP pour tout projet de développement ou de refonte d’un système d’information impliquant la collecte, l’utilisation, la communication, la conservation ou la destruction de renseignements personnels. Le responsable doit être consulté dès le début du projet. L’art. 17 en exige une autre avant toute communication hors du Québec. L’art. 3.3 demande aussi que les renseignements informatisés recueillis auprès de la personne puissent lui être communiqués dans un format structuré et couramment utilisé.
+- Méthode : le *Guide d’accompagnement – Réaliser une évaluation des facteurs relatifs à la vie privée* de la Commission d’accès à l’information (CAI), version 3.1, avril 2024. Il structure la démarche autour de trois familles de facteurs : conformité à la législation et aux principes, risques d’atteinte à la vie privée, mesures d’atténuation.
+- Sources : [Loi P-39.1 (LégisQuébec)](https://www.legisquebec.gouv.qc.ca/fr/document/lc/P-39.1) · [Guide de la CAI](https://www.cai.gouv.qc.ca/uploads/pdfs/CAI_GU_EFVP.pdf) · [Règlement sur les incidents de confidentialité](https://www.legisquebec.gouv.qc.ca/fr/document/rc/A-2.1,%20r.%203.1).
+- Proportionnalité : l’évaluation doit être proportionnée à la sensibilité des renseignements, à la finalité, à la quantité, à la répartition et au support (art. 3.3, dernier alinéa). Ici, les personnes servies sont en situation de grande précarité : la sensibilité est élevée.
+
+## 1. Le projet
+
+| Rubrique | Contenu |
+| --- | --- |
+| Nom | Unira (AGPL-3.0-or-later), service d’adresse stable : courriel, numéro et textos, adresse de correspondance, dépôt de documents, agenda, pour des personnes en itinérance ou en grande précarité et leur équipe d’accompagnement. |
+| Organisation responsable | [À COMPLÉTER : entité juridique qui exploite l’entreprise, par exemple la coopérative en constitution] |
+| Responsable de la protection des renseignements personnels | [À COMPLÉTER : titre et coordonnées, à publier sur le site (art. 3.1)] |
+| Partenaire de terrain | Lauberivière. [À COMPLÉTER : rôle exact : responsable conjoint, mandataire, simple partenaire de référence ?] |
+| État | Démo publique fictive ([unira.le-radar.ca](https://unira.le-radar.ca)) sur Cloudflare Pages, avec des données fictives. Production visée : modèle hybride (voir [CHANTIERS.md](../CHANTIERS.md)). **Rien de la production n’existe encore.** |
+| Application de la loi | À confirmer : Unira exploite-t-elle une entreprise au sens de la Loi privé ? Agit-elle pour le compte d’un organisme du secteur de la santé et des services sociaux (art. 3, par. 3°, qui exclurait la Loi privé) ? [À COMPLÉTER : avis juridique] |
+
+## 2. Renseignements personnels en cause
+
+D’après le code de la démo (à confirmer pour la production) :
+
+| Catégorie | Où | Remarques |
+| --- | --- | --- |
+| Compte : nom d’affichage, identifiant ou courriel, rôle, motif facultatif, empreinte du mot de passe (sel, itérations, HMAC), dates | Table `comptes` (D1 en démo) | Aucun mot de passe en clair. Le champ « motif » est du texte libre (400 caractères). |
+| Dossier usager : courriels, textos, boîte vocale, documents, pièces d’identité, notes, agenda, contacts, personne de confiance | Navigateur en démo (données fictives) ; PostgreSQL et Stalwart en production | Sensibilité élevée. |
+| Signalements de bogue : texte, capture d’écran masquée, journal technique nettoyé | D1 en démo ; billet FreeScout si configuré | Le masquage et le nettoyage sont faits dans le navigateur avant l’envoi ; l’usager confirme l’envoi. |
+| Journal d’activité | D1 en démo (300 lignes au plus) | Sujet et détail ; jamais de mot de passe ni de jeton. |
+| Limitation de débit | Cache ou mémoire | L’adresse IP n’est pas conservée : seule une empreinte HMAC tronquée sert de clé, pour une durée de fenêtre de 15 à 60 minutes. |
+| Liens d’accès temporaires | Jeton signé dans l’adresse (`?jeton=`) ; métadonnées (jti) en base | Voir le constat « jeton dans l’adresse » de l’audit. |
+| Adresse IP et en-têtes de chaque visiteur | Cloudflare (façade) | Voir section 5. |
+
+Pas de témoin autre que fonctionnel (session, appareil, administration : HttpOnly, Secure). Aucun outil d’analyse, de suivi, d’enregistrement de session, aucune police ni aucun script tiers (vérifié le 5 décembre 2026, voir [audit](audit-vie-privee.md)).
+
+## 3. Cycle de vie des renseignements
+
+| Étape | Prévu / constaté | À compléter |
+| --- | --- | --- |
+| Collecte | Auprès de la personne ou de l’intervenant, avec consentements séparés (finalités). | Texte d’information à la collecte exigé par l’art. 8 : fins, moyens, droits d’accès et de rectification, droit de retirer le consentement, nom des tiers, possibilité de communication hors Québec **[À COMPLÉTER : contenu validé et emplacement]**. |
+| Âge | Aucun champ d’âge dans la demande de compte. | Art. 4.1 : consentement du titulaire de l’autorité parentale pour un mineur de moins de 14 ans, sauf collecte manifestement à son bénéfice. **[DÉCISION : public visé, 18 ans et plus ou non, et mécanisme.]** |
+| Utilisation | Prestation du service d’adresse stable et d’accompagnement. | [À COMPLÉTER : finalités exactes] |
+| Communication | Équipe d’accompagnement selon les consentements ; fournisseur de textos s’il y en a un ; hébergeur. | [À COMPLÉTER : liste des tiers, ententes écrites] |
+| Conservation | Cycle de vie des comptes : rappel à 30 jours avant la désactivation, désactivation à 180 jours d’inactivité, archivage 12 mois plus tard (valeurs par défaut, modifiables par organisation). | [À COMPLÉTER : durées pour chaque catégorie, y compris sauvegardes, journaux, signalements] |
+| Destruction ou anonymisation | Art. 23 : à la fin des fins. | [À COMPLÉTER : procédure, preuve de destruction, sauvegardes] |
+
+## 4. Conformité à la législation (facteur A)
+
+| Exigence | Source | État dans le dépôt | Reste à faire |
+| --- | --- | --- | --- |
+| Responsable désigné, titre et coordonnées publiés | Art. 3.1 | Non fait | Désigner, publier |
+| Politiques et pratiques de gouvernance, publiées en termes simples | Art. 3.2 | Non fait | Rédiger, publier |
+| EFVP avant le projet | Art. 3.3 | Ce brouillon | Compléter, valider |
+| Détermination des fins avant la collecte ; renseignements nécessaires seulement | Art. 4, 5 | Cycle de vie et minimisation visés | Documenter |
+| Information à la collecte | Art. 8 | Absente du formulaire de demande de compte | Décision de Charles (préférence : pas de texte explicatif dans l’app) |
+| Fonctions d’identification, de localisation ou de profilage | Art. 8.1 | Aucune géolocalisation ni profilage dans le code ; Permissions-Policy refuse la géolocalisation | Confirmer par écrit |
+| Paramètres de confidentialité au plus haut niveau par défaut | Art. 9.1 | À vérifier écran par écran pour la production | [À COMPLÉTER] |
+| Communication hors Québec : EFVP et entente écrite | Art. 17 | Démo : Cloudflare Pages et D1. Production : serveur au Québec, Cloudflare en façade | Section 5 |
+| Incidents de confidentialité : mesures, avis, registre de 5 ans | Art. 3.5 à 3.8 ; règlement A-2.1, r. 3.1 | Aucun registre | [Gabarit en annexe A](#annexe-a-gabarit-du-registre-des-incidents) ; procédure à écrire |
+| Droits d’accès, de rectification, portabilité | Art. 27 et suiv. ; art. 3.3 | Fonctions de sortie des données à documenter | [À COMPLÉTER] |
+
+## 5. Communication hors Québec et façade Cloudflare
+
+- **Démo.** Cloudflare Pages, Pages Functions et D1 : les demandes de compte (nom, identifiant) transitent et sont stockées chez Cloudflare. La démo est présentée comme fictive, mais le formulaire de demande de compte est public. **Tant qu’il l’est, un visiteur réel peut y inscrire de vrais renseignements.** Voir l’audit.
+- **Production visée.** Données au Québec (PostgreSQL, Stalwart) ; Cloudflare en façade seulement. Points déjà relevés dans [CHANTIERS.md](../CHANTIERS.md) : le TLS est terminé au relais, donc le contenu transite un instant dans la mémoire de relais qui peuvent se trouver hors du Québec ; Cloudflare voit l’adresse IP, le nom d’hôte, les en-têtes et, selon les journaux activés, des métadonnées ; le cache ne doit contenir que des fichiers publics.
+- **L’art. 17 exige** une évaluation tenant compte de la sensibilité, de la finalité, des mesures de protection (y compris contractuelles) et du régime juridique de l’État de destination, puis une entente écrite. **[À COMPLÉTER : conclusion de l’évaluation pour le transit Cloudflare, le fournisseur d’hébergement, les sauvegardes, le fournisseur de textos.]** Aucune conclusion n’est tirée ici.
+- Mesures techniques déjà en place côté Unira pour limiter ce que la façade voit : CSP stricte sans hôte tiers, `Referrer-Policy: no-referrer`, `Cache-Control: no-store` sur toutes les pages et réponses d’API, aucune page authentifiée en cache, service worker qui ne met rien en cache.
+
+## 6. Risques (facteur B) — première liste, à évaluer
+
+Échelle de probabilité et de gravité : [À COMPLÉTER par le responsable].
+
+| # | Risque | Mesure existante | Mesure à ajouter |
+| --- | --- | --- | --- |
+| R1 | Accès non autorisé à un dossier (téléphone perdu ou partagé, poste public) | Session courte, NIP, « Quitter rapidement », service worker sans cache | Chiffrement des dossiers (non fait en démo) |
+| R2 | Fuite par un tiers (police, script, journal d’un service) | Aucun tiers côté navigateur ; CSP | Contrôle automatique en CI (ajouté) |
+| R3 | Lien d’accès temporaire intercepté ou conservé dans des journaux de façade | Expiration (2 h à 7 jours), révocation, `no-referrer` | Échange du jeton contre un cookie sans le laisser dans l’adresse ; à étudier |
+| R4 | Compromission d’un compte intervenant | Limitation par compte, antirobot, sessions courtes | Authentification à deux facteurs [À COMPLÉTER : décision] |
+| R5 | Accès excessif de l’équipe | Consentements séparés, journal des accès | Contrôle d’accès par ligne dans PostgreSQL (équivalent de la RLS) à la bascule |
+| R6 | Incident non détecté ou non déclaré | — | Procédure, registre, surveillance |
+| R7 | Conservation excessive | Cycle de vie des comptes | Durées par catégorie, destruction des sauvegardes |
+| R8 | Collecte auprès d’un mineur sans consentement parental | — | Décision sur le public visé |
+| R9 | Transfert hors Québec sans évaluation | Modèle hybride | Section 5 complétée |
+
+## 7. Plan de mesures (facteur C) et suivi
+
+À établir une fois la section 6 évaluée : mesure, responsable, échéance, preuve. L’EFVP doit être revue tout au long du projet (Guide de la CAI) : [À COMPLÉTER : déclencheurs de révision, par exemple choix de l’hébergeur, nouveau fournisseur de textos, nouvelle catégorie de données].
+
+## 8. Validation
+
+| Rôle | Nom | Date | Signature |
+| --- | --- | --- | --- |
+| Responsable de la protection des renseignements personnels | [À COMPLÉTER] | | |
+| Personne ayant la plus haute autorité | [À COMPLÉTER] | | |
+| Révision juridique | [À COMPLÉTER] | | |
+
+## Annexe A. Gabarit du registre des incidents
+
+Contenu minimal exigé par l’art. 7 du Règlement sur les incidents de confidentialité (A-2.1, r. 3.1). Les renseignements sont tenus à jour et conservés au moins 5 ans après la date où l’organisation a pris connaissance de l’incident (art. 8).
+
+| Champ | Contenu |
+| --- | --- |
+| 1. Renseignements personnels visés | Description, ou raison de l’impossibilité de la fournir |
+| 2. Circonstances | Brève description |
+| 3. Date ou période de l’incident | Ou approximation |
+| 4. Date ou période de la prise de connaissance | |
+| 5. Nombre de personnes concernées | Ou approximation |
+| 6. Risque de préjudice sérieux | Éléments qui mènent à conclure qu’il existe ou non un risque (sensibilité, utilisations malveillantes possibles, conséquences, probabilité) |
+| 7. Avis | Si risque sérieux : dates des avis à la CAI et aux personnes, avis publics et leur raison |
+| 8. Mesures prises | Pour diminuer les risques de préjudice |
