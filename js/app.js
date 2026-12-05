@@ -2756,23 +2756,25 @@ function preparerMessagerieMateriel() {
   }
   peindreDestinataire();
   if (document.querySelector(".msg-fil")) {
-    const cadre = document.querySelector(".admin-cadre");
-    cadre?.scrollTo({ top: 1e7, behavior: "instant" });
+    document.querySelector(".msg-fil .bulles")?.scrollTo({ top: 1e7, behavior: "instant" });
   }
 }
 
-// Clavier virtuel : la barre du bas s’efface pendant la saisie, et la zone de saisie suit le bord du clavier
-// quand le navigateur ne redimensionne pas la page (interactive-widget=resizes-content le fait déjà ailleurs).
+// Hauteur visible : --ecran-hauteur suit visualViewport (et 100dvh en repli).
+// Pendant la saisie, la barre du bas s’efface. Si le navigateur ne rétrécit pas la page
+// (iOS ignore interactive-widget=resizes-content), --clavier-recouvrement complète le bas.
 function majClavierVirtuel() {
   const vv = window.visualViewport;
   const actif = document.activeElement;
   const saisie = Boolean(actif?.closest?.(".msg-materiel")) && /^(INPUT|TEXTAREA)$/.test(actif.tagName);
   document.body.classList.toggle("clavier-ouvert", saisie);
-  const recouvre = vv && saisie ? Math.max(0, Math.round(document.documentElement.clientHeight - vv.height - vv.offsetTop)) : 0;
-  document.documentElement.style.setProperty("--clavier-recouvrement", `${recouvre}px`);
-  if (saisie && document.querySelector(".msg-fil")) {
-    const cadre = document.querySelector(".admin-cadre");
-    cadre?.scrollTo({ top: 1e7, behavior: "instant" });
+  const hauteur = vv ? Math.round(vv.height) : window.innerHeight;
+  document.documentElement.style.setProperty("--ecran-hauteur", `${hauteur}px`);
+  document.documentElement.style.setProperty("--ecran-decalage", `${vv ? Math.round(vv.offsetTop) : 0}px`);
+  // La coquille suit déjà le visualViewport : pas de recouvrement supplémentaire, qui doublerait la marge.
+  document.documentElement.style.setProperty("--clavier-recouvrement", "0px");
+  if (document.querySelector(".msg-fil")) {
+    document.querySelector(".msg-fil .bulles")?.scrollTo({ top: 1e7, behavior: "instant" });
   }
 }
 
@@ -5513,7 +5515,9 @@ function demarrer() {
   document.addEventListener("focusin", majClavierVirtuel);
   document.addEventListener("focusout", () => window.setTimeout(majClavierVirtuel, 0));
   window.visualViewport?.addEventListener("resize", majClavierVirtuel);
-  window.addEventListener("resize", () => { if (document.querySelector(".msg-fil")) majClavierVirtuel(); });
+  window.visualViewport?.addEventListener("scroll", majClavierVirtuel);
+  window.addEventListener("resize", majClavierVirtuel);
+  window.addEventListener("orientationchange", majClavierVirtuel);
   window.addEventListener("hashchange", () => {
     courrielUi.composition = null;
     const route = lireRoute();

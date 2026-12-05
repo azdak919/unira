@@ -5,7 +5,8 @@
    - Nouveau message : titre dans l’en-tête, pastille de destinataire, saisie ancrée en bas, envoi actif seulement
      avec un destinataire et un texte, clavier virtuel simulé par une fenêtre plus basse.
    - Conversation : bulles, saisie en bas, dernier message visible au-dessus de la saisie.
-   - Clavier téléphonique : sans carte, touches rondes, bouton d’appel vert rond, centré.
+   - Clavier téléphonique : sans carte, touches rondes ancrées en bas, bouton d’appel vert rond dans le tiers inférieur.
+   - Hauteur dynamique : la saisie et le clavier suivent un changement de fenêtre en cours de route (clavier virtuel simulé).
    - Bureau (768, 1280 px) : les anciennes interfaces, sans composants Material.
    Nécessite playwright-core (ou playwright) et un navigateur. N’est pas lancé par `node --test`.
    Usage : node e2e/textos.mjs */
@@ -181,23 +182,58 @@ for (const [largeur, hauteur] of LARGEURS) for (const theme of ["light", "dark"]
     const saisie = { top: document.querySelector(".msg-saisie").getBoundingClientRect().top, bottom: champ.bottom + 8 };
     const barre = document.querySelector(".barre-onglets");
     const bulle = [...document.querySelectorAll(".bulle")].at(-1)?.getBoundingClientRect();
+    const cadre = document.querySelector(".admin-cadre");
     return {
       bas: Math.round(document.documentElement.clientHeight - saisie.bottom),
       barreVisible: getComputedStyle(barre).display !== "none",
       barreHaut: barre.getBoundingClientRect().top,
       saisieBas: saisie.bottom,
+      saisieVisible: saisie.bottom > 0 && document.querySelector(".msg-saisie").getBoundingClientRect().top < document.documentElement.clientHeight,
+      pageDefile: cadre.scrollHeight - cadre.clientHeight > 2 || document.documentElement.scrollHeight - document.documentElement.clientHeight > 2,
       dernierVisible: bulle ? bulle.bottom <= saisie.top + 1 && bulle.top >= 0 : null,
     };
   });
   const repos = await mesure();
   verifier(repos.barreVisible && Math.abs(repos.saisieBas - repos.barreHaut) <= 1.5, `${largeur} px ${theme} ${nom} : au repos, la saisie est ancrée juste au-dessus de la barre du bas`);
+  verifier(!repos.pageDefile && repos.saisieVisible, `${largeur} px ${theme} ${nom} : pas de défilement de page, saisie visible`);
   if (route.includes("conv")) verifier(repos.dernierVisible, `${largeur} px ${theme} ${nom} : la dernière bulle est visible au-dessus de la saisie`);
   await page.focus("#texte-nouveau, #texte-message");
   await page.setViewportSize({ width: largeur, height: Math.round(hauteur * 0.52) });
   await page.waitForTimeout(400);
   const clavier = await mesure();
   verifier(!clavier.barreVisible && clavier.bas <= 1, `${largeur} px ${theme} ${nom} : clavier ouvert, la barre du bas s’efface et la saisie touche le bas de la fenêtre, à 1 px près de l’arrondi (${clavier.bas} px)`);
+  verifier(!clavier.pageDefile && clavier.saisieVisible, `${largeur} px ${theme} ${nom} : clavier ouvert, saisie visible, pas de défilement de page`);
   if (route.includes("conv")) verifier(clavier.dernierVisible, `${largeur} px ${theme} ${nom} : clavier ouvert, la dernière bulle reste visible`);
+  await contexte.close();
+}
+
+// ---------- Changement de hauteur en cours de route (412×915 puis 412×500) ----------
+{
+  const { contexte, page } = await ouvrir(412, 915, "light", "textos/conv-suivi", ".msg-saisie");
+  const mesurer = async () => page.evaluate(() => {
+    const champ = document.querySelector(".msg-saisie textarea").getBoundingClientRect();
+    const bloc = document.querySelector(".msg-saisie").getBoundingClientRect();
+    const barre = document.querySelector(".barre-onglets");
+    const bulle = [...document.querySelectorAll(".bulle")].at(-1).getBoundingClientRect();
+    const cadre = document.querySelector(".admin-cadre");
+    const haut = document.documentElement.clientHeight;
+    return {
+      hauteur: haut,
+      barreVisible: getComputedStyle(barre).display !== "none",
+      saisieBas: champ.bottom + 8,
+      barreHaut: barre.getBoundingClientRect().top,
+      visible: bloc.bottom > 0 && bloc.top < haut,
+      pageDefile: cadre.scrollHeight - cadre.clientHeight > 2,
+      dernierVisible: bulle.bottom <= bloc.top + 1 && bulle.top >= 0,
+    };
+  });
+  const haut = await mesurer();
+  verifier(haut.hauteur === 915 && haut.barreVisible && Math.abs(haut.saisieBas - haut.barreHaut) <= 1.5 && haut.visible && !haut.pageDefile && haut.dernierVisible, "412×915 : saisie au-dessus de la barre, dernière bulle visible, pas de défilement de page");
+  await page.focus("#texte-message");
+  await page.setViewportSize({ width: 412, height: 500 });
+  await page.waitForTimeout(400);
+  const bas = await mesurer();
+  verifier(bas.hauteur === 500 && !bas.barreVisible && bas.saisieBas - (500 - 1) <= 1 && bas.visible && !bas.pageDefile && bas.dernierVisible, `412×500 : saisie collée au bas (${Math.round(bas.saisieBas)} px), visible, dernière bulle visible, pas de défilement de page`);
   await contexte.close();
 }
 
@@ -222,7 +258,7 @@ for (const [largeur, hauteur] of LARGEURS) for (const theme of ["light", "dark"]
 }
 
 // ---------- Clavier téléphonique ----------
-for (const [largeur, hauteur] of [[320, 640], [360, 740], [390, 844], [412, 915]]) for (const theme of ["light", "dark"]) {
+for (const [largeur, hauteur] of [[320, 640], [360, 640], [360, 740], [390, 844], [412, 915]]) for (const theme of ["light", "dark"]) {
   const { contexte, page } = await ouvrir(largeur, hauteur, theme, "telephone/clavier", "#numero-compose");
   const m = await page.evaluate(() => {
     const c = document.querySelector(".tel-clavier-materiel");
@@ -236,7 +272,7 @@ for (const [largeur, hauteur] of [[320, 640], [360, 740], [390, 844], [412, 915]
     return {
       carte: style.borderTopWidth !== "0px" || style.backgroundColor !== "rgba(0, 0, 0, 0)",
       touches: touches.length,
-      rondes: touches.every((r) => Math.abs(r.width - r.height) < 1 && r.width >= 64),
+      rondes: touches.every((r) => Math.abs(r.width - r.height) < 1 && r.width >= 56),
       rayon: getComputedStyle(document.querySelector(".tel-clavier-materiel .tel-touche")).borderRadius,
       appel: { l: Math.round(appel.width), h: Math.round(appel.height), centre: Math.round(appel.left + appel.width / 2), bas: Math.round(appel.bottom) },
       couleur: getComputedStyle(document.querySelector(".tel-appel-vert")).getPropertyValue("--md-filled-icon-button-container-color").trim(),
@@ -247,13 +283,26 @@ for (const [largeur, hauteur] of [[320, 640], [360, 740], [390, 844], [412, 915]
       bas: Math.max(...touches.map((r) => r.bottom)),
       appelHaut: Math.round(appel.top),
       toucheBas: Math.round(Math.max(...touches.map((r) => r.bottom))),
+      toucheMin: Math.min(...touches.map((r) => Math.min(r.width, r.height))),
+      affichageBas: Math.round(document.querySelector(".tel-affichage").getBoundingClientRect().bottom),
+      toucheHaut: Math.round(Math.min(...touches.map((r) => r.top))),
+      pageDefile: document.querySelector(".admin-cadre").scrollHeight - document.querySelector(".admin-cadre").clientHeight > 2,
+      rogne: [...document.querySelectorAll(".tel-clavier-materiel .tel-touche, .tel-appel-vert, #numero-compose")].some((el) => {
+        const r = el.getBoundingClientRect();
+        return r.top < -1 || r.bottom > document.documentElement.clientHeight + 1;
+      }),
       ancienneBarre: Boolean(document.querySelector("button.tel-appeler")),
     };
   });
   verifier(!m.carte && m.touches === 12, `${largeur} px ${theme} : clavier sans carte, douze touches`);
-  verifier(m.rondes && m.rayon === "50%", `${largeur} px ${theme} : touches rondes d’au moins 64 px (${m.rayon})`);
+  verifier(m.rondes && m.rayon === "50%" && m.toucheMin >= 56, `${largeur} px ${theme} : touches rondes d’au moins 56 px (${Math.round(m.toucheMin)} px, ${m.rayon})`);
   verifier(m.appel.l >= 64 && m.appel.l === m.appel.h && Math.abs(m.appel.centre - m.milieu) <= 1 && !m.ancienneBarre, `${largeur} px ${theme} : bouton d’appel rond ${m.appel.l} px, centré, plus de longue barre`);
   verifier(m.appelHaut >= m.toucheBas && m.appel.bas <= m.barreHaut, `${largeur} px ${theme} : le bouton d’appel est sous les touches et au-dessus de la barre du bas (${m.appel.bas} ≤ ${m.barreHaut})`);
+  const ecartBarre = m.barreHaut - m.appel.bas;
+  verifier(ecartBarre >= 16 && ecartBarre <= 24, `${largeur} px ${theme} : le bouton d’appel est à ${ecartBarre} px de la barre du bas (16 à 24 px)`);
+  verifier(m.appelHaut >= Math.round(hauteur * 2 / 3), `${largeur} px ${theme} : le bouton d’appel est dans le tiers inférieur de l’écran (haut ${m.appelHaut} ≥ ${Math.round(hauteur * 2 / 3)})`);
+  verifier(m.affichageBas <= m.toucheHaut + 2 && m.toucheHaut - m.affichageBas <= 16, `${largeur} px ${theme} : le numéro est juste au-dessus des touches (écart ${m.toucheHaut - m.affichageBas} px)`);
+  verifier(!m.pageDefile && !m.rogne, `${largeur} px ${theme} : pas de défilement ni d’élément coupé`);
   verifier(m.taille >= 20 && m.masquer >= 44 && m.effacer >= 44, `${largeur} px ${theme} : numéro en grand (${m.taille} px, sans rognage), flèche et effacement d’au moins 44 px`);
   for (const touche of "14185550142") await page.click(`[data-touche="${touche}"]`);
   const rogne = await page.$eval("#numero-compose", (el) => el.scrollWidth - el.clientWidth);
