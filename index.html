@@ -279,13 +279,13 @@
   <!-- Tester l’audio : micro et sortie, avec les autorisations du navigateur. Rien n’est enregistré. -->
   <dialog id="audio-dialogue" class="audio-dialogue" aria-labelledby="audio-titre" aria-describedby="audio-texte">
     <h2 id="audio-titre">Tester l’audio</h2>
-    <p id="audio-texte">Choisissez le micro et la sortie (haut-parleurs ou casque). Rien n’est enregistré, et le micro se coupe quand vous fermez.</p>
+    <p id="audio-texte">Parlez : la barre doit bouger. Rien n’est enregistré, et le micro se coupe quand vous fermez.</p>
     <div class="field"><label for="audio-micro">Micro</label><select id="audio-micro"></select></div>
     <div class="audio-jauge">
       <meter id="audio-niveau" min="0" max="1" low="0.12" high="0.85" optimum="0.5" value="0" aria-labelledby="audio-niveau-texte"></meter>
-      <p class="meta" id="audio-niveau-texte" aria-live="polite">Micro coupé.</p>
+      <p class="meta" id="audio-niveau-texte" aria-live="polite">Ouverture du micro…</p>
     </div>
-    <button type="button" class="btn" id="audio-autoriser">Autoriser le micro</button>
+    <button type="button" class="btn" id="audio-autoriser" hidden>Réessayer</button>
     <div class="field" id="audio-sortie-zone" hidden><label for="audio-sortie">Sortie</label><select id="audio-sortie"></select></div>
     <p class="meta" id="audio-sortie-aide">Ce navigateur ne laisse pas choisir la sortie : elle se choisit dans les réglages du son de l’appareil.</p>
     <p class="meta" id="audio-etat" role="status"></p>
