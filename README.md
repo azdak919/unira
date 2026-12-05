@@ -31,6 +31,8 @@ Le même scénario est des deux côtés. La convocation du 2026-12-02 à 14 h 30
 
 Côté intervenant, l’espace de l’usager mène à son parcours, s’il l’a partagé avec l’organisme. On y pose une question (cases à cocher avec « Autre », choix unique, échelle, texte court, ou un modèle prêt à l’emploi) et on propose un changement de stade. Les deux arrivent dans les **choix à faire** de la personne ; rien ne change sans son accord. Les réponses restent au dossier avec la date, l’auteur et le motif, pour ne pas faire répéter son histoire à chaque nouvel intervenant. L’échelle et ses sources sont dans [docs/echelle-parcours.md](docs/echelle-parcours.md).
 
+En bas de chaque document et de chaque carte de parcours, une mention **Sources** (dépliable) indique d’où vient l’information, à partir de ce que la démo contient déjà : organisme émetteur, date de réception, mode d’ajout, validation du stade et lien vers la page de l’échelle. Les mentions se masquent toutes seules 30 jours après la première visite (délai réglable). Un interrupteur, dans **Réglages** et dans **Affichage et démo**, permet de les afficher ou de les cacher tout de suite : ce choix l’emporte sur le délai. Même cachées, une icône d’information reste là pour les lire. On peut aussi simuler le délai depuis ces mêmes panneaux.
+
 ## Sur un téléphone et en application
 
 Sous 48 rem de large, Unira se navigue comme une application :

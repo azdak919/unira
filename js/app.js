@@ -181,6 +181,15 @@ import {
   reglagesDemoParDefaut,
 } from "./reglages-demo.js";
 import {
+  assurerPrefsSources,
+  jourIso,
+  mentionsSourcesVisibles,
+  reglerChoixSources,
+  reglerDelaiSources,
+  simulerAncienneteSources,
+} from "./sources-affichage.js";
+import { htmlReglageSources, htmlSourcesDocument } from "./sources-mention.js";
+import {
   appliquerFiltreCalendrier,
   etatCalendrierInitial,
   heureActuelle,
@@ -394,6 +403,28 @@ const ETAPES_PERTE = [
 
 let scenario = null;
 let reglagesDemo = reglagesDemoParDefaut();
+
+function aujourdHuiSources() {
+  return jourIso();
+}
+
+function prefsSourcesActuelles() {
+  return assurerPrefsSources(localStorage, aujourdHuiSources());
+}
+
+function mentionsSourcesActuelles() {
+  return mentionsSourcesVisibles(prefsSourcesActuelles(), aujourdHuiSources());
+}
+
+function synchroniserReglageSources() {
+  const prefs = prefsSourcesActuelles();
+  const jour = aujourdHuiSources();
+  const zones = [["sources-reglage-demo", "sources-demo"], ["sources-reglage-feuille", "sources-feuille"]];
+  for (const [id, prefixe] of zones) {
+    const zone = document.getElementById(id);
+    if (zone) zone.innerHTML = htmlReglageSources(prefixe, prefs, jour);
+  }
+}
 let personnes = [];
 let garderFocusSelecteur = false;
 let focusOngletClavier = false;
@@ -1041,6 +1072,7 @@ function carteDocument(personne, document) {
       <p class="meta">${echapper(document.organisme || "")}${parEquipe}</p>
       <p class="doc-etat">${etat.classe ? `<span class="${etat.classe}">${echapper(etat.texte)}</span>` : `<span>${echapper(etat.texte)}</span>`}${original ? `<span class="meta"> · ${echapper(original.replace(/\.$/, ""))}</span>` : ""}</p>
       <details class="doc-details"><summary>Partage et historique</summary>${controlePartage(personne, document)}${journalDocument(document)}${empreinte}</details>
+      ${htmlSourcesDocument(document, { visible: mentionsSourcesActuelles() })}
     </div>
     <div class="doc-actions">${verrouille ? `<p class="meta">Dépôt verrouillé</p>` : boutonVoirDocument(personne, document)}</div>
   </li>`;
@@ -1595,7 +1627,7 @@ function vueParcoursMembre(personne) {
     <section class="section parcours-section" aria-labelledby="parcours-domaines-titre">
       <h2 id="parcours-domaines-titre">Mes domaines</h2>
       ${htmlPrincipes("#/membre/parcours/echelle")}
-      ${htmlCartes(personne, { role: "membre", personneId: personne.id, prenom: personne.prenom })}
+      ${htmlCartes(personne, { role: "membre", personneId: personne.id, prenom: personne.prenom, mentionsSources: mentionsSourcesActuelles() })}
       ${htmlLegende()}
     </section>
     <section class="section parcours-section" aria-labelledby="parcours-frise-titre">
@@ -1626,7 +1658,7 @@ function vueParcoursIntervenant(personne) {
     <section class="section parcours-section" aria-labelledby="parcours-domaines-titre">
       <h2 id="parcours-domaines-titre">Domaines</h2>
       ${htmlPrincipes("#/intervenant/parcours/echelle")}
-      ${htmlCartes(personne, { role: "intervenant", personneId: personne.id, prenom: personne.prenom })}
+      ${htmlCartes(personne, { role: "intervenant", personneId: personne.id, prenom: personne.prenom, mentionsSources: mentionsSourcesActuelles() })}
       ${htmlLegende("intervenant")}
     </section>
     <div class="parcours-duo">
@@ -1818,7 +1850,7 @@ function vueDocumentsIntervenant() {
         : document.pdf
           ? `<button type="button" class="btn" data-ouvrir-pdf="${echapper(document.pdf)}" data-pdf-titre="${echapper(document.nom)}">Ouvrir</button>`
           : `<button type="button" class="btn" data-voir="${echapper(document.id)}" data-personne="${echapper(personne.id)}">Voir le spécimen</button>`;
-      return `<div class="texte-libre"><strong>${echapper(document.nom)}</strong> — ${echapper(apercuIntervenant(personne, document))} ${htmlBadgesPartage(personne, document)} ${pdf}</div>`;
+      return `<div class="texte-libre"><strong>${echapper(document.nom)}</strong> — ${echapper(apercuIntervenant(personne, document))} ${htmlBadgesPartage(personne, document)} ${pdf}${htmlSourcesDocument(document, { visible: mentionsSourcesActuelles() })}</div>`;
     }).join("");
     cartes.push(`<article class="panel">${pastilleAccesEquipe(personne)}<h2><a class="nom-lien" href="#/intervenant/personnes/${echapper(personne.id)}">${echapper(nomComplet(personne))}</a></h2>${corps}</article>`);
   }
@@ -2847,6 +2879,7 @@ function afficher(options = {}) {
   reprendreSaisies();
   document.body.dataset.canal = route.role === "membre" && route.vue === "messages" ? (route.sous || "courriel") : "";
   remplirNavigation(route);
+  synchroniserReglageSources();
   preparerCanevasSignature();
   const bulles = document.querySelector(".bulles");
   if (bulles) bulles.scrollTop = bulles.scrollHeight;
@@ -3909,6 +3942,14 @@ function nomsPourCapture() {
 }
 
 function onClic(event) {
+  const simuler = event.target.closest("[data-sources-simuler]");
+  if (simuler) {
+    const champ = simuler.closest(".sources-reglage")?.querySelector("[data-sources-simuler-jours]");
+    simulerAncienneteSources(localStorage, aujourdHuiSources(), Number(champ?.value));
+    afficher();
+    toast("Délai simulé. Les mentions suivent maintenant cette date de première visite.");
+    return;
+  }
   const decliner = event.target.closest("[data-parcours-decliner]");
   if (decliner) {
     const resultat = declinerQuestion(personnes, scenario.membreDemo, decliner.dataset.parcoursDecliner, momentDemo(scenario));
@@ -4338,6 +4379,16 @@ function onClic(event) {
 }
 
 function onChangement(event) {
+  if (event.target.matches("[data-sources-choix]")) {
+    reglerChoixSources(localStorage, aujourdHuiSources(), event.target.dataset.sourcesChoix);
+    afficher();
+    return;
+  }
+  if (event.target.matches("[data-sources-delai]")) {
+    reglerDelaiSources(localStorage, aujourdHuiSources(), Number(event.target.value));
+    afficher();
+    return;
+  }
   if (event.target.id === "parcours-modele") {
     appliquerModele(event.target.form, event.target.value);
     return;

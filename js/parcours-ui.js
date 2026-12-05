@@ -3,6 +3,7 @@
    Aucune couleur ne porte seule une information : chaque stade est écrit en toutes lettres. */
 
 import { echapper, formaterAvecArticle, formaterDateLongue, formaterMoment } from "./texte.js";
+import { htmlSourcesParcours } from "./sources-mention.js";
 import {
   DOMAINES,
   ECHELLE_RESSENTI,
@@ -143,6 +144,10 @@ export function htmlCarteDomaine(personne, d, options) {
     </div>
     ${attenteMembre}
     ${formulaireStade(d, n, { ...options, enAttente })}
+    ${htmlSourcesParcours(personne, d.id, {
+      visible: options.mentionsSources !== false,
+      cheminEchelle: options.role === "intervenant" ? "#/intervenant/parcours/echelle" : "#/membre/parcours/echelle",
+    })}
   </article>`;
 }
 
