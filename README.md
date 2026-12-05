@@ -25,6 +25,12 @@ Le sélecteur **Membre / Intervenant** est dans l’en-tête. Un clic, ou les fl
 
 Le même scénario est des deux côtés. La convocation du 2026-12-02 à 14 h 30 est dans le dépôt de Mathieu et sur le tableau de bord de Samira, parce que Mathieu a accepté le partage de ce document. Un courriel envoyé par Mathieu augmente le compteur que Samira voit, sans en montrer le texte. **Revenir au début**, en bas de l’écran sur un téléphone et dans la barre sur un grand écran, efface les ajouts de ce navigateur.
 
+## Parcours et choix tracés
+
+**Mon parcours** (menu usager) montre une carte par domaine de vie : logement, revenu, emploi et études, santé, papiers, réseau, justice, consommation, vie quotidienne. Chaque carte donne un stade en mots (Ça presse, On en parle, On s’organise, Ça avance, Ça tient), jamais une note, et une ligne pleine qui avance par stade. La frise **Ce qui a changé** garde chaque changement, reculs compris, sans les traiter comme des échecs. Aucun domaine n’en débloque un autre : le logement ne dépend de rien.
+
+Côté intervenant, l’espace de l’usager mène à son parcours, s’il l’a partagé avec l’organisme. On y pose une question (cases à cocher avec « Autre », choix unique, échelle, texte court, ou un modèle prêt à l’emploi) et on propose un changement de stade. Les deux arrivent dans les **choix à faire** de la personne ; rien ne change sans son accord. Les réponses restent au dossier avec la date, l’auteur et le motif, pour ne pas faire répéter son histoire à chaque nouvel intervenant. L’échelle et ses sources sont dans [docs/echelle-parcours.md](docs/echelle-parcours.md).
+
 ## Sur un téléphone et en application
 
 Sous 48 rem de large, Unira se navigue comme une application :
