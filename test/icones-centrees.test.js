@@ -59,14 +59,14 @@ test("le padding asymétrique des boutons avec libellé n’atteint pas les bout
   assert.doesNotMatch(css, /\.btn:has\(svg\):not\(\.btn-theme\) \{/);
 });
 
-test("l’appli Accès utilise une clé verticale : anneau en haut, tige vers le bas, dents de côté", () => {
+test("l’appli Accès utilise Lucide key-round, verticale, tête en haut", () => {
   const app = readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
   const morceau = app.match(/acces: '([^']+)'/);
   assert.ok(morceau, "pictogramme Accès introuvable");
   const svg = morceau[1];
-  assert.match(svg, /<circle cx="[0-9.]+" cy="[0-9.]+" r="[0-9.]+"/);
-  const cy = Number(svg.match(/<circle cx="[0-9.]+" cy="([0-9.]+)"/)[1]);
-  assert.ok(cy <= 9, "l’anneau de la clé doit être dans la moitié supérieure");
-  assert.match(svg, /v[0-9.]+/);
+  assert.match(svg, /rotate\(-45\)/);
+  assert.match(svg, /M2\.586 17\.414/);
+  assert.match(svg, /<circle cx="16\.5" cy="7\.5" r="\.5"/);
+  assert.doesNotMatch(svg, /M11\.75 10\.5v9\.2/);
   assert.doesNotMatch(svg, /11\.4 12\.2 20 4\.5/);
 });
