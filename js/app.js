@@ -48,6 +48,7 @@ import {
   ajouterLettre,
   COLLEGUES_DEMO,
   personnelActif,
+  intervenantsActifs,
   poserDeuxiemeCle,
   poserPremiereCle,
   contactsPourRole,
@@ -236,6 +237,8 @@ import {
   htmlRecents,
   memeNumero,
   nettoyerNumero,
+  correspondT9,
+  suggeresTelephone,
   segmentTelephoneValide,
 } from "./telephone.js";
 import { estAppliDocument, stockageDonnees } from "./stockage-poste.js";
@@ -384,6 +387,8 @@ let appelMinuterie = 0;
 let appelHorloge = 0;
 let retraitEquipe = null;
 let numeroCompose = "";
+let plusParAppuiLong = false;
+let minuterieZero = 0;
 let focusDiffere = "";
 let notesUi = { recherche: "", selection: "", brouillon: false, personne: "" };
 // Le coffre-fort redemande le mot de passe à chaque entrée, des deux côtés ; rien n’est gardé hors de la mémoire.
@@ -1212,7 +1217,16 @@ function vueTelephone(personne, segment) {
     contacts: etat.onglet === "contacts" ? htmlContacts(contacts, { mobile }) : "",
     messagerie: etat.onglet === "messagerie" ? htmlMessagerieVocale(personne.vocaux, { formaterMoment: (date, heure) => formaterMoment(date, heure), mobile }) : "",
     monNumero: etat.numero ? htmlMonNumero({ numero: personne.numero, suspendu, recuperation: panneauRecuperation(personne, "membre") }) : "",
-    clavier: htmlClavierTelephone({ numero: numeroCompose, suspendu, mobile }),
+    clavier: htmlClavierTelephone({
+      numero: numeroCompose,
+      suspendu,
+      mobile,
+      suggeres: mobile ? suggeresTelephone({
+        contacts,
+        recents: personne.appelsRecents || [],
+        intervenants: intervenantsActifs(personne, scenario.aujourdhui),
+      }) : [],
+    }),
   });
 }
 
@@ -3460,13 +3474,29 @@ function echecAppel() {
   appelMinuterie = setTimeout(() => fermerAppel({ duree: "Appel non abouti" }), DELAI_RETOUR_MS);
 }
 
+function filtrerSuggeres() {
+  const zone = document.querySelector(".tel-suggeres");
+  if (!zone) return;
+  let visibles = 0;
+  for (const ligne of zone.querySelectorAll(".tel-suggere")) {
+    const ok = correspondT9({ nom: ligne.dataset.nom, lien: ligne.dataset.lien, numero: ligne.dataset.numero }, numeroCompose);
+    ligne.hidden = !ok;
+    if (ok) visibles += 1;
+  }
+  const titre = zone.querySelector(".tel-suggeres-titre");
+  if (titre) titre.hidden = visibles === 0;
+}
+
 function afficherNumeroCompose() {
   const champ = document.getElementById("numero-compose");
   if (!champ) return;
   champ.value = formaterNumeroNA(numeroCompose);
+  const affichage = document.querySelector(".tel-clavier-materiel .tel-affichage");
+  if (affichage) affichage.hidden = !numeroCompose;
   // Le focus reste sur la touche pressée : pas de cadre de focus qui saute sur le numéro. Le lecteur d’écran l’entend.
   const annonce = document.getElementById("numero-annonce");
   if (annonce) annonce.textContent = champ.value ? `Numéro : ${champ.value}` : "Numéro effacé";
+  filtrerSuggeres();
 }
 
 // Messagerie vocale : la lecture est simulée (la démo n’a pas d’enregistrement audio). Un seul message à la fois.
@@ -3783,6 +3813,10 @@ function gererClicInterface(event) {
   }
   const touche = event.target.closest("[data-touche]");
   if (touche && !touche.disabled) {
+    if (touche.dataset.touche === "0" && plusParAppuiLong) {
+      plusParAppuiLong = false;
+      return true;
+    }
     if (numeroCompose.length < 20) numeroCompose = nettoyerNumero(`${numeroCompose}${touche.dataset.touche}`);
     jouerTouche(touche.dataset.touche);
     afficherNumeroCompose();
@@ -5851,7 +5885,28 @@ function demarrer() {
   }, true);
   // Envoyer ne retire pas le focus du champ : le clavier reste ouvert et la barre du bas ne bouge pas sous le doigt.
   document.addEventListener("mousedown", (event) => { if (event.target.closest?.(".msg-envoyer")) event.preventDefault(); });
+  document.addEventListener("pointerdown", (event) => {
+    const zero = event.target.closest(".tel-clavier-materiel [data-touche='0']");
+    if (!zero || zero.disabled) return;
+    plusParAppuiLong = false;
+    window.clearTimeout(minuterieZero);
+    minuterieZero = window.setTimeout(() => {
+      minuterieZero = 0;
+      plusParAppuiLong = true;
+      if (!numeroCompose) {
+        numeroCompose = "+";
+        afficherNumeroCompose();
+      }
+    }, 500);
+  });
+  const finAppuiZero = () => { if (minuterieZero) { window.clearTimeout(minuterieZero); minuterieZero = 0; } };
+  document.addEventListener("pointerup", finAppuiZero);
+  document.addEventListener("pointercancel", finAppuiZero);
+  document.addEventListener("contextmenu", (event) => {
+    if (event.target.closest(".tel-clavier-materiel [data-touche='0']")) event.preventDefault();
+  });
   document.addEventListener("focusin", majClavierVirtuel);
+
   document.addEventListener("focusout", () => window.setTimeout(majClavierVirtuel, 0));
   window.visualViewport?.addEventListener("resize", majClavierVirtuel);
   window.visualViewport?.addEventListener("scroll", majClavierVirtuel);

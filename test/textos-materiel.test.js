@@ -71,16 +71,23 @@ test("bureau : le balisage d’origine ne change pas (aucun composant Material)"
   assert.match(htmlClavierTelephone({}), /<button type="button" class="tel-appeler" data-appeler-numero>/);
 });
 
-test("clavier, petit écran : touches rondes avec ondulation, numéro, flèche, effacement et bouton d’appel rond", () => {
-  const html = htmlClavierTelephone({ numero: "418", mobile: true });
+test("clavier, petit écran : suggestions, pavé en pilules, effacement et bouton Appeler allongé", () => {
+  const html = htmlClavierTelephone({ numero: "418", mobile: true, suggeres: [{ id: "ct-samira", nom: "Samira Nguyen", lien: "Intervenante, Maison des Berges", numero: "418 555-0108" }] });
   assert.match(html, /class="composeur tel-clavier tel-clavier-materiel"/);
   assert.equal((html.match(/class="tel-touche"/g) || []).length, 12);
   assert.equal((html.match(/<md-ripple><\/md-ripple>/g) || []).length, 12);
-  assert.match(html, /<md-icon-button class="tel-masquer" href="[^"]*telephone" aria-label="Masquer le clavier">/);
+  assert.match(html, /<h2 class="tel-suggeres-titre" id="tel-suggeres-titre">Suggérés<\/h2>/);
+  assert.match(html, /class="tel-suggere"/);
+  assert.match(html, /<md-icon-button slot="end" class="tel-suggere-appel" data-composer-numero="418 555-0108"/);
+  assert.match(html, /<span class="tel-touche-plus" aria-hidden="true">\+<\/span>/);
+  assert.doesNotMatch(html, /tel-masquer/, "la flèche de l’en-tête ferme déjà le clavier");
   assert.match(html, /<md-icon-button class="tel-effacer" data-effacer-touche aria-label="Effacer le dernier chiffre">/);
-  assert.match(html, /<md-filled-icon-button class="tel-appel-vert" data-appeler-numero aria-label="Appeler">/);
-  assert.doesNotMatch(html, /<button type="button" class="tel-appeler"/, "plus de longue barre verte");
-  assert.match(htmlClavierTelephone({ suspendu: true, mobile: true }), /class="tel-appel-vert" data-appeler-numero aria-label="Appeler" disabled/);
+  assert.match(html, /<md-filled-button class="tel-appel-pilule" data-appeler-numero>/);
+  assert.match(html, /<span>Appeler<\/span><\/md-filled-button>/);
+  assert.doesNotMatch(html, /<button type="button" class="tel-appeler"/, "le bouton de bureau ne s’invite pas");
+  assert.doesNotMatch(html, /tel-appel-vert/);
+  assert.match(htmlClavierTelephone({ suspendu: true, mobile: true }), /class="tel-appel-pilule" data-appeler-numero disabled/);
+  assert.match(htmlClavierTelephone({ mobile: true, suggeres: [] }), /tel-suggeres-titre"[^>]*hidden/);
 });
 
 test("style : tout est limité au petit écran, jetons Material, bouton vert rond, saisie ancrée, clavier virtuel", () => {
@@ -97,12 +104,14 @@ test("style : tout est limité au petit écran, jetons Material, bouton vert ron
   assert.match(bloc, /\.msg-fil \.bulles \{[^}]*overflow: auto/s);
   assert.match(bloc, /\.composeur\.tel-clavier-materiel \{[^}]*justify-content: flex-end/s);
   assert.match(bloc, /padding: 0\.5rem 1rem calc\(1\.25rem \+ var\(--tel-bas\)\)/);
-  assert.match(bloc, /clamp\(3\.5rem, 8dvh, 4\.25rem\)/);
+  assert.match(bloc, /clamp\(3\.5rem, 7\.5dvh, 4rem\)/);
   assert.match(bloc, /padding: 0\.5rem 0\.75rem calc\(0\.5rem \+ var\(--tel-bas\)\)/);
   assert.match(bloc, /body\.clavier-ouvert \{ --tel-bas: var\(--clavier-recouvrement, 0px\); \}/);
   assert.match(bloc, /body\.clavier-ouvert \.barre-onglets \{ display: none; \}/);
-  assert.match(bloc, /\.tel-appel-vert \{[^}]*--md-filled-icon-button-container-color: var\(--appel-vert\);[^}]*container-shape: 999px/s);
-  assert.match(bloc, /\.tel-clavier-materiel \.tel-touche \{[^}]*border-radius: 50%;[^}]*background: transparent;/s);
+  assert.match(bloc, /\.tel-appel-pilule \{[^}]*--md-filled-button-container-color: var\(--appel-vert\);[^}]*container-shape: 999px/s);
+  assert.match(bloc, /\.tel-clavier-materiel \.tel-touche \{[^}]*border-radius: 999px;[^}]*background: var\(--muted\);/s);
+  assert.match(bloc, /\.tel-pave \{[^}]*border-radius: 1\.75rem 1\.75rem 0 0/s);
+  assert.match(bloc, /\.tel-suggeres \{[^}]*flex: 1 1 auto/s);
   assert.match(bloc, /\.msg-saisie textarea \{[^}]*border-radius: 1\.5rem;[^}]*font-size: 1rem;/s, "16 px : pas de zoom à la prise de focus");
   assert.match(bloc, /\.msg-materiel \+ \.brouillon-saisie-etat \{ display: none; \}/);
 });
@@ -121,11 +130,13 @@ test("comportements : titre de l’en-tête, clavier virtuel, Entrée, envoi, pa
   assert.match(app, /event\.target\.closest\?\.\("\.msg-envoyer"\)\) event\.preventDefault\(\)/, "le clavier reste ouvert au toucher de l’envoi");
   assert.match(app, /document\.querySelector\("\.tel-bouton-clavier, \.msg-bouton-nouveau"\)/);
   assert.match(lire("index.html"), /interactive-widget=resizes-content/);
+  assert.match(app, /function filtrerSuggeres\(/);
+  assert.match(app, /plusParAppuiLong/);
 });
 
 test("Material Web : puces et ondulation ajoutées au paquet, licences et README à jour", () => {
   const entree = lire("vendor/material-web/entree.js");
-  for (const composant of ["chips/chip-set.js", "chips/input-chip.js", "ripple/ripple.js"]) assert.match(entree, new RegExp(composant.replace("/", "\\/")));
-  assert.match(lire("vendor/material-web/README.md"), /md-input-chip/);
-  assert.match(lire("THIRD_PARTY.md"), /pastilles de destinataire/);
+  for (const composant of ["chips/chip-set.js", "chips/input-chip.js", "ripple/ripple.js", "button/filled-button.js"]) assert.match(entree, new RegExp(composant.replace("/", "\\/")));
+  assert.match(lire("vendor/material-web/README.md"), /md-filled-button/);
+  assert.match(lire("THIRD_PARTY.md"), /bouton plein « Appeler »/);
 });

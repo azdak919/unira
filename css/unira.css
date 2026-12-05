@@ -3731,8 +3731,7 @@ html.dark {
    - Textos : liste de conversations à plat, bouton « Nouveau » flottant en bas à droite ; Nouveau message et
      conversation : titre et flèche de retour dans l’en-tête, hauteur dynamique (100dvh / visualViewport),
      saisie collée en bas au-dessus du clavier ou de la barre de navigation.
-   - Clavier : numéro en grand, touches rondes ancrées en bas, bouton d’appel vert rond juste au-dessus de la barre,
-     l’espace libre au-dessus du numéro.
+   - Clavier : suggestions en haut, pavé en pilules dans un panneau ancré en bas, bouton allongé « Appeler ».
    Le bureau garde sa mise en page : tout ceci est limité à .messagerie-materiel et .tel-clavier-materiel.
    =================================================================== */
 @media (max-width: 47.99rem) {
@@ -3932,7 +3931,7 @@ html.dark {
   .nouveau-texte.msg-materiel { flex: 1 1 auto; min-height: 0; height: 100%; gap: 0; overflow: hidden; }
   .nouveau-texte.msg-materiel .msg-contacts { flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; }
 
-  /* Clavier : remplit la hauteur, pavé ancré en bas, espace libre au-dessus du numéro. */
+  /* Clavier : suggestions en haut, pavé en pilules dans un panneau ancré en bas. */
   body[data-canal="telephone"]:has(.tel-clavier-materiel) #admin-main {
     padding: 0 env(safe-area-inset-right, 0px) 0 env(safe-area-inset-left, 0px);
   }
@@ -3949,56 +3948,152 @@ html.dark {
     flex-direction: column;
     justify-content: flex-end;
     flex: 1 1 auto;
-    align-self: center;
+    align-self: stretch;
     gap: 0;
     width: 100%;
-    max-width: 24rem;
+    max-width: none;
     min-height: 0;
-    margin-inline: auto;
-    padding: 0.5rem 1rem calc(1.25rem + var(--tel-bas));
+    margin: 0;
+    padding: 0;
     border: 0;
     border-radius: 0;
     background: transparent;
+    overflow: hidden;
   }
-  .tel-clavier-materiel .tel-affichage { flex: none; grid-template-columns: 3rem minmax(0, 1fr) 3rem; gap: 0; min-height: 4.5rem; }
-  .tel-clavier-materiel .tel-champ { font-size: clamp(1.25rem, 6.8vw, 2rem); letter-spacing: 0; }
-  .tel-clavier-materiel .tel-champ::placeholder { font-size: 1.125rem; }
-  .tel-clavier-materiel .tel-touches { flex: none; gap: 0.25rem 0; margin-top: 0.5rem; }
+  .tel-suggeres {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: auto;
+    overscroll-behavior: contain;
+    padding: 0.25rem 0.75rem 0.5rem;
+    mask-image: linear-gradient(to bottom, #000 0, #000 calc(100% - 1rem), transparent);
+    -webkit-mask-image: linear-gradient(to bottom, #000 0, #000 calc(100% - 1rem), transparent);
+  }
+  .tel-suggeres-titre {
+    margin: 0 0.75rem 0.375rem;
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: var(--md-sys-color-primary);
+  }
+  .tel-suggeres-titre[hidden] { display: none; }
+  .tel-suggeres-liste {
+    --md-list-container-color: transparent;
+    --md-list-item-one-line-container-height: 3.5rem;
+    --md-list-item-two-line-container-height: 3.5rem;
+    background: transparent;
+    padding: 0;
+  }
+  .tel-suggere {
+    --md-list-item-container-color: color-mix(in oklab, var(--foreground) 6%, var(--background));
+    --md-list-item-container-shape: 0.75rem;
+    --md-list-item-one-line-container-height: 3.5rem;
+    --md-list-item-two-line-container-height: 3.5rem;
+    --md-list-item-supporting-text-color: var(--muted-foreground);
+    margin: 0 0 0.25rem;
+    border-radius: 0.75rem;
+    height: 3.5rem;
+    min-height: 3.5rem;
+    overflow: hidden;
+  }
+  .tel-nom {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .tel-suggere-detail {
+    display: flex;
+    align-items: baseline;
+    gap: 0.375rem;
+    min-width: 0;
+    overflow: hidden;
+  }
+  .tel-suggere-lien {
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .tel-suggere-detail .tel-numero-ligne {
+    flex: none;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .tel-suggere[hidden] { display: none; }
+  .tel-suggere-appel {
+    --md-icon-button-icon-color: var(--muted-foreground);
+    --md-icon-button-icon-size: 1.5rem;
+  }
+  .tel-suggere-appel svg { display: block; width: 1.5rem; height: 1.5rem; }
+  .tel-pave {
+    position: relative;
+    z-index: 2;
+    flex: none;
+    padding: 0.5rem 1rem calc(1.25rem + var(--tel-bas));
+    border-radius: 1.75rem 1.75rem 0 0;
+    background: var(--card);
+  }
+  .tel-clavier-materiel .tel-affichage {
+    flex: none;
+    grid-template-columns: minmax(0, 1fr) 3rem;
+    gap: 0;
+    min-height: 3.5rem;
+    margin-bottom: 0.25rem;
+  }
+  .tel-clavier-materiel .tel-affichage[hidden] { display: none; }
+  .tel-clavier-materiel .tel-champ { font-size: clamp(1.5rem, 7vw, 2rem); letter-spacing: 0; font-weight: 400; }
+  .tel-clavier-materiel .tel-touches { flex: none; gap: 0.5rem; margin-top: 0.25rem; }
   .tel-clavier-materiel .tel-touche {
     position: relative;
-    justify-self: center;
-    width: clamp(3.5rem, 8dvh, 4.25rem);
-    height: clamp(3.5rem, 8dvh, 4.25rem);
+    justify-self: stretch;
+    width: 100%;
+    height: clamp(3.5rem, 7.5dvh, 4rem);
     min-height: 3.5rem;
     padding: 0;
-    border-radius: 50%;
-    background: transparent;
+    border-radius: 999px;
+    background: var(--muted);
     overflow: hidden;
     --md-ripple-hover-color: var(--foreground);
     --md-ripple-pressed-color: var(--foreground);
   }
-  .tel-clavier-materiel .tel-touche:active { background: transparent; }
-  .tel-clavier-materiel .tel-touche-chiffre { font-size: 2rem; font-weight: 400; line-height: 1.05; }
-  .tel-clavier-materiel .tel-touche-lettres { min-height: 0.75rem; font-size: 0.625rem; line-height: 1.2; }
+  .tel-clavier-materiel .tel-touche:active { background: var(--muted); }
+  .tel-clavier-materiel .tel-touche-chiffre { font-size: 1.75rem; font-weight: 400; line-height: 1.05; }
+  .tel-clavier-materiel .tel-touche-lettres,
+  .tel-clavier-materiel .tel-touche-plus { min-height: 0.75rem; font-size: 0.625rem; line-height: 1.2; font-weight: 400; color: var(--muted-foreground); }
   .tel-clavier-materiel svg.tel-touche-lettres { margin-top: 0.125rem; }
-  .tel-appel-zone { flex: none; display: grid; place-items: center; padding: 0.75rem 0 0; }
-  .tel-appel-vert {
-    --md-filled-icon-button-container-color: var(--appel-vert);
-    --md-filled-icon-button-icon-color: #ffffff;
-    --md-filled-icon-button-hover-icon-color: #ffffff;
-    --md-filled-icon-button-focus-icon-color: #ffffff;
-    --md-filled-icon-button-pressed-icon-color: #ffffff;
-    --md-filled-icon-button-container-width: 5rem;
-    --md-filled-icon-button-container-height: 5rem;
-    --md-filled-icon-button-container-shape: 999px;
-    --md-filled-icon-button-icon-size: 2rem;
-    --md-filled-icon-button-state-layer-width: 5rem;
-    --md-filled-icon-button-state-layer-height: 5rem;
-    width: 5rem;
-    height: 5rem;
+  .tel-appel-zone { flex: none; display: grid; place-items: center; padding: 0.5rem 0 0; }
+  .tel-appel-pilule {
+    --md-filled-button-container-color: var(--appel-vert);
+    --md-filled-button-label-text-color: #ffffff;
+    --md-filled-button-hover-label-text-color: #ffffff;
+    --md-filled-button-focus-label-text-color: #ffffff;
+    --md-filled-button-pressed-label-text-color: #ffffff;
+    --md-filled-button-icon-color: #ffffff;
+    --md-filled-button-hover-icon-color: #ffffff;
+    --md-filled-button-focus-icon-color: #ffffff;
+    --md-filled-button-pressed-icon-color: #ffffff;
+    --md-filled-button-container-shape: 999px;
+    --md-filled-button-container-height: 3.5rem;
+    --md-filled-button-leading-space: 1.5rem;
+    --md-filled-button-trailing-space: 1.5rem;
+    --md-filled-button-icon-size: 1.5rem;
+    --md-filled-button-label-text-size: 1rem;
+    --md-filled-button-label-text-weight: 600;
+    min-width: 10rem;
   }
-  .tel-appel-vert svg { display: block; width: 2rem; height: 2rem; }
-  .tel-clavier-materiel .tel-masquer { visibility: visible; }
+  html.dark .tel-appel-pilule {
+    --md-filled-button-container-color: color-mix(in oklab, var(--appel-vert) 42%, white);
+    --md-filled-button-label-text-color: #0f2a16;
+    --md-filled-button-hover-label-text-color: #0f2a16;
+    --md-filled-button-focus-label-text-color: #0f2a16;
+    --md-filled-button-pressed-label-text-color: #0f2a16;
+    --md-filled-button-icon-color: #0f2a16;
+    --md-filled-button-hover-icon-color: #0f2a16;
+    --md-filled-button-focus-icon-color: #0f2a16;
+    --md-filled-button-pressed-icon-color: #0f2a16;
+  }
+  .tel-appel-pilule svg { display: block; width: 1.5rem; height: 1.5rem; }
 }
 
 .notes-outils input { flex: 1 1 10rem; min-width: 0; }
