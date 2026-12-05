@@ -48,6 +48,7 @@ import {
   ajouterLettre,
   COLLEGUES_DEMO,
   intervenantsActifs,
+  organismeDuDossier,
   personnelActif,
   recuperationAvec,
   poserDeuxiemeCle,
@@ -1167,7 +1168,7 @@ function phrasePliIntervenant(pli) {
 }
 
 function panneauRecuperation(personne, role, options = {}) {
-  const relais = personne.relais || { organisme: "Lauberivière", confiance: "" };
+  const relais = personne.relais || { confiance: "" };
   const rec = personne.recuperation;
   const aujourdhui = momentDemo(scenario).date;
   const avec = rec ? (recuperationAvec(personne, aujourdhui) || "votre personne de confiance") : "";
@@ -1176,16 +1177,14 @@ function panneauRecuperation(personne, role, options = {}) {
       ? `C’est fait. Votre accès est rétabli ${formaterAvecArticle(rec.date, rec.heure)}.`
       : rec?.etat === "premiere-cle"
         ? "Votre identité est vérifiée. Une deuxième personne de l’équipe confirme, puis c’est fait."
-        : rec
-          ? `C’est prêt. Passez avec ${avec} pour retrouver votre accès, sans téléphone ni courriel.`
-          : "Vous pourrez retrouver votre accès sans téléphone ni courriel, avec quelqu’un de confiance.";
+        : "";
     const actions = htmlChoixRecuperation({
       intervenants: intervenantsActifs(personne, aujourdhui),
       listeOuverte: recuperationListeOuverte,
-      organisme: relais.organisme,
+      organisme: organismeDuDossier(personne),
       confiance: relais.confiance,
     });
-    return `<section class="section" id="recuperation"><h2>Retrouver mon accès</h2><p>${echapper(etat)}</p>${rec?.etat === "confirmee" ? "" : actions}</section>`;
+    return `<section class="section" id="recuperation"><h2>Retrouver mon accès</h2>${etat ? `<p>${echapper(etat)}</p>` : ""}${rec?.etat === "confirmee" ? "" : actions}</section>`;
   }
   const regle = `<p class="meta">Double clé : deux personnes de ${echapper(scenario.organisme.nom)} confirment. Vous, avec la personne devant vous, puis un collègue avec son propre code. Personne, seul, ne peut redonner un accès.</p>`;
   let corps;
@@ -4143,7 +4142,7 @@ function onClic(event) {
       ? "Récupération préparée avec votre personne de confiance."
       : voie === "intervenant"
         ? `Récupération préparée avec ${resultat.personne.recuperation.intervenant.nom}.`
-        : "Récupération préparée avec le relais de confiance.");
+        : `Récupération préparée avec ${resultat.personne.recuperation.organisme}.`);
     return;
   }
   const premiereCle = event.target.closest("[data-premiere-cle]");

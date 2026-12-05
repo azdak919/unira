@@ -7,6 +7,7 @@ import {
   COLLEGUES_DEMO,
   accesEquipeSoins,
   intervenantsActifs,
+  organismeDuDossier,
   personnelActif,
   personnesInitiales,
   peutValiderRecuperation,
@@ -79,10 +80,10 @@ test("sans intervenant actif, il reste l’organisme : son personnel actif valid
   assert.ok(personnelActif(personne).length >= 3);
   assert.equal(preparerRecuperation(personnes, "mathieu", "intervenant", moment, { intervenant: "col-samira" }).erreur, "intervenant");
   assert.equal(preparerRecuperation(personnes, "mathieu", "relais", moment).ok, true);
-  assert.equal(recuperationAvec(personne, AUJOURDHUI), "Lauberivière");
-  const html = htmlChoixRecuperation({ intervenants: [], organisme: "Lauberivière" });
+  assert.equal(recuperationAvec(personne, AUJOURDHUI), "Maison des Berges");
+  const html = htmlChoixRecuperation({ intervenants: [], organisme: "Maison des Berges" });
   assert.doesNotMatch(html, /Avec un intervenant/);
-  assert.match(html, /class="btn primary" data-recuperation="relais">Avec Lauberivière/);
+  assert.match(html, /class="btn primary" data-recuperation="relais">Avec Maison des Berges/);
   assert.equal((html.match(/<button/g) || []).length, 2);
 });
 
@@ -90,7 +91,7 @@ test("le bouton de la personne de confiance est toujours présent, avec ou sans 
   const intervenants = intervenantsActifs(dossier().personne, AUJOURDHUI);
   for (const liste of [[], intervenants]) {
     for (const ouverte of [false, true]) {
-      const html = htmlChoixRecuperation({ intervenants: liste, listeOuverte: ouverte, organisme: "Lauberivière" });
+      const html = htmlChoixRecuperation({ intervenants: liste, listeOuverte: ouverte, organisme: "Maison des Berges" });
       assert.match(html, /data-recuperation="confiance">Avec ma personne de confiance<\/button>/);
     }
   }
@@ -98,12 +99,12 @@ test("le bouton de la personne de confiance est toujours présent, avec ou sans 
 
 test("avec des intervenants : au plus trois choix, une seule action principale, la liste s’ouvre au toucher", () => {
   const intervenants = intervenantsActifs(dossier().personne, AUJOURDHUI);
-  const ferme = htmlChoixRecuperation({ intervenants, organisme: "Lauberivière" });
+  const ferme = htmlChoixRecuperation({ intervenants, organisme: "Maison des Berges" });
   assert.equal((ferme.match(/<button/g) || []).length, 3);
   assert.equal((ferme.match(/btn primary/g) || []).length, 1);
   assert.match(ferme, /data-recuperation="liste-intervenants" aria-expanded="false">Avec un intervenant/);
   assert.doesNotMatch(ferme, /data-intervenant=/);
-  const ouvert = htmlChoixRecuperation({ intervenants, listeOuverte: true, organisme: "Lauberivière" });
+  const ouvert = htmlChoixRecuperation({ intervenants, listeOuverte: true, organisme: "Maison des Berges" });
   assert.match(ouvert, /aria-expanded="true"/);
   assert.match(ouvert, /Samira Nguyen<\/span><span class="choix-intervenant-organisme">Maison des Berges/);
   assert.match(ouvert, /Marc-André Lavoie/);
@@ -127,7 +128,7 @@ test("si l’intervenant choisi part ensuite, la récupération passe par l’or
   preparerRecuperation(personnes, "mathieu", "intervenant", moment, { intervenant: "col-marc" });
   const personnel = equipePersonnel();
   personnel.find((membre) => membre.id === "col-marc").emploi = { actif: false };
-  assert.equal(recuperationAvec(personne, AUJOURDHUI, personnel), "Lauberivière");
+  assert.equal(recuperationAvec(personne, AUJOURDHUI, personnel), "Maison des Berges");
 });
 
 test("seul le personnel actif peut poser la première clé", () => {
@@ -166,4 +167,13 @@ test("les deux clés valident aussi sans intervenant désigné : le personnel ac
   assert.equal(poserPremiereCle(personnes, "mathieu", "Julie Tremblay", moment).ok, true);
   assert.equal(poserDeuxiemeCle(personnes, "mathieu", { collegue: "col-marc", code: "730551" }, moment).ok, true);
   assert.equal(personne.recuperation.etat, "confirmee");
+});
+
+test("le bouton et la récupération nomment l’organisme du dossier, pas un relais distinct", () => {
+  const { personnes, personne } = dossier();
+  personne.relais = { organisme: "Lauberivière", confiance: "" };
+  assert.equal(organismeDuDossier(personne), "Maison des Berges");
+  assert.equal(preparerRecuperation(personnes, "mathieu", "relais", moment).ok, true);
+  assert.equal(personne.recuperation.organisme, "Maison des Berges");
+  assert.equal(recuperationAvec(personne, AUJOURDHUI), "Maison des Berges");
 });

@@ -1260,6 +1260,11 @@ export function personnelActif(personne, personnel = COLLEGUES_DEMO) {
   return personnel.filter((membre) => membre.organisme === organisme && emploiActif(membre));
 }
 
+// L’organisme qui suit le dossier : celui de l’accès d’accompagnement, le même que le personnel qui valide.
+export function organismeDuDossier(personne) {
+  return accesEquipeSoins(personne)?.organisme || EQUIPE_SOINS.organisme;
+}
+
 // Les intervenants actifs au dossier : désignés sur l’accès de l’organisme, accès
 // non expiré (dateFin de leur désignation), emploi actif. Un départ, une fin d’accès
 // ou un accès non renouvelé les retire de la liste sans autre geste.
@@ -1304,7 +1309,7 @@ export function preparerRecuperation(personnes, personneId, voie, moment, choix 
   const relais = personne.relais || {};
   const recuperation = {
     voie,
-    organisme: relais.organisme || "Lauberivière",
+    organisme: organismeDuDossier(personne),
     confiance: relais.confiance || "",
     etat: "prete",
     date: moment.date,

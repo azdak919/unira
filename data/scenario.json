@@ -756,12 +756,12 @@
         }
       ],
       "relais": {
-        "organisme": "Lauberivière",
+        "organisme": "Maison des Berges",
         "confiance": ""
       },
       "recuperation": {
         "voie": "relais",
-        "organisme": "Lauberivière",
+        "organisme": "Maison des Berges",
         "confiance": "",
         "etat": "prete",
         "date": "2026-11-30",
