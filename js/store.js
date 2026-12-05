@@ -4,6 +4,22 @@
 
 import { ACCES_STANDARDS } from "./choix.js";
 import { genererPdfConsentement } from "./pdf-consentement.js";
+import {
+  REGLAGES_CYCLE_DEFAUT,
+  appliquerTransition,
+  assurerCycle,
+  composerAvis,
+  creerEnvoyeurDemo,
+  cycleInitial,
+  etapeCycleVie,
+  leverPause,
+  normaliserReglages,
+  noterActionEquipe,
+  plusMois,
+  poserPause,
+  restaurerCycle,
+  transitionsAFaire,
+} from "./cycle-vie.js";
 
 export const CLE_STOCKAGE = "unira-demo-v10";
 // Envois du jour, comptés par destinataire (pas par courriel) : un seul courriel à
@@ -25,7 +41,25 @@ export function nouvelId(prefixe) {
 }
 
 export function personnesInitiales(scenario) {
-  return structuredClone(scenario.personnes);
+  return migrerV14versV15(structuredClone(scenario.personnes), scenario);
+}
+
+// Version 15 : organisme créateur, moyen de joindre la personne de confiance, cycle de vie du compte.
+export const VERSION_STOCKAGE = 15;
+
+export function migrerV14versV15(personnes, scenario = {}) {
+  const organisme = scenario?.organisme?.nom || "Maison des Berges";
+  for (const personne of personnes) {
+    const source = (scenario?.personnes || []).find((item) => item.id === personne.id);
+    if (!personne.organismeCreateur) personne.organismeCreateur = source?.organismeCreateur || personne.relais?.organisme || organisme;
+    if (personne.relais && typeof personne.relais.confianceJoindre !== "string") personne.relais.confianceJoindre = "";
+    if (!personne.cycleVie) {
+      personne.cycleVie = source?.cycleVie ? structuredClone(source.cycleVie) : cycleInitial(null);
+      if (!source?.cycleVie) personne.cycleVie.derniereConnexion = scenario?.aujourdhui || null;
+    }
+    assurerCycle(personne, scenario?.aujourdhui);
+  }
+  return personnes;
 }
 
 export function lirePersonnes(scenario, stockage) {
@@ -36,12 +70,12 @@ export function lirePersonnes(scenario, stockage) {
         const lu = JSON.parse(brut);
         if (
           lu
-          && lu.version === 14
+          && (lu.version === VERSION_STOCKAGE || lu.version === 14)
           && lu.ancre === scenario.aujourdhui
           && Array.isArray(lu.personnes)
           && lu.personnes.length > 0
         ) {
-          return lu.personnes;
+          return lu.version === 14 ? migrerV14versV15(lu.personnes, scenario) : lu.personnes;
         }
       }
     } catch {
@@ -53,7 +87,7 @@ export function lirePersonnes(scenario, stockage) {
 
 export function ecrirePersonnes(personnes, stockage, ancre = "") {
   try {
-    stockage.setItem(CLE_STOCKAGE, JSON.stringify({ version: 14, ancre, personnes }));
+    stockage.setItem(CLE_STOCKAGE, JSON.stringify({ version: VERSION_STOCKAGE, ancre, personnes }));
   } catch {
     /* le navigateur refuse le stockage : la visite en cours continue */
   }
@@ -1231,11 +1265,11 @@ export function reglerProtection(personnes, personneId, valeur) {
 // Démo seulement : en production, chaque membre a son propre code, jamais affiché.
 // emploi.actif passe à false au départ de la personne : elle sort alors de toutes les listes.
 export const COLLEGUES_DEMO = [
-  { id: "col-julie", nom: "Julie Tremblay", role: "Coordonnatrice", organisme: "Maison des Berges", code: "482913", emploi: { actif: true } },
-  { id: "col-marc", nom: "Marc-André Lavoie", role: "Intervenant", organisme: "Maison des Berges", code: "730551", emploi: { actif: true } },
-  { id: "col-samira", nom: "Samira Nguyen", role: "Intervenante communautaire", organisme: "Maison des Berges", code: "615208", emploi: { actif: true } },
-  { id: "col-camille", nom: "Camille Bouchard", role: "Intervenante", organisme: "Maison des Berges", code: "204876", emploi: { actif: true } },
-  { id: "col-etienne", nom: "Étienne Roy", role: "Intervenant", organisme: "Maison des Berges", code: "397024", emploi: { actif: false } },
+  { id: "col-julie", nom: "Julie Tremblay", role: "Coordonnatrice", organisme: "Maison des Berges", courriel: "julie.tremblay@maison-des-berges.exemple", code: "482913", emploi: { actif: true } },
+  { id: "col-marc", nom: "Marc-André Lavoie", role: "Intervenant", organisme: "Maison des Berges", courriel: "marc-andre.lavoie@maison-des-berges.exemple", code: "730551", emploi: { actif: true } },
+  { id: "col-samira", nom: "Samira Nguyen", role: "Intervenante communautaire", organisme: "Maison des Berges", courriel: "samira.nguyen@maison-des-berges.exemple", code: "615208", emploi: { actif: true } },
+  { id: "col-camille", nom: "Camille Bouchard", role: "Intervenante", organisme: "Maison des Berges", courriel: "camille.bouchard@maison-des-berges.exemple", code: "204876", emploi: { actif: true } },
+  { id: "col-etienne", nom: "Étienne Roy", role: "Intervenant", organisme: "Maison des Berges", courriel: "etienne.roy@maison-des-berges.exemple", code: "397024", emploi: { actif: false } },
 ];
 
 function emploiActif(membre) {
@@ -1284,10 +1318,199 @@ export function intervenantsActifs(personne, aujourdhui, personnel = COLLEGUES_D
   return liste;
 }
 
+// Organismes liés au dossier : l’organisme créateur du compte, puis relais.organisme s’il diffère.
+export function organismesDossier(personne) {
+  const liste = [String(personne?.organismeCreateur || "").trim(), organismeRelais(personne)].filter(Boolean);
+  return [...new Set(liste)];
+}
+
+// Personnel actif des organismes du dossier (créateur d’abord), sans doublon.
+export function personnelActifDossier(personne, personnel = COLLEGUES_DEMO) {
+  const organismes = organismesDossier(personne);
+  return personnel.filter((membre) => organismes.includes(membre.organisme) && emploiActif(membre))
+    .sort((a, b) => organismes.indexOf(a.organisme) - organismes.indexOf(b.organisme));
+}
+
+// Ordre de repli pour retrouver l’accès : personne de confiance, intervenants actifs au dossier,
+// personnel actif de l’organisme créateur, puis de relais.organisme s’il diffère.
+export function ordreRepliRecuperation(personne, aujourdhui, personnel = COLLEGUES_DEMO) {
+  const ordre = [];
+  const confiance = String(personne?.relais?.confiance || "").trim();
+  if (confiance) ordre.push({ voie: "confiance", nom: confiance, joindre: String(personne.relais.confianceJoindre || "") });
+  const intervenants = intervenantsActifs(personne, aujourdhui, personnel);
+  if (intervenants.length) ordre.push({ voie: "intervenants", membres: intervenants });
+  const createur = String(personne?.organismeCreateur || "").trim();
+  const relais = organismeRelais(personne);
+  for (const [voie, organisme] of [["organisme-createur", createur], ["organisme-relais", relais]]) {
+    if (!organisme || (voie === "organisme-relais" && organisme === createur)) continue;
+    const membres = personnel.filter((membre) => membre.organisme === organisme && emploiActif(membre));
+    if (membres.length) ordre.push({ voie, organisme, membres });
+  }
+  return ordre;
+}
+
+export function reglerPersonneConfiance(personnes, personneId, champs) {
+  const personne = trouverPersonne(personnes, personneId);
+  if (!personne) return { ok: false, erreur: "personne" };
+  const nom = String(champs?.nom ?? "").trim().slice(0, 80);
+  const joindre = String(champs?.joindre ?? "").trim().slice(0, 120);
+  if (!nom || !joindre) return { ok: false, erreur: "vide" };
+  if (!personne.relais) personne.relais = { organisme: personne.organismeCreateur || organismeRelais(personne), confiance: "" };
+  personne.relais.confiance = nom;
+  personne.relais.confianceJoindre = joindre;
+  return { ok: true, personne };
+}
+
+/* ---------- Cycle de vie : équipe active, avis, restauration ---------- */
+
+// L’équipe intervenue au dossier qui a ENCORE un statut actif : emploi actif, et accès valide.
+// - désignés sur un accès du dossier : accès actif non expiré, désignation non expirée ;
+// - autres personnes intervenues (création, restauration, pause, clé) : membres de l’organisme
+//   créateur, ou d’un organisme dont l’accès au dossier est valide.
+// Les anciens employés n’apparaissent jamais. S’il ne reste personne, le personnel actif de
+// l’organisme créateur reçoit l’avis.
+export function equipeActiveAuDossier(personne, aujourdhui, personnel = COLLEGUES_DEMO) {
+  const parId = new Map(personnel.map((membre) => [membre.id, membre]));
+  const retenus = new Map();
+  const organismesValides = new Set([String(personne?.organismeCreateur || "").trim()].filter(Boolean));
+  for (const acces of listeAcces(personne)) {
+    if (!accesValide(acces, aujourdhui)) continue;
+    organismesValides.add(acces.organisme);
+    for (const designation of acces.intervenants || []) {
+      const membre = parId.get(designation?.id);
+      const fin = dateIso(designation?.dateFin);
+      if (!emploiActif(membre) || (fin && fin < aujourdhui)) continue;
+      retenus.set(membre.id, membre);
+    }
+  }
+  const autres = [personne?.creePar, ...(personne?.cycleVie?.intervenus || [])];
+  for (const id of autres) {
+    const membre = parId.get(id);
+    if (emploiActif(membre) && organismesValides.has(membre.organisme)) retenus.set(membre.id, membre);
+  }
+  let liste = [...retenus.values()];
+  if (!liste.length) {
+    const createur = String(personne?.organismeCreateur || organismeRelais(personne));
+    liste = personnel.filter((membre) => membre.organisme === createur && emploiActif(membre));
+  }
+  return liste.map((membre) => ({ id: membre.id, nom: membre.nom, courriel: membre.courriel || "", organisme: membre.organisme }));
+}
+
+// Qui peut restaurer en un geste ou poser une pause : un intervenant actif au dossier,
+// ou un membre actif du personnel de l’organisme.
+export function peutAgirSurCompte(personne, membreId, aujourdhui, personnel = COLLEGUES_DEMO) {
+  if (!membreId) return false;
+  return intervenantsActifs(personne, aujourdhui, personnel).some((membre) => membre.id === membreId)
+    || personnelActifDossier(personne, personnel).some((membre) => membre.id === membreId);
+}
+
+export function reglagesCyclePour(reglages, personne) {
+  const organisme = personne?.organismeCreateur || organismeRelais(personne);
+  return normaliserReglages(reglages?.[organisme] || REGLAGES_CYCLE_DEFAUT);
+}
+
+function envoyerAvis(personne, type, transition, moment, reglages, envoyeur, personnel) {
+  const r = reglagesCyclePour(reglages, personne);
+  const organisme = personne.organismeCreateur || organismeRelais(personne);
+  const date = transition.date || moment.date;
+  const echeance = type === "rappel" ? transition.echeance
+    : type === "desactivation" ? plusMois(date, r.archivageMois) : "";
+  const destinataires = equipeActiveAuDossier(personne, moment.date, personnel);
+  const { objet, corps } = composerAvis(type, {
+    nom: `${personne.prenom} ${personne.nom}`.trim(),
+    organisme,
+    date,
+    echeance,
+    reglages: r,
+  });
+  return envoyeur.envoyer(personne, {
+    id: nouvelId("avis"),
+    type,
+    date: moment.date,
+    heure: moment.heure,
+    de: "avis@unira.exemple",
+    a: destinataires,
+    objet,
+    corps,
+  });
+}
+
+/**
+ * Évaluation quotidienne : applique les transitions dues à chaque compte, note chaque
+ * transition au journal d’audit et envoie l’avis à l’équipe active du dossier.
+ * La même fonction sert au chargement de la démo, au workflow planifié et, en production,
+ * à la tâche planifiée.
+ */
+export function evaluerCycleVie(personnes, moment, reglages = {}, envoyeur = creerEnvoyeurDemo(), personnel = COLLEGUES_DEMO) {
+  const faites = [];
+  for (const personne of personnes) {
+    assurerCycle(personne, moment.date);
+    const transitions = transitionsAFaire(personne, moment.date, reglagesCyclePour(reglages, personne));
+    // Un rattrapage (plusieurs échéances passées d’un coup) note chaque transition au journal,
+    // mais n’envoie que l’avis de la dernière : un avis périmé n’aide personne.
+    const derniere = transitions.filter((item) => item.type !== "reprise").at(-1);
+    for (const transition of transitions) {
+      const entree = appliquerTransition(personne, transition, moment, "Unira");
+      if (transition === derniere) envoyerAvis(personne, transition.type, transition, moment, reglages, envoyeur, personnel);
+      faites.push({ personne: personne.id, ...entree });
+    }
+  }
+  return faites;
+}
+
+export function restaurerCompte(personnes, personneId, membreId, moment, champs = {}, reglages = {}, envoyeur = creerEnvoyeurDemo(), personnel = COLLEGUES_DEMO) {
+  const personne = trouverPersonne(personnes, personneId);
+  if (!personne) return { ok: false, erreur: "personne" };
+  const cycle = assurerCycle(personne, moment.date);
+  if (cycle.etat !== "desactive" && cycle.etat !== "archive") return { ok: false, erreur: "etat" };
+  const membre = personnel.find((item) => item.id === membreId);
+  if (!membre || !peutAgirSurCompte(personne, membreId, moment.date, personnel)) return { ok: false, erreur: "inactif" };
+  let par = membre.nom;
+  if (cycle.etat === "archive") {
+    // Depuis l’archive, l’organisme décide : une personne de la coordination confirme avec son code.
+    const coordination = personnel.find((item) => item.id === champs?.coordination);
+    const valide = coordination && emploiActif(coordination) && /coordon/i.test(coordination.role)
+      && organismesDossier(personne).includes(coordination.organisme);
+    if (!valide) return { ok: false, erreur: "organisme" };
+    if (String(champs.code ?? "").replace(/\s/g, "") !== coordination.code) return { ok: false, erreur: "code" };
+    par = `${membre.nom}, avec ${coordination.nom}`;
+  }
+  const resultat = restaurerCycle(personne, moment, par);
+  if (!resultat.ok) return resultat;
+  noterActionEquipe(personne, membreId, moment);
+  noterAcces(personne, moment, `Compte restauré par ${par}`);
+  envoyerAvis(personne, "restauration", { date: moment.date }, moment, reglages, envoyeur, personnel);
+  return { ok: true, personne };
+}
+
+export function mettreEnPause(personnes, personneId, membreId, champs, moment, personnel = COLLEGUES_DEMO) {
+  const personne = trouverPersonne(personnes, personneId);
+  if (!personne) return { ok: false, erreur: "personne" };
+  if (!peutAgirSurCompte(personne, membreId, moment.date, personnel)) return { ok: false, erreur: "inactif" };
+  const membre = personnel.find((item) => item.id === membreId);
+  const resultat = poserPause(personne, champs, moment, membre.nom);
+  if (!resultat.ok) return resultat;
+  noterActionEquipe(personne, membreId, moment);
+  noterAcces(personne, moment, `Compte mis en pause par ${membre.nom}`);
+  return { ok: true, personne };
+}
+
+export function reprendreCompte(personnes, personneId, membreId, moment, personnel = COLLEGUES_DEMO) {
+  const personne = trouverPersonne(personnes, personneId);
+  if (!personne) return { ok: false, erreur: "personne" };
+  if (!peutAgirSurCompte(personne, membreId, moment.date, personnel)) return { ok: false, erreur: "inactif" };
+  const membre = personnel.find((item) => item.id === membreId);
+  const resultat = leverPause(personne, moment, membre.nom);
+  if (!resultat.ok) return resultat;
+  noterActionEquipe(personne, membreId, moment);
+  noterAcces(personne, moment, `Pause levée par ${membre.nom}`);
+  return { ok: true, personne };
+}
+
 // Qui peut poser la deuxième clé : un membre actif du personnel de l’organisme.
 export function peutValiderRecuperation(personne, nom, personnel = COLLEGUES_DEMO) {
   const cherche = String(nom || "").trim();
-  return Boolean(cherche) && personnelActif(personne, personnel).some((membre) => membre.nom === cherche);
+  return Boolean(cherche) && personnelActifDossier(personne, personnel).some((membre) => membre.nom === cherche);
 }
 
 // Première clé : un intervenant actif au dossier ; s’il n’y en a aucun, le personnel actif de l’organisme.
@@ -1295,7 +1518,7 @@ export function peutPoserPremiereCle(personne, nom, aujourdhui, personnel = COLL
   const cherche = String(nom || "").trim();
   if (!cherche) return false;
   const intervenants = intervenantsActifs(personne, aujourdhui, personnel);
-  const candidats = intervenants.length ? intervenants : personnelActif(personne, personnel);
+  const candidats = intervenants.length ? intervenants : personnelActifDossier(personne, personnel);
   return candidats.some((membre) => membre.nom === cherche);
 }
 
@@ -1355,6 +1578,11 @@ export function poserDeuxiemeCle(personnes, personneId, champs, moment, collegue
   rec.date = moment.date;
   rec.heure = moment.heure;
   noterAcces(personne, moment, `Récupération confirmée à deux clés : ${rec.premiereCle.nom} et ${collegue.nom}`);
+  // Un compte désactivé revient avec la récupération à deux clés. Une archive exige l’organisme.
+  if (personne.cycleVie?.etat === "desactive") {
+    restaurerCycle(personne, moment, `${rec.premiereCle.nom} et ${collegue.nom}`, "deux-cles");
+    envoyerAvis(personne, "restauration", { date: moment.date }, moment, {}, creerEnvoyeurDemo(), collegues);
+  }
   return { ok: true, personne };
 }
 
@@ -1709,6 +1937,12 @@ export function ajouterUsager(personnes, champs) {
     courriel: contact.courriel,
     note,
   });
+  const date = /^\d{4}-\d{2}-\d{2}$/.test(String(champs.date || "")) ? champs.date : null;
+  personne.organismeCreateur = String(champs.organisme || EQUIPE_SOINS.organisme).trim();
+  personne.creePar = champs.creePar || "";
+  personne.relais = { organisme: personne.organismeCreateur, confiance: "", confianceJoindre: "" };
+  personne.cycleVie = cycleInitial(date);
+  if (personne.creePar) personne.cycleVie.intervenus.push(personne.creePar);
   personnes.push(personne);
   return { ok: true, personne };
 }

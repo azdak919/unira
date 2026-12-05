@@ -4,7 +4,9 @@
   "organisme": {
     "nom": "Maison des Berges",
     "ville": "Québec",
-    "domaines": ["maison-des-berges.exemple"]
+    "domaines": [
+      "maison-des-berges.exemple"
+    ]
   },
   "intervenant": {
     "id": "samira",
@@ -1376,7 +1378,8 @@
       ],
       "relais": {
         "organisme": "Maison des Berges",
-        "confiance": ""
+        "confiance": "",
+        "confianceJoindre": ""
       },
       "recuperation": {
         "voie": "intervenant",
@@ -1868,10 +1871,22 @@
           "equipe": "équipe d’accompagnement",
           "contact": "Samira Nguyen",
           "intervenants": [
-            { "id": "col-samira", "dateFin": null },
-            { "id": "col-marc", "dateFin": "2027-03-31" },
-            { "id": "col-camille", "dateFin": "2026-11-30" },
-            { "id": "col-etienne", "dateFin": null }
+            {
+              "id": "col-samira",
+              "dateFin": null
+            },
+            {
+              "id": "col-marc",
+              "dateFin": "2027-03-31"
+            },
+            {
+              "id": "col-camille",
+              "dateFin": "2026-11-30"
+            },
+            {
+              "id": "col-etienne",
+              "dateFin": null
+            }
           ],
           "portee": "Documents choisis un à un et suivi administratif.",
           "statut": "actif",
@@ -2208,7 +2223,15 @@
             }
           ]
         }
-      ]
+      ],
+      "organismeCreateur": "Maison des Berges",
+      "creePar": "col-samira",
+      "cycleVie": {
+        "etat": "actif",
+        "derniereConnexion": "2026-12-03",
+        "derniereActionEquipe": "2026-11-29",
+        "debutFacturation": "2026-03-02"
+      }
     },
     {
       "id": "alexis",
@@ -2333,7 +2356,19 @@
           "motif": "retire",
           "motifDetail": "Retiré par la personne"
         }
-      ]
+      ],
+      "organismeCreateur": "Maison des Berges",
+      "creePar": "col-marc",
+      "cycleVie": {
+        "etat": "actif",
+        "derniereConnexion": "2026-06-20",
+        "derniereActionEquipe": "2026-06-12",
+        "debutFacturation": "2025-11-04",
+        "intervenus": [
+          "col-marc",
+          "col-samira"
+        ]
+      }
     },
     {
       "id": "aicha",
@@ -2372,6 +2407,34 @@
       "accesEquipe": {
         "etat": "desactive",
         "journal": []
+      },
+      "organismeCreateur": "Maison des Berges",
+      "creePar": "col-samira",
+      "cycleVie": {
+        "etat": "pause",
+        "derniereConnexion": "2026-10-10",
+        "derniereActionEquipe": "2026-10-15",
+        "debutFacturation": "2026-05-19",
+        "pause": {
+          "depuis": "2026-10-15",
+          "motif": "hospitalisation",
+          "finPrevue": "2027-01-15",
+          "par": "Samira Nguyen"
+        },
+        "intervenus": [
+          "col-samira"
+        ],
+        "journal": [
+          {
+            "date": "2026-10-15",
+            "heure": "11:20",
+            "type": "pause",
+            "de": "actif",
+            "vers": "pause",
+            "par": "Samira Nguyen",
+            "detail": "Hospitalisation, fin prévue le 15 janvier 2027"
+          }
+        ]
       }
     },
     {
@@ -2440,6 +2503,19 @@
       "accesEquipe": {
         "etat": "desactive",
         "journal": []
+      },
+      "organismeCreateur": "Maison des Berges",
+      "creePar": "col-etienne",
+      "cycleVie": {
+        "etat": "actif",
+        "derniereConnexion": "2026-03-01",
+        "derniereActionEquipe": "2026-04-10",
+        "debutFacturation": "2025-09-08",
+        "intervenus": [
+          "col-etienne",
+          "col-samira",
+          "col-marc"
+        ]
       }
     },
     {
@@ -2501,6 +2577,18 @@
       "accesEquipe": {
         "etat": "desactive",
         "journal": []
+      },
+      "organismeCreateur": "Maison des Berges",
+      "creePar": "col-etienne",
+      "cycleVie": {
+        "etat": "actif",
+        "derniereConnexion": "2025-02-01",
+        "derniereActionEquipe": "2025-01-20",
+        "debutFacturation": "2024-10-01",
+        "intervenus": [
+          "col-etienne",
+          "col-camille"
+        ]
       }
     }
   ]
