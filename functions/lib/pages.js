@@ -275,6 +275,7 @@ const STYLE = `
       button:hover, .lien-bouton:hover { background: var(--prune-fonce); }
       button.secondaire:hover { background: color-mix(in srgb, var(--prune) 8%, var(--card)); }
       button.danger:hover { background: var(--erreur-fond); }
+      .bouton-theme:hover { background: var(--muted); color: var(--foreground); }
     }
     @media (prefers-reduced-motion: reduce) {
       button, .lien-bouton, .bouton-theme { transition: none; }
@@ -449,36 +450,41 @@ const STYLE = `
     }
     :focus-visible { outline: 3px solid var(--ring); outline-offset: 2px; }
     @media (max-width: 40rem) {
-      body { justify-content: flex-start; padding: clamp(0.5rem, 3vw, 0.75rem) clamp(0.5rem, 3vw, 0.75rem) 1.5rem; }
+      body {
+        justify-content: flex-start;
+        padding: calc(env(safe-area-inset-top, 0px) + 0.5rem) max(0.5rem, env(safe-area-inset-right, 0px)) calc(1.5rem + env(safe-area-inset-bottom, 0px)) max(0.5rem, env(safe-area-inset-left, 0px));
+      }
       .carte { padding: 1.25rem clamp(0.75rem, 3vw, 1rem) 1rem; }
       .onglets { grid-template-columns: 1fr; }
       .entete button, .actions button, .confirmer button, .confirmer summary { width: 100%; max-width: none; }
       .confirmer { flex-basis: 100%; }
     }
-    /* Bouton clair / sombre : dans l’en-tête de page, aligné sur la carte, sans déborder. */
-    .entete-page {
+    /* Bouton clair / sombre : dans la carte, sur la ligne de la marque. */
+    .entete-carte {
       display: flex;
-      justify-content: flex-end;
       align-items: center;
-      width: min(28rem, 100%);
-      max-width: 100%;
-      margin: 0;
+      justify-content: space-between;
+      gap: 0.75rem;
+      margin: 0 0 0.25rem;
     }
+    .entete-carte .marque { margin: 0; min-width: 0; }
     .bouton-theme {
       position: static;
       z-index: 5;
+      flex: none;
       display: inline-grid;
       place-items: center;
       width: 2.75rem;
       height: 2.75rem;
       min-width: 2.75rem;
       min-height: 2.75rem;
+      margin: 0;
       padding: 0;
       border: 1px solid var(--border);
       border-radius: 999px;
-      background: var(--card);
+      background: var(--muted);
       color: var(--foreground);
-      box-shadow: var(--ombre);
+      box-shadow: none;
       cursor: pointer;
     }
     .bouton-theme:active { background: var(--muted); color: var(--foreground); }
@@ -492,6 +498,13 @@ const STYLE = `
       html:not(.clair) .bouton-theme .icone-lune { display: none; }
     }
 `;
+
+function htmlEnteteCarte() {
+  return `<div class="entete-carte">
+    <p class="marque">Unira</p>
+    <button type="button" class="bouton-theme" id="theme-connexion" aria-pressed="false" aria-label="Activer le thème sombre" title="Activer le thème sombre">${ICONE_LUNE}${ICONE_SOLEIL}</button>
+  </div>`;
+}
 
 export const MENTION_COPYLEFT = `<span class="symbole-copyleft" aria-label="Copyleft">©</span>&nbsp;2026&nbsp;Charles Tison`;
 
@@ -524,9 +537,6 @@ function coquille({ titre, corps, feuilles = "", scripts = "" }) {
   <style>${STYLE}</style>
 </head>
 <body>
-  <header class="entete-page">
-    <button type="button" class="bouton-theme" id="theme-connexion" aria-pressed="false" aria-label="Activer le thème sombre" title="Activer le thème sombre">${ICONE_LUNE}${ICONE_SOLEIL}</button>
-  </header>
   ${corps}
   ${htmlPiedLicence()}
   ${scripts}
@@ -682,7 +692,7 @@ export function htmlConnexion({
       </form>`
     : `<p class="avis" role="status">Les demandes de compte sont temporairement fermées.</p><p class="aide">Vous pourrez envoyer une demande lorsque l’ouverture sera rétablie.</p>`;
   const corps = `<main class="carte">
-    <p class="marque">Unira</p>
+    ${htmlEnteteCarte()}
     <p class="mention">Démonstration protégée — données fictives</p>
     <h1 id="titre-connexion">${vueDemande ? "Demander un compte" : "Connexion"}</h1>
     ${alerte}${avisSession}${avisOublie}${succes}${lienNip}
@@ -757,7 +767,7 @@ export function htmlMessage({ titre, message, lien, libelleLien }) {
     ? `<p><a class="lien-bouton" href="${echapper(lien)}">${echapper(libelleLien || "Continuer")}</a></p>`
     : "";
   const corps = `<main class="carte">
-    <p class="marque">Unira</p>
+    ${htmlEnteteCarte()}
     <h1>${echapper(titre)}</h1>
     <p>${echapper(message)}</p>
     ${aller}
@@ -813,7 +823,7 @@ export function htmlNip({ espace = "membre", restants = 5, erreur = "", avis = "
   const touches = ["1", "2", "3", "4", "5", "6", "7", "8", "9"]
     .map((chiffre) => `<button type="button" data-chiffre="${chiffre}">${chiffre}</button>`).join("");
   const corps = `<main class="carte carte-nip">
-    <p class="marque">Unira</p>
+    ${htmlEnteteCarte()}
     <h1 id="titre-nip">Entrez votre NIP</h1>
     <p class="sous-titre">${libelleEspace} · ce téléphone</p>
     ${alerte}${info}
