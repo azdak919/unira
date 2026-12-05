@@ -17,6 +17,29 @@ const VOLUME = { normal: 0.06, hautParleur: 0.14 };
 let contexte = null;
 let fabriqueTest = null;
 let sonnerie = null;
+let sortieVoulue = "";
+
+/** Vrai si ce navigateur laisse choisir la sortie audio (AudioContext.setSinkId : Chrome, Edge). */
+export function sortieChoisissable() {
+  const Cree = globalThis.AudioContext || globalThis.webkitAudioContext;
+  return typeof Cree?.prototype?.setSinkId === "function";
+}
+
+/** Envoie les sons vers cette sortie ("" = par défaut). Renvoie vrai si c’est fait. */
+export async function choisirSortie(id) {
+  sortieVoulue = String(id || "");
+  if (!sortieChoisissable()) return !sortieVoulue;
+  const ctx = audio();
+  if (!ctx?.setSinkId) return false;
+  try {
+    await ctx.setSinkId(sortieVoulue);
+    return true;
+  } catch {
+    sortieVoulue = "";
+    try { await ctx.setSinkId(""); } catch { /* reste par défaut */ }
+    return false;
+  }
+}
 
 /** Pour les tests : remplace l’AudioContext. */
 export function utiliserFabriqueAudio(fabrique) {
@@ -34,6 +57,7 @@ function audio() {
     const Cree = fabriqueTest || globalThis.AudioContext || globalThis.webkitAudioContext;
     if (typeof Cree !== "function") return null;
     contexte = new Cree();
+    if (sortieVoulue && typeof contexte.setSinkId === "function") contexte.setSinkId(sortieVoulue).catch(() => {});
     return contexte;
   } catch {
     contexte = null;
@@ -135,6 +159,19 @@ export function jouerFinAppel({ hautParleur = false } = {}) {
     const debut = Number(ctx.currentTime) || 0;
     tonalite(ctx, [660], debut, 0.12, volume(hautParleur));
     tonalite(ctx, [440], debut + 0.15, 0.16, volume(hautParleur));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Son test : trois notes qui montent, assez longues pour juger du volume. */
+export function jouerSonTest() {
+  const ctx = audio();
+  if (!ctx) return false;
+  try {
+    const debut = Number(ctx.currentTime) || 0;
+    [523, 659, 784].forEach((frequence, index) => tonalite(ctx, [frequence], debut + index * 0.3, 0.26, VOLUME.hautParleur));
     return true;
   } catch {
     return false;
