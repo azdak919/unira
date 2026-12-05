@@ -310,7 +310,26 @@ const STYLE = `
     .normes .ligne { display: flex; flex-wrap: wrap; align-items: center; gap: 0.375rem; margin: 0; }
     .normes a { color: var(--prune); font-weight: 600; display: inline-flex; align-items: center; min-height: 44px; }
     .autres summary small { display: block; font-size: 0.8125rem; font-weight: 400; }
-    .pour-organismes { display: grid; gap: 0.75rem; }
+    /* Même largeur que la carte, ouvert ou fermé : rien ne saute à l’ouverture. */
+    .pour-organismes {
+      position: relative;
+      z-index: 1;
+      display: grid;
+      gap: 0.75rem;
+      width: min(28rem, 100%);
+      max-width: 100%;
+    }
+    .pour-organismes > details { width: 100%; min-width: 0; margin: 0; }
+    .pour-organismes .autres {
+      background: var(--card);
+      border-radius: var(--rayon-carte);
+      box-shadow: var(--ombre);
+    }
+    .pour-organismes .autres summary { padding: 0.75rem 1rem; }
+    .pour-organismes .autres summary > span { display: block; }
+    .pour-organismes .autres summary strong { display: block; font-size: 1rem; }
+    .pour-organismes .autres .chevron { width: 1.1rem; height: 1.1rem; }
+    .pour-organismes .autres-corps { padding: 0.75rem 1rem 1rem; border-top: 1px solid var(--border); }
     .pastille {
       display: inline-block;
       padding: 0.125rem 0.5rem;
@@ -638,7 +657,7 @@ export function htmlConnexion({
   <div class="pour-organismes">
     <details class="autres">
       <summary>
-        <span>Autres types de connexion <small>Pour les organismes</small></span>
+        <span><strong>Autres types de connexion</strong> <small>Pour les organismes</small></span>
         <svg class="chevron" viewBox="0 0 20 20" aria-hidden="true"><path d="M5 7.5 10 12.5 15 7.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
       </summary>
       <div class="autres-corps">

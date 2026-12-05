@@ -84,6 +84,11 @@ test("sans cookie, un document redirige vers la connexion et un fichier reste fe
   assert.doesNotMatch(carte, /Autres types de connexion/);
   assert.match(organismes, /Autres types de connexion/);
   assert.ok(organismes.indexOf("Autres types de connexion") < organismes.indexOf('<details class="normes">'));
+  // Les deux encadrés du bas ont la largeur de la carte, ouverts ou fermés, et le même style.
+  assert.match(page.texte, /\.pour-organismes \{[^}]*width: min\(28rem, 100%\);/);
+  assert.match(page.texte, /\.pour-organismes > details \{ width: 100%;/);
+  assert.match(page.texte, /\.pour-organismes \.autres \{[^}]*box-shadow: var\(--ombre\);/);
+  assert.match(organismes, /<summary>\s*<span><strong>Autres types de connexion<\/strong> <small>Pour les organismes<\/small><\/span>/);
   const autres = organismes;
   assert.match(autres, /Tiers autorisé/);
   assert.match(autres, /limité aux seuls documents partagés avec lui/);
