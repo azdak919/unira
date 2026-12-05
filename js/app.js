@@ -196,6 +196,7 @@ import { memoriserRetour, transmettreRetour } from "./retours.js";
 import { demarrerMinuteur } from "./minuteur-session.js";
 import { demarrerBarreMobile, libelleCourt, rendreBarreMobile } from "./barre-mobile.js";
 import { demarrerAppli, destinationFermeture } from "./appli.js";
+import { arreterSonnerie, demarrerSonnerie, jouerFinAppel, jouerTouche, reglerVolumeSonnerie } from "./sons-appel.js";
 import {
   CHAMPS_SAISIE,
   brouillonDe,
@@ -3007,6 +3008,7 @@ function peindreAppel(maintenant = Date.now()) {
 
 function fermerAppel({ duree = "Moins d’une minute", message = "" } = {}) {
   arreterAppelMinuteries();
+  arreterSonnerie();
   if (appelUi?.id) {
     cloreAppelRecent(personnes, membreDemo().id, appelUi.id, duree);
     sauvegarder();
@@ -3022,6 +3024,7 @@ function echecAppel() {
   if (!appelUi || appelUi.phase === "echoue") return;
   const maintenant = Date.now();
   appelUi = { ...appelUi, phase: "echoue", echec: maintenant };
+  arreterSonnerie();
   jouerTonaliteEchec();
   peindreAppel(maintenant);
   appelMinuterie = setTimeout(() => fermerAppel({ duree: "Appel non abouti" }), DELAI_RETOUR_MS);
@@ -3057,6 +3060,7 @@ function lancerAppel(nom, numero) {
   const depart = Date.now();
   appelUi = { ...creerAppel({ nom: nomConnu, numero: propre, maintenant: depart }), id: resultat.appel?.id || "" };
   if (resultat.ok) sauvegarder();
+  demarrerSonnerie({ hautParleur: false });
   peindreAppel(depart);
   appelHorloge = setInterval(() => {
     const chrono = document.querySelector("[data-appel-chrono]");
@@ -3217,6 +3221,7 @@ function gererClicInterface(event) {
   const touche = event.target.closest("[data-touche]");
   if (touche && !touche.disabled) {
     if (numeroCompose.length < 20) numeroCompose += touche.dataset.touche;
+    jouerTouche(touche.dataset.touche);
     const champ = document.getElementById("numero-compose");
     if (champ) {
       champ.value = numeroCompose;
@@ -3249,6 +3254,7 @@ function gererClicInterface(event) {
   }
   if (event.target.closest("[data-appel-hautparleur]") && appelUi) {
     appelUi = { ...appelUi, hautParleur: !appelUi.hautParleur };
+    reglerVolumeSonnerie(appelUi.hautParleur);
     peindreAppel();
     return true;
   }
@@ -3264,12 +3270,14 @@ function gererClicInterface(event) {
   }
   const toucheAppel = event.target.closest("[data-touche-appel]");
   if (toucheAppel && appelUi) {
+    jouerTouche(toucheAppel.dataset.toucheAppel, { hautParleur: appelUi.hautParleur });
     appelUi = { ...appelUi, numero: `${appelUi.numero}${toucheAppel.dataset.toucheAppel}`.slice(0, 20) };
     peindreAppel();
     return true;
   }
   if (event.target.closest("[data-raccrocher]")) {
     const echoue = appelUi?.phase === "echoue";
+    if (!echoue) jouerFinAppel({ hautParleur: appelUi?.hautParleur });
     fermerAppel({
       duree: echoue ? "Appel non abouti" : "Moins d’une minute",
       message: echoue ? "" : "Appel terminé.",
@@ -4973,6 +4981,11 @@ function demarrer() {
   }, true);
   document.body.addEventListener("submit", onEnvoyer);
   document.addEventListener("keydown", onEchap);
+  // Taper le numéro au clavier fait le même son que les touches à l’écran.
+  document.addEventListener("keydown", (event) => {
+    if (event.repeat || event.target?.id !== "numero-compose" || event.ctrlKey || event.metaKey || event.altKey) return;
+    if (/^[0-9*#]$/.test(event.key)) jouerTouche(event.key);
+  });
   document.addEventListener("keydown", (event) => {
     if (event.key !== "Enter" || event.shiftKey || event.altKey || event.ctrlKey || event.metaKey || event.isComposing) return;
     if (event.target.id === "numero-compose") {
