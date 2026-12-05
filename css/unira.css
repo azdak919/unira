@@ -5038,3 +5038,14 @@ html.leger #admin-main.entree-avant, html.leger #admin-main.entree-retour, html.
 @keyframes son-pulse { 50% { opacity: 0.25; } }
 @media (prefers-reduced-motion: reduce) { #audio-son-test.en-cours::before { animation: none; } }
 html.leger #audio-son-test.en-cours::before { animation: none; }
+
+/* Une seule colonne (téléphone, fenêtre étroite) : les choix à faire en haut, puis le calendrier et
+   les cartes, puis l’aide. La colonne de droite s’efface (display: contents) pour que ses deux
+   panneaux se placent chacun à leur rang. */
+@container contenu (max-width: 45.999rem) {
+  .accueil-grille { grid-template-areas: "banniere" "calendrier" "aide" "faits" "note"; }
+  .accueil-grille:not(:has(.a-decider)) { grid-template-areas: "calendrier" "aide" "faits" "note"; }
+  .accueil-grille > .accueil-col-secondaire { display: contents; }
+  .accueil-grille > .accueil-col-secondaire > .a-decider { grid-area: banniere; }
+  .accueil-grille > .accueil-col-secondaire > .accueil-aide { grid-area: aide; }
+}
