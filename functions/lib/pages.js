@@ -546,7 +546,7 @@ export function htmlConnexion({
     : texteAlerte(erreur, vueDemande ? "demande" : "connexion");
   const alerte = texte ? `<p class="erreur" role="alert">${texte}</p>` : "";
   const avisSession = !texte && sessionExpiree
-    ? `<p class="succes" role="status">Vous avez été déconnecté pour protéger vos informations, après un moment sans activité (10 minutes côté usager, 30 minutes côté intervenant). Vos brouillons sont gardés. Reconnectez-vous pour continuer.</p>`
+    ? `<p class="succes" role="status">Vous avez été déconnecté pour protéger vos informations. Vos brouillons sont gardés. Reconnectez-vous pour continuer.</p>`
     : "";
   const avisOublie = !texte && avisNip === "oublie"
     ? `<p class="succes" role="status">Ce téléphone a oublié votre NIP. Connectez-vous avec votre mot de passe.</p>`

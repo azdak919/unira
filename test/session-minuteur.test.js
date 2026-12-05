@@ -152,7 +152,8 @@ test("sans session, /session répond 401 en JSON ; la page de connexion explique
   assert.equal(sans.reponse.status, 401);
   assert.match(sans.reponse.headers.get("content-type"), /application\/json/);
   const page = await appel("/connexion?session=expiree");
-  assert.match(page.texte, /Vous avez été déconnecté pour protéger vos informations, après un moment sans activité \(10 minutes côté usager, 30 minutes côté intervenant\)\. Vos brouillons sont gardés\./);
+  assert.match(page.texte, /Vous avez été déconnecté pour protéger vos informations\. Vos brouillons sont gardés\. Reconnectez-vous pour continuer\./);
+  assert.doesNotMatch(page.texte, /10 minutes côté usager/);
 });
 
 test("le décompte part de la dernière activité ; le serveur n’est prévenu qu’au plus une fois par minute", () => {
