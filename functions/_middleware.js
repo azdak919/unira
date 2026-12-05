@@ -821,7 +821,7 @@ async function renduAdmin(env, session, url, extra = {}) {
     return reponseHtml(htmlEspaceAdmin({ erreur }), statut);
   }
   const onglet = ongletDemande(url, extra.onglet);
-  const categorie = ["compte", "connexion", "lien", "reglages"].includes(url.searchParams.get("categorie"))
+  const categorie = ["compte", "connexion", "lien", "reglages", "signalement"].includes(url.searchParams.get("categorie"))
     ? url.searchParams.get("categorie")
     : "";
   let comptes = [];

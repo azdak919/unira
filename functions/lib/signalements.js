@@ -75,6 +75,18 @@ function memoire(liste) {
       const ligne = liste.find((entree) => entree.id === id);
       return ligne?.capture ? { type: ligne.capture_type, base64: ligne.capture } : null;
     },
+    async retirer(id) {
+      const indice = liste.findIndex((entree) => entree.id === id);
+      if (indice < 0) return null;
+      const [entree] = liste.splice(indice, 1);
+      return normaliser({
+        ...entree,
+        a_capture: Boolean(entree.capture),
+        journal: entree.journal ?? null,
+        fournisseur: entree.fournisseur ?? null,
+        reference: entree.reference ?? null,
+      });
+    },
   };
 }
 
@@ -126,6 +138,18 @@ function d1(db) {
     async capture(id) {
       const ligne = await db.prepare("SELECT capture, capture_type FROM signalements_pieces WHERE id = ?").bind(id).first();
       return ligne?.capture ? { type: String(ligne.capture_type), base64: String(ligne.capture) } : null;
+    },
+    async retirer(id) {
+      const ligne = await db.prepare(
+        `SELECT s.id, s.cree_le, s.genre, s.ecran, s.famille, s.types, s.precision, s.description,
+                (p.capture IS NOT NULL) AS a_capture, p.journal, p.fournisseur, p.reference
+         FROM signalements s LEFT JOIN signalements_pieces p ON p.id = s.id
+         WHERE s.id = ?`,
+      ).bind(id).first();
+      if (!ligne) return null;
+      await db.prepare("DELETE FROM signalements_pieces WHERE id = ?").bind(id).run();
+      await db.prepare("DELETE FROM signalements WHERE id = ?").bind(id).run();
+      return normaliser(ligne);
     },
   };
 }
@@ -187,5 +211,17 @@ export async function lireCapture(env, id) {
     return await (await stock(env)).capture(String(id));
   } catch {
     return null;
+  }
+}
+
+// Retire un signalement et ses pièces (capture, journal technique) par identifiant exact.
+export async function retirerSignalement(env, id) {
+  if (!/^[0-9a-f-]{36}$/i.test(String(id ?? ""))) return { ok: false, erreur: "introuvable" };
+  try {
+    const entree = await (await stock(env)).retirer(String(id));
+    if (!entree) return { ok: false, erreur: "introuvable" };
+    return { ok: true, entree };
+  } catch {
+    return { ok: false, erreur: "indisponible" };
   }
 }
