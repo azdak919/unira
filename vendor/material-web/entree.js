@@ -1,4 +1,4 @@
-// Composants Material Web utilisés par les pages Téléphone et Textos (petit écran).
+// Composants Material Web utilisés par les pages Téléphone, Textos et Courriel (petit écran).
 import "@material/web/tabs/tabs.js";
 import "@material/web/tabs/primary-tab.js";
 import "@material/web/fab/fab.js";
@@ -14,3 +14,6 @@ import "@material/web/progress/linear-progress.js";
 import "@material/web/chips/chip-set.js";
 import "@material/web/chips/input-chip.js";
 import "@material/web/ripple/ripple.js";
+import "@material/web/menu/menu.js";
+import "@material/web/menu/menu-item.js";
+import "@material/web/divider/divider.js";

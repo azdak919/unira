@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 
+import { CLE_BROUILLONS_COURRIEL } from "../js/brouillons-store.js";
 import { CLE_BROUILLONS_SAISIE } from "../js/brouillons-saisie.js";
 import { CLES_PERSONNELLES, effacerDonneesPoste } from "../js/sortie-rapide.js";
 import { stockageDonnees } from "../js/stockage-poste.js";
@@ -24,7 +25,7 @@ test("navigateur : sessionStorage (part avec l’onglet) ; application : localSt
 });
 
 test("fin de session : données de la démo, brouillons et choix audio partent des deux stockages", () => {
-  assert.deepEqual(CLES_PERSONNELLES, [CLE_STOCKAGE, CLE_BROUILLONS_SAISIE, CLE_AUDIO]);
+  assert.deepEqual(CLES_PERSONNELLES, [CLE_STOCKAGE, CLE_BROUILLONS_SAISIE, CLE_BROUILLONS_COURRIEL, CLE_AUDIO]);
   const local = memoire();
   const session = memoire();
   for (const cle of CLES_PERSONNELLES) { local.setItem(cle, "x"); session.setItem(cle, "x"); }

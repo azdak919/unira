@@ -2,6 +2,7 @@
    Sortie discrète : verrou de session, puis page neutre.
    Un seul Échap ne quitte pas. Deux Échap rapprochés, oui. */
 
+import { CLE_BROUILLONS_COURRIEL } from "./brouillons-store.js";
 import { CLE_BROUILLONS_SAISIE } from "./brouillons-saisie.js";
 import { CLE_AUDIO } from "./test-audio.js";
 import { CLE_STOCKAGE } from "./store.js";
@@ -29,7 +30,7 @@ export function interpreterEchap({
 
 // Tout ce qui est personnel sur ce poste : données de la démo (courriels, brouillons de courriel…),
 // brouillons de notes, textos et Support, choix de micro et de sortie (identifiants d’appareils).
-export const CLES_PERSONNELLES = [CLE_STOCKAGE, CLE_BROUILLONS_SAISIE, CLE_AUDIO];
+export const CLES_PERSONNELLES = [CLE_STOCKAGE, CLE_BROUILLONS_SAISIE, CLE_BROUILLONS_COURRIEL, CLE_AUDIO];
 
 export function effacerDonneesPoste(...stockages) {
   for (const stockage of stockages) {

@@ -6579,6 +6579,318 @@ html.dark .source a { color: var(--md-sys-color-primary); }
   .signaler-bogue { right: max(0.5rem, env(safe-area-inset-right, 0px)); }
 }
 
+
+/* ============================================================
+   Courriel, petit écran : même famille que les Textos (Material Web, repères d’Android et de Gmail).
+   - Liste : barre de recherche arrondie avec menu des dossiers, lignes à plat, bouton flottant « Écrire ».
+   - Lecture : actions en icônes, objet en grand, ligne d’expéditeur, Répondre et Transférer au bas.
+   - Rédaction : champs à plat, corps sur toute la hauteur restante, Envoyer en haut à droite.
+   La hauteur suit l’écran réellement disponible (100dvh, clavier virtuel, zone sûre). Le bureau ne change pas.
+   =================================================================== */
+#toast.avec-action { display: flex; align-items: center; gap: 0.5rem; pointer-events: auto; }
+#toast .toast-action {
+  min-width: 3rem;
+  min-height: 3rem;
+  margin: -0.75rem -0.5rem -0.75rem 0;
+  padding: 0 0.75rem;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.cm-tiroir:not([open]), .cm-feuille:not([open]) { display: none; }
+@media (min-width: 48rem) {
+  .cm-tiroir, .cm-feuille { display: none !important; }
+}
+@media (max-width: 47.99rem) {
+  body[data-canal="courriel"]:has(.courriel-materiel) #admin-main {
+    padding: 0 env(safe-area-inset-right, 0px) var(--reserve-quitter) env(safe-area-inset-left, 0px);
+  }
+  body[data-canal="courriel"]:has(.courriel-materiel[data-vue="lecture"], .courriel-materiel[data-vue="redaction"]) #admin-main { padding-bottom: 0; }
+  body[data-canal="courriel"]:has(.courriel-materiel) .admin-app { align-content: stretch; }
+  body[data-canal="courriel"]:has(.courriel-materiel) .barre-onglets { background: var(--card); backdrop-filter: none; }
+  /* Flèche de retour : 48 px dans le Courriel seulement (les autres écrans gardent 44 px). */
+  body[data-canal="courriel"]:has(.courriel-materiel) .bouton-retour { width: 3rem; height: 3rem; }
+  .courriel-materiel { container-type: normal; display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; min-width: 0; }
+  .courriel-materiel .tel-avatar { width: 2.5rem; height: 2.5rem; font-size: 0.9375rem; }
+  .courriel-materiel .empty-state { margin: 1.5rem 1rem; }
+  .courriel-materiel .tel-fin { height: calc(var(--tel-fab) + 1rem); }
+
+  /* Boutons-icônes : cibles de 48 px. */
+  .cm-icone {
+    --md-icon-button-icon-size: 1.5rem;
+    --md-icon-button-icon-color: var(--foreground);
+    --md-icon-button-state-layer-width: 3rem;
+    --md-icon-button-state-layer-height: 3rem;
+    flex: none;
+    width: 3rem;
+    height: 3rem;
+  }
+  .cm-envoyer {
+    --md-filled-icon-button-container-width: 3rem;
+    --md-filled-icon-button-container-height: 3rem;
+    --md-filled-icon-button-container-shape: 999px;
+    --md-filled-icon-button-icon-size: 1.5rem;
+    --md-filled-icon-button-state-layer-width: 3rem;
+    --md-filled-icon-button-state-layer-height: 3rem;
+    flex: none;
+    width: 3rem;
+    height: 3rem;
+  }
+  .cm-icone svg, .cm-envoyer svg { display: block; width: 1.5rem; height: 1.5rem; }
+  .cm-menu-ancre { position: relative; display: inline-flex; }
+  .cm-menu { --md-menu-container-color: var(--card); --md-menu-item-label-text-color: var(--foreground); min-width: 14rem; }
+
+  /* Liste. */
+  .cm-recherche {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+    margin: 0.5rem 0.75rem 0.25rem;
+    padding: 0 1rem 0 0.25rem;
+    border-radius: 1.75rem;
+    background: var(--muted);
+  }
+  .cm-recherche:focus-within { outline: 2px solid var(--md-sys-color-primary); outline-offset: 0; }
+  #admin-main .cm-recherche input {
+    flex: 1 1 auto;
+    min-width: 0;
+    min-height: 3.5rem;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    color: var(--foreground);
+    font: inherit;
+    font-size: 1rem;
+    box-shadow: none;
+    outline: none;
+  }
+  .cm-recherche input::placeholder { color: var(--muted-foreground); }
+  .cm-dossier-titre { display: flex; align-items: center; justify-content: space-between; min-height: 3rem; padding: 0 0.5rem 0 1rem; }
+  .cm-dossier-titre h2 { margin: 0; font-size: 0.875rem; font-weight: 600; color: var(--muted-foreground); }
+  .cm-dossier-titre ~ .dossier-form, .cm-dossier-titre ~ .dossier-gestion { margin: 0 1rem 0.75rem; }
+  .cm-liste { padding: 0; }
+  .cm-ligne {
+    --md-list-item-two-line-container-height: 5.25rem;
+    --md-list-item-three-line-container-height: 5.25rem;
+    --md-list-item-one-line-container-height: 5.25rem;
+    --md-list-item-supporting-text-color: var(--muted-foreground);
+    --md-list-item-label-text-color: var(--foreground);
+    --md-list-item-top-space: 0.5rem;
+    --md-list-item-bottom-space: 0.5rem;
+  }
+  .cm-ligne.non-lu .cm-nom, .cm-ligne.non-lu .cm-objet-ligne { font-weight: 600; color: var(--foreground); }
+  .cm-nom { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .cm-resume { display: flex; flex-direction: column; min-width: 0; line-height: 1.35; }
+  .cm-objet-ligne, .cm-extrait { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .cm-objet-ligne { color: var(--foreground); }
+  .cm-droite { display: flex; flex-direction: column; align-items: flex-end; gap: 0.25rem; min-width: 2.5rem; }
+  .cm-quand { font-size: 0.8125rem; color: var(--muted-foreground); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .non-lu .cm-quand { color: var(--md-sys-color-primary); font-weight: 600; }
+  .cm-piece { display: inline-grid; color: var(--muted-foreground); }
+  .cm-piece svg { display: block; width: 1.125rem; height: 1.125rem; }
+  .cm-brouillon-etiquette { color: var(--destructive); font-weight: 600; }
+
+  /* Tiroir des dossiers : défile quand il y en a beaucoup. */
+  .cm-tiroir {
+    position: fixed;
+    inset: 0 auto 0 0;
+    box-sizing: border-box;
+    width: min(20rem, 88vw);
+    max-width: none;
+    height: 100dvh;
+    max-height: none;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 0 1.75rem 1.75rem 0;
+    background: var(--card);
+    color: var(--foreground);
+    box-shadow: var(--ombre);
+    overflow: hidden;
+  }
+  .cm-tiroir::backdrop, .cm-feuille::backdrop { background: rgb(0 0 0 / 0.4); }
+  .cm-tiroir[open] { animation: cm-tiroir-entree 200ms ease-out; }
+  .cm-tiroir-corps {
+    box-sizing: border-box;
+    height: 100%;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: max(0.75rem, env(safe-area-inset-top, 0px)) 0.75rem max(0.75rem, env(safe-area-inset-bottom, 0px));
+  }
+  .cm-dossiers { --md-list-container-color: transparent; padding: 0; }
+  .cm-dossier {
+    --md-list-item-container-shape: 1.75rem;
+    --md-list-item-one-line-container-height: 3.5rem;
+    --md-list-item-label-text-color: var(--foreground);
+    --md-list-item-leading-space: 1rem;
+    --md-list-item-trailing-space: 1.5rem;
+  }
+  .cm-dossier.actif {
+    --md-list-item-container-color: var(--md-sys-color-secondary-container);
+    --md-list-item-label-text-color: var(--md-sys-color-on-secondary-container);
+    font-weight: 600;
+  }
+  .cm-dossier-nom { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .cm-dossier-icone { display: inline-grid; color: inherit; }
+  .cm-dossier-icone svg { display: block; width: 1.5rem; height: 1.5rem; }
+  .cm-compte { font-size: 0.875rem; font-variant-numeric: tabular-nums; color: var(--muted-foreground); }
+  .cm-dossier.actif .cm-compte { color: var(--md-sys-color-on-secondary-container); font-weight: 600; }
+  .cm-dossiers md-divider { margin: 0.5rem 1rem; --md-divider-color: var(--border); }
+
+  /* Lecture. */
+  .cm-barre {
+    position: sticky;
+    top: var(--hauteur-entete, 0px);
+    z-index: 5;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.25rem;
+    min-height: 3.5rem;
+    padding: 0.25rem 0.5rem;
+    background: var(--background);
+  }
+  .cm-barre-actions { display: flex; align-items: center; gap: 0.25rem; }
+  .cm-fil { flex: 1 1 auto; min-width: 0; padding: 0.25rem 1rem 1.25rem; }
+  .cm-fil .notice { margin: 0 0 0.75rem; }
+  .cm-objet { margin: 0 0 1rem; font-size: 1.375rem; font-weight: 400; line-height: 1.3; overflow-wrap: anywhere; }
+  .cm-message + .cm-message { margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--border); }
+  .cm-expediteur { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0.75rem; align-items: start; margin-bottom: 0.75rem; }
+  .cm-expediteur-ligne { display: flex; align-items: baseline; justify-content: space-between; gap: 0.75rem; margin: 0; }
+  .cm-expediteur-nom { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+  .cm-expediteur-date { flex: none; font-size: 0.8125rem; color: var(--muted-foreground); white-space: nowrap; }
+  .cm-details summary {
+    display: flex;
+    align-items: center;
+    width: fit-content;
+    max-width: 100%;
+    min-height: 3rem;
+    margin-block: -0.9375rem;
+    padding-inline: 0 0.5rem;
+    font-size: 0.8125rem;
+    color: var(--muted-foreground);
+    cursor: pointer;
+    list-style: none;
+  }
+  .cm-details { min-width: 0; }
+  .cm-details summary > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .cm-details summary svg { flex: none; }
+  .cm-details summary::-webkit-details-marker { display: none; }
+  .cm-details summary svg { width: 1.25rem; height: 1.25rem; }
+  .cm-details[open] summary svg { rotate: 180deg; }
+  .cm-details summary:focus-visible { outline: 2px solid var(--md-sys-color-primary); outline-offset: 0; border-radius: 0.5rem; }
+  .cm-adresses { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0.125rem 0.75rem; margin: 1rem 0 0.25rem; font-size: 0.8125rem; color: var(--muted-foreground); }
+  .cm-adresses dt { font-weight: 600; }
+  .cm-adresses dd { margin: 0; overflow-wrap: anywhere; }
+  .cm-message .corps-courriel p { margin: 0 0 0.875rem; font-size: 1rem; line-height: 1.5; }
+  .cm-pieces { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.5rem; }
+  .cm-piece-bouton { --md-outlined-button-container-height: 3rem; --md-outlined-button-container-shape: 1.5rem; }
+  .cm-bas {
+    position: sticky;
+    bottom: 0;
+    z-index: 4;
+    display: flex;
+    gap: 0.75rem;
+    margin-top: auto;
+    padding: 0.75rem 1rem calc(0.75rem + var(--tel-bas));
+    background: var(--background);
+    border-top: 1px solid var(--border);
+  }
+  .cm-bas md-filled-button, .cm-bas md-outlined-button {
+    flex: 1 1 0;
+    min-width: 0;
+    --md-filled-button-container-height: 3rem;
+    --md-filled-button-container-shape: 1.5rem;
+    --md-outlined-button-container-height: 3rem;
+    --md-outlined-button-container-shape: 1.5rem;
+    --md-filled-button-label-text-size: 1rem;
+    --md-outlined-button-label-text-size: 1rem;
+    --md-filled-button-icon-size: 1.25rem;
+    --md-outlined-button-icon-size: 1.25rem;
+  }
+  .cm-bas svg, .cm-piece-bouton svg { display: block; width: 1.25rem; height: 1.25rem; }
+
+  /* Feuille du bas : Déplacer vers. */
+  .cm-feuille {
+    position: fixed;
+    inset: auto 0 0 0;
+    box-sizing: border-box;
+    width: 100%;
+    max-width: none;
+    max-height: min(32rem, 80dvh);
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 1.75rem 1.75rem 0 0;
+    background: var(--card);
+    color: var(--foreground);
+    box-shadow: var(--ombre);
+    overflow: hidden;
+  }
+  .cm-feuille[open] { display: flex; flex-direction: column; animation: cm-feuille-entree 200ms ease-out; }
+  .cm-feuille-poignee { flex: none; width: 2rem; height: 0.25rem; margin: 0.75rem auto 0; border-radius: 999px; background: var(--border); }
+  .cm-feuille-titre { flex: none; margin: 0; padding: 0.75rem 1.5rem 0.5rem; font-size: 1rem; font-weight: 600; }
+  .cm-feuille-corps { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 0.75rem calc(0.75rem + env(safe-area-inset-bottom, 0px)); }
+  .cm-feuille md-list { --md-list-container-color: transparent; padding: 0; }
+
+  /* Rédaction : le corps prend toute la hauteur restante. */
+  .courriel-redaction { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; margin: 0; padding: 0; border: 0; background: transparent; }
+  .cm-barre-redaction { justify-content: space-between; }
+  .cm-statuts { display: grid; gap: 0.125rem; min-width: 0; padding-inline: 0.5rem; }
+  .cm-statut, .cm-quota { margin: 0; font-size: 0.8125rem; line-height: 1.25; color: var(--muted-foreground); }
+  .cm-statut { min-height: 1.0625rem; }
+  .cm-champ { display: flex; align-items: center; gap: 0.75rem; min-height: 3.5rem; padding: 0 1rem; border-bottom: 1px solid var(--border); }
+  .cm-champ:focus-within { box-shadow: inset 0 -2px 0 var(--md-sys-color-primary); }
+  .cm-champ label:not(.sr-only) { flex: none; color: var(--muted-foreground); font-weight: 600; }
+  #admin-main .cm-champ input {
+    flex: 1 1 auto;
+    min-width: 0;
+    min-height: 3rem;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    color: var(--foreground);
+    font: inherit;
+    font-size: 1rem;
+    box-shadow: none;
+    outline: none;
+  }
+  .cm-champ input::placeholder, .cm-corps textarea::placeholder { color: var(--muted-foreground); }
+  .cm-origine { padding: 0 1rem; border-bottom: 1px solid var(--border); }
+  .cm-origine summary { display: flex; align-items: center; min-height: 3rem; cursor: pointer; }
+  .cm-corps { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
+  #admin-main .cm-corps textarea {
+    box-sizing: border-box;
+    flex: 1 1 auto;
+    width: 100%;
+    min-height: 4.5rem;
+    padding: 1rem;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    color: var(--foreground);
+    font: inherit;
+    font-size: 1rem;
+    line-height: 1.5;
+    box-shadow: none;
+    resize: none;
+    outline: none;
+  }
+  .cm-corps .field-error { flex: none; margin: 0; padding: 0 1rem 0.75rem; color: var(--destructive); font-size: 0.875rem; }
+  .courriel-redaction .verif-envoi { margin: 0.75rem 1rem; }
+}
+@keyframes cm-tiroir-entree { from { translate: -100% 0; } }
+@keyframes cm-feuille-entree { from { translate: 0 100%; } }
+@media (prefers-reduced-motion: reduce) {
+  .cm-tiroir[open], .cm-feuille[open] { animation: none; }
+}
+=======
 /* ---------- Cycle de vie du compte ---------- */
 .compte-tete {
   display: flex;
