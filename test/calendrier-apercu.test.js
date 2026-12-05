@@ -258,3 +258,13 @@ test("le ruban fin et les heures restent alignés dans les deux thèmes", () => 
   assert.ok(contraste("#f0c4e4", "#3a2a38") >= 3);
   assert.ok(contraste("#e7b4d8", "#241c22") >= 3);
 });
+
+test("accueil : le calendrier d’abord, puis les cartes, puis un vrai bouton Besoin d’aide", () => {
+  const app = readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
+  const accueil = app.slice(app.indexOf("function vueAccueil("), app.indexOf("function vueCourrielMembre"));
+  const cal = accueil.indexOf("htmlCalendrierApercu(");
+  const cartes = accueil.indexOf('class="cartes-action"');
+  const aide = accueil.indexOf("Besoin d’aide ? Poser une question");
+  assert.ok(cal > 0 && cal < cartes && cartes < aide);
+  assert.match(accueil, /<a class="btn btn-aide" href="#\/membre\/support\/nouvelle">\$\{icone\("support"\)\}<span>Besoin d’aide \? Poser une question<\/span><\/a>/);
+});

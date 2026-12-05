@@ -4072,8 +4072,11 @@ body[data-vue="intervenant"] #marque-mobile { color: var(--repere-intervenant); 
 }
 .a-decider h2 { margin: 0 0 0.25rem; font-size: 1.125rem; }
 .a-decider p { margin: 0; }
+/* Besoin d’aide : un vrai bouton, sous les cartes, pleine largeur sur un téléphone. */
 .accueil-aide { margin: 0.75rem 0 0; }
-.accueil-aide a { display: inline-flex; align-items: center; min-height: 44px; font-weight: 600; }
+.btn-aide { display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem; min-height: 48px; padding-inline: 1.125rem; font-weight: 600; text-decoration: none; }
+.btn-aide svg { width: 1.25rem; height: 1.25rem; flex: none; }
+@container (max-width: 30rem) { .btn-aide { width: 100%; } }
 
 /* Sections repliées : le secondaire reste à un geste, sans encombrer. */
 details.replie > summary {

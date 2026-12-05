@@ -824,6 +824,11 @@ function vueAccueil(personne) {
   const secondaire = banniere ? `<div class="accueil-col accueil-col-secondaire">${banniere}</div>` : "";
   return `<div class="accueil-grille">
     <div class="accueil-calendrier">
+      ${htmlCalendrierApercu({
+        rendezvous: personne.rendezvous,
+        aujourdhui: scenario.aujourdhui,
+        etat: apercuCal,
+      })}
       <div class="accueil-actions">
         <div class="cartes-action">
           <a class="carte-action" href="#/membre/agenda"><strong>Mon prochain rendez-vous</strong><small>${echapper(phraseRdv)}</small></a>
@@ -831,13 +836,8 @@ function vueAccueil(personne) {
           <a class="carte-action" href="#/membre/papiers/courrier"><strong>Mon courrier</strong><small>${phraseEnveloppes(enveloppes)}</small></a>
           ${carteDocuments}
         </div>
-        <p class="accueil-aide"><a href="#/membre/support/nouvelle">Besoin d’aide ? Poser une question</a></p>
+        <div class="accueil-aide"><a class="btn btn-aide" href="#/membre/support/nouvelle">${icone("support")}<span>Besoin d’aide ? Poser une question</span></a></div>
       </div>
-      ${htmlCalendrierApercu({
-        rendezvous: personne.rendezvous,
-        aujourdhui: scenario.aujourdhui,
-        etat: apercuCal,
-      })}
     </div>
     ${secondaire}
     <div class="faits accueil-largeur">
