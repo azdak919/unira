@@ -2,6 +2,7 @@
    Sortie discrète : verrou de session, puis page neutre.
    Un seul Échap ne quitte pas. Deux Échap rapprochés, oui. */
 
+import { CLE_BROUILLONS_SAISIE } from "./brouillons-saisie.js";
 import { CLE_STOCKAGE } from "./store.js";
 
 export const URL_SORTIE = "/sortie/";
@@ -29,6 +30,8 @@ export function effacerEtatLocal(stockageSession, stockageLocal) {
   try { stockageSession?.setItem(CLE_SORTIE, "1"); } catch { /* navigation quand même */ }
   try { stockageSession?.removeItem("unira-session-fermee"); } catch { /* navigation quand même */ }
   try { stockageLocal?.removeItem(CLE_STOCKAGE); } catch { /* navigation quand même */ }
+  // Les brouillons de notes, textos et Support partent aussi.
+  try { stockageLocal?.removeItem(CLE_BROUILLONS_SAISIE); } catch { /* navigation quand même */ }
 }
 
 export async function verrouillerSession(envoyer, attenteMs = ATTENTE_DECONNEXION_MS) {

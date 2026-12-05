@@ -196,6 +196,16 @@ import { memoriserRetour, transmettreRetour } from "./retours.js";
 import { demarrerMinuteur } from "./minuteur-session.js";
 import { demarrerBarreMobile, libelleCourt, rendreBarreMobile } from "./barre-mobile.js";
 import { demarrerAppli, destinationFermeture } from "./appli.js";
+import {
+  CHAMPS_SAISIE,
+  brouillonDe,
+  champsDe,
+  cleDeFormulaire,
+  effacerBrouillonSaisie,
+  effacerTousBrouillonsSaisie,
+  garderBrouillon,
+  reprendreBrouillon,
+} from "./brouillons-saisie.js";
 import { coffreResteOuvert, htmlCoffreVerrouille, motFourni } from "./coffre.js";
 import { brancherCanevas, remplacerApercuFichier } from "./canevas-signature.js";
 import { basculerModeConsentement, htmlEcranSignature, htmlPieceSignee, htmlRecueilConsentement } from "./consentement-ui.js";
@@ -2659,6 +2669,7 @@ function afficher(options = {}) {
   majSelecteur(route.role);
   // Le contenu d’abord (il marque ce qui est lu), puis le menu et ses compteurs.
   document.getElementById("admin-main").innerHTML = figerDates(corpsDe(route));
+  reprendreSaisies();
   document.body.dataset.canal = route.role === "membre" && route.vue === "messages" ? (route.sous || "courriel") : "";
   remplirNavigation(route);
   preparerCanevasSignature();
@@ -2696,6 +2707,7 @@ function sauvegarder() {
 let minuterieBrouillon = 0;
 function enregistrerBrouillonCourant() {
   window.clearTimeout(minuterieBrouillon);
+  garderSaisies();
   const form = document.getElementById("courriel-composer");
   if (!form || form.dataset.envoye || form.dataset.ferme || !scenario || !personnes.length) return null;
   const donnees = new FormData(form);
@@ -2723,6 +2735,61 @@ function enregistrerBrouillonCourant() {
   const compte = document.querySelector('[data-dossier-courriel="brouillons"] .compte-dossier');
   if (compte) compte.textContent = String((membreDemo()?.brouillons || []).length);
   return resultat;
+}
+
+/* ---------- Brouillons de saisie : notes, textos, Support (voir brouillons-saisie.js) ---------- */
+
+function formulairesSaisie() {
+  return [...document.querySelectorAll("#admin-main form[data-action]")].filter((form) => CHAMPS_SAISIE[form.dataset.action]);
+}
+
+function heureMaintenant() {
+  const maintenant = new Date();
+  return `${String(maintenant.getHours()).padStart(2, "0")}:${String(maintenant.getMinutes()).padStart(2, "0")}`;
+}
+
+function etatSaisie(form, cle, texte) {
+  let etat = [...document.querySelectorAll(".brouillon-saisie-etat")].find((element) => element.dataset.brouillonPour === cle);
+  if (!texte) {
+    etat?.remove();
+    return;
+  }
+  if (!etat) {
+    etat = document.createElement("p");
+    etat.className = "meta brouillon-saisie-etat";
+    etat.dataset.brouillonPour = cle;
+    etat.setAttribute("role", "status");
+    form.insertAdjacentElement("afterend", etat);
+  }
+  etat.innerHTML = `${echapper(texte)} <button type="button" class="lien-texte" data-effacer-saisie="${echapper(cle)}">Effacer le brouillon</button>`;
+}
+
+// Garde ce qui est tapé dans les notes, les textos et le Support. Appelé à la frappe (avec un
+// court délai), avant chaque changement d’écran, et avant toute déconnexion.
+function garderSaisies() {
+  if (!scenario) return;
+  const role = lireRoute().role;
+  for (const form of formulairesSaisie()) {
+    // Seulement ce qui a été tapé : une note existante ouverte sans changement n’est pas un brouillon.
+    if (form.dataset.envoye || !form.dataset.modifie) continue;
+    const cle = cleDeFormulaire(form, role);
+    const resultat = garderBrouillon(localStorage, cle, form.dataset.action, champsDe(form), heureMaintenant());
+    if (!resultat.change) continue;
+    etatSaisie(form, cle, resultat.brouillon ? `Brouillon enregistré à ${formaterHeure(resultat.brouillon.heure)}.` : "");
+  }
+}
+
+// Après un rendu : le brouillon revient dans le formulaire qui lui correspond.
+function reprendreSaisies() {
+  const role = lireRoute().role;
+  for (const form of formulairesSaisie()) {
+    const cle = cleDeFormulaire(form, role);
+    const brouillon = brouillonDe(localStorage, cle);
+    if (!brouillon) continue;
+    reprendreBrouillon(form, brouillon);
+    form.dataset.modifie = "1";
+    etatSaisie(form, cle, `Brouillon repris (enregistré à ${formaterHeure(brouillon.heure)}).`);
+  }
 }
 
 function brouillonDiffere() {
@@ -3571,6 +3638,23 @@ function onClic(event) {
   }
   if (event.target.closest("#retirer-confirmer")) {
     confirmerRetraitAcces();
+    return;
+  }
+  const effacerSaisie = event.target.closest("[data-effacer-saisie]");
+  if (effacerSaisie) {
+    const cle = effacerSaisie.dataset.effacerSaisie;
+    effacerBrouillonSaisie(localStorage, cle);
+    const etat = effacerSaisie.closest(".brouillon-saisie-etat");
+    const form = etat?.previousElementSibling;
+    if (form instanceof HTMLFormElement) {
+      for (const nom of CHAMPS_SAISIE[form.dataset.action] || []) {
+        const champ = form.elements.namedItem(nom);
+        if (champ && typeof champ.value === "string" && champ.type !== "hidden") champ.value = "";
+      }
+      form.querySelector("textarea")?.focus();
+    }
+    etat?.remove();
+    toast("Brouillon effacé.");
     return;
   }
   if (event.target.closest("#revenir")) {
@@ -4872,6 +4956,21 @@ function demarrer() {
   });
   document.body.addEventListener("click", onClic);
   document.body.addEventListener("change", onChangement);
+  // Envoi d’une note, d’un texto ou d’un message au Support : le brouillon part avant le
+  // traitement (sinon il reviendrait dans le champ au rendu suivant) ; s’il y a une erreur,
+  // le formulaire reste et son brouillon est regardé.
+  document.body.addEventListener("submit", (event) => {
+    const form = event.target;
+    if (!(form instanceof HTMLFormElement) || !CHAMPS_SAISIE[form.dataset.action]) return;
+    effacerBrouillonSaisie(localStorage, cleDeFormulaire(form, lireRoute().role));
+    form.dataset.envoye = "1";
+    window.setTimeout(() => {
+      // Seule une erreur affichée garde le formulaire : alors seulement, on regarde le brouillon.
+      if (!form.isConnected || !form.querySelector(".field-error:not([hidden])")) return;
+      delete form.dataset.envoye;
+      garderSaisies();
+    }, 0);
+  }, true);
   document.body.addEventListener("submit", onEnvoyer);
   document.addEventListener("keydown", onEchap);
   document.addEventListener("keydown", (event) => {
@@ -4891,6 +4990,7 @@ function demarrer() {
   document.getElementById("boite-revenir").addEventListener("close", (event) => {
     if (event.target.returnValue !== "ok") return;
     effacerPersonnes(localStorage);
+    effacerTousBrouillonsSaisie(localStorage);
     personnes = personnesInitiales(scenario);
     agenda = { mois: "", jour: "", evenement: "", personne: "" };
     apercuCal = etatCalendrierInitial();
@@ -4936,7 +5036,9 @@ function demarrer() {
 }
 
 function onSaisie(event) {
-  if (event.target.closest?.("#courriel-composer")) brouillonDiffere();
+  const formSaisie = event.target.closest?.("form[data-action]");
+  if (formSaisie && CHAMPS_SAISIE[formSaisie.dataset.action]) formSaisie.dataset.modifie = "1";
+  if (event.target.closest?.("#courriel-composer") || (formSaisie && CHAMPS_SAISIE[formSaisie.dataset.action])) brouillonDiffere();
   if (event.target.id === "signature-nom") {
     majBoutonSignature();
     return;

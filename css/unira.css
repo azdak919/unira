@@ -5011,3 +5011,7 @@ html.leger #admin-main.entree-avant, html.leger #admin-main.entree-retour, html.
   .calendrier-horloge { margin-left: auto; }
   .calendrier-apercu .calendrier-actions { margin-left: auto; }
 }
+
+/* Brouillon de note, de texto ou de message au Support : une ligne discrète sous le formulaire. */
+.brouillon-saisie-etat { display: flex; flex-wrap: wrap; align-items: center; gap: 0 0.5rem; margin: 0.25rem 0 0; font-size: 0.8125rem; }
+.brouillon-saisie-etat .lien-texte { min-height: 2rem; font-size: 0.8125rem; }
