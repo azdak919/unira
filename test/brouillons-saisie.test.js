@@ -68,7 +68,7 @@ test("Quitter rapidement efface aussi ces brouillons ; Revenir au début aussi",
   effacerEtatLocal(session, local);
   assert.equal(local.getItem(CLE_BROUILLONS_SAISIE), null);
   const app = readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
-  assert.match(app, /effacerPersonnes\(localStorage\);\s*effacerTousBrouillonsSaisie\(localStorage\);/);
+  assert.match(app, /effacerPersonnes\(stockage\);\s*effacerTousBrouillonsSaisie\(stockage\);/);
   // Gardé avant chaque rendu et à la déconnexion (enregistrerBrouillonCourant l’appelle).
   assert.match(app, /function enregistrerBrouillonCourant\(\) \{\s*window\.clearTimeout\(minuterieBrouillon\);\s*garderSaisies\(\);/);
   assert.match(app, /innerHTML = figerDates\(corpsDe\(route\)\);\s*reprendreSaisies\(\);/);

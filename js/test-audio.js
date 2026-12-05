@@ -9,6 +9,7 @@
      ailleurs, la sortie se choisit dans les réglages du système.
    - Les choix restent sur cet appareil ; Quitter rapidement les efface. */
 
+import { stockageDonnees } from "./stockage-poste.js";
 import { arreterSonTest, choisirSortie, demarrerSonTest, sonTestEnCours, sortieChoisissable } from "./sons-appel.js";
 
 export const CLE_AUDIO = "unira-audio";
@@ -107,7 +108,7 @@ export function demarrerTestAudio({ toast = () => {} } = {}) {
   const listerAppareils = async () => {
     if (!medias?.enumerateDevices) return;
     const appareils = await medias.enumerateDevices().catch(() => []);
-    const preferences = lirePreferencesAudio(localStorage);
+    const preferences = lirePreferencesAudio(stockageDonnees());
     remplir(choixMicro, optionsAppareils(appareils, "audioinput"), preferences.micro);
     const sorties = optionsAppareils(appareils, "audiooutput");
     const choisissable = sortieChoisissable() && appareils.some((appareil) => appareil.kind === "audiooutput");
@@ -189,7 +190,7 @@ export function demarrerTestAudio({ toast = () => {} } = {}) {
   });
   autoriser.addEventListener("click", ouvrirMicro);
   choixMicro.addEventListener("change", () => {
-    ecrirePreferencesAudio(localStorage, { ...lirePreferencesAudio(localStorage), micro: choixMicro.value });
+    ecrirePreferencesAudio(stockageDonnees(), { ...lirePreferencesAudio(stockageDonnees()), micro: choixMicro.value });
     if (flux) ouvrirMicro();
   });
   choixSortie.addEventListener("change", async () => {
@@ -198,7 +199,7 @@ export function demarrerTestAudio({ toast = () => {} } = {}) {
       dire("Cette sortie n’a pas pu être choisie.");
       return;
     }
-    ecrirePreferencesAudio(localStorage, { ...lirePreferencesAudio(localStorage), sortie: choixSortie.value });
+    ecrirePreferencesAudio(stockageDonnees(), { ...lirePreferencesAudio(stockageDonnees()), sortie: choixSortie.value });
     // Changer de sortie fait jouer le son test là, s’il ne joue pas déjà.
     if (!sonTestEnCours()) basculerSon(true);
   });
@@ -233,6 +234,6 @@ export function demarrerTestAudio({ toast = () => {} } = {}) {
   });
 
   // La sortie choisie la dernière fois vaut aussi pour les sons d’appel.
-  const { sortie } = lirePreferencesAudio(localStorage);
+  const { sortie } = lirePreferencesAudio(stockageDonnees());
   if (sortie) choisirSortie(sortie).then((ok) => { if (!ok) toast("La sortie audio choisie n’est plus branchée : sortie par défaut."); });
 }

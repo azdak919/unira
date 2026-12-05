@@ -1,30 +1,34 @@
 /* Démo Unira — AGPL-3.0-or-later. Copyright (C) 2026 Azdak.
-   Session fermée après un temps SANS ACTIVITÉ : 10 minutes côté usager, 30 minutes côté intervenant.
-   Toucher, cliquer ou taper la renouvelle. Pause pendant un appel, et pendant la rédaction d’un
-   message (au plus 30 minutes sans frappe : le brouillon est enregistré). Un plafond absolu ferme
-   la session quoi qu’il arrive (4 h usager, 10 h intervenant).
+   Session fermée après un temps SANS ACTIVITÉ : côté usager, 3 minutes dans un navigateur (ce peut
+   être un ordinateur public) et 5 minutes dans l’application installée (son propre téléphone,
+   NIP) ; 15 minutes côté intervenant. Toucher, cliquer ou taper la renouvelle. Pause pendant un
+   appel ; pendant la rédaction d’un message seulement dans l’application (au plus 30 minutes sans
+   frappe) : sur un poste public, un message à moitié écrit ne doit pas garder la session ouverte.
+   Un plafond absolu ferme la session quoi qu’il arrive (4 h usager, 10 h intervenant).
    Pratiques retenues (sécurité et bien-être) :
    - aucun compte à rebours visible en temps normal : un minuteur affiché crée de l’anxiété et fait
      croire à une limite pour finir la tâche (recherche du Home Office britannique) ;
-   - un avertissement calme, 1 minute avant (au moins 20 s exigées par WCAG 2.2.1), sans rouge
+   - un avertissement calme, 30 secondes avant (au moins 20 s exigées par WCAG 2.2.1), sans rouge
      ni clignotement, avec une seule action simple pour rester connecté (pas de mot de passe) ;
    - le travail en cours est gardé, et le message le dit.
    Sur Cloudflare Pages, le serveur fait foi (/session, /session/activite) : le cookie expire de
    lui-même si l’onglet se tait. En copie locale, sans serveur, le minuteur reste une démonstration. */
 
-export const DUREE_MS = 10 * 60 * 1000;
-export const DUREE_INTERVENANT_MS = 30 * 60 * 1000;
+export const DUREE_MS = 3 * 60 * 1000;
+export const DUREE_APPLI_MS = 5 * 60 * 1000;
+export const DUREE_INTERVENANT_MS = 15 * 60 * 1000;
 export const PLAFOND_MS = 4 * 60 * 60 * 1000;
 export const PLAFOND_INTERVENANT_MS = 10 * 60 * 60 * 1000;
-// Au plus une requête d’activité par minute : le serveur peut retarder de 60 s au maximum.
-export const INTERVALLE_ACTIVITE_MS = 60 * 1000;
+// Au plus une requête d’activité toutes les 15 s : le serveur ne retarde jamais de plus de 15 s sur
+// le navigateur, donc l’avertissement (30 s avant) s’ouvre toujours avant la fermeture serveur.
+export const INTERVALLE_ACTIVITE_MS = 15 * 1000;
 // Rédaction : la pause tient tant qu’on a tapé dans les 30 dernières minutes.
 export const PAUSE_REDACTION_MAX_MS = 30 * 60 * 1000;
-// L’avertissement s’ouvre 1 minute avant la fermeture : assez pour réagir (WCAG 2.2.1 : au moins
-// 20 s), assez court pour qu’un écran laissé ouvert ne reste pas exposé. L’écran est masqué dès
-// l’ouverture de l’avertissement.
-export const SEUIL_AVERTIR_MS = 60 * 1000;
-export const SEUIL_URGENT_MS = 20 * 1000;
+// L’avertissement s’ouvre 30 secondes avant la fermeture : assez pour réagir (WCAG 2.2.1 : au
+// moins 20 s), assez court pour qu’un écran laissé ouvert ne reste pas exposé. L’écran est masqué
+// dès l’ouverture de l’avertissement.
+export const SEUIL_AVERTIR_MS = 30 * 1000;
+export const SEUIL_URGENT_MS = 10 * 1000;
 export const CLE_EXPIRATION_LOCALE = "unira-session-exp";
 export const CLE_PLAFOND_LOCAL = "unira-session-lim";
 export const URL_EXPIREE = "/connexion?session=expiree";
@@ -32,8 +36,13 @@ export const URL_EXPIREE = "/connexion?session=expiree";
 const EVENEMENTS_ACTIVITE = ["pointerdown", "keydown", "wheel", "touchstart", "input"];
 
 // La durée suit l’espace ouvert à la connexion : basculer de vue ne l’allonge pas.
-export function dureeEspace(espace) {
-  return espace === "intervenant" ? DUREE_INTERVENANT_MS : DUREE_MS;
+export function dureeEspace(espace, appli = false) {
+  if (espace === "intervenant") return DUREE_INTERVENANT_MS;
+  return appli ? DUREE_APPLI_MS : DUREE_MS;
+}
+
+function estAppli() {
+  try { return document.documentElement.classList.contains("appli"); } catch { return false; }
 }
 
 export function plafondEspace(espace) {
@@ -68,9 +77,10 @@ export function doitSignalerActivite(expServeur, maintenant, duree) {
  * Pause : « appel » tient tout l’appel ; « redaction » tient tant qu’on a tapé dans les 30 dernières
  * minutes. Le plafond absolu s’applique toujours.
  */
-export function pauseActive(raison, derniereActivite, maintenant) {
+export function pauseActive(raison, derniereActivite, maintenant, appli = true) {
   if (raison === "appel") return true;
-  if (raison === "redaction") return Number(maintenant) - Number(derniereActivite) < PAUSE_REDACTION_MAX_MS;
+  // Rédaction : seulement dans l’application installée (son propre téléphone).
+  if (raison === "redaction") return appli && Number(maintenant) - Number(derniereActivite) < PAUSE_REDACTION_MAX_MS;
   return false;
 }
 
@@ -94,13 +104,13 @@ export function libelleRestant(ms) {
   return reste ? `${minutes} min ${reste} s` : `${minutes} min`;
 }
 
-// Annonce au lecteur d’écran : à l’ouverture de l’avertissement, puis à 20 secondes. Pas chaque seconde.
+// Annonce au lecteur d’écran : à l’ouverture de l’avertissement, puis à 10 secondes. Pas chaque seconde.
 export function annoncePalier(avant, apres) {
   if (avant > SEUIL_AVERTIR_MS && apres <= SEUIL_AVERTIR_MS && apres > SEUIL_URGENT_MS) {
-    return "Toujours là ? Pour protéger vos informations, l’écran est masqué et la session se fermera dans 1 minute si rien ne se passe. Choisissez Rester connecté pour continuer.";
+    return "Toujours là ? Pour protéger vos informations, l’écran est masqué et la session se fermera dans 30 secondes si rien ne se passe. Choisissez Rester connecté pour continuer.";
   }
   if (avant > SEUIL_URGENT_MS && apres <= SEUIL_URGENT_MS && apres > 0) {
-    return "La session se fermera dans 20 secondes si rien ne se passe.";
+    return "La session se fermera dans 10 secondes si rien ne se passe.";
   }
   return "";
 }
@@ -142,11 +152,14 @@ function ecrireNombre(stockage, cle, valeur) {
   try { stockage?.setItem(cle, String(valeur)); } catch { /* minuteur en mémoire seulement */ }
 }
 
-export function demarrerMinuteur({ toast = () => {}, avantDeconnexion = () => {}, raisonPause = () => "" } = {}) {
+export function demarrerMinuteur({ toast = () => {}, avantDeconnexion = () => {}, apresFermeture = () => {}, raisonPause = () => "" } = {}) {
   // Les brouillons partent avant toute déconnexion ; une erreur ici ne bloque jamais la sortie.
   const garder = () => { try { avantDeconnexion(); } catch { /* la déconnexion continue */ } };
   const lirePause = () => { try { return raisonPause() || ""; } catch { return ""; } };
   const annonce = document.getElementById("minuteur-annonce");
+  // Application installée : les brouillons restent sur son téléphone. Navigateur : ils partent.
+  const noteBrouillons = document.getElementById("prolonger-brouillons");
+  if (noteBrouillons && estAppli()) noteBrouillons.textContent = "Ce que vous écriviez est gardé dans vos brouillons.";
   const dialogue = document.getElementById("prolonger-dialogue");
   const formulaire = document.getElementById("prolonger-form");
   const restantDialogue = document.getElementById("prolonger-restant");
@@ -156,7 +169,7 @@ export function demarrerMinuteur({ toast = () => {}, avantDeconnexion = () => {}
   let fini = false;
   let horloge = 0;
   let precedent = Infinity;
-  let duree = dureeEspace(espaceDepuisAdresse(location.hash));
+  let duree = dureeEspace(espaceDepuisAdresse(location.hash), estAppli());
   let lim = Infinity;
   let expServeur = 0;
   // derniereActivite : départ du décompte. derniereFrappe : vraie activité, pour borner la pause de rédaction.
@@ -168,7 +181,7 @@ export function demarrerMinuteur({ toast = () => {}, avantDeconnexion = () => {}
   // Échéance : depuis la dernière activité, ou repoussée tant qu’une pause tient.
   const echeance = () => {
     const raison = lirePause();
-    const enPause = pauseActive(raison, derniereFrappe, Date.now());
+    const enPause = pauseActive(raison, derniereFrappe, Date.now(), estAppli());
     const depart = enPause ? Date.now() : derniereActivite;
     return { exp: echeanceInactivite(depart, duree, lim), enPause, raison: enPause ? raison : "" };
   };
@@ -196,6 +209,7 @@ export function demarrerMinuteur({ toast = () => {}, avantDeconnexion = () => {}
       if (lu) {
         expServeur = lu.exp;
         lim = lu.lim;
+        if (lu.duree) duree = lu.duree;
       }
     } catch {
       /* hors ligne : on réessaiera à la prochaine activité */
@@ -261,6 +275,8 @@ export function demarrerMinuteur({ toast = () => {}, avantDeconnexion = () => {}
   const fermer = (vers, titre, texte) => {
     if (fini) return;
     garder();
+    // Navigateur : rien de personnel ne reste sur ce poste (voir app.js, oublierSurCePoste).
+    try { apresFermeture(); } catch { /* la fermeture continue */ }
     fini = true;
     window.clearInterval(horloge);
     if (dialogue?.open) dialogue.close();
@@ -280,9 +296,10 @@ export function demarrerMinuteur({ toast = () => {}, avantDeconnexion = () => {}
   const expirer = (pourquoi = "inactivite") => {
     // Application installée : l’écran du NIP rouvre la session ; sinon, la page de connexion.
     const vers = document.documentElement.classList.contains("appli") ? "/app/?raison=expiree" : URL_EXPIREE;
+    const brouillons = estAppli() ? "Vos brouillons sont gardés." : "Ce que vous écriviez a été effacé de cet appareil.";
     fermer(vers, "Vous avez été déconnecté", pourquoi === "plafond"
-      ? "Pour protéger vos informations, une session ne reste pas ouverte plus de quelques heures. Vos brouillons sont gardés. Reconnectez-vous pour continuer."
-      : "Pour protéger vos informations, la session s’est fermée après un moment sans activité. Vos brouillons sont gardés. Reconnectez-vous pour continuer.");
+      ? `Pour protéger vos informations, une session ne reste pas ouverte plus de quelques heures. ${brouillons} Reconnectez-vous pour continuer.`
+      : `Pour protéger vos informations, la session s’est fermée après un moment sans activité. ${brouillons} Reconnectez-vous pour continuer.`);
   };
 
   quitter?.addEventListener("click", () => fermer("/connexion", "Vous êtes déconnecté", "La session est fermée. Reconnectez-vous pour continuer."));

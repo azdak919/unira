@@ -153,6 +153,7 @@ import {
   htmlVisio,
 } from "./ecrans.js";
 import {
+  effacerDonneesPoste,
   effacerEtatLocal,
   interpreterEchap,
   verrouillerSession,
@@ -197,6 +198,7 @@ import { demarrerMinuteur } from "./minuteur-session.js";
 import { demarrerBarreMobile, libelleCourt, rendreBarreMobile } from "./barre-mobile.js";
 import { demarrerAppli, destinationFermeture } from "./appli.js";
 import { demarrerTestAudio } from "./test-audio.js";
+import { estAppliDocument, stockageDonnees } from "./stockage-poste.js";
 import { arreterSonnerie, demarrerSonnerie, jouerFinAppel, jouerTouche, reglerVolumeSonnerie } from "./sons-appel.js";
 import {
   CHAMPS_SAISIE,
@@ -217,6 +219,12 @@ const POLICE_PDF = new URL("../vendor/pdfjs/standard_fonts/", import.meta.url).h
 
 const VUES_MEMBRE = ["accueil", "messages", "papiers", "agenda", "notes", "acces", "pres", "support"];
 const VUES_INTERVENANT = ["tableau", "personnes", "agenda", "notes", "acces", "papiers", "pres", "support"];
+
+// Données personnelles : localStorage dans l’application installée, sessionStorage dans un
+// navigateur (ordinateur public possible). Voir stockage-poste.js.
+const stockage = stockageDonnees();
+// Vrai après la fin de session dans un navigateur : plus rien ne s’écrit (pagehide compris).
+let posteOublie = false;
 
 const ICONES = {
   accueil: '<path d="M4 10.5 12 4l8 6.5V20a1 1 0 0 1-1 1h-5v-6H10v6H5a1 1 0 0 1-1-1z"/>',
@@ -2701,7 +2709,8 @@ function afficher(options = {}) {
 }
 
 function sauvegarder() {
-  ecrirePersonnes(personnes, localStorage, scenario?.aujourdhui || "");
+  if (posteOublie) return;
+  ecrirePersonnes(personnes, stockage, scenario?.aujourdhui || "");
 }
 
 // Lit le formulaire de courriel ouvert et l’enregistre en brouillon (tout de suite, sans attendre).
@@ -2769,13 +2778,13 @@ function etatSaisie(form, cle, texte) {
 // Garde ce qui est tapé dans les notes, les textos et le Support. Appelé à la frappe (avec un
 // court délai), avant chaque changement d’écran, et avant toute déconnexion.
 function garderSaisies() {
-  if (!scenario) return;
+  if (!scenario || posteOublie) return;
   const role = lireRoute().role;
   for (const form of formulairesSaisie()) {
     // Seulement ce qui a été tapé : une note existante ouverte sans changement n’est pas un brouillon.
     if (form.dataset.envoye || !form.dataset.modifie) continue;
     const cle = cleDeFormulaire(form, role);
-    const resultat = garderBrouillon(localStorage, cle, form.dataset.action, champsDe(form), heureMaintenant());
+    const resultat = garderBrouillon(stockage, cle, form.dataset.action, champsDe(form), heureMaintenant());
     if (!resultat.change) continue;
     etatSaisie(form, cle, resultat.brouillon ? `Brouillon enregistré à ${formaterHeure(resultat.brouillon.heure)}.` : "");
   }
@@ -2786,7 +2795,7 @@ function reprendreSaisies() {
   const role = lireRoute().role;
   for (const form of formulairesSaisie()) {
     const cle = cleDeFormulaire(form, role);
-    const brouillon = brouillonDe(localStorage, cle);
+    const brouillon = brouillonDe(stockage, cle);
     if (!brouillon) continue;
     reprendreBrouillon(form, brouillon);
     form.dataset.modifie = "1";
@@ -2830,8 +2839,16 @@ function messageErreurCourriel(erreur) {
   return "Écrivez un objet et un message.";
 }
 
+// Dans un navigateur (ordinateur public possible), rien de personnel ne reste après la session.
+function oublierSurCePoste() {
+  if (estAppliDocument()) return;
+  posteOublie = true;
+  effacerDonneesPoste(localStorage, sessionStorage);
+}
+
 async function deconnecter() {
   enregistrerBrouillonCourant();
+  oublierSurCePoste();
   try {
     const reponse = await fetch("/deconnexion", { method: "POST", redirect: "manual" });
     if (reponse.status === 404 || reponse.status === 405 || reponse.status === 501) {
@@ -3652,7 +3669,7 @@ function onClic(event) {
   const effacerSaisie = event.target.closest("[data-effacer-saisie]");
   if (effacerSaisie) {
     const cle = effacerSaisie.dataset.effacerSaisie;
-    effacerBrouillonSaisie(localStorage, cle);
+    effacerBrouillonSaisie(stockage, cle);
     const etat = effacerSaisie.closest(".brouillon-saisie-etat");
     const form = etat?.previousElementSibling;
     if (form instanceof HTMLFormElement) {
@@ -4971,7 +4988,7 @@ function demarrer() {
   document.body.addEventListener("submit", (event) => {
     const form = event.target;
     if (!(form instanceof HTMLFormElement) || !CHAMPS_SAISIE[form.dataset.action]) return;
-    effacerBrouillonSaisie(localStorage, cleDeFormulaire(form, lireRoute().role));
+    effacerBrouillonSaisie(stockage, cleDeFormulaire(form, lireRoute().role));
     form.dataset.envoye = "1";
     window.setTimeout(() => {
       // Seule une erreur affichée garde le formulaire : alors seulement, on regarde le brouillon.
@@ -5003,8 +5020,8 @@ function demarrer() {
   document.addEventListener("keydown", onToucheSegment);
   document.getElementById("boite-revenir").addEventListener("close", (event) => {
     if (event.target.returnValue !== "ok") return;
-    effacerPersonnes(localStorage);
-    effacerTousBrouillonsSaisie(localStorage);
+    effacerPersonnes(stockage);
+    effacerTousBrouillonsSaisie(stockage);
     personnes = personnesInitiales(scenario);
     agenda = { mois: "", jour: "", evenement: "", personne: "" };
     apercuCal = etatCalendrierInitial();
@@ -5041,7 +5058,7 @@ function demarrer() {
       }
     }
   }, 1000);
-  demarrerMinuteur({ toast, avantDeconnexion: enregistrerBrouillonCourant, raisonPause: raisonPauseSession });
+  demarrerMinuteur({ toast, avantDeconnexion: enregistrerBrouillonCourant, apresFermeture: oublierSurCePoste, raisonPause: raisonPauseSession });
   demarrerBarreMobile({ reduitMouvement });
   demarrerAppli({ toast, avantDeconnexion: enregistrerBrouillonCourant });
   demarrerTestAudio({ toast });
@@ -5086,7 +5103,9 @@ try {
   if (!reponseScenario.ok) throw new Error("lecture");
   scenario = ancrerScenario(await reponseScenario.json(), dateIsoLocale());
   ancrerAffichage(scenario.aujourdhui);
-  personnes = lirePersonnes(scenario, localStorage);
+  // Navigateur : ce qu’une ancienne version aurait laissé dans localStorage part tout de suite.
+  if (!estAppliDocument()) effacerDonneesPoste(localStorage);
+  personnes = lirePersonnes(scenario, stockage);
   reglagesDemo = await chargerReglagesDemo(fetch);
   appliquerBandeauReglage();
   demarrer();

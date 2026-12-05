@@ -29,6 +29,7 @@ import {
   libelleRestant,
   pauseActive,
   plafondEspace,
+  INTERVALLE_ACTIVITE_MS,
 } from "../js/minuteur-session.js";
 import { motFourni } from "../js/coffre.js";
 
@@ -62,23 +63,26 @@ async function connecter() {
   return cookie(entree.reponse);
 }
 
-test("la session dure 10 minutes côté usager et 30 minutes côté intervenant", async () => {
-  assert.equal(DUREE_SECONDES, 600);
-  assert.equal(DUREE_INTERVENANT_SECONDES, 1800);
-  assert.equal(dureeSession("membre"), 600);
-  assert.equal(dureeSession("intervenant"), 1800);
+test("la session dure 3 min (navigateur) ou 5 min (application) côté usager, 15 min côté intervenant", async () => {
+  assert.equal(DUREE_SECONDES, 180);
+  assert.equal(DUREE_INTERVENANT_SECONDES, 900);
+  assert.equal(dureeSession("membre"), 180);
+  assert.equal(dureeSession("membre", true), 300);
+  assert.equal(dureeSession("intervenant"), 900);
+  assert.equal(dureeSession("intervenant", true), 900);
   const t = 1_800_000_000_000;
-  assert.equal(expirationSession(t + 3_600_000, t, "intervenant").exp, t + 30 * MIN);
-  assert.equal(expirationSession(t + 3_600_000, t).exp, t + 10 * MIN);
+  assert.equal(expirationSession(t + 3_600_000, t, "intervenant").exp, t + 15 * MIN);
+  assert.equal(expirationSession(t + 3_600_000, t).exp, t + 3 * MIN);
   const entree = await appel("/connexion", {
     method: "POST",
     champs: { identifiant: env.DEMO_USER, mot_de_passe: env.DEMO_PASS, espace: "intervenant" },
   });
-  assert.match(entree.reponse.headers.get("set-cookie"), /Max-Age=1800/);
+  assert.match(entree.reponse.headers.get("set-cookie"), /Max-Age=900/);
   const etat = await appel("/session", { cookie: cookie(entree.reponse), headers: { Accept: "application/json" } });
-  assert.equal(JSON.parse(etat.texte).duree, 1800);
-  assert.equal(dureeEspace("intervenant"), 30 * MIN);
-  assert.equal(dureeEspace("membre"), 10 * MIN);
+  assert.equal(JSON.parse(etat.texte).duree, 900);
+  assert.equal(dureeEspace("intervenant"), 15 * MIN);
+  assert.equal(dureeEspace("membre"), 3 * MIN);
+  assert.equal(dureeEspace("membre", true), 5 * MIN);
   assert.equal(espaceDepuisAdresse("#/intervenant/tableau"), "intervenant");
   assert.equal(espaceDepuisAdresse("#/membre/accueil"), "membre");
 });
@@ -87,9 +91,10 @@ test("l’activité renouvelle la session depuis maintenant, sans reculer ni dé
   const t = 1_800_000_000_000;
   assert.equal(PLAFOND_SECONDES, 4 * 3600);
   assert.equal(PLAFOND_INTERVENANT_SECONDES, 10 * 3600);
-  assert.deepEqual(renouvelerSession({ exp: t + 3 * MIN, espace: "membre" }, t), { ok: true, exp: t + 10 * MIN });
-  assert.deepEqual(renouvelerSession({ exp: t + 3 * MIN, espace: "intervenant" }, t), { ok: true, exp: t + 30 * MIN });
-  assert.deepEqual(renouvelerSession({ exp: t + 3 * MIN, espace: "membre", lim: t + 5 * MIN }, t), { ok: true, exp: t + 5 * MIN });
+  assert.deepEqual(renouvelerSession({ exp: t + 2 * MIN, espace: "membre" }, t), { ok: true, exp: t + 3 * MIN });
+  assert.deepEqual(renouvelerSession({ exp: t + 2 * MIN, espace: "membre", app: 1 }, t), { ok: true, exp: t + 5 * MIN });
+  assert.deepEqual(renouvelerSession({ exp: t + 3 * MIN, espace: "intervenant" }, t), { ok: true, exp: t + 15 * MIN });
+  assert.deepEqual(renouvelerSession({ exp: t + MIN, espace: "membre", lim: t + 2 * MIN }, t), { ok: true, exp: t + 2 * MIN });
   assert.deepEqual(renouvelerSession({ exp: t + 3 * MIN, espace: "membre", lim: t + MIN }, t), { ok: true, exp: t + 3 * MIN });
   assert.deepEqual(renouvelerSession({ exp: t + 3 * MIN, espace: "membre", lim: t }, t), { ok: false, erreur: "plafond" });
   assert.deepEqual(renouvelerSession({ exp: t, espace: "membre" }, t), { ok: false, erreur: "expiree" });
@@ -106,22 +111,22 @@ test("/session donne l’échéance et le plafond ; /session/activite la renouve
   const etat = await appel("/session", { cookie: jeton, headers: { Accept: "application/json" } });
   assert.equal(etat.reponse.status, 200);
   const donnees = JSON.parse(etat.texte);
-  assert.equal(donnees.exp, debut + 10 * MIN);
+  assert.equal(donnees.exp, debut + 3 * MIN);
   assert.equal(donnees.lim, debut + 4 * 60 * MIN);
 
   const etranger = await appel("/session/activite", { method: "POST", cookie: jeton, headers: { Origin: "https://ailleurs.exemple" } });
   assert.equal(etranger.reponse.status, 403);
 
-  t.mock.timers.setTime(debut + 8 * MIN);
+  t.mock.timers.setTime(debut + 2 * MIN);
   const bon = await appel("/session/activite", { method: "POST", cookie: jeton, headers: { Origin: ORIGINE } });
   assert.equal(bon.reponse.status, 200);
-  assert.equal(JSON.parse(bon.texte).exp, debut + 18 * MIN);
-  assert.match(bon.reponse.headers.get("set-cookie"), /HttpOnly; Secure; SameSite=Lax; Path=\/; Max-Age=600/);
+  assert.equal(JSON.parse(bon.texte).exp, debut + 5 * MIN);
+  assert.match(bon.reponse.headers.get("set-cookie"), /HttpOnly; Secure; SameSite=Lax; Path=\/; Max-Age=180/);
 
   // Un ancien onglet qui appelle encore /session/prolonger obtient le même renouvellement.
-  t.mock.timers.setTime(debut + 9 * MIN);
+  t.mock.timers.setTime(debut + 4 * MIN);
   const ancien = await appel("/session/prolonger", { method: "POST", cookie: cookie(bon.reponse), headers: { Origin: ORIGINE } });
-  assert.equal(JSON.parse(ancien.texte).exp, debut + 19 * MIN);
+  assert.equal(JSON.parse(ancien.texte).exp, debut + 7 * MIN);
 
   // Sans activité, la session se ferme.
   t.mock.timers.setTime(debut + 30 * MIN);
@@ -135,7 +140,7 @@ test("le plafond absolu ferme la session même avec de l’activité", async (t)
   const debut = Date.now();
   t.mock.timers.enable({ apis: ["Date"], now: debut });
   let jeton = await connecter();
-  for (let minute = 9; minute < 4 * 60; minute += 9) {
+  for (let minute = 2; minute < 4 * 60; minute += 2) {
     t.mock.timers.setTime(debut + minute * MIN);
     const suite = await appel("/session/activite", { method: "POST", cookie: jeton, headers: { Origin: ORIGINE } });
     assert.equal(suite.reponse.status, 200, `minute ${minute}`);
@@ -152,11 +157,11 @@ test("sans session, /session répond 401 en JSON ; la page de connexion explique
   assert.equal(sans.reponse.status, 401);
   assert.match(sans.reponse.headers.get("content-type"), /application\/json/);
   const page = await appel("/connexion?session=expiree");
-  assert.match(page.texte, /Vous avez été déconnecté pour protéger vos informations\. Vos brouillons sont gardés\. Reconnectez-vous pour continuer\./);
+  assert.match(page.texte, /Vous avez été déconnecté pour protéger vos informations\. Ce que vous écriviez a été effacé de cet appareil\. Reconnectez-vous pour continuer\./);
   assert.doesNotMatch(page.texte, /10 minutes côté usager/);
 });
 
-test("le décompte part de la dernière activité ; le serveur n’est prévenu qu’au plus une fois par minute", () => {
+test("le décompte part de la dernière activité ; le serveur est prévenu au plus toutes les 15 s", () => {
   assert.equal(formaterRestant(10 * MIN), "10:00");
   assert.equal(libelleRestant(MIN + 45_000), "1 min 45 s");
   assert.equal(libelleRestant(40_000), "40 s");
@@ -164,22 +169,26 @@ test("le décompte part de la dernière activité ; le serveur n’est prévenu 
   assert.equal(echeanceInactivite(t, 10 * MIN), t + 10 * MIN);
   assert.equal(echeanceInactivite(t, 10 * MIN, t + 2 * MIN), t + 2 * MIN);
   assert.equal(doitSignalerActivite(t + 10 * MIN, t, 10 * MIN), false);
-  assert.equal(doitSignalerActivite(t + 9 * MIN + 1, t, 10 * MIN), false);
-  assert.equal(doitSignalerActivite(t + 8 * MIN, t, 10 * MIN), true);
+  assert.equal(INTERVALLE_ACTIVITE_MS, 15_000);
+  assert.ok(INTERVALLE_ACTIVITE_MS < SEUIL_AVERTIR_MS);
+  assert.equal(doitSignalerActivite(t + 10 * MIN - 15_000 + 1, t, 10 * MIN), false);
+  assert.equal(doitSignalerActivite(t + 10 * MIN - 16_000, t, 10 * MIN), true);
   assert.equal(etatMinuteur(t, t).expire, true);
   assert.equal(plafondEspace("membre"), 4 * 60 * MIN);
 });
 
-test("pause : tout l’appel ; la rédaction tant qu’on a tapé dans les 30 dernières minutes", () => {
+test("pause : tout l’appel ; la rédaction seulement dans l’application, 30 minutes au plus", () => {
   const t = 10_000_000;
-  assert.equal(pauseActive("appel", t - 3 * 60 * MIN, t), true);
-  assert.equal(pauseActive("redaction", t - 29 * MIN, t), true);
-  assert.equal(pauseActive("redaction", t - 30 * MIN, t), false);
+  assert.equal(pauseActive("appel", t - 3 * 60 * MIN, t, false), true);
+  assert.equal(pauseActive("redaction", t - 29 * MIN, t, true), true);
+  assert.equal(pauseActive("redaction", t - 30 * MIN, t, true), false);
+  // Navigateur (ordinateur public possible) : un message à moitié écrit ne garde pas la session ouverte.
+  assert.equal(pauseActive("redaction", t - MIN, t, false), false);
   assert.equal(pauseActive("", t, t), false);
   assert.equal(libellePause("appel"), "En pause : appel en cours");
   const app = readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
   assert.match(app, /function raisonPauseSession\(\) \{\s*if \(appelUi && appelUi\.phase === "encours"\) return "appel";/);
-  assert.match(app, /demarrerMinuteur\(\{ toast, avantDeconnexion: enregistrerBrouillonCourant, raisonPause: raisonPauseSession \}\)/);
+  assert.match(app, /demarrerMinuteur\(\{ toast, avantDeconnexion: enregistrerBrouillonCourant, apresFermeture: oublierSurCePoste, raisonPause: raisonPauseSession \}\)/);
 });
 
 test("pas de compte à rebours visible : l’en-tête n’a plus de minuteur", () => {
@@ -191,22 +200,24 @@ test("pas de compte à rebours visible : l’en-tête n’a plus de minuteur", (
   assert.match(css, /grid-template-areas: "title actions";/);
 });
 
-test("avertissement calme 1 minute avant (WCAG 2.2.1 : au moins 20 s), écran masqué, une seule action", () => {
+test("avertissement calme 30 secondes avant (WCAG 2.2.1 : au moins 20 s), écran masqué, une seule action", () => {
   const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
   const css = readFileSync(new URL("../css/unira.css", import.meta.url), "utf8");
   const module = readFileSync(new URL("../js/minuteur-session.js", import.meta.url), "utf8");
-  assert.equal(SEUIL_AVERTIR_MS, MIN);
+  assert.equal(SEUIL_AVERTIR_MS, 30_000);
   assert.ok(SEUIL_AVERTIR_MS >= 20_000);
   const t = 1_000_000;
-  assert.equal(etatMinuteur(t + MIN + 1000, t).avertir, false);
-  assert.equal(etatMinuteur(t + MIN, t).avertir, true);
+  assert.equal(etatMinuteur(t + 31_000, t).avertir, false);
+  assert.equal(etatMinuteur(t + 30_000, t).avertir, true);
   // L’écran est masqué derrière la boîte : fond opaque, pas de flou transparent.
   assert.match(css, /\.prolonger-dialogue::backdrop \{ background: var\(--background\); \}/);
   const boite = html.slice(html.indexOf('<dialog id="prolonger-dialogue"'), html.indexOf("</dialog>", html.indexOf('<dialog id="prolonger-dialogue"')));
   assert.match(boite, /role="alertdialog"/);
   assert.match(boite, /<h2 id="prolonger-titre">Toujours là&nbsp;\?<\/h2>/);
   assert.match(boite, /Pour protéger vos informations, l’écran est masqué\. La session se fermera dans/);
-  assert.match(boite, /Ce que vous écriviez est gardé dans vos brouillons\./);
+  // Navigateur : les brouillons partent ; l’application remplace par « gardé dans vos brouillons ».
+  assert.match(boite, /id="prolonger-brouillons">Si la session se ferme, ce que vous écriviez sera effacé de cet appareil\./);
+  assert.match(module, /Ce que vous écriviez est gardé dans vos brouillons\./);
   assert.match(boite, /id="prolonger-confirmer">Rester connecté</);
   assert.match(boite, /id="prolonger-deconnecter">Se déconnecter</);
   assert.doesNotMatch(boite, /type="password"|décompte|secondes avant/);
@@ -215,9 +226,9 @@ test("avertissement calme 1 minute avant (WCAG 2.2.1 : au moins 20 s), écran ma
   // Échap garde la session ouverte ; l’avertissement enregistre les brouillons à l’ouverture.
   assert.match(module, /addEventListener\("cancel", \(evenement\) => \{\s*evenement\.preventDefault\(\);\s*rester\(\);/);
   assert.match(module, /garder\(\);\s*dialogue\.showModal\(\);/);
-  assert.match(annoncePalier(MIN + 1000, MIN), /Toujours là \?.*1 minute/);
-  assert.match(annoncePalier(21_000, 20_000), /20 secondes/);
-  assert.equal(annoncePalier(45_000, 44_000), "");
+  assert.match(annoncePalier(31_000, 30_000), /Toujours là \?.*30 secondes/);
+  assert.match(annoncePalier(11_000, 10_000), /10 secondes/);
+  assert.equal(annoncePalier(25_000, 24_000), "");
 });
 
 test("le coffre-fort garde son mot de passe (contrôle volontaire, pas un délai)", () => {
