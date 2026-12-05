@@ -3739,24 +3739,27 @@ html.dark {
   body.clavier-ouvert { --tel-bas: var(--clavier-recouvrement, 0px); }
   body.clavier-ouvert .barre-onglets { display: none; }
 
-  /* Conversation, nouveau message et clavier : toute la hauteur visible, sans défiler la page. */
-  body:has(.messagerie-materiel[data-vue="fil"], .messagerie-materiel[data-vue="nouveau"], .tel-clavier-materiel) {
+  /* Conversation, nouveau message et clavier ouvert : toute la hauteur visible, sans défiler la page.
+     Le pavé reste dans le DOM (masqué) sur Récents, Contacts et Boîte vocale. On cible donc
+     [data-clavier="ouvert"], pas .tel-clavier-materiel : autrement la liste se fige, un vide
+     s’ouvre sous le bandeau de démo, et les onglets recouvrent le premier élément. */
+  body:has(.messagerie-materiel[data-vue="fil"], .messagerie-materiel[data-vue="nouveau"], .telephone-app[data-clavier="ouvert"]) {
     overflow: hidden;
   }
-  body:has(.messagerie-materiel[data-vue="fil"], .messagerie-materiel[data-vue="nouveau"], .tel-clavier-materiel) .admin-cadre {
+  body:has(.messagerie-materiel[data-vue="fil"], .messagerie-materiel[data-vue="nouveau"], .telephone-app[data-clavier="ouvert"]) .admin-cadre {
     height: var(--ecran-hauteur, 100dvh);
     max-height: var(--ecran-hauteur, 100dvh);
     overflow: hidden;
     translate: 0 var(--ecran-decalage, 0px);
   }
-  body:has(.messagerie-materiel[data-vue="fil"], .messagerie-materiel[data-vue="nouveau"], .tel-clavier-materiel) .admin-app {
+  body:has(.messagerie-materiel[data-vue="fil"], .messagerie-materiel[data-vue="nouveau"], .telephone-app[data-clavier="ouvert"]) .admin-app {
     height: 100%;
     min-height: 0;
     align-content: stretch;
     grid-template-rows: auto auto auto minmax(0, 1fr) auto;
     overflow: hidden;
   }
-  body:has(.messagerie-materiel[data-vue="fil"], .messagerie-materiel[data-vue="nouveau"], .tel-clavier-materiel) #admin-main {
+  body:has(.messagerie-materiel[data-vue="fil"], .messagerie-materiel[data-vue="nouveau"], .telephone-app[data-clavier="ouvert"]) #admin-main {
     display: flex;
     flex-direction: column;
     min-height: 0;
@@ -3932,11 +3935,11 @@ html.dark {
   .nouveau-texte.msg-materiel .msg-contacts { flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; }
 
   /* Clavier : suggestions en haut, pavé en pilules dans un panneau ancré en bas. */
-  body[data-canal="telephone"]:has(.tel-clavier-materiel) #admin-main {
+  body[data-canal="telephone"]:has(.telephone-app[data-clavier="ouvert"]) #admin-main {
     padding: 0 env(safe-area-inset-right, 0px) 0 env(safe-area-inset-left, 0px);
   }
-  .telephone-materiel:has(.tel-clavier-materiel),
-  .telephone-materiel:has(.tel-clavier-materiel) .telephone-corps {
+  .telephone-materiel[data-clavier="ouvert"],
+  .telephone-materiel[data-clavier="ouvert"] .telephone-corps {
     display: flex;
     flex-direction: column;
     flex: 1 1 auto;
