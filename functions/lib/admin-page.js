@@ -20,6 +20,7 @@ const LIBELLES_EVENEMENT = {
   changement_role: "Rôle modifié",
   reglages_modifies: "Réglages modifiés",
   reglages_reinitialises: "Réglages rétablis",
+  signalement_retire: "Signalement retiré",
 };
 
 const LIBELLES_CATEGORIE = {
@@ -27,6 +28,7 @@ const LIBELLES_CATEGORIE = {
   connexion: "Connexions",
   lien: "Liens",
   reglages: "Réglages",
+  signalement: "Signalements",
 };
 
 const ONGLET = {
@@ -242,7 +244,7 @@ const STYLE = `
     .precision { margin: 0.5rem 0 0; font-size: 0.875rem; }
     .onglets-admin {
       display: grid;
-      grid-template-columns: repeat(4, minmax(0, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 7rem), 1fr));
       gap: 0.375rem;
       margin: 1rem 0 0;
     }
@@ -262,7 +264,8 @@ const STYLE = `
       line-height: 1.2;
       text-align: center;
       text-decoration: none;
-      overflow-wrap: anywhere;
+      overflow-wrap: break-word;
+      hyphens: auto;
     }
     .onglets-admin a[aria-current="page"] {
       background: var(--prune);
@@ -400,6 +403,7 @@ const STYLE = `
       display: inline-flex;
       align-items: center;
       justify-content: center;
+      min-width: var(--hauteur-pilule);
       min-height: var(--hauteur-pilule);
       padding: 0.5rem calc(0.75rem + var(--compense-pilule));
       border: 1px solid var(--destructive);
@@ -409,6 +413,8 @@ const STYLE = `
       list-style: none;
       cursor: pointer;
     }
+    .confirmer summary:hover, .confirmer summary:focus-visible { background: var(--erreur-fond); }
+    .confirmer button.danger { min-width: var(--hauteur-pilule); }
     .confirmer summary::-webkit-details-marker { display: none; }
     .confirmer summary::marker { content: ""; }
     .confirmer[open] { flex-basis: 100%; }
@@ -523,7 +529,9 @@ const STYLE = `
     :focus-visible { outline: 3px solid var(--ring); outline-offset: 2px; }
     @media (max-width: 40rem) {
       body { padding: 0.75rem 0.75rem calc(var(--reserve-quitter) + 0.75rem); }
-      .etat, .onglets-admin, .durees { grid-template-columns: 1fr 1fr; }
+      .etat, .durees { grid-template-columns: 1fr 1fr; }
+      .onglets-admin { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .onglets-admin a { font-size: 0.8125rem; padding-inline: 0.4rem; }
       .durees { border-radius: var(--rayon-carte); }
       .entete-actions { width: 100%; }
       .entete-actions form { flex: 1 1 auto; }
@@ -763,7 +771,7 @@ function panneauLiens({ liens, jeton, lienCree, maintenant }) {
 
 const NOMS_FOURNISSEUR = { freescout: "FreeScout", courriel: "FreeScout par courriel" };
 
-function panneauSignalements(signalements) {
+function panneauSignalements(signalements, jeton) {
   const liste = Array.isArray(signalements) ? signalements : [];
   const bogues = liste.filter((entree) => entree.genre === "bogue");
   const autres = liste.filter((entree) => entree.genre === "autre");
@@ -791,6 +799,14 @@ function panneauSignalements(signalements) {
       ${entree.precision ? `<p>${echapper(entree.precision)}</p>` : ""}
       ${entree.description ? `<p>${echapper(entree.description)}</p>` : ""}
     </div>
+    <form class="actions" method="post" action="/admin">
+      ${champsCaches(jeton, `<input type="hidden" name="onglet" value="signalements"><input type="hidden" name="id" value="${echapper(entree.id)}">`)}
+      <details class="confirmer">
+        <summary>Retirer</summary>
+        <p>Ce signalement, sa capture et son journal technique seront effacés. Cette action est définitive.</p>
+        <button class="danger" type="submit" name="action" value="supprimer_signalement">Confirmer le retrait</button>
+      </details>
+    </form>
     ${pieces(entree)}
   </article>`;
   const bloc = (titre, items, vide) => `<h2>${titre}</h2>${items.length ? items.map(carte).join("") : `<p class="vide">${vide}</p>`}`;
@@ -892,7 +908,7 @@ export function htmlEspaceAdmin({
   let panneau = "";
   if (courant === "liens") panneau = panneauLiens({ liens, jeton: session.csrf, lienCree, maintenant });
   else if (courant === "journal") panneau = panneauJournal({ journal, categorie });
-  else if (courant === "signalements") panneau = panneauSignalements(signalements);
+  else if (courant === "signalements") panneau = panneauSignalements(signalements, session.csrf);
   else if (courant === "reglages") panneau = panneauReglages({ reglages, jeton: session.csrf });
   else panneau = panneauComptes({ comptes, jeton: session.csrf, filtre, comptesIndisponibles });
   const corps = `<div class="cadre">

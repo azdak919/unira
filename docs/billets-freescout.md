@@ -23,7 +23,7 @@ Cloudflare, sur le forfait gratuit, permet d’envoyer un courriel **seulement**
 
 L’expéditeur doit appartenir au domaine (ou sous-domaine) où Email Routing est actif. La boîte FreeScout, elle, peut être n’importe quelle adresse, à condition d’avoir été vérifiée comme destination dans Cloudflare.
 
-Si l’envoi échoue, le signalement n’est pas perdu : il apparaît dans l’onglet Signalements de l’espace d’administration, avec la capture et le journal.
+Si l’envoi échoue, le signalement n’est pas perdu : il apparaît dans l’onglet Signalements de l’espace d’administration, avec la capture et le journal. Un signalement traité peut y être retiré, après confirmation ; l’événement va au Journal.
 
 ## Option : l’API REST de FreeScout
 

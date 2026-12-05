@@ -148,6 +148,17 @@ test("un signalement et une suggestion Autre s’affichent dans l’espace d’a
   assert.match(page, /Affichage/);
   assert.match(page, /Boîte vocale/);
   assert.match(page, /href="\/admin\?onglet=signalements"/);
+  assert.match(page, /<details class="confirmer">/);
+  assert.match(page, />Retirer</);
+  assert.match(page, /name="action" value="supprimer_signalement"/);
+  assert.match(page, /Ce signalement, sa capture et son journal technique seront effacés/);
+  assert.match(page, new RegExp(`name="id" value="${bogue.entree.id}"`));
+  assert.match(page, new RegExp(`name="id" value="${autre.entree.id}"`));
+  assert.match(page, /grid-template-columns: repeat\(auto-fit, minmax\(min\(100%, 7rem\), 1fr\)\)/);
+  assert.match(page, /@media \(max-width: 40rem\)[\s\S]*\.onglets-admin \{ grid-template-columns: repeat\(3, minmax\(0, 1fr\)\)/);
+  assert.doesNotMatch(page, /\.etat, \.onglets-admin, \.durees/);
+  assert.match(page, /\.confirmer summary \{[^}]*min-width: var\(--hauteur-pilule\)/);
+  assert.match(page, /--hauteur-pilule: 2\.75rem/);
   const ferme = await onRequest({
     request: new Request("https://unira.exemple/api/signalements", { method: "POST", body: "{}" }),
     env,
