@@ -6,8 +6,14 @@ import { ACCES_STANDARDS } from "./choix.js";
 import { genererPdfConsentement } from "./pdf-consentement.js";
 
 export const CLE_STOCKAGE = "unira-demo-v10";
-export const QUOTA_ENVOIS = 15;
-export const QUOTA_DESTINATAIRES = 5;
+// Envois du jour, comptés par destinataire (pas par courriel) : un seul courriel à
+// 300 adresses ne passe pas sous le seuil. Les adresses de l’organisme qui accompagne
+// la personne ne comptent pas : on ne freine jamais un message à son intervenante.
+export const QUOTA_ENVOIS = 15; // au-delà : vérification antirobot à chaque envoi
+export const PLAFOND_ENVOIS = 40; // plafond ferme : les envois reprennent le lendemain
+export const QUOTA_DESTINATAIRES = 5; // par courriel
+export const MAX_DOSSIERS_PERSO = 12;
+export const LONGUEUR_NOM_DOSSIER = 40;
 
 const CLES_CONSENTEMENT = ["numerisation", "textos", "sauvegarde", "partage", "statistiques", "ouvrirCourrier"];
 
@@ -107,21 +113,58 @@ export function apercuIntervenant(personne, document) {
   return neutraliserVouvoiement(document.texte || document.apercu || document.nom);
 }
 
-function envoisDuJour(personne, date) {
-  return personne.courriels.filter((courriel) => courriel.dossier === "envoyes" && courriel.date === date).length;
+const ADRESSE_SIMPLE = /^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]+$/;
+
+export function separerDestinataires(texte) {
+  return String(texte ?? "").split(/[,;]/).map((item) => item.trim()).filter(Boolean);
 }
 
-export function ajouterCourriel(personnes, personneId, champs, moment) {
+// Domaines de l’organisme qui accompagne la personne (son intervenante).
+export function domainesAccompagnement(scenario) {
+  const domaines = scenario?.organisme?.domaines;
+  return Array.isArray(domaines) ? domaines.map((item) => String(item).toLowerCase()) : [];
+}
+
+export function adresseExemptee(adresse, domainesExemptes = []) {
+  const domaine = String(adresse ?? "").toLowerCase().split("@")[1] || "";
+  return Boolean(domaine) && domainesExemptes.includes(domaine);
+}
+
+function destinatairesComptes(destinataires, domainesExemptes) {
+  return destinataires.filter((adresse) => !adresseExemptee(adresse, domainesExemptes)).length;
+}
+
+// Destinataires du jour qui comptent dans la limite (hors organisme d’accompagnement).
+export function envoisDuJour(personne, date, domainesExemptes = []) {
+  return (personne?.courriels || [])
+    .filter((courriel) => courriel.dossier === "envoyes" && courriel.date === date)
+    .reduce((total, courriel) => total + destinatairesComptes(separerDestinataires(courriel.destinataire), domainesExemptes), 0);
+}
+
+// Ce que l’envoi demande : rien, une vérification antirobot, ou rien n’est possible avant demain.
+export function etatQuotaEnvoi(personne, destinataire, date, domainesExemptes = []) {
+  const deja = envoisDuJour(personne, date, domainesExemptes);
+  const nouveaux = destinatairesComptes(separerDestinataires(destinataire), domainesExemptes);
+  if (nouveaux === 0) return { deja, nouveaux, etape: "libre" };
+  if (deja + nouveaux > PLAFOND_ENVOIS) return { deja, nouveaux, etape: "plafond" };
+  if (deja + nouveaux > QUOTA_ENVOIS) return { deja, nouveaux, etape: "verification" };
+  return { deja, nouveaux, etape: "libre" };
+}
+
+export function ajouterCourriel(personnes, personneId, champs, moment, options = {}) {
   const personne = trouverPersonne(personnes, personneId);
   if (!personne) return { ok: false, erreur: "personne" };
   const texte = String(champs.texte ?? "").trim();
   const objet = String(champs.objet ?? "").trim();
-  const destinataire = String(champs.destinataire ?? "").trim();
+  const destinataires = separerDestinataires(champs.destinataire);
   if (!texte || !objet) return { ok: false, erreur: "vide" };
-  if (!destinataire.includes("@") || destinataire.includes(" ")) return { ok: false, erreur: "adresse" };
-  const destinataires = destinataire.split(",").map((item) => item.trim()).filter(Boolean);
+  if (!destinataires.length || !destinataires.every((adresse) => ADRESSE_SIMPLE.test(adresse))) return { ok: false, erreur: "adresse" };
   if (destinataires.length > QUOTA_DESTINATAIRES) return { ok: false, erreur: "destinataires" };
-  if (envoisDuJour(personne, moment.date) >= QUOTA_ENVOIS) return { ok: false, erreur: "quota" };
+  const destinataire = destinataires.join(", ");
+  const exemptes = options.domainesExemptes || [];
+  const quota = etatQuotaEnvoi(personne, destinataire, moment.date, exemptes);
+  if (quota.etape === "plafond") return { ok: false, erreur: "plafond" };
+  if (quota.etape === "verification" && options.verifie !== true) return { ok: false, erreur: "verification" };
   const courriel = {
     id: nouvelId("courriel"),
     dossier: "envoyes",
@@ -139,6 +182,72 @@ export function ajouterCourriel(personnes, personneId, champs, moment) {
     pieces: [],
   };
   personne.courriels.unshift(courriel);
+  return { ok: true, courriel };
+}
+
+// Dossiers créés par la personne. Un courriel classé quitte la boîte de réception
+// (ou Envoyés) et reste dans son dossier ; il revient si le dossier est supprimé.
+export function nettoyerNomDossier(nom) {
+  return String(nom ?? "").replace(/\s+/g, " ").trim().slice(0, LONGUEUR_NOM_DOSSIER);
+}
+
+const NOMS_RESERVES = ["boîte de réception", "boite de reception", "réception", "non lus", "brouillons", "envoyés", "envoyes", "corbeille"];
+
+function verifierNomDossier(personne, nom, ignorerId = "") {
+  const propre = nettoyerNomDossier(nom);
+  if (!propre) return { ok: false, erreur: "nom-vide" };
+  const cle = propre.toLocaleLowerCase("fr");
+  if (NOMS_RESERVES.includes(cle)) return { ok: false, erreur: "nom-reserve" };
+  const doublon = (personne.dossiersCourriel || []).some((dossier) => dossier.id !== ignorerId && dossier.nom.toLocaleLowerCase("fr") === cle);
+  if (doublon) return { ok: false, erreur: "nom-doublon" };
+  return { ok: true, nom: propre };
+}
+
+export function creerDossierCourriel(personnes, personneId, nom) {
+  const personne = trouverPersonne(personnes, personneId);
+  if (!personne) return { ok: false, erreur: "personne" };
+  if (!Array.isArray(personne.dossiersCourriel)) personne.dossiersCourriel = [];
+  if (personne.dossiersCourriel.length >= MAX_DOSSIERS_PERSO) return { ok: false, erreur: "trop-dossiers" };
+  const verif = verifierNomDossier(personne, nom);
+  if (!verif.ok) return verif;
+  const dossier = { id: nouvelId("dossier"), nom: verif.nom };
+  personne.dossiersCourriel.push(dossier);
+  return { ok: true, dossier };
+}
+
+export function renommerDossierCourriel(personnes, personneId, dossierId, nom) {
+  const personne = trouverPersonne(personnes, personneId);
+  const dossier = personne?.dossiersCourriel?.find((item) => item.id === dossierId);
+  if (!dossier) return { ok: false, erreur: "introuvable" };
+  const verif = verifierNomDossier(personne, nom, dossierId);
+  if (!verif.ok) return verif;
+  dossier.nom = verif.nom;
+  return { ok: true, dossier };
+}
+
+export function supprimerDossierCourriel(personnes, personneId, dossierId) {
+  const personne = trouverPersonne(personnes, personneId);
+  if (!personne?.dossiersCourriel?.some((item) => item.id === dossierId)) return { ok: false, erreur: "introuvable" };
+  personne.dossiersCourriel = personne.dossiersCourriel.filter((item) => item.id !== dossierId);
+  let rendus = 0;
+  for (const courriel of personne.courriels || []) {
+    if (courriel.classement === dossierId) {
+      delete courriel.classement;
+      rendus += 1;
+    }
+  }
+  return { ok: true, rendus };
+}
+
+// cible : l’id d’un dossier perso, ou "" pour revenir à la boîte de réception (ou Envoyés).
+export function deplacerCourriel(personnes, personneId, courrielId, cible) {
+  const personne = trouverPersonne(personnes, personneId);
+  const courriel = personne?.courriels?.find((item) => item.id === courrielId);
+  if (!courriel) return { ok: false, erreur: "introuvable" };
+  const id = String(cible ?? "");
+  if (id && !(personne.dossiersCourriel || []).some((item) => item.id === id)) return { ok: false, erreur: "dossier" };
+  if (id) courriel.classement = id;
+  else delete courriel.classement;
   return { ok: true, courriel };
 }
 

@@ -135,6 +135,11 @@ export async function onRequest(contexte) {
     if (!lecture.session) return reponseJson({ erreur: "Session expirée." }, 401);
     return traiterAppareil(request, env, chemin, lecture.session);
   }
+  // Au-delà du seuil d’envois du jour, chaque courriel passe par l’antirobot (une solution = un envoi).
+  if (chemin === "/courriel/verification") {
+    if (!lecture.session) return reponseJson({ erreur: "Session expirée." }, 401);
+    return traiterVerificationEnvoi(request, env);
+  }
   if (lecture.session) return proteger(await next());
 
   if (estNavigation(request, chemin)) return redirection("/connexion", null, 302);
@@ -198,7 +203,12 @@ function origineFiable(request) {
     return false;
   }
   const origin = request.headers.get("Origin");
-  if (origin) return origin === attendue;
+  if (origin && origin !== "null") return origin === attendue;
+  // Avec Referrer-Policy: no-referrer, un formulaire envoie « Origin: null ». Sec-Fetch-Site
+  // est posé par le navigateur lui-même : une page étrangère ne peut pas l’imiter.
+  const site = request.headers.get("Sec-Fetch-Site");
+  if (site) return site === "same-origin";
+  if (origin === "null") return false;
   const referer = request.headers.get("Referer");
   if (!referer) return false;
   try {
@@ -416,6 +426,18 @@ async function traiterConnexion(request, env) {
   if (await limiteur.sature("connexion", request)) {
     return page({ statut: 429, erreur: "limite", espace });
   }
+  const sujetCompte = normaliserIdentifiant(identifiant) || identifiant;
+  if (await limiteur.saturePour("compte", request, sujetCompte)) {
+    return page({ statut: 429, erreur: "limite", espace });
+  }
+  // Antirobot à chaque connexion. Le navigateur le résout pendant la saisie (aucun clic).
+  const captcha = await verifierSolution(env, formulaire.get("altcha"), {
+    antiRejeu: creerAntiRejeu(env, new URL(request.url).origin),
+  });
+  if (!captcha.ok) {
+    await limiteur.noter("connexion", request);
+    return page({ statut: 400, erreur: "captcha", espace });
+  }
   const identifiantOk = await empreintesEgales(identifiant, env.DEMO_USER);
   const motDePasseOk = await empreintesEgales(motDePasse, env.DEMO_PASS);
   if (identifiantOk && motDePasseOk && choixValide) {
@@ -446,6 +468,7 @@ async function traiterConnexion(request, env) {
     return redirection(lieu, cookie);
   }
   await limiteur.noter("connexion", request);
+  await limiteur.noterPour("compte", request, sujetCompte);
   await noterJournal(env, {
     categorie: "connexion",
     evenement: "connexion_echouee",
@@ -601,6 +624,22 @@ function notifierDemande(contexte, valeurs) {
     }),
   })).then(() => {}, () => {});
   if (typeof contexte.waitUntil === "function") contexte.waitUntil(tache);
+}
+
+async function traiterVerificationEnvoi(request, env) {
+  if (request.method !== "POST") return reponseJson({ erreur: "Méthode refusée." }, 405);
+  if (!origineFiable(request)) return reponseJson({ erreur: "Origine refusée." }, 403);
+  let donnees;
+  try {
+    donnees = await request.json();
+  } catch {
+    return reponseJson({ ok: false, erreur: "invalide" }, 400);
+  }
+  const resultat = await verifierSolution(env, donnees?.altcha, {
+    antiRejeu: creerAntiRejeu(env, new URL(request.url).origin),
+  });
+  if (!resultat.ok) return reponseJson({ ok: false, erreur: resultat.raison }, 400);
+  return reponseJson({ ok: true });
 }
 
 async function traiterSession(request, env, chemin, session) {

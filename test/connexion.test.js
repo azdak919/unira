@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 
 import { onRequest } from "../functions/_middleware.js";
+import { avecCaptcha } from "./aide-captcha.js";
 
 const ORIGINE = "https://unira.exemple";
 const env = { DEMO_USER: "porte-demo", DEMO_PASS: "phrase-secrete-de-demonstration" };
@@ -27,7 +28,8 @@ function contexte(chemin, { method = "GET", env: milieu = env, cookie = "", cham
   };
 }
 
-async function appel(chemin, options) {
+async function appel(chemin, brutes = {}) {
+  const options = await avecCaptcha(chemin, brutes, brutes.env || env);
   const prepare = contexte(chemin, options);
   const reponse = await onRequest(prepare.contexte);
   return { reponse, texte: await reponse.text(), aSuivi: prepare.aSuivi() };

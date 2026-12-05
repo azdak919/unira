@@ -5,6 +5,7 @@ import { DatabaseSync } from "node:sqlite";
 import test from "node:test";
 
 import { onRequest, genererJetonAcces, verifierJetonAcces } from "../functions/_middleware.js";
+import { avecCaptcha } from "./aide-captcha.js";
 import { etatLocal } from "../functions/lib/etat.js";
 import { ENONCES_ADMIN, appliquerEnonces } from "../functions/lib/migration-admin.js";
 import { lireJournal, noterJournal } from "../functions/lib/journal.js";
@@ -55,7 +56,8 @@ function contexte(chemin, {
   return { contexte: { request, env, next }, aSuivi: () => suivi };
 }
 
-async function appel(chemin, options = {}) {
+async function appel(chemin, brutes = {}) {
+  const options = await avecCaptcha(chemin, brutes, brutes.env || milieu());
   const prepare = contexte(chemin, options);
   const reponse = await onRequest(prepare.contexte);
   return { reponse, texte: await reponse.text(), aSuivi: prepare.aSuivi(), env: options.env || milieu() };

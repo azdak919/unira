@@ -14,8 +14,15 @@ import {
   formaterTitreJour,
   retirerPrefixe, lignesAdresse } from "./texte.js";
 import {
+  PLAFOND_ENVOIS,
   QUOTA_DESTINATAIRES,
   QUOTA_ENVOIS,
+  creerDossierCourriel,
+  deplacerCourriel,
+  domainesAccompagnement,
+  envoisDuJour,
+  renommerDossierCourriel,
+  supprimerDossierCourriel,
   ajouterAppelRecent,
   ajouterCourriel,
   ajouterDocument,
@@ -114,6 +121,9 @@ import {
   consommerJeton,
   courrielNonLu,
   compterCanauxNonLus,
+  estDossierPerso,
+  idDossierPerso,
+  PREFIXE_DOSSIER_PERSO,
   marquerVocauxLus,
   creerJetonIdentite,
   demanderAccesElement,
@@ -143,6 +153,7 @@ import {
 import {
   htmlControlesPartage,
   htmlCourriel,
+  messageErreurDossier,
   htmlDemandes,
   htmlIdentite,
   htmlMessagerie,
@@ -299,7 +310,7 @@ let filtreBillet = "tous";
 let filtreDocument = "tous";
 let agenda = { mois: "", jour: "", evenement: "", personne: "" };
 let apercuCal = etatCalendrierInitial();
-let courrielUi = { dossier: "reception", recherche: "", composition: null };
+let courrielUi = { dossier: "reception", recherche: "", composition: null, gestion: null };
 let texteUi = { contactId: "" };
 let appelUi = null;
 let appelMinuterie = 0;
@@ -866,7 +877,12 @@ function vueAccueil(personne) {
 function vueCourrielMembre(personne, id) {
   const nouveau = id === "nouveau";
   const identifiant = nouveau ? null : id;
-  const quota = personne.courriels.filter((courriel) => courriel.dossier === "envoyes" && courriel.date === scenario.aujourdhui).length;
+  const quota = envoisDuJour(personne, scenario.aujourdhui, domainesAccompagnement(scenario));
+  // Un dossier supprimé (ou d’une autre visite) ramène à la boîte de réception.
+  if (estDossierPerso(courrielUi.dossier) && !(personne.dossiersCourriel || []).some((item) => item.id === idDossierPerso(courrielUi.dossier))) {
+    courrielUi.dossier = "reception";
+    courrielUi.gestion = null;
+  }
   if (identifiant && !courrielUi.composition) {
     const trouve = personne.courriels.find((courriel) => courriel.id === identifiant);
     if (trouve && courrielNonLu(trouve)) {
@@ -882,6 +898,8 @@ function vueCourrielMembre(personne, id) {
     composition,
     quota,
     plafond: QUOTA_ENVOIS,
+    plafondFerme: PLAFOND_ENVOIS,
+    gestion: courrielUi.gestion,
   });
 }
 
@@ -2844,10 +2862,113 @@ function basculer(role) {
   afficher({ focus: garderFocusSelecteur ? null : "titre" });
 }
 
+// Au-delà de QUOTA_ENVOIS destinataires dans la journée, chaque envoi passe par l’antirobot.
+// Le défi est signé et vérifié par le serveur (/captcha, /courriel/verification). Dans une
+// copie locale sans serveur, une simple confirmation tient lieu de démonstration.
+let altchaCharge = null;
+
+function chargerAltcha() {
+  if (!altchaCharge) {
+    if (!document.querySelector('link[href="/vendor/altcha/altcha.css"]')) {
+      const feuille = document.createElement("link");
+      feuille.rel = "stylesheet";
+      feuille.href = "/vendor/altcha/altcha.css";
+      document.head.append(feuille);
+    }
+    altchaCharge = import("../vendor/altcha/altcha.js").then(() => true, () => false);
+  }
+  return altchaCharge;
+}
+
+async function serveurAntirobot() {
+  try {
+    const reponse = await fetch("/captcha", { headers: { Accept: "application/json" }, cache: "no-store" });
+    if (!reponse.ok) return false;
+    const donnees = await reponse.json();
+    return typeof donnees?.challenge === "string";
+  } catch {
+    return false;
+  }
+}
+
+const CHAINES_ALTCHA_ENVOI = {
+  label: "Je ne suis pas un robot",
+  verifying: "Vérification…",
+  verified: "Vérifié",
+  error: "Échec de la vérification. Réessayez.",
+  expired: "La vérification a expiré. Réessayez.",
+  verificationRequired: "Vérification requise.",
+  waitAlert: "Vérification en cours. Veuillez patienter.",
+};
+
+function envoyerApresVerification(form) {
+  form.dataset.verifie = "1";
+  if (typeof form.requestSubmit === "function") form.requestSubmit();
+  else form.dispatchEvent(new Event("submit", { cancelable: true, bubbles: true }));
+}
+
+async function demanderVerificationEnvoi(form) {
+  // Toujours un défi neuf : une solution déjà utilisée ne vaut plus rien.
+  form.querySelector(".verif-envoi")?.remove();
+  const bloc = document.createElement("div");
+  bloc.className = "verif-envoi";
+  bloc.setAttribute("role", "group");
+  bloc.setAttribute("aria-labelledby", "verif-envoi-titre");
+  bloc.innerHTML = `<p id="verif-envoi-titre"><strong>Pour protéger votre adresse, confirmez cet envoi.</strong></p>
+    <p class="meta">Vous avez écrit à plus de ${QUOTA_ENVOIS} destinataires aujourd’hui. Au-delà, chaque envoi est confirmé : c’est ce qui empêche un robot de se servir de votre courriel. Les messages à votre intervenante ne comptent pas.</p>
+    <p class="meta" data-verif-etat tabindex="-1" role="status">Préparation de la vérification…</p>
+    <div data-verif-zone></div>`;
+  const barre = form.querySelector(".brouillon-etat") || form.firstElementChild;
+  barre.after(bloc);
+  const etat = bloc.querySelector("[data-verif-etat]");
+  const zone = bloc.querySelector("[data-verif-zone]");
+  etat.focus();
+  const serveur = await serveurAntirobot();
+  if (!serveur || !(await chargerAltcha())) {
+    etat.textContent = "Copie locale : la vérification antirobot se fait sur le serveur de la démo.";
+    const bouton = document.createElement("button");
+    bouton.type = "button";
+    bouton.className = "btn primary";
+    bouton.textContent = "Confirmer l’envoi";
+    bouton.addEventListener("click", () => envoyerApresVerification(form));
+    zone.append(bouton);
+    return;
+  }
+  etat.textContent = "Vérification automatique en cours. Ça prend quelques secondes.";
+  const widget = document.createElement("altcha-widget");
+  widget.setAttribute("auto", "onload");
+  widget.setAttribute("challengeurl", "/captcha");
+  widget.setAttribute("workerurl", `${location.origin}/vendor/altcha/worker.js`);
+  widget.setAttribute("workers", "1");
+  widget.setAttribute("hidefooter", "");
+  widget.setAttribute("hidelogo", "");
+  widget.setAttribute("name", "altcha");
+  widget.setAttribute("strings", JSON.stringify(CHAINES_ALTCHA_ENVOI));
+  widget.addEventListener("statechange", async (evenement) => {
+    if (evenement.detail?.state !== "verified") return;
+    try {
+      const reponse = await fetch("/courriel/verification", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Accept: "application/json" },
+        body: JSON.stringify({ altcha: evenement.detail.payload }),
+      });
+      const donnees = await reponse.json().catch(() => ({}));
+      if (!reponse.ok || donnees.ok !== true) throw new Error("refus");
+      etat.textContent = "Vérifié. Envoi du courriel…";
+      envoyerApresVerification(form);
+    } catch {
+      etat.textContent = "La vérification n’a pas abouti. Réessayez.";
+      widget.reset?.();
+    }
+  });
+  zone.append(widget);
+}
+
 function messageErreurCourriel(erreur) {
-  if (erreur === "adresse") return "Indiquez une adresse de courriel.";
-  if (erreur === "destinataires") return `Maximum ${QUOTA_DESTINATAIRES} destinataires.`;
-  if (erreur === "quota") return "Maximum atteint pour aujourd’hui. Vous pouvez encore recevoir des courriels.";
+  if (erreur === "adresse") return "Indiquez une adresse de courriel valide. Séparez les adresses par une virgule.";
+  if (erreur === "destinataires") return `Maximum ${QUOTA_DESTINATAIRES} destinataires par courriel.`;
+  if (erreur === "plafond") return `Limite du jour atteinte (${PLAFOND_ENVOIS} destinataires). Pour protéger votre adresse, les envois reprennent demain. Vous pouvez encore recevoir des courriels et écrire à votre intervenante.`;
+  if (erreur === "verification") return "Pour protéger votre adresse, confirmez cet envoi ci-dessous.";
   return "Écrivez un objet et un message.";
 }
 
@@ -3133,6 +3254,51 @@ function gererCalendrier(event) {
   return false;
 }
 
+function allerAuxCourriels(focus = null) {
+  if (location.hash !== "#/membre/messages/courriel") {
+    if (focus) focusDiffere = focus;
+    location.hash = "#/membre/messages/courriel";
+  } else afficher(focus ? { focus } : {});
+}
+
+function gererDossiersCourriel(event) {
+  if (event.target.closest("[data-nouveau-dossier]")) {
+    const ouvre = courrielUi.gestion?.type !== "nouveau";
+    courrielUi.gestion = ouvre ? { type: "nouveau" } : null;
+    allerAuxCourriels(ouvre ? "nom-dossier" : null);
+    return true;
+  }
+  if (event.target.closest("[data-annuler-dossier]")) {
+    courrielUi.gestion = null;
+    afficher();
+    return true;
+  }
+  const renommer = event.target.closest("[data-renommer-dossier]");
+  if (renommer) {
+    courrielUi.gestion = { type: "renommer", id: renommer.dataset.renommerDossier };
+    afficher({ focus: "nom-dossier" });
+    return true;
+  }
+  const supprimer = event.target.closest("[data-supprimer-dossier]");
+  if (supprimer) {
+    courrielUi.gestion = { type: "supprimer", id: supprimer.dataset.supprimerDossier };
+    afficher();
+    document.querySelector("[data-confirmer-supprimer-dossier]")?.focus();
+    return true;
+  }
+  const confirmer = event.target.closest("[data-confirmer-supprimer-dossier]");
+  if (confirmer) {
+    const resultat = supprimerDossierCourriel(personnes, scenario.membreDemo, confirmer.dataset.confirmerSupprimerDossier);
+    if (!resultat.ok) return true;
+    sauvegarder();
+    courrielUi = { ...courrielUi, dossier: "reception", gestion: null, composition: null };
+    allerAuxCourriels();
+    toast(resultat.rendus ? "Dossier supprimé. Ses courriels sont revenus à leur place." : "Dossier supprimé.");
+    return true;
+  }
+  return false;
+}
+
 function gererClicInterface(event) {
   const copier = event.target.closest("[data-copier]");
   if (copier) {
@@ -3147,10 +3313,12 @@ function gererClicInterface(event) {
   if (dossier) {
     courrielUi.dossier = dossier.dataset.dossierCourriel;
     courrielUi.composition = null;
+    courrielUi.gestion = null;
     if (location.hash !== "#/membre/messages/courriel") location.hash = "#/membre/messages/courriel";
     else afficher();
     return true;
   }
+  if (gererDossiersCourriel(event)) return true;
   const ouvrirBrouillon = event.target.closest("[data-ouvrir-brouillon]");
   if (ouvrirBrouillon) {
     enregistrerBrouillonCourant();
@@ -4357,6 +4525,37 @@ function onEnvoyer(event) {
   event.preventDefault();
   const donnees = new FormData(form);
   const moment = momentDemo(scenario);
+  if (form.dataset.action === "creer-dossier" || form.dataset.action === "renommer-dossier") {
+    const creation = form.dataset.action === "creer-dossier";
+    const resultat = creation
+      ? creerDossierCourriel(personnes, scenario.membreDemo, donnees.get("nom"))
+      : renommerDossierCourriel(personnes, scenario.membreDemo, String(donnees.get("dossier") || ""), donnees.get("nom"));
+    if (!resultat.ok) {
+      montrerErreur(form, messageErreurDossier(resultat.erreur), "#nom-dossier");
+      return;
+    }
+    sauvegarder();
+    courrielUi.gestion = null;
+    if (creation) courrielUi.dossier = `${PREFIXE_DOSSIER_PERSO}${resultat.dossier.id}`;
+    courrielUi.composition = null;
+    allerAuxCourriels("titre");
+    toast(creation ? `Dossier « ${resultat.dossier.nom} » créé.` : `Dossier renommé « ${resultat.dossier.nom} ».`);
+    return;
+  }
+  if (form.dataset.action === "deplacer-courriel") {
+    const courrielId = String(donnees.get("courriel") || "");
+    const cible = String(donnees.get("cible") || "");
+    const resultat = deplacerCourriel(personnes, scenario.membreDemo, courrielId, cible);
+    if (!resultat.ok) return;
+    sauvegarder();
+    const personne = personnes.find((item) => item.id === scenario.membreDemo);
+    const nom = cible
+      ? (personne?.dossiersCourriel || []).find((item) => item.id === cible)?.nom
+      : (resultat.courriel.dossier === "envoyes" ? "Envoyés" : "Boîte de réception");
+    afficher({ focus: "deplacer-cible" });
+    toast(`Courriel déplacé dans « ${nom} ».`);
+    return;
+  }
   if (form.dataset.action === "courriel") {
     const resultat = ajouterCourriel(personnes, scenario.membreDemo, {
       destinataire: donnees.get("destinataire"),
@@ -4364,7 +4563,16 @@ function onEnvoyer(event) {
       texte: donnees.get("texte"),
       fil: donnees.get("fil"),
       enReponseA: donnees.get("enReponseA"),
-    }, moment);
+    }, moment, {
+      domainesExemptes: domainesAccompagnement(scenario),
+      verifie: form.dataset.verifie === "1",
+    });
+    // Une vérification ne sert qu’à l’envoi qui l’a demandée.
+    delete form.dataset.verifie;
+    if (!resultat.ok && resultat.erreur === "verification") {
+      demanderVerificationEnvoi(form);
+      return;
+    }
     if (!resultat.ok) {
       montrerErreur(form, messageErreurCourriel(resultat.erreur));
       return;
@@ -5055,7 +5263,7 @@ function demarrer() {
     personnes = personnesInitiales(scenario);
     agenda = { mois: "", jour: "", evenement: "", personne: "" };
     apercuCal = etatCalendrierInitial();
-    courrielUi = { dossier: "reception", recherche: "", composition: null };
+    courrielUi = { dossier: "reception", recherche: "", composition: null, gestion: null };
     texteUi = { contactId: "" };
     appelUi = null;
     numeroCompose = "";

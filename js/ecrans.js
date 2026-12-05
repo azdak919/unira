@@ -3,6 +3,7 @@
 
 import { echapper, extrait, formaterAdresse, formaterDateCourte, formaterDateLongue, formaterHeure, formaterMoment } from "./texte.js";
 import { CHOIX, htmlCases } from "./choix.js";
+import { LONGUEUR_NOM_DOSSIER, MAX_DOSSIERS_PERSO } from "./store.js";
 import {
   TIERS,
   chargeUtileJeton,
@@ -10,8 +11,11 @@ import {
   demandesEnAttente,
   dernierMessage,
   estPartageEquipe,
+  estDossierPerso,
   filCourriel,
   filtrerCourriels,
+  idDossierPerso,
+  PREFIXE_DOSSIER_PERSO,
   libelleTiers,
   messagesNonLus,
   svgQr,
@@ -211,6 +215,63 @@ function actionsLecture(choisi) {
   return `<button type="button" class="btn primary" data-repondre-courriel="${id}">Répondre</button><button type="button" class="btn" data-transferer-courriel="${id}">Transférer</button>${nonLu}<button type="button" class="btn btn-retrait" data-supprimer-courriel="${id}">Supprimer</button>`;
 }
 
+// « Déplacer vers » : un menu et un bouton (pas de changement au simple choix, WCAG 3.2.2).
+function formulaireDeplacer(personne, choisi) {
+  const dossiers = personne.dossiersCourriel || [];
+  if (choisi.corbeille || !dossiers.length) return "";
+  const origine = choisi.dossier === "envoyes" ? "Envoyés" : "Boîte de réception";
+  const options = [`<option value=""${choisi.classement ? "" : " selected"}>${origine}</option>`]
+    .concat(dossiers.map((dossier) => `<option value="${echapper(dossier.id)}"${choisi.classement === dossier.id ? " selected" : ""}>${echapper(dossier.nom)}</option>`))
+    .join("");
+  return `<form class="deplacer-courriel" data-action="deplacer-courriel" novalidate><input type="hidden" name="courriel" value="${echapper(choisi.id)}"><label for="deplacer-cible">Déplacer vers</label><select id="deplacer-cible" name="cible">${options}</select><button class="btn" type="submit">Déplacer</button></form>`;
+}
+
+const MESSAGES_DOSSIER = {
+  "nom-vide": "Donnez un nom au dossier.",
+  "nom-reserve": "Ce nom est déjà celui d’un dossier d’Unira. Choisissez-en un autre.",
+  "nom-doublon": "Un dossier porte déjà ce nom.",
+  "trop-dossiers": "Vous avez atteint le maximum de dossiers.",
+};
+
+export function messageErreurDossier(erreur) {
+  return MESSAGES_DOSSIER[erreur] || "Le dossier n’a pas pu être enregistré.";
+}
+
+function formulaireNomDossier({ action, titre, valeur = "", dossierId = "", bouton }) {
+  return `<form class="dossier-form" data-action="${action}" novalidate autocomplete="off">
+    <input type="hidden" name="dossier" value="${echapper(dossierId)}">
+    <label for="nom-dossier">${titre}</label>
+    <div class="dossier-form-ligne"><input id="nom-dossier" name="nom" maxlength="${LONGUEUR_NOM_DOSSIER}" value="${echapper(valeur)}" required><button class="btn primary" type="submit">${bouton}</button><button class="btn" type="button" data-annuler-dossier>Annuler</button></div>
+    <span class="field-error" id="erreur-dossier" hidden></span>
+  </form>`;
+}
+
+function gestionDossier(personne, dossier, gestion) {
+  if (gestion?.type === "nouveau") {
+    return formulaireNomDossier({ action: "creer-dossier", titre: "Nom du nouveau dossier", bouton: "Créer" });
+  }
+  if (!estDossierPerso(dossier)) return "";
+  const perso = (personne.dossiersCourriel || []).find((item) => item.id === idDossierPerso(dossier));
+  if (!perso) return "";
+  if (gestion?.type === "renommer") {
+    return formulaireNomDossier({ action: "renommer-dossier", titre: "Nouveau nom du dossier", valeur: perso.nom, dossierId: perso.id, bouton: "Renommer" });
+  }
+  const id = echapper(perso.id);
+  if (gestion?.type === "supprimer") {
+    const n = (personne.courriels || []).filter((courriel) => courriel.classement === perso.id).length;
+    const suite = n ? `${n === 1 ? "Le courriel qu’il contient retournera" : `Les ${n} courriels qu’il contient retourneront`} dans la boîte de réception ou dans Envoyés.` : "Il est vide.";
+    return `<div class="dossier-gestion" role="group" aria-labelledby="dossier-supprimer-titre"><p id="dossier-supprimer-titre"><strong>Supprimer le dossier « ${echapper(perso.nom)} » ?</strong> ${suite} Aucun courriel n’est effacé.</p><div class="actions"><button type="button" class="btn btn-retrait" data-confirmer-supprimer-dossier="${id}">Supprimer le dossier</button><button type="button" class="btn" data-annuler-dossier>Annuler</button></div></div>`;
+  }
+  return `<div class="dossier-gestion"><p class="dossier-nom">${echapper(perso.nom)}</p><div class="actions"><button type="button" class="btn" data-renommer-dossier="${id}">Renommer</button><button type="button" class="btn btn-retrait" data-supprimer-dossier="${id}">Supprimer le dossier</button></div></div>`;
+}
+
+function texteQuota(etat) {
+  const n = Number(etat.quota) || 0;
+  if (n >= etat.plafondFerme) return `Envois aujourd’hui : ${n}. Limite du jour atteinte ; les envois reprennent demain.`;
+  if (n >= etat.plafond) return `Envois aujourd’hui : ${n}. Au-delà de ${etat.plafond}, chaque envoi est confirmé.`;
+  return `Envois aujourd’hui : ${n} sur ${etat.plafond}`;
+}
+
 export function htmlCourriel(personne, etat) {
   const dossier = etat.dossier || "reception";
   const courriels = personne.courriels || [];
@@ -223,11 +284,15 @@ export function htmlCourriel(personne, etat) {
     ["envoyes", "Envoyés"],
     ["corbeille", "Corbeille"],
   ];
-  const boutons = dossiers.map(([id, libelle]) => `<button type="button" class="filtre-pilule" data-dossier-courriel="${id}" aria-pressed="${dossier === id ? "true" : "false"}"><span class="pilule-texte">${libelle}</span> <span class="compte-dossier">${compteDossier(personne, id)}</span></button>`).join("");
+  for (const perso of personne.dossiersCourriel || []) dossiers.push([`${PREFIXE_DOSSIER_PERSO}${perso.id}`, perso.nom, true]);
+  const boutons = dossiers.map(([id, libelle, perso]) => `<button type="button" class="filtre-pilule${perso ? " pilule-perso" : ""}" data-dossier-courriel="${echapper(id)}" aria-pressed="${dossier === id ? "true" : "false"}"><span class="pilule-texte">${echapper(libelle)}</span> <span class="compte-dossier">${compteDossier(personne, id)}</span></button>`).join("");
+  const plein = (personne.dossiersCourriel || []).length >= MAX_DOSSIERS_PERSO;
+  const nouveauDossier = plein ? "" : `<button type="button" class="filtre-pilule pilule-ajout" data-nouveau-dossier aria-expanded="${etat.gestion?.type === "nouveau" ? "true" : "false"}"><span class="pilule-texte">+ Nouveau dossier</span></button>`;
   const lignes = dossier === "brouillons"
     ? filtreBrouillons(personne.brouillons, etat.recherche).map((item) => ligneBrouillon(item, item.id === etat.composition?.brouillonId)).join("")
     : filtrerCourriels(courriels, dossier, etat.recherche).map((courriel) => ligneCourriel(courriel, courriel.id === choisi?.id && !etat.composition)).join("");
-  const vide = { brouillons: "Aucun brouillon.", corbeille: "La corbeille est vide.", envoyes: "Aucun courriel envoyé." }[dossier] || "Aucun courriel.";
+  const vide = { brouillons: "Aucun brouillon.", corbeille: "La corbeille est vide.", envoyes: "Aucun courriel envoyé." }[dossier]
+    || (estDossierPerso(dossier) ? "Ce dossier est vide. Ouvrez un courriel, puis choisissez « Déplacer vers »." : "Aucun courriel.");
   let panneau = `<p class="empty-state">Choisissez un courriel.</p>`;
   if (etat.composition) panneau = formulaireCourriel(personne, etat.composition, choisi);
   else if (etat.id && !choisi) panneau = `<p class="notice">Ce courriel n’est pas dans la démo.</p>`;
@@ -239,10 +304,10 @@ export function htmlCourriel(personne, etat) {
       return `<article class="courriel-message" id="courriel-${echapper(courriel.id)}"><header class="entete-courriel"><${titre}><span class="champ-libelle">Objet</span> <span class="champ-valeur">${echapper(courriel.objet)}</span></${titre}>${champCourriel("De", de)}${champCourriel("À", formaterAdresse(courriel.destinataire))}${champCourriel("Date", `<time datetime="${echapper(courriel.date)}T${echapper(courriel.heure)}">${echapper(quand)}</time>`)}</header>${corpsCourriel(courriel.texte)}${piecesJointes(courriel.pieces)}</article>`;
     }).join("");
     const avisCorbeille = choisi.corbeille ? `<p class="notice">Ce courriel est dans la corbeille.</p>` : "";
-    panneau = `<div class="courriel-fil"><div class="courriel-retour"><a href="#/membre/messages/courriel">Retour aux courriels</a><div class="actions courriel-actions">${actionsLecture(choisi)}</div></div>${avisCorbeille}${fil}</div>`;
+    panneau = `<div class="courriel-fil"><div class="courriel-retour"><a href="#/membre/messages/courriel">Retour aux courriels</a><div class="actions courriel-actions">${actionsLecture(choisi)}</div>${formulaireDeplacer(personne, choisi)}</div>${avisCorbeille}${fil}</div>`;
   }
   return `<div class="courriel-app${lecture ? " est-lecture" : ""}">
-    <div class="courriel-barre"><button type="button" class="btn primary" data-nouveau-courriel>Nouveau courriel</button><div class="courriel-filtres" role="group" aria-label="Dossiers">${boutons}</div><p class="meta courriel-quota">Envois aujourd’hui : ${etat.quota} sur ${etat.plafond}</p></div>
+    <div class="courriel-barre"><button type="button" class="btn primary" data-nouveau-courriel>Nouveau courriel</button><div class="courriel-filtres" role="group" aria-label="Dossiers">${boutons}${nouveauDossier}</div><p class="meta courriel-quota">${texteQuota(etat)}</p>${gestionDossier(personne, dossier, etat.gestion)}</div>
     <div class="courriel-corps">
       <div class="courriel-liste"><label class="sr-only" for="recherche-courriel">Rechercher un courriel</label><input id="recherche-courriel" type="search" value="${echapper(etat.recherche || "")}" placeholder="Rechercher un courriel"><ul aria-label="Courriels">${lignes || `<li><p class="empty-state">${vide}</p></li>`}</ul></div>
       <div class="courriel-lecture">${panneau}</div>

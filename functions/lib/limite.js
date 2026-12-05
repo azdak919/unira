@@ -11,6 +11,9 @@ const REGLES = {
   // NIP : 5 essais par téléphone (compteur du cookie), et au plus 10 par adresse en 15 minutes.
   nip: { max: 10, fenetre: 15 * 60 },
   admin: { max: 10, fenetre: 15 * 60 },
+  // Par compte, quelle que soit l’adresse IP : un attaquant qui change d’IP ne peut pas
+  // essayer sans fin le même identifiant. Seuls les échecs comptent.
+  compte: { max: 8, fenetre: 15 * 60 },
 };
 
 function cacheParDefaut() {
@@ -22,10 +25,11 @@ function cacheParDefaut() {
   }
 }
 
-async function empreinteClient(env, request) {
+async function empreinteClient(env, request, sujet = null) {
   const ip = String(request.headers.get("CF-Connecting-IP") ?? "");
   const secret = String(env?.SESSION_SECRET ?? "").trim() || String(env?.DEMO_PASS ?? "");
-  const mac = await hmacHex(secret || "unira-limite-v1", `limite:${ip}`);
+  const cle = sujet == null ? `limite:${ip}` : `compte:${String(sujet).trim().toLocaleLowerCase("fr").slice(0, 200)}`;
+  const mac = await hmacHex(secret || "unira-limite-v1", cle);
   return mac.slice(0, 32);
 }
 
@@ -74,9 +78,9 @@ async function lireCache(request, id, fenetreS, incrementer) {
   return n;
 }
 
-async function compteur(env, request, categorie, incrementer) {
+async function compteur(env, request, categorie, incrementer, sujet = null) {
   const regle = REGLES[categorie];
-  const id = `${categorie}:${await empreinteClient(env, request)}`;
+  const id = `${categorie}:${await empreinteClient(env, request, sujet)}`;
   try {
     const n = await lireCache(request, id, regle.fenetre, incrementer);
     if (n != null) return n;
@@ -94,6 +98,14 @@ export function creerLimiteur(env) {
     },
     async noter(categorie, request) {
       await compteur(env, request, categorie, true);
+    },
+    // Même limite, comptée par identifiant (l’identifiant n’est gardé qu’en empreinte HMAC).
+    async saturePour(categorie, request, sujet) {
+      const n = await compteur(env, request, categorie, false, sujet);
+      return n >= REGLES[categorie].max;
+    },
+    async noterPour(categorie, request, sujet) {
+      await compteur(env, request, categorie, true, sujet);
     },
   };
 }

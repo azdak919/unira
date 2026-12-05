@@ -3,11 +3,12 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 
-import { creerDefi, verifierSolution } from "../functions/lib/altcha.js";
+import { creerDefi, MAX_NUMBER, MAX_NUMBER_PLAFOND, verifierSolution } from "../functions/lib/altcha.js";
 import { creerAntiRejeu } from "../functions/lib/limite.js";
 import { forceSuffisante, scellerEmpreinte } from "../functions/lib/mots-de-passe.js";
 import { REQUETE_CREATION } from "../functions/lib/stockage.js";
 import { onRequest } from "../functions/_middleware.js";
+import { avecCaptcha, solutionCaptcha } from "./aide-captcha.js";
 
 const ORIGINE = "https://unira.exemple";
 const MOT = "phrase-de-compte-solide";
@@ -54,7 +55,8 @@ function contexte(chemin, {
   };
 }
 
-async function appel(chemin, options = {}) {
+async function appel(chemin, brutes = {}) {
+  const options = await avecCaptcha(chemin, brutes, brutes.env || milieu());
   const prepare = contexte(chemin, options);
   const reponse = await onRequest(prepare.contexte);
   return { reponse, texte: await reponse.text(), aSuivi: prepare.aSuivi(), env: options.env };
@@ -621,7 +623,7 @@ test("la limite de débit bloque la sixième demande et la onzième connexion ra
       env: autre,
       method: "POST",
       headers: { "CF-Connecting-IP": "203.0.113.50" },
-      champs: { identifiant: autre.DEMO_USER, mot_de_passe: "mauvais-mot", espace: "membre" },
+      champs: { identifiant: `essai-${i}`, mot_de_passe: "mauvais-mot", espace: "membre" },
     });
     assert.equal(essai.reponse.status, 401);
     assert.doesNotMatch(essai.texte, /203\.0\.113\.50/);
@@ -644,3 +646,76 @@ function decoderCompte(html, identifiant) {
   assert.ok(trouve, voisin);
   return trouve[1];
 }
+
+test("un même compte est limité, même quand l’adresse IP change", async () => {
+  const env = milieu();
+  for (let i = 0; i < 8; i += 1) {
+    const essai = await appel("/connexion", {
+      env,
+      method: "POST",
+      headers: { "CF-Connecting-IP": `198.51.100.${i + 1}` },
+      champs: { identifiant: env.DEMO_USER, mot_de_passe: "mauvais-mot", espace: "membre" },
+    });
+    assert.equal(essai.reponse.status, 401);
+  }
+  const bloque = await appel("/connexion", {
+    env,
+    method: "POST",
+    headers: { "CF-Connecting-IP": "198.51.100.200" },
+    champs: { identifiant: env.DEMO_USER, mot_de_passe: env.DEMO_PASS, espace: "membre" },
+  });
+  assert.equal(bloque.reponse.status, 429);
+  assert.equal(bloque.reponse.headers.get("set-cookie"), null);
+  // Un autre identifiant, depuis la même dernière adresse, n’est pas touché.
+  const voisin = await appel("/connexion", {
+    env,
+    method: "POST",
+    headers: { "CF-Connecting-IP": "198.51.100.201" },
+    champs: { identifiant: "autre-personne", mot_de_passe: "mauvais-mot", espace: "membre" },
+  });
+  assert.equal(voisin.reponse.status, 401);
+});
+
+test("la connexion exige l’antirobot, et une solution ne sert qu’une fois", async () => {
+  const env = milieu();
+  const champs = { identifiant: env.DEMO_USER, mot_de_passe: env.DEMO_PASS, espace: "membre" };
+  const sans = await appel("/connexion", { env, method: "POST", champs: { ...champs, altcha: "" } });
+  assert.equal(sans.reponse.status, 400);
+  assert.match(sans.texte, /vérification antirobot a échoué/);
+  assert.equal(sans.reponse.headers.get("set-cookie"), null);
+  const altcha = await solutionCaptcha(env);
+  const ok = await appel("/connexion", { env, method: "POST", champs: { ...champs, altcha } });
+  assert.equal(ok.reponse.status, 303);
+  const rejoue = await appel("/connexion", { env, method: "POST", champs: { ...champs, altcha } });
+  assert.equal(rejoue.reponse.status, 400);
+});
+
+test("la page de connexion lance l’antirobot seule, sans case à cocher", async () => {
+  const page = await appel("/connexion", { env: milieu() });
+  const formulaire = page.texte.slice(page.texte.indexOf('id="formulaire-connexion"'), page.texte.indexOf("</form>", page.texte.indexOf('id="formulaire-connexion"')));
+  assert.match(formulaire, /<altcha-widget id="altcha-connexion" auto="onload" challengeurl="\/captcha"/);
+  const client = readFileSync(new URL("../js/connexion-compte.js", import.meta.url), "utf8");
+  assert.match(client, /function attendreCaptcha/);
+  assert.match(client, /if \(!\(await attendreCaptcha\(form\)\)\)/);
+});
+
+test("le défi est assez coûteux pour un robot, sans dépasser le plafond", async () => {
+  const defi = await creerDefi(milieu());
+  assert.equal(defi.maxnumber, MAX_NUMBER);
+  assert.ok(MAX_NUMBER >= 200_000 && MAX_NUMBER <= 300_000);
+  const borne = await creerDefi(milieu(), { maxnumber: 50_000_000 });
+  assert.equal(borne.maxnumber, MAX_NUMBER_PLAFOND);
+});
+
+test("un formulaire de la même origine passe même avec « Origin: null », une page étrangère non", async () => {
+  const champs = { nom: "Personne", identifiant: "origine-test", role: "membre", altcha: "" };
+  const meme = await appel("/connexion/demande", { method: "POST", origine: false, headers: { Origin: "null", "Sec-Fetch-Site": "same-origin" }, champs });
+  assert.equal(meme.reponse.status, 400); // l’origine passe ; l’antirobot manque
+  assert.doesNotMatch(meme.texte, /n’a pas pu être envoyée depuis cette page/);
+  const etrangere = await appel("/connexion/demande", { method: "POST", origine: false, headers: { Origin: "null", "Sec-Fetch-Site": "cross-site" }, champs });
+  assert.equal(etrangere.reponse.status, 403);
+  const nulle = await appel("/connexion/demande", { method: "POST", origine: false, headers: { Origin: "null" }, champs });
+  assert.equal(nulle.reponse.status, 403);
+  const autre = await appel("/connexion/demande", { method: "POST", origine: false, headers: { Origin: "https://ailleurs.exemple", "Sec-Fetch-Site": "same-origin" }, champs });
+  assert.equal(autre.reponse.status, 403);
+});

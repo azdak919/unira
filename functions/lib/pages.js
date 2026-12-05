@@ -622,12 +622,13 @@ export function htmlConnexion({
         <label class="champ">Mot de passe
           <input id="mot-connexion" name="mot_de_passe" type="password" autocomplete="current-password" required>
         </label>
+        <altcha-widget id="altcha-connexion" auto="onload" challengeurl="/captcha" workerurl="${worker}" workers="1" hidefooter hidelogo name="altcha" strings="${chaines}"></altcha-widget>
         <p data-retour role="status"></p>
         <button type="submit">Se connecter</button>
         <p class="note note-poste-public"><strong>Sur un ordinateur public ou partagé&nbsp;:</strong> refusez d’enregistrer le mot de passe si le navigateur le propose, et déconnectez-vous en partant. Unira se ferme seule après 3 minutes sans activité et ne laisse rien sur l’ordinateur.</p>
         <p class="note">Pas encore de compte&nbsp;? Un intervenant peut le créer avec vous, sur place.</p>
       </form>
-      <noscript><p class="note">La demande de compte a besoin de JavaScript. Le compte de démonstration se connecte sans.</p></noscript>
+      <noscript><p class="note">La connexion et la demande de compte ont besoin de JavaScript : la vérification antirobot se fait dans le navigateur.</p></noscript>
     </div>
     <div id="panneau-demande" role="tabpanel" aria-labelledby="onglet-demande"${vueDemande ? "" : " hidden"}>
       ${formulaireDemande}
