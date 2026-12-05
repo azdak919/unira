@@ -148,3 +148,12 @@ export function lignesAdresse(personne) {
   const appartement = personne?.code ? `, app. ${personne.code}` : "";
   return [`${rue}${appartement}`, ville ? `${ville} (Québec)` : ""].filter(Boolean);
 }
+
+/** Libellé d’étiquette, jamais utilisé comme nom d’un contact. */
+export const LIBELLE_PERSONNE_CONFIANCE = "Personne de confiance";
+
+/** Étiquette discrète, à placer près du vrai nom, pas en titre. */
+export function htmlEtiquetteConfiance() {
+  return `<span class="etiquette-confiance">${LIBELLE_PERSONNE_CONFIANCE}</span>`;
+}
+

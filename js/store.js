@@ -1349,6 +1349,125 @@ export function ordreRepliRecuperation(personne, aujourdhui, personnel = COLLEGU
   return ordre;
 }
 
+
+const LIBELLE_CONFIANCE = "Personne de confiance";
+
+function chiffresJoindre(valeur) {
+  return String(valeur || "").replace(/\D/g, "");
+}
+
+function courrielJoindre(valeur) {
+  const texte = String(valeur || "").trim().toLowerCase();
+  return texte.includes("@") ? texte : "";
+}
+
+function normaliserChiffres(chiffres) {
+  return chiffres.length === 11 && chiffres.startsWith("1") ? chiffres.slice(1) : chiffres;
+}
+
+/** Même numéro (chiffres, sans le 1 initial à 11 chiffres) ou même courriel, insensible à la casse. */
+export function memeJoindre(a, b) {
+  const courrielA = courrielJoindre(a);
+  const courrielB = courrielJoindre(b);
+  if (courrielA && courrielB) return courrielA === courrielB;
+  const chiffresA = normaliserChiffres(chiffresJoindre(a));
+  const chiffresB = normaliserChiffres(chiffresJoindre(b));
+  return Boolean(chiffresA && chiffresB && chiffresA === chiffresB);
+}
+
+function joindreDuContact(contact) {
+  return String(contact?.numero || contact?.courriel || "").trim();
+}
+
+function appliquerJoindre(contact, joindre) {
+  const courriel = courrielJoindre(joindre);
+  if (courriel) {
+    contact.courriel = courriel.slice(0, 120);
+    if (!chiffresJoindre(contact.numero || "")) delete contact.numero;
+  } else if (chiffresJoindre(joindre)) {
+    contact.numero = String(joindre).trim().slice(0, 20);
+  }
+}
+
+function trouverContactParJoindre(personne, joindre) {
+  if (!joindre) return null;
+  return (personne.contacts || []).find((contact) => memeJoindre(joindreDuContact(contact), joindre) || memeJoindre(contact.numero, joindre) || memeJoindre(contact.courriel, joindre)) || null;
+}
+
+function alignerMentionsConfiance(personne, { nom = "", joindre = "", confiance = false, precedent = "" } = {}) {
+  for (const conversation of personne.conversations || []) {
+    const vise = conversation.confiance
+      || conversation.lien === LIBELLE_CONFIANCE
+      || (joindre && memeJoindre(conversation.numero, joindre))
+      || (nom && conversation.nom === precedent);
+    if (!vise) continue;
+    if (nom) conversation.nom = nom;
+    if (joindre && chiffresJoindre(joindre)) conversation.numero = String(joindre).trim();
+    if (confiance) {
+      conversation.confiance = true;
+      if (!conversation.lien || conversation.lien === LIBELLE_CONFIANCE) conversation.lien = "";
+    } else {
+      delete conversation.confiance;
+      if (conversation.lien === LIBELLE_CONFIANCE) conversation.lien = "";
+    }
+  }
+  for (const appel of personne.appelsRecents || []) {
+    const vise = appel.confiance
+      || appel.organisme === LIBELLE_CONFIANCE
+      || (joindre && memeJoindre(appel.numero, joindre))
+      || (nom && appel.nom === precedent);
+    if (!vise) continue;
+    if (nom) appel.nom = nom;
+    if (joindre && chiffresJoindre(joindre)) appel.numero = String(joindre).trim();
+    if (confiance) {
+      appel.confiance = true;
+      if (!appel.organisme || appel.organisme === LIBELLE_CONFIANCE) appel.organisme = "";
+    } else {
+      delete appel.confiance;
+      if (appel.organisme === LIBELLE_CONFIANCE) appel.organisme = "";
+    }
+  }
+  const procuration = personne.domiciliation?.procuration;
+  if (procuration && confiance && nom && (procuration.nom === LIBELLE_CONFIANCE || procuration.nom === precedent)) {
+    procuration.nom = nom;
+  }
+}
+
+/**
+ * Crée ou met à jour le contact du bottin lié à la personne de confiance.
+ * Correspondance : déjà marqué, ou même numéro, ou même courriel — pas de doublon.
+ * Si on retire le rôle, le contact reste, sans l’étiquette.
+ */
+export function synchroniserContactConfiance(personne, champs) {
+  if (!personne) return null;
+  if (!personne.contacts) personne.contacts = [];
+  const nom = String(champs?.nom ?? "").trim().slice(0, 80);
+  const joindre = String(champs?.joindre ?? "").trim().slice(0, 120);
+  const precedent = String(personne.relais?.confiance || "").trim();
+  if (!nom) {
+    for (const contact of personne.contacts) delete contact.confiance;
+    alignerMentionsConfiance(personne, { nom: "", joindre: "", confiance: false, precedent });
+    return null;
+  }
+  const existant = trouverContactParJoindre(personne, joindre) || personne.contacts.find((contact) => contact.confiance) || null;
+  for (const contact of personne.contacts) {
+    if (contact !== existant) delete contact.confiance;
+  }
+  let contact = existant;
+  if (!contact) {
+    contact = { id: nouvelId("contact"), nom, lien: "", confiance: true };
+    appliquerJoindre(contact, joindre);
+    personne.contacts.push(contact);
+  } else {
+    contact.nom = nom;
+    contact.confiance = true;
+    if (contact.lien === LIBELLE_CONFIANCE) contact.lien = "";
+    appliquerJoindre(contact, joindre);
+  }
+  alignerMentionsConfiance(personne, { nom, joindre, confiance: true, precedent: precedent || LIBELLE_CONFIANCE });
+  return contact;
+}
+
 export function reglerPersonneConfiance(personnes, personneId, champs) {
   const personne = trouverPersonne(personnes, personneId);
   if (!personne) return { ok: false, erreur: "personne" };
@@ -1356,8 +1475,20 @@ export function reglerPersonneConfiance(personnes, personneId, champs) {
   const joindre = String(champs?.joindre ?? "").trim().slice(0, 120);
   if (!nom || !joindre) return { ok: false, erreur: "vide" };
   if (!personne.relais) personne.relais = { organisme: personne.organismeCreateur || organismeRelais(personne), confiance: "" };
+  const contact = synchroniserContactConfiance(personne, { nom, joindre });
   personne.relais.confiance = nom;
   personne.relais.confianceJoindre = joindre;
+  return { ok: true, personne, contact };
+}
+
+/** Retire le rôle de personne de confiance. Le contact reste dans le bottin, sans l’étiquette. */
+export function retirerPersonneConfiance(personnes, personneId) {
+  const personne = trouverPersonne(personnes, personneId);
+  if (!personne) return { ok: false, erreur: "personne" };
+  if (!personne.relais) personne.relais = { organisme: personne.organismeCreateur || organismeRelais(personne), confiance: "" };
+  synchroniserContactConfiance(personne, { nom: "", joindre: "" });
+  personne.relais.confiance = "";
+  personne.relais.confianceJoindre = "";
   return { ok: true, personne };
 }
 

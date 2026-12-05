@@ -7,7 +7,7 @@
    - Petit écran : un bouton « Clavier » flottant ouvre le clavier. Grand écran : le clavier reste à droite.
    - Les numéros s’affichent au format nord-américain : 418 555-0142. */
 
-import { echapper, formaterHeure, typographierHtml } from "./texte.js";
+import { echapper, formaterHeure, htmlEtiquetteConfiance, typographierHtml } from "./texte.js";
 import { initialesAppel } from "./appel.js";
 import { segmenteHtml } from "./segments.js";
 import { htmlTranscription, texteTranscription } from "./boite-vocale.js";
@@ -128,11 +128,13 @@ export function suggeresTelephone({ contacts = [], recents = [], intervenants = 
     if (!normalise || vus.has(normalise)) return;
     vus.add(normalise);
     const connu = connus.get(normalise);
+    const confiance = Boolean(item.confiance || connu?.confiance);
     liste.push({
       id: item.id || connu?.id || `num-${normalise}`,
-      nom: String(item.nom || connu?.nom || formaterNumeroNA(numero)).trim() || formaterNumeroNA(numero),
-      lien: String(item.lien || connu?.lien || [item.role, item.organisme].filter(Boolean).join(", ")).trim(),
+      nom: String((confiance && connu?.nom) || item.nom || connu?.nom || formaterNumeroNA(numero)).trim() || formaterNumeroNA(numero),
+      lien: confiance ? "" : String(item.lien || connu?.lien || [item.role, item.organisme].filter(Boolean).join(", ")).trim(),
       numero,
+      confiance,
     });
   };
   for (const appel of recents) ajouter(appel);
@@ -146,8 +148,10 @@ function htmlSuggeres(suggeres, { suspendu = false } = {}) {
   const lignes = (suggeres || []).map((item) => {
     const nom = echapper(item.nom);
     const numero = echapper(item.numero);
-    const lien = item.lien && item.lien !== item.nom ? `<span class="tel-suggere-lien">${echapper(item.lien)}</span>` : "";
-    return `<md-list-item type="button" class="tel-suggere" data-composer-numero="${echapper(item.numero)}" data-appel-nom="${nom}" data-nom="${nom}" data-lien="${echapper(item.lien || "")}" data-numero="${numero}">
+    const lien = item.confiance
+      ? htmlEtiquetteConfiance()
+      : (item.lien && item.lien !== item.nom ? `<span class="tel-suggere-lien">${echapper(item.lien)}</span>` : "");
+    return `<md-list-item type="button" class="tel-suggere${item.confiance ? " tel-suggere-confiance" : ""}" data-composer-numero="${echapper(item.numero)}" data-appel-nom="${nom}" data-nom="${nom}" data-lien="${echapper(item.lien || "")}" data-numero="${numero}">
       <span slot="start">${avatar(item.nom)}</span>
       <div slot="headline" class="tel-nom">${nom}</div>
       <div slot="supporting-text" class="tel-suggere-detail">${lien}<span class="tel-numero-ligne">${echapper(formaterNumeroNA(item.numero))}</span></div>
@@ -235,7 +239,9 @@ export function htmlRecents(appels, { libelleJour = (date) => date, mobile = fal
     const lignes = groupe.appels.map((appel) => {
       const sens = SENS[appel.sens] || SENS.sortant;
       const nom = String(appel.nom || appel.numero || "");
-      const organisme = appel.organisme && appel.organisme !== nom ? appel.organisme : "";
+      const confiance = Boolean(appel.confiance);
+      const organisme = !confiance && appel.organisme && appel.organisme !== nom ? appel.organisme : "";
+      const etiquette = confiance ? htmlEtiquetteConfiance() : (organisme ? `<span class="tel-organisme">${echapper(organisme)}</span>` : "");
       const numerique = /^[\d\s+*#()-]+$/.test(nom);
       const nomAppel = numerique ? "" : nom;
       const nomAffiche = numerique ? formaterNumeroNA(nom) : nom;
@@ -244,7 +250,7 @@ export function htmlRecents(appels, { libelleJour = (date) => date, mobile = fal
         return `<md-list-item class="tel-item tel-recent${sens.classe}">
           <span slot="start">${avatar(nomAppel)}</span>
           <div slot="headline" class="tel-nom">${echapper(nomAffiche)}</div>
-          <div slot="supporting-text"><span class="tel-quand">${quand}</span>${organisme ? `<span class="tel-organisme">${echapper(organisme)}</span>` : ""}</div>
+          <div slot="supporting-text"><span class="tel-quand">${quand}</span>${etiquette}</div>
           <md-filled-tonal-icon-button slot="end" class="tel-appeler-rond" data-composer-numero="${echapper(appel.numero)}" data-appel-nom="${echapper(nomAppel)}" aria-label="Rappeler ${echapper(nomAffiche)}">${iconeTelephone("appeler")}</md-filled-tonal-icon-button>
         </md-list-item>`;
       }
@@ -253,7 +259,7 @@ export function htmlRecents(appels, { libelleJour = (date) => date, mobile = fal
         <div class="tel-texte">
           <p class="tel-nom">${echapper(nomAffiche)}</p>
           <p class="tel-detail tel-quand">${quand}</p>
-          ${organisme ? `<p class="tel-detail tel-organisme">${echapper(organisme)}</p>` : ""}
+          ${etiquette ? `<p class="tel-detail">${etiquette}</p>` : ""}
         </div>
         <button type="button" class="tel-rond" data-composer-numero="${echapper(appel.numero)}" data-appel-nom="${echapper(nomAppel)}" aria-label="Rappeler ${echapper(nomAffiche)}">${iconeTelephone("appeler")}</button>
       </li>`;
@@ -269,21 +275,21 @@ export function htmlRecents(appels, { libelleJour = (date) => date, mobile = fal
 
 export function htmlContacts(contacts, { mobile = false } = {}) {
   const tries = [...(contacts || [])].sort((a, b) => String(a.nom).localeCompare(String(b.nom), "fr-CA"));
-  const lignesMobile = tries.map((contact) => `<md-list-item class="tel-item tel-contact">
+  const lignesMobile = tries.map((contact) => `<md-list-item class="tel-item tel-contact${contact.confiance ? " tel-contact-confiance" : ""}">
       <span slot="start">${avatar(contact.nom)}</span>
       <div slot="headline" class="tel-nom">${echapper(contact.nom)}</div>
-      <div slot="supporting-text">${contact.lien && contact.lien !== contact.nom ? `<span class="tel-organisme">${echapper(contact.lien)}</span>` : ""}<span class="tel-numero-ligne">${echapper(formaterNumeroNA(contact.numero))}</span></div>
+      <div slot="supporting-text">${contact.confiance ? htmlEtiquetteConfiance() : (contact.lien && contact.lien !== contact.nom ? `<span class="tel-organisme">${echapper(contact.lien)}</span>` : "")}${contact.numero ? `<span class="tel-numero-ligne">${echapper(formaterNumeroNA(contact.numero))}</span>` : (contact.courriel ? `<span class="tel-numero-ligne">${echapper(contact.courriel)}</span>` : "")}</div>
       <div slot="end" class="tel-boutons">
         <md-icon-button class="tel-texto-rond" data-texto-contact="${echapper(contact.id)}" aria-label="Écrire un texto à ${echapper(contact.nom)}">${iconeTelephone("texto")}</md-icon-button>
         <md-filled-tonal-icon-button class="tel-appeler-rond" data-appel="${echapper(contact.id)}" aria-label="Appeler ${echapper(contact.nom)}">${iconeTelephone("appeler")}</md-filled-tonal-icon-button>
       </div>
     </md-list-item>`).join("");
-  const lignes = mobile ? lignesMobile : tries.map((contact) => `<li class="tel-ligne tel-contact">
+  const lignes = mobile ? lignesMobile : tries.map((contact) => `<li class="tel-ligne tel-contact${contact.confiance ? " tel-contact-confiance" : ""}">
       ${avatar(contact.nom)}
       <div class="tel-texte">
         <p class="tel-nom">${echapper(contact.nom)}</p>
-        ${contact.lien && contact.lien !== contact.nom ? `<p class="tel-detail tel-organisme">${echapper(contact.lien)}</p>` : ""}
-        <p class="tel-detail tel-numero-ligne">${echapper(formaterNumeroNA(contact.numero))}</p>
+        ${contact.confiance ? `<p class="tel-detail">${htmlEtiquetteConfiance()}</p>` : (contact.lien && contact.lien !== contact.nom ? `<p class="tel-detail tel-organisme">${echapper(contact.lien)}</p>` : "")}
+        ${contact.numero ? `<p class="tel-detail tel-numero-ligne">${echapper(formaterNumeroNA(contact.numero))}</p>` : (contact.courriel ? `<p class="tel-detail tel-numero-ligne">${echapper(contact.courriel)}</p>` : "")}
       </div>
       <div class="tel-boutons">
         <button type="button" class="tel-rond tel-rond-discret" data-texto-contact="${echapper(contact.id)}" aria-label="Écrire un texto à ${echapper(contact.nom)}">${iconeTelephone("texto")}</button>

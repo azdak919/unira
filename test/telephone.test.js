@@ -16,6 +16,7 @@ import {
   formaterNumeroNA,
   grouperParJour,
   hrefTelephone,
+  htmlChoixRecuperation,
   htmlClavierTelephone,
   htmlContacts,
   htmlMessagerieVocale,
@@ -118,11 +119,11 @@ test("suggestions et T9 : fusion sans doublon, correspondance sur le numéro et 
     ],
     contacts: [
       { id: "ct-samira", nom: "Samira Nguyen", lien: "Intervenante, Maison des Berges", numero: "418 555-0108" },
-      { id: "ct-louise", nom: "Personne de confiance", lien: "Personne de confiance", numero: "418 555-0190" },
+      { id: "ct-louise", nom: "Sophie Tremblay", lien: "", numero: "418 555-0190", confiance: true },
     ],
     intervenants: [{ id: "col-samira", nom: "Samira Nguyen", role: "Intervenante", organisme: "Maison des Berges" }],
   });
-  assert.deepEqual(liste.map((s) => s.nom), ["Samira Nguyen", "Clinique du Quai", "Personne de confiance"]);
+  assert.deepEqual(liste.map((s) => s.nom), ["Samira Nguyen", "Clinique du Quai", "Sophie Tremblay"]);
   assert.equal(chiffresT9("Samira"), "726472");
   assert.equal(chiffresT9("Étienne"), "3843663");
   assert.equal(correspondT9({ nom: "Samira Nguyen", numero: "418 555-0108" }, "726"), true);
@@ -413,4 +414,35 @@ test("petit écran, numéro dans l’en-tête : sous-titre cliquable placé dans
   assert.match(index, /<a class="titre-sous" id="titre-sous" href="#\/membre\/messages\/telephone\/numero" data-prive hidden><\/a>/);
   assert.match(app, /majSousTitre\(route\)/);
   assert.match(app, /titre-sous-numero/);
+});
+
+test("le bottin et les suggestions montrent le vrai nom, avec une étiquette discrète", () => {
+  const contacts = [
+    { id: "ct-samira", nom: "Samira Nguyen", lien: "Intervenante, Maison des Berges", numero: "418 555-0108" },
+    { id: "ct-louise", nom: "Sophie Tremblay", lien: "", numero: "418 555-0190", confiance: true },
+  ];
+  const recents = [{ id: "appel-louise", nom: "Sophie Tremblay", numero: "418 555-0190", confiance: true, sens: "sortant", date: "2026-12-02", heure: "18:40" }];
+  const html = htmlContacts(contacts);
+  assert.match(html, /Sophie Tremblay/);
+  assert.match(html, /class="etiquette-confiance">Personne de confiance</);
+  assert.equal((html.match(/Personne de confiance/g) || []).length, 1);
+  assert.doesNotMatch(html, /<h2[^>]*>Personne de confiance/);
+  const recentsHtml = htmlRecents(recents, { libelleJour: () => "Hier" });
+  assert.match(recentsHtml, /Sophie Tremblay/);
+  assert.match(recentsHtml, /etiquette-confiance/);
+  const liste = suggeresTelephone({ contacts, recents, intervenants: [] });
+  assert.equal(liste.find((s) => s.numero.includes("0190")).nom, "Sophie Tremblay");
+  assert.equal(liste.find((s) => s.numero.includes("0190")).confiance, true);
+  const clavier = htmlClavierTelephone({ numero: "", mobile: true, suggeres: liste });
+  assert.match(clavier, /Sophie Tremblay/);
+  assert.match(clavier, /etiquette-confiance/);
+  assert.doesNotMatch(clavier, /<h2[^>]*>Personne de confiance/);
+});
+
+test("l’écran de récupération n’affiche jamais le nom de la personne de confiance", () => {
+  const html = htmlChoixRecuperation({ confiance: "Sophie Tremblay" });
+  assert.match(html, /Avec ma personne de confiance/);
+  assert.doesNotMatch(html, /Sophie/);
+  const page = htmlMonNumero({ numero: "418 555-0142", recuperation: html });
+  assert.doesNotMatch(page, /Sophie Tremblay/);
 });
