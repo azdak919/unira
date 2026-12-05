@@ -10,7 +10,7 @@ const CHAINES_ALTCHA = {
   loading: "Chargement…",
   verify: "Vérifier",
   verificationRequired: "Vérification requise.",
-  waitAlert: "Vérification en cours. Veuillez patienter.",
+  waitAlert: "", // vide : pas d’alerte native ; la page affiche l’état sous le champ
   reload: "Recharger",
   enterCode: "Entrez le code",
   enterCodeAria: "Entrez le code que vous entendez. Appuyez sur la barre d’espace pour écouter l’audio.",
@@ -129,6 +129,8 @@ const STYLE = `
     }
     * { box-sizing: border-box; }
     html { overflow-x: clip; scroll-padding-bottom: var(--reserve-quitter); }
+    html, body { width: 100%; max-width: 100%; }
+    html { -webkit-tap-highlight-color: transparent; }
     body {
       margin: 0;
       min-height: 100dvh;
@@ -137,7 +139,7 @@ const STYLE = `
       align-items: center;
       justify-content: center;
       gap: 1.25rem;
-      padding: 1.5rem 1.25rem calc(var(--reserve-quitter) + 1rem);
+      padding: clamp(0.75rem, 4vw, 1.5rem) clamp(0.75rem, 4vw, 1.25rem) calc(var(--reserve-quitter) + 1rem);
       background: var(--background);
       color: var(--foreground);
       font-family: var(--font-sans);
@@ -253,15 +255,27 @@ const STYLE = `
       text-align: center;
       text-decoration: none;
     }
-    button:hover, .lien-bouton:hover { background: var(--prune-fonce); }
+    button, .lien-bouton, .bouton-theme, a {
+      touch-action: manipulation;
+      -webkit-tap-highlight-color: transparent;
+    }
+    button:active, .lien-bouton:active { background: var(--prune-fonce); }
     button.secondaire, button.danger {
       background: transparent;
       color: var(--prune);
       border: 1px solid var(--prune);
     }
     button.danger { color: var(--destructive); border-color: var(--destructive); }
-    button.secondaire:hover { background: color-mix(in srgb, var(--prune) 8%, var(--card)); }
-    button.danger:hover { background: var(--erreur-fond); }
+    button.secondaire:active { background: color-mix(in srgb, var(--prune) 8%, var(--card)); }
+    button.danger:active { background: var(--erreur-fond); }
+    @media (hover: hover) and (pointer: fine) {
+      button:hover, .lien-bouton:hover { background: var(--prune-fonce); }
+      button.secondaire:hover { background: color-mix(in srgb, var(--prune) 8%, var(--card)); }
+      button.danger:hover { background: var(--erreur-fond); }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      button, .lien-bouton, .bouton-theme { transition: none; }
+    }
     .onglets {
       display: grid;
       grid-template-columns: 1fr 1fr;
@@ -429,22 +443,30 @@ const STYLE = `
     }
     :focus-visible { outline: 3px solid var(--ring); outline-offset: 2px; }
     @media (max-width: 40rem) {
-      body { justify-content: flex-start; padding: 0.75rem 0.75rem 1.5rem; }
-      .carte { padding: 1.25rem 1rem 1rem; }
+      body { justify-content: flex-start; padding: clamp(0.5rem, 3vw, 0.75rem) clamp(0.5rem, 3vw, 0.75rem) 1.5rem; }
+      .carte { padding: 1.25rem clamp(0.75rem, 3vw, 1rem) 1rem; }
       .onglets { grid-template-columns: 1fr; }
       .entete button, .actions button, .confirmer button, .confirmer summary { width: 100%; max-width: none; }
       .confirmer { flex-basis: 100%; }
     }
-    /* Bouton clair / sombre, en haut à droite, le même que dans l’espace. */
+    /* Bouton clair / sombre : dans l’en-tête de page, aligné sur la carte, sans déborder. */
+    .entete-page {
+      display: flex;
+      justify-content: flex-end;
+      align-items: center;
+      width: min(28rem, 100%);
+      max-width: 100%;
+      margin: 0;
+    }
     .bouton-theme {
-      position: fixed;
-      top: max(0.75rem, env(safe-area-inset-top));
-      right: max(0.75rem, env(safe-area-inset-right));
+      position: static;
       z-index: 5;
       display: inline-grid;
       place-items: center;
       width: 2.75rem;
       height: 2.75rem;
+      min-width: 2.75rem;
+      min-height: 2.75rem;
       padding: 0;
       border: 1px solid var(--border);
       border-radius: 999px;
@@ -453,6 +475,7 @@ const STYLE = `
       box-shadow: var(--ombre);
       cursor: pointer;
     }
+    .bouton-theme:active { background: var(--muted); color: var(--foreground); }
     .bouton-theme:focus-visible { outline: 3px solid var(--ring); outline-offset: 2px; }
     .bouton-theme svg { width: 1.2rem; height: 1.2rem; }
     .bouton-theme .icone-soleil { display: none; }
@@ -478,7 +501,7 @@ function coquille({ titre, corps, feuilles = "", scripts = "" }) {
 <html lang="fr-CA">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="robots" content="noindex, nofollow">
   <meta name="author" content="Charles Tison">
   <meta name="theme-color" content="#fffcfd" media="(prefers-color-scheme: light)">
@@ -495,7 +518,9 @@ function coquille({ titre, corps, feuilles = "", scripts = "" }) {
   <style>${STYLE}</style>
 </head>
 <body>
-  <button type="button" class="bouton-theme" id="theme-connexion" aria-pressed="false" aria-label="Activer le thème sombre" title="Activer le thème sombre">${ICONE_LUNE}${ICONE_SOLEIL}</button>
+  <header class="entete-page">
+    <button type="button" class="bouton-theme" id="theme-connexion" aria-pressed="false" aria-label="Activer le thème sombre" title="Activer le thème sombre">${ICONE_LUNE}${ICONE_SOLEIL}</button>
+  </header>
   ${corps}
   ${htmlPiedLicence()}
   ${scripts}
@@ -612,7 +637,7 @@ export function htmlConnexion({
   const chainesConnexion = echapper(JSON.stringify(CHAINES_ALTCHA_CONNEXION));
   const worker = echapper(`${origine}/vendor/altcha/worker.js`);
   const formulaireDemande = inscriptionsOuvertes
-    ? `<form id="formulaire-demande" method="post" action="/connexion/demande">
+    ? `<form id="formulaire-demande" method="post" action="/connexion/demande" novalidate>
         <label class="champ">Nom d’affichage
           <input id="nom-demande" name="nom" type="text" autocomplete="name" maxlength="80" value="${echapper(valeurs.nom ?? "")}" required>
         </label>
@@ -656,7 +681,7 @@ export function htmlConnexion({
       <button type="button" id="onglet-demande" role="tab" aria-selected="${vueDemande ? "true" : "false"}" aria-controls="panneau-demande">Demander un compte</button>
     </div>
     <div id="panneau-connexion" role="tabpanel" aria-labelledby="onglet-connexion"${vueDemande ? " hidden" : ""}>
-      <form id="formulaire-connexion" method="post" action="/connexion">
+      <form id="formulaire-connexion" method="post" action="/connexion" novalidate>
         <fieldset>
           <legend>Type d’accès</legend>
           <label class="choix">
@@ -681,7 +706,6 @@ export function htmlConnexion({
         <altcha-widget id="altcha-connexion" class="altcha-discret" auto="onload" challengeurl="/captcha" workerurl="${worker}" workers="1" hidefooter hidelogo name="altcha" strings="${chainesConnexion}"></altcha-widget>
         <p data-retour role="status"></p>
         <button type="submit">Se connecter</button>
-        <p class="note note-poste-public"><strong>Sur un ordinateur public ou partagé&nbsp;:</strong> refusez d’enregistrer le mot de passe si le navigateur le propose, et déconnectez-vous en partant. Unira se ferme seule après 3 minutes sans activité et ne laisse rien sur l’ordinateur.</p>
         <p class="note">Pas encore de compte&nbsp;? Un intervenant peut le créer avec vous, sur place.</p>
       </form>
       <noscript><p class="note">La connexion et la demande de compte ont besoin de JavaScript : la vérification antirobot se fait dans le navigateur.</p></noscript>

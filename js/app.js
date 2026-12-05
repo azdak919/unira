@@ -47,6 +47,7 @@ import {
   ajouterContact,
   ajouterLettre,
   COLLEGUES_DEMO,
+  personnelActif,
   poserDeuxiemeCle,
   poserPremiereCle,
   contactsPourRole,
@@ -181,6 +182,15 @@ import {
   reglagesDemoParDefaut,
 } from "./reglages-demo.js";
 import {
+  assurerPrefsSources,
+  jourIso,
+  mentionsSourcesVisibles,
+  reglerChoixSources,
+  reglerDelaiSources,
+  simulerAncienneteSources,
+} from "./sources-affichage.js";
+import { htmlReglageSources, htmlSourcesDocument } from "./sources-mention.js";
+import {
   appliquerFiltreCalendrier,
   etatCalendrierInitial,
   heureActuelle,
@@ -211,7 +221,23 @@ import { demarrerMinuteur } from "./minuteur-session.js";
 import { demarrerBarreMobile, libelleCourt, rendreBarreMobile } from "./barre-mobile.js";
 import { demarrerAppli, destinationFermeture } from "./appli.js";
 import { demarrerTestAudio } from "./test-audio.js";
-import { ROUTE_BOITE_VOCALE, composeBoiteVocale, htmlBoiteVocale, htmlCarteBoiteVocale } from "./boite-vocale.js";
+import { composeBoiteVocale } from "./boite-vocale.js";
+import {
+  ROUTE_TELEPHONE,
+  etatTelephone,
+  formaterMinuteur,
+  formaterNumeroNA,
+  htmlClavierTelephone,
+  htmlContacts,
+  htmlMessagerieVocale,
+  htmlChoixRecuperation,
+  htmlMonNumero,
+  htmlPageTelephone,
+  htmlRecents,
+  memeNumero,
+  nettoyerNumero,
+  segmentTelephoneValide,
+} from "./telephone.js";
 import { estAppliDocument, stockageDonnees } from "./stockage-poste.js";
 import { arreterSonnerie, demarrerSonnerie, jouerFinAppel, jouerTouche, reglerVolumeSonnerie } from "./sons-appel.js";
 import {
@@ -227,12 +253,44 @@ import {
 import { coffreResteOuvert, htmlCoffreVerrouille, motFourni } from "./coffre.js";
 import { brancherCanevas, remplacerApercuFichier } from "./canevas-signature.js";
 import { basculerModeConsentement, htmlEcranSignature, htmlPieceSignee, htmlRecueilConsentement } from "./consentement-ui.js";
+import {
+  assurerParcours,
+  declinerQuestion,
+  domainesSuivis,
+  envoyerQuestion,
+  peutVoirParcours,
+  placerStade,
+  proposerStade,
+  questionsEnAttente,
+  questionsTraitees,
+  reglerDomainesSuivis,
+  reglerPartageParcours,
+  repondreQuestion,
+  retirerQuestion,
+  stade as stadeParcours,
+  stadeActuel,
+} from "./parcours.js";
+import {
+  appliquerModele,
+  basculerTypeComposer,
+  htmlAttenteIntervenant,
+  htmlCartes,
+  htmlComposer,
+  htmlDomainesSuivis,
+  htmlEchelle,
+  htmlFrise,
+  htmlHistoriqueQuestions,
+  htmlLegende,
+  htmlPartage,
+  htmlPrincipes,
+  htmlQuestionMembre,
+} from "./parcours-ui.js";
 
 pdfjs.GlobalWorkerOptions.workerSrc = new URL("../vendor/pdfjs/pdf.worker.min.js", import.meta.url).href;
 const POLICE_PDF = new URL("../vendor/pdfjs/standard_fonts/", import.meta.url).href;
 
-const VUES_MEMBRE = ["accueil", "messages", "papiers", "agenda", "notes", "acces", "pres", "support"];
-const VUES_INTERVENANT = ["tableau", "personnes", "agenda", "notes", "acces", "papiers", "pres", "support"];
+const VUES_MEMBRE = ["accueil", "messages", "papiers", "agenda", "parcours", "notes", "acces", "pres", "support"];
+const VUES_INTERVENANT = ["tableau", "personnes", "agenda", "notes", "acces", "papiers", "pres", "support", "parcours"];
 
 // Données personnelles : localStorage dans l’application installée, sessionStorage dans un
 // navigateur (ordinateur public possible). Voir stockage-poste.js.
@@ -258,6 +316,7 @@ const ICONES = {
   pres: '<path d="M12 21s7-6.2 7-11a7 7 0 1 0-14 0c0 4.8 7 11 7 11z"/><circle cx="12" cy="10" r="2.2"/>',
   messages: '<path d="M5 6h14v9H8l-3 3z"/>',
   papiers: '<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v5h5"/>',
+  parcours: '<circle cx="6" cy="18" r="2"/><circle cx="18" cy="6" r="2"/><path d="M8 18h5a3 3 0 0 0 0-6h-2a3 3 0 0 1 0-6h5"/>',
   support: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.8.4-1.5 1-1.5 1.9V14"/><path d="M12 17h.01"/>',
   fermer: '<path d="M6 6l12 12M18 6 6 18"/>',
   ajouter: '<path d="M12 6v12M6 12h12"/>',
@@ -275,6 +334,7 @@ const NAV = {
     ["textos", "Messagerie texte", "textos", "messages/textos"],
     ["telephone", "Téléphone", "telephone", "messages/telephone"],
     ["papiers", "Courrier et documents", "papiers"],
+    ["parcours", "Mon parcours", "parcours"],
     ["notes", "Notes", "notes"],
     ["acces", "Accès", "acces"],
     ["pres", "Près d’ici", "pres"],
@@ -360,6 +420,28 @@ const ETAPES_PERTE = [
 
 let scenario = null;
 let reglagesDemo = reglagesDemoParDefaut();
+
+function aujourdHuiSources() {
+  return jourIso();
+}
+
+function prefsSourcesActuelles() {
+  return assurerPrefsSources(localStorage, aujourdHuiSources());
+}
+
+function mentionsSourcesActuelles() {
+  return mentionsSourcesVisibles(prefsSourcesActuelles(), aujourdHuiSources());
+}
+
+function synchroniserReglageSources() {
+  const prefs = prefsSourcesActuelles();
+  const jour = aujourdHuiSources();
+  const zones = [["sources-reglage-demo", "sources-demo"], ["sources-reglage-feuille", "sources-feuille"]];
+  for (const [id, prefixe] of zones) {
+    const zone = document.getElementById(id);
+    if (zone) zone.innerHTML = htmlReglageSources(prefixe, prefs, jour);
+  }
+}
 let personnes = [];
 let garderFocusSelecteur = false;
 let focusOngletClavier = false;
@@ -388,7 +470,7 @@ function normaliserRoute(role, vue, reste) {
   if (vue === "rendezvous") return { vue: "agenda", sous: null, id: null };
   if (role === "membre") {
     if (vue === "courriel") return { vue: "messages", sous: "courriel", id: reste[0] || null };
-    if (vue === "telephone") return { vue: "messages", sous: "telephone", id: reste[0] === "boite-vocale" ? "boite-vocale" : null };
+    if (vue === "telephone") return { vue: "messages", sous: "telephone", id: segmentTelephoneValide(reste[0]) };
     if (vue === "textos") return { vue: "messages", sous: "textos", id: null };
     if (vue === "documents") return { vue: "papiers", sous: "documents", id: null };
     if (vue === "courrier") return { vue: "papiers", sous: "courrier", id: null };
@@ -396,7 +478,7 @@ function normaliserRoute(role, vue, reste) {
     if (vue === "messages") {
       const sous = ["courriel", "telephone", "textos"].includes(reste[0]) ? reste[0] : "courriel";
       const id = sous === "courriel" || sous === "textos" ? reste[1] || null
-        : sous === "telephone" && reste[1] === "boite-vocale" ? "boite-vocale" : null;
+        : sous === "telephone" ? segmentTelephoneValide(reste[1]) : null;
       return { vue, sous, id };
     }
     if (vue === "papiers") {
@@ -404,6 +486,7 @@ function normaliserRoute(role, vue, reste) {
       return { vue, sous, id: null };
     }
     if (vue === "acces" && reste[0] === "signer") return { vue, sous: "signer", id: reste[1] || null };
+    if (vue === "parcours") return { vue, sous: reste[0] === "echelle" ? "echelle" : null, id: null };
     if (vue === "support") return { vue, sous: reste[0] || null, id: null };
     return { vue, sous: null, id: reste[0] || null };
   }
@@ -414,8 +497,9 @@ function normaliserRoute(role, vue, reste) {
   if (vue === "perte") return { vue: "support", sous: "perte", id: null };
   if (vue === "personnes") {
     if (reste[0] === "demarches") return { vue, sous: "demarches", id: null };
-    return { vue, sous: null, id: reste[0] || null };
+    return { vue, sous: reste[1] === "parcours" && reste[0] ? "parcours" : null, id: reste[0] || null };
   }
+  if (vue === "parcours") return { vue, sous: "echelle", id: null };
   if (vue === "papiers") {
     const sous = ["courriel", "documents", "courrier", "formulaires"].includes(reste[0]) ? reste[0] : "courrier";
     return { vue, sous, id: null };
@@ -438,6 +522,9 @@ function routeValide(route) {
 }
 
 function vueCorrespondante(roleCible, route) {
+  if (route.vue === "parcours" && route.sous === "echelle") return "parcours/echelle";
+  if (route.vue === "parcours" && roleCible === "intervenant") return `personnes/${scenario.membreDemo}/parcours`;
+  if (route.vue === "personnes" && route.sous === "parcours" && roleCible === "membre") return "parcours";
   if (route.vue === "agenda" || route.vue === "acces" || route.vue === "pres" || route.vue === "notes") return route.vue;
   if (route.vue === "support") {
     if (roleCible === "membre") {
@@ -705,7 +792,7 @@ function vueSignatureMembre(personne, accesId) {
   if (!acces) {
     return `<p class="notice">Aucun formulaire à signer.</p><p class="fil"><a href="#/membre/acces">Retour aux accès</a></p>`;
   }
-  return htmlEcranSignature({ acces, personneNom: nomComplet(personne) });
+  return htmlEcranSignature({ acces, personneNom: nomComplet(personne), titreDansEntete: true });
 }
 
 function vueAccesMembre(personne) {
@@ -715,7 +802,7 @@ function vueAccesMembre(personne) {
   const aDecider = [
     ...(comptes.aSigner || []).map((acces) => carteAcces(acces, personne, "membre")),
     ...comptes.attente.map((acces) => carteAcces(acces, personne, "membre")),
-  ].join("") + htmlDemandes(personne);
+  ].join("") + htmlDemandes(personne) + questionsEnAttente(personne).map((question) => htmlQuestionMembre(question, personne)).join("");
   const blocDecider = aDecider
     ? `<section class="section acces-section" id="a-decider"><h2>À décider</h2><p class="meta">Oui ou non. Vous pouvez changer d’avis plus tard.</p><div class="pile">${aDecider}</div></section>`
     : "";
@@ -821,14 +908,17 @@ function prochainRendezVous(personne) {
 
 function nombreADecider(personne) {
   const comptes = classerAcces(personne);
-  return comptes.attente.length + (comptes.aSigner?.length || 0) + demandesEnAttente(personne, "").length;
+  return comptes.attente.length + (comptes.aSigner?.length || 0) + demandesEnAttente(personne, "").length + questionsEnAttente(personne).length;
 }
 
 function banniereADecider(personne) {
   const total = nombreADecider(personne);
   if (!total) return "";
   const aSigner = classerAcces(personne).aSigner || [];
-  const cible = total === 1 && aSigner.length === 1 ? `#/membre/acces/signer/${echapper(aSigner[0].id)}` : "#/membre/acces";
+  const questions = questionsEnAttente(personne).length;
+  // Seulement des questions du parcours : on va droit au parcours, où elles sont en tête.
+  const cible = total === 1 && aSigner.length === 1 ? `#/membre/acces/signer/${echapper(aSigner[0].id)}`
+    : questions === total ? "#/membre/parcours" : "#/membre/acces";
   return `<section class="panel a-decider" aria-labelledby="a-decider-titre">
     <h2 id="a-decider-titre">${total === 1 ? "1 choix à faire" : `${total} choix à faire`}</h2>
     <p>Rien ne change sans votre accord.</p>
@@ -999,6 +1089,7 @@ function carteDocument(personne, document) {
       <p class="meta">${echapper(document.organisme || "")}${parEquipe}</p>
       <p class="doc-etat">${etat.classe ? `<span class="${etat.classe}">${echapper(etat.texte)}</span>` : `<span>${echapper(etat.texte)}</span>`}${original ? `<span class="meta"> · ${echapper(original.replace(/\.$/, ""))}</span>` : ""}</p>
       <details class="doc-details"><summary>Partage et historique</summary>${controlePartage(personne, document)}${journalDocument(document)}${empreinte}</details>
+      ${htmlSourcesDocument(document, { visible: mentionsSourcesActuelles() })}
     </div>
     <div class="doc-actions">${verrouille ? `<p class="meta">Dépôt verrouillé</p>` : boutonVoirDocument(personne, document)}</div>
   </li>`;
@@ -1041,12 +1132,8 @@ function formulaireDepot(role) {
     : `<div class="field"><label for="depot-personne">Personne</label><select id="depot-personne" name="personne">${personnesOptions}</select></div>`;
   const partage = membre
     ? `<label class="ligne-choix"><input type="checkbox" name="partage"> Partager avec mon équipe d’accompagnement</label>`
-    : `<p class="meta">Si la personne a ouvert le partage, l’équipe le voit et la personne peut le retirer.</p>`;
-  const lede = membre
-    ? ""
-    : `<p class="lede">Déposez une pièce dans la banque de documents de la personne. Elle la voit tout de suite.</p>`;
-  return `${lede}
-    <form class="panel" id="depot-document" data-action="${action}" novalidate>
+    : "";
+  return `<form class="panel" id="depot-document" data-action="${action}" novalidate>
       <h2>${membre ? "Déposer un document" : "Déposer dans sa banque de documents"}</h2>
       ${choixPersonne}
       ${champFichier(fichierId)}
@@ -1075,8 +1162,7 @@ function vueDocumentsMembre(personne) {
   const groupes = Object.entries(CATEGORIES).map(([cle, titre]) => {
     const liste = documents.filter((document) => (document.categorie || "identite") === cle);
     if (!liste.length) return "";
-    const note = cle === "justice" ? `<p class="meta">Ces documents restent privés, sauf si vous les partagez vous-même.</p>` : "";
-    return `<section class="doc-groupe" aria-labelledby="doc-groupe-${cle}"><h3 id="doc-groupe-${cle}">${echapper(titre)} <span class="meta">${liste.length}</span></h3>${note}<ul class="liste-docs">${liste.map((document) => carteDocument(personne, document)).join("")}</ul></section>`;
+    return `<section class="doc-groupe" aria-labelledby="doc-groupe-${cle}"><h3 id="doc-groupe-${cle}">${echapper(titre)} <span class="meta">${liste.length}</span></h3><ul class="liste-docs">${liste.map((document) => carteDocument(personne, document)).join("")}</ul></section>`;
   }).join("");
   return `<div class="coffre-page">
     ${avisVerrou(personne)}
@@ -1087,79 +1173,47 @@ function vueDocumentsMembre(personne) {
       ${groupes || `<p class="empty-state">Aucun document pour le moment.</p>`}
     </section>
     <details class="panel replie" id="identite-replie"${identiteUi.ouvert || identiteUi.jeton ? " open" : ""}><summary>Montrer une pièce d’identité par code QR</summary><div class="replie-corps">${htmlIdentite(identiteUi, Date.now())}</div></details>
-    <p class="meta coffre-note">Le coffre se referme dès que vous quittez cette page.</p>
   </div>`;
-}
-
-function clavierTelephone(suspendu) {
-  const touches = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "*", "0", "#"];
-  const bloque = suspendu ? " disabled" : "";
-  // Comme sur un cellulaire : la touche 1 porte le symbole de la boîte vocale.
-  const boutons = touches.map((touche) => touche === "1"
-    ? `<button type="button" class="btn touche touche-vocale" data-touche="1" aria-label="1, boîte vocale"${bloque}>1<svg viewBox="0 0 24 12" aria-hidden="true"><circle cx="6" cy="6" r="4"/><circle cx="18" cy="6" r="4"/><path d="M6 10h12"/></svg></button>`
-    : `<button type="button" class="btn touche" data-touche="${echapper(touche)}"${bloque}>${echapper(touche)}</button>`).join("");
-  return `<section class="composeur panel" id="composeur"><h2>Composer un numéro</h2>
-    <div class="field"><label for="numero-compose">Numéro à appeler</label><div class="compose-ligne"><input id="numero-compose" inputmode="tel" autocomplete="off" maxlength="20" value="${echapper(numeroCompose)}"${bloque}><button type="button" class="btn" data-effacer-touche${bloque}>Effacer</button></div></div>
-    <div class="clavier" role="group" aria-label="Clavier téléphonique">${boutons}</div>
-    <div class="actions"><button type="button" class="btn primary" data-appeler-numero${bloque}>Appeler</button><button type="button" class="btn" data-tester-audio>Tester l’audio</button></div>
-  </section>`;
-}
-
-function panneauAppel() {
-  if (!appelUi) return "";
-  return `<section class="appel-encours panel" id="appel-encours"><p class="etiquette">Appel en cours</p><h2>${echapper(appelUi.nom)}</h2><p class="fait-valeur">${echapper(appelUi.numero)}</p><div class="actions"><button type="button" class="btn" data-raccrocher>Raccrocher</button></div></section>`;
 }
 
 function quandAppel(date) {
   return libelleJourRelatif(date, scenario.aujourdhui) || formaterDateCourte(date);
 }
 
-function htmlAppelsRecents(personne) {
-  const appels = Array.isArray(personne.appelsRecents) ? personne.appelsRecents : [];
-  const sensLibelle = { entrant: "Entrant", sortant: "Sortant", manque: "Manqué" };
-  const cartes = appels.map((appel) => {
-    const sens = sensLibelle[appel.sens] || "Sortant";
-    const classe = appel.sens === "manque" ? " appel-statut-manque" : "";
-    const organisme = appel.organisme ? `${echapper(appel.organisme)} · ` : "";
-    const duree = appel.duree ? ` · ${echapper(appel.duree)}` : "";
-    const heure = appel.heure ? ` · ${echapper(formaterHeure(appel.heure))}` : "";
-    return `<li class="appel-recent">
-      <div class="appel-recent-corps">
-        <p class="appel-nom">${echapper(appel.nom)}</p>
-        <p class="meta">${organisme}<span class="appel-statut${classe}">${sens}</span>${duree} · ${echapper(quandAppel(appel.date))}${heure}</p>
-      </div>
-      <button type="button" class="btn" data-composer-numero="${echapper(appel.numero)}" data-appel-nom="${echapper(appel.nom)}">Rappeler</button>
-    </li>`;
-  }).join("");
-  const corps = cartes
-    ? `<ul class="appels-liste">${cartes}</ul>`
-    : `<p class="empty-state">Aucun appel pour le moment.</p>`;
-  return `<section class="section panel" id="appels-recents"><h2>Appels récents</h2>${corps}</section>`;
-}
-
 function contactDuNumero(numero) {
-  return contactsPourRole(membreDemo(), "membre").find((contact) => contact.numero === numero) || null;
+  return contactsPourRole(membreDemo(), "membre").find((contact) => memeNumero(contact.numero, numero)) || null;
 }
 
-function vueTelephone(personne) {
+// Petit écran : composants Material Web (onglets, liste à plat, bouton Clavier). Sans eux, la page garde sa mise en page de bureau.
+const MEDIA_PETIT_ECRAN = "(max-width: 47.99rem)";
+function telephoneMateriel() {
+  return window.matchMedia(MEDIA_PETIT_ECRAN).matches && Boolean(customElements.get("md-primary-tab"));
+}
+let promesseMateriel = null;
+function chargerMateriel() {
+  if (!window.matchMedia(MEDIA_PETIT_ECRAN).matches) return Promise.resolve(false);
+  promesseMateriel ??= import("../vendor/material-web/material-web.js").then(() => true, () => false);
+  return promesseMateriel;
+}
+
+function vueTelephone(personne, segment) {
   const suspendu = depotVerrouille(personne);
-  const suspension = suspendu
-    ? `<p class="notice">La ligne est suspendue sur l’appareil perdu. Le numéro ${echapper(personne.numero)} reste le vôtre.</p>`
-    : "";
-  return `<div class="telephone-app">
-    <aside class="avis-appareil" role="note"><p><strong>Téléphoner d’ici</strong></p><p>Le téléphone fonctionne sur un téléphone, en acceptant les autorisations demandées, comme le micro. Il fonctionne aussi sur un ordinateur muni d’un casque d’écoute avec micro branché.</p></aside>
-    <div class="telephone-corps">
-      <div class="telephone-principal">
-        <article class="panel numero-carte"><p class="etiquette">Votre numéro</p><p class="fait-valeur">${echapper(personne.numero)}</p><p>Ce numéro reste le vôtre, même depuis le téléphone de l’accueil. Le message d’accueil est votre voix. Le NIP n’est pas affiché.</p></article>
-        ${suspension}
-        ${htmlCarteBoiteVocale(personne.vocaux)}
-        ${htmlAppelsRecents(personne)}
-        ${carnetContacts(personne)}
-        ${panneauRecuperation(personne, "membre")}
-      </div>
-      ${clavierTelephone(suspendu)}
-    </div>
-  </div>`;
+  const mobile = telephoneMateriel();
+  const contacts = contactsPourRole(personne, "membre");
+  const nonLus = (personne.vocaux || []).filter((vocal) => vocal.lu === false).length;
+  const etat = etatTelephone(segment);
+  return htmlPageTelephone({
+    segment,
+    numero: personne.numero,
+    suspendu,
+    nonLus,
+    mobile,
+    recents: etat.onglet === "recents" ? htmlRecents(personne.appelsRecents, { libelleJour: quandAppel, mobile }) : "",
+    contacts: etat.onglet === "contacts" ? htmlContacts(contacts, { mobile }) : "",
+    messagerie: etat.onglet === "messagerie" ? htmlMessagerieVocale(personne.vocaux, { formaterMoment: (date, heure) => formaterMoment(date, heure), mobile }) : "",
+    monNumero: etat.numero ? htmlMonNumero({ numero: personne.numero, suspendu, recuperation: panneauRecuperation(personne, "membre") }) : "",
+    clavier: htmlClavierTelephone({ numero: numeroCompose, suspendu, mobile }),
+  });
 }
 
 function phraseEnveloppes(nombre) {
@@ -1184,19 +1238,21 @@ function phrasePliIntervenant(pli) {
 }
 
 function panneauRecuperation(personne, role, options = {}) {
-  const relais = personne.relais || { organisme: "Lauberivière", confiance: "" };
+  const relais = personne.relais || { confiance: "" };
   const rec = personne.recuperation;
-  const avec = rec ? (rec.voie === "confiance" ? (rec.confiance || "votre personne de confiance") : rec.organisme) : "";
+  const aujourdhui = momentDemo(scenario).date;
   if (role === "membre") {
     const etat = rec?.etat === "confirmee"
       ? `C’est fait. Votre accès est rétabli ${formaterAvecArticle(rec.date, rec.heure)}.`
       : rec?.etat === "premiere-cle"
         ? "Votre identité est vérifiée. Une deuxième personne de l’équipe confirme, puis c’est fait."
-        : rec
-          ? `C’est prêt. Passez avec ${avec} pour retrouver votre accès, sans téléphone ni courriel.`
-          : "Vous pourrez retrouver votre accès sans téléphone ni courriel, avec quelqu’un de confiance.";
-    const actions = `<button type="button" class="btn primary" data-recuperation="relais">Avec ${echapper(relais.organisme)}</button><button type="button" class="btn" data-recuperation="confiance">Avec ${echapper(relais.confiance || "ma personne de confiance")}</button>`;
-    return `<section class="section" id="recuperation"><h2>Retrouver mon accès</h2><p>${echapper(etat)}</p>${rec?.etat === "confirmee" ? "" : `<div class="actions">${actions}</div>`}</section>`;
+        : rec?.voie === "intervenant" || rec?.voie === "relais"
+          ? "C’est prêt. Vous pouvez aller voir un·e intervenant·e."
+          : rec?.voie === "confiance"
+            ? "C’est prêt. Vous pouvez aller voir votre personne de confiance."
+            : "";
+    const actions = htmlChoixRecuperation({ confiance: relais.confiance });
+    return `<section class="section" id="recuperation"><h2>Retrouver mon accès</h2>${etat ? `<p>${echapper(etat)}</p>` : ""}${rec?.etat === "confirmee" ? "" : actions}</section>`;
   }
   const regle = `<p class="meta">Double clé : deux personnes de ${echapper(scenario.organisme.nom)} confirment. Vous, avec la personne devant vous, puis un collègue avec son propre code. Personne, seul, ne peut redonner un accès.</p>`;
   let corps;
@@ -1204,10 +1260,10 @@ function panneauRecuperation(personne, role, options = {}) {
     corps = `<p>Aucune récupération en cours. Elle se prépare quand la personne signale un appareil perdu.</p>`;
   } else if (rec.etat === "confirmee") {
     const cles = rec.premiereCle && rec.deuxiemeCle ? ` Clés : ${rec.premiereCle.nom} et ${rec.deuxiemeCle.nom}.` : "";
-    corps = `<p><span class="pill pill-repondue">Confirmée</span> ${echapper(formaterAvecArticle(rec.date, rec.heure))}, avec ${echapper(avec)}.${echapper(cles)}</p>`;
+    corps = `<p><span class="pill pill-repondue">Confirmée</span> ${echapper(formaterAvecArticle(rec.date, rec.heure))}.${echapper(cles)}</p>`;
   } else if (rec.etat === "premiere-cle") {
-    const options = COLLEGUES_DEMO
-      .filter((item) => item.organisme === scenario.organisme.nom && item.nom !== rec.premiereCle?.nom)
+    const collegues = personnelActif(personne).filter((item) => item.nom !== rec.premiereCle?.nom);
+    const options = collegues
       .map((item) => `<option value="${echapper(item.id)}">${echapper(item.nom)} · ${echapper(item.role)}</option>`).join("");
     corps = `<ol class="cles">
         <li><span class="pill pill-repondue">Clé 1</span> ${echapper(rec.premiereCle?.nom || "")}, ${echapper(formaterAvecArticle(rec.premiereCle?.date, rec.premiereCle?.heure))}</li>
@@ -1217,30 +1273,17 @@ function panneauRecuperation(personne, role, options = {}) {
         <input type="hidden" name="personne" value="${echapper(personne.id)}">
         <div class="field"><label for="cle-collegue-${echapper(personne.id)}">Collègue qui confirme</label><select id="cle-collegue-${echapper(personne.id)}" name="collegue">${options}</select></div>
         <div class="field"><label for="cle-code-${echapper(personne.id)}">Son code d’accès</label><input id="cle-code-${echapper(personne.id)}" name="code" type="password" inputmode="numeric" autocomplete="off" maxlength="12"></div>
-        <p class="meta demo-note">Démo : code de Julie Tremblay 482913, de Marc-André Lavoie 730551.</p>
+        <p class="meta demo-note">Démo : ${collegues.map((item) => `code de ${echapper(item.nom)} ${echapper(item.code)}`).join(", ")}.</p>
         <span class="field-error" id="erreur-cle-${echapper(personne.id)}" hidden></span>
         <div class="actions"><button class="btn primary" type="submit">Confirmer la deuxième clé</button></div>
       </form>`;
   } else {
-    corps = `<p>Préparée avec ${echapper(avec)} ${echapper(formaterAvecArticle(rec.date, rec.heure))}.</p>
+    corps = `<p>Préparée ${echapper(formaterAvecArticle(rec.date, rec.heure))}.</p>
       <div class="actions"><button type="button" class="btn primary" data-premiere-cle="${echapper(personne.id)}">Clé 1 : j’ai vérifié l’identité avec la personne</button></div>`;
   }
   return options.sansTitre
     ? `<section class="recuperation-corps" id="recuperation" aria-label="Récupération à double clé">${regle}${corps}</section>`
     : `<section class="section" id="recuperation"><h2>Récupération à double clé</h2>${regle}${corps}</section>`;
-}
-
-function carnetContacts(personne) {
-  const contacts = contactsPourRole(personne, "membre");
-  const cartes = contacts.map((contact) => `<article class="panel contact-carte"><div class="contact-identite"><h3>${echapper(contact.nom)}</h3><p class="meta">${echapper(contact.lien)} · ${echapper(contact.numero)}</p></div><div class="actions"><button type="button" class="btn primary" data-appel="${echapper(contact.id)}">Appeler</button><button type="button" class="btn" data-texto-contact="${echapper(contact.id)}">Texto</button><button type="button" class="btn" data-retirer-contact="${echapper(contact.id)}">Retirer</button></div></article>`).join("");
-  return `<section class="section" id="contacts-utiles"><h2>Mes contacts utiles</h2><p class="meta">Ce carnet vous appartient. L’équipe ne voit pas ces numéros.</p><div class="pile">${cartes || `<p class="empty-state">Aucun contact pour le moment.</p>`}</div>
-    <details class="panel replie"><summary>Ajouter un contact</summary><div class="replie-corps"><form class="panel" data-action="contact" novalidate>
-      <div class="field"><label for="contact-nom">Nom</label><input id="contact-nom" name="nom" maxlength="80"></div>
-      <div class="field"><label for="contact-lien">Lien</label><input id="contact-lien" name="lien" maxlength="80" placeholder="Proche, équipe, ressource"></div>
-      <div class="field"><label for="contact-numero">Numéro</label><input id="contact-numero" name="numero" maxlength="20"></div>
-      <span class="field-error" id="erreur-contact" hidden></span>
-      <div class="actions"><button class="btn primary" type="submit">Ajouter le contact</button></div>
-    </form></div></details></section>`;
 }
 
 function blocProcuration(personne) {
@@ -1344,6 +1387,7 @@ function vueTextos(personne) {
   }
   return htmlMessagerie(personne, {
     id: redige ? null : route.id,
+    mobile: telephoneMateriel(),
     nouveau: redige ? { contactId: texteUi.contactId || "" } : null,
     contacts: contactsPourRole(personne, "membre"),
   });
@@ -1516,6 +1560,95 @@ function zoneSuivi(personne) {
   </section>`;
 }
 
+function auteurIntervenant() {
+  return { nom: nomIntervenant(), organisme: scenario.organisme.nom, role: "intervenant" };
+}
+
+function zoneParcours(personne) {
+  const lien = `#/intervenant/personnes/${echapper(personne.id)}/parcours`;
+  if (!peutVoirParcours(personne, "intervenant", scenario.organisme.nom)) {
+    return `<section class="zone-usager" aria-labelledby="zone-parcours">
+      <h2 id="zone-parcours">Parcours</h2>
+      <p>Le parcours n’est pas partagé avec ${echapper(scenario.organisme.nom)}.</p>
+      <p class="meta">C’est ${echapper(personne.prenom)} qui choisit de le partager, dans son espace.</p>
+    </section>`;
+  }
+  const attente = questionsEnAttente(personne).length;
+  const recents = domainesSuivis(personne)
+    .map((d) => ({ d, actuel: stadeActuel(personne, d.id) }))
+    .filter((item) => item.actuel.stade)
+    .sort((a, b) => String(b.actuel.depuis).localeCompare(String(a.actuel.depuis)))
+    .slice(0, 3)
+    .map((item) => `<li>${echapper(item.d.nom)} : <strong>${echapper(stadeParcours(item.actuel.stade).nom)}</strong></li>`).join("");
+  return `<section class="zone-usager" aria-labelledby="zone-parcours">
+    <h2 id="zone-parcours">Parcours</h2>
+    ${recents ? `<ul class="liste-claire">${recents}</ul>` : `<p>Aucun repère noté pour le moment.</p>`}
+    <p class="meta">${attente ? `${attente} question${attente > 1 ? "s" : ""} en attente de réponse` : "Aucune question en attente"} · ${questionsTraitees(personne).length} réponse${questionsTraitees(personne).length > 1 ? "s" : ""} au dossier</p>
+    <div class="actions"><a class="btn primary" href="${lien}">Voir le parcours</a></div>
+  </section>`;
+}
+
+function vueParcoursMembre(personne) {
+  assurerParcours(personne);
+  const attente = questionsEnAttente(personne).map((question) => htmlQuestionMembre(question, personne)).join("");
+  return `<div class="parcours-page">
+    <p class="lede">Où vous en êtes, domaine par domaine. C’est vous qui validez chaque changement.</p>
+    ${attente ? `<section class="section parcours-section" id="a-repondre" aria-labelledby="a-repondre-titre"><h2 id="a-repondre-titre">À répondre</h2><p class="meta">Répondez quand vous voulez. Vous pouvez aussi ne pas répondre.</p><div class="pile">${attente}</div></section>` : ""}
+    <section class="section parcours-section" aria-labelledby="parcours-domaines-titre">
+      <h2 id="parcours-domaines-titre">Mes domaines</h2>
+      ${htmlPrincipes("#/membre/parcours/echelle")}
+      ${htmlCartes(personne, { role: "membre", personneId: personne.id, prenom: personne.prenom, mentionsSources: mentionsSourcesActuelles() })}
+      ${htmlLegende()}
+    </section>
+    <section class="section parcours-section" aria-labelledby="parcours-frise-titre">
+      <h2 id="parcours-frise-titre">Ce qui a changé</h2>
+      <div class="panel">${htmlFrise(personne, { role: "membre" })}</div>
+    </section>
+    <section class="section parcours-section" aria-labelledby="parcours-qr-titre">
+      <h2 id="parcours-qr-titre">Mes réponses</h2>
+      <div class="panel">${htmlHistoriqueQuestions(personne, { role: "membre" })}</div>
+    </section>
+    <div class="parcours-reglages">
+      ${htmlPartage(personne)}
+      ${htmlDomainesSuivis(personne)}
+    </div>
+  </div>`;
+}
+
+function vueParcoursIntervenant(personne) {
+  const retour = `<p class="fil"><a href="#/intervenant/personnes/${echapper(personne.id)}">Retour à ${echapper(nomComplet(personne))}</a></p>`;
+  if (!peutVoirParcours(personne, "intervenant", scenario.organisme.nom)) {
+    return `<p class="notice">${echapper(personne.prenom)} n’a pas partagé son parcours avec ${echapper(scenario.organisme.nom)}. Il faut un accès actif et son accord, donné dans son espace.</p>${retour}`;
+  }
+  assurerParcours(personne);
+  const attente = htmlAttenteIntervenant(personne);
+  return `<div class="parcours-page">
+    ${retour}
+    <p class="lede">Ce que ${echapper(personne.prenom)} a validé, domaine par domaine. Vos propositions attendent son accord.</p>
+    <section class="section parcours-section" aria-labelledby="parcours-domaines-titre">
+      <h2 id="parcours-domaines-titre">Domaines</h2>
+      ${htmlPrincipes("#/intervenant/parcours/echelle")}
+      ${htmlCartes(personne, { role: "intervenant", personneId: personne.id, prenom: personne.prenom, mentionsSources: mentionsSourcesActuelles() })}
+      ${htmlLegende("intervenant")}
+    </section>
+    <div class="parcours-duo">
+      <section class="section parcours-section" aria-labelledby="parcours-questions-titre">
+        <h2 id="parcours-questions-titre">Poser une question à ${echapper(personne.prenom)}</h2>
+        ${htmlComposer(personne)}
+        ${attente ? `<div class="panel parcours-envoyees"><h3>En attente de réponse</h3>${attente}</div>` : ""}
+      </section>
+      <section class="section parcours-section" aria-labelledby="parcours-qr-titre">
+        <h2 id="parcours-qr-titre">Questions et réponses</h2>
+        <div class="panel">${htmlHistoriqueQuestions(personne, { role: "intervenant" })}</div>
+      </section>
+    </div>
+    <section class="section parcours-section" aria-labelledby="parcours-frise-titre">
+      <h2 id="parcours-frise-titre">Ce qui a changé</h2>
+      <div class="panel">${htmlFrise(personne, { role: "intervenant" })}</div>
+    </section>
+  </div>`;
+}
+
 function zoneBillets(personne) {
   const ouverts = billetsPersonne(personne).filter((billet) => billet.statut !== "regle");
   const premier = ouverts[0];
@@ -1622,6 +1755,7 @@ function vueEspaceUsager(personne) {
       ${zoneMessages(personne)}
       ${zoneDocuments(personne)}
       ${zoneSuivi(personne)}
+      ${zoneParcours(personne)}
       ${zoneBillets(personne)}
       ${zoneConformite(personne)}
     </div>
@@ -1686,7 +1820,7 @@ function vueDocumentsIntervenant() {
         : document.pdf
           ? `<button type="button" class="btn" data-ouvrir-pdf="${echapper(document.pdf)}" data-pdf-titre="${echapper(document.nom)}">Ouvrir</button>`
           : `<button type="button" class="btn" data-voir="${echapper(document.id)}" data-personne="${echapper(personne.id)}">Voir le spécimen</button>`;
-      return `<div class="texte-libre"><strong>${echapper(document.nom)}</strong> — ${echapper(apercuIntervenant(personne, document))} ${htmlBadgesPartage(personne, document)} ${pdf}</div>`;
+      return `<div class="texte-libre"><strong>${echapper(document.nom)}</strong> — ${echapper(apercuIntervenant(personne, document))} ${htmlBadgesPartage(personne, document)} ${pdf}${htmlSourcesDocument(document, { visible: mentionsSourcesActuelles() })}</div>`;
     }).join("");
     cartes.push(`<article class="panel">${pastilleAccesEquipe(personne)}<h2><a class="nom-lien" href="#/intervenant/personnes/${echapper(personne.id)}">${echapper(nomComplet(personne))}</a></h2>${corps}</article>`);
   }
@@ -2274,9 +2408,9 @@ function vueSupport(role) {
 
 function vueMessages(personne, sous, id) {
   const canal = sous || "courriel";
-  // Les messages vocaux sont « écoutés » quand on ouvre la boîte vocale, pas le téléphone.
-  if (canal === "telephone" && id === "boite-vocale") {
-    const html = htmlBoiteVocale(personne.vocaux);
+  // Les messages vocaux sont « écoutés » quand on ouvre la messagerie vocale, pas le téléphone.
+  if (canal === "telephone" && etatTelephone(id).onglet === "messagerie" && !etatTelephone(id).clavier && !etatTelephone(id).numero) {
+    const html = vueTelephone(personne, id);
     if (marquerVocauxLus(personne)) sauvegarder();
     return html;
   }
@@ -2285,7 +2419,7 @@ function vueMessages(personne, sous, id) {
     if (marque.change) sauvegarder();
   }
   // Chaque canal a sa propre entrée dans le menu : plus d’onglets ici, la place va au contenu.
-  if (canal === "telephone") return vueTelephone(personne);
+  if (canal === "telephone") return vueTelephone(personne, id);
   if (canal === "textos") return vueTextos(personne);
   return vueCourrielMembre(personne, id);
 }
@@ -2357,15 +2491,23 @@ function vueNotes(role) {
   }) : ""}`;
 }
 
+// Petit écran : l’en-tête fait office de barre d’application. Nouveau message et conversation portent leur propre titre.
+function titreMobileTextos(route) {
+  if (route.role !== "membre" || route.vue !== "messages" || route.sous !== "textos" || !route.id || !telephoneMateriel()) return "";
+  if (route.id === "nouveau") return "Nouveau message";
+  return assurerConversations(membreDemo()).find((conversation) => conversation.id === route.id)?.nom || "";
+}
+
 function titreDe(route) {
   if (!routeValide(route)) return "Page introuvable";
   if (route.role === "membre") {
     const personne = membreDemo();
     return {
       accueil: `Bonjour ${personne.prenom}`,
-      messages: route.sous === "telephone" && route.id === "boite-vocale" ? "Boîte vocale" : { textos: "Messagerie texte", telephone: "Téléphone" }[route.sous] || "Courriel",
+      messages: route.sous === "telephone" && route.id === "numero" ? "Mon numéro" : { textos: "Messagerie texte", telephone: "Téléphone" }[route.sous] || "Courriel",
       papiers: "Courrier et documents",
       agenda: "Agenda",
+      parcours: route.sous === "echelle" ? "Sur quoi repose cette échelle" : "Mon parcours",
       notes: "Notes",
       acces: route.sous === "signer" ? "Lire et signer" : "Accès",
       pres: "Près d’ici",
@@ -2374,6 +2516,7 @@ function titreDe(route) {
   }
   if (route.vue === "personnes" && route.id) {
     const personne = trouverPersonne(personnes, route.id);
+    if (personne && route.sous === "parcours") return "Parcours";
     return personne ? nomComplet(personne) : "Personne introuvable";
   }
   return {
@@ -2384,6 +2527,7 @@ function titreDe(route) {
     acces: "Accès",
     papiers: "Courrier et documents",
     pres: "Près d’ici",
+    parcours: "Sur quoi repose cette échelle",
     support: route.sous === "perte" ? "Perte ou vol" : route.sous && trouverBillet(personnes, route.sous) ? `Billet ${route.sous}` : "Support",
   }[route.vue];
 }
@@ -2398,6 +2542,7 @@ function corpsDe(route) {
     if (route.vue === "messages") return vueMessages(personne, route.sous, route.id);
     if (route.vue === "papiers") return vuePapiers("membre", route.sous);
     if (route.vue === "agenda") return vueAgendaMembre();
+    if (route.vue === "parcours") return route.sous === "echelle" ? htmlEchelle("#/membre/parcours") : vueParcoursMembre(personne);
     if (route.vue === "notes") return vueNotes("membre");
     if (route.vue === "acces") return vueAccesMembre(personne);
     if (route.vue === "pres") return vuePres("membre");
@@ -2410,6 +2555,7 @@ function corpsDe(route) {
     if (!route.id) return vueEntreeUsagers();
     const personne = trouverPersonne(personnes, route.id);
     if (!personne) return `<p class="notice">Cet usager n’est pas dans la démo.</p><p class="fil"><a href="#/intervenant/tableau">Tous les usagers</a></p>`;
+    if (route.sous === "parcours") return vueParcoursIntervenant(personne);
     return vueFiche(personne);
   }
   if (route.vue === "agenda") return vueAgendaIntervenant();
@@ -2418,6 +2564,7 @@ function corpsDe(route) {
   if (route.vue === "papiers") return vuePapiers("intervenant", route.sous);
   if (route.vue === "pres") return vuePres("intervenant");
   if (route.vue === "support") return vueSupport("intervenant");
+  if (route.vue === "parcours") return htmlEchelle("#/intervenant/tableau", "intervenant");
   return vueInconnue("intervenant");
 }
 
@@ -2679,6 +2826,130 @@ function afficherSortie() {
   titreEl.focus({ preventScroll: true });
 }
 
+// En-tête du Téléphone (petit écran) : le numéro de la personne sous le titre, à la place de la pastille « Mon numéro ».
+function majSousTitre(route) {
+  const lien = document.getElementById("titre-sous");
+  if (!lien) return;
+  const etat = route.role === "membre" && route.vue === "messages" && route.sous === "telephone" ? etatTelephone(route.id) : null;
+  const visible = Boolean(etat) && !etat.clavier && !etat.numero;
+  lien.hidden = !visible;
+  lien.innerHTML = visible
+    ? `<span>Mon numéro</span> <span class="titre-sous-numero">${echapper(formaterNumeroNA(membreDemo()?.numero || ""))}</span>`
+    : "";
+}
+
+// Bouton Clavier (Material) : étendu en haut de la liste et en remontant, réduit en rond en descendant.
+// Sous 360 px il reste rond : étendu, il toucherait les boutons d’appel des Contacts.
+let dernierDefilement = 0;
+function peindreBoutonClavier(enDefilement = false) {
+  const cadre = document.querySelector(".admin-cadre");
+  const y = cadre ? cadre.scrollTop : 0;
+  if (enDefilement && Math.abs(y - dernierDefilement) < 6) return;
+  const descend = enDefilement && y > dernierDefilement;
+  dernierDefilement = y;
+  const assezLarge = window.matchMedia("(min-width: 22.5rem)").matches;
+  const etendu = assezLarge && (y < 24 || !descend);
+  const bouton = document.querySelector(".tel-bouton-clavier, .msg-bouton-nouveau");
+  if (!bouton) return;
+  if (etendu) bouton.setAttribute("label", bouton.dataset.libelle || "Clavier");
+  else bouton.removeAttribute("label");
+}
+
+/* ---------- Messagerie (petit écran) : destinataire en pastille, saisie ancrée, clavier virtuel ---------- */
+
+function majEnvoiMessage(form) {
+  const bouton = form?.querySelector(".msg-envoyer");
+  if (!bouton) return;
+  const texte = String(form.elements.texte?.value || "").trim();
+  const destinataire = form.dataset.action === "texto-nouveau"
+    ? Boolean(form.elements.contact?.value || String(form.elements.destinataire?.value || "").trim())
+    : true;
+  bouton.disabled = !(texte && destinataire);
+}
+
+function ajusterSaisie(textarea) {
+  if (!textarea) return;
+  textarea.style.height = "auto";
+  textarea.style.height = `${Math.min(textarea.scrollHeight, 128)}px`;
+}
+
+function filtrerContactsMessage(form) {
+  const question = String(form.elements.destinataire?.value || "").trim().toLocaleLowerCase("fr");
+  for (const ligne of form.querySelectorAll(".msg-contact")) ligne.hidden = Boolean(question) && !ligne.dataset.recherche.includes(question);
+}
+
+// La pastille remplace le champ quand un contact est choisi, ou qu’un nom ou un numéro est validé.
+function peindreDestinataire(focusTexte = false) {
+  const form = document.querySelector(".msg-nouveau");
+  if (!form) return;
+  const champ = form.elements.destinataire;
+  const contact = form.elements.contact;
+  const nom = String(champ.value || "").trim();
+  const pastille = Boolean((contact.value || champ.dataset.pastille) && nom);
+  const zone = form.querySelector(".msg-pastilles");
+  const deja = zone.querySelector("md-input-chip")?.getAttribute("label");
+  if (pastille && deja !== nom) zone.innerHTML = `<md-input-chip class="msg-pastille" label="${echapper(nom)}" aria-label-remove="Retirer ${echapper(nom)}" remove-only></md-input-chip>`;
+  if (!pastille) zone.innerHTML = "";
+  zone.hidden = !pastille;
+  champ.hidden = pastille;
+  form.querySelector(".msg-contacts").hidden = pastille;
+  if (!pastille) filtrerContactsMessage(form);
+  majEnvoiMessage(form);
+  if (focusTexte && pastille) document.getElementById("texte-nouveau")?.focus();
+}
+
+function retirerDestinataire() {
+  const form = document.querySelector(".msg-nouveau");
+  if (!form) return;
+  form.elements.contact.value = "";
+  form.elements.destinataire.value = "";
+  delete form.elements.destinataire.dataset.pastille;
+  texteUi.contactId = "";
+  peindreDestinataire();
+  form.elements.destinataire.focus();
+  brouillonDiffere();
+}
+
+function validerDestinataire(form) {
+  const champ = form.elements.destinataire;
+  const texte = String(champ.value || "").trim();
+  if (!texte) return;
+  const visibles = [...form.querySelectorAll(".msg-contact")].filter((ligne) => !ligne.hidden);
+  if (visibles.length === 1) {
+    form.elements.contact.value = visibles[0].dataset.choisirContact;
+    champ.value = visibles[0].dataset.contactNom;
+  } else champ.dataset.pastille = "1";
+  peindreDestinataire(true);
+  brouillonDiffere();
+}
+
+function preparerMessagerieMateriel() {
+  for (const form of document.querySelectorAll(".msg-materiel")) {
+    ajusterSaisie(form.elements.texte);
+    majEnvoiMessage(form);
+  }
+  peindreDestinataire();
+  if (document.querySelector(".msg-fil")) {
+    const cadre = document.querySelector(".admin-cadre");
+    cadre?.scrollTo({ top: 1e7, behavior: "instant" });
+  }
+}
+
+// Clavier virtuel : la barre du bas s’efface pendant la saisie, et la zone de saisie suit le bord du clavier
+// quand le navigateur ne redimensionne pas la page (interactive-widget=resizes-content le fait déjà ailleurs).
+function majClavierVirtuel() {
+  const vv = window.visualViewport;
+  const actif = document.activeElement;
+  const saisie = Boolean(actif?.closest?.(".msg-materiel")) && /^(INPUT|TEXTAREA)$/.test(actif.tagName);
+  document.body.classList.toggle("clavier-ouvert", saisie);
+  const recouvre = vv && saisie ? Math.max(0, Math.round(document.documentElement.clientHeight - vv.height - vv.offsetTop)) : 0;
+  document.documentElement.style.setProperty("--clavier-recouvrement", `${recouvre}px`);
+  if (saisie && document.querySelector(".msg-fil")) {
+    const cadre = document.querySelector(".admin-cadre");
+    cadre?.scrollTo({ top: 1e7, behavior: "instant" });
+  }
+}
+
 function afficher(options = {}) {
   if (sortieEnCours) return;
   // Le formulaire va être remplacé : ce qui est tapé part d’abord dans les brouillons.
@@ -2691,7 +2962,7 @@ function afficher(options = {}) {
   }
   const route = lireRoute();
   journaliserVues(route);
-  const titre = titreDe(route);
+  const titre = titreMobileTextos(route) || titreDe(route);
   document.body.dataset.vue = route.role;
   document.body.dataset.ecran = routeValide(route) ? route.vue : "";
   const titreEl = document.getElementById("titre");
@@ -2705,16 +2976,25 @@ function afficher(options = {}) {
   document.getElementById("marque-mobile").textContent = marque;
   majSelecteur(route.role);
   // Le contenu d’abord (il marque ce qui est lu), puis le menu et ses compteurs.
+  arreterLectureVocale();
   document.getElementById("admin-main").innerHTML = figerDates(corpsDe(route));
   reprendreSaisies();
   document.body.dataset.canal = route.role === "membre" && route.vue === "messages" ? (route.sous || "courriel") : "";
   remplirNavigation(route);
+  synchroniserReglageSources();
+  majSousTitre(route);
+  peindreBoutonClavier();
+  preparerMessagerieMateriel();
+  majClavierVirtuel();
   preparerCanevasSignature();
   const bulles = document.querySelector(".bulles");
   if (bulles) bulles.scrollTop = bulles.scrollHeight;
   const focus = options.focus || (route.sous === "consentements" ? "qui-voit-quoi" : "");
   if (focus === "onglet-courant") {
-    document.querySelector("#admin-main [role='tab'][aria-selected='true']")?.focus({ preventScroll: true });
+    const onglet = document.querySelector("#admin-main [role='tab'][aria-selected='true'], #admin-main md-primary-tab[active]");
+    // Un composant Material n’accepte le focus qu’une fois son premier rendu terminé.
+    if (onglet?.updateComplete) onglet.updateComplete.then(() => onglet.focus({ preventScroll: true }));
+    else onglet?.focus({ preventScroll: true });
     garderFocusSelecteur = false;
     return;
   }
@@ -2895,7 +3175,7 @@ const CHAINES_ALTCHA_ENVOI = {
   error: "Échec de la vérification. Réessayez.",
   expired: "La vérification a expiré. Réessayez.",
   verificationRequired: "Vérification requise.",
-  waitAlert: "Vérification en cours. Veuillez patienter.",
+  waitAlert: "",
 };
 
 function envoyerApresVerification(form) {
@@ -3164,7 +3444,7 @@ function fermerAppel({ duree = "Moins d’une minute", message = "" } = {}) {
   appelUi = null;
   const boite = document.getElementById("appel-plein");
   if (boite?.open) boite.close();
-  afficher({ focus: "composeur" });
+  afficher({ focus: "composeur", repli: ["panneau-telephone", "titre"] });
   if (message) toast(message);
 }
 
@@ -3176,6 +3456,63 @@ function echecAppel() {
   jouerTonaliteEchec();
   peindreAppel(maintenant);
   appelMinuterie = setTimeout(() => fermerAppel({ duree: "Appel non abouti" }), DELAI_RETOUR_MS);
+}
+
+function afficherNumeroCompose() {
+  const champ = document.getElementById("numero-compose");
+  if (!champ) return;
+  champ.value = formaterNumeroNA(numeroCompose);
+  // Le focus reste sur la touche pressée : pas de cadre de focus qui saute sur le numéro. Le lecteur d’écran l’entend.
+  const annonce = document.getElementById("numero-annonce");
+  if (annonce) annonce.textContent = champ.value ? `Numéro : ${champ.value}` : "Numéro effacé";
+}
+
+// Messagerie vocale : la lecture est simulée (la démo n’a pas d’enregistrement audio). Un seul message à la fois.
+let lectureVocale = { id: "", depart: 0, duree: 0, minuterie: 0 };
+
+function arreterLectureVocale() {
+  if (lectureVocale.minuterie) clearInterval(lectureVocale.minuterie);
+  const ancien = lectureVocale.id
+    ? document.querySelector(`[data-lire-vocal="${CSS.escape(lectureVocale.id)}"]`)
+    : null;
+  if (ancien) {
+    ancien.setAttribute("aria-pressed", "false");
+    if ("selected" in ancien) ancien.selected = false;
+    ancien.closest("[data-vocal]")?.removeAttribute("data-lecture");
+  }
+  lectureVocale = { id: "", depart: 0, duree: 0, minuterie: 0 };
+}
+
+function basculerLectureVocale(bouton) {
+  const id = bouton.dataset.lireVocal;
+  const etaitEnCours = lectureVocale.id === id;
+  arreterLectureVocale();
+  const ligne = bouton.closest("[data-vocal]");
+  if (etaitEnCours) {
+    // Pause : la barre revient au début, comme un message qu’on réécoute.
+    const barre = ligne?.querySelector(".tel-progression");
+    if (barre) barre.value = 0;
+    const temps = ligne?.querySelector("[data-vocal-temps]");
+    if (temps) temps.textContent = formaterMinuteur(0);
+    return;
+  }
+  const duree = Math.max(1, Number(bouton.dataset.duree) || 1);
+  bouton.setAttribute("aria-pressed", "true");
+  if ("selected" in bouton) bouton.selected = true;
+  ligne?.setAttribute("data-lecture", "1");
+  lectureVocale = { id, depart: Date.now(), duree, minuterie: 0 };
+  lectureVocale.minuterie = setInterval(() => {
+    const ecoule = Math.min(duree, (Date.now() - lectureVocale.depart) / 1000);
+    const barre = ligne?.querySelector(".tel-progression");
+    if (barre) barre.value = ecoule;
+    const temps = ligne?.querySelector("[data-vocal-temps]");
+    if (temps) temps.textContent = formaterMinuteur(ecoule);
+    if (ecoule >= duree) {
+      arreterLectureVocale();
+      if (barre) barre.value = 0;
+      if (temps) temps.textContent = formaterMinuteur(0);
+    }
+  }, 250);
 }
 
 function lancerAppel(nom, numero) {
@@ -3194,19 +3531,19 @@ function lancerAppel(nom, numero) {
   if (appelUi?.id) cloreAppelRecent(personnes, personne.id, appelUi.id);
   const contact = contactDuNumero(propre);
   const indique = String(nom || "").trim();
-  const nomConnu = indique && indique !== propre ? indique : (contact?.nom || "");
+  const nomConnu = indique && indique !== propre && indique !== formaterNumeroNA(propre) ? indique : (contact?.nom || "");
   const moment = momentDemo(scenario);
   const resultat = ajouterAppelRecent(personnes, personne.id, {
     sens: "sortant",
-    nom: nomConnu || propre,
+    nom: nomConnu || formaterNumeroNA(propre),
     organisme: contact?.lien || "",
-    numero: propre,
+    numero: formaterNumeroNA(propre),
     date: moment.date,
     heure: moment.heure,
   });
-  numeroCompose = propre;
+  numeroCompose = nettoyerNumero(propre);
   const depart = Date.now();
-  appelUi = { ...creerAppel({ nom: nomConnu, numero: propre, maintenant: depart }), id: resultat.appel?.id || "" };
+  appelUi = { ...creerAppel({ nom: nomConnu, numero: formaterNumeroNA(propre), maintenant: depart }), id: resultat.appel?.id || "" };
   if (resultat.ok) sauvegarder();
   demarrerSonnerie({ hautParleur: false });
   peindreAppel(depart);
@@ -3326,6 +3663,23 @@ function gererClicInterface(event) {
     } else afficher({ focus: "texte-courriel" });
     return true;
   }
+  if (event.target.closest(".tel-fab")) focusDiffere = "numero-compose";
+  const boutonClavier = event.target.closest(".tel-bouton-clavier");
+  if (boutonClavier) {
+    focusDiffere = "numero-compose";
+    location.hash = boutonClavier.dataset.href;
+    return true;
+  }
+  const deplierVocal = event.target.closest("[data-deplier-vocal]");
+  if (deplierVocal) {
+    const corps = document.getElementById(`vocal-corps-${deplierVocal.dataset.deplierVocal}`);
+    // Les composants Material déplacent les attributs aria-* de l’hôte vers leur bouton interne : l’état se lit sur le corps.
+    const ouvrir = corps ? corps.hidden : deplierVocal.dataset.ouvert !== "true";
+    deplierVocal.setAttribute("aria-expanded", String(ouvrir));
+    deplierVocal.dataset.ouvert = String(ouvrir);
+    if (corps) corps.hidden = !ouvrir;
+    return true;
+  }
   const supprimerVocal = event.target.closest("[data-supprimer-vocal]");
   if (supprimerVocal) {
     const personne = membreDemo();
@@ -3427,32 +3781,29 @@ function gererClicInterface(event) {
   }
   const touche = event.target.closest("[data-touche]");
   if (touche && !touche.disabled) {
-    if (numeroCompose.length < 20) numeroCompose += touche.dataset.touche;
+    if (numeroCompose.length < 20) numeroCompose = nettoyerNumero(`${numeroCompose}${touche.dataset.touche}`);
     jouerTouche(touche.dataset.touche);
-    const champ = document.getElementById("numero-compose");
-    if (champ) {
-      champ.value = numeroCompose;
-      champ.focus();
-    }
+    afficherNumeroCompose();
     return true;
   }
   if (event.target.closest("[data-effacer-touche]")) {
     numeroCompose = numeroCompose.slice(0, -1);
-    const champ = document.getElementById("numero-compose");
-    if (champ) {
-      champ.value = numeroCompose;
-      champ.focus();
-    }
+    afficherNumeroCompose();
     return true;
   }
   if (event.target.closest("[data-appeler-numero]")) {
-    // 1, ou son propre numéro : la boîte vocale, comme sur un cellulaire.
+    // 1, ou son propre numéro : la messagerie vocale, comme sur un cellulaire.
     if (composeBoiteVocale(numeroCompose, membreDemo()?.numero)) {
       numeroCompose = "";
-      location.hash = ROUTE_BOITE_VOCALE;
+      location.hash = `${ROUTE_TELEPHONE}/boite-vocale`;
       return true;
     }
     lancerAppel(numeroCompose, numeroCompose);
+    return true;
+  }
+  const lireVocal = event.target.closest("[data-lire-vocal]");
+  if (lireVocal) {
+    basculerLectureVocale(lireVocal);
     return true;
   }
   const composer = event.target.closest("[data-composer-numero]");
@@ -3484,7 +3835,7 @@ function gererClicInterface(event) {
   const toucheAppel = event.target.closest("[data-touche-appel]");
   if (toucheAppel && appelUi) {
     jouerTouche(toucheAppel.dataset.toucheAppel, { hautParleur: appelUi.hautParleur });
-    appelUi = { ...appelUi, numero: `${appelUi.numero}${toucheAppel.dataset.toucheAppel}`.slice(0, 20) };
+    appelUi = { ...appelUi, numero: formaterNumeroNA(`${nettoyerNumero(appelUi.numero)}${toucheAppel.dataset.toucheAppel}`.slice(0, 20)) };
     peindreAppel();
     return true;
   }
@@ -3501,6 +3852,14 @@ function gererClicInterface(event) {
   if (choisirContact) {
     const input = document.getElementById("dest-texte");
     const hidden = document.getElementById("contact-choisi");
+    if (input && hidden && choisirContact.classList.contains("msg-contact")) {
+      hidden.value = choisirContact.dataset.choisirContact;
+      input.value = choisirContact.dataset.contactNom || "";
+      texteUi.contactId = hidden.value;
+      peindreDestinataire(true);
+      brouillonDiffere();
+      return true;
+    }
     if (input && hidden) {
       const deja = hidden.value === choisirContact.dataset.choisirContact;
       hidden.value = deja ? "" : choisirContact.dataset.choisirContact;
@@ -3771,6 +4130,34 @@ function nomsPourCapture() {
 }
 
 function onClic(event) {
+  const simuler = event.target.closest("[data-sources-simuler]");
+  if (simuler) {
+    const champ = simuler.closest(".sources-reglage")?.querySelector("[data-sources-simuler-jours]");
+    simulerAncienneteSources(localStorage, aujourdHuiSources(), Number(champ?.value));
+    afficher();
+    toast("Délai simulé. Les mentions suivent maintenant cette date de première visite.");
+    return;
+  }
+  const decliner = event.target.closest("[data-parcours-decliner]");
+  if (decliner) {
+    const resultat = declinerQuestion(personnes, scenario.membreDemo, decliner.dataset.parcoursDecliner, momentDemo(scenario));
+    if (resultat.ok) {
+      sauvegarder();
+      afficher({ focus: "titre" });
+      toast("C’est noté. Personne ne vous le redemandera sans raison.");
+    }
+    return;
+  }
+  const retirer = event.target.closest("[data-parcours-retirer]");
+  if (retirer) {
+    const resultat = retirerQuestion(personnes, retirer.dataset.personne, retirer.dataset.parcoursRetirer, auteurIntervenant());
+    if (resultat.ok) {
+      sauvegarder();
+      afficher({ focus: "parcours-questions-titre" });
+      toast("Question retirée.");
+    }
+    return;
+  }
   if (event.target.closest("#quitter-rapidement")) {
     quitterRapidement();
     return;
@@ -4046,15 +4433,16 @@ function onClic(event) {
     sauvegarder();
     afficher({ focus: "recuperation" });
     toast(resultat.personne.recuperation.voie === "confiance"
-      ? "Récupération préparée avec votre personne de confiance."
-      : "Récupération préparée avec le relais de confiance.");
+      ? "C’est prêt. Vous pouvez aller voir votre personne de confiance."
+      : "C’est prêt. Vous pouvez aller voir un·e intervenant·e.");
     return;
   }
   const premiereCle = event.target.closest("[data-premiere-cle]");
   if (premiereCle) {
     const resultat = poserPremiereCle(personnes, premiereCle.dataset.premiereCle, nomIntervenant(), momentDemo(scenario));
     if (!resultat.ok) {
-      toast("Préparez d’abord la récupération avec la personne.");
+      sauvegarder();
+      toast(resultat.erreur === "inactif" ? "Cette personne ne peut pas poser la première clé." : "Préparez d’abord la récupération avec la personne.");
       return;
     }
     sauvegarder();
@@ -4180,6 +4568,42 @@ function onClic(event) {
 }
 
 function onChangement(event) {
+  if (event.target.matches("[data-sources-choix]")) {
+    reglerChoixSources(localStorage, aujourdHuiSources(), event.target.dataset.sourcesChoix);
+    afficher();
+    return;
+  }
+  if (event.target.matches("[data-sources-delai]")) {
+    reglerDelaiSources(localStorage, aujourdHuiSources(), Number(event.target.value));
+    afficher();
+    return;
+  }
+  if (event.target.id === "parcours-modele") {
+    appliquerModele(event.target.form, event.target.value);
+    return;
+  }
+  if (event.target.matches("#parcours-composer input[name=type]")) {
+    basculerTypeComposer(event.target.form);
+    return;
+  }
+  if (event.target.matches("[data-parcours-partage]")) {
+    const resultat = reglerPartageParcours(personnes, scenario.membreDemo, event.target.dataset.parcoursPartage, event.target.checked, momentDemo(scenario));
+    if (!resultat.ok) {
+      event.target.checked = !event.target.checked;
+      return;
+    }
+    sauvegarder();
+    toast(event.target.checked ? `Parcours partagé avec ${event.target.dataset.parcoursPartage}.` : `${event.target.dataset.parcoursPartage} ne voit plus votre parcours.`);
+    return;
+  }
+  if (event.target.matches("md-tabs.tel-onglets")) {
+    const href = event.target.activeTab?.dataset.href;
+    if (href && location.hash !== href) {
+      focusOngletClavier = true;
+      location.hash = href;
+    }
+    return;
+  }
   if (event.target.matches("[data-acces-complet], [data-acces-standard]")) {
     appliquerAccesComplet(event.target);
     return;
@@ -4534,12 +4958,118 @@ async function signerDepuisFormulaire(form, donnees, moment) {
   toast("Consentement signé. L’accès est accordé.");
 }
 
+const ERREURS_PARCOURS = {
+  titre: "Écrivez la question (au moins quelques mots).",
+  type: "Choisissez un type de réponse.",
+  options: "Donnez au moins deux choix, un par ligne (huit au plus ; de trois à sept pour une échelle).",
+  domaine: "Ce domaine n’est pas suivi.",
+  acces: "Le parcours n’est pas partagé avec votre organisme.",
+  stade: "Choisissez un stade.",
+  pareil: "C’est déjà le stade actuel.",
+  deja: "Une proposition attend déjà une réponse pour ce domaine.",
+  vide: "Choisissez une réponse, ou touchez « Je préfère ne pas répondre ».",
+  precision: "Précisez « Autre ».",
+  "un-seul": "Un seul choix pour cette question.",
+};
+
+function envoyerParcours(form, donnees, moment) {
+  const action = form.dataset.action;
+  const erreur = (code, selecteur) => montrerErreur(form, ERREURS_PARCOURS[code] || "Vérifiez le formulaire.", selecteur);
+  if (action === "parcours-question") {
+    const personneId = String(donnees.get("personne") || "");
+    const resultat = envoyerQuestion(personnes, personneId, {
+      modele: donnees.get("modele"),
+      type: donnees.get("type"),
+      titre: donnees.get("titre"),
+      options: donnees.get("options"),
+      autre: donnees.get("autre") === "1",
+      domaine: donnees.get("domaine"),
+      contexte: donnees.get("contexte"),
+    }, moment, auteurIntervenant());
+    if (!resultat.ok) {
+      erreur(resultat.erreur, resultat.erreur === "options" ? "#parcours-options" : "#parcours-titre");
+      return;
+    }
+    sauvegarder();
+    const personne = trouverPersonne(personnes, personneId);
+    afficher({ focus: "parcours-questions-titre" });
+    toast(`Question envoyée à ${personne?.prenom || "la personne"}. Elle est dans ses choix à faire.`);
+    return;
+  }
+  if (action === "parcours-proposer") {
+    const personneId = String(donnees.get("personne") || "");
+    const resultat = proposerStade(personnes, personneId, {
+      domaine: donnees.get("domaine"),
+      stade: donnees.get("stade"),
+      motif: donnees.get("motif"),
+    }, moment, auteurIntervenant());
+    if (!resultat.ok) {
+      erreur(resultat.erreur, "input[name=stade]:not(:disabled)");
+      return;
+    }
+    sauvegarder();
+    const personne = trouverPersonne(personnes, personneId);
+    afficher({ focus: `domaine-intervenant-${resultat.question.domaine}` });
+    toast(`Proposition envoyée. Rien ne change tant que ${personne?.prenom || "la personne"} n’a pas dit oui.`);
+    return;
+  }
+  if (action === "parcours-repondre") {
+    const questionId = String(donnees.get("question") || "");
+    const nom = `q-${questionId}`;
+    const resultat = repondreQuestion(personnes, scenario.membreDemo, questionId, {
+      valeurs: donnees.getAll(nom),
+      precision: donnees.get(`${nom}-precision`),
+      texte: donnees.get("texte"),
+      majParcours: donnees.get("majParcours") === "1",
+      decision: donnees.get("decision"),
+      stade: donnees.get("stade"),
+    }, moment);
+    if (!resultat.ok) {
+      erreur(resultat.erreur, resultat.erreur === "precision" ? `[name="${nom}-precision"]` : "input:not([type=hidden])");
+      return;
+    }
+    sauvegarder();
+    afficher({ focus: "titre" });
+    toast(resultat.repere ? `Réponse envoyée. Votre parcours est à jour : « ${stadeParcours(resultat.repere.stade).nom} ».` : "Réponse envoyée. Elle est gardée dans votre dossier.");
+    return;
+  }
+  if (action === "parcours-placer") {
+    const resultat = placerStade(personnes, scenario.membreDemo, {
+      domaine: donnees.get("domaine"),
+      stade: donnees.get("stade"),
+      note: donnees.get("note"),
+    }, moment);
+    if (!resultat.ok) {
+      erreur(resultat.erreur, "input[name=stade]:not(:disabled)");
+      return;
+    }
+    sauvegarder();
+    afficher({ focus: `domaine-membre-${resultat.repere.domaine}` });
+    toast(`C’est noté : « ${stadeParcours(resultat.repere.stade).nom} ».`);
+    return;
+  }
+  if (action === "parcours-domaines") {
+    const resultat = reglerDomainesSuivis(personnes, scenario.membreDemo, donnees.getAll("domaines"));
+    if (!resultat.ok) {
+      montrerErreur(form, "Gardez au moins un domaine.", "input[name=domaines]");
+      return;
+    }
+    sauvegarder();
+    afficher({ focus: "parcours-domaines-titre" });
+    toast("Domaines suivis enregistrés.");
+  }
+}
+
 function onEnvoyer(event) {
   const form = event.target;
   if (!(form instanceof HTMLFormElement) || !form.dataset.action) return;
   event.preventDefault();
   const donnees = new FormData(form);
   const moment = momentDemo(scenario);
+  if (form.dataset.action.startsWith("parcours-")) {
+    envoyerParcours(form, donnees, moment);
+    return;
+  }
   if (form.dataset.action === "creer-dossier" || form.dataset.action === "renommer-dossier") {
     const creation = form.dataset.action === "creer-dossier";
     const resultat = creation
@@ -4661,6 +5191,7 @@ function onEnvoyer(event) {
         "meme-personne": "La deuxième clé doit venir d’une autre personne.",
         collegue: "Choisissez le collègue qui confirme.",
         organisme: "Le collègue doit être du même organisme.",
+        inactif: "Seul le personnel actif de l’organisme peut poser une clé.",
       };
       montrerErreur(form, messages[resultat.erreur] || "La deuxième clé n’a pas pu être posée.", `#cle-code-${personneId}`);
       sauvegarder();
@@ -4783,7 +5314,7 @@ function onEnvoyer(event) {
     }
     texteUi.contactId = "";
     sauvegarder();
-    toast("Message envoyé.");
+    if (!telephoneMateriel()) toast("Message envoyé."); // petit écran : la bulle suffit
     const ancre = `#/membre/messages/textos/${resultat.conversation.id}`;
     if (location.hash === ancre) afficher({ focus: "texte-message" });
     else {
@@ -4800,7 +5331,7 @@ function onEnvoyer(event) {
     }
     sauvegarder();
     afficher({ focus: "texte-message" });
-    toast("Message envoyé.");
+    if (!telephoneMateriel()) toast("Message envoyé."); // petit écran : la bulle suffit
     return;
   }
   if (form.dataset.action === "note") {
@@ -5268,13 +5799,31 @@ function demarrer() {
       lancerAppel(numeroCompose, numeroCompose);
       return;
     }
+    if (event.target.id === "dest-texte" && event.target.closest(".msg-nouveau")) {
+      event.preventDefault();
+      validerDestinataire(event.target.form);
+      return;
+    }
+    // Petit écran : Entrée passe à la ligne, l’envoi se fait avec le bouton rond.
     const zone = event.target.closest?.(".saisie-texte, .nouveau-texte");
-    if (!zone || event.target.tagName !== "TEXTAREA") return;
+    if (!zone || zone.classList.contains("msg-materiel") || event.target.tagName !== "TEXTAREA") return;
     event.preventDefault();
     zone.requestSubmit();
   });
   document.querySelector(".vue-switch").addEventListener("keydown", onToucheSelecteur);
   document.addEventListener("keydown", onToucheSegment);
+  document.querySelector(".admin-cadre")?.addEventListener("scroll", () => peindreBoutonClavier(true), { passive: true });
+  // Les onglets du Téléphone restent collés sous l’en-tête, dont la hauteur change (sous-titre, zone sûre du haut).
+  const entete = document.querySelector(".admin-header");
+  if (entete && "ResizeObserver" in window) {
+    const mesurer = () => document.documentElement.style.setProperty("--hauteur-entete", `${Math.round(entete.getBoundingClientRect().height)}px`);
+    new ResizeObserver(mesurer).observe(entete);
+    mesurer();
+  }
+  window.matchMedia(MEDIA_PETIT_ECRAN).addEventListener("change", async () => {
+    await chargerMateriel();
+    if (["telephone", "textos"].includes(lireRoute().sous)) afficher();
+  });
   document.getElementById("signalement")?.addEventListener("close", () => oublierSignalement());
   document.getElementById("boite-revenir").addEventListener("close", (event) => {
     if (event.target.returnValue !== "ok") return;
@@ -5293,6 +5842,17 @@ function demarrer() {
     toast("Données de départ rétablies.");
   });
   document.body.addEventListener("input", onSaisie);
+  document.addEventListener("remove", (event) => {
+    if (!event.target.closest?.(".msg-pastilles")) return;
+    event.preventDefault();
+    retirerDestinataire();
+  }, true);
+  // Envoyer ne retire pas le focus du champ : le clavier reste ouvert et la barre du bas ne bouge pas sous le doigt.
+  document.addEventListener("mousedown", (event) => { if (event.target.closest?.(".msg-envoyer")) event.preventDefault(); });
+  document.addEventListener("focusin", majClavierVirtuel);
+  document.addEventListener("focusout", () => window.setTimeout(majClavierVirtuel, 0));
+  window.visualViewport?.addEventListener("resize", majClavierVirtuel);
+  window.addEventListener("resize", () => { if (document.querySelector(".msg-fil")) majClavierVirtuel(); });
   window.addEventListener("hashchange", () => {
     courrielUi.composition = null;
     const route = lireRoute();
@@ -5333,9 +5893,20 @@ function onSaisie(event) {
     majBoutonSignature();
     return;
   }
+  const formMsg = event.target.closest?.(".msg-materiel");
+  if (formMsg) {
+    if (event.target.id === "dest-texte") {
+      delete event.target.dataset.pastille;
+      filtrerContactsMessage(formMsg);
+    }
+    if (event.target.tagName === "TEXTAREA") ajusterSaisie(event.target);
+    majEnvoiMessage(formMsg);
+    return;
+  }
   if (event.target.id === "numero-compose") {
-    numeroCompose = String(event.target.value || "").replace(/[^\d*#+\- ]/g, "").slice(0, 20);
-    if (event.target.value !== numeroCompose) event.target.value = numeroCompose;
+    numeroCompose = nettoyerNumero(event.target.value).slice(0, 20);
+    const affiche = formaterNumeroNA(numeroCompose);
+    if (event.target.value !== affiche) event.target.value = affiche;
     return;
   }
   if (event.target.id === "recherche-usager") {
@@ -5364,8 +5935,14 @@ try {
   // Navigateur : ce qu’une ancienne version aurait laissé dans localStorage part tout de suite.
   if (!estAppliDocument()) effacerDonneesPoste(localStorage);
   personnes = lirePersonnes(scenario, stockage);
+  // Une visite enregistrée avant le parcours le reçoit du scénario, sans perdre le reste.
+  for (const personne of personnes) {
+    const source = scenario.personnes.find((item) => item.id === personne.id);
+    if (!personne.parcours && source?.parcours) personne.parcours = structuredClone(source.parcours);
+  }
   reglagesDemo = await chargerReglagesDemo(fetch);
   appliquerBandeauReglage();
+  await chargerMateriel();
   demarrer();
 } catch {
   afficherErreurLecture();

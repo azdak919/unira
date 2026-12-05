@@ -348,6 +348,21 @@ test("l’interface nomme le dépôt, l’envoi et la signature sans anglicisme"
     },
   });
   assert.match(ecran, /Lire et signer/);
+  assert.match(ecran, /aria-label="Lire et signer"/);
+  assert.doesNotMatch(ecran, /titre-deja-en-tete/, "sans titreDansEntete, le titre reste visible (signature sur place)");
+  const membre = htmlEcranSignature({
+    personneNom: "Mathieu Bérubé",
+    acces: {
+      id: "acces-test",
+      organisme: "Maison des Berges",
+      contact: "Samira Nguyen",
+      portee: "Courrier et papiers",
+      duree: "Jusqu’au retrait",
+      motifDemande: "Suivi administratif",
+    },
+    titreDansEntete: true,
+  });
+  assert.match(membre, /class="titre-deja-en-tete"/);
   assert.match(ecran, /id="canevas-signature"/);
   assert.match(ecran, /Effacer/);
   assert.match(ecran, /Ou signer au clavier/);
@@ -369,6 +384,8 @@ test("l’interface nomme le dépôt, l’envoi et la signature sans anglicisme"
   assert.match(piece, /Horodaté le/);
   assert.match(piece, /data-pdf-document="document-test"/);
   assert.match(app, /Lire et signer/);
+  assert.match(app, /titreDansEntete: true/);
+  assert.match(css, /\.titre-deja-en-tete \{ display: none; \}/);
   assert.match(app, /choix à faire/);
   assert.match(app, /#\/membre\/acces\/signer\//);
   assert.match(css, /\.canevas-signature/);

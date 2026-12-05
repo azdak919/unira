@@ -32,7 +32,6 @@ export function htmlCoffreVerrouille(role = "membre") {
       </div>
       <div class="actions"><button class="btn primary" type="submit">Ouvrir le coffre</button></div>
     </form>
-    <p class="meta coffre-pied">Le coffre se referme dès que vous en sortez.</p>
   </section>`;
 }
 

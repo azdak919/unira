@@ -73,7 +73,8 @@ test("le bouton Quitter rapidement est dans la coquille des écrans membre et in
   assert.match(page, /class="pilule-icone" aria-hidden="true"><svg class="icone-fermer"/);
   assert.match(page, /<span class="pilule-texte">Quitter rapidement<\/span>/);
   assert.doesNotMatch(page, /[✕×]/);
-  assert.match(page, /title="Échap deux fois de suite quitte tout de suite\. Un seul Échap ferme une fenêtre ou cache l’écran\."/);
+  assert.doesNotMatch(page, /Échap deux fois de suite/);
+  assert.match(page, /aria-label="Quitter rapidement"/);
   assert.match(page, /unira-sortie-rapide/);
   assert.match(page, /location\.replace\("\/sortie\/"\)/);
   assert.match(app, /document\.title = "Session fermée"/);
