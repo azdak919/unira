@@ -139,14 +139,15 @@ test("onglets : Récents, Contacts, Boîte vocale, segmentés en haut, avec rôl
   assert.match(numero, /418 555-0142/);
 });
 
-test("Mon numéro : mots simples, micro, casque, test audio", () => {
+test("Mon numéro : numéro, test audio, ligne suspendue", () => {
   const html = htmlMonNumero({ numero: "418 555-0142", suspendu: true });
-  assert.match(html, /Ce numéro est à vous/);
-  assert.match(html, /Sur un téléphone\.<\/strong> Touchez Appeler, puis acceptez les autorisations demandées, comme le micro\./);
-  assert.match(html, /Sur un ordinateur\.<\/strong> Branchez un casque d’écoute avec micro, puis appelez\./);
+  assert.match(html, /418 555-0142/);
   assert.match(html, /data-tester-audio/);
   assert.match(html, /La ligne est suspendue/);
-  assert.doesNotMatch(html + module + app, /Le téléphone fonctionne sur un téléphone/);
+  assert.doesNotMatch(html, /Ce numéro est à vous/);
+  assert.doesNotMatch(html, /Comment téléphoner d’ici/);
+  assert.doesNotMatch(html, /NIP ne s’affiche jamais ici/);
+    assert.doesNotMatch(html + module + app, /Le téléphone fonctionne sur un téléphone/);
 });
 
 test("Récents : par jour, avatar, nom, organisme, heure, manqué en couleur plus icône plus mot, Rappeler", () => {
@@ -189,7 +190,8 @@ test("Contacts : tri, appeler, texto, retirer et ajouter gardés", () => {
   assert.match(html, /data-texto-contact="/);
   assert.match(html, /data-retirer-contact="/);
   assert.match(html, /data-action="contact"/);
-  assert.match(html, /L’équipe ne voit pas ces numéros/);
+  assert.doesNotMatch(html, /L’équipe ne voit pas ces numéros/);
+  assert.doesNotMatch(html, /Ce carnet vous appartient/);
   assert.match(htmlContacts([]), /Aucun contact pour le moment\./);
 });
 

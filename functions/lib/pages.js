@@ -706,7 +706,6 @@ export function htmlConnexion({
         <altcha-widget id="altcha-connexion" class="altcha-discret" auto="onload" challengeurl="/captcha" workerurl="${worker}" workers="1" hidefooter hidelogo name="altcha" strings="${chainesConnexion}"></altcha-widget>
         <p data-retour role="status"></p>
         <button type="submit">Se connecter</button>
-        <p class="note note-poste-public"><strong>Sur un ordinateur public ou partagé&nbsp;:</strong> refusez d’enregistrer le mot de passe si le navigateur le propose, et déconnectez-vous en partant. Unira se ferme seule après 3 minutes sans activité et ne laisse rien sur l’ordinateur.</p>
         <p class="note">Pas encore de compte&nbsp;? Un intervenant peut le créer avec vous, sur place.</p>
       </form>
       <noscript><p class="note">La connexion et la demande de compte ont besoin de JavaScript : la vérification antirobot se fait dans le navigateur.</p></noscript>

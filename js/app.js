@@ -1056,12 +1056,8 @@ function formulaireDepot(role) {
     : `<div class="field"><label for="depot-personne">Personne</label><select id="depot-personne" name="personne">${personnesOptions}</select></div>`;
   const partage = membre
     ? `<label class="ligne-choix"><input type="checkbox" name="partage"> Partager avec mon équipe d’accompagnement</label>`
-    : `<p class="meta">Si la personne a ouvert le partage, l’équipe le voit et la personne peut le retirer.</p>`;
-  const lede = membre
-    ? ""
-    : `<p class="lede">Déposez une pièce dans la banque de documents de la personne. Elle la voit tout de suite.</p>`;
-  return `${lede}
-    <form class="panel" id="depot-document" data-action="${action}" novalidate>
+    : "";
+  return `<form class="panel" id="depot-document" data-action="${action}" novalidate>
       <h2>${membre ? "Déposer un document" : "Déposer dans sa banque de documents"}</h2>
       ${choixPersonne}
       ${champFichier(fichierId)}
@@ -1090,8 +1086,7 @@ function vueDocumentsMembre(personne) {
   const groupes = Object.entries(CATEGORIES).map(([cle, titre]) => {
     const liste = documents.filter((document) => (document.categorie || "identite") === cle);
     if (!liste.length) return "";
-    const note = cle === "justice" ? `<p class="meta">Ces documents restent privés, sauf si vous les partagez vous-même.</p>` : "";
-    return `<section class="doc-groupe" aria-labelledby="doc-groupe-${cle}"><h3 id="doc-groupe-${cle}">${echapper(titre)} <span class="meta">${liste.length}</span></h3>${note}<ul class="liste-docs">${liste.map((document) => carteDocument(personne, document)).join("")}</ul></section>`;
+    return `<section class="doc-groupe" aria-labelledby="doc-groupe-${cle}"><h3 id="doc-groupe-${cle}">${echapper(titre)} <span class="meta">${liste.length}</span></h3><ul class="liste-docs">${liste.map((document) => carteDocument(personne, document)).join("")}</ul></section>`;
   }).join("");
   return `<div class="coffre-page">
     ${avisVerrou(personne)}
@@ -1102,7 +1097,6 @@ function vueDocumentsMembre(personne) {
       ${groupes || `<p class="empty-state">Aucun document pour le moment.</p>`}
     </section>
     <details class="panel replie" id="identite-replie"${identiteUi.ouvert || identiteUi.jeton ? " open" : ""}><summary>Montrer une pièce d’identité par code QR</summary><div class="replie-corps">${htmlIdentite(identiteUi, Date.now())}</div></details>
-    <p class="meta coffre-note">Le coffre se referme dès que vous quittez cette page.</p>
   </div>`;
 }
 

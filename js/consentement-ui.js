@@ -31,7 +31,6 @@ export function htmlRecueilConsentement({ personneId, date, heure = "", durees, 
   return `<div class="recueil-consentement" id="recueil-consentement">
     <form class="recueil-carte" id="form-consentement" data-action="consentement" novalidate>
       <h2 id="recueil-titre">Demander un consentement</h2>
-      <p class="meta">Un seul formulaire. Choisissez ce que l’accès couvre, puis comment la personne consent. Elle peut tout retirer en tout temps.</p>
       <input type="hidden" name="personne" value="${echapper(personneId)}">
       ${htmlAccesCouverts({ nom: "acces", legende: "Accès couverts par ce consentement" })}
       <div class="field">
