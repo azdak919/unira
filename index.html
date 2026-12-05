@@ -30,6 +30,7 @@
   <meta name="apple-mobile-web-app-title" content="Unira">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <link rel="stylesheet" href="css/unira.css">
+  <link rel="stylesheet" href="css/signalement.css">
   <script>
     /* Application installée : marquée tout de suite, avant le premier rendu. */
     if (matchMedia("(display-mode: standalone)").matches || navigator.standalone === true) {
@@ -268,9 +269,22 @@
         </div>
       </fieldset>
       <div class="field">
-        <label for="signalement-description">Description <span class="meta">(facultatif)</span></label>
+        <label for="signalement-description">Description <span class="meta">(facultatif, sans renseignements personnels)</span></label>
         <textarea id="signalement-description" name="description" maxlength="500" rows="3"></textarea>
       </div>
+      <fieldset class="signalement-pieces">
+        <legend>Ce qui part avec votre message</legend>
+        <p class="meta">Une image de ce que vous voyiez et un petit journal technique (navigateur, taille de l’écran, erreurs). Dans l’image, les noms, les messages, les documents, les numéros, les adresses et tout ce qui est écrit dans un champ sont brouillés avant l’envoi. Le journal ne contient rien de personnel.</p>
+        <label class="ligne-choix"><input type="checkbox" name="joindre-capture" id="signalement-joindre-capture" checked disabled> Joindre la capture de l’écran</label>
+        <figure class="signalement-apercu" id="signalement-apercu" hidden>
+          <img id="signalement-capture-img" alt="Aperçu de la capture jointe, avec les contenus privés brouillés">
+        </figure>
+        <p class="meta" id="signalement-capture-etat" role="status"></p>
+        <details class="signalement-journal">
+          <summary>Voir le journal technique</summary>
+          <pre id="signalement-journal-texte" tabindex="0"></pre>
+        </details>
+      </fieldset>
       <span class="field-error" id="erreur-signalement" hidden></span>
       <div class="actions">
         <button type="button" class="btn" data-fermer-signalement>Fermer</button>
