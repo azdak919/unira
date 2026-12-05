@@ -1,4 +1,4 @@
-/* Démo Unira — AGPL-3.0-or-later. Copyright (C) 2026 Azdak.
+/* Démo Unira — AGPL-3.0-or-later. Copyright (C) 2026 Charles Tison.
    Tracé de signature au doigt ou à la souris, en coordonnées relatives. */
 
 export function brancherCanevas(canvas, onChange) {

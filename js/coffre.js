@@ -1,4 +1,4 @@
-/* Démo Unira — AGPL-3.0-or-later. Copyright (C) 2026 Azdak.
+/* Démo Unira — AGPL-3.0-or-later. Copyright (C) 2026 Charles Tison.
    Coffre-fort : le mot de passe est redemandé à chaque entrée.
    Démo : le mot de passe est fictif et déjà inscrit ; on exige seulement qu’il soit présent. */
 

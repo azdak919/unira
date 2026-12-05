@@ -1,4 +1,4 @@
-/* Démo Unira — AGPL-3.0-or-later. Copyright (C) 2026 Azdak.
+/* Démo Unira — AGPL-3.0-or-later. Copyright (C) 2026 Charles Tison.
    Journal d’activité. Jamais de mot de passe, ni de jeton brut. */
 
 import { etatLocal } from "./etat.js";

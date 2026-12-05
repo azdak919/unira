@@ -1,4 +1,4 @@
-/* Démo Unira — AGPL-3.0-or-later. Copyright (C) 2026 Azdak.
+/* Démo Unira — AGPL-3.0-or-later. Copyright (C) 2026 Charles Tison.
    Coffre-fort : ce qui est à faire d’abord, puis les documents rangés par sorte, une ligne chacun,
    avec un seul état (pas « Échéance » + « Expire bientôt » + la date). */
 

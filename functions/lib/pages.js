@@ -1,4 +1,4 @@
-/* Démo Unira — AGPL-3.0-or-later. Copyright (C) 2026 Azdak.
+/* Démo Unira — AGPL-3.0-or-later. Copyright (C) 2026 Charles Tison.
    Pages de connexion et de demande de compte. */
 
 const CHAINES_ALTCHA = {
@@ -167,6 +167,9 @@ const STYLE = `
       letter-spacing: -0.03em;
     }
     .mention, .aide, .bandeau, small { color: var(--muted-foreground); }
+    .pied-licence { margin: 0; color: var(--muted-foreground); font-size: 0.75rem; text-align: center; }
+    .pied-licence a { color: inherit; }
+    .symbole-copyleft { display: inline-block; transform: scaleX(-1); }
     .mention { margin: 0.25rem 0 1rem; font-size: 0.9375rem; }
     h1 { margin: 0 0 1rem; font-size: 1.375rem; font-weight: 600; letter-spacing: -0.02em; }
     h2 { margin: 1.25rem 0 0.375rem; font-size: 1rem; }
@@ -460,6 +463,15 @@ const STYLE = `
     }
 `;
 
+export const MENTION_COPYLEFT = `<span class="symbole-copyleft" aria-label="Copyleft">©</span>&nbsp;2026&nbsp;Charles Tison`;
+
+export function htmlPiedLicence({ barre = false } = {}) {
+  if (barre) {
+    return `<p class="pied-licence"><span class="nav-libelle">Logiciel libre · </span><a href="/licences/">AGPL-3.0</a><span class="nav-libelle"><br>${MENTION_COPYLEFT}</span></p>`;
+  }
+  return `<p class="pied-licence">Logiciel libre · <a href="/licences/">AGPL-3.0</a> · ${MENTION_COPYLEFT}</p>`;
+}
+
 function coquille({ titre, corps, feuilles = "", scripts = "" }) {
   return `<!doctype html>
 <html lang="fr-CA">
@@ -467,6 +479,7 @@ function coquille({ titre, corps, feuilles = "", scripts = "" }) {
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex, nofollow">
+  <meta name="author" content="Charles Tison">
   <meta name="theme-color" content="#fffcfd" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#1a1418" media="(prefers-color-scheme: dark)">
   <title>${echapper(titre)}</title>
@@ -483,6 +496,7 @@ function coquille({ titre, corps, feuilles = "", scripts = "" }) {
 <body>
   <button type="button" class="bouton-theme" id="theme-connexion" aria-pressed="false" aria-label="Activer le thème sombre" title="Activer le thème sombre">${ICONE_LUNE}${ICONE_SOLEIL}</button>
   ${corps}
+  ${htmlPiedLicence()}
   ${scripts}
 </body>
 </html>`;

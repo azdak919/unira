@@ -1,4 +1,4 @@
-/* Démo Unira — AGPL-3.0-or-later. Copyright (C) 2026 Azdak.
+/* Démo Unira — AGPL-3.0-or-later. Copyright (C) 2026 Charles Tison.
    Aperçu compact du calendrier : ruban de la semaine et prochains rendez-vous. */
 
 import { echapper, formaterHeure } from "./texte.js";

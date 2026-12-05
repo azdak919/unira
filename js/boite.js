@@ -1,4 +1,4 @@
-/* Démo Unira — AGPL-3.0-or-later. Copyright (C) 2026 Azdak.
+/* Démo Unira — AGPL-3.0-or-later. Copyright (C) 2026 Charles Tison.
    Courriel, messagerie texte, notes, partage et jeton de pièce d’identité. */
 
 import { qrcode } from "../vendor/qrcode/qrcode.js";

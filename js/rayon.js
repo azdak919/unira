@@ -1,4 +1,4 @@
-/* Démo Unira — AGPL-3.0-or-later. Copyright (C) 2026 Azdak.
+/* Démo Unira — AGPL-3.0-or-later. Copyright (C) 2026 Charles Tison.
    Rayon imbriqué, méthode Ariakit en trois étapes.
    1. Partager le centre : intérieur = extérieur − écart.
    2. L’écart compte la bordure et le remplissage.

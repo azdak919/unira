@@ -1,4 +1,4 @@
-/* Démo Unira — AGPL-3.0-or-later. Copyright (C) 2026 Azdak.
+/* Démo Unira — AGPL-3.0-or-later. Copyright (C) 2026 Charles Tison.
    Session fermée après un temps SANS ACTIVITÉ : côté usager, 3 minutes dans un navigateur (ce peut
    être un ordinateur public) et 5 minutes dans l’application installée (son propre téléphone,
    NIP) ; 15 minutes côté intervenant. Toucher, cliquer ou taper la renouvelle. Pause pendant un

@@ -1,4 +1,4 @@
-/* Démo Unira — AGPL-3.0-or-later. Copyright (C) 2026 Azdak.
+/* Démo Unira — AGPL-3.0-or-later. Copyright (C) 2026 Charles Tison.
    Choix de thème : explicite s’il est enregistré, sinon le système. */
 
 export const COULEUR_THEME_CLAIR = "#fffcfd";

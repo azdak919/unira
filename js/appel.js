@@ -1,4 +1,4 @@
-/* Démo Unira — AGPL-3.0-or-later. Copyright (C) 2026 Azdak.
+/* Démo Unira — AGPL-3.0-or-later. Copyright (C) 2026 Charles Tison.
    Écran d’appel. Sur un téléphone : plein écran. Sur un ordinateur : une fenêtre d’appel flottante
    en bas à droite, qui laisse utiliser le reste d’Unira (prendre une note, ouvrir un document),
    et qu’on peut réduire. En démo, l’appel n’aboutit pas. */

@@ -1,4 +1,4 @@
-/* Démo Unira — AGPL-3.0-or-later. Copyright (C) 2026 Azdak.
+/* Démo Unira — AGPL-3.0-or-later. Copyright (C) 2026 Charles Tison.
    Infrastructure commune : courriel, documents, numéro, courrier, textos.
    Unira ne touche pas à l’argent. L’équipe d’accompagnement ne lit pas les courriels. */
 

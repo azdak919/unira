@@ -1,4 +1,4 @@
-/* Démo Unira — AGPL-3.0-or-later. Copyright (C) 2026 Azdak.
+/* Démo Unira — AGPL-3.0-or-later. Copyright (C) 2026 Charles Tison.
    Signalements de bogue et suggestions « Autre ».
    D1 si UNIRA_DB est présent, sinon mémoire de l’instance. */
 

@@ -1,4 +1,4 @@
-/* Démo Unira — AGPL-3.0-or-later. Copyright (C) 2026 Azdak.
+/* Démo Unira — AGPL-3.0-or-later. Copyright (C) 2026 Charles Tison.
    Le thème clair ou sombre se choisit aussi sur la page de connexion. */
 
 import assert from "node:assert/strict";

@@ -1,4 +1,4 @@
-/* Démo Unira — AGPL-3.0-or-later. Copyright (C) 2026 Azdak.
+/* Démo Unira — AGPL-3.0-or-later. Copyright (C) 2026 Charles Tison.
    Brouillons de saisie : notes, textos (nouveau message et réponse) et messages au Support.
    Le courriel a ses propres brouillons (dossier Brouillons) ; ceci couvre le reste, pour que
    rien de ce qu’on tape ne se perde : changement d’écran, rechargement, session fermée.

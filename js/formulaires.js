@@ -1,4 +1,4 @@
-/* Démo Unira — AGPL-3.0-or-later. Copyright (C) 2026 Azdak.
+/* Démo Unira — AGPL-3.0-or-later. Copyright (C) 2026 Charles Tison.
    Démarches et formulaires québécois fréquents. Faits vérifiés seulement. */
 
 // Les thèmes regroupent les démarches par besoin, dans l’ordre où on les cherche.

@@ -1,4 +1,4 @@
-/* Démo Unira — AGPL-3.0-or-later. Copyright (C) 2026 Azdak.
+/* Démo Unira — AGPL-3.0-or-later. Copyright (C) 2026 Charles Tison.
    Rôles des comptes. L’espace affiché reste usager ou intervenant. */
 
 export const ROLES_ASSIGNABLES = ["visiteur", "intervenant", "organisme"];

@@ -1,4 +1,4 @@
-/* Démo Unira — AGPL-3.0-or-later. Copyright (C) 2026 Azdak.
+/* Démo Unira — AGPL-3.0-or-later. Copyright (C) 2026 Charles Tison.
    Service worker de l’application installée.
    Volontairement minimal : AUCUNE page ni donnée n’est mise en cache. Sur un téléphone perdu,
    volé ou partagé, rien de personnel ne reste lisible hors ligne. Sans réseau, une page neutre

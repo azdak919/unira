@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* Démo Unira — AGPL-3.0-or-later. Copyright (C) 2026 Azdak.
+/* Démo Unira — AGPL-3.0-or-later. Copyright (C) 2026 Charles Tison.
    Génère un lien d’accès temporaire. Aucune dépendance.
    Le secret vient de l’environnement, jamais du dépôt.
    La signature est celle de functions/_middleware.js. */

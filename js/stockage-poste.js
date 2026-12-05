@@ -1,4 +1,4 @@
-/* Démo Unira — AGPL-3.0-or-later. Copyright (C) 2026 Azdak.
+/* Démo Unira — AGPL-3.0-or-later. Copyright (C) 2026 Charles Tison.
    Où garder ce qui est personnel (données de la démo, brouillons, choix audio) :
    - dans l’application installée (son propre téléphone, NIP) : localStorage, qui dure ;
    - dans un navigateur, qui peut être un ordinateur public : sessionStorage, qui disparaît avec

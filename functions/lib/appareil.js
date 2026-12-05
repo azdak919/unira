@@ -1,4 +1,4 @@
-/* Démo Unira — AGPL-3.0-or-later. Copyright (C) 2026 Azdak.
+/* Démo Unira — AGPL-3.0-or-later. Copyright (C) 2026 Charles Tison.
    NIP à 6 chiffres de l’application installée (PWA).
 
    Le NIP ne remplace pas le mot de passe : il rouvre, sur CE téléphone, une session ouverte une

@@ -1,4 +1,4 @@
-/* Démo Unira — AGPL-3.0-or-later. Copyright (C) 2026 Azdak.
+/* Démo Unira — AGPL-3.0-or-later. Copyright (C) 2026 Charles Tison.
    Ordinateur public : rien de personnel ne reste après la session dans un navigateur. */
 
 import assert from "node:assert/strict";

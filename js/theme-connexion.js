@@ -1,4 +1,4 @@
-/* Démo Unira — AGPL-3.0-or-later. Copyright (C) 2026 Azdak.
+/* Démo Unira — AGPL-3.0-or-later. Copyright (C) 2026 Charles Tison.
    Thème clair ou sombre sur les pages de connexion. Script classique, chargé dans <head> :
    la classe est posée avant l’affichage, sans éclair de la mauvaise couleur.
    Même clé que l’espace (« unira-theme ») : le choix suit la personne une fois connectée. */

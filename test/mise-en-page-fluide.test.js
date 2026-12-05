@@ -1,4 +1,4 @@
-/* Démo Unira — AGPL-3.0-or-later. Copyright (C) 2026 Azdak.
+/* Démo Unira — AGPL-3.0-or-later. Copyright (C) 2026 Charles Tison.
    Demi-écran et fenêtres étroites : la plateforme s’ajuste à la place qu’elle a. */
 
 import assert from "node:assert/strict";

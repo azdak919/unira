@@ -1,4 +1,4 @@
-/* Démo Unira — AGPL-3.0-or-later. Copyright (C) 2026 Azdak.
+/* Démo Unira — AGPL-3.0-or-later. Copyright (C) 2026 Charles Tison.
    Courriel : dossiers créés par la personne, limite d’envois comptée par destinataire,
    antirobot au-delà de 15, plafond ferme à 40, exception pour l’organisme qui accompagne. */
 

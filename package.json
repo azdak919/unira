@@ -2,6 +2,7 @@
   "name": "unira-demo",
   "private": true,
   "type": "module",
+  "author": "Charles Tison <charles@tison.pro>",
   "license": "AGPL-3.0-or-later",
   "engines": {
     "node": ">=22"

@@ -1,4 +1,4 @@
-/* Démo Unira — AGPL-3.0-or-later. Copyright (C) 2026 Azdak.
+/* Démo Unira — AGPL-3.0-or-later. Copyright (C) 2026 Charles Tison.
    Application installée (PWA) :
    - inscrit le service worker (aucune donnée en cache : voir /sw.js) ;
    - après la première connexion par mot de passe, demande un NIP à 6 chiffres pour ce téléphone ;

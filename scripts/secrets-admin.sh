@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Démo Unira — AGPL-3.0-or-later. Copyright (C) 2026 Azdak.
+# Démo Unira — AGPL-3.0-or-later. Copyright (C) 2026 Charles Tison.
 # Envoie le compte administrateur (ADMIN_USER, ADMIN_PASS) dans les secrets du projet
 # Cloudflare Pages. Le fichier source reste sur ton ordinateur, hors du dépôt.
 # Les valeurs passent par l'entrée standard de wrangler : rien dans l'historique du shell.

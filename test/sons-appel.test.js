@@ -1,4 +1,4 @@
-/* Démo Unira — AGPL-3.0-or-later. Copyright (C) 2026 Azdak.
+/* Démo Unira — AGPL-3.0-or-later. Copyright (C) 2026 Charles Tison.
    Sons du téléphone : DTMF, tonalité de retour d’appel, fin d’appel ; rien ne casse sans audio. */
 
 import assert from "node:assert/strict";

@@ -1,4 +1,4 @@
-/* Démo Unira — AGPL-3.0-or-later. Copyright (C) 2026 Azdak.
+/* Démo Unira — AGPL-3.0-or-later. Copyright (C) 2026 Charles Tison.
    État mémoire partagé par isolat, isolé par objet d’environnement dans les tests. */
 
 const PAR_ENV = new WeakMap();

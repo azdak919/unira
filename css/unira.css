@@ -1,4 +1,4 @@
-/* Démo Unira — AGPL-3.0-or-later. Copyright (C) 2026 Azdak.
+/* Démo Unira — AGPL-3.0-or-later. Copyright (C) 2026 Charles Tison.
    Coquille reprise de l’espace de rédaction du Socle (barre, en-tête,
    cartes, pastilles, boutons, prune). La brique du Socle n’est pas utilisée. */
 
@@ -4150,6 +4150,7 @@ h3 > a.nom-lien {
 .outils-demo-corps .lien-texte { min-height: 44px; }
 .pied-licence { margin: 0; color: var(--muted-foreground); font-size: 0.75rem; }
 .pied-licence a { color: inherit; display: inline-flex; align-items: center; min-height: 1.5rem; }
+.symbole-copyleft { display: inline-block; transform: scaleX(-1); }
 
 /* Revue UI : tout repli ressemble à un bouton, avec un chevron. */
 details.replie > summary,

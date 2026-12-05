@@ -1,4 +1,4 @@
-/* Démo Unira — AGPL-3.0-or-later. Copyright (C) 2026 Azdak.
+/* Démo Unira — AGPL-3.0-or-later. Copyright (C) 2026 Charles Tison.
    Métadonnées des liens temporaires. Le secret reste dans la signature,
    jamais dans la base. Les anciens jetons sans jti ne passent pas ici. */
 

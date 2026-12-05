@@ -1,4 +1,4 @@
-/* Démo Unira — AGPL-3.0-or-later. Copyright (C) 2026 Azdak.
+/* Démo Unira — AGPL-3.0-or-later. Copyright (C) 2026 Charles Tison.
    Prototype de transcription : sortie whisper.cpp (-ojf) vers le format de la boîte vocale. */
 
 import assert from "node:assert/strict";
