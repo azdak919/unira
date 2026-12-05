@@ -567,6 +567,9 @@ test("un signalement traité se retire après confirmation, et l’événement v
   assert.match(page.texte, /name="action" value="supprimer_signalement"/);
   assert.match(page.texte, /Confirmer le retrait/);
   assert.match(page.texte, /Cette action est définitive/);
+  assert.match(page.texte, /data-annuler>Annuler</);
+  assert.match(page.texte, /Journal technique \(0 entrée\)/);
+  assert.match(page.texte, /Aucune entrée\./);
 
   const refuse = await appel("/admin", {
     env, method: "POST", cookie,

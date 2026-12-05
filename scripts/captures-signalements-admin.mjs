@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /* Démo Unira — AGPL-3.0-or-later. Copyright (C) 2026 Charles Tison.
-   Captures de l’onglet Signalements (retrait et rangée d’onglets).
+   Captures de l’onglet Signalements (retrait, confirmation, rangée d’onglets).
    Nécessite Chrome et playwright-core. N’est pas lancé par `node --test`. */
 
 import http from "node:http";
@@ -36,11 +36,19 @@ const signalements = [
     description: "Exemple traité, à retirer après vérification.",
     a_capture: false,
     journal: {
+      app: { version: "demo-2026.12", commit: "e82c8222ff70" },
       contexte: {
-        application: "demo-2026.12",
-        heure: "5 décembre 2026 à 2 h 56 min 10 s (heure de Montréal)",
+        heure: "2026-12-05T07:56:10.000Z",
         ecran: "Accueil",
         route: "/membre/accueil",
+        navigateur: "Chrome 156",
+        systeme: "Linux",
+        taille_ecran: "1280×800",
+        taille_fenetre: "1280×800",
+        ratio_pixels: 1,
+        theme: "clair",
+        langue: "fr-CA",
+        en_ligne: true,
       },
       entrees: [],
     },
@@ -91,11 +99,35 @@ const navigateur = await chromium.launch({
 });
 
 const vues = [
-  { theme: "clair", largeur: 1280, hauteur: 900, confirmation: true },
-  { theme: "sombre", largeur: 390, hauteur: 844, confirmation: true },
+  { theme: "clair", largeur: 1280, hauteur: 900, confirmation: false, journal: true },
+  { theme: "clair", largeur: 1280, hauteur: 900, confirmation: true, journal: false },
+  { theme: "sombre", largeur: 1280, hauteur: 900, confirmation: false, journal: true },
+  { theme: "sombre", largeur: 1280, hauteur: 900, confirmation: true, journal: false },
+  { theme: "clair", largeur: 390, hauteur: 844, confirmation: false, journal: true },
+  { theme: "clair", largeur: 390, hauteur: 844, confirmation: true, journal: false },
+  { theme: "sombre", largeur: 390, hauteur: 844, confirmation: false, journal: true },
+  { theme: "sombre", largeur: 390, hauteur: 844, confirmation: true, journal: false },
 ];
 
+function boite(el) {
+  if (!el) return null;
+  const r = el.getBoundingClientRect();
+  const style = getComputedStyle(el);
+  return {
+    x: Math.round(r.x),
+    y: Math.round(r.y),
+    w: Math.round(r.width),
+    h: Math.round(r.height),
+    visible: typeof el.checkVisibility === "function"
+      ? el.checkVisibility({ checkOpacity: true })
+      : r.width > 0 && r.height > 0 && style.display !== "none" && style.visibility !== "hidden" && !el.closest("details:not([open])"),
+    fond: style.backgroundColor,
+  };
+}
+
 const mesuresVues = [];
+const erreurs = [];
+
 for (const vue of vues) {
   const contexte = await navigateur.newContext({
     viewport: { width: vue.largeur, height: vue.hauteur },
@@ -110,63 +142,149 @@ for (const vue of vues) {
   }, vue.theme);
   const page = await contexte.newPage();
   await page.goto(`${ORIGINE}/admin?onglet=signalements`, { waitUntil: "networkidle" });
+  if (vue.journal) {
+    const journal = page.locator(".fiche-journal").first();
+    if (await journal.count()) await journal.evaluate((el) => { el.open = true; });
+  }
   if (vue.confirmation) {
     await page.locator(".confirmer summary").first().click();
-    await page.locator(".confirmer button.danger").first().waitFor();
+    await page.locator(".confirmer-actions button.danger").first().waitFor();
   }
-  const mesures = await page.evaluate(() => {
-    const onglets = [...document.querySelectorAll(".onglets-admin a")].map((a) => {
-      const r = a.getBoundingClientRect();
-      return { texte: a.textContent.trim(), x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.width), h: Math.round(r.height) };
-    });
+  const mesures = await page.evaluate((boiteSrc) => {
+    // eslint-disable-next-line no-new-func
+    const boite = eval(`(${boiteSrc})`);
+    const onglets = [...document.querySelectorAll(".onglets-admin a")].map((a) => ({
+      texte: a.textContent.trim(),
+      actuel: a.getAttribute("aria-current") === "page",
+      ...boite(a),
+    }));
+    const stats = [...document.querySelectorAll(".etat li")].map((li) => ({
+      texte: (li.querySelector("span")?.textContent || "").trim(),
+      ...boite(li),
+    }));
+    const nav = document.querySelector(".onglets-admin");
+    const fiche = document.querySelector(".fiche");
+    const titre = document.querySelector(".fiche-texte strong");
     const resume = document.querySelector(".confirmer summary");
-    const bouton = document.querySelector(".confirmer button.danger");
-    const box = (el) => {
-      if (!el) return null;
-      const r = el.getBoundingClientRect();
-      return { w: Math.round(r.width), h: Math.round(r.height) };
-    };
+    const confirmer = document.querySelector(".confirmer-actions button.danger");
+    const annuler = document.querySelector(".confirmer [data-annuler]");
+    const journalTitre = document.querySelector(".fiche-journal summary");
+    const videJournal = document.querySelector(".fiche-journal .vide");
+    const navBox = boite(nav);
+    const actif = onglets.find((o) => o.actuel);
+    const actifVisible = Boolean(actif && navBox && actif.x < navBox.x + navBox.w && actif.x + actif.w > navBox.x);
     return {
       scroll: document.documentElement.scrollWidth,
       client: document.documentElement.clientWidth,
-      lignesOnglets: [...new Set(onglets.map((o) => o.y))],
       onglets,
-      summary: box(resume),
-      bouton: box(bouton),
+      stats,
+      fiche: boite(fiche),
+      titre: boite(titre),
+      resume: boite(resume),
+      confirmer: boite(confirmer),
+      annuler: boite(annuler),
+      journalTitre: journalTitre?.textContent.trim() || "",
+      aucuneEntree: Boolean(videJournal && videJournal.textContent.includes("Aucune entrée")),
+      actifVisible,
+      fondConfirmer: confirmer ? getComputedStyle(confirmer).backgroundColor : "",
+      fondResume: resume ? getComputedStyle(resume).backgroundColor : "",
     };
-  });
+  }, boite.toString());
   mesuresVues.push({ ...vue, mesures });
-  const nom = `signalements-${vue.theme}-${vue.largeur}.png`;
+
+  const etiquette = `${vue.theme} ${vue.largeur}${vue.confirmation ? " confirmation" : ""}`;
+  const m = mesures;
+  if (m.scroll > m.client + 1) erreurs.push(`${etiquette} : débordement horizontal (${m.scroll} > ${m.client})`);
+
+  const hauteursOnglets = [...new Set(m.onglets.map((o) => o.h))];
+  const lignesOnglets = [...new Set(m.onglets.map((o) => o.y))];
+  if (hauteursOnglets.length !== 1) erreurs.push(`${etiquette} : hauteurs d’onglets inégales ${hauteursOnglets}`);
+  if (m.onglets.some((o) => o.h < 44)) erreurs.push(`${etiquette} : onglet plus bas que 44 px`);
+  if (lignesOnglets.length !== 1) erreurs.push(`${etiquette} : onglets sur ${lignesOnglets.length} rangées`);
+  if (vue.largeur === 390 && m.onglets.some((o) => o.h > 50)) {
+    erreurs.push(`${etiquette} : un onglet semble passer sur deux lignes (${m.onglets.map((o) => o.h)})`);
+  }
+  if (vue.largeur === 390 && !m.actifVisible) erreurs.push(`${etiquette} : l’onglet actif n’est pas visible`);
+
+  const lignesStats = [...new Set(m.stats.map((s) => s.y))];
+  if (vue.largeur === 390) {
+    const uneRangee = lignesStats.length === 1 && m.stats.length === 3;
+    const empile = m.stats.length === 3 && lignesStats.length === 3 && m.stats.every((s) => s.w >= m.client - 40);
+    if (!uneRangee && !empile) {
+      erreurs.push(`${etiquette} : stats en ${lignesStats.length} rangée(s) (${m.stats.map((s) => s.texte + " y=" + s.y).join(", ")})`);
+    }
+  } else if (lignesStats.length !== 1) {
+    erreurs.push(`${etiquette} : stats pas sur une rangée à ${vue.largeur}`);
+  }
+
+  if (vue.confirmation) {
+    if (m.resume?.visible) erreurs.push(`${etiquette} : « Retirer » reste visible pendant la confirmation`);
+    if (!m.confirmer?.visible) erreurs.push(`${etiquette} : « Confirmer le retrait » invisible`);
+    if (!m.annuler?.visible) erreurs.push(`${etiquette} : « Annuler » invisible`);
+    if (m.confirmer && (m.confirmer.h < 44 || m.confirmer.w < 44)) erreurs.push(`${etiquette} : confirmer trop petit`);
+    if (m.annuler && (m.annuler.h < 44 || m.annuler.w < 44)) erreurs.push(`${etiquette} : Annuler trop petit`);
+    const fond = m.fondConfirmer || "";
+    const transparent = !fond || fond === "rgba(0, 0, 0, 0)" || fond === "transparent";
+    if (transparent) erreurs.push(`${etiquette} : « Confirmer le retrait » n’est pas une action pleine (${fond})`);
+  } else {
+    if (!m.resume?.visible) erreurs.push(`${etiquette} : « Retirer » invisible au repos`);
+    if (m.confirmer?.visible) erreurs.push(`${etiquette} : confirmation visible sans avoir cliqué`);
+    if (m.resume && (m.resume.h < 44 || m.resume.w < 44)) erreurs.push(`${etiquette} : Retirer trop petit`);
+    if (vue.largeur === 1280 && m.fiche && m.resume && m.titre) {
+      const milieu = m.fiche.x + m.fiche.w / 2;
+      if (m.resume.x + m.resume.w / 2 < milieu) {
+        erreurs.push(`${etiquette} : l’action n’est pas à droite (x=${m.resume.x}, milieu=${Math.round(milieu)})`);
+      }
+      if (Math.abs(m.resume.y - m.titre.y) > 8) {
+        erreurs.push(`${etiquette} : l’action n’est pas en haut du billet (titre y=${m.titre.y}, action y=${m.resume.y})`);
+      }
+      const droitFiche = m.fiche.x + m.fiche.w;
+      const droitAction = m.resume.x + m.resume.w;
+      if (droitFiche - droitAction > 24) {
+        erreurs.push(`${etiquette} : l’action n’est pas alignée au bord droit (écart ${droitFiche - droitAction})`);
+      }
+    }
+  }
+  if (vue.journal && !/0 entrée/.test(m.journalTitre)) {
+    erreurs.push(`${etiquette} : titre de journal attendu « 0 entrée », reçu « ${m.journalTitre} »`);
+  }
+  if (vue.journal && /0 entrées/.test(m.journalTitre)) {
+    erreurs.push(`${etiquette} : pluriel indésirable dans « ${m.journalTitre} »`);
+  }
+  if (vue.journal && !m.aucuneEntree) erreurs.push(`${etiquette} : « Aucune entrée. » manquant`);
+
+  const suffixe = vue.confirmation ? "-confirmation" : "";
+  const nom = `signalements-${vue.theme}-${vue.largeur}${suffixe}.png`;
   await page.screenshot({ path: new URL(nom, DOSSIER).pathname, fullPage: true });
   await contexte.close();
 }
 
 await navigateur.close();
 serveur.close();
-console.log(JSON.stringify(mesuresVues, null, 2));
-const large = mesuresVues.find((v) => v.largeur === 1280);
-const etroit = mesuresVues.find((v) => v.largeur === 390);
-if (large.mesures.lignesOnglets.length !== 1) {
-  console.error("À 1280, les onglets ne tiennent pas sur une seule rangée.");
+
+const aGarder = new Set(vues.map((vue) => `signalements-${vue.theme}-${vue.largeur}${vue.confirmation ? "-confirmation" : ""}.png`));
+// Les anciennes captures partielles portent déjà un de ces noms.
+
+if (erreurs.length) {
+  console.error(JSON.stringify({ erreurs, apercu: mesuresVues.map((v) => ({
+    theme: v.theme, largeur: v.largeur, confirmation: v.confirmation,
+    onglets: v.mesures.onglets, stats: v.mesures.stats,
+    resume: v.mesures.resume, confirmer: v.mesures.confirmer, annuler: v.mesures.annuler,
+    journalTitre: v.mesures.journalTitre,
+  })) }, null, 2));
   process.exit(1);
 }
-if (etroit.mesures.lignesOnglets.length !== 2) {
-  console.error("À 390, on attendait deux rangées d’onglets (3 + 2).");
-  process.exit(1);
-}
-const parLigne = etroit.mesures.lignesOnglets.map((y) => etroit.mesures.onglets.filter((o) => o.y === y).length);
-if (parLigne[0] !== 3 || parLigne[1] !== 2) {
-  console.error("Répartition inattendue à 390 :", parLigne);
-  process.exit(1);
-}
-for (const vue of mesuresVues) {
-  if (vue.mesures.summary.h < 44 || vue.mesures.summary.w < 44 || vue.mesures.bouton.h < 44 || vue.mesures.bouton.w < 44) {
-    console.error("Cible tactile trop petite", vue.largeur, vue.mesures);
-    process.exit(1);
-  }
-  if (vue.mesures.scroll > vue.mesures.client + 1) {
-    console.error("Débordement horizontal", vue.largeur, vue.mesures);
-    process.exit(1);
-  }
-}
-console.log("captures ok");
+console.log(JSON.stringify(mesuresVues.map((v) => ({
+  theme: v.theme,
+  largeur: v.largeur,
+  confirmation: v.confirmation,
+  onglets: v.mesures.onglets,
+  stats: v.mesures.stats,
+  resume: v.mesures.resume,
+  confirmer: v.mesures.confirmer,
+  annuler: v.mesures.annuler,
+  fiche: v.mesures.fiche,
+  titre: v.mesures.titre,
+  journalTitre: v.mesures.journalTitre,
+})), null, 2));
+console.log("captures ok", [...aGarder].sort().join(" "));

@@ -152,13 +152,37 @@ test("un signalement et une suggestion Autre s’affichent dans l’espace d’a
   assert.match(page, />Retirer</);
   assert.match(page, /name="action" value="supprimer_signalement"/);
   assert.match(page, /Ce signalement, sa capture et son journal technique seront effacés/);
+  assert.match(page, /data-annuler>Annuler</);
+  assert.match(page, /type="button" data-annuler/);
+  assert.match(page, /confirmer-actions/);
+  assert.match(page, /\.confirmer\[open\] > summary \{ display: none/);
+  assert.match(page, /background: var\(--destructive\)/);
   assert.match(page, new RegExp(`name="id" value="${bogue.entree.id}"`));
   assert.match(page, new RegExp(`name="id" value="${autre.entree.id}"`));
   assert.match(page, /grid-template-columns: repeat\(auto-fit, minmax\(min\(100%, 7rem\), 1fr\)\)/);
-  assert.match(page, /@media \(max-width: 40rem\)[\s\S]*\.onglets-admin \{ grid-template-columns: repeat\(3, minmax\(0, 1fr\)\)/);
+  assert.match(page, /@media \(max-width: 40rem\)[\s\S]*\.onglets-admin \{[\s\S]*overflow-x: auto/);
+  assert.match(page, /@media \(max-width: 40rem\)[\s\S]*\.onglets-admin a \{[\s\S]*white-space: nowrap/);
+  assert.match(page, /@media \(max-width: 40rem\)[\s\S]*\.etat \{[\s\S]*repeat\(3, minmax\(0, 1fr\)\)/);
   assert.doesNotMatch(page, /\.etat, \.onglets-admin, \.durees/);
+  assert.doesNotMatch(page, /grid-template-columns: repeat\(3, minmax\(0, 1fr\)\);[\s\S]*\.onglets-admin \{ grid-template-columns: repeat\(3/);
   assert.match(page, /\.confirmer summary \{[^}]*min-width: var\(--hauteur-pilule\)/);
   assert.match(page, /--hauteur-pilule: 2\.75rem/);
+  const tic = "2026-12-05T10:00:00.000Z";
+  const journaux = htmlEspaceAdmin({
+    session: { csrf: "jeton-admin" },
+    onglet: "signalements",
+    signalements: [
+      { id: "00000000-0000-4000-8000-000000000000", genre: "bogue", types: "Zero", cree_le: 1, journal: { entrees: [] } },
+      { id: "00000000-0000-4000-8000-000000000001", genre: "bogue", types: "Une", cree_le: 2, journal: { entrees: [{ type: "erreur", message: "x", t: tic }] } },
+      { id: "00000000-0000-4000-8000-000000000002", genre: "bogue", types: "Deux", cree_le: 3, journal: { entrees: [{ type: "erreur", message: "x", t: tic }, { type: "erreur", message: "y", t: tic }] } },
+    ],
+  });
+  assert.match(journaux, /Journal technique \(0 entrée\)/);
+  assert.match(journaux, /Aucune entrée\./);
+  assert.doesNotMatch(journaux, /Journal technique \(0 entrées\)/);
+  assert.match(journaux, /Journal technique \(1 entrée\)/);
+  assert.doesNotMatch(journaux, /Journal technique \(1 entrées\)/);
+  assert.match(journaux, /Journal technique \(2 entrées\)/);
   const ferme = await onRequest({
     request: new Request("https://unira.exemple/api/signalements", { method: "POST", body: "{}" }),
     env,

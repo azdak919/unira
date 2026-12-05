@@ -83,6 +83,7 @@ const STYLE = `
       --succes-texte: #14532d;
       --erreur-fond: #fde8ee;
       --erreur-texte: #9f1239;
+      --danger-plein-texte: #fff;
       --r-ext: 1.125rem;
       --ecart: 1rem;
       --rayon-carte: var(--r-ext);
@@ -111,6 +112,7 @@ const STYLE = `
         --succes-texte: #d1fae5;
         --erreur-fond: #4c1d2a;
         --erreur-texte: #fecdd3;
+        --danger-plein-texte: #1a1418;
         --ombre: 0 1px 2px rgb(0 0 0 / 40%), 0 12px 32px rgb(0 0 0 / 35%);
         --secondaire: #f4d7ea;
         --marque: #f0c6e2;
@@ -131,6 +133,7 @@ const STYLE = `
       --succes-texte: #14532d;
       --erreur-fond: #fde8ee;
       --erreur-texte: #9f1239;
+      --danger-plein-texte: #fff;
       --ombre: 0 1px 2px rgb(28 25 23 / 6%), 0 12px 32px rgb(88 26 82 / 8%);
       --secondaire: #6c2163;
       --marque: #6c2163;
@@ -150,6 +153,7 @@ const STYLE = `
       --succes-texte: #d1fae5;
       --erreur-fond: #4c1d2a;
       --erreur-texte: #fecdd3;
+      --danger-plein-texte: #1a1418;
       --ombre: 0 1px 2px rgb(0 0 0 / 40%), 0 12px 32px rgb(0 0 0 / 35%);
       --secondaire: #f4d7ea;
       --marque: #f0c6e2;
@@ -365,7 +369,26 @@ const STYLE = `
       border-top: 1px solid var(--border);
       min-width: 0;
     }
-    .fiche-texte { min-width: 0; flex: 1 1 16rem; }
+    .fiche-entete {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 0.5rem 0.75rem;
+      width: 100%;
+      min-width: 0;
+    }
+    .fiche-texte { min-width: 0; flex: 1 1 12rem; }
+    .fiche-entete .actions {
+      flex: 0 0 auto;
+      margin-left: auto;
+      justify-content: flex-end;
+      align-items: flex-start;
+    }
+    .fiche-entete .actions:has(.confirmer[open]) {
+      flex: 1 1 100%;
+      margin-left: 0;
+    }
     .fiche-pieces { flex: 1 1 100%; display: grid; gap: 0.625rem; min-width: 0; }
     .fiche-capture { display: block; width: fit-content; max-width: 100%; border: 1px solid var(--border); border-radius: var(--rayon-interne); overflow: hidden; background: var(--card); }
     .fiche-capture img { display: block; max-width: 100%; max-height: 18rem; height: auto; }
@@ -408,17 +431,36 @@ const STYLE = `
       padding: 0.5rem calc(0.75rem + var(--compense-pilule));
       border: 1px solid var(--destructive);
       border-radius: 999px;
+      background: transparent;
       color: var(--destructive);
       font-weight: 600;
       list-style: none;
       cursor: pointer;
     }
     .confirmer summary:hover, .confirmer summary:focus-visible { background: var(--erreur-fond); }
-    .confirmer button.danger { min-width: var(--hauteur-pilule); }
     .confirmer summary::-webkit-details-marker { display: none; }
     .confirmer summary::marker { content: ""; }
     .confirmer[open] { flex-basis: 100%; }
-    .confirmer p { margin: 0.375rem 0; color: var(--muted-foreground); font-size: 0.875rem; font-weight: 400; }
+    .confirmer[open] > summary { display: none; }
+    .confirmer p { margin: 0 0 0.5rem; color: var(--muted-foreground); font-size: 0.875rem; font-weight: 400; }
+    .confirmer-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      justify-content: flex-end;
+      align-items: center;
+    }
+    .confirmer-actions button {
+      min-width: var(--hauteur-pilule);
+      width: auto;
+      flex: 0 0 auto;
+    }
+    .confirmer-actions button.danger {
+      background: var(--destructive);
+      border-color: var(--destructive);
+      color: var(--danger-plein-texte);
+    }
+    .confirmer-actions button.danger:hover { background: var(--destructive); filter: brightness(0.92); }
     .vide { margin: 0.375rem 0 0.75rem; color: var(--muted-foreground); }
     .compte-pastille {
       display: inline-block;
@@ -529,16 +571,42 @@ const STYLE = `
     :focus-visible { outline: 3px solid var(--ring); outline-offset: 2px; }
     @media (max-width: 40rem) {
       body { padding: 0.75rem 0.75rem calc(var(--reserve-quitter) + 0.75rem); }
-      .etat, .durees { grid-template-columns: 1fr 1fr; }
-      .onglets-admin { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-      .onglets-admin a { font-size: 0.8125rem; padding-inline: 0.25rem; }
-      .durees { border-radius: var(--rayon-carte); }
+      .etat {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 0.25rem;
+      }
+      .etat li { padding: 0.5rem; }
+      .etat span { font-size: 0.75rem; }
+      .etat strong { font-size: 1rem; }
+      .durees { grid-template-columns: 1fr 1fr; border-radius: var(--rayon-carte); }
+      .onglets-admin {
+        display: flex;
+        flex-wrap: nowrap;
+        align-items: stretch;
+        gap: 0.375rem;
+        overflow-x: auto;
+        overflow-y: hidden;
+        max-width: 100%;
+        min-width: 0;
+        scrollbar-width: thin;
+        -webkit-overflow-scrolling: touch;
+      }
+      .onglets-admin a {
+        flex: 0 0 auto;
+        height: var(--hauteur-pilule);
+        min-height: var(--hauteur-pilule);
+        font-size: 0.875rem;
+        padding-inline: 0.75rem;
+        white-space: nowrap;
+        overflow-wrap: normal;
+        hyphens: manual;
+      }
       .entete-actions { width: 100%; }
       .entete-actions form { flex: 1 1 auto; }
       .entete-actions form button { width: 100%; }
       .entete-actions .icone { flex: none; width: var(--hauteur-pilule); }
       .actions {
-        justify-content: flex-start;
+        justify-content: flex-end;
         align-items: stretch;
       }
       .actions .champ {
@@ -548,15 +616,14 @@ const STYLE = `
         margin: 0;
         text-align: left;
       }
-      .actions button, .actions select, .confirmer, .confirmer summary, .filtre button {
+      .actions button, .actions select, .filtre button {
         width: 100%;
         max-width: none;
         flex-basis: 100%;
       }
-      .confirmer { flex-basis: 100%; }
-    }
-    @media (max-width: 22rem) {
-      .onglets-admin { grid-template-columns: 1fr; }
+      .confirmer, .confirmer-actions { flex-basis: 100%; width: 100%; }
+      .confirmer-actions { justify-content: stretch; }
+      .confirmer-actions button { flex: 1 1 100%; width: 100%; }
     }
 `;
 
@@ -698,7 +765,10 @@ function panneauComptes({ comptes, jeton, filtre, comptesIndisponibles }) {
       <details class="confirmer">
         <summary>Révoquer</summary>
         <p>Cette personne ne pourra plus ouvrir son espace.</p>
-        <button class="danger" type="submit" name="action" value="revoquer">Confirmer la révocation</button>
+        <div class="confirmer-actions">
+          <button class="danger" type="submit" name="action" value="revoquer">Confirmer la révocation</button>
+          <button class="secondaire" type="button" data-annuler>Annuler</button>
+        </div>
       </details>
     `))}` : ""}
     ${voir("refuse") || voir("revoque") ? `<details class="repli" open>
@@ -771,7 +841,24 @@ function panneauLiens({ liens, jeton, lienCree, maintenant }) {
 
 const NOMS_FOURNISSEUR = { freescout: "FreeScout", courriel: "FreeScout par courriel" };
 
+function libelleJournalTechnique(n) {
+  const nombre = Number.isFinite(Number(n)) ? Number(n) : 0;
+  return nombre < 2 ? `${nombre} entrée` : `${nombre} entrées`;
+}
+
+function blocJournalTechnique(journal) {
+  const nombre = Array.isArray(journal?.entrees) ? journal.entrees.length : 0;
+  const titre = `Journal technique (${libelleJournalTechnique(nombre)})`;
+  if (nombre === 0) {
+    const brut = journalEnTexte(journal).replace(/\n*Entrées \(0\) :\n\(aucune\)\s*$/, "").trim();
+    const contexte = brut ? `<pre>${echapper(brut)}</pre>` : "";
+    return `<details class="fiche-journal"><summary>${titre}</summary>${contexte}<p class="vide">Aucune entrée.</p></details>`;
+  }
+  return `<details class="fiche-journal"><summary>${titre}</summary><pre>${echapper(journalEnTexte(journal))}</pre></details>`;
+}
+
 function panneauSignalements(signalements, jeton) {
+
   const liste = Array.isArray(signalements) ? signalements : [];
   const bogues = liste.filter((entree) => entree.genre === "bogue");
   const autres = liste.filter((entree) => entree.genre === "autre");
@@ -786,27 +873,30 @@ function panneauSignalements(signalements, jeton) {
     const capture = entree.a_capture
       ? `<a class="fiche-capture" href="/admin/capture?id=${encodeURIComponent(entree.id)}" target="_blank" rel="noopener"><img src="/admin/capture?id=${encodeURIComponent(entree.id)}" alt="Capture de l’écran jointe au signalement, contenus privés brouillés" loading="lazy"></a>`
       : "";
-    const journal = entree.journal
-      ? `<details class="fiche-journal"><summary>Journal technique (${entree.journal.entrees?.length ?? 0} entrées)</summary><pre>${echapper(journalEnTexte(entree.journal))}</pre></details>`
-      : "";
+    const journal = entree.journal ? blocJournalTechnique(entree.journal) : "";
     return capture || journal ? `<div class="fiche-pieces">${capture}${journal}</div>` : "";
   };
   const carte = (entree) => `<article class="fiche">
-    <div class="fiche-texte">
-      <strong>${echapper(entree.types || entree.famille || "Précision")}</strong>
-      <span class="meta">${entree.ecran ? `${echapper(entree.ecran)} · ` : ""}${echapper(formaterDate(entree.cree_le))}</span>
-      ${externe(entree)}
-      ${entree.precision ? `<p>${echapper(entree.precision)}</p>` : ""}
-      ${entree.description ? `<p>${echapper(entree.description)}</p>` : ""}
+    <div class="fiche-entete">
+      <div class="fiche-texte">
+        <strong>${echapper(entree.types || entree.famille || "Précision")}</strong>
+        <span class="meta">${entree.ecran ? `${echapper(entree.ecran)} · ` : ""}${echapper(formaterDate(entree.cree_le))}</span>
+        ${externe(entree)}
+        ${entree.precision ? `<p>${echapper(entree.precision)}</p>` : ""}
+        ${entree.description ? `<p>${echapper(entree.description)}</p>` : ""}
+      </div>
+      <form class="actions" method="post" action="/admin">
+        ${champsCaches(jeton, `<input type="hidden" name="onglet" value="signalements"><input type="hidden" name="id" value="${echapper(entree.id)}">`)}
+        <details class="confirmer">
+          <summary>Retirer</summary>
+          <p>Ce signalement, sa capture et son journal technique seront effacés. Cette action est définitive.</p>
+          <div class="confirmer-actions">
+            <button class="danger" type="submit" name="action" value="supprimer_signalement">Confirmer le retrait</button>
+            <button class="secondaire" type="button" data-annuler>Annuler</button>
+          </div>
+        </details>
+      </form>
     </div>
-    <form class="actions" method="post" action="/admin">
-      ${champsCaches(jeton, `<input type="hidden" name="onglet" value="signalements"><input type="hidden" name="id" value="${echapper(entree.id)}">`)}
-      <details class="confirmer">
-        <summary>Retirer</summary>
-        <p>Ce signalement, sa capture et son journal technique seront effacés. Cette action est définitive.</p>
-        <button class="danger" type="submit" name="action" value="supprimer_signalement">Confirmer le retrait</button>
-      </details>
-    </form>
     ${pieces(entree)}
   </article>`;
   const bloc = (titre, items, vide) => `<h2>${titre}</h2>${items.length ? items.map(carte).join("") : `<p class="vide">${vide}</p>`}`;
