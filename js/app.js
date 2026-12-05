@@ -112,7 +112,26 @@ import {
   changerStatutBillet,
   ouvrirBillet,
   repondreBillet,
+  equipeActiveAuDossier,
+  evaluerCycleVie,
+  mettreEnPause,
+  peutAgirSurCompte,
+  personnelActifDossier,
+  reglagesCyclePour,
+  reglerPersonneConfiance,
+  reprendreCompte,
+  restaurerCompte,
 } from "./store.js";
+import {
+  REGLAGES_CYCLE_DEFAUT,
+  comptesFacturables,
+  compteModifiable,
+  etapeCycleVie,
+  normaliserReglages,
+  noterActionEquipe,
+  noterConnexion,
+} from "./cycle-vie.js";
+import { htmlAvis, htmlCompteSuspendu, htmlEtapeConfiance, htmlReglagesCycle, htmlZoneCompte, pastilleCycle } from "./cycle-vie-ui.js";
 import { htmlAttestation, htmlAttestationResidence, renduAttestation, renduAttestationResidence, renduSpecimen } from "./specimens.js";
 import * as pdfjs from "../vendor/pdfjs/pdf.min.js";
 import {
@@ -371,6 +390,13 @@ const STATUTS_RDV = { confirme: "Confirmé", "a-confirmer": "À confirmer", repo
 let filtreDemarche = { personne: "", statut: "" };
 let rechercheUsager = "";
 let ajoutUsagerOuvert = false;
+// Inscription : l’usager qui vient d’être créé passe par l’étape « Personne de confiance ».
+let inscriptionConfiance = "";
+// Zone Compte du dossier : sous-formulaire ouvert (« confiance » ou « pause »).
+let compteUi = { personne: "", ouvert: "" };
+// Délais d’inactivité, par organisme (démo : dans ce navigateur).
+const CLE_REGLAGES_CYCLE = "unira-demo-cycle-vie";
+let reglagesCycle = {};
 let signatureSurPlace = null;
 let perteAConfirmer = null;
 let filtreBillet = "tous";
@@ -497,6 +523,7 @@ function normaliserRoute(role, vue, reste) {
   if (vue === "perte") return { vue: "support", sous: "perte", id: null };
   if (vue === "personnes") {
     if (reste[0] === "demarches") return { vue, sous: "demarches", id: null };
+    if (reste[1] === "avis" && reste[0] && reste[2]) return { vue, sous: "avis", id: reste[0], avis: reste[2] };
     return { vue, sous: reste[1] === "parcours" && reste[0] ? "parcours" : null, id: reste[0] || null };
   }
   if (vue === "parcours") return { vue, sous: "echelle", id: null };
@@ -1252,6 +1279,7 @@ function panneauRecuperation(personne, role, options = {}) {
             ? "C’est prêt. Vous pouvez aller voir votre personne de confiance."
             : "";
     const actions = htmlChoixRecuperation({ confiance: relais.confiance });
+    if (options.sansTitre) return `<div id="recuperation">${etat ? `<p>${echapper(etat)}</p>` : ""}${rec?.etat === "confirmee" ? "" : actions}</div>`;
     return `<section class="section" id="recuperation"><h2>Retrouver mon accès</h2>${etat ? `<p>${echapper(etat)}</p>` : ""}${rec?.etat === "confirmee" ? "" : actions}</section>`;
   }
   const regle = `<p class="meta">Double clé : deux personnes de ${echapper(scenario.organisme.nom)} confirment. Vous, avec la personne devant vous, puis un collègue avec son propre code. Personne, seul, ne peut redonner un accès.</p>`;
@@ -1262,7 +1290,7 @@ function panneauRecuperation(personne, role, options = {}) {
     const cles = rec.premiereCle && rec.deuxiemeCle ? ` Clés : ${rec.premiereCle.nom} et ${rec.deuxiemeCle.nom}.` : "";
     corps = `<p><span class="pill pill-repondue">Confirmée</span> ${echapper(formaterAvecArticle(rec.date, rec.heure))}.${echapper(cles)}</p>`;
   } else if (rec.etat === "premiere-cle") {
-    const collegues = personnelActif(personne).filter((item) => item.nom !== rec.premiereCle?.nom);
+    const collegues = personnelActifDossier(personne).filter((item) => item.nom !== rec.premiereCle?.nom);
     const options = collegues
       .map((item) => `<option value="${echapper(item.id)}">${echapper(item.nom)} · ${echapper(item.role)}</option>`).join("");
     corps = `<ol class="cles">
@@ -1450,7 +1478,7 @@ function htmlListeUsagers() {
   if (!liste.length) return `<p class="empty-state" id="liste-usagers">Aucun usager pour cette recherche.</p>`;
   const cartes = liste.map((personne) => `<li><a class="carte-usager" href="#/intervenant/personnes/${echapper(personne.id)}">
       <span class="carte-usager-nom">${echapper(nomComplet(personne))}</span>
-      ${pastilleStatutUsager(personne)}
+      <span class="pastilles-usager">${pastilleStatutUsager(personne)}${(personne.cycleVie?.etat || "actif") !== "actif" ? pastilleCycle(personne.cycleVie.etat) : ""}</span>
       <span class="compte-acces meta">${echapper(resumeCompteAcces(personne))}</span>
     </a></li>`).join("");
   return `<ul class="grille-usagers" id="liste-usagers">${cartes}</ul>`;
@@ -1482,6 +1510,7 @@ function vueEntreeUsagers() {
     </div>
     ${formulaireAjoutUsager()}
     ${htmlListeUsagers()}
+    ${htmlReglagesCycle({ organisme: scenario.organisme.nom, reglages: reglagesCyclePour(reglagesCycle, { organismeCreateur: scenario.organisme.nom }), facturables: comptesFacturables(personnes), total: personnes.length })}
   </div>`;
 }
 
@@ -1747,10 +1776,113 @@ function zoneConformite(personne) {
   </section>`;
 }
 
+function membreConnecte() {
+  const nom = nomIntervenant();
+  return COLLEGUES_DEMO.find((membre) => membre.nom === nom) || null;
+}
+
+function momentCycle(date = new Date()) {
+  return { date: dateIsoLocale(date), heure: heureIsoLocale(date) };
+}
+
+function lireReglagesCycle() {
+  try {
+    const lu = JSON.parse(stockage.getItem(CLE_REGLAGES_CYCLE) || "null");
+    return lu && typeof lu.organismes === "object" ? lu.organismes : {};
+  } catch {
+    return {};
+  }
+}
+
+function ecrireReglagesCycle() {
+  try {
+    stockage.setItem(CLE_REGLAGES_CYCLE, JSON.stringify({ version: 1, organismes: reglagesCycle }));
+  } catch { /* le navigateur refuse le stockage */ }
+}
+
+// Évaluation du cycle de vie : au chargement, au retour sur l’onglet et toutes les heures.
+let dernierJourCycle = "";
+function evaluerCycle(force = false) {
+  if (!personnes.length) return false;
+  const moment = momentCycle();
+  if (!force && moment.date === dernierJourCycle) return false;
+  dernierJourCycle = moment.date;
+  const faites = evaluerCycleVie(personnes, moment, reglagesCycle);
+  if (faites.length) sauvegarder();
+  return faites.length > 0;
+}
+
+// Une connexion de l’usager compte comme activité, une fois par jour ; elle lève une pause.
+function noterConnexionMembre() {
+  const personne = membreDemo();
+  if (!personne?.cycleVie) return;
+  const moment = momentCycle();
+  if (personne.cycleVie.derniereConnexion === moment.date && personne.cycleVie.etat !== "pause") return;
+  if (noterConnexion(personne, moment).ok) sauvegarder();
+}
+
+// Toute action d’un membre actif de l’équipe dans un dossier remet son compteur à zéro.
+function noterActionDossier(personneId) {
+  const personne = trouverPersonne(personnes, personneId);
+  const membre = membreConnecte();
+  if (!personne || !membre || !peutAgirSurCompte(personne, membre.id, momentCycle().date)) return;
+  noterActionEquipe(personne, membre.id, momentCycle());
+}
+
+function etatCompte(personne) {
+  const aujourdhui = momentCycle().date;
+  const cycle = personne.cycleVie || {};
+  const etape = etapeCycleVie(personne, aujourdhui, reglagesCyclePour(reglagesCycle, personne));
+  return {
+    ...cycle,
+    etat: cycle.etat || "actif",
+    aujourdhui,
+    derniereActivite: etape.derniereActivite,
+    dateDesactivation: etape.dateDesactivation,
+    dateArchivage: etape.dateArchivage,
+    rappel: etape.etape === "rappel",
+  };
+}
+
+function zoneCompte(personne) {
+  const membre = membreConnecte();
+  const aujourdhui = momentCycle().date;
+  const ouvert = compteUi.personne === personne.id ? compteUi.ouvert : "";
+  const coordination = personnelActifDossier(personne).filter((item) => /coordon/i.test(item.role));
+  return htmlZoneCompte({
+    personne,
+    etat: etatCompte(personne),
+    ouvert,
+    peutAgir: Boolean(membre) && peutAgirSurCompte(personne, membre.id, aujourdhui),
+    coordination,
+  });
+}
+
+function vueAvis(personne, avisId) {
+  const avis = (personne.cycleVie?.avis || []).find((item) => item.id === avisId);
+  if (!avis) return `<p class="notice">Cet avis n’est pas dans la démo.</p>`;
+  // Sur un téléphone, la flèche de l’en-tête ramène au dossier : le lien ne sert qu’au bureau.
+  return `<div class="vue-avis">${htmlAvis(avis)}<p class="fil fil-bureau"><a href="#/intervenant/personnes/${echapper(personne.id)}">Retour à ${echapper(nomComplet(personne))}</a></p></div>`;
+}
+
 function vueEspaceUsager(personne) {
+  if (inscriptionConfiance === personne.id) {
+    return `<div class="espace-usager">${htmlEtapeConfiance({ personneId: personne.id })}</div>`;
+  }
+  const etat = personne.cycleVie?.etat || "actif";
+  if (etat === "desactive" || etat === "archive") {
+    return `<div class="espace-usager">
+    ${htmlEnteteUsager(personne)}
+    <div class="zones-usager">
+      ${zoneCompte(personne)}
+      ${zoneConformite(personne)}
+    </div>
+  </div>`;
+  }
   return `<div class="espace-usager">
     ${htmlEnteteUsager(personne)}
     <div class="zones-usager">
+      ${zoneCompte(personne)}
       ${zoneAcces(personne)}
       ${zoneMessages(personne)}
       ${zoneDocuments(personne)}
@@ -2517,6 +2649,7 @@ function titreDe(route) {
   if (route.vue === "personnes" && route.id) {
     const personne = trouverPersonne(personnes, route.id);
     if (personne && route.sous === "parcours") return "Parcours";
+    if (personne && route.sous === "avis") return "Courriel d’avis";
     return personne ? nomComplet(personne) : "Personne introuvable";
   }
   return {
@@ -2538,6 +2671,10 @@ function corpsDe(route) {
   if (masque) return `<p class="notice">${masque}</p>`;
   if (route.role === "membre") {
     const personne = membreDemo();
+    const etatCompte = personne.cycleVie?.etat;
+    if (etatCompte === "desactive" || etatCompte === "archive") {
+      return htmlCompteSuspendu(etatCompte, panneauRecuperation(personne, "membre", { sansTitre: true }));
+    }
     if (route.vue === "accueil") return vueAccueil(personne);
     if (route.vue === "messages") return vueMessages(personne, route.sous, route.id);
     if (route.vue === "papiers") return vuePapiers("membre", route.sous);
@@ -2556,6 +2693,7 @@ function corpsDe(route) {
     const personne = trouverPersonne(personnes, route.id);
     if (!personne) return `<p class="notice">Cet usager n’est pas dans la démo.</p><p class="fil"><a href="#/intervenant/tableau">Tous les usagers</a></p>`;
     if (route.sous === "parcours") return vueParcoursIntervenant(personne);
+    if (route.sous === "avis") return vueAvis(personne, route.avis);
     return vueFiche(personne);
   }
   if (route.vue === "agenda") return vueAgendaIntervenant();
@@ -2961,6 +3099,7 @@ function afficher(options = {}) {
     return;
   }
   const route = lireRoute();
+  if (route.role === "membre") noterConnexionMembre();
   journaliserVues(route);
   const titre = titreMobileTextos(route) || titreDe(route);
   document.body.dataset.vue = route.role;
@@ -4437,6 +4576,48 @@ function onClic(event) {
       : "C’est prêt. Vous pouvez aller voir un·e intervenant·e.");
     return;
   }
+  const plusTard = event.target.closest("[data-confiance-plus-tard]");
+  if (plusTard) {
+    inscriptionConfiance = "";
+    afficher({ focus: "recueil-titre" });
+    return;
+  }
+  const ouvrirCompte = event.target.closest("[data-compte-ouvrir]");
+  if (ouvrirCompte) {
+    const personneId = lireRoute().id;
+    compteUi = { personne: personneId, ouvert: ouvrirCompte.dataset.compteOuvrir };
+    afficher({ focus: ouvrirCompte.dataset.compteOuvrir === "pause" ? `pause-motif-${personneId}` : `confiance-${personneId}-nom` });
+    return;
+  }
+  if (event.target.closest("[data-compte-fermer]")) {
+    compteUi = { personne: "", ouvert: "" };
+    afficher({ focus: "zone-compte-titre" });
+    return;
+  }
+  const restaurer = event.target.closest("[data-restaurer-compte]");
+  if (restaurer) {
+    const resultat = restaurerCompte(personnes, restaurer.dataset.restaurerCompte, membreConnecte()?.id, momentCycle(), {}, reglagesCycle);
+    if (!resultat.ok) {
+      toast("Seule l’équipe active au dossier peut restaurer ce compte.");
+      return;
+    }
+    sauvegarder();
+    afficher({ focus: "zone-compte-titre" });
+    toast("Compte restauré.");
+    return;
+  }
+  const reprendre = event.target.closest("[data-reprendre-compte]");
+  if (reprendre) {
+    const resultat = reprendreCompte(personnes, reprendre.dataset.reprendreCompte, membreConnecte()?.id, momentCycle());
+    if (!resultat.ok) {
+      toast("Seule l’équipe active au dossier peut lever la pause.");
+      return;
+    }
+    sauvegarder();
+    afficher({ focus: "zone-compte-titre" });
+    toast("Pause levée.");
+    return;
+  }
   const premiereCle = event.target.closest("[data-premiere-cle]");
   if (premiereCle) {
     const resultat = poserPremiereCle(personnes, premiereCle.dataset.premiereCle, nomIntervenant(), momentDemo(scenario));
@@ -5060,12 +5241,31 @@ function envoyerParcours(form, donnees, moment) {
   }
 }
 
+const ACTIONS_CYCLE = ["personne-confiance", "pause-compte", "restaurer-compte", "reglages-cycle"];
+
 function onEnvoyer(event) {
   const form = event.target;
   if (!(form instanceof HTMLFormElement) || !form.dataset.action) return;
   event.preventDefault();
   const donnees = new FormData(form);
   const moment = momentDemo(scenario);
+  const routeEnvoi = lireRoute();
+  if (routeEnvoi.role === "intervenant") {
+    const cibleId = String(donnees.get("personne") || (routeEnvoi.vue === "personnes" ? routeEnvoi.id || "" : ""));
+    const cible = cibleId ? trouverPersonne(personnes, cibleId) : null;
+    if (cible && !compteModifiable(cible) && form.dataset.action !== "restaurer-compte") {
+      toast("Compte archivé : lecture seule.");
+      return;
+    }
+    // Une action réussie de l’équipe au dossier compte comme activité.
+    if (cible && !ACTIONS_CYCLE.includes(form.dataset.action)) {
+      window.setTimeout(() => {
+        if (form.isConnected && form.querySelector(".field-error:not([hidden])")) return;
+        noterActionDossier(cibleId);
+        sauvegarder();
+      }, 0);
+    }
+  }
   if (form.dataset.action.startsWith("parcours-")) {
     envoyerParcours(form, donnees, moment);
     return;
@@ -5159,6 +5359,9 @@ function onEnvoyer(event) {
       nom: donnees.get("nom"),
       contact: donnees.get("contact"),
       note: donnees.get("note"),
+      organisme: scenario.organisme.nom,
+      creePar: membreConnecte()?.id || "",
+      date: momentCycle().date,
     });
     if (!resultat.ok) {
       montrerErreur(form, "Indiquez le prénom et le nom.", "#usager-prenom");
@@ -5168,14 +5371,74 @@ function onEnvoyer(event) {
     rechercheUsager = "";
     sauvegarder();
     toast("Usager ajouté.");
+    inscriptionConfiance = resultat.personne.id;
     const cible = `#/intervenant/personnes/${resultat.personne.id}`;
-    focusDiffere = "recueil-titre";
-    if (location.hash === cible) afficher({ focus: "recueil-titre" });
+    focusDiffere = "confiance-nom";
+    if (location.hash === cible) afficher({ focus: "confiance-nom" });
     else location.hash = cible;
     return;
   }
   if (form.dataset.action === "consentement") {
     recueillirConsentement(form, donnees, moment);
+    return;
+  }
+  if (form.dataset.action === "personne-confiance") {
+    const personneId = String(donnees.get("personne") || "");
+    const resultat = reglerPersonneConfiance(personnes, personneId, { nom: donnees.get("nom"), joindre: donnees.get("joindre") });
+    if (!resultat.ok) {
+      montrerErreur(form, "Indiquez le nom et un moyen de la joindre.", form.dataset.inscription ? "#confiance-nom" : `#confiance-${personneId}-nom`);
+      return;
+    }
+    noterActionDossier(personneId);
+    const inscription = inscriptionConfiance === personneId;
+    inscriptionConfiance = "";
+    compteUi = { personne: "", ouvert: "" };
+    sauvegarder();
+    afficher({ focus: inscription ? "recueil-titre" : "zone-compte-titre" });
+    toast("Personne de confiance enregistrée.");
+    return;
+  }
+  if (form.dataset.action === "pause-compte") {
+    const personneId = String(donnees.get("personne") || "");
+    const resultat = mettreEnPause(personnes, personneId, membreConnecte()?.id, { motif: donnees.get("motif"), finPrevue: donnees.get("finPrevue") }, momentCycle());
+    if (!resultat.ok) {
+      const messages = { date: "La fin prévue doit être après aujourd’hui.", inactif: "Seule l’équipe active au dossier peut le faire." };
+      montrerErreur(form, messages[resultat.erreur] || "La pause n’a pas pu être posée.", `#pause-fin-${personneId}`);
+      return;
+    }
+    compteUi = { personne: "", ouvert: "" };
+    sauvegarder();
+    afficher({ focus: "zone-compte-titre" });
+    toast("Compte en pause.");
+    return;
+  }
+  if (form.dataset.action === "restaurer-compte") {
+    const personneId = String(donnees.get("personne") || "");
+    const resultat = restaurerCompte(personnes, personneId, membreConnecte()?.id, momentCycle(), {
+      coordination: donnees.get("coordination"),
+      code: donnees.get("code"),
+    }, reglagesCycle);
+    if (!resultat.ok) {
+      const messages = { code: "Ce code ne correspond pas.", organisme: "Une personne de la coordination de l’organisme confirme.", inactif: "Seule l’équipe active au dossier peut le faire." };
+      montrerErreur(form, messages[resultat.erreur] || "La restauration n’a pas pu se faire.", `#restaurer-code-${personneId}`);
+      return;
+    }
+    sauvegarder();
+    afficher({ focus: "zone-compte-titre" });
+    toast("Compte restauré.");
+    return;
+  }
+  if (form.dataset.action === "reglages-cycle") {
+    const organisme = String(donnees.get("organisme") || scenario.organisme.nom);
+    reglagesCycle = { ...reglagesCycle, [organisme]: normaliserReglages({
+      rappelJours: donnees.get("rappelJours"),
+      desactivationJours: donnees.get("desactivationJours"),
+      archivageMois: donnees.get("archivageMois"),
+    }) };
+    ecrireReglagesCycle();
+    evaluerCycle(true);
+    afficher({ focus: "reglages-cycle" });
+    toast("Délais enregistrés.");
     return;
   }
   if (form.dataset.action === "deuxieme-cle") {
@@ -5880,6 +6143,11 @@ function demarrer() {
   demarrerBarreMobile({ reduitMouvement });
   demarrerAppli({ toast, avantDeconnexion: enregistrerBrouillonCourant });
   demarrerTestAudio({ toast });
+  // Le cycle de vie se réévalue au retour sur l’onglet et toutes les heures (changement de jour).
+  const reevaluer = () => { if (document.visibilityState === "visible" && evaluerCycle()) afficher(); };
+  document.addEventListener("visibilitychange", reevaluer);
+  window.addEventListener("focus", reevaluer);
+  setInterval(reevaluer, 60 * 60 * 1000);
   // Fermer l’onglet ou recharger garde aussi le brouillon.
   window.addEventListener("pagehide", () => { enregistrerBrouillonCourant(); });
   afficher();
@@ -5940,6 +6208,8 @@ try {
     const source = scenario.personnes.find((item) => item.id === personne.id);
     if (!personne.parcours && source?.parcours) personne.parcours = structuredClone(source.parcours);
   }
+  reglagesCycle = lireReglagesCycle();
+  evaluerCycle(true);
   reglagesDemo = await chargerReglagesDemo(fetch);
   appliquerBandeauReglage();
   await chargerMateriel();
