@@ -3004,7 +3004,7 @@ const CHAINES_ALTCHA_ENVOI = {
   error: "Échec de la vérification. Réessayez.",
   expired: "La vérification a expiré. Réessayez.",
   verificationRequired: "Vérification requise.",
-  waitAlert: "Vérification en cours. Veuillez patienter.",
+  waitAlert: "",
 };
 
 function envoyerApresVerification(form) {
