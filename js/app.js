@@ -140,8 +140,6 @@ import {
   marquerCourrielLu,
   marquerCourrielNonLu,
   placerCorbeille,
-  enregistrerBrouillon,
-  supprimerBrouillon,
   marquerNotificationLue,
   modifierNote,
   notesPourRole,
@@ -210,6 +208,7 @@ import { memoriserRetour, transmettreRetour } from "./retours.js";
 import { oublierSignalement, ouvrirSignalement, piecesJointes, titreEcranNeutre } from "./signalement-ui.js";
 import { demarrerMinuteur } from "./minuteur-session.js";
 import { demarrerBarreMobile, libelleCourt, rendreBarreMobile } from "./barre-mobile.js";
+import { CADENCE_SYNCHRO_MS, DELAI_ENREGISTREMENT_MS, creerBrouillonsStore } from "./brouillons-store.js";
 import { demarrerAppli, destinationFermeture } from "./appli.js";
 import { demarrerTestAudio } from "./test-audio.js";
 import { composeBoiteVocale } from "./boite-vocale.js";
@@ -924,6 +923,7 @@ function vueCourrielMembre(personne, id) {
     plafond: QUOTA_ENVOIS,
     plafondFerme: PLAFOND_ENVOIS,
     gestion: courrielUi.gestion,
+    mobile: telephoneMateriel(),
   });
 }
 
@@ -2334,6 +2334,13 @@ function titreMobileTextos(route) {
   return assurerConversations(membreDemo()).find((conversation) => conversation.id === route.id)?.nom || "";
 }
 
+// Petit écran : la rédaction porte son titre dans l’en-tête ; la liste et la lecture gardent « Courriel ».
+function titreMobileCourriel(route) {
+  if (route.role !== "membre" || route.vue !== "messages" || route.sous !== "courriel" || !telephoneMateriel()) return "";
+  const mode = route.id === "nouveau" ? "nouveau" : courrielUi.composition?.mode;
+  return { nouveau: "Nouveau courriel", reponse: "Répondre", transfert: "Transférer", brouillon: "Brouillon" }[mode] || "";
+}
+
 function titreDe(route) {
   if (!routeValide(route)) return "Page introuvable";
   if (route.role === "membre") {
@@ -2515,7 +2522,7 @@ function remplirNavigation(route) {
     return `<a href="#/${route.role}/${chemin || vue}"${actuel} title="${echapper(libelle)}">${icone(symbole)}<span class="nav-libelle">${echapper(libelle)}</span><span class="nav-court">${echapper(court)}</span>${badge}</a>`;
   }).join("");
   // Téléphone : la même liste, en barre d’onglets et en grille « Plus ».
-  rendreBarreMobile(route.role, elementsMobile, icone);
+  rendreBarreMobile(route.role, elementsMobile, icone, { retourForce: redactionMobileOuverte(route) });
   const qui = document.getElementById("feuille-qui");
   if (qui) qui.textContent = document.getElementById("marque-mobile")?.textContent || "";
   const lienCourant = navigation.querySelector("[aria-current='page']");
@@ -2576,12 +2583,23 @@ function indiceDefilement(navigation) {
   navigation.classList.toggle("defile-droite", resteADroite);
 }
 
-function toast(texte) {
+let toastAction = null;
+function toast(texte, action = null) {
   const zone = document.getElementById("toast");
   zone.textContent = texte;
+  toastAction = action;
+  zone.classList.toggle("avec-action", Boolean(action));
+  if (action) {
+    const bouton = document.createElement("button");
+    bouton.type = "button";
+    bouton.className = "toast-action";
+    bouton.dataset.toastAction = "1";
+    bouton.textContent = action.libelle;
+    zone.append(bouton);
+  }
   zone.classList.add("visible");
   window.clearTimeout(toastTimer);
-  toastTimer = window.setTimeout(() => zone.classList.remove("visible"), 4200);
+  toastTimer = window.setTimeout(() => { zone.classList.remove("visible"); toastAction = null; }, action ? 7000 : 4200);
 }
 
 // Le décompte de session s’arrête pendant un appel et pendant la rédaction d’un message.
@@ -2770,7 +2788,7 @@ function preparerMessagerieMateriel() {
 function majClavierVirtuel() {
   const vv = window.visualViewport;
   const actif = document.activeElement;
-  const saisie = Boolean(actif?.closest?.(".msg-materiel")) && /^(INPUT|TEXTAREA)$/.test(actif.tagName);
+  const saisie = Boolean(actif?.closest?.(".msg-materiel, .courriel-materiel")) && /^(INPUT|TEXTAREA)$/.test(actif.tagName);
   document.body.classList.toggle("clavier-ouvert", saisie);
   const recouvre = vv && saisie ? Math.max(0, Math.round(document.documentElement.clientHeight - vv.height - vv.offsetTop)) : 0;
   document.documentElement.style.setProperty("--clavier-recouvrement", `${recouvre}px`);
@@ -2792,7 +2810,7 @@ function afficher(options = {}) {
   }
   const route = lireRoute();
   journaliserVues(route);
-  const titre = titreMobileTextos(route) || titreDe(route);
+  const titre = titreMobileTextos(route) || titreMobileCourriel(route) || titreDe(route);
   document.body.dataset.vue = route.role;
   document.body.dataset.ecran = routeValide(route) ? route.vue : "";
   const titreEl = document.getElementById("titre");
@@ -2849,6 +2867,22 @@ function sauvegarder() {
   ecrirePersonnes(personnes, stockage, scenario?.aujourdhui || "");
 }
 
+// Les brouillons de courriel passent tous par cette interface (js/brouillons-store.js).
+function brouillonsStore() {
+  return creerBrouillonsStore({ personnes: () => personnes, personneId: scenario.membreDemo, sauvegarder, stockage });
+}
+
+// Envoi groupé des brouillons : en démo il n’y a pas de serveur, donc rien ne part (voir CHANTIERS.md).
+async function synchroniserBrouillons() {
+  if (!scenario || !personnes.length) return;
+  await brouillonsStore().synchroniser(null);
+}
+
+// Redaction petit écran ouverte : la flèche de l’en-tête sert à la fermer.
+function redactionMobileOuverte() {
+  return Boolean(document.querySelector(".courriel-redaction"));
+}
+
 // Lit le formulaire de courriel ouvert et l’enregistre en brouillon (tout de suite, sans attendre).
 // Appelé à la saisie, avant chaque rendu, avant la déconnexion automatique ou volontaire.
 let minuterieBrouillon = 0;
@@ -2858,7 +2892,11 @@ function enregistrerBrouillonCourant() {
   const form = document.getElementById("courriel-composer");
   if (!form || form.dataset.envoye || form.dataset.ferme || !scenario || !personnes.length) return null;
   const donnees = new FormData(form);
-  const resultat = enregistrerBrouillon(personnes, scenario.membreDemo, {
+  // Petit écran : une réponse ou un transfert que l’on n’a pas touché n’est pas un brouillon.
+  if (form.classList.contains("courriel-redaction") && !form.dataset.modifie && !donnees.get("brouillon") && ["reponse", "transfert"].includes(String(donnees.get("mode")))) {
+    return { ok: true, vide: true, brouillon: null };
+  }
+  const resultat = brouillonsStore().enregistrer({
     id: donnees.get("brouillon"),
     destinataire: donnees.get("destinataire"),
     objet: donnees.get("objet"),
@@ -2876,9 +2914,13 @@ function enregistrerBrouillonCourant() {
     if (id) courrielUi.composition.brouillonId = id;
     else delete courrielUi.composition.brouillonId;
   }
-  if (resultat.change || resultat.vide) sauvegarder();
   const etat = form.querySelector("#brouillon-etat");
-  if (etat && resultat.brouillon && resultat.change) etat.textContent = `Brouillon enregistré à ${formaterHeure(resultat.brouillon.heure)}`;
+  if (etat && form.classList.contains("courriel-redaction")) {
+    // Petit écran : « Brouillon enregistré », ou rien quand tout est vide.
+    etat.textContent = resultat.brouillon ? "Brouillon enregistré" : "";
+  } else if (etat && resultat.brouillon && resultat.change) {
+    etat.textContent = `Brouillon enregistré à ${formaterHeure(resultat.brouillon.heure)}`;
+  }
   const compte = document.querySelector('[data-dossier-courriel="brouillons"] .compte-dossier');
   if (compte) compte.textContent = String((membreDemo()?.brouillons || []).length);
   return resultat;
@@ -2941,6 +2983,16 @@ function reprendreSaisies() {
 
 function brouillonDiffere() {
   window.clearTimeout(minuterieBrouillon);
+  const form = document.getElementById("courriel-composer");
+  if (form?.classList.contains("courriel-redaction")) {
+    form.dataset.modifie = "1";
+    // Petit écran : « Enregistrement… » pendant la pause, puis « Brouillon enregistré ».
+    const etat = form.querySelector("#brouillon-etat");
+    const rempli = ["destinataire", "objet", "texte"].some((nom) => String(form.elements[nom]?.value || "").trim());
+    if (etat) etat.textContent = rempli ? "Enregistrement…" : etat.textContent;
+    minuterieBrouillon = window.setTimeout(enregistrerBrouillonCourant, DELAI_ENREGISTREMENT_MS);
+    return;
+  }
   minuterieBrouillon = window.setTimeout(enregistrerBrouillonCourant, 700);
 }
 
@@ -3085,9 +3137,16 @@ function oublierSurCePoste() {
   effacerDonneesPoste(localStorage, sessionStorage);
 }
 
+// À la déconnexion : dernier envoi groupé des brouillons, puis la copie locale part (le téléphone peut être partagé).
+async function effacerBrouillonsLocaux() {
+  try { await synchroniserBrouillons(); } catch { /* la copie locale part quand même */ }
+  if (scenario) brouillonsStore().effacerLocal();
+}
+
 async function deconnecter() {
   enregistrerBrouillonCourant();
   oublierSurCePoste();
+  await effacerBrouillonsLocaux();
   try {
     const reponse = await fetch("/deconnexion", { method: "POST", redirect: "manual" });
     if (reponse.status === 404 || reponse.status === 405 || reponse.status === 501) {
@@ -3424,6 +3483,107 @@ function allerAuxCourriels(focus = null) {
   } else afficher(focus ? { focus } : {});
 }
 
+// Quitter la rédaction : la nouvelle rédaction revient en arrière dans l’historique, les autres retombent sur l’écran d’où elles viennent.
+function quitterRedaction() {
+  courrielUi.composition = null;
+  if (location.hash === "#/membre/messages/courriel/nouveau") {
+    if (Number.isInteger(history.state?.profondeur) && history.state.profondeur > 0) history.back();
+    else location.hash = "#/membre/messages/courriel";
+    return;
+  }
+  afficher();
+}
+
+// La flèche de l’en-tête ferme la rédaction : le brouillon est gardé s’il n’est pas vide.
+function fermerRedactionMobile() {
+  const garde = enregistrerBrouillonCourant();
+  const form = document.getElementById("courriel-composer");
+  if (form) form.dataset.ferme = "1";
+  if (garde?.brouillon) toast("Brouillon enregistré");
+  quitterRedaction();
+}
+
+function supprimerBrouillonMateriel() {
+  const form = document.getElementById("courriel-composer");
+  if (!form) return;
+  window.clearTimeout(minuterieBrouillon);
+  const id = String(form.elements.brouillon?.value || "");
+  const store = brouillonsStore();
+  const copie = id ? store.lire(id) : null;
+  form.dataset.ferme = "1";
+  if (id) store.supprimer(id);
+  quitterRedaction();
+  if (!copie) return;
+  toast("Brouillon supprimé", {
+    libelle: "Annuler",
+    auFait: () => {
+      const remis = brouillonsStore().restaurer(copie);
+      if (remis.ok && lireRoute().sous === "courriel") {
+        courrielUi.composition = { mode: "brouillon", brouillonId: copie.id };
+        afficher();
+      }
+    },
+  });
+}
+
+// Courriel, petit écran : tiroir des dossiers, menus, feuille « Déplacer vers », brouillon, bouton d’action des messages d’état.
+function gererCourrielMateriel(event) {
+  const cible = event.target;
+  if (!cible?.closest) return false;
+  if (cible.closest("[data-toast-action]")) {
+    const action = toastAction;
+    toastAction = null;
+    document.getElementById("toast")?.classList.remove("visible");
+    action?.auFait?.();
+    return true;
+  }
+  if (cible.closest("[data-ouvrir-tiroir]")) {
+    const tiroir = document.getElementById("tiroir-dossiers");
+    if (tiroir && !tiroir.open) tiroir.showModal();
+    return true;
+  }
+  if (cible.matches?.("dialog.cm-tiroir, dialog.cm-feuille")) {
+    cible.close();
+    return true;
+  }
+  const menu = cible.closest("[data-ouvrir-menu]");
+  if (menu) {
+    const liste = document.getElementById(menu.dataset.ouvrirMenu);
+    if (liste) liste.open = !liste.open;
+    return true;
+  }
+  if (cible.closest("[data-ouvrir-deplacer]")) {
+    const feuille = document.getElementById("feuille-deplacer");
+    if (feuille && !feuille.open) feuille.showModal();
+    return true;
+  }
+  const vers = cible.closest("[data-deplacer-vers]");
+  if (vers) {
+    const destination = vers.dataset.deplacerVers;
+    const resultat = deplacerCourriel(personnes, scenario.membreDemo, vers.dataset.courriel, destination);
+    document.getElementById("feuille-deplacer")?.close();
+    if (!resultat.ok) return true;
+    sauvegarder();
+    const personne = membreDemo();
+    const nom = destination
+      ? (personne?.dossiersCourriel || []).find((item) => item.id === destination)?.nom
+      : (resultat.courriel.dossier === "envoyes" ? "Envoyés" : "Boîte de réception");
+    afficher({ focus: "titre" });
+    toast(`Courriel déplacé dans « ${nom} ».`);
+    return true;
+  }
+  if (cible.closest("[data-enregistrer-brouillon]")) {
+    const garde = enregistrerBrouillonCourant();
+    if (garde?.brouillon) toast("Brouillon enregistré");
+    return true;
+  }
+  if (cible.closest("[data-supprimer-brouillon-materiel]")) {
+    supprimerBrouillonMateriel();
+    return true;
+  }
+  return false;
+}
+
 function gererDossiersCourriel(event) {
   if (event.target.closest("[data-nouveau-dossier]")) {
     const ouvre = courrielUi.gestion?.type !== "nouveau";
@@ -3472,6 +3632,7 @@ function gererClicInterface(event) {
     return true;
   }
   if (gererCalendrier(event)) return true;
+  if (gererCourrielMateriel(event)) return true;
   const dossier = event.target.closest("[data-dossier-courriel]");
   if (dossier) {
     courrielUi.dossier = dossier.dataset.dossierCourriel;
@@ -3525,8 +3686,7 @@ function gererClicInterface(event) {
   if (effacerBrouillon) {
     const form = document.getElementById("courriel-composer");
     if (form) form.dataset.ferme = "1";
-    supprimerBrouillon(personnes, scenario.membreDemo, effacerBrouillon.dataset.supprimerBrouillon);
-    sauvegarder();
+    brouillonsStore().supprimer(effacerBrouillon.dataset.supprimerBrouillon);
     courrielUi.composition = null;
     toast("Brouillon supprimé.");
     if (location.hash !== "#/membre/messages/courriel") location.hash = "#/membre/messages/courriel";
@@ -4791,7 +4951,7 @@ function onEnvoyer(event) {
     }
     form.dataset.envoye = "1";
     const brouillonEnvoye = String(donnees.get("brouillon") || "");
-    if (brouillonEnvoye) supprimerBrouillon(personnes, scenario.membreDemo, brouillonEnvoye);
+    if (brouillonEnvoye) brouillonsStore().supprimer(brouillonEnvoye);
     courrielUi.composition = null;
     courrielUi.dossier = "envoyes";
     sauvegarder();
@@ -5489,7 +5649,7 @@ function demarrer() {
   }
   window.matchMedia(MEDIA_PETIT_ECRAN).addEventListener("change", async () => {
     await chargerMateriel();
-    if (["telephone", "textos"].includes(lireRoute().sous)) afficher();
+    if (["telephone", "textos", "courriel"].includes(lireRoute().sous)) afficher();
   });
   document.getElementById("signalement")?.addEventListener("close", () => oublierSignalement());
   document.getElementById("boite-revenir").addEventListener("close", (event) => {
@@ -5521,6 +5681,9 @@ function demarrer() {
   window.visualViewport?.addEventListener("resize", majClavierVirtuel);
   window.addEventListener("resize", () => { if (document.querySelector(".msg-fil")) majClavierVirtuel(); });
   window.addEventListener("hashchange", () => {
+    // Rédaction petit écran quittée par le retour du téléphone : le brouillon est gardé s’il n’est pas vide.
+    const redaction = document.querySelector(".courriel-redaction");
+    if (redaction && !redaction.dataset.ferme && !redaction.dataset.envoye && enregistrerBrouillonCourant()?.brouillon) toast("Brouillon enregistré");
     courrielUi.composition = null;
     const route = lireRoute();
     if (!coffreResteOuvert(route, coffreOuvert)) coffreOuvert = "";
@@ -5544,11 +5707,22 @@ function demarrer() {
     }
   }, 1000);
   demarrerMinuteur({ toast, avantDeconnexion: enregistrerBrouillonCourant, apresFermeture: oublierSurCePoste, raisonPause: raisonPauseSession });
+  document.getElementById("retour-ecran")?.addEventListener("click", (event) => {
+    if (!redactionMobileOuverte()) return;
+    event.stopImmediatePropagation();
+    fermerRedactionMobile();
+  }, true);
   demarrerBarreMobile({ reduitMouvement });
   demarrerAppli({ toast, avantDeconnexion: enregistrerBrouillonCourant });
   demarrerTestAudio({ toast });
   // Fermer l’onglet ou recharger garde aussi le brouillon.
-  window.addEventListener("pagehide", () => { enregistrerBrouillonCourant(); });
+  window.addEventListener("pagehide", () => { enregistrerBrouillonCourant(); synchroniserBrouillons(); });
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState !== "hidden") return;
+    enregistrerBrouillonCourant();
+    synchroniserBrouillons();
+  });
+  window.setInterval(synchroniserBrouillons, CADENCE_SYNCHRO_MS);
   afficher();
 }
 

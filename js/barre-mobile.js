@@ -219,7 +219,7 @@ function glisserPourFermer(feuille) {
 }
 
 /** Rend la barre, la grille de « Plus » et le bouton Retour pour la route affichée. */
-export function rendreBarreMobile(role, elements, icone) {
+export function rendreBarreMobile(role, elements, icone, { retourForce = false } = {}) {
   elementsCourants = elements;
   const repartis = repartirOnglets(role, elements);
   const barre = document.getElementById("barre-onglets");
@@ -227,7 +227,7 @@ export function rendreBarreMobile(role, elements, icone) {
   const grille = document.getElementById("grille-applis");
   if (grille) grille.innerHTML = htmlGrille(elements, icone);
   const retour = document.getElementById("retour-ecran");
-  if (retour) retour.hidden = estRacine(location.hash, elements);
+  if (retour) retour.hidden = estRacine(location.hash, elements) && !retourForce;
   // Entrée d’écran, seulement quand l’écran change (pas à chaque mise à jour) :
   // plus loin glisse depuis la droite, Retour depuis la gauche ; un onglet, sans effet.
   // Profondeur dans l’application, gardée dans l’historique : Retour (le nôtre ou celui du

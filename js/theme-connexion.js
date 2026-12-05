@@ -58,7 +58,7 @@
    installée ni sur l’écran du NIP : là, c’est son propre téléphone et les brouillons restent.
    Mêmes clés que js/sortie-rapide.js (CLES_PERSONNELLES). */
 (function () {
-  var CLES = ["unira-demo-v10", "unira-brouillons-saisie", "unira-audio"];
+  var CLES = ["unira-demo-v10", "unira-brouillons-saisie", "unira-brouillons-courriel", "unira-audio"];
   var installee = false;
   try {
     installee = (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches) || navigator.standalone === true;

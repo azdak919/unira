@@ -103,7 +103,7 @@ test("style : tout est limité au petit écran, jetons Material, bouton vert ron
 
 test("comportements : titre de l’en-tête, clavier virtuel, Entrée, envoi, pastille, bouton flottant", () => {
   assert.match(app, /function titreMobileTextos\(route\)[\s\S]*"Nouveau message"/);
-  assert.match(app, /const titre = titreMobileTextos\(route\) \|\| titreDe\(route\);/);
+  assert.match(app, /const titre = titreMobileTextos\(route\) \|\| titreMobileCourriel\(route\) \|\| titreDe\(route\);/);
   assert.match(app, /window\.visualViewport\?\.addEventListener\("resize", majClavierVirtuel\)/);
   assert.match(app, /document\.body\.classList\.toggle\("clavier-ouvert", saisie\)/);
   assert.match(app, /zone\.classList\.contains\("msg-materiel"\)/, "petit écran : Entrée passe à la ligne");

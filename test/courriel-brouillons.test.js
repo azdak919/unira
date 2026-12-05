@@ -120,7 +120,7 @@ test("le brouillon est enregistré à la saisie, avant chaque rendu et avant tou
   assert.match(app, /function afficher\(options = \{\}\) \{\s*if \(sortieEnCours\) return;[\s\S]{0,120}enregistrerBrouillonCourant\(\);/);
   assert.match(app, /async function deconnecter\(\) \{\s*enregistrerBrouillonCourant\(\);/);
   assert.match(app, /demarrerMinuteur\(\{ toast, avantDeconnexion: enregistrerBrouillonCourant, apresFermeture: oublierSurCePoste, raisonPause: raisonPauseSession \}\)/);
-  assert.match(app, /addEventListener\("pagehide", \(\) => \{ enregistrerBrouillonCourant\(\); \}\)/);
+  assert.match(app, /addEventListener\("pagehide", \(\) => \{ enregistrerBrouillonCourant\(\); synchroniserBrouillons\(\); \}\)/);
   assert.match(app, /closest\?\.\("#courriel-composer"\) \|\| \(formSaisie && CHAMPS_SAISIE\[formSaisie\.dataset\.action\]\)\) brouillonDiffere\(\)/);
   assert.match(app, /form\.dataset\.envoye = "1";/);
   // Le minuteur garde à toute fermeture (expiration, plafond, « Se déconnecter ») et quand l’écran des 15 secondes s’ouvre.

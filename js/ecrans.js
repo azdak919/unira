@@ -283,6 +283,7 @@ function texteQuota(etat) {
 }
 
 export function htmlCourriel(personne, etat) {
+  if (etat.mobile) return htmlCourrielMateriel(personne, etat);
   const dossier = etat.dossier || "reception";
   const courriels = personne.courriels || [];
   const choisi = courriels.find((courriel) => courriel.id === etat.id) || null;
@@ -323,6 +324,247 @@ export function htmlCourriel(personne, etat) {
       <div class="courriel-lecture">${panneau}</div>
     </div>
   </div>`;
+}
+
+/* ---------- Courriel, petit écran (composants Material Web) ----------
+   Liste à plat avec barre de recherche et tiroir des dossiers, lecture avec actions en icônes,
+   rédaction en plein écran. Icônes : Material Symbols (Outlined, graisse 400, Apache-2.0). */
+const SYMBOLES_COURRIEL = {
+  menu: "M120-240v-60h720v60H120Zm0-210v-60h720v60H120Zm0-210v-60h720v60H120Z",
+  recherche: "M796-121 533-384q-30 26-70 40.5T378-329q-108 0-183-75t-75-181q0-106 75-181t182-75q106 0 180.5 75T632-585q0 43-14 83t-42 75l264 262-44 44ZM377-389q81 0 138-57.5T572-585q0-81-57-138.5T377-781q-82 0-139.5 57.5T180-585q0 81 57.5 138.5T377-389Z",
+  crayon: "M180-180h44l472-471-44-44-472 471v44Zm-60 60v-128l575-574q8-8 19-12.5t23-4.5q11 0 22 4.5t20 12.5l44 44q9 9 13 20t4 22q0 11-4.5 22.5T823-694L248-120H120Zm659-617-41-41 41 41Zm-105 64-22-22 44 44-22-22Z",
+  corbeille: "M261-120q-24.75 0-42.37-17.63Q201-155.25 201-180v-570h-41v-60h188v-30h264v30h188v60h-41v570q0 24-18 42t-42 18H261Zm438-630H261v570h438v-570ZM367-266h60v-399h-60v399Zm166 0h60v-399h-60v399ZM261-750v570-570Z",
+  nonLu: "M140-160q-24 0-42-18t-18-42v-520q0-24 18-42t42-18h434q-3 15-4 30t1 30H145l335 218 151-98q10 9 21 16.67 11 7.68 23 13.33L480-462 140-685v465h680v-360q16.79-4.78 31.4-13.39Q866-602 880-613v393q0 24-18 42t-42 18H140Zm0-580v520-520Zm542 57.88q-32-32.12-32-78T682.12-838q32.12-32 78-32T838-837.88q32 32.12 32 78T837.88-682q-32.12 32-78 32T682-682.12Z",
+  deplacer: "m526-410-75 75 42 42 147-147-147-147-42 42 75 75H320v60h206ZM140-160q-24 0-42-18.5T80-220v-520q0-23 18-41.5t42-18.5h281l60 60h339q23 0 41.5 18.5T880-680v460q0 23-18.5 41.5T820-160H140Zm0-60h680v-460H456l-60-60H140v520Zm0 0v-520 520Z",
+  repondre: "M780-200v-156q0-60-39-99t-99-39H236l163 163-43 43-236-236 236-236 43 43-163 163h406q85 0 141.5 56.5T840-356v156h-60Z",
+  transferer: "m644-288-43-43 193-193-193-193 43-43 236 236-236 236ZM81-200v-156q0-85 56.5-141.5T279-554h305L421-717l43-43 236 236-236 236-43-43 163-163H279q-60 0-99 39t-39 99v156H81Z",
+  envoyer: "M120-160v-640l760 320-760 320Zm60-93 544-227-544-230v168l242 62-242 60v167Zm0 0v-457 457Z",
+  plus: "M479.86-160Q460-160 446-174.14t-14-34Q432-228 446.14-242t34-14Q500-256 514-241.86t14 34Q528-188 513.86-174t-34 14Zm0-272Q460-432 446-446.14t-14-34Q432-500 446.14-514t34-14Q500-528 514-513.86t14 34Q528-460 513.86-446t-34 14Zm0-272Q460-704 446-718.14t-14-34Q432-772 446.14-786t34-14Q500-800 514-785.86t14 34Q528-732 513.86-718t-34 14Z",
+  deplier: "M480-360 280-559h400L480-360Z",
+  piece: "M728-326q0 103-72.18 174.5-72.17 71.5-175 71.5Q378-80 305.5-151.5T233-326v-380q0-72.5 51.5-123.25T408-880q72 0 123.5 50.75T583-706v360q0 42-30 72t-72.5 30q-42.5 0-72.5-29.67-30-29.68-30-72.33v-370h60v370q0 17 12.5 29.5t30.64 12.5q18.14 0 30-12.5T523-346v-360q0-48-33.5-81t-81.71-33q-48.21 0-81.5 33.06T293-706v380q0 78 54.97 132T481-140q77.92 0 132.46-54Q668-248 668-326v-390h60v390Z",
+  boite: "M180-120q-24 0-42-18t-18-42v-600q0-24 18-42t42-18h600q24 0 42 18t18 42v600q0 24-18 42t-42 18H180Zm0-60h600v-136H634q-26 40-67.5 61.5T480-233q-45 0-86.5-21.5T326-316H180v136Zm374-136.5q33-23.5 56-59.5h170v-404H180v404h170q23 36 56.25 59.5 33.24 23.5 74 23.5Q521-293 554-316.5ZM180-180h600-600Z",
+  brouillon: "M220-80q-24 0-42-18t-18-42v-680q0-24 18-42t42-18h361l219 219v521q0 24-18 42t-42 18H220Zm331-554v-186H220v680h520v-494H551ZM220-820v186-186 680-680Z",
+  envoyes: "M120-160v-640l760 320-760 320Zm60-93 544-227-544-230v168l242 62-242 60v167Zm0 0v-457 457Z",
+  dossier: "M140-160q-24 0-42-18.5T80-220v-520q0-23 18-41.5t42-18.5h281l60 60h339q23 0 41.5 18.5T880-680v460q0 23-18.5 41.5T820-160H140Zm0-60h680v-460H456l-60-60H140v520Zm0 0v-520 520Z",
+  nouveauDossier: "M550-320h60v-90h90v-60h-90v-90h-60v90h-90v60h90v90ZM140-160q-24 0-42-18.5T80-220v-520q0-23 18-41.5t42-18.5h281l60 60h339q23 0 41.5 18.5T880-680v460q0 23-18.5 41.5T820-160H140Zm0-60h680v-460H456l-60-60H140v520Zm0 0v-520 520Z",
+  fermer: "m249-207-42-42 231-231-231-231 42-42 231 231 231-231 42 42-231 231 231 231-42 42-231-231-231 231Z",
+  restaurer: "M450-339h60v-196l80 85 43-43-153-154-153 154 43 43 80-85v196ZM261-120q-24 0-42-18t-18-42v-570h-41v-60h188v-30h264v30h188v60h-41v570q0 24-18 42t-42 18H261Zm438-630H261v570h438v-570Zm-438 0v570-570Z",
+  coche: "M378-246 154-470l43-43 181 181 384-384 43 43-427 427Z",
+};
+function symbole(nom, attrs = "") {
+  return `<svg${attrs} viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" focusable="false"><path d="${SYMBOLES_COURRIEL[nom]}"/></svg>`;
+}
+
+function boutonIcone(nom, libelle, attrs = "", classe = "cm-icone") {
+  return `<md-icon-button type="button" class="${classe}" aria-label="${echapper(libelle)}" title="${echapper(libelle)}"${attrs ? ` ${attrs}` : ""}>${symbole(nom)}</md-icon-button>`;
+}
+
+const ICONES_DOSSIER = { reception: "boite", nonlus: "nonLu", brouillons: "brouillon", envoyes: "envoyes", corbeille: "corbeille" };
+
+function dossiersCourriel(personne) {
+  const liste = [
+    ["reception", "Boîte de réception"],
+    ["nonlus", "Non lus"],
+    ["brouillons", "Brouillons"],
+    ["envoyes", "Envoyés"],
+    ["corbeille", "Corbeille"],
+  ];
+  for (const perso of personne.dossiersCourriel || []) liste.push([`${PREFIXE_DOSSIER_PERSO}${perso.id}`, perso.nom, true]);
+  return liste;
+}
+
+function tiroirDossiers(personne, dossier, etat) {
+  const lignes = dossiersCourriel(personne).map(([id, libelle, perso]) => {
+    const actif = dossier === id;
+    return `<md-list-item type="button" class="cm-dossier${actif ? " actif" : ""}" data-dossier-courriel="${echapper(id)}">
+      <span slot="start" class="cm-dossier-icone">${symbole(perso ? "dossier" : ICONES_DOSSIER[id])}</span>
+      <div slot="headline" class="cm-dossier-nom">${echapper(libelle)}${actif ? `<span class="sr-only"> (dossier actuel)</span>` : ""}</div>
+      <span slot="end" class="cm-compte">${compteDossier(personne, id)}</span>
+    </md-list-item>`;
+  }).join("");
+  const plein = (personne.dossiersCourriel || []).length >= MAX_DOSSIERS_PERSO;
+  const nouveau = plein ? "" : `<md-divider></md-divider><md-list-item type="button" class="cm-dossier cm-dossier-nouveau" data-nouveau-dossier>
+      <span slot="start" class="cm-dossier-icone">${symbole("nouveauDossier")}</span>
+      <div slot="headline" class="cm-dossier-nom">Nouveau dossier</div>
+    </md-list-item>`;
+  return `<dialog class="cm-tiroir" id="tiroir-dossiers" aria-label="Dossiers">
+    <div class="cm-tiroir-corps"><md-list class="cm-dossiers" aria-label="Dossiers">${lignes}${nouveau}</md-list></div>
+  </dialog>`;
+}
+
+function ligneCourrielMateriel(courriel) {
+  const nonLu = courrielNonLu(courriel);
+  const envoye = courriel.dossier === "envoyes";
+  const qui = envoye ? courriel.destinataire : courriel.auteurNom;
+  const piece = courriel.pieces?.length ? `<span class="cm-piece" role="img" aria-label="Pièce jointe">${symbole("piece")}</span>` : "";
+  return `<md-list-item type="link" href="#/membre/messages/courriel/${echapper(courriel.id)}" class="cm-ligne${nonLu ? " non-lu" : ""}">
+    <span slot="start">${avatarMsg(qui)}</span>
+    <div slot="headline" class="cm-nom">${envoye ? `À : ` : ""}${echapper(qui)}${nonLu ? `<span class="sr-only"> (non lu)</span>` : ""}</div>
+    <div slot="supporting-text" class="cm-resume"><span class="cm-objet-ligne">${echapper(courriel.objet || "(sans objet)")}</span><span class="cm-extrait">${echapper(extrait(courriel.texte || "", 90))}</span></div>
+    <div slot="end" class="cm-droite"><time class="cm-quand" datetime="${echapper(courriel.date)}">${echapper(formaterDateCourte(courriel.date))}</time>${piece}</div>
+  </md-list-item>`;
+}
+
+function ligneBrouillonMateriel(brouillon) {
+  const qui = brouillon.destinataire || "(sans destinataire)";
+  return `<md-list-item type="button" class="cm-ligne cm-ligne-brouillon" data-ouvrir-brouillon="${echapper(brouillon.id)}">
+    <span slot="start">${avatarMsg(brouillon.destinataire || "")}</span>
+    <div slot="headline" class="cm-nom"><span class="cm-brouillon-etiquette">Brouillon</span> ${echapper(qui)}</div>
+    <div slot="supporting-text" class="cm-resume"><span class="cm-objet-ligne">${echapper(brouillon.objet || "(sans objet)")}</span><span class="cm-extrait">${echapper(extrait(brouillon.texte || "", 90))}</span></div>
+    <div slot="end" class="cm-droite"><time class="cm-quand" datetime="${echapper(brouillon.date)}">${echapper(formaterDateCourte(brouillon.date))}</time></div>
+  </md-list-item>`;
+}
+
+function enteteListeMateriel(personne, dossier, etat, libelle) {
+  const perso = estDossierPerso(dossier) ? (personne.dossiersCourriel || []).find((item) => item.id === idDossierPerso(dossier)) : null;
+  const menu = perso
+    ? `<div class="cm-menu-ancre">${boutonIcone("plus", "Actions du dossier", 'id="cm-dossier-plus" data-ouvrir-menu="cm-dossier-menu"')}
+        <md-menu id="cm-dossier-menu" class="cm-menu" anchor="cm-dossier-plus" positioning="popover" menu-corner="start-end" anchor-corner="end-end">
+          <md-menu-item data-renommer-dossier="${echapper(perso.id)}"><div slot="headline">Renommer</div></md-menu-item>
+          <md-menu-item data-supprimer-dossier="${echapper(perso.id)}"><div slot="headline">Supprimer le dossier</div></md-menu-item>
+        </md-menu></div>`
+    : "";
+  const gestion = etat.gestion ? gestionDossier(personne, dossier, etat.gestion) : "";
+  return `<div class="cm-dossier-titre"><h2>${echapper(libelle)}</h2>${menu}</div>${gestion}`;
+}
+
+function listeCourrielMateriel(personne, etat) {
+  const dossier = etat.dossier || "reception";
+  const courriels = personne.courriels || [];
+  const libelle = dossiersCourriel(personne).find(([id]) => id === dossier)?.[1] || "Boîte de réception";
+  const lignes = dossier === "brouillons"
+    ? filtreBrouillons(personne.brouillons, etat.recherche).map(ligneBrouillonMateriel).join("")
+    : filtrerCourriels(courriels, dossier, etat.recherche).map(ligneCourrielMateriel).join("");
+  const vide = { brouillons: "Aucun brouillon.", corbeille: "La corbeille est vide.", envoyes: "Aucun courriel envoyé." }[dossier]
+    || (estDossierPerso(dossier) ? "Ce dossier est vide." : "Aucun courriel.");
+  return `<div class="courriel-materiel" data-vue="liste">
+    <div class="cm-recherche">
+      ${boutonIcone("menu", "Ouvrir les dossiers", 'data-ouvrir-tiroir aria-haspopup="dialog"', "cm-icone cm-menu-bouton")}
+      <label class="sr-only" for="recherche-courriel">Rechercher un courriel</label>
+      <input id="recherche-courriel" type="search" value="${echapper(etat.recherche || "")}" placeholder="Rechercher un courriel" enterkeyhint="search" autocomplete="off">
+    </div>
+    ${enteteListeMateriel(personne, dossier, etat, libelle)}
+    ${lignes ? `<md-list class="cm-liste" aria-label="${echapper(libelle)}">${lignes}</md-list>` : `<p class="empty-state">${vide}</p>`}
+    <div class="tel-fin" aria-hidden="true"></div>
+    <md-fab class="msg-bouton-nouveau cm-ecrire" data-libelle="Écrire" variant="primary" label="Écrire" aria-label="Écrire un courriel" data-nouveau-courriel>${symbole("crayon", ' slot="icon"')}</md-fab>
+    ${tiroirDossiers(personne, dossier, etat)}
+  </div>`;
+}
+
+function piecesMateriel(pieces) {
+  if (!pieces?.length) return "";
+  return `<div class="cm-pieces">${pieces.map((piece) => `<md-outlined-button class="cm-piece-bouton" data-ouvrir-pdf="${echapper(piece.fichier)}" data-pdf-titre="${echapper(piece.nom)}">${symbole("piece", ' slot="icon"')}${echapper(piece.nom)}</md-outlined-button>`).join("")}</div>`;
+}
+
+function messageMateriel(personne, courriel) {
+  const envoye = courriel.dossier === "envoyes";
+  const propre = String(personne.courriel || "").toLocaleLowerCase("fr");
+  const moi = propre && String(courriel.destinataire || "").toLocaleLowerCase("fr") === propre;
+  const a = moi ? "moi" : echapper(courriel.destinataire || "");
+  const quand = formaterDateLongue(courriel.date, courriel.heure) || formaterMoment(courriel.date, courriel.heure);
+  return `<article class="cm-message" id="courriel-${echapper(courriel.id)}">
+    <header class="cm-expediteur">
+      ${avatarMsg(courriel.auteurNom)}
+      <div class="cm-expediteur-texte">
+        <p class="cm-expediteur-ligne"><strong class="cm-expediteur-nom">${echapper(courriel.auteurNom)}</strong><time class="cm-expediteur-date" datetime="${echapper(courriel.date)}T${echapper(courriel.heure)}">${echapper(formaterDateCourte(courriel.date))}</time></p>
+        <details class="cm-details"><summary><span>à ${a}</span>${symbole("deplier")}</summary>
+          <dl class="cm-adresses">
+            <dt>De</dt><dd>${echapper(courriel.auteurNom)} ${formaterAdresse(courriel.expediteur)}</dd>
+            <dt>À</dt><dd>${formaterAdresse(courriel.destinataire)}</dd>
+            <dt>Date</dt><dd>${echapper(quand)}</dd>
+          </dl>
+        </details>
+      </div>
+    </header>
+    ${corpsCourriel(courriel.texte)}${piecesMateriel(courriel.pieces)}
+  </article>`;
+}
+
+function feuilleDeplacer(personne, choisi) {
+  const dossiers = personne.dossiersCourriel || [];
+  if (choisi.corbeille || !dossiers.length) return "";
+  const origine = choisi.dossier === "envoyes" ? "Envoyés" : "Boîte de réception";
+  const option = (id, libelle, actif, icone) => `<md-list-item type="button" class="cm-dossier${actif ? " actif" : ""}" data-deplacer-vers="${echapper(id)}" data-courriel="${echapper(choisi.id)}">
+      <span slot="start" class="cm-dossier-icone">${symbole(icone)}</span>
+      <div slot="headline" class="cm-dossier-nom">${echapper(libelle)}${actif ? `<span class="sr-only"> (dossier actuel)</span>` : ""}</div>
+      ${actif ? `<span slot="end" class="cm-dossier-icone">${symbole("coche")}</span>` : ""}
+    </md-list-item>`;
+  const lignes = option("", origine, !choisi.classement, choisi.dossier === "envoyes" ? "envoyes" : "boite")
+    + dossiers.map((dossier) => option(dossier.id, dossier.nom, choisi.classement === dossier.id, "dossier")).join("");
+  return `<dialog class="cm-feuille" id="feuille-deplacer" aria-labelledby="feuille-deplacer-titre">
+    <div class="cm-feuille-poignee" aria-hidden="true"></div>
+    <h2 class="cm-feuille-titre" id="feuille-deplacer-titre">Déplacer vers</h2>
+    <div class="cm-feuille-corps"><md-list aria-label="Dossiers">${lignes}</md-list></div>
+  </dialog>`;
+}
+
+function lectureCourrielMateriel(personne, etat, choisi) {
+  const courriels = personne.courriels || [];
+  const id = echapper(choisi.id);
+  const fil = filCourriel(courriels, choisi).filter((courriel) => courriel.id === choisi.id || !courriel.corbeille);
+  const actions = choisi.corbeille
+    ? boutonIcone("restaurer", "Restaurer", `data-restaurer-courriel="${id}"`)
+    : [
+      boutonIcone("corbeille", "Supprimer", `data-supprimer-courriel="${id}"`),
+      choisi.dossier !== "envoyes" ? boutonIcone("nonLu", "Marquer non lu", `data-non-lu-courriel="${id}"`) : "",
+      (personne.dossiersCourriel || []).length ? boutonIcone("deplacer", "Déplacer vers un dossier", `data-ouvrir-deplacer aria-haspopup="dialog"`) : "",
+    ].join("");
+  const bas = choisi.corbeille ? "" : `<div class="cm-bas">
+    <md-filled-button class="cm-repondre" data-repondre-courriel="${id}">${symbole("repondre", ' slot="icon"')}Répondre</md-filled-button>
+    <md-outlined-button class="cm-transferer" data-transferer-courriel="${id}">${symbole("transferer", ' slot="icon"')}Transférer</md-outlined-button>
+  </div>`;
+  return `<div class="courriel-materiel" data-vue="lecture">
+    <div class="cm-barre" role="toolbar" aria-label="Actions du courriel"><div class="cm-barre-actions">${actions}</div></div>
+    <div class="cm-fil">
+      ${choisi.corbeille ? `<p class="notice">Ce courriel est dans la corbeille.</p>` : ""}
+      <h2 class="cm-objet">${echapper(choisi.objet || "(sans objet)")}</h2>
+      ${fil.map((courriel) => messageMateriel(personne, courriel)).join("")}
+    </div>
+    ${bas}
+    ${feuilleDeplacer(personne, choisi)}
+  </div>`;
+}
+
+function redactionCourrielMateriel(personne, etat, choisi) {
+  const valeurs = valeursComposition(personne, etat.composition, choisi);
+  const source = valeurs.source ? (personne.courriels || []).find((item) => item.id === valeurs.source) : null;
+  const origine = valeurs.mode === "reponse" && source
+    ? `<details class="origine-courriel cm-origine"><summary>Message d’origine</summary><p class="meta">${echapper(source.auteurNom)} · ${echapper(formaterDateLongue(source.date, source.heure))}</p>${corpsCourriel(source.texte)}</details>`
+    : "";
+  const statut = valeurs.enregistre ? "Brouillon enregistré" : "";
+  return `<div class="courriel-materiel" data-vue="redaction">
+  <form class="courriel-composer courriel-redaction" id="courriel-composer" data-action="courriel" novalidate autocomplete="off">
+    <div class="cm-barre cm-barre-redaction">
+      <div class="cm-statuts"><p class="cm-statut" id="brouillon-etat" role="status">${statut}</p><p class="cm-quota">${echapper(texteQuota(etat))}</p></div>
+      <div class="cm-barre-actions">
+        <md-filled-icon-button class="cm-envoyer" type="submit" aria-label="Envoyer" title="Envoyer">${symbole("envoyer")}</md-filled-icon-button>
+        <div class="cm-menu-ancre">${boutonIcone("plus", "Plus d’actions", 'id="cm-plus-bouton" data-ouvrir-menu="cm-plus"')}
+          <md-menu id="cm-plus" class="cm-menu" anchor="cm-plus-bouton" positioning="popover" menu-corner="start-end" anchor-corner="end-end">
+            <md-menu-item data-enregistrer-brouillon><div slot="headline">Enregistrer le brouillon</div></md-menu-item>
+            <md-menu-item data-supprimer-brouillon-materiel><div slot="headline">Supprimer le brouillon</div></md-menu-item>
+          </md-menu>
+        </div>
+      </div>
+    </div>
+    <input type="hidden" name="fil" value="${echapper(valeurs.fil)}">
+    <input type="hidden" name="enReponseA" value="${echapper(valeurs.enReponseA)}">
+    <input type="hidden" name="brouillon" value="${echapper(valeurs.brouillonId)}">
+    <input type="hidden" name="mode" value="${echapper(valeurs.mode)}">
+    <input type="hidden" name="source" value="${echapper(valeurs.source)}">
+    <div class="cm-champ"><label for="destinataire">À</label><input id="destinataire" name="destinataire" type="text" inputmode="email" value="${echapper(valeurs.destinataire)}" autocomplete="email" enterkeyhint="next"></div>
+    <div class="cm-champ"><label class="sr-only" for="objet">Objet</label><input id="objet" name="objet" value="${echapper(valeurs.objet)}" placeholder="Objet" enterkeyhint="next"></div>
+    ${origine}
+    <div class="cm-corps"><label class="sr-only" for="texte-courriel">Message</label><textarea id="texte-courriel" name="texte" maxlength="2000" placeholder="Rédiger un courriel">${echapper(valeurs.texte)}</textarea><span class="field-error" id="erreur-courriel" hidden></span></div>
+  </form></div>`;
+}
+
+function htmlCourrielMateriel(personne, etat) {
+  const courriels = personne.courriels || [];
+  const choisi = courriels.find((courriel) => courriel.id === etat.id) || null;
+  if (etat.composition) return redactionCourrielMateriel(personne, etat, choisi);
+  if (etat.id && !choisi) return `<div class="courriel-materiel" data-vue="lecture"><div class="cm-fil"><p class="notice">Ce courriel n’est pas dans la démo.</p></div></div>`;
+  if (choisi) return lectureCourrielMateriel(personne, etat, choisi);
+  return listeCourrielMateriel(personne, etat);
 }
 
 function separateurDate(precedent, message) {
