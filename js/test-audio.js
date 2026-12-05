@@ -1,14 +1,15 @@
 /* Démo Unira — AGPL-3.0-or-later. Copyright (C) 2026 Azdak.
    Tester l’audio : choisir le micro et la sortie (haut-parleurs, casque) parmi les appareils
    branchés, avec les autorisations du navigateur.
-   - Le micro n’est demandé qu’au clic sur « Autoriser le micro » (ou déjà permis).
+   - Le micro s’ouvre dès le clic sur « Tester l’audio » : ce clic est le geste qui le demande, et
+     la barre de niveau est là tout de suite. « Réessayer » n’apparaît qu’après un refus.
    - Rien n’est enregistré ni envoyé : une barre montre seulement le niveau, et le micro se
      coupe dès que la boîte se ferme.
    - Le choix de sortie n’existe que dans les navigateurs qui le permettent (Chrome, Edge) ;
      ailleurs, la sortie se choisit dans les réglages du système.
    - Les choix restent sur cet appareil ; Quitter rapidement les efface. */
 
-import { choisirSortie, jouerSonTest, sortieChoisissable } from "./sons-appel.js";
+import { arreterSonTest, choisirSortie, demarrerSonTest, sonTestEnCours, sortieChoisissable } from "./sons-appel.js";
 
 export const CLE_AUDIO = "unira-audio";
 
@@ -139,6 +140,7 @@ export function demarrerTestAudio({ toast = () => {} } = {}) {
     } catch (erreur) {
       flux = null;
       autoriser.hidden = false;
+      jaugeTexte.textContent = "Micro coupé.";
       dire(erreur?.name === "NotAllowedError"
         ? "Le micro est refusé. Pour l’autoriser, touchez le cadenas à côté de l’adresse, puis Micro."
         : erreur?.name === "NotFoundError" || erreur?.name === "OverconstrainedError"
@@ -150,8 +152,11 @@ export function demarrerTestAudio({ toast = () => {} } = {}) {
       couperMicro();
       return;
     }
+    // « Réessayer » disparaît : le focus passe au choix du micro au lieu de se perdre.
+    const avaitFocus = document.activeElement === autoriser;
     autoriser.hidden = true;
-    dire("Micro autorisé. Rien n’est enregistré : la barre montre seulement le niveau.");
+    if (avaitFocus) choixMicro.focus();
+    dire("");
     await listerAppareils();
     try {
       const Cree = globalThis.AudioContext || globalThis.webkitAudioContext;
@@ -171,13 +176,12 @@ export function demarrerTestAudio({ toast = () => {} } = {}) {
   const ouvrir = async () => {
     dire("");
     jauge.value = 0;
-    jaugeTexte.textContent = "Micro coupé.";
-    autoriser.hidden = false;
+    jaugeTexte.textContent = "Ouverture du micro… Si le navigateur le demande, choisissez Autoriser.";
+    autoriser.hidden = true;
     if (!dialogue.open) dialogue.showModal();
-    await listerAppareils();
-    // Déjà permis : le micro s’ouvre tout de suite. Sinon, on attend le clic (pas de demande surprise).
-    const permis = await navigator.permissions?.query({ name: "microphone" }).then((r) => r.state === "granted").catch(() => false);
-    if (permis && dialogue.open) ouvrirMicro();
+    // Le clic sur « Tester l’audio » suffit : le micro s’ouvre tout de suite.
+    ouvrirMicro();
+    listerAppareils();
   };
 
   document.addEventListener("click", (evenement) => {
@@ -195,15 +199,33 @@ export function demarrerTestAudio({ toast = () => {} } = {}) {
       return;
     }
     ecrirePreferencesAudio(localStorage, { ...lirePreferencesAudio(localStorage), sortie: choixSortie.value });
-    jouerSonTest();
+    // Changer de sortie fait jouer le son test là, s’il ne joue pas déjà.
+    if (!sonTestEnCours()) basculerSon(true);
   });
-  sonTest.addEventListener("click", () => {
-    if (!jouerSonTest()) dire("Le son est bloqué par ce navigateur.");
-    else dire("Vous devriez entendre trois notes. Sinon, essayez une autre sortie ou montez le volume.");
-  });
+  // Le son test joue en boucle jusqu’à « Arrêter le son » : on a le temps de chercher le volume.
+  const basculerSon = (jouer) => {
+    if (!jouer) {
+      arreterSonTest();
+      sonTest.textContent = "Jouer un son test";
+      sonTest.setAttribute("aria-pressed", "false");
+      sonTest.classList.remove("en-cours");
+      dire("");
+      return;
+    }
+    if (!demarrerSonTest()) {
+      dire("Le son est bloqué par ce navigateur.");
+      return;
+    }
+    sonTest.textContent = "Arrêter le son";
+    sonTest.setAttribute("aria-pressed", "true");
+    sonTest.classList.add("en-cours");
+    dire("Le son joue en boucle. Vous ne l’entendez pas ? Montez le volume ou essayez une autre sortie.");
+  };
+  sonTest.addEventListener("click", () => basculerSon(!sonTestEnCours()));
   document.getElementById("audio-fermer")?.addEventListener("click", () => dialogue.close());
   dialogue.addEventListener("close", () => {
     couperMicro();
+    basculerSon(false);
     document.querySelector("[data-tester-audio]")?.focus();
   });
   medias?.addEventListener?.("devicechange", () => {

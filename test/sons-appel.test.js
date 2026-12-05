@@ -73,3 +73,14 @@ test("les sons sont branchés sur l’appel", () => {
   assert.match(app, /reglerVolumeSonnerie\(appelUi\.hautParleur\);/);
   assert.match(app, /if \(!echoue\) jouerFinAppel/);
 });
+
+test("le son test joue en boucle jusqu’à l’arrêt", async () => {
+  const { demarrerSonTest, arreterSonTest, sonTestEnCours } = await import("../js/sons-appel.js");
+  const journal = { frequences: [], arrets: 0 };
+  utiliserFabriqueAudio(fauxAudio(journal));
+  assert.equal(demarrerSonTest(), true);
+  assert.equal(sonTestEnCours(), true);
+  assert.deepEqual(journal.frequences.slice(0, 3), [523, 659, 784]);
+  arreterSonTest();
+  assert.equal(sonTestEnCours(), false);
+});
