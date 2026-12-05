@@ -251,12 +251,16 @@ const ICONES = {
   demarches: '<path d="M8 6h12M8 12h12M8 18h12"/><path d="m4 6 .8.8L6.5 5M4 12l.8.8L6.5 11M4 18l.8.8L6.5 17"/>',
   agenda: '<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M8 3v4M16 3v4M4 10h16"/>',
   notes: '<path d="M6 3h9l3 3v15H6z"/><path d="M15 3v4h4M8 11h8M8 15h5"/>',
-  acces: '<circle cx="9" cy="14" r="3.2"/><path d="M11.4 12.2 20 4.5 18 7.5h-2.2L14.2 9"/>',
+  acces: '<circle cx="11.75" cy="7.25" r="3.25"/><path d="M11.75 10.5v9.2M11.75 17h3.25M11.75 19.7h4.75"/>',
   perte: '<path d="M12 4 3 19h18z"/><path d="M12 10v4M12 16h.01"/>',
   pres: '<path d="M12 21s7-6.2 7-11a7 7 0 1 0-14 0c0 4.8 7 11 7 11z"/><circle cx="12" cy="10" r="2.2"/>',
   messages: '<path d="M5 6h14v9H8l-3 3z"/>',
   papiers: '<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v5h5"/>',
   support: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.8.4-1.5 1-1.5 1.9V14"/><path d="M12 17h.01"/>',
+  fermer: '<path d="M6 6l12 12M18 6 6 18"/>',
+  ajouter: '<path d="M12 6v12M6 12h12"/>',
+  precedent: '<path d="M15 5l-7 7 7 7"/>',
+  suivant: '<path d="M9 5l7 7-7 7"/>',
 };
 
 const NAV = {
@@ -1997,7 +2001,7 @@ function grilleAgenda(evenements) {
     const libelleJour = `${Number(jourJour)} ${MOIS_FR[Number(moisJour) - 1]} ${anneeJour}`;
     return `<button type="button" class="${classes.join(" ")}" data-agenda-jour="${cellule.iso}" aria-pressed="${cellule.iso === agenda.jour ? "true" : "false"}" aria-label="${libelleJour}${nombre}"><span>${Number(cellule.iso.slice(-2))}</span><span class="agenda-points">${points}</span></button>`;
   }).join("");
-  return `<div class="agenda-barre"><p class="agenda-mois">${libelle}</p><div class="agenda-nav"><button type="button" class="btn" data-agenda-mois="${decalerMois(agenda.mois, -1)}"><span aria-hidden="true">‹ </span><span class="sr-only">Mois </span>Précédent</button><button type="button" class="btn" data-agenda-aujourdhui="1">Aujourd’hui</button><button type="button" class="btn" data-agenda-mois="${decalerMois(agenda.mois, 1)}"><span class="sr-only">Mois </span>Suivant<span aria-hidden="true"> ›</span></button></div></div>
+  return `<div class="agenda-barre"><p class="agenda-mois">${libelle}</p><div class="agenda-nav"><button type="button" class="btn btn-avec-icone" data-agenda-mois="${decalerMois(agenda.mois, -1)}">${icone("precedent")}<span class="sr-only">Mois </span>Précédent</button><button type="button" class="btn" data-agenda-aujourdhui="1">Aujourd’hui</button><button type="button" class="btn btn-avec-icone" data-agenda-mois="${decalerMois(agenda.mois, 1)}"><span class="sr-only">Mois </span>Suivant${icone("suivant")}</button></div></div>
     <div class="agenda-grille" role="group" aria-label="Calendrier de ${libelle}">${entetes}${cellules}</div>
     <p class="meta agenda-legende"><span class="agenda-point"></span> Rendez-vous <span class="agenda-point echeance"></span> Échéance</p>`;
 }
@@ -2658,14 +2662,6 @@ function journaliserVues(route) {
   if (change) sauvegarder();
 }
 
-function majOutils() {
-  const leger = document.documentElement.classList.contains("leger");
-  const bouton = document.getElementById("alleger");
-  if (!bouton) return;
-  bouton.textContent = leger ? "Affichage complet" : "Alléger l’affichage";
-  bouton.setAttribute("aria-pressed", leger ? "true" : "false");
-}
-
 function afficherSortie() {
   document.body.dataset.vue = "fermee";
   document.body.dataset.ecran = "";
@@ -2678,7 +2674,6 @@ function afficherSortie() {
   document.getElementById("admin-nav").innerHTML = "";
   for (const bouton of document.querySelectorAll(".vue-switch [data-basculer]")) bouton.disabled = true;
   document.getElementById("admin-main").innerHTML = `<div class="panel"><h2>Vous avez quitté</h2><p>Rien de personnel n’est affiché. Les données de la démo restent dans ce navigateur jusqu’au retour au début.</p><div class="actions"><button type="button" class="btn primary" id="reprendre">Reprendre</button></div></div>`;
-  majOutils();
   titreEl.focus({ preventScroll: true });
 }
 
@@ -2687,7 +2682,6 @@ function afficher(options = {}) {
   // Le formulaire va être remplacé : ce qui est tapé part d’abord dans les brouillons.
   enregistrerBrouillonCourant();
   document.getElementById("apercu")?.close();
-  majOutils();
   for (const bouton of document.querySelectorAll(".vue-switch [data-basculer]")) bouton.disabled = false;
   if (sessionFermee()) {
     afficherSortie();
@@ -3832,13 +3826,6 @@ function onClic(event) {
     sauvegarder();
     afficher({ focus: `document-${renouveler.dataset.renouveler}` });
     toast("Renouvellement préparé : démarche, rendez-vous et rappel texto.");
-    return;
-  }
-  if (event.target.closest("#alleger")) {
-    const leger = !document.documentElement.classList.contains("leger");
-    document.documentElement.classList.toggle("leger", leger);
-    try { localStorage.setItem("unira-leger", leger ? "1" : "0"); } catch { /* l’affichage change pour cette visite */ }
-    majOutils();
     return;
   }
   if (event.target.closest("#theme")) {
