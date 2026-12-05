@@ -236,6 +236,7 @@ async function traiterArrivee(url, request, env) {
   }
   return pageConnexion({
     statut: 200,
+    ...(url.searchParams.get("acces") === "admin" ? { espace: "admin" } : {}),
     lienInvalide: url.searchParams.get("lien") === "expire",
     sessionExpiree: url.searchParams.get("session") === "expiree",
     demandeEnregistree: url.searchParams.get("demande") === "enregistree",
@@ -436,7 +437,10 @@ async function traiterConnexion(request, env) {
   });
   if (!captcha.ok) {
     await limiteur.noter("connexion", request);
-    return page({ statut: 400, erreur: "captcha", espace });
+    return page({ statut: 400, erreur: "captcha", espace: espaceBrut === "admin" ? "admin" : espace });
+  }
+  if (espaceBrut === "admin") {
+    return connecterAdminDepuisConnexion(request, env, { identifiant, motDePasse, limiteur, sujetCompte, page });
   }
   const identifiantOk = await empreintesEgales(identifiant, env.DEMO_USER);
   const motDePasseOk = await empreintesEgales(motDePasse, env.DEMO_PASS);
@@ -705,6 +709,8 @@ async function traiterAdmin(contexte) {
   }
   const url = new URL(request.url);
   const session = await lireSessionAdmin(request, env);
+  // Sans session, l’administration s’ouvre depuis la page de connexion (identifiant + mot de passe).
+  if (!session && (request.method === "GET" || request.method === "HEAD")) return redirection("/connexion?acces=admin", null, 303);
   if (request.method === "GET" || request.method === "HEAD") return renduAdmin(env, session, url);
   if (request.method !== "POST") {
     return reponseHtml(htmlMessage({ titre: "Méthode refusée", message: "Cette action n’est pas disponible." }), 405);
@@ -716,7 +722,7 @@ async function traiterAdmin(contexte) {
   } catch {
     return renduAdmin(env, session, url, { erreur: "identifiants" });
   }
-  if (!session) return connecterAdmin(request, env, formulaire);
+  if (!session) return redirection("/connexion?acces=admin", null, 303);
   const jetonOk = await empreintesEgales(String(formulaire.get("jeton") ?? ""), session.csrf);
   if (!jetonOk) return pageAdminRefusee();
   if (String(formulaire.get("action") ?? "") === "deconnexion") return deconnexionAdmin();
@@ -820,18 +826,38 @@ async function renduAdmin(env, session, url, extra = {}) {
   }), statut);
 }
 
-async function connecterAdmin(request, env, formulaire) {
-  const limiteur = creerLimiteur(env);
-  if (await limiteur.sature("admin", request)) return renduAdmin(env, null, new URL(request.url), { erreur: "limite" });
-  const saisi = String(formulaire.get("mot_de_passe") ?? "");
-  const estDemo = await empreintesEgales(saisi, env.DEMO_PASS);
-  const estAdmin = await empreintesEgales(saisi, env.ADMIN_PASS);
-  if (estDemo || !estAdmin) {
-    await limiteur.noter("admin", request);
-    return renduAdmin(env, null, new URL(request.url), { erreur: "identifiants" });
+// Compte administrateur : ADMIN_USER + ADMIN_PASS (secrets du serveur). Une seule porte :
+// la page de connexion, avec l’antirobot et les limites d’essais.
+export function compteAdminConfigure(env) {
+  return adminActif(env) && Boolean(String(env?.ADMIN_USER ?? "").trim());
+}
+
+async function connecterAdminDepuisConnexion(request, env, { identifiant, motDePasse, limiteur, sujetCompte, page }) {
+  if (!compteAdminConfigure(env)) return page({ statut: 503, erreur: "admin-inactif", espace: "admin" });
+  if (await limiteur.sature("admin", request)) return page({ statut: 429, erreur: "limite", espace: "admin" });
+  const identifiantOk = await empreintesEgales(identifiant.trim(), String(env.ADMIN_USER).trim());
+  const motOk = await empreintesEgales(motDePasse, env.ADMIN_PASS);
+  const estDemo = await empreintesEgales(motDePasse, env.DEMO_PASS);
+  if (identifiantOk && motOk && !estDemo) {
+    await noterJournal(env, {
+      categorie: "connexion",
+      evenement: "connexion_reussie",
+      sujet: "Administration",
+      detail: "Accès administrateur",
+    });
+    const csrf = versBase64Url(crypto.getRandomValues(new Uint8Array(16)));
+    return redirection("/admin", await emettreCookieAdmin(env, csrf), 303);
   }
-  const csrf = versBase64Url(crypto.getRandomValues(new Uint8Array(16)));
-  return redirection("/admin", await emettreCookieAdmin(env, csrf), 303);
+  await limiteur.noter("admin", request);
+  await limiteur.noter("connexion", request);
+  await limiteur.noterPour("compte", request, sujetCompte);
+  await noterJournal(env, {
+    categorie: "connexion",
+    evenement: "connexion_echouee",
+    sujet: "Administration",
+    detail: "Identifiant ou mot de passe administrateur refusé",
+  });
+  return page({ statut: 401, erreur: "identifiants", espace: "admin" });
 }
 
 function deconnexionAdmin() {

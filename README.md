@@ -132,7 +132,8 @@ Dans **Settings → Environment variables** du projet Pages :
 
 | Variable | Rôle |
 | --- | --- |
-| `ADMIN_PASS` | Mot de passe de l’espace d’administration, distinct de `DEMO_PASS`. Sans lui, `/admin` répond 503. |
+| `ADMIN_USER` | Identifiant du compte administrateur. Sans lui, l’accès **Administration** de la page de connexion répond qu’il n’est pas configuré. |
+| `ADMIN_PASS` | Mot de passe du compte administrateur, distinct de `DEMO_PASS` (14 caractères au moins avec le script). Sans lui, `/admin` répond 503. |
 | `UNIRA_DB` | Liaison D1 nommée ainsi. Absente, le stockage est temporaire. |
 | `SESSION_SECRET` | Secret des cookies de session. Facultatif : à défaut, il est dérivé de `DEMO_PASS`. |
 | `PASSWORD_PEPPER` | Facultatif. Poivre du HMAC. Sinon, dérivé de `SESSION_SECRET` ou de `DEMO_PASS`. |
@@ -150,7 +151,9 @@ npx wrangler d1 execute NOM_DE_LA_BASE --remote --file=schema/002_admin.sql
 
 ### Espace d’administration
 
-`/admin` est réservé à la personne responsable. Le mot de passe de démonstration n’y est pas accepté. Le cookie `unira_admin` est `HttpOnly`, `Secure`, `SameSite=Lax`, et limité au chemin `/admin`. `/approbation` redirige vers `/admin`.
+`/admin` est réservé à la personne responsable. On l’ouvre depuis la page de connexion : **Type d’accès → Administration**, avec l’identifiant `ADMIN_USER` et le mot de passe `ADMIN_PASS`. L’antirobot et les limites d’essais s’appliquent (10 par IP, 8 par identifiant, 10 pour l’administration en 15 minutes). Sans session, `/admin` renvoie vers `/connexion?acces=admin`. Le mot de passe de démonstration n’y est jamais accepté.
+
+**Créer le compte.** Remplir `~/.config/unira/admin.env` (privé, `chmod 600`, hors du dépôt), puis lancer `bash scripts/secrets-admin.sh` : le script envoie `ADMIN_USER` et `ADMIN_PASS` dans les secrets du projet Pages `unira-demo` par l’entrée standard de Wrangler. Ils prennent effet au déploiement suivant. Le cookie `unira_admin` est `HttpOnly`, `Secure`, `SameSite=Lax`, et limité au chemin `/admin`. `/approbation` redirige vers `/admin`.
 
 Quatre volets :
 

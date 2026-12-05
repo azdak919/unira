@@ -26,6 +26,7 @@ function milieu(extra = {}) {
     SESSION_SECRET: "secret-de-session-pour-les-tests",
     ALTCHA_SECRET: "secret-altcha-pour-les-tests",
     PASSWORD_PEPPER: "poivre-de-test-distinct",
+    ADMIN_USER: "responsable",
     ADMIN_PASS: "phrase-administration-distincte",
     ...extra,
   };
@@ -140,12 +141,13 @@ async function demander(env, champs) {
 }
 
 async function ouvrirAdmin(env) {
-  const entree = await appel("/admin", {
+  const entree = await appel("/connexion", {
     env,
     method: "POST",
-    champs: { mot_de_passe: env.ADMIN_PASS },
+    champs: { identifiant: env.ADMIN_USER, mot_de_passe: env.ADMIN_PASS, espace: "admin" },
   });
   assert.equal(entree.reponse.status, 303);
+  assert.equal(entree.reponse.headers.get("location"), "/admin");
   const cookie = cookieEmis(entree.reponse, "unira_admin");
   assert.match(entree.reponse.headers.get("set-cookie"), /Path=\/admin/);
   return { cookie, jeton: decoderCookie(cookie).csrf };

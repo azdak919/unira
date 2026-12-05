@@ -19,6 +19,16 @@ const CHAINES_ALTCHA = {
   footer: "",
 };
 
+// À la connexion, l’antirobot est automatique : une ligne d’état, pas une case à cocher.
+const CHAINES_ALTCHA_CONNEXION = {
+  ...CHAINES_ALTCHA,
+  label: "Protection antirobot",
+  verifying: "Protection antirobot : vérification…",
+  verified: "Protection antirobot : vérifiée",
+  error: "Protection antirobot : échec. Rechargez la page.",
+  expired: "Protection antirobot : expirée. Rechargez la page.",
+};
+
 const VARS_SOMBRE = `
         --marque-couleur: #f0c4e4;
         color-scheme: dark;
@@ -290,6 +300,12 @@ const STYLE = `
     .note { margin: 0.75rem 0 0; font-size: 0.875rem; }
     altcha-widget { display: block; width: 100%; margin: 0 0 1rem; }
     .altcha { max-width: 100%; width: 100%; border-radius: 0.75rem; }
+    /* Connexion : pas de case ni de cadre, une petite ligne d’état. */
+    .altcha-discret { margin: -0.25rem 0 0.75rem; }
+    .altcha-discret .altcha { border: 0; background: transparent; box-shadow: none; }
+    .altcha-discret .altcha-main { padding: 0; gap: 0.375rem; min-height: 0; }
+    .altcha-discret .altcha-checkbox { display: none; }
+    .altcha-discret .altcha-label { color: var(--muted-foreground); font-size: 0.8125rem; font-weight: 400; cursor: default; }
     .normes summary {
       display: flex;
       align-items: center;
@@ -464,6 +480,7 @@ function texteAlerte(erreur, vue) {
   if (erreur === "retire") return "Cet accès n’est plus disponible.";
   if (erreur === "limite" && vue === "demande") return "Trop de demandes ont été envoyées. Réessayez plus tard.";
   if (erreur === "limite") return "Trop de tentatives. Réessayez dans quelques minutes.";
+  if (erreur === "admin-inactif") return "L’accès administrateur n’est pas encore configuré sur ce serveur.";
   if (erreur === "captcha") return "La vérification antirobot a échoué. Réessayez.";
   if (erreur === "champs") return "Vérifiez le nom, l’identifiant, le type d’accès et le mot de passe (10 caractères au minimum).";
   if (erreur === "origine") return "La demande n’a pas pu être envoyée depuis cette page. Rechargez-la, puis réessayez.";
@@ -539,7 +556,7 @@ export function htmlConnexion({
   const vueDemande = vue === "demande";
   if (!erreur && avisNip === "bloque") erreur = "nip-bloque";
   if (!erreur && avisNip === "efface") erreur = "nip-efface";
-  const membre = espace !== "intervenant";
+  const choixEspace = ["membre", "intervenant", "admin"].includes(espace) ? espace : "membre";
   const role = valeurs.role === "intervenant" ? "intervenant" : valeurs.role === "membre" ? "membre" : "";
   const texte = lienInvalide
     ? "Ce lien d’accès temporaire a expiré ou n’est plus valide. Demandez-en un nouveau, ou connectez-vous avec l’identifiant de la démonstration."
@@ -558,6 +575,7 @@ export function htmlConnexion({
     ? `<p class="succes" role="status">Demande enregistrée. Vous pourrez vous connecter ici dès qu’elle aura été approuvée.</p>`
     : "";
   const chaines = echapper(JSON.stringify(CHAINES_ALTCHA));
+  const chainesConnexion = echapper(JSON.stringify(CHAINES_ALTCHA_CONNEXION));
   const worker = echapper(`${origine}/vendor/altcha/worker.js`);
   const formulaireDemande = inscriptionsOuvertes
     ? `<form id="formulaire-demande" method="post" action="/connexion/demande">
@@ -608,12 +626,16 @@ export function htmlConnexion({
         <fieldset>
           <legend>Type d’accès</legend>
           <label class="choix">
-            <input type="radio" name="espace" value="membre"${membre ? " checked" : ""}>
+            <input type="radio" name="espace" value="membre"${choixEspace === "membre" ? " checked" : ""}>
             <span><strong>Accès usager</strong></span>
           </label>
           <label class="choix">
-            <input type="radio" name="espace" value="intervenant"${membre ? "" : " checked"}>
+            <input type="radio" name="espace" value="intervenant"${choixEspace === "intervenant" ? " checked" : ""}>
             <span><strong>Accès intervenant</strong></span>
+          </label>
+          <label class="choix">
+            <input type="radio" name="espace" value="admin"${choixEspace === "admin" ? " checked" : ""}>
+            <span><strong>Administration</strong></span>
           </label>
         </fieldset>
         <label class="champ">Identifiant ou courriel
@@ -622,7 +644,7 @@ export function htmlConnexion({
         <label class="champ">Mot de passe
           <input id="mot-connexion" name="mot_de_passe" type="password" autocomplete="current-password" required>
         </label>
-        <altcha-widget id="altcha-connexion" auto="onload" challengeurl="/captcha" workerurl="${worker}" workers="1" hidefooter hidelogo name="altcha" strings="${chaines}"></altcha-widget>
+        <altcha-widget id="altcha-connexion" class="altcha-discret" auto="onload" challengeurl="/captcha" workerurl="${worker}" workers="1" hidefooter hidelogo name="altcha" strings="${chainesConnexion}"></altcha-widget>
         <p data-retour role="status"></p>
         <button type="submit">Se connecter</button>
         <p class="note note-poste-public"><strong>Sur un ordinateur public ou partagé&nbsp;:</strong> refusez d’enregistrer le mot de passe si le navigateur le propose, et déconnectez-vous en partant. Unira se ferme seule après 3 minutes sans activité et ne laisse rien sur l’ordinateur.</p>

@@ -107,6 +107,12 @@ async function preparerConnexion(form) {
     zone(form, "La vérification antirobot n’a pas abouti. Rechargez la page, puis réessayez.");
     return false;
   }
+  // Administration : pas de sel de compte ; le mot de passe part par TLS et le serveur le compare.
+  if (form.querySelector("input[name=espace]:checked")?.value === "admin") {
+    zone(form, "");
+    form.submit();
+    return true;
+  }
   zone(form, "Vérification du compte…");
   const reponse = await fetch(`/connexion/sel?identifiant=${encodeURIComponent(identifiant)}`, {
     headers: { Accept: "application/json" },

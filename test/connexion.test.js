@@ -92,7 +92,8 @@ test("sans cookie, un document redirige vers la connexion et un fichier reste fe
   assert.match(autres, /Administration technique Unira/);
   assert.match(autres, /sans aucun accès au contenu des dossiers/);
   assert.match(autres, /On ne peut pas les choisir ici/);
-  assert.equal((carte.match(/name="espace"/g) || []).length, 2);
+  assert.equal((carte.match(/name="espace"/g) || []).length, 3);
+  assert.match(carte, /name="espace" value="admin"/);
   assert.doesNotMatch(page.texte, /ne touche pas à l’argent/);
   assert.doesNotMatch(page.texte, /vous appartiennent/);
 });
