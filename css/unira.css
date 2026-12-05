@@ -4426,7 +4426,8 @@ html.dark .etapes-question > li::before { background: #e7b4d8; color: #1a1418; }
 
 /* Prolonger : écran assombri et flouté, mot de passe fictif déjà inscrit. */
 .prolonger-dialogue { width: min(26rem, calc(100vw - 2rem)); }
-.prolonger-dialogue::backdrop { background: rgb(20 12 18 / 0.5); backdrop-filter: blur(4px); }
+/* Pendant l’avertissement, rien de personnel ne reste lisible derrière : fond plein, opaque. */
+.prolonger-dialogue::backdrop { background: var(--background); }
 #prolonger-restant { font-variant-numeric: tabular-nums; }
 .prolonger-dialogue h2 { margin-top: 0; font-size: 1.25rem; }
 .prolonger-dialogue .meta { margin: 0.375rem 0 0; }

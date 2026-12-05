@@ -6,7 +6,7 @@
    Pratiques retenues (sécurité et bien-être) :
    - aucun compte à rebours visible en temps normal : un minuteur affiché crée de l’anxiété et fait
      croire à une limite pour finir la tâche (recherche du Home Office britannique) ;
-   - un avertissement calme, 2 minutes avant (au moins 20 s exigées par WCAG 2.2.1), sans rouge
+   - un avertissement calme, 1 minute avant (au moins 20 s exigées par WCAG 2.2.1), sans rouge
      ni clignotement, avec une seule action simple pour rester connecté (pas de mot de passe) ;
    - le travail en cours est gardé, et le message le dit.
    Sur Cloudflare Pages, le serveur fait foi (/session, /session/activite) : le cookie expire de
@@ -20,9 +20,11 @@ export const PLAFOND_INTERVENANT_MS = 10 * 60 * 60 * 1000;
 export const INTERVALLE_ACTIVITE_MS = 60 * 1000;
 // Rédaction : la pause tient tant qu’on a tapé dans les 30 dernières minutes.
 export const PAUSE_REDACTION_MAX_MS = 30 * 60 * 1000;
-// L’avertissement s’ouvre 2 minutes avant la fermeture.
-export const SEUIL_AVERTIR_MS = 2 * 60 * 1000;
-export const SEUIL_URGENT_MS = 60 * 1000;
+// L’avertissement s’ouvre 1 minute avant la fermeture : assez pour réagir (WCAG 2.2.1 : au moins
+// 20 s), assez court pour qu’un écran laissé ouvert ne reste pas exposé. L’écran est masqué dès
+// l’ouverture de l’avertissement.
+export const SEUIL_AVERTIR_MS = 60 * 1000;
+export const SEUIL_URGENT_MS = 20 * 1000;
 export const CLE_EXPIRATION_LOCALE = "unira-session-exp";
 export const CLE_PLAFOND_LOCAL = "unira-session-lim";
 export const URL_EXPIREE = "/connexion?session=expiree";
@@ -92,13 +94,13 @@ export function libelleRestant(ms) {
   return reste ? `${minutes} min ${reste} s` : `${minutes} min`;
 }
 
-// Annonce au lecteur d’écran : à l’ouverture de l’avertissement, puis à 1 minute. Pas chaque seconde.
+// Annonce au lecteur d’écran : à l’ouverture de l’avertissement, puis à 20 secondes. Pas chaque seconde.
 export function annoncePalier(avant, apres) {
   if (avant > SEUIL_AVERTIR_MS && apres <= SEUIL_AVERTIR_MS && apres > SEUIL_URGENT_MS) {
-    return "Toujours là ? Pour protéger vos informations, la session se fermera dans 2 minutes si rien ne se passe. Choisissez Rester connecté pour continuer.";
+    return "Toujours là ? Pour protéger vos informations, l’écran est masqué et la session se fermera dans 1 minute si rien ne se passe. Choisissez Rester connecté pour continuer.";
   }
   if (avant > SEUIL_URGENT_MS && apres <= SEUIL_URGENT_MS && apres > 0) {
-    return "La session se fermera dans 1 minute si rien ne se passe.";
+    return "La session se fermera dans 20 secondes si rien ne se passe.";
   }
   return "";
 }
