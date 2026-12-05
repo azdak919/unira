@@ -5028,3 +5028,9 @@ html.leger #admin-main.entree-avant, html.leger #admin-main.entree-retour, html.
 .audio-dialogue .actions { margin-top: 1rem; justify-content: flex-end; }
 .composeur .actions { flex-wrap: wrap; }
 #audio-texte { margin: 0.375rem 0 1rem; }
+
+/* Son test en cours : le bouton le montre (point qui pulse, sauf si on allège l’affichage). */
+#audio-son-test.en-cours::before { content: ""; display: inline-block; width: 0.5rem; height: 0.5rem; margin-right: 0.5rem; border-radius: 50%; background: currentColor; animation: son-pulse 1s ease-in-out infinite; }
+@keyframes son-pulse { 50% { opacity: 0.25; } }
+@media (prefers-reduced-motion: reduce) { #audio-son-test.en-cours::before { animation: none; } }
+html.leger #audio-son-test.en-cours::before { animation: none; }

@@ -9,7 +9,7 @@
      ailleurs, la sortie se choisit dans les réglages du système.
    - Les choix restent sur cet appareil ; Quitter rapidement les efface. */
 
-import { choisirSortie, jouerSonTest, sortieChoisissable } from "./sons-appel.js";
+import { arreterSonTest, choisirSortie, demarrerSonTest, sonTestEnCours, sortieChoisissable } from "./sons-appel.js";
 
 export const CLE_AUDIO = "unira-audio";
 
@@ -199,15 +199,33 @@ export function demarrerTestAudio({ toast = () => {} } = {}) {
       return;
     }
     ecrirePreferencesAudio(localStorage, { ...lirePreferencesAudio(localStorage), sortie: choixSortie.value });
-    jouerSonTest();
+    // Changer de sortie fait jouer le son test là, s’il ne joue pas déjà.
+    if (!sonTestEnCours()) basculerSon(true);
   });
-  sonTest.addEventListener("click", () => {
-    if (!jouerSonTest()) dire("Le son est bloqué par ce navigateur.");
-    else dire("Vous devriez entendre trois notes. Sinon, essayez une autre sortie ou montez le volume.");
-  });
+  // Le son test joue en boucle jusqu’à « Arrêter le son » : on a le temps de chercher le volume.
+  const basculerSon = (jouer) => {
+    if (!jouer) {
+      arreterSonTest();
+      sonTest.textContent = "Jouer un son test";
+      sonTest.setAttribute("aria-pressed", "false");
+      sonTest.classList.remove("en-cours");
+      dire("");
+      return;
+    }
+    if (!demarrerSonTest()) {
+      dire("Le son est bloqué par ce navigateur.");
+      return;
+    }
+    sonTest.textContent = "Arrêter le son";
+    sonTest.setAttribute("aria-pressed", "true");
+    sonTest.classList.add("en-cours");
+    dire("Le son joue en boucle. Vous ne l’entendez pas ? Montez le volume ou essayez une autre sortie.");
+  };
+  sonTest.addEventListener("click", () => basculerSon(!sonTestEnCours()));
   document.getElementById("audio-fermer")?.addEventListener("click", () => dialogue.close());
   dialogue.addEventListener("close", () => {
     couperMicro();
+    basculerSon(false);
     document.querySelector("[data-tester-audio]")?.focus();
   });
   medias?.addEventListener?.("devicechange", () => {

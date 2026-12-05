@@ -61,4 +61,7 @@ test("la boîte : bouton sur le composeur, micro ouvert dès le clic, coupé à 
   assert.match(module, /autoriser\.addEventListener\("click", ouvrirMicro\)/);
   assert.match(module, /dialogue\.addEventListener\("close", \(\) => \{\s*couperMicro\(\);/);
   assert.match(module, /piste\.stop\(\)/);
+  // Le son test joue en boucle jusqu’à « Arrêter le son », et s’arrête à la fermeture.
+  assert.match(module, /sonTest\.textContent = "Arrêter le son";/);
+  assert.match(module, /couperMicro\(\);\s*basculerSon\(false\);/);
 });

@@ -165,15 +165,49 @@ export function jouerFinAppel({ hautParleur = false } = {}) {
   }
 }
 
-/** Son test : trois notes qui montent, assez longues pour juger du volume. */
-export function jouerSonTest() {
+/** Son test : trois notes qui montent, puis une pause, en boucle jusqu’à arreterSonTest(). */
+const PHRASE_TEST = { notes: [523, 659, 784], ecart: 0.3, note: 0.26, periode: 1.6 };
+let sonTest = null;
+
+function phraseTest(ctx, debut, sortie) {
+  PHRASE_TEST.notes.forEach((frequence, index) => tonalite(ctx, [frequence], debut + index * PHRASE_TEST.ecart, PHRASE_TEST.note, VOLUME.hautParleur, sortie));
+}
+
+export function demarrerSonTest() {
+  arreterSonTest();
   const ctx = audio();
   if (!ctx) return false;
   try {
-    const debut = Number(ctx.currentTime) || 0;
-    [523, 659, 784].forEach((frequence, index) => tonalite(ctx, [frequence], debut + index * 0.3, 0.26, VOLUME.hautParleur));
+    // Un réglage général par-dessus : l’arrêt coupe tout net, même une phrase déjà prévue.
+    const general = ctx.createGain();
+    general.gain.value = 1;
+    general.connect(ctx.destination);
+    let prochaine = Number(ctx.currentTime) || 0;
+    const prevoir = () => {
+      // Toujours une phrase d’avance, pour que la boucle ne bégaie pas.
+      const maintenant = Number(ctx.currentTime) || 0;
+      while (prochaine < maintenant + PHRASE_TEST.periode) {
+        phraseTest(ctx, Math.max(prochaine, maintenant), general);
+        prochaine = Math.max(prochaine, maintenant) + PHRASE_TEST.periode;
+      }
+    };
+    prevoir();
+    const minuterie = setInterval(prevoir, 400);
+    sonTest = { general, minuterie };
     return true;
   } catch {
+    sonTest = null;
     return false;
   }
+}
+
+export function arreterSonTest() {
+  if (!sonTest) return;
+  clearInterval(sonTest.minuterie);
+  try { sonTest.general.gain.value = 0; sonTest.general.disconnect?.(); } catch { /* déjà coupé */ }
+  sonTest = null;
+}
+
+export function sonTestEnCours() {
+  return Boolean(sonTest);
 }
