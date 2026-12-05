@@ -9,6 +9,7 @@ import { avecCaptcha } from "./aide-captcha.js";
 import { etatLocal } from "../functions/lib/etat.js";
 import { ENONCES_ADMIN, appliquerEnonces } from "../functions/lib/migration-admin.js";
 import { lireJournal, noterJournal } from "../functions/lib/journal.js";
+import { enregistrerSignalement, lireCapture, lireSignalements } from "../functions/lib/signalements.js";
 import { stockLiens } from "../functions/lib/liens.js";
 import {
   navigationVisible,
@@ -541,4 +542,59 @@ test("D1 conserve les métadonnées sans le jeton, et un repli reste lisible", a
   });
   assert.equal(lienMemoire.reponse.status, 200);
   assert.match(lienMemoire.texte, /Copier le lien/);
+});
+
+test("un signalement traité se retire après confirmation, et l’événement va au journal", async () => {
+  const env = milieu();
+  const garde = await enregistrerSignalement(env, {
+    genre: "bogue",
+    types: "Navigation",
+    ecran: "Messages",
+    description: "À conserver.",
+  }, 1_000);
+  const cible = await enregistrerSignalement(env, {
+    genre: "bogue",
+    types: "Affichage",
+    ecran: "Accueil",
+    description: "Bouton trop petit.",
+  }, 2_000, { capture: { type: "image/jpeg", base64: "aabb" }, journal: { app: { version: "demo-2026.12" }, contexte: { ecran: "Accueil" }, entrees: [] } });
+  assert.equal(garde.ok, true);
+  assert.equal(cible.ok, true);
+  const { cookie, jeton } = await ouvrirAdmin(env);
+  const page = await appel("/admin?onglet=signalements", { env, cookie });
+  assert.match(page.texte, /<details class="confirmer">/);
+  assert.match(page.texte, />Retirer</);
+  assert.match(page.texte, /name="action" value="supprimer_signalement"/);
+  assert.match(page.texte, /Confirmer le retrait/);
+  assert.match(page.texte, /Cette action est définitive/);
+  assert.match(page.texte, /data-annuler>Annuler</);
+  assert.match(page.texte, /<h3>Journal technique<\/h3>/);
+  assert.match(page.texte, /Entrées : aucune/);
+  assert.doesNotMatch(page.texte, /Aucune entrée/);
+
+  const refuse = await appel("/admin", {
+    env, method: "POST", cookie,
+    champs: { jeton: "mauvais", id: cible.entree.id, action: "supprimer_signalement", onglet: "signalements" },
+  });
+  assert.equal(refuse.reponse.status, 403);
+  assert.equal((await lireSignalements(env)).length, 2);
+
+  const retrait = await appel("/admin", {
+    env, method: "POST", cookie,
+    champs: { jeton, id: cible.entree.id, action: "supprimer_signalement", onglet: "signalements" },
+  });
+  assert.equal(retrait.reponse.status, 303);
+  assert.equal(retrait.reponse.headers.get("location"), "/admin?onglet=signalements");
+  const reste = await lireSignalements(env);
+  assert.equal(reste.length, 1);
+  assert.equal(reste[0].id, garde.entree.id);
+  assert.equal(await lireCapture(env, cible.entree.id), null);
+
+  const journal = await appel("/admin?onglet=journal&categorie=signalement", { env, cookie });
+  assert.match(journal.texte, /Signalement retiré/);
+  assert.match(journal.texte, /Affichage/);
+  assert.match(journal.texte, /Accueil/);
+  assert.match(journal.texte, /Bouton trop petit/);
+  assert.doesNotMatch(journal.texte, /À conserver/);
+  assert.doesNotMatch(journal.texte, /Navigation/);
 });

@@ -11,6 +11,7 @@ import {
   reinitialiserReglages,
 } from "./reglages.js";
 import { libelleRole, roleAutorise } from "./roles.js";
+import { retirerSignalement } from "./signalements.js";
 import { creerStockage } from "./stockage.js";
 
 function identifiantCompte(valeur) {
@@ -147,6 +148,24 @@ async function actionReglages(env, formulaire) {
   return { onglet: "reglages" };
 }
 
+function libelleSignalement(entree) {
+  return entree.types || entree.precision || entree.famille || "Signalement";
+}
+
+async function actionSupprimerSignalement(env, formulaire) {
+  const resultat = await retirerSignalement(env, formulaire.get("id"));
+  if (!resultat.ok) return { onglet: "signalements", erreur: resultat.erreur };
+  const entree = resultat.entree;
+  const detail = [entree.ecran, entree.description || entree.precision].filter(Boolean).join(" · ");
+  await noterJournal(env, {
+    categorie: "signalement",
+    evenement: "signalement_retire",
+    sujet: libelleSignalement(entree),
+    detail,
+  });
+  return { onglet: "signalements" };
+}
+
 async function actionReinitialiser(env) {
   try {
     await reinitialiserReglages(env);
@@ -172,5 +191,6 @@ export async function appliquerActionAdmin(env, formulaire, deps) {
   if (action === "revoquer_lien") return actionRevoquerLien(env, formulaire);
   if (action === "enregistrer_reglages") return actionReglages(env, formulaire);
   if (action === "reinitialiser_reglages") return actionReinitialiser(env);
+  if (action === "supprimer_signalement") return actionSupprimerSignalement(env, formulaire);
   return { onglet: "comptes" };
 }

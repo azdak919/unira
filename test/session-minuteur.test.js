@@ -241,7 +241,7 @@ test("le coffre-fort garde son mot de passe (contrôle volontaire, pas un délai
 test("licences : page publique, liée depuis la connexion et le bas de la barre", async () => {
   const { readFileSync: lire } = await import("node:fs");
   const page = lire(new URL("../licences/index.html", import.meta.url), "utf8");
-  for (const nom of ["AGPL-3.0", "Inter", "Fraunces", "PDF.js", "Apache-2.0", "qrcode-generator", "ALTCHA", "MIT", "BSD-3-Clause", "domaine public"]) {
+  for (const nom of ["AGPL-3.0", "Inter", "Fraunces", "PDF.js", "Apache-2.0", "qrcode-generator", "ALTCHA", "MIT", "BSD-3-Clause", "Lucide", "ISC", "domaine public"]) {
     assert.ok(page.includes(nom), nom);
   }
   assert.doesNotMatch(page, /<script|https:\/\/fonts\./);

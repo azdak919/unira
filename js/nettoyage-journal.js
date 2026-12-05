@@ -205,24 +205,38 @@ export function formaterHeureAffichee(valeur, { fuseau = FUSEAU_AFFICHAGE, court
   return `${jour} ${mois} ${annee} à ${horaire} (heure de Montréal)`;
 }
 
-export function journalEnTexte(journal) {
-  if (!journal) return "";
+export function journalAUnContexte(journal) {
+  if (!journal || typeof journal !== "object") return false;
+  if (journal.app && (journal.app.version || journal.app.commit)) return true;
+  const c = journal.contexte;
+  return Boolean(c && typeof c === "object" && Object.keys(c).length);
+}
+
+export function texteContexteJournal(journal) {
+  if (!journalAUnContexte(journal)) return "";
   const c = journal.contexte || {};
-  const lignes = [
+  return [
     `Application : ${journal.app?.version || "?"}${journal.app?.commit ? ` (${journal.app.commit})` : ""}`,
     `Heure : ${formaterHeureAffichee(c.heure) || "?"}`,
     `Écran : ${c.ecran || "?"} · route ${c.route || "/"}`,
     `Navigateur : ${c.navigateur || "?"}${c.systeme ? ` · ${c.systeme}` : ""}`,
     `Taille : écran ${c.taille_ecran || "?"}, fenêtre ${c.taille_fenetre || "?"}${c.ratio_pixels ? ` ×${c.ratio_pixels}` : ""}`,
     `Thème : ${c.theme || "?"} · langue ${c.langue || "?"} · ${c.en_ligne === false ? "hors ligne" : "en ligne"}${c.application_installee ? " · application installée" : ""}`,
-    "",
-    `Entrées (${journal.entrees?.length ?? 0}) :`,
-  ];
-  for (const e of journal.entrees || []) {
+  ].join("\n");
+}
+
+export function texteEntreesJournal(journal) {
+  const liste = Array.isArray(journal?.entrees) ? journal.entrees : [];
+  const lignes = [liste.length === 0 ? "Entrées : aucune" : `Entrées : ${liste.length}`];
+  for (const e of liste) {
     const quand = formaterHeureAffichee(e.t, { court: true }) || "?";
     if (e.type === "requete") lignes.push(`${quand} ${e.methode} ${e.chemin} → ${e.statut || "échec réseau"}`);
     else lignes.push(`${quand} [${e.type}] ${e.message}${e.source ? ` (${e.source}${e.ligne != null ? `:${e.ligne}` : ""})` : ""}`);
   }
-  if (!(journal.entrees || []).length) lignes.push("(aucune)");
   return lignes.join("\n");
+}
+
+export function journalEnTexte(journal) {
+  if (!journal) return "";
+  return [texteContexteJournal(journal), texteEntreesJournal(journal)].filter(Boolean).join("\n\n");
 }
