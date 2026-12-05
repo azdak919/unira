@@ -400,6 +400,11 @@ test("petit écran, style : jetons Material reliés à ceux d’Unira, bouton r�
   assert.match(css, /body:has\(\.telephone-materiel\) \.barre-onglets \.onglet\[aria-current="page"\] \.onglet-badge \{ display: none; \}/);
   assert.match(css, /body:has\(\.telephone-materiel\) \.barre-onglets \{ background: var\(--card\); backdrop-filter: none; \}/);
   assert.match(css, /\.tel-onglets \{\s*position: sticky;\s*top: var\(--hauteur-entete, 0px\);/);
+  // Le pavé reste dans le DOM (masqué) sur Récents : la mise en page figée ne s’applique qu’au clavier ouvert.
+  assert.match(css, /body:has\(\.messagerie-materiel\[data-vue="fil"\], \.messagerie-materiel\[data-vue="nouveau"\], \.telephone-app\[data-clavier="ouvert"\]\)/);
+  assert.doesNotMatch(css, /body:has\([^)]*\.tel-clavier-materiel\)/);
+  assert.match(css, /body\[data-canal="telephone"\]:has\(\.telephone-app\[data-clavier="ouvert"\]\) #admin-main/);
+  assert.match(css, /\.telephone-materiel\[data-clavier="ouvert"\],\s*\.telephone-materiel\[data-clavier="ouvert"\] \.telephone-corps/);
   assert.match(css, /\.titre-sous::after \{ content: ""; position: absolute; inset: -2rem -0\.5rem -0\.5rem; \}/);
   assert.doesNotMatch(css.slice(css.indexOf(".titre-sous {")), /\.titre-sous \{[^}]*overflow: hidden/, "overflow rognerait la zone tactile");
   assert.match(app, /classList\.toggle|peindreBoutonClavier/);

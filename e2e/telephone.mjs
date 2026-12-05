@@ -256,7 +256,20 @@ for (const [largeur, hauteur] of LARGEURS) {
   for (const theme of ["light", "dark"]) {
     const { contexte, page } = await ouvrir(largeur, hauteur, theme, "/boite-vocale");
     const m = await page.evaluate(async () => {
-      document.querySelector(".admin-cadre").scrollTo(0, 300);
+      const placer = () => {
+        const onglets = document.querySelector("md-tabs").getBoundingClientRect();
+        const banniere = document.querySelector(".demo-banner").getBoundingClientRect();
+        const boite = document.querySelector(".admin-header").getBoundingClientRect();
+        const premier = document.querySelector("md-list-item")?.getBoundingClientRect();
+        return {
+          sousBanniere: Math.abs(onglets.top - banniere.bottom) <= 1,
+          sousEntete: Math.abs(onglets.top - boite.bottom) <= 1,
+          premierSousOnglets: !premier || premier.top >= onglets.bottom - 1,
+        };
+      };
+      const repos = placer();
+      const cadre = document.querySelector(".admin-cadre");
+      cadre.scrollTo(0, 300);
       await new Promise((ok) => setTimeout(ok, 80));
       const entete = document.querySelector(".admin-header");
       const boite = entete.getBoundingClientRect();
@@ -275,14 +288,17 @@ for (const [largeur, hauteur] of LARGEURS) {
       const bas = boite.bottom - 2;
       const sonde = [0.1, 0.5, 0.9].flatMap((fx) => [haut, (haut + bas) / 2, bas].map((y) => document.elementFromPoint(s.left + Math.min(s.width, 150) * fx, y)));
       const banniere = document.querySelector(".demo-banner").getBoundingClientRect();
-      const onglets = document.querySelector("md-tabs").getBoundingClientRect();
+      const defile = cadre.scrollTop > 0 && banniere.bottom <= boite.bottom + 1;
+      const place = placer();
+      // Au repos, pas de vide sous la bannière ni de premier élément recouvert.
+      // Si la liste défile assez pour faire partir la bannière, les onglets se collent sous l’en-tête.
+      const collesEnHaut = repos.sousBanniere && repos.premierSousOnglets && (defile ? place.sousEntete : true);
       const barre = getComputedStyle(document.querySelector(".barre-onglets"));
-      const collesEnHaut = Math.abs(onglets.top - boite.bottom) <= 1;
       const barreOpaque = !/rgba|oklab|oklch|color\(/.test(barre.backgroundColor) || /,\s*1\)$|\/\s*1\)$/.test(barre.backgroundColor);
-      return { collesEnHaut, barreOpaque: barreOpaque && barre.backdropFilter === "none", alpha, filtre: style.backdropFilter, ronds, enteteH: Math.round(boite.height), sousVisible: !sous.hidden && s.width > 0, sousTexte: sous.textContent.trim(), sousSousTitre: s.top >= titre.bottom - 2, zoneTactile: sonde.every((e) => e && e.closest("#titre-sous")) && boite.height >= 44, banniereH: Math.round(banniere.height), bannierePolice: parseFloat(getComputedStyle(document.querySelector(".demo-banner")).fontSize) };
+      return { collesEnHaut, defile, barreOpaque: barreOpaque && barre.backdropFilter === "none", alpha, filtre: style.backdropFilter, ronds, enteteH: Math.round(boite.height), sousVisible: !sous.hidden && s.width > 0, sousTexte: sous.textContent.trim(), sousSousTitre: s.top >= titre.bottom - 2, zoneTactile: sonde.every((e) => e && e.closest("#titre-sous")) && boite.height >= 44, banniereH: Math.round(banniere.height), bannierePolice: parseFloat(getComputedStyle(document.querySelector(".demo-banner")).fontSize) };
     });
     verifier(m.alpha >= 0.99 && (!m.filtre || m.filtre === "none"), `${largeur} px ${theme} : en-tête opaque`);
-    verifier(m.collesEnHaut && m.barreOpaque, `${largeur} px ${theme} : onglets collés sous l’en-tête au défilement, barre du bas opaque`);
+    verifier(m.collesEnHaut && m.barreOpaque, `${largeur} px ${theme} : onglets collés sous ${m.defile ? "l’en-tête au défilement" : "la bannière (rien à défiler)"}, barre du bas opaque`);
     verifier(m.ronds.every((r) => !r.hors && r.haut === 44), `${largeur} px ${theme} : Quitter et Signaler de 44 px, dans l’en-tête (en-tête ${m.enteteH} px)`);
     verifier(m.sousVisible && /Mon numéro\s+418 555-0142/.test(m.sousTexte) && m.sousSousTitre, `${largeur} px ${theme} : « Mon numéro » est en sous-titre de l’en-tête (${m.sousTexte})`);
     verifier(m.zoneTactile, `${largeur} px ${theme} : le sous-titre a une zone tactile de 44 px`);
