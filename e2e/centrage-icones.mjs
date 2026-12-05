@@ -176,6 +176,107 @@ async function ouvrirFeuille(page) {
   return false;
 }
 
+
+async function cacherBadgesAcces(page) {
+  await page.evaluate(() => {
+    for (const appli of document.querySelectorAll("a.appli")) {
+      const nom = appli.querySelector(".appli-nom")?.textContent?.trim();
+      if (nom === "Accès") {
+        for (const badge of appli.querySelectorAll(".appli-badge")) badge.style.display = "none";
+      }
+    }
+  });
+}
+
+function analyserEncre(themeAttendu) {
+  return async ({ b64, theme, cssW, cssH }) => {
+    const img = new Image();
+    img.src = "data:image/png;base64," + b64;
+    await img.decode();
+    const canvas = document.createElement("canvas");
+    canvas.width = img.naturalWidth;
+    canvas.height = img.naturalHeight;
+    const ctx = canvas.getContext("2d", { willReadFrequently: true });
+    ctx.drawImage(img, 0, 0);
+    const { data, width, height } = ctx.getImageData(0, 0, canvas.width, canvas.height);
+    const muted = theme === "sombre" ? [46, 38, 48] : [244, 241, 243];
+    const tol = theme === "sombre" ? 10 : 8;
+    const proche = (i, cible, t) => (
+      Math.abs(data[i] - cible[0]) <= t
+      && Math.abs(data[i + 1] - cible[1]) <= t
+      && Math.abs(data[i + 2] - cible[2]) <= t
+    );
+    const lum = (i) => 0.2126 * data[i] + 0.7152 * data[i + 1] + 0.0722 * data[i + 2];
+
+    let x0 = width, y0 = height, x1 = 0, y1 = 0, nMuted = 0;
+    for (let y = 0; y < height; y++) {
+      for (let x = 0; x < width; x++) {
+        const i = (y * width + x) * 4;
+        if (proche(i, muted, tol)) {
+          nMuted++;
+          if (x < x0) x0 = x;
+          if (y < y0) y0 = y;
+          if (x >= x1) x1 = x + 1;
+          if (y >= y1) y1 = y + 1;
+        }
+      }
+    }
+    const pastille = nMuted > width * height * 0.2;
+    if (!pastille) {
+      x0 = 0; y0 = 0; x1 = width; y1 = height;
+    }
+    const cx = (x0 + x1) / 2;
+    const cy = (y0 + y1) / 2;
+    const fond = pastille
+      ? 0.2126 * muted[0] + 0.7152 * muted[1] + 0.0722 * muted[2]
+      : lum(0);
+    let m = 0, mx = 0, my = 0, n = 0;
+    for (let y = y0; y < y1; y++) {
+      for (let x = x0; x < x1; x++) {
+        const i = (y * width + x) * 4;
+        if (data[i + 3] < 16) continue;
+        if (pastille && proche(i, muted, 12)) continue;
+        if (theme === "clair" && Math.min(data[i], data[i + 1], data[i + 2]) > 230) continue;
+        const L = lum(i);
+        if (Math.abs(L - fond) < 36) continue;
+        const w = Math.abs(L - fond);
+        m += w;
+        mx += (x + 0.5) * w;
+        my += (y + 0.5) * w;
+        n++;
+      }
+    }
+    if (m === 0) return { ok: false, erreur: "aucune encre", pixels: 0 };
+    const dprX = width / cssW;
+    const dprY = height / cssH;
+    const dx = (mx / m - cx) / dprX;
+    const dy = (my / m - cy) / dprY;
+    return {
+      dx: Math.round(dx * 1000) / 1000,
+      dy: Math.round(dy * 1000) / 1000,
+      ok: Math.abs(dx) <= 0.5 && Math.abs(dy) <= 0.5,
+      pixels: n,
+      pastille,
+      dpr: Math.round(dprX * 100) / 100,
+    };
+  };
+}
+
+async function mesurerEncreCible(page, theme, selecteur) {
+  const el = page.locator(selecteur).first();
+  if (!(await el.count()) || !(await el.isVisible().catch(() => false))) {
+    return { ok: false, erreur: `introuvable: ${selecteur}`, dx: 0, dy: 0 };
+  }
+  const box = await el.boundingBox();
+  const tampon = await el.screenshot({ type: "png" });
+  return page.evaluate(analyserEncre(theme), {
+    b64: tampon.toString("base64"),
+    theme,
+    cssW: box.width,
+    cssH: box.height,
+  });
+}
+
 const ecarts = [];
 
 const chromium = await chargerPlaywright();
@@ -206,8 +307,42 @@ try {
     if (await ouvrirFeuille(page)) {
       const feuille = await page.evaluate(MESURER);
       for (const m of feuille) ecarts.push({ vue: vp.nom, etape: "feuille-applis", ...m });
+      if (vp.width === 390) {
+        await cacherBadgesAcces(page);
+        const encreAcces = await mesurerEncreCible(page, "clair", 'a.appli:has(.appli-nom:text-is("Accès")) .appli-icone');
+        ecarts.push({ vue: vp.nom, etape: "feuille-applis", etiquette: "encre:Accès", boite: { w: 56, h: 56 }, ...encreAcces });
+      }
     }
 
+    if (vp.width === 1280) {
+      const encreNav = await mesurerEncreCible(page, "clair", 'aside.admin-sidebar a[title="Accès"] svg, aside.admin-sidebar a[href*="/acces"] svg');
+      ecarts.push({ vue: vp.nom, etape: "menu-lateral", etiquette: "encre:Accès", boite: { w: 24, h: 24 }, ...encreNav });
+    }
+
+    await page.close();
+  }
+
+  // Même mesure d’encre en thème sombre (tuile 390 et menu 1280).
+  for (const vp of [
+    { nom: "telephone-390", width: 390, height: 844, feuille: true },
+    { nom: "bureau-1280", width: 1280, height: 800, menu: true },
+  ]) {
+    const page = await navigateur.newPage({
+      viewport: { width: vp.width, height: vp.height },
+      colorScheme: "dark",
+      deviceScaleFactor: 2,
+    });
+    await preparer(page, "sombre");
+    await aller(page, "#/membre/accueil");
+    if (vp.feuille && await ouvrirFeuille(page)) {
+      await cacherBadgesAcces(page);
+      const encreAcces = await mesurerEncreCible(page, "sombre", 'a.appli:has(.appli-nom:text-is("Accès")) .appli-icone');
+      ecarts.push({ vue: `${vp.nom}-sombre`, etape: "feuille-applis", etiquette: "encre:Accès", boite: { w: 56, h: 56 }, ...encreAcces });
+    }
+    if (vp.menu) {
+      const encreNav = await mesurerEncreCible(page, "sombre", 'aside.admin-sidebar a[title="Accès"] svg, aside.admin-sidebar a[href*="/acces"] svg');
+      ecarts.push({ vue: `${vp.nom}-sombre`, etape: "menu-lateral", etiquette: "encre:Accès", boite: { w: 24, h: 24 }, ...encreNav });
+    }
     await page.close();
   }
 } finally {
@@ -235,6 +370,12 @@ if (echecs.length) {
 
 if (vus.size < 8) {
   console.error(`Trop peu de boutons-icônes mesurés (${vus.size}).`);
+  process.exit(1);
+}
+
+const encres = [...vus.values()].filter((e) => String(e.etiquette).startsWith("encre:Accès"));
+if (encres.length < 4) {
+  console.error(`Trop peu de mesures d’encre Accès (${encres.length}, attendu ≥ 4).`);
   process.exit(1);
 }
 

@@ -342,7 +342,7 @@ export function composerAvis(type, { nom, organisme, date, echeance, reglages = 
 
 /**
  * Interface d’envoi. La démo met l’avis en file dans le dossier (visible par l’équipe) ;
- * la production branchera ici l’envoi par Cloudflare Email, sans changer l’appelant.
+ * la production branchera ici l’envoi SMTP (Stalwart), sans changer l’appelant.
  */
 export function creerEnvoyeurDemo() {
   return {

@@ -3,8 +3,8 @@
    Évaluation quotidienne du cycle de vie (rappel, désactivation, archivage, reprise après pause),
    sur le scénario de démonstration ancré à la date du jour. Aucun courriel réel : les avis restent
    en file et le rapport en donne l’objet et le nombre de destinataires, sans adresse.
-   Production : la même fonction evaluerCycleVie tournera dans une tâche planifiée Cloudflare
-   (voir CHANTIERS.md), avec un envoyeur branché sur Cloudflare Email.
+   Production : la même fonction evaluerCycleVie tournera dans une tâche planifiée sur le serveur
+   (voir CHANTIERS.md), avec un envoyeur SMTP branché sur Stalwart.
    Usage : node scripts/cycle-vie-quotidien.mjs [AAAA-MM-JJ] */
 
 import { readFileSync } from "node:fs";

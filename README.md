@@ -189,7 +189,7 @@ Le bouton d’insecte (à côté de « Quitter rapidement ») ouvre un billet po
   1. **API FreeScout**, seulement si les trois secrets `FREESCOUT_URL` (https), `FREESCOUT_API_KEY` et `FREESCOUT_MAILBOX_ID` existent. Ce chemin demande le module payant « API & Webhooks » de FreeScout : ce n’est pas le défaut.
   2. **Courriel vers la boîte FreeScout** (chemin gratuit, forfait Cloudflare). FreeScout crée le billet à la réception du courriel (IMAP), avec la capture et le journal en pièces jointes. Voir [la configuration](docs/billets-freescout.md).
   3. **Repli de la démo** : l’onglet **Signalements** de l’espace d’administration, avec la capture (servie par `/admin/capture`, réservée à la session d’administration) et le journal.
-  Si l’envoi vers FreeScout refuse ou ne répond pas, le billet va dans l’administration : rien ne se perd. Quand le billet est transmis, l’administration ne garde ni image ni journal, seulement le texte et la référence. Dans D1, les pièces sont dans la table `signalements_pieces` (migration idempotente, `schema/002_admin.sql`).
+  Si l’envoi vers FreeScout refuse ou ne répond pas, le billet va dans l’administration : rien ne se perd. Quand le billet est transmis, l’administration ne garde ni image ni journal, seulement le texte et la référence. Dans D1, les pièces sont dans la table `signalements_pieces` (migration idempotente, `schema/002_admin.sql`). Un signalement traité peut être retiré depuis l’onglet Signalements, après confirmation ; l’événement est noté dans le Journal.
 
 ## Publier
 
@@ -207,6 +207,6 @@ Node 22 ou plus récent. Aucun paquet à installer.
 
 [GNU AGPL-3.0 ou ultérieure](LICENSE). Droits d’auteur : Charles Tison, 2026. Contact : [charles@tison.pro](mailto:charles@tison.pro).
 
-Le code repris (PDF.js sous Apache-2.0 ; qrcode-generator et ALTCHA sous MIT), les polices (Inter et Fraunces sous SIL OFL 1.1 ; Foxit et Liberation, jointes à PDF.js) et la charte reprise du Socle sont crédités dans [`THIRD_PARTY.md`](THIRD_PARTY.md). Le texte de chaque licence est joint à côté des fichiers.
+Le code repris (PDF.js sous Apache-2.0 ; qrcode-generator et ALTCHA sous MIT ; pictogramme Accès [Lucide](https://lucide.dev) `key-round` sous ISC), les polices (Inter et Fraunces sous SIL OFL 1.1 ; Foxit et Liberation, jointes à PDF.js) et la charte reprise du Socle sont crédités dans [`THIRD_PARTY.md`](THIRD_PARTY.md). Le texte de chaque licence est joint à côté des fichiers.
 
 La même liste est publiée dans la démo, sans connexion, à `/licences/`. La page de connexion (« Normes, sécurité et licences libres ») et le bas de la barre de navigation y mènent.

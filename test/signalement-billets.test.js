@@ -7,7 +7,7 @@ import { onRequest } from "../functions/_middleware.js";
 import { CAPTURE_OCTETS_MAX, choisirFournisseur, traiterBillet, validerCapture } from "../functions/lib/billets.js";
 import { configFreeScout, corpsConversation, envoyerVersFreeScout, sujetBillet } from "../functions/lib/freescout.js";
 import { configCourrielBillet, envoyerParCourriel, texteBilletBrut } from "../functions/lib/courriel-billet.js";
-import { lireCapture, lireSignalements } from "../functions/lib/signalements.js";
+import { lireCapture, lireSignalements, retirerSignalement } from "../functions/lib/signalements.js";
 import { avecCaptcha } from "./aide-captcha.js";
 
 const ORIGINE = "https://unira.exemple";
@@ -374,7 +374,8 @@ test("l’administration affiche la capture et le journal, et sert l’image à 
   assert.ok(cookieAdmin);
   const page = await (await http(env, "/admin?onglet=signalements", { cookie: cookieAdmin })).text();
   assert.match(page, new RegExp(`/admin/capture\\?id=${entree.id}`));
-  assert.match(page, /Journal technique \(2 entrées\)/);
+  assert.match(page, /<h3>Journal technique<\/h3>/);
+  assert.match(page, /Entrées : 2/);
   assert.match(page, /Échec pour \(courriel\)/);
   assert.doesNotMatch(page, /marie@exemple\.ca/);
   assert.match(page, /Le bouton ne répond pas\./);
@@ -481,4 +482,42 @@ test("en mémoire, seules les captures les plus récentes sont gardées", async 
   assert.equal(liste[0].a_capture, true);
   assert.equal(liste[24].a_capture, false);
   assert.ok(liste[24].journal);
+});
+
+test("retirer un signalement n’efface que celui visé, avec sa capture", async () => {
+  const env = {};
+  assert.equal((await traiterBillet(env, champs({ description: "Premier à garder." }), { maintenant: 10 })).ok, true);
+  assert.equal((await traiterBillet(env, champs({ description: "Second à retirer." }), { maintenant: 20 })).ok, true);
+  const [second, premier] = await lireSignalements(env);
+  assert.equal(second.description, "Second à retirer.");
+  assert.ok(await lireCapture(env, second.id));
+  assert.equal((await retirerSignalement(env, "pas-un-uuid")).ok, false);
+  assert.equal((await retirerSignalement(env, "00000000-0000-4000-8000-000000000000")).erreur, "introuvable");
+  const retrait = await retirerSignalement(env, second.id);
+  assert.equal(retrait.ok, true);
+  assert.equal(retrait.entree.description, "Second à retirer.");
+  const reste = await lireSignalements(env);
+  assert.equal(reste.length, 1);
+  assert.equal(reste[0].id, premier.id);
+  assert.equal(await lireCapture(env, second.id), null);
+  assert.ok(await lireCapture(env, premier.id));
+});
+
+test("D1 : retirer un signalement efface aussi sa pièce, pas les autres", async () => {
+  const db = new DatabaseSync(":memory:");
+  db.exec(readFileSync(new URL("../schema/comptes.sql", import.meta.url), "utf8"));
+  const env = { UNIRA_DB: emballerSqlite(db) };
+  assert.equal((await traiterBillet(env, champs({ description: "À conserver." }), { maintenant: 30 })).ok, true);
+  assert.equal((await traiterBillet(env, champs({ description: "À effacer." }), { maintenant: 40 })).ok, true);
+  const [second, premier] = await lireSignalements(env);
+  assert.equal(second.description, "À effacer.");
+  assert.equal(db.prepare("SELECT count(*) AS n FROM signalements").get().n, 2);
+  assert.equal(db.prepare("SELECT count(*) AS n FROM signalements_pieces").get().n, 2);
+  const retrait = await retirerSignalement(env, second.id);
+  assert.equal(retrait.ok, true);
+  assert.equal(db.prepare("SELECT count(*) AS n FROM signalements").get().n, 1);
+  assert.equal(db.prepare("SELECT count(*) AS n FROM signalements_pieces").get().n, 1);
+  assert.equal(db.prepare("SELECT id FROM signalements").get().id, premier.id);
+  assert.equal(db.prepare("SELECT id FROM signalements_pieces").get().id, premier.id);
+  assert.equal(await lireCapture(env, second.id), null);
 });

@@ -86,18 +86,20 @@ test("aucun effet de survol hors de @media (hover: hover) and (pointer: fine)", 
   assert.match(css, /prefers-reduced-motion:\s*reduce/);
 });
 
-test("l’écran NIP place le bouton thème dans l’en-tête, sans le faire déborder de la carte", () => {
+test("les pages hors connexion placent le bouton thème dans la carte, à côté de la marque", () => {
   const nip = htmlNip();
   const connexion = htmlConnexion({});
   for (const page of [nip, connexion]) {
-    assert.match(page, /<header class="entete-page">/);
+    assert.doesNotMatch(page, /<header class="entete-page">/);
+    assert.match(page, /<div class="entete-carte">[\s\S]*<p class="marque">Unira<\/p>[\s\S]*id="theme-connexion"/);
+    assert.match(page, /<main class="carte[^"]*">[\s\S]*id="theme-connexion"/);
     assert.match(page, /class="bouton-theme" id="theme-connexion"/);
     assert.match(page, /viewport-fit=cover/);
   }
-  assert.match(pages, /\.entete-page\s*\{[^}]*width:\s*min\(28rem,\s*100%\)/);
-  assert.match(pages, /\.bouton-theme\s*\{[^}]*position:\s*static/);
+  assert.match(pages, /\.entete-carte\s*\{[^}]*display:\s*flex/);
   assert.match(pages, /\.bouton-theme\s*\{[^}]*min-width:\s*2\.75rem;[^}]*min-height:\s*2\.75rem/);
   assert.doesNotMatch(pages, /\.bouton-theme\s*\{[^}]*position:\s*fixed/);
+  assert.match(pages, /env\(safe-area-inset-top/);
   const reste = retirerMediaHover(pages);
   const fautifs = [];
   for (const ligne of reste.split("\n")) {

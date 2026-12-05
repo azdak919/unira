@@ -139,10 +139,34 @@ test("le tiroir des normes est fermé sous la carte et explique chaque repère",
   assert.match(html, /Inter/);
   assert.match(html, /Fraunces/);
   assert.match(html, /pastille horizon">Horizon/);
-  assert.match(html, /Audit indépendant/);
-  assert.match(html, /href="https:\/\/www\.aicpa-cima\.com\/topic\/audit-assurance\/audit-and-assurance-greater-than-soc-2" target="_blank" rel="noopener noreferrer">SOC 2 Type II/);
-  assert.match(html, /href="https:\/\/www\.iso\.org\/standard\/27001" target="_blank" rel="noopener noreferrer">ISO\/IEC 27001/);
+  const audit = html.slice(html.indexOf('<p class="ligne">Audit indépendant'), html.indexOf("À mesure du déploiement national"));
+  assert.match(audit, /<p class="ligne">Audit indépendant <span class="pastille horizon">Horizon<\/span><\/p>/);
+  assert.match(audit, /<p class="normes-liens"><a href="https:\/\/www\.aicpa-cima\.com\/topic\/audit-assurance\/audit-and-assurance-greater-than-soc-2" target="_blank" rel="noopener noreferrer">SOC 2 Type II<\/a> <span aria-hidden="true">·<\/span> <a href="https:\/\/www\.iso\.org\/standard\/27001" target="_blank" rel="noopener noreferrer">ISO\/IEC 27001<\/a><\/p>/);
+  assert.doesNotMatch(audit, /[()]/);
+  assert.doesNotMatch(audit, /<\/a>\s*\/\s*<a/);
+  assert.match(html, /\.normes a \{[^}]*white-space:\s*nowrap/);
+  assert.match(html, /\.normes a \{ color: var\(--md-sys-color-primary\)/);
+  assert.match(html, /--md-sys-color-primary: var\(--prune\);/);
+  assert.match(html, /--md-sys-color-primary: #f0c4e4;/);
   assert.match(html, /objectif futur : aucune certification n’est revendiquée aujourd’hui/);
+  const hebergement = html.slice(
+    html.indexOf('<p class="ligne">Hébergement hybride'),
+    html.indexOf("La démo actuelle reste entièrement chez Cloudflare") + "La démo actuelle reste entièrement chez Cloudflare.".length,
+  );
+  assert.match(hebergement, /<p class="ligne">Hébergement hybride <span class="pastille cible">Cible de production<\/span><\/p>/);
+  assert.match(hebergement, /Unira prévoit de garder les dossiers, les courriels, les textos et les journaux d’accès sur un serveur au Québec/);
+  assert.match(hebergement, /logiciel libre qu’on peut vérifier, sans logiciel propriétaire au cœur du système/);
+  assert.match(hebergement, /Cloudflare servirait seulement de bouclier contre les attaques et d’accélérateur pour le site/);
+  assert.match(hebergement, /les échanges seraient chiffrés, et aucune donnée personnelle n’y serait conservée/);
+  assert.match(hebergement, /Les sauvegardes, elles aussi chiffrées, resteraient au Canada/);
+  assert.match(hebergement, /résidence des données prévue par la Loi 25/);
+  assert.match(hebergement, /il n’y a pas de licences à payer, sans rien céder sur la sécurité/);
+  assert.match(hebergement, /chiffrement, sauvegardes, mises à jour et protection contre les attaques/);
+  assert.match(hebergement, /La démo actuelle reste entièrement chez Cloudflare/);
+  assert.match(html, /\.pastille\.horizon,\s*\n\s*\.pastille\.cible \{/);
+  assert.match(html, /\.pastille \{[^}]*white-space:\s*nowrap/);
+  assert.doesNotMatch(hebergement, /backup/i);
+  assert.doesNotMatch(hebergement, /encrypt/i);
   assert.doesNotMatch(html, /encrypt/i);
   assert.doesNotMatch(html, /tison\.pro/i);
   assert.doesNotMatch(html, /certifié ISO|nous sommes certifiés/i);
@@ -231,4 +255,37 @@ test("le bouton de déconnexion est dans la barre, et le secret explicite est di
   const autreSecret = await appel("/index.html", { env: { ...avecSecret, SESSION_SECRET: "autre-secret" }, cookie });
   assert.equal(autreSecret.aSuivi, false);
   assert.equal(autreSecret.reponse.status, 302);
+});
+
+function luminance(hex) {
+  const n = Number.parseInt(hex.slice(1), 16);
+  const canal = (valeur) => {
+    const c = valeur / 255;
+    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  };
+  const r = canal((n >> 16) & 255);
+  const g = canal((n >> 8) & 255);
+  const b = canal(n & 255);
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+function contraste(avant, arriere) {
+  const haut = Math.max(luminance(avant), luminance(arriere));
+  const bas = Math.min(luminance(avant), luminance(arriere));
+  return (haut + 0.05) / (bas + 0.05);
+}
+
+test("les liens en mode sombre atteignent le contraste AA, le mode clair reste prune", async () => {
+  const page = await appel("/connexion");
+  const html = page.texte;
+  assert.match(html, /\.normes a \{ color: var\(--md-sys-color-primary\)/);
+  const clair = html.slice(html.indexOf(":root"), html.indexOf("html.dark"));
+  assert.match(clair, /--md-sys-color-primary: var\(--prune\);/);
+  assert.doesNotMatch(clair, /--md-sys-color-primary: #f0c4e4/);
+  const primaire = "#f0c4e4";
+  const carte = html.match(/html\.dark[\s\S]*?--card:\s*(#[0-9a-fA-F]{6})/)[1];
+  const fond = html.match(/html\.dark[\s\S]*?--background:\s*(#[0-9a-fA-F]{6})/)[1];
+  assert.equal(primaire, html.match(/--md-sys-color-primary:\s*(#[0-9a-fA-F]{6})/)[1]);
+  assert.ok(contraste(primaire, fond) >= 4.5);
+  assert.ok(contraste(primaire, carte) >= 4.5);
 });
