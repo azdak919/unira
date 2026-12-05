@@ -720,7 +720,7 @@ function vueSignatureMembre(personne, accesId) {
   if (!acces) {
     return `<p class="notice">Aucun formulaire à signer.</p><p class="fil"><a href="#/membre/acces">Retour aux accès</a></p>`;
   }
-  return htmlEcranSignature({ acces, personneNom: nomComplet(personne) });
+  return htmlEcranSignature({ acces, personneNom: nomComplet(personne), titreDansEntete: true });
 }
 
 function vueAccesMembre(personne) {

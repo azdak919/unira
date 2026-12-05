@@ -3441,6 +3441,10 @@ html.dark #admin-main a.tel-rond:link, html.dark #admin-main a.tel-rond:visited 
 @media (max-width: 47.99rem) {
   /* L’en-tête offre déjà Retour : pas de second bouton dans la page. */
   .tel-retour { display: none; }
+  /* L’en-tête porte déjà le titre : pas de second intitulé dans la page. */
+  .numero-carte .etiquette,
+  .titre-deja-en-tete { display: none; }
+  .numero-carte .fait-valeur { margin-top: 0; }
 }
 .numero-carte .etiquette { margin: 0; font-size: 1rem; }
 .numero-carte .fait-valeur {

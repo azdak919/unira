@@ -348,9 +348,9 @@ export function htmlMonNumero({ numero = "", suspendu = false, recuperation = ""
     : "";
   return `<div class="tel-mon-numero">
     <a class="btn btn-avec-icone tel-retour" href="${ROUTE_TELEPHONE}">${iconeTelephone("precedent")}<span>Retour au téléphone</span></a>
-    <section class="panel numero-carte" aria-labelledby="mon-numero-titre">
+    <section class="panel numero-carte" aria-label="Mon numéro">
       <h2 class="etiquette" id="mon-numero-titre">Mon numéro</h2>
-      <p class="fait-valeur">${echapper(formaterNumeroNA(numero))}</p>
+      <p class="fait-valeur" aria-label="Mon numéro, ${echapper(formaterNumeroNA(numero))}">${echapper(formaterNumeroNA(numero))}</p>
       <div class="actions"><button type="button" class="btn" data-tester-audio>Tester l’audio</button></div>
     </section>
     ${suspension}

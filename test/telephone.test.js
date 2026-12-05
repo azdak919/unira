@@ -144,6 +144,9 @@ test("Mon numéro : numéro, test audio, ligne suspendue", () => {
   assert.match(html, /418 555-0142/);
   assert.match(html, /data-tester-audio/);
   assert.match(html, /La ligne est suspendue/);
+  assert.match(html, /aria-label="Mon numéro"/);
+  assert.match(html, /aria-label="Mon numéro, 418 555-0142"/);
+  assert.match(html, /id="mon-numero-titre">Mon numéro</);
   // Sur un ordinateur, l’en-tête n’a pas de Retour : le bouton reste dans la page.
   assert.match(html, /class="btn btn-avec-icone tel-retour" href="#\/membre\/messages\/telephone"/);
   assert.match(html, /Retour au téléphone/);
@@ -155,6 +158,10 @@ test("Mon numéro : numéro, test audio, ligne suspendue", () => {
   const debut = css.indexOf(".tel-retour { justify-self: start; }");
   const mobile = css.slice(css.indexOf("@media (max-width: 47.99rem)", debut), css.indexOf("}", css.indexOf(".tel-retour { display: none;", debut)) + 1);
   assert.match(mobile, /\.tel-retour \{ display: none; \}/);
+  // Sur un téléphone, l’en-tête porte déjà « Mon numéro » : l’étiquette de la carte est masquée.
+  const titres = css.slice(css.indexOf(".numero-carte .etiquette,"), css.indexOf(".numero-carte .fait-valeur { margin-top: 0; }") + 50);
+  assert.match(titres, /\.numero-carte \.etiquette,/);
+  assert.match(titres, /\.titre-deja-en-tete \{ display: none; \}/);
   // Les vues racines n’ont pas ce bouton : l’en-tête n’y montre pas non plus de Retour.
   assert.doesNotMatch(htmlRecents([]), /tel-retour|Retour au téléphone/);
   assert.doesNotMatch(htmlContacts([]), /tel-retour|Retour au téléphone/);
