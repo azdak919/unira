@@ -531,7 +531,7 @@ const STYLE = `
       body { padding: 0.75rem 0.75rem calc(var(--reserve-quitter) + 0.75rem); }
       .etat, .durees { grid-template-columns: 1fr 1fr; }
       .onglets-admin { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-      .onglets-admin a { font-size: 0.8125rem; padding-inline: 0.4rem; }
+      .onglets-admin a { font-size: 0.8125rem; padding-inline: 0.25rem; }
       .durees { border-radius: var(--rayon-carte); }
       .entete-actions { width: 100%; }
       .entete-actions form { flex: 1 1 auto; }
