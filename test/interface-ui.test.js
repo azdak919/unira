@@ -68,7 +68,7 @@ test("le sélecteur a le rayon imbriqué, la hauteur mobile et les requêtes d�
   assert.match(css, /grid-template-columns:\s*repeat\(3,\s*minmax\(0,\s*1fr\)\)/);
   assert.match(css, /@media \(forced-colors: active\)/);
   assert.match(css, /@media \(prefers-reduced-motion: reduce\)/);
-  assert.match(css, /@media \(hover: hover\)/);
+  assert.match(css, /@media \(hover: hover\) and \(pointer: fine\)/);
   assert.doesNotMatch(css, /html\.leger/);
   assert.match(css, /prefers-reduced-transparency: reduce/);
   assert.match(css, /inset 0 -3px 0 var\(--prune\)/);
@@ -231,7 +231,7 @@ test("les rayons imbriqués et la compensation des pilules suivent Ariakit", () 
 
 test("le survol est réservé aux pointeurs précis et les transitions restent courtes", () => {
   const css = readFileSync(new URL("../css/unira.css", import.meta.url), "utf8");
-  assert.match(css, /@media \(hover: hover\)/);
+  assert.match(css, /@media \(hover: hover\) and \(pointer: fine\)/);
   assert.match(css, /prefers-reduced-motion: reduce/);
   assert.match(css, /160ms ease-out/);
   assert.match(css, /--ombre-bouton:/);
@@ -248,14 +248,15 @@ test("le survol est réservé aux pointeurs précis et les transitions restent c
   assert.match(css, /\.vue-switch button \{[\s\S]*border-radius: var\(--rayon-pilule\)/);
   assert.match(css, /\.vue-switch \{[\s\S]*overflow: hidden/);
   assert.match(css, /scroll-margin-bottom: 1\.25rem/);
-  const sansMedia = css.replace(/@media \(hover: hover\) \{[\s\S]*?\n\}/g, "");
+  const sansMedia = css.replace(/@media \(hover: hover\) and \(pointer: fine\) \{[\s\S]*?\n\}/g, "");
   assert.doesNotMatch(sansMedia, /:hover[^{]*\{[^}]*font-weight/);
   assert.doesNotMatch(css, /:hover[^{]*\{[^}]*font-weight/);
   assert.match(css, /::placeholder/);
   assert.match(css, /html\.dark \.pill-recue/);
   assert.match(css, /html\.dark \.pill-expire/);
   assert.match(css, /html\.dark \.acces-attente/);
-  assert.match(css, /\.btn:disabled:hover/);
+  assert.match(css, /\.btn:disabled/);
+  assert.doesNotMatch(css, /\.btn:disabled:hover/);
   assert.ok(contraste("#fde68a", "#4a3410") >= 4.5);
   assert.ok(contraste("#bbf7d0", "#14352a") >= 4.5);
   assert.ok(contraste("#fecdd3", "#4c1d24") >= 4.5);

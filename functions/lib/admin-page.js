@@ -540,7 +540,7 @@ function coquille({ titre, corps, porte = false }) {
 <html lang="fr-CA">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="robots" content="noindex, nofollow">
   <meta name="theme-color" content="#fffcfd" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#1a1418" media="(prefers-color-scheme: dark)">
