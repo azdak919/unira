@@ -1,6 +1,6 @@
 /* Démo Unira — AGPL-3.0-or-later. Copyright (C) 2026 Charles Tison.
    Messagerie vocale : les messages laissés au numéro de la personne, avec leur transcription.
-   La liste elle-même se dessine dans telephone.js (onglet Messagerie vocale).
+   La liste elle-même se dessine dans telephone.js (onglet Boîte vocale).
    - On y arrive par l’onglet du Téléphone, ou en composant 1 (comme sur un
      cellulaire) ou son propre numéro, puis Appeler.
    - La transcription est automatique : les mots dont le moteur doute sont soulignés, et ce qu’il

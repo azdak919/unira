@@ -107,6 +107,108 @@ for (const [largeur, hauteur] of [[320, 700], [390, 844], [768, 900], [1280, 800
   }
 }
 
+// Bouton Clavier : la bande réservée ne cache rien, à aucune position de défilement, de 320 à 390 px.
+for (const largeur of [320, 390]) {
+  for (const route of ["", "/contacts", "/boite-vocale"]) {
+    const { contexte, page } = await ouvrir(largeur, 700, "light", route);
+    await page.waitForSelector(".tel-fab");
+    const mesure = await page.evaluate(async () => {
+      const cadre = document.querySelector(".admin-cadre");
+      const max = cadre.scrollHeight - cadre.clientHeight;
+      const interactifs = () => [...document.querySelectorAll("#admin-main button, #admin-main a, #admin-main summary, #admin-main input")]
+        .filter((e) => !e.closest(".tel-fab-zone") && !e.closest("[role=tablist]") && e.checkVisibility({ checkVisibilityCSS: true, contentVisibilityAuto: true }) && e.getBoundingClientRect().width > 0);
+      const inter = (a, c) => Math.max(0, Math.min(a.right, c.right) - Math.max(a.left, c.left)) * Math.max(0, Math.min(a.bottom, c.bottom) - Math.max(a.top, c.top));
+      const entete = document.querySelector(".admin-header").getBoundingClientRect().bottom;
+      const sortie = { sousLeBouton: 0, cachesALaFin: [], couvertsAuRepos: 0, coupesEnDefilement: 0, bandeHauteur: 0, boutonHauteur: 0, positions: 0 };
+      for (let y = 0; y <= max + 40; y += 40) {
+        cadre.scrollTo(0, Math.min(y, max));
+        await new Promise((ok) => setTimeout(ok, 30));
+        const zone = document.querySelector(".tel-fab-zone").getBoundingClientRect();
+        const fab = document.querySelector(".tel-fab").getBoundingClientRect();
+        sortie.bandeHauteur = Math.round(zone.height);
+        sortie.boutonHauteur = Math.round(fab.height);
+        sortie.positions += 1;
+        // Ce qui se trouve réellement sous le bouton (points d’essai sur toute sa surface) : rien d’autre que lui.
+        for (const fx of [0.1, 0.5, 0.9]) for (const fy of [0.15, 0.5, 0.85]) {
+          const cible = document.elementFromPoint(fab.left + fab.width * fx, fab.top + fab.height * fy);
+          if (cible && !cible.closest(".tel-fab-zone")) sortie.sousLeBouton += 1;
+        }
+        for (const el of interactifs()) {
+          const boite = el.getBoundingClientRect();
+          const dansBande = inter(boite, zone) > 4;
+          if (dansBande) sortie.coupesEnDefilement += 1;
+          if (dansBande && Math.min(y, max) >= max - 1) sortie.cachesALaFin.push((el.getAttribute("aria-label") || el.textContent).trim().slice(0, 30));
+          // Une cible entièrement au-dessus de la bande doit recevoir le toucher à son centre.
+          if (boite.bottom <= zone.top && boite.top >= entete && boite.height > 0) {
+            const centre = document.elementFromPoint(boite.left + boite.width / 2, boite.top + boite.height / 2);
+            if (centre && centre !== el && !el.contains(centre)) sortie.couvertsAuRepos += 1;
+          }
+        }
+      }
+      return sortie;
+    });
+    verifier(mesure.sousLeBouton === 0 && mesure.couvertsAuRepos === 0 && mesure.cachesALaFin.length === 0,
+      `${largeur} px ${route || "/"} : Clavier sans rien dessous (fin du défilement : ${mesure.cachesALaFin.length} cachés ; cibles au repos couvertes : ${mesure.couvertsAuRepos} ; bande ${mesure.bandeHauteur} px pour un bouton de ${mesure.boutonHauteur} px)`);
+    await contexte.close();
+  }
+}
+
+// Onglets : même hauteur, libellé sur une ligne, pastille en haut à droite de l’icône sans la toucher.
+for (const largeur of [320, 390]) {
+  const { contexte, page } = await ouvrir(largeur, 700, "light", "");
+  const mesure = await page.evaluate(() => {
+    const onglets = [...document.querySelectorAll('[role="tab"]')].map((o) => o.getBoundingClientRect().height);
+    const libelles = [...document.querySelectorAll(".segmente-libelle")].map((l) => { const h = l.getBoundingClientRect().height; return h / parseFloat(getComputedStyle(l).lineHeight); });
+    const icone = document.querySelector('#onglet-panneau-telephone-messagerie .segmente-icone svg').getBoundingClientRect();
+    const pastille = document.querySelector("#onglet-panneau-telephone-messagerie .segmente-badge").getBoundingClientRect();
+    const onglet = document.querySelector("#onglet-panneau-telephone-messagerie").getBoundingClientRect();
+    const touche = pastille.left < icone.right - 0.5 && pastille.right > icone.left + 0.5 && pastille.top < icone.bottom - 0.5 && pastille.bottom > icone.top + 0.5;
+    return { hauteurs: onglets.map(Math.round), lignes: libelles.map((n) => Math.round(n)), touche, aDroite: pastille.left >= icone.right - 0.5, enHaut: pastille.top < icone.top + icone.height / 2, dedans: pastille.right <= onglet.right && pastille.top >= onglet.top };
+  });
+  verifier(new Set(mesure.hauteurs).size === 1 && mesure.lignes.every((n) => n === 1), `${largeur} px : trois onglets de même hauteur (${mesure.hauteurs}), libellés sur ${mesure.lignes} ligne(s)`);
+  verifier(!mesure.touche && mesure.aDroite && mesure.enHaut && mesure.dedans, `${largeur} px : la pastille est en haut à droite de l’icône, sans la toucher`);
+  await contexte.close();
+}
+
+// En-tête : la flèche de retour n’apparaît qu’en dehors des vues racines (Récents, Contacts, Boîte vocale).
+for (const [route, attendu] of [["", false], ["/contacts", false], ["/boite-vocale", false], ["/clavier", true], ["/numero", true]]) {
+  const { contexte, page } = await ouvrir(390, 844, "light", route);
+  await page.waitForTimeout(150);
+  const visible = await page.evaluate(() => { const b = document.getElementById("retour-ecran"); return !!b && !b.hidden && b.getBoundingClientRect().width > 0; });
+  verifier(visible === attendu, `${route || "/"} : flèche de retour ${attendu ? "visible" : "absente"}`);
+  await contexte.close();
+}
+
+// Typographie : aucune ligne ne commence par une ponctuation double, aucun séparateur ne traîne.
+for (const largeur of [320, 390]) {
+  for (const route of ["", "/contacts", "/boite-vocale"]) {
+    const { contexte, page } = await ouvrir(largeur, 700, "light", route);
+    const fautes = await page.evaluate(() => {
+      const fautes = [];
+      const marcheur = document.createTreeWalker(document.querySelector(".telephone-app"), NodeFilter.SHOW_TEXT);
+      let ligne = null;
+      for (let noeud = marcheur.nextNode(); noeud; noeud = marcheur.nextNode()) {
+        const texte = noeud.textContent;
+        if (/ [:;!?»]/.test(texte) || /«[ ]/.test(texte)) fautes.push(`espace sécable : ${texte.trim().slice(0, 40)}`);
+        // Début de chaque ligne rendue : jamais « : », « ; », « ! », « ? », « · » ou « , » en tête.
+        const plage = document.createRange();
+        let debut = "";
+        for (let i = 0; i < texte.length; i += 1) {
+          plage.setStart(noeud, i); plage.setEnd(noeud, i + 1);
+          const r = plage.getClientRects()[0];
+          if (!r) continue;
+          if (r.width === 0) continue;
+          if (ligne === null || r.top > ligne + 2 || r.top < ligne - 2) { ligne = r.top; debut = texte[i]; if (/[:;!?»·,.]/.test(debut)) fautes.push(`ligne commençant par « ${debut} » : ${texte.trim().slice(0, 40)}`); }
+        }
+      }
+      for (const el of document.querySelectorAll(".tel-organisme")) if (el.scrollHeight > el.clientHeight + 1) fautes.push("organisme sur plus d’une ligne");
+      return fautes;
+    });
+    verifier(fautes.length === 0, `${largeur} px ${route || "/"} : typographie des lignes ${fautes.join(" ; ")}`);
+    await contexte.close();
+  }
+}
+
 await navigateur.close();
 serveur.close();
 console.log(echecs ? `${echecs} échec(s)` : "Tout est bon.");

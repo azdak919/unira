@@ -12,6 +12,23 @@ export function echapper(valeur) {
   return String(valeur ?? "").replace(/[&<>"']/g, (caractere) => ECHAPPEMENTS[caractere]);
 }
 
+const NBSP = "\u00a0";
+
+/** Typographie française : espace insécable avant : ; ! ? et » , après «, entre un nombre et son unité,
+    et autour de « à » devant une heure. Ainsi, une ligne ne commence jamais par un deux-points. */
+export function typographie(texte) {
+  return String(texte ?? "")
+    .replace(/[ \u202f]+([:;!?»])/g, `${NBSP}$1`)
+    .replace(/(«)[ \u202f]+/g, `$1${NBSP}`)
+    .replace(/(\d) (min|h|km|%|\$)(?![\p{L}\d])/gu, `$1${NBSP}$2`)
+    .replace(/ (à) (\d)/g, `${NBSP}$1${NBSP}$2`);
+}
+
+/** Applique la typographie aux seuls nœuds de texte d’un fragment HTML (pas aux balises ni aux attributs). */
+export function typographierHtml(html) {
+  return String(html ?? "").split(/(<[^>]*>)/).map((morceau) => (morceau.startsWith("<") ? morceau : typographie(morceau))).join("");
+}
+
 /** Adresse affichée : coupure possible après @ ou un point, jamais au milieu d’un mot. */
 export function formaterAdresse(adresse) {
   const protegee = echapper(adresse).replace(/-/g, "\u2011");

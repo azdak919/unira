@@ -90,7 +90,7 @@ test("clavier : 12 touches, lettres, étoile, dièse, effacer, appel vert, numé
   assert.match(html, /aria-label="7, P Q R S"/);
   assert.match(html, /aria-label="Étoile"/);
   assert.match(html, /aria-label="Dièse"/);
-  assert.match(html, /aria-label="1, messagerie vocale"/);
+  assert.match(html, /aria-label="1, boîte vocale"/);
   assert.match(html, /data-effacer-touche aria-label="Effacer le dernier chiffre"/);
   assert.match(html, /<button type="button" class="tel-appeler" data-appeler-numero>.*<span>Appeler<\/span><\/button>/s);
   assert.match(html, /<label class="sr-only" for="numero-compose">Numéro à appeler<\/label>/);
@@ -106,10 +106,10 @@ test("clavier : 12 touches, lettres, étoile, dièse, effacer, appel vert, numé
   assert.equal((suspendu.match(/ disabled/g) || []).length, 12 + 3);
 });
 
-test("onglets : Récents, Contacts, Messagerie vocale, segmentés en haut, avec rôles et compteur", () => {
+test("onglets : Récents, Contacts, Boîte vocale, segmentés en haut, avec rôles et compteur", () => {
   assert.deepEqual(ONGLETS_TELEPHONE, ["recents", "contacts", "messagerie"]);
   const onglets = ongletsTelephone({ nonLus: 3 });
-  assert.deepEqual(onglets.map((o) => o.texte), ["Récents", "Contacts", "Messagerie vocale"]);
+  assert.deepEqual(onglets.map((o) => o.texte), ["Récents", "Contacts", "Boîte vocale"]);
   assert.equal(onglets[2].compteur, 3);
   assert.equal(hrefTelephone("recents"), "#/membre/messages/telephone");
   assert.equal(hrefTelephone("contacts"), "#/membre/messages/telephone/contacts");
@@ -216,11 +216,11 @@ test("style : cibles de 44 px, appel vert, une seule colonne puis deux, hover r�
   assert.match(css, /--appel-vert: #1b7f3b;/);
   assert.match(css, /\.tel-rond \{[^}]*width: 2\.75rem;[^}]*height: 2\.75rem;/);
   assert.match(css, /\.tel-appeler \{[^}]*min-height: 3\.5rem;/);
-  assert.match(css, /\.tel-fab \{[^}]*min-height: 3\.5rem;/);
+  assert.match(css, /\.tel-fab \{[^}]*min-height: var\(--tel-fab\);/);
   assert.match(css, /\.tel-touche \{[^}]*min-height: clamp\(3\.75rem/);
-  assert.match(css, /\.tel-fab-zone \{[^}]*bottom: var\(--reserve-quitter\)/);
+  assert.match(css, /.tel-fab-zone \{[^}]*position: sticky;[^}]*bottom: var\(--tel-bas\);[^}]*min-height: var\(--tel-bande\);[^}]*background: var\(--background\)/);
   assert.match(css, /\.telephone-app\[data-clavier="ouvert"\] \.telephone-principal,[\s\S]*display: none;/);
-  assert.match(css, /@media \(min-width: 60rem\) \{[^}]*\.telephone-corps \{[^}]*grid-template-columns: minmax\(0, 1fr\) minmax\(16rem, 22rem\)/);
+  assert.match(css, /@media \(min-width: 48rem\) \{[^}]*\.telephone-corps \{[^}]*grid-template-columns: minmax\(0, 1fr\) minmax\(16rem, 22rem\)/);
   assert.match(css, /@media \(prefers-reduced-motion: reduce\) \{\s*\.tel-chip-numero, \.tel-rond, \.tel-touche, \.tel-appeler, \.tel-fab \{ transition: none; \}/);
   // Aucun :hover du bloc Téléphone hors d’un @media (hover: hover).
   const debut = css.indexOf("Téléphone : une application de téléphone");
@@ -236,4 +236,40 @@ test("identité d’Unira : ni marque ni icône d’un tiers dans la page Télé
   const tout = `${module}\n${css.slice(css.indexOf("Téléphone : une application de téléphone"), css.indexOf(".notes-outils input"))}`;
   assert.doesNotMatch(tout, /google|material icons|gstatic|googleapis/i);
   assert.doesNotMatch(module, /<img|<link|https?:\/\//);
+});
+
+test("typographie : espace insécable avant : ; ! ? et », autour des heures, jamais dans les balises", async () => {
+  const { typographie, typographierHtml } = await import("../js/texte.js");
+  const NBSP = "\u00a0";
+  assert.equal(typographie("Raccourci : composez ; vite ! vraiment ?"), `Raccourci${NBSP}: composez${NBSP}; vite${NBSP}! vraiment${NBSP}?`);
+  assert.equal(typographie("« bonjour » à 9 h 12, 6 min"), `«${NBSP}bonjour${NBSP}»${NBSP}à${NBSP}9${NBSP}h 12, 6${NBSP}min`);
+  assert.equal(typographierHtml('<a title="a : b">a : b</a>'), `<a title="a : b">a${NBSP}: b</a>`);
+  const page = htmlPageTelephone({ numero: "4185550142", monNumero: "<p>Note : ceci ?</p>", messagerie: "<p>Raccourci : composez</p>" });
+  assert.doesNotMatch(page.replace(/<[^>]*>/g, ""), / [:;!?]/);
+});
+
+test("Récents : une ligne pour le type d’appel et l’heure, une autre pour l’organisme (tronqué)", () => {
+  const html = htmlRecents(scenario.personnes[0].appelsRecents, { libelleJour: (date) => `jour ${date}` });
+  assert.match(html, /<p class="tel-detail tel-quand">/);
+  assert.match(css, /\.tel-quand \{[^}]*flex-wrap: wrap/);
+  assert.match(css, /\.tel-organisme \{[^}]*text-overflow: ellipsis/);
+  assert.doesNotMatch(html, /tel-detail[^>]*>[^<]*·/);
+});
+
+test("onglets : libellé sur une ligne, pastille posée à droite de l’icône", () => {
+  assert.match(css, /\.segmente-canaux \.segmente-libelle \{ white-space: nowrap;/);
+  assert.match(css, /\.segmente-canaux \.segmente-badge \{[^}]*left: calc\(100% \+ 0\.125rem\)/);
+});
+
+test("flèche de retour : seulement hors des vues racines du Téléphone (Récents, Contacts, Boîte vocale)", async () => {
+  const { estRacine } = await import("../js/barre-mobile.js");
+  const el = (vue, chemin = vue) => ({ role: "membre", vue, chemin, libelle: vue });
+  const elements = [el("accueil"), el("telephone", "messages/telephone")];
+  for (const route of ["", "/contacts", "/boite-vocale"]) assert.equal(estRacine(`#/membre/messages/telephone${route}`, elements), true, route);
+  for (const route of ["/clavier", "/numero"]) assert.equal(estRacine(`#/membre/messages/telephone${route}`, elements), false, route);
+});
+
+test("bouton Clavier : bande réservée de sa hauteur plus une marge, au-dessus de la barre d’onglets", () => {
+  assert.match(css, /--tel-bande: calc\(var\(--tel-fab\) \+ 2 \* var\(--tel-fab-marge\)\)/);
+  assert.match(css, /--tel-bas: calc\(var\(--hauteur-onglets, 0px\) \+ env\(safe-area-inset-bottom, 0px\)\)/);
 });
