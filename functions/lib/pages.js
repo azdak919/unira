@@ -341,8 +341,9 @@ const STYLE = `
     .normes ul { list-style: none; margin: 0.375rem 0 0; padding: 0; }
     .normes li { margin: 0; padding: 0.75rem 0; border-top: 1px solid var(--border); }
     .normes li:first-child { border-top: 0; }
-    .normes .ligne { display: flex; flex-wrap: wrap; align-items: center; gap: 0.375rem; margin: 0; }
-    .normes a { color: var(--prune); font-weight: 600; display: inline-flex; align-items: center; min-height: 44px; }
+    .normes .ligne { display: flex; flex-wrap: wrap; align-items: center; gap: 0.375rem; margin: 0; font-weight: 600; }
+    .normes a { color: var(--prune); font-weight: 600; display: inline-flex; align-items: center; min-height: 44px; white-space: nowrap; }
+    .normes-liens { display: flex; flex-wrap: wrap; align-items: center; column-gap: 0.5rem; }
     .autres summary small { display: block; font-size: 0.8125rem; font-weight: 400; }
     /* Même largeur que la carte, ouvert ou fermé : rien ne saute à l’ouverture. */
     .pour-organismes {
@@ -589,7 +590,8 @@ function normes() {
           <p>Standard d’accessibilité Web du gouvernement du Québec. Il reprend les règles du WCAG pour les services publics ; Unira s’en sert comme repère, sans attestation déjà délivrée.</p>
         </li>
         <li>
-          <p class="ligne">Audit indépendant (<a href="https://www.aicpa-cima.com/topic/audit-assurance/audit-and-assurance-greater-than-soc-2" target="_blank" rel="noopener noreferrer">SOC 2 Type II</a> / <a href="https://www.iso.org/standard/27001" target="_blank" rel="noopener noreferrer">ISO/IEC 27001</a>) <span class="pastille horizon">Horizon</span></p>
+          <p class="ligne">Audit indépendant <span class="pastille horizon">Horizon</span></p>
+          <p class="normes-liens"><a href="https://www.aicpa-cima.com/topic/audit-assurance/audit-and-assurance-greater-than-soc-2" target="_blank" rel="noopener noreferrer">SOC 2 Type II</a> <span aria-hidden="true">·</span> <a href="https://www.iso.org/standard/27001" target="_blank" rel="noopener noreferrer">ISO/IEC 27001</a></p>
           <p>À mesure du déploiement national, Unira vise un audit indépendant de ses contrôles de sécurité et de gouvernance. C’est un objectif futur : aucune certification n’est revendiquée aujourd’hui.</p>
         </li>
       </ul>
