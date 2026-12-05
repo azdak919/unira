@@ -5,7 +5,7 @@ Fichier de passation entre IA (Claude Code, Codex, Cursor, OpenCode…). Détail
 ## Index
 - [Hébergement de production hybride](https://github.com/azdak919/unira/issues/81)
 - [Cycle de vie des comptes usagers](#cycle-de-vie-des-comptes-usagers) (PR #83)
-- [Brouillons de courriel : du stockage de démo à Worker et D1](#brouillons-de-courriel--du-stockage-de-démo-à-worker-et-d1)
+- [Brouillons de courriel : du stockage de démo à l’API du serveur au Québec](#brouillons-de-courriel--du-stockage-de-démo-à-lapi-du-serveur-au-québec)
 
 ## Règles de travail (obligatoires pour toute IA)
 - Commits signés `Charles Tison <charles@tison.pro>` avec `git commit -s`.
@@ -186,9 +186,9 @@ Aucun montant n’est inscrit ici : les tarifs changent, et ils doivent être lu
 - **Facturation** : le calcul de facturation n’existe pas encore. Il devra lire `facturable` et `finFacturation`.
 - **Réglages par organisme** : dans la démo, ils sont gardés dans ce navigateur (`unira-demo-cycle-vie`). Il faudra les mettre dans PostgreSQL, avec la table des organismes.
 
-## Brouillons de courriel : du stockage de démo à Worker et D1
+## Brouillons de courriel : du stockage de démo à l’API du serveur au Québec
 
-Rien de ceci n’est créé côté Cloudflare : aucune ressource n’existe pour ce point, la démo tourne sans. Le courriel mobile (PR « Courriel mobile ») ne fait que préparer l’interface de stockage.
+Rien de ceci n’est encore créé sur le serveur au Québec : aucune table ni route n’existe pour ce point, la démo tourne sans. Le courriel mobile (PR « Courriel mobile ») ne fait que préparer l’interface de stockage. Conformément à l’hébergement hybride, les brouillons de production iront dans PostgreSQL, sur le serveur au Québec. Cloudflare reste une façade : aucun Worker, aucune base D1, aucune donnée personnelle conservée chez Cloudflare.
 
 **Fait (démo)**
 
@@ -213,22 +213,16 @@ En démo, le stockage est celui des données de la démo (`personne.brouillons`,
 4. **Dernière écriture gagne** : le serveur n’accepte une écriture que si son `modifieLe` est plus récent que celui qu’il a. À égalité, il garde la version qu’il a. Le client applique la même règle à la lecture (`fusionner`).
 5. **Déconnexion** : dernier envoi groupé, puis la copie locale est effacée, journal compris (téléphone partagé). Couvert par `test/brouillons-store.test.js`.
 
-**Cible de production : branchement (Cloudflare, forfait gratuit)**
+**Cible de production : branchement (serveur au Québec)**
 
-- **Worker** (Pages Functions, comme `functions/`), derrière la session existante :
+- **API** sur le serveur au Québec, derrière la session existante :
   - `POST /api/brouillons/lot` : `{ brouillons: [...], supprimes: [{ id, modifieLe }] }` ; réponse : les versions retenues ;
   - `GET /api/brouillons?depuis=<modifieLe>` : lecture au démarrage et à la reprise d’un autre appareil.
-- **D1** : une table `brouillons_courriel` (`id` texte clé primaire, `personne_id`, `modifie_le` entier, `supprime` 0 ou 1, `iv`, `chiffre` blob), un index sur (`personne_id`, `modifie_le`). Écriture par `INSERT … ON CONFLICT(id) DO UPDATE … WHERE excluded.modifie_le > brouillons_courriel.modifie_le`. Les suppressions restent comme pierres tombales 30 jours, puis un nettoyage planifié (Cron Trigger) les retire.
-- **Chiffrement des brouillons** : destinataire, objet et corps sont chiffrés dans le Worker avec AES-GCM 256 (WebCrypto) avant d’aller dans D1. La clé de chaque personne est dérivée (HKDF) d’un secret du Worker (`BROUILLONS_CLE`) et de l’identifiant de la personne ; un identifiant de version de clé accompagne chaque ligne pour permettre la rotation. D1 ne voit que `id`, `personne_id`, `modifie_le`, `supprime`. Le journal local d’IndexedDB n’est pas chiffré : c’est la raison de l’effacement à la déconnexion.
-- **Aucune ressource n’est créée** tant que ce chantier n’est pas lancé : ni base D1, ni secret, ni Cron.
+- **PostgreSQL** : une table `brouillons_courriel` (`id` texte clé primaire, `personne_id`, `modifie_le` entier, `supprime` booléen, `iv`, `chiffre`), un index sur (`personne_id`, `modifie_le`). Écriture par `INSERT … ON CONFLICT (id) DO UPDATE … WHERE EXCLUDED.modifie_le > brouillons_courriel.modifie_le`. Les suppressions restent comme pierres tombales 30 jours, puis un nettoyage planifié (cron ou minuterie systemd, sur le même serveur) les retire.
+- **Chiffrement des brouillons** : destinataire, objet et corps sont chiffrés sur le serveur au Québec (AES-GCM 256) avant d’aller dans PostgreSQL. La clé de chaque personne est dérivée (HKDF) d’un secret du serveur (`BROUILLONS_CLE`) et de l’identifiant de la personne ; un identifiant de version de clé accompagne chaque ligne pour permettre la rotation. PostgreSQL ne voit que `id`, `personne_id`, `modifie_le`, `supprime`. Le journal local d’IndexedDB n’est pas chiffré : c’est la raison de l’effacement à la déconnexion.
+- **Aucune ressource n’est créée** tant que ce chantier n’est pas lancé : ni table, ni secret, ni minuterie.
+- Les appels transitent chiffrés par Cloudflare, comme les autres actions authentifiées. Cloudflare ne conserve pas les brouillons et n’exécute pas l’API.
 
-**Cible de production : budget, environ 100 000 écritures par jour en gratuit**
+**Cible de production : si l’envoi échoue**
 
-Le forfait gratuit de D1 compte environ 100 000 lignes écrites par jour (à vérifier au moment du branchement, avec les index, qui comptent aussi). Une écriture par brouillon modifié et par envoi groupé :
-
-- une rédaction active de 5 minutes fait au plus 25 envois (un toutes les 12 s) et seulement quand la saisie a changé ; on compte 25 lignes écrites, 50 avec l’index ;
-- 100 000 ÷ 50 ≈ 2 000 rédactions de 5 minutes par jour, avant toute marge ;
-- on garde la moitié de marge : viser **1 000 rédactions longues par jour**, ce qui est très au-dessus de l’usage prévu ;
-- pour réduire encore : allonger la cadence à 15 s, ne pas envoyer tant que rien n’a changé (déjà le cas : le journal est vide), supprimer l’index si les lectures par `personne_id` restent rares.
-
-Si le plafond est atteint, D1 refuse les écritures : le client garde la copie locale et réessaie au prochain envoi (le journal n’est vidé qu’après une réponse réussie).
+Si le serveur refuse ou ne répond pas, le client garde la copie locale et réessaie au prochain envoi (le journal n’est vidé qu’après une réponse réussie).

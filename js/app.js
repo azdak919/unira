@@ -1548,13 +1548,12 @@ function htmlEnteteUsager(personne) {
   return `<header class="entete-usager">
     <div class="entete-identite">
       <p class="kicker">${echapper(scenario.organisme.nom)}</p>
-      <h2>${echapper(nomComplet(personne))}</h2>
       ${ligneContactAjout(personne)}
       ${note}
     </div>
     <div class="entete-outils">
       <div class="field"><label for="changer-usager">Changer d’usager</label><select id="changer-usager">${options}</select></div>
-      <a class="btn" href="#/intervenant/tableau">Tous les usagers</a>
+      <a class="btn fil-bureau" href="#/intervenant/tableau">Tous les usagers</a>
     </div>
     <p class="compte-acces resume-acces">${echapper(resumeCompteAcces(personne))}</p>
   </header>`;
