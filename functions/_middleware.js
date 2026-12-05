@@ -14,7 +14,8 @@ import { comparerHmac, normaliserIdentifiant, scellerEmpreinte, selFactice, vali
 import { htmlConnexion, htmlMessage, htmlNip } from "./lib/pages.js";
 import { demandesOuvertes, reglagesPublics, lireReglages } from "./lib/reglages.js";
 import { espaceDuRole } from "./lib/roles.js";
-import { enregistrerSignalement, lireSignalements } from "./lib/signalements.js";
+import { CORPS_OCTETS_MAX, traiterBillet } from "./lib/billets.js";
+import { lireCapture, lireSignalements } from "./lib/signalements.js";
 import { baseReliee, creerStockage } from "./lib/stockage.js";
 
 const NOM_COOKIE = "unira_session";
@@ -109,6 +110,7 @@ export async function onRequest(contexte) {
     return redirection(`/admin${url.search}`, null, 302);
   }
   if (chemin === "/admin") return traiterAdmin(contexte);
+  if (chemin === "/admin/capture") return traiterCaptureAdmin(contexte);
   if (chemin === "/demo/reglages") return reponseReglagesDemo(request, env);
   if (chemin === "/api/signalements" || chemin === "/api/suggestions") return traiterSignalement(request, env, chemin);
 
@@ -755,16 +757,47 @@ async function traiterSignalement(request, env, chemin) {
   if (lecture.indisponible) return reponseJson({ erreur: "Comptes indisponibles." }, 503);
   if (!lecture.session) return reponseJson({ erreur: "Connexion requise." }, 401);
   if (!origineFiable(request)) return reponseJson({ erreur: "Origine refusée." }, 403);
+  // Chaque signalement peut porter une image : limites de débit et de taille. L’usager est déjà
+  // connecté ; l’antirobot de la connexion n’ajouterait rien ici.
+  const limiteur = creerLimiteur(env);
+  if (await limiteur.sature("signalement", request)) return reponseJson({ erreur: "Trop de signalements. Réessayez plus tard." }, 429);
+  const annonce = Number(request.headers.get("Content-Length") ?? 0);
+  if (annonce > CORPS_OCTETS_MAX) return reponseJson({ erreur: "Signalement trop volumineux." }, 413);
   let corps;
   try {
-    corps = await request.json();
+    const texte = await request.text();
+    if (texte.length > CORPS_OCTETS_MAX) return reponseJson({ erreur: "Signalement trop volumineux." }, 413);
+    corps = JSON.parse(texte);
   } catch {
     return reponseJson({ erreur: "Message illisible." }, 400);
   }
+  if (!corps || typeof corps !== "object" || Array.isArray(corps)) return reponseJson({ erreur: "Message illisible." }, 400);
+  await limiteur.noter("signalement", request);
   const genre = chemin === "/api/suggestions" ? "autre" : "bogue";
-  const resultat = await enregistrerSignalement(env, { ...corps, genre });
+  const resultat = await traiterBillet(env, { ...corps, genre });
   if (!resultat.ok) return reponseJson({ erreur: "Le signalement est incomplet." }, 400);
   return reponseJson({ ok: true });
+}
+
+// Image jointe à un signalement : réservée à la session d’administration.
+async function traiterCaptureAdmin(contexte) {
+  const { request, env } = contexte;
+  if (request.method !== "GET" && request.method !== "HEAD") return reponseJson({ erreur: "Méthode refusée." }, 405);
+  if (!adminActif(env)) return reponseJson({ erreur: "Administration indisponible." }, 503);
+  const session = await lireSessionAdmin(request, env);
+  if (!session) return reponseJson({ erreur: "Connexion requise." }, 401);
+  const id = new URL(request.url).searchParams.get("id") ?? "";
+  const capture = await lireCapture(env, id);
+  if (!capture) return reponseJson({ erreur: "Capture introuvable." }, 404);
+  const binaire = Uint8Array.from(atob(capture.base64), (c) => c.charCodeAt(0));
+  return new Response(request.method === "HEAD" ? null : binaire, {
+    status: 200,
+    headers: entetes({
+      "Content-Type": capture.type === "image/webp" ? "image/webp" : "image/jpeg",
+      "Content-Security-Policy": "default-src 'none'",
+      "Content-Disposition": "inline; filename=\"capture.jpg\"",
+    }),
+  });
 }
 
 function pageAdminRefusee() {
