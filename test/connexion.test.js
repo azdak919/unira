@@ -139,9 +139,12 @@ test("le tiroir des normes est fermé sous la carte et explique chaque repère",
   assert.match(html, /Inter/);
   assert.match(html, /Fraunces/);
   assert.match(html, /pastille horizon">Horizon/);
-  assert.match(html, /Audit indépendant/);
-  assert.match(html, /href="https:\/\/www\.aicpa-cima\.com\/topic\/audit-assurance\/audit-and-assurance-greater-than-soc-2" target="_blank" rel="noopener noreferrer">SOC 2 Type II/);
-  assert.match(html, /href="https:\/\/www\.iso\.org\/standard\/27001" target="_blank" rel="noopener noreferrer">ISO\/IEC 27001/);
+  const audit = html.slice(html.indexOf('<p class="ligne">Audit indépendant'), html.indexOf("À mesure du déploiement national"));
+  assert.match(audit, /<p class="ligne">Audit indépendant <span class="pastille horizon">Horizon<\/span><\/p>/);
+  assert.match(audit, /<p class="normes-liens"><a href="https:\/\/www\.aicpa-cima\.com\/topic\/audit-assurance\/audit-and-assurance-greater-than-soc-2" target="_blank" rel="noopener noreferrer">SOC 2 Type II<\/a> <span aria-hidden="true">·<\/span> <a href="https:\/\/www\.iso\.org\/standard\/27001" target="_blank" rel="noopener noreferrer">ISO\/IEC 27001<\/a><\/p>/);
+  assert.doesNotMatch(audit, /[()]/);
+  assert.doesNotMatch(audit, /<\/a>\s*\/\s*<a/);
+  assert.match(html, /\.normes a \{[^}]*white-space:\s*nowrap/);
   assert.match(html, /objectif futur : aucune certification n’est revendiquée aujourd’hui/);
   assert.doesNotMatch(html, /encrypt/i);
   assert.doesNotMatch(html, /tison\.pro/i);
