@@ -102,17 +102,16 @@ test("un appel composé s’ajoute en tête des appels récents", () => {
   assert.equal(cloreAppelRecent(personnes, "mathieu", ajoute.appel.id, "autre").appel.duree, "Moins d’une minute");
 });
 
-test("la vue Téléphone empile le numéro, les appels récents et les contacts", () => {
+test("la vue Téléphone est une app : Récents, Contacts, Messagerie vocale, clavier et Mon numéro", () => {
   const vue = app.slice(app.indexOf("function vueTelephone"), app.indexOf("function phraseEnveloppes"));
-  const principal = vue.indexOf("telephone-principal");
-  const appels = vue.indexOf("htmlAppelsRecents");
-  const contacts = vue.indexOf("carnetContacts");
-  const clavier = vue.indexOf("clavierTelephone");
-  assert.ok(principal > 0 && appels > principal && contacts > appels && clavier > contacts);
-  assert.match(vue, /telephone-corps/);
-  assert.match(vue, /Votre numéro/);
-  assert.match(app, /Appels récents/);
-  assert.match(app, /data-composer-numero/);
+  assert.match(vue, /htmlPageTelephone\(/);
+  for (const brique of ["htmlRecents", "htmlContacts", "htmlMessagerieVocale", "htmlClavierTelephone", "htmlMonNumero"]) {
+    assert.ok(vue.includes(brique), brique);
+  }
+  const page = readFileSync(new URL("../js/telephone.js", import.meta.url), "utf8");
+  assert.match(page, /telephone-corps/);
+  assert.match(page, /Mon numéro/);
+  assert.match(page, /data-composer-numero/);
   assert.match(app, /ajouterAppelRecent\(personnes/);
   assert.match(app, /ancrerScenario\(/);
   assert.match(app, /dateIsoLocale\(\)/);

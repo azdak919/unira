@@ -31,7 +31,6 @@ export function htmlRecueilConsentement({ personneId, date, heure = "", durees, 
   return `<div class="recueil-consentement" id="recueil-consentement">
     <form class="recueil-carte" id="form-consentement" data-action="consentement" novalidate>
       <h2 id="recueil-titre">Demander un consentement</h2>
-      <p class="meta">Un seul formulaire. Choisissez ce que l’accès couvre, puis comment la personne consent. Elle peut tout retirer en tout temps.</p>
       <input type="hidden" name="personne" value="${echapper(personneId)}">
       ${htmlAccesCouverts({ nom: "acces", legende: "Accès couverts par ce consentement" })}
       <div class="field">
@@ -104,7 +103,7 @@ function paragraphes(texte) {
     .join("");
 }
 
-export function htmlEcranSignature({ acces, personneNom, personneId = "", surPlace = false }) {
+export function htmlEcranSignature({ acces, personneNom, personneId = "", surPlace = false, titreDansEntete = false }) {
   const texte = texteConsentement({
     personne: personneNom,
     organisme: acces.organisme,
@@ -115,11 +114,11 @@ export function htmlEcranSignature({ acces, personneNom, personneId = "", surPla
     duree: acces.duree,
     motif: acces.motifDemande,
   });
-  return `<article class="panel ecran-signature" id="ecran-signature">
+  return `<article class="panel ecran-signature" id="ecran-signature" aria-label="Lire et signer">
     ${surPlace
       ? `<p class="notice">Signature en personne. Remettez l’écran à ${echapper(personneNom)} : elle lit, puis signe elle-même.</p>`
       : `<p class="fil"><a href="#/membre/acces">Retour aux accès</a></p>`}
-    <h2 id="ecran-signature-titre">Lire et signer</h2>
+    <h2 id="ecran-signature-titre"${titreDansEntete ? ' class="titre-deja-en-tete"' : ""}>Lire et signer</h2>
     <div class="texte-consentement">${paragraphes(texte)}</div>
     <form id="form-signature" data-action="signer-consentement" novalidate>
       <input type="hidden" name="acces" value="${echapper(acces.id)}">

@@ -2,7 +2,7 @@
 <html lang="fr-CA">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <script>
     (function () {
       function partir() {
@@ -56,7 +56,7 @@
 </head>
 <body>
   <a class="admin-skip" href="#admin-main">Aller au contenu</a>
-  <button type="button" class="quitter-rapidement" id="quitter-rapidement" aria-label="Quitter rapidement" title="Échap deux fois de suite quitte tout de suite. Un seul Échap ferme une fenêtre ou cache l’écran.">
+  <button type="button" class="quitter-rapidement" id="quitter-rapidement" aria-label="Quitter rapidement">
     <span class="pilule-icone" aria-hidden="true"><svg class="icone-fermer" viewBox="0 0 24 24" focusable="false"><path d="M6 6l12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></span><span class="pilule-texte">Quitter rapidement</span><span class="pilule-texte-court">Quitter</span>
   </button>
   <button type="button" class="signaler-bogue" id="signaler-bogue" aria-label="Signaler un problème" title="Signaler un problème à l’administrateur d’Unira">
@@ -91,6 +91,7 @@
         <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"/></svg>
       </button>
       <h1 id="titre" tabindex="-1">Unira</h1>
+      <a class="titre-sous" id="titre-sous" href="#/membre/messages/telephone/numero" data-prive hidden></a>
       <!-- Pas de compte à rebours visible : il crée de l’anxiété (recherche Home Office, conception tenant compte des traumas).
            La session se ferme après un temps sans activité ; un avertissement calme arrive 30 secondes avant, et l’écran est masqué pendant ce temps. -->
       <span class="sr-only" id="minuteur-annonce" aria-live="polite"></span>
