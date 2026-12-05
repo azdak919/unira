@@ -1062,6 +1062,37 @@ select[aria-invalid="true"] {
   margin-top: 1rem;
 }
 
+/* Retrouver mon accès : au plus trois choix, en colonne, avec de grandes zones tactiles. */
+.actions-recuperation {
+  flex-direction: column;
+  align-items: stretch;
+}
+
+.actions-recuperation > .btn,
+.choix-intervenants .choix-intervenant {
+  min-height: 3.5rem;
+  width: 100%;
+}
+
+.choix-intervenants {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.choix-intervenants .choix-intervenant {
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 0.125rem;
+  text-align: left;
+}
+
+.choix-intervenant-nom { font-weight: 600; }
+.choix-intervenant-organisme { color: var(--muted-foreground); font-size: 0.9375rem; font-weight: 400; }
+
 .btn {
   display: inline-flex;
   align-items: center;

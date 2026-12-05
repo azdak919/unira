@@ -1375,12 +1375,12 @@
         }
       ],
       "relais": {
-        "organisme": "Lauberivière",
+        "organisme": "Maison des Berges",
         "confiance": ""
       },
       "recuperation": {
-        "voie": "relais",
-        "organisme": "Lauberivière",
+        "voie": "intervenant",
+        "organisme": "Maison des Berges",
         "confiance": "",
         "etat": "prete",
         "date": "2026-11-30",
@@ -1867,6 +1867,12 @@
           "organisme": "Maison des Berges",
           "equipe": "équipe d’accompagnement",
           "contact": "Samira Nguyen",
+          "intervenants": [
+            { "id": "col-samira", "dateFin": null },
+            { "id": "col-marc", "dateFin": "2027-03-31" },
+            { "id": "col-camille", "dateFin": "2026-11-30" },
+            { "id": "col-etienne", "dateFin": null }
+          ],
           "portee": "Documents choisis un à un et suivi administratif.",
           "statut": "actif",
           "equipeSoins": true,

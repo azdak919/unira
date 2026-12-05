@@ -36,7 +36,7 @@ export function lirePersonnes(scenario, stockage) {
         const lu = JSON.parse(brut);
         if (
           lu
-          && lu.version === 13
+          && lu.version === 14
           && lu.ancre === scenario.aujourdhui
           && Array.isArray(lu.personnes)
           && lu.personnes.length > 0
@@ -53,7 +53,7 @@ export function lirePersonnes(scenario, stockage) {
 
 export function ecrirePersonnes(personnes, stockage, ancre = "") {
   try {
-    stockage.setItem(CLE_STOCKAGE, JSON.stringify({ version: 13, ancre, personnes }));
+    stockage.setItem(CLE_STOCKAGE, JSON.stringify({ version: 14, ancre, personnes }));
   } catch {
     /* le navigateur refuse le stockage : la visite en cours continue */
   }
@@ -1227,14 +1227,87 @@ export function reglerProtection(personnes, personneId, valeur) {
   return { ok: true, personne };
 }
 
+// Personnel de l’organisme : une seule liste, pour l’emploi comme pour les codes.
+// Démo seulement : en production, chaque membre a son propre code, jamais affiché.
+// emploi.actif passe à false au départ de la personne : elle sort alors de toutes les listes.
+export const COLLEGUES_DEMO = [
+  { id: "col-julie", nom: "Julie Tremblay", role: "Coordonnatrice", organisme: "Maison des Berges", code: "482913", emploi: { actif: true } },
+  { id: "col-marc", nom: "Marc-André Lavoie", role: "Intervenant", organisme: "Maison des Berges", code: "730551", emploi: { actif: true } },
+  { id: "col-samira", nom: "Samira Nguyen", role: "Intervenante communautaire", organisme: "Maison des Berges", code: "615208", emploi: { actif: true } },
+  { id: "col-camille", nom: "Camille Bouchard", role: "Intervenante", organisme: "Maison des Berges", code: "204876", emploi: { actif: true } },
+  { id: "col-etienne", nom: "Étienne Roy", role: "Intervenant", organisme: "Maison des Berges", code: "397024", emploi: { actif: false } },
+];
+
+function emploiActif(membre) {
+  return Boolean(membre) && membre.emploi?.actif === true;
+}
+
+function dateIso(valeur) {
+  return /^\d{4}-\d{2}-\d{2}$/.test(String(valeur || "")) ? String(valeur) : "";
+}
+
+// Un accès est valide tant qu’il est actif et que sa date de fin n’est pas passée.
+function accesValide(acces, aujourdhui) {
+  if (!acces || acces.statut !== "actif") return false;
+  const fin = dateIso(acces.dateFin);
+  return !fin || !aujourdhui || fin >= aujourdhui;
+}
+
+// L’organisme du bouton et des validateurs de recours : relais.organisme, sinon l’accès d’accompagnement.
+export function organismeRelais(personne) {
+  return String(personne?.relais?.organisme || accesEquipeSoins(personne || {})?.organisme || EQUIPE_SOINS.organisme).trim();
+}
+
+// Le personnel actif de l’organisme du dossier : tout membre dont l’emploi est actif.
+// Les accès du dossier (acces) et la liste du personnel (COLLEGUES_DEMO) restent les seules sources.
+export function personnelActif(personne, personnel = COLLEGUES_DEMO) {
+  const organisme = organismeRelais(personne);
+  return personnel.filter((membre) => membre.organisme === organisme && emploiActif(membre));
+}
+
+// Les intervenants actifs au dossier : désignés sur l’accès de l’organisme, accès
+// non expiré (dateFin de leur désignation), emploi actif. Un départ, une fin d’accès
+// ou un accès non renouvelé les retire de la liste sans autre geste.
+export function intervenantsActifs(personne, aujourdhui, personnel = COLLEGUES_DEMO) {
+  const equipe = accesEquipeSoins(personne);
+  const designes = Array.isArray(equipe?.intervenants) ? equipe.intervenants : [];
+  if (!accesValide(equipe, aujourdhui)) return [];
+  const actifs = new Map(personnelActif(personne, personnel).map((membre) => [membre.id, membre]));
+  const liste = [];
+  for (const designation of designes) {
+    const membre = actifs.get(designation?.id);
+    if (!membre || liste.some((item) => item.id === membre.id)) continue;
+    const fin = dateIso(designation.dateFin);
+    if (fin && aujourdhui && fin < aujourdhui) continue;
+    liste.push({ id: membre.id, nom: membre.nom, role: membre.role, organisme: membre.organisme });
+  }
+  return liste;
+}
+
+// Qui peut poser la deuxième clé : un membre actif du personnel de l’organisme.
+export function peutValiderRecuperation(personne, nom, personnel = COLLEGUES_DEMO) {
+  const cherche = String(nom || "").trim();
+  return Boolean(cherche) && personnelActif(personne, personnel).some((membre) => membre.nom === cherche);
+}
+
+// Première clé : un intervenant actif au dossier ; s’il n’y en a aucun, le personnel actif de l’organisme.
+export function peutPoserPremiereCle(personne, nom, aujourdhui, personnel = COLLEGUES_DEMO) {
+  const cherche = String(nom || "").trim();
+  if (!cherche) return false;
+  const intervenants = intervenantsActifs(personne, aujourdhui, personnel);
+  const candidats = intervenants.length ? intervenants : personnelActif(personne, personnel);
+  return candidats.some((membre) => membre.nom === cherche);
+}
+
 export function preparerRecuperation(personnes, personneId, voie, moment) {
   const personne = trouverPersonne(personnes, personneId);
   if (!personne) return { ok: false, erreur: "personne" };
-  if (voie !== "relais" && voie !== "confiance") return { ok: false, erreur: "voie" };
+  if (voie === "relais") voie = "intervenant";
+  if (voie !== "confiance" && voie !== "intervenant") return { ok: false, erreur: "voie" };
   const relais = personne.relais || {};
   personne.recuperation = {
     voie,
-    organisme: relais.organisme || "Lauberivière",
+    organisme: organismeRelais(personne),
     confiance: relais.confiance || "",
     etat: "prete",
     date: moment.date,
@@ -1243,19 +1316,17 @@ export function preparerRecuperation(personnes, personneId, voie, moment) {
   return { ok: true, personne };
 }
 
-// Démo seulement : en production, chaque collègue a son propre code, jamais affiché.
-export const COLLEGUES_DEMO = [
-  { id: "col-julie", nom: "Julie Tremblay", role: "Coordonnatrice", organisme: "Maison des Berges", code: "482913" },
-  { id: "col-marc", nom: "Marc-André Lavoie", role: "Intervenant", organisme: "Maison des Berges", code: "730551" },
-];
-
 // Première clé : l’intervenant présent avec la personne confirme son identité.
-export function poserPremiereCle(personnes, personneId, intervenant, moment) {
+export function poserPremiereCle(personnes, personneId, intervenant, moment, personnel = COLLEGUES_DEMO) {
   const personne = trouverPersonne(personnes, personneId);
   const rec = personne?.recuperation;
   if (!rec || rec.etat === "confirmee") return { ok: false, erreur: "etat" };
   const nom = String(intervenant || "").trim();
   if (!nom) return { ok: false, erreur: "intervenant" };
+  if (!peutPoserPremiereCle(personne, nom, moment.date, personnel)) {
+    noterAcces(personne, moment, `Récupération : clé refusée, ${nom} n’est pas actif au dossier`);
+    return { ok: false, erreur: "inactif" };
+  }
   rec.etat = "premiere-cle";
   rec.premiereCle = { nom, date: moment.date, heure: moment.heure };
   noterAcces(personne, moment, `Récupération : première clé posée par ${nom}`);
@@ -1271,6 +1342,10 @@ export function poserDeuxiemeCle(personnes, personneId, champs, moment, collegue
   if (!collegue) return { ok: false, erreur: "collegue" };
   if (collegue.nom === rec.premiereCle.nom) return { ok: false, erreur: "meme-personne" };
   if (champs.organisme && collegue.organisme !== champs.organisme) return { ok: false, erreur: "organisme" };
+  if (!peutValiderRecuperation(personne, collegue.nom, collegues)) {
+    noterAcces(personne, moment, `Récupération : clé refusée, ${collegue.nom} n’est pas actif dans l’organisme`);
+    return { ok: false, erreur: "inactif" };
+  }
   if (String(champs.code ?? "").replace(/\s/g, "") !== collegue.code) {
     noterAcces(personne, moment, `Récupération : code refusé pour ${collegue.nom}`);
     return { ok: false, erreur: "code" };
@@ -1280,18 +1355,6 @@ export function poserDeuxiemeCle(personnes, personneId, champs, moment, collegue
   rec.date = moment.date;
   rec.heure = moment.heure;
   noterAcces(personne, moment, `Récupération confirmée à deux clés : ${rec.premiereCle.nom} et ${collegue.nom}`);
-  return { ok: true, personne };
-}
-
-// Ancien raccourci, gardé pour les données existantes : passe par les deux clés.
-export function confirmerRecuperation(personnes, personneId, moment) {
-  const personne = trouverPersonne(personnes, personneId);
-  if (!personne?.recuperation || personne.recuperation.etat === "confirmee") {
-    return { ok: false, erreur: "etat" };
-  }
-  personne.recuperation.etat = "confirmee";
-  personne.recuperation.date = moment.date;
-  personne.recuperation.heure = moment.heure;
   return { ok: true, personne };
 }
 
@@ -1498,7 +1561,7 @@ export function ouvrirBillet(personnes, personneId, champs, moment) {
     messages: [{ de: champs.de === "intervenant" ? "intervenant" : "membre", texte: texte.slice(0, 2000), date: moment.date, heure: moment.heure }],
   };
   personne.billets.unshift(billet);
-  if (sujet === "perte") preparerRecuperation(personnes, personneId, "relais", moment);
+  if (sujet === "perte") preparerRecuperation(personnes, personneId, "intervenant", moment);
   return { ok: true, personne, billet };
 }
 

@@ -47,6 +47,7 @@ import {
   ajouterContact,
   ajouterLettre,
   COLLEGUES_DEMO,
+  personnelActif,
   poserDeuxiemeCle,
   poserPremiereCle,
   contactsPourRole,
@@ -229,6 +230,7 @@ import {
   htmlClavierTelephone,
   htmlContacts,
   htmlMessagerieVocale,
+  htmlChoixRecuperation,
   htmlMonNumero,
   htmlPageTelephone,
   htmlRecents,
@@ -1236,19 +1238,21 @@ function phrasePliIntervenant(pli) {
 }
 
 function panneauRecuperation(personne, role, options = {}) {
-  const relais = personne.relais || { organisme: "Lauberivière", confiance: "" };
+  const relais = personne.relais || { confiance: "" };
   const rec = personne.recuperation;
-  const avec = rec ? (rec.voie === "confiance" ? (rec.confiance || "votre personne de confiance") : rec.organisme) : "";
+  const aujourdhui = momentDemo(scenario).date;
   if (role === "membre") {
     const etat = rec?.etat === "confirmee"
       ? `C’est fait. Votre accès est rétabli ${formaterAvecArticle(rec.date, rec.heure)}.`
       : rec?.etat === "premiere-cle"
         ? "Votre identité est vérifiée. Une deuxième personne de l’équipe confirme, puis c’est fait."
-        : rec
-          ? `C’est prêt. Passez avec ${avec} pour retrouver votre accès, sans téléphone ni courriel.`
-          : "Vous pourrez retrouver votre accès sans téléphone ni courriel, avec quelqu’un de confiance.";
-    const actions = `<button type="button" class="btn primary" data-recuperation="relais">Avec ${echapper(relais.organisme)}</button><button type="button" class="btn" data-recuperation="confiance">Avec ${echapper(relais.confiance || "ma personne de confiance")}</button>`;
-    return `<section class="section" id="recuperation"><h2>Retrouver mon accès</h2><p>${echapper(etat)}</p>${rec?.etat === "confirmee" ? "" : `<div class="actions">${actions}</div>`}</section>`;
+        : rec?.voie === "intervenant" || rec?.voie === "relais"
+          ? "C’est prêt. Vous pouvez aller voir un·e intervenant·e."
+          : rec?.voie === "confiance"
+            ? "C’est prêt. Vous pouvez aller voir votre personne de confiance."
+            : "";
+    const actions = htmlChoixRecuperation({ confiance: relais.confiance });
+    return `<section class="section" id="recuperation"><h2>Retrouver mon accès</h2>${etat ? `<p>${echapper(etat)}</p>` : ""}${rec?.etat === "confirmee" ? "" : actions}</section>`;
   }
   const regle = `<p class="meta">Double clé : deux personnes de ${echapper(scenario.organisme.nom)} confirment. Vous, avec la personne devant vous, puis un collègue avec son propre code. Personne, seul, ne peut redonner un accès.</p>`;
   let corps;
@@ -1256,10 +1260,10 @@ function panneauRecuperation(personne, role, options = {}) {
     corps = `<p>Aucune récupération en cours. Elle se prépare quand la personne signale un appareil perdu.</p>`;
   } else if (rec.etat === "confirmee") {
     const cles = rec.premiereCle && rec.deuxiemeCle ? ` Clés : ${rec.premiereCle.nom} et ${rec.deuxiemeCle.nom}.` : "";
-    corps = `<p><span class="pill pill-repondue">Confirmée</span> ${echapper(formaterAvecArticle(rec.date, rec.heure))}, avec ${echapper(avec)}.${echapper(cles)}</p>`;
+    corps = `<p><span class="pill pill-repondue">Confirmée</span> ${echapper(formaterAvecArticle(rec.date, rec.heure))}.${echapper(cles)}</p>`;
   } else if (rec.etat === "premiere-cle") {
-    const options = COLLEGUES_DEMO
-      .filter((item) => item.organisme === scenario.organisme.nom && item.nom !== rec.premiereCle?.nom)
+    const collegues = personnelActif(personne).filter((item) => item.nom !== rec.premiereCle?.nom);
+    const options = collegues
       .map((item) => `<option value="${echapper(item.id)}">${echapper(item.nom)} · ${echapper(item.role)}</option>`).join("");
     corps = `<ol class="cles">
         <li><span class="pill pill-repondue">Clé 1</span> ${echapper(rec.premiereCle?.nom || "")}, ${echapper(formaterAvecArticle(rec.premiereCle?.date, rec.premiereCle?.heure))}</li>
@@ -1269,12 +1273,12 @@ function panneauRecuperation(personne, role, options = {}) {
         <input type="hidden" name="personne" value="${echapper(personne.id)}">
         <div class="field"><label for="cle-collegue-${echapper(personne.id)}">Collègue qui confirme</label><select id="cle-collegue-${echapper(personne.id)}" name="collegue">${options}</select></div>
         <div class="field"><label for="cle-code-${echapper(personne.id)}">Son code d’accès</label><input id="cle-code-${echapper(personne.id)}" name="code" type="password" inputmode="numeric" autocomplete="off" maxlength="12"></div>
-        <p class="meta demo-note">Démo : code de Julie Tremblay 482913, de Marc-André Lavoie 730551.</p>
+        <p class="meta demo-note">Démo : ${collegues.map((item) => `code de ${echapper(item.nom)} ${echapper(item.code)}`).join(", ")}.</p>
         <span class="field-error" id="erreur-cle-${echapper(personne.id)}" hidden></span>
         <div class="actions"><button class="btn primary" type="submit">Confirmer la deuxième clé</button></div>
       </form>`;
   } else {
-    corps = `<p>Préparée avec ${echapper(avec)} ${echapper(formaterAvecArticle(rec.date, rec.heure))}.</p>
+    corps = `<p>Préparée ${echapper(formaterAvecArticle(rec.date, rec.heure))}.</p>
       <div class="actions"><button type="button" class="btn primary" data-premiere-cle="${echapper(personne.id)}">Clé 1 : j’ai vérifié l’identité avec la personne</button></div>`;
   }
   return options.sansTitre
@@ -4429,15 +4433,16 @@ function onClic(event) {
     sauvegarder();
     afficher({ focus: "recuperation" });
     toast(resultat.personne.recuperation.voie === "confiance"
-      ? "Récupération préparée avec votre personne de confiance."
-      : "Récupération préparée avec le relais de confiance.");
+      ? "C’est prêt. Vous pouvez aller voir votre personne de confiance."
+      : "C’est prêt. Vous pouvez aller voir un·e intervenant·e.");
     return;
   }
   const premiereCle = event.target.closest("[data-premiere-cle]");
   if (premiereCle) {
     const resultat = poserPremiereCle(personnes, premiereCle.dataset.premiereCle, nomIntervenant(), momentDemo(scenario));
     if (!resultat.ok) {
-      toast("Préparez d’abord la récupération avec la personne.");
+      sauvegarder();
+      toast(resultat.erreur === "inactif" ? "Cette personne ne peut pas poser la première clé." : "Préparez d’abord la récupération avec la personne.");
       return;
     }
     sauvegarder();
@@ -5186,6 +5191,7 @@ function onEnvoyer(event) {
         "meme-personne": "La deuxième clé doit venir d’une autre personne.",
         collegue: "Choisissez le collègue qui confirme.",
         organisme: "Le collègue doit être du même organisme.",
+        inactif: "Seul le personnel actif de l’organisme peut poser une clé.",
       };
       montrerErreur(form, messages[resultat.erreur] || "La deuxième clé n’a pas pu être posée.", `#cle-code-${personneId}`);
       sauvegarder();
