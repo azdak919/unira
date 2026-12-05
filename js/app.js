@@ -1136,7 +1136,7 @@ function vueTelephone(personne, segment) {
     contacts: etat.onglet === "contacts" ? htmlContacts(contacts, { mobile }) : "",
     messagerie: etat.onglet === "messagerie" ? htmlMessagerieVocale(personne.vocaux, { formaterMoment: (date, heure) => formaterMoment(date, heure), mobile }) : "",
     monNumero: etat.numero ? htmlMonNumero({ numero: personne.numero, suspendu, recuperation: panneauRecuperation(personne, "membre") }) : "",
-    clavier: htmlClavierTelephone({ numero: numeroCompose, suspendu }),
+    clavier: htmlClavierTelephone({ numero: numeroCompose, suspendu, mobile }),
   });
 }
 
@@ -1309,6 +1309,7 @@ function vueTextos(personne) {
   }
   return htmlMessagerie(personne, {
     id: redige ? null : route.id,
+    mobile: telephoneMateriel(),
     nouveau: redige ? { contactId: texteUi.contactId || "" } : null,
     contacts: contactsPourRole(personne, "membre"),
   });
@@ -2322,6 +2323,13 @@ function vueNotes(role) {
   }) : ""}`;
 }
 
+// Petit écran : l’en-tête fait office de barre d’application. Nouveau message et conversation portent leur propre titre.
+function titreMobileTextos(route) {
+  if (route.role !== "membre" || route.vue !== "messages" || route.sous !== "textos" || !route.id || !telephoneMateriel()) return "";
+  if (route.id === "nouveau") return "Nouveau message";
+  return assurerConversations(membreDemo()).find((conversation) => conversation.id === route.id)?.nom || "";
+}
+
 function titreDe(route) {
   if (!routeValide(route)) return "Page introuvable";
   if (route.role === "membre") {
@@ -2667,10 +2675,105 @@ function peindreBoutonClavier(enDefilement = false) {
   dernierDefilement = y;
   const assezLarge = window.matchMedia("(min-width: 22.5rem)").matches;
   const etendu = assezLarge && (y < 24 || !descend);
-  const bouton = document.querySelector(".tel-bouton-clavier");
+  const bouton = document.querySelector(".tel-bouton-clavier, .msg-bouton-nouveau");
   if (!bouton) return;
-  if (etendu) bouton.setAttribute("label", "Clavier");
+  if (etendu) bouton.setAttribute("label", bouton.dataset.libelle || "Clavier");
   else bouton.removeAttribute("label");
+}
+
+/* ---------- Messagerie (petit écran) : destinataire en pastille, saisie ancrée, clavier virtuel ---------- */
+
+function majEnvoiMessage(form) {
+  const bouton = form?.querySelector(".msg-envoyer");
+  if (!bouton) return;
+  const texte = String(form.elements.texte?.value || "").trim();
+  const destinataire = form.dataset.action === "texto-nouveau"
+    ? Boolean(form.elements.contact?.value || String(form.elements.destinataire?.value || "").trim())
+    : true;
+  bouton.disabled = !(texte && destinataire);
+}
+
+function ajusterSaisie(textarea) {
+  if (!textarea) return;
+  textarea.style.height = "auto";
+  textarea.style.height = `${Math.min(textarea.scrollHeight, 128)}px`;
+}
+
+function filtrerContactsMessage(form) {
+  const question = String(form.elements.destinataire?.value || "").trim().toLocaleLowerCase("fr");
+  for (const ligne of form.querySelectorAll(".msg-contact")) ligne.hidden = Boolean(question) && !ligne.dataset.recherche.includes(question);
+}
+
+// La pastille remplace le champ quand un contact est choisi, ou qu’un nom ou un numéro est validé.
+function peindreDestinataire(focusTexte = false) {
+  const form = document.querySelector(".msg-nouveau");
+  if (!form) return;
+  const champ = form.elements.destinataire;
+  const contact = form.elements.contact;
+  const nom = String(champ.value || "").trim();
+  const pastille = Boolean((contact.value || champ.dataset.pastille) && nom);
+  const zone = form.querySelector(".msg-pastilles");
+  const deja = zone.querySelector("md-input-chip")?.getAttribute("label");
+  if (pastille && deja !== nom) zone.innerHTML = `<md-input-chip class="msg-pastille" label="${echapper(nom)}" aria-label-remove="Retirer ${echapper(nom)}" remove-only></md-input-chip>`;
+  if (!pastille) zone.innerHTML = "";
+  zone.hidden = !pastille;
+  champ.hidden = pastille;
+  form.querySelector(".msg-contacts").hidden = pastille;
+  if (!pastille) filtrerContactsMessage(form);
+  majEnvoiMessage(form);
+  if (focusTexte && pastille) document.getElementById("texte-nouveau")?.focus();
+}
+
+function retirerDestinataire() {
+  const form = document.querySelector(".msg-nouveau");
+  if (!form) return;
+  form.elements.contact.value = "";
+  form.elements.destinataire.value = "";
+  delete form.elements.destinataire.dataset.pastille;
+  texteUi.contactId = "";
+  peindreDestinataire();
+  form.elements.destinataire.focus();
+  brouillonDiffere();
+}
+
+function validerDestinataire(form) {
+  const champ = form.elements.destinataire;
+  const texte = String(champ.value || "").trim();
+  if (!texte) return;
+  const visibles = [...form.querySelectorAll(".msg-contact")].filter((ligne) => !ligne.hidden);
+  if (visibles.length === 1) {
+    form.elements.contact.value = visibles[0].dataset.choisirContact;
+    champ.value = visibles[0].dataset.contactNom;
+  } else champ.dataset.pastille = "1";
+  peindreDestinataire(true);
+  brouillonDiffere();
+}
+
+function preparerMessagerieMateriel() {
+  for (const form of document.querySelectorAll(".msg-materiel")) {
+    ajusterSaisie(form.elements.texte);
+    majEnvoiMessage(form);
+  }
+  peindreDestinataire();
+  if (document.querySelector(".msg-fil")) {
+    const cadre = document.querySelector(".admin-cadre");
+    cadre?.scrollTo({ top: 1e7, behavior: "instant" });
+  }
+}
+
+// Clavier virtuel : la barre du bas s’efface pendant la saisie, et la zone de saisie suit le bord du clavier
+// quand le navigateur ne redimensionne pas la page (interactive-widget=resizes-content le fait déjà ailleurs).
+function majClavierVirtuel() {
+  const vv = window.visualViewport;
+  const actif = document.activeElement;
+  const saisie = Boolean(actif?.closest?.(".msg-materiel")) && /^(INPUT|TEXTAREA)$/.test(actif.tagName);
+  document.body.classList.toggle("clavier-ouvert", saisie);
+  const recouvre = vv && saisie ? Math.max(0, Math.round(document.documentElement.clientHeight - vv.height - vv.offsetTop)) : 0;
+  document.documentElement.style.setProperty("--clavier-recouvrement", `${recouvre}px`);
+  if (saisie && document.querySelector(".msg-fil")) {
+    const cadre = document.querySelector(".admin-cadre");
+    cadre?.scrollTo({ top: 1e7, behavior: "instant" });
+  }
 }
 
 function afficher(options = {}) {
@@ -2685,7 +2788,7 @@ function afficher(options = {}) {
   }
   const route = lireRoute();
   journaliserVues(route);
-  const titre = titreDe(route);
+  const titre = titreMobileTextos(route) || titreDe(route);
   document.body.dataset.vue = route.role;
   document.body.dataset.ecran = routeValide(route) ? route.vue : "";
   const titreEl = document.getElementById("titre");
@@ -2706,6 +2809,8 @@ function afficher(options = {}) {
   remplirNavigation(route);
   majSousTitre(route);
   peindreBoutonClavier();
+  preparerMessagerieMateriel();
+  majClavierVirtuel();
   preparerCanevasSignature();
   const bulles = document.querySelector(".bulles");
   if (bulles) bulles.scrollTop = bulles.scrollHeight;
@@ -3572,6 +3677,14 @@ function gererClicInterface(event) {
   if (choisirContact) {
     const input = document.getElementById("dest-texte");
     const hidden = document.getElementById("contact-choisi");
+    if (input && hidden && choisirContact.classList.contains("msg-contact")) {
+      hidden.value = choisirContact.dataset.choisirContact;
+      input.value = choisirContact.dataset.contactNom || "";
+      texteUi.contactId = hidden.value;
+      peindreDestinataire(true);
+      brouillonDiffere();
+      return true;
+    }
     if (input && hidden) {
       const deja = hidden.value === choisirContact.dataset.choisirContact;
       hidden.value = deja ? "" : choisirContact.dataset.choisirContact;
@@ -4862,7 +4975,7 @@ function onEnvoyer(event) {
     }
     texteUi.contactId = "";
     sauvegarder();
-    toast("Message envoyé.");
+    if (!telephoneMateriel()) toast("Message envoyé."); // petit écran : la bulle suffit
     const ancre = `#/membre/messages/textos/${resultat.conversation.id}`;
     if (location.hash === ancre) afficher({ focus: "texte-message" });
     else {
@@ -4879,7 +4992,7 @@ function onEnvoyer(event) {
     }
     sauvegarder();
     afficher({ focus: "texte-message" });
-    toast("Message envoyé.");
+    if (!telephoneMateriel()) toast("Message envoyé."); // petit écran : la bulle suffit
     return;
   }
   if (form.dataset.action === "note") {
@@ -5347,8 +5460,14 @@ function demarrer() {
       lancerAppel(numeroCompose, numeroCompose);
       return;
     }
+    if (event.target.id === "dest-texte" && event.target.closest(".msg-nouveau")) {
+      event.preventDefault();
+      validerDestinataire(event.target.form);
+      return;
+    }
+    // Petit écran : Entrée passe à la ligne, l’envoi se fait avec le bouton rond.
     const zone = event.target.closest?.(".saisie-texte, .nouveau-texte");
-    if (!zone || event.target.tagName !== "TEXTAREA") return;
+    if (!zone || zone.classList.contains("msg-materiel") || event.target.tagName !== "TEXTAREA") return;
     event.preventDefault();
     zone.requestSubmit();
   });
@@ -5364,7 +5483,7 @@ function demarrer() {
   }
   window.matchMedia(MEDIA_PETIT_ECRAN).addEventListener("change", async () => {
     await chargerMateriel();
-    if (lireRoute().sous === "telephone") afficher();
+    if (["telephone", "textos"].includes(lireRoute().sous)) afficher();
   });
   document.getElementById("signalement")?.addEventListener("close", () => oublierSignalement());
   document.getElementById("boite-revenir").addEventListener("close", (event) => {
@@ -5384,6 +5503,17 @@ function demarrer() {
     toast("Données de départ rétablies.");
   });
   document.body.addEventListener("input", onSaisie);
+  document.addEventListener("remove", (event) => {
+    if (!event.target.closest?.(".msg-pastilles")) return;
+    event.preventDefault();
+    retirerDestinataire();
+  }, true);
+  // Envoyer ne retire pas le focus du champ : le clavier reste ouvert et la barre du bas ne bouge pas sous le doigt.
+  document.addEventListener("mousedown", (event) => { if (event.target.closest?.(".msg-envoyer")) event.preventDefault(); });
+  document.addEventListener("focusin", majClavierVirtuel);
+  document.addEventListener("focusout", () => window.setTimeout(majClavierVirtuel, 0));
+  window.visualViewport?.addEventListener("resize", majClavierVirtuel);
+  window.addEventListener("resize", () => { if (document.querySelector(".msg-fil")) majClavierVirtuel(); });
   window.addEventListener("hashchange", () => {
     courrielUi.composition = null;
     const route = lireRoute();
@@ -5422,6 +5552,16 @@ function onSaisie(event) {
   if (event.target.closest?.("#courriel-composer") || (formSaisie && CHAMPS_SAISIE[formSaisie.dataset.action])) brouillonDiffere();
   if (event.target.id === "signature-nom") {
     majBoutonSignature();
+    return;
+  }
+  const formMsg = event.target.closest?.(".msg-materiel");
+  if (formMsg) {
+    if (event.target.id === "dest-texte") {
+      delete event.target.dataset.pastille;
+      filtrerContactsMessage(formMsg);
+    }
+    if (event.target.tagName === "TEXTAREA") ajusterSaisie(event.target);
+    majEnvoiMessage(formMsg);
     return;
   }
   if (event.target.id === "numero-compose") {

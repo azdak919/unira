@@ -55,6 +55,23 @@ jobs:
       - name: Vérifier la largeur, les cibles et l’absence de débordement
         run: node e2e/mise-en-page-fluide.mjs
 
+  textos:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Récupérer le code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Installer Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+
+      - name: Installer Playwright
+        run: npm install --no-save --no-package-lock playwright@1.65.2 && npx playwright install chromium --with-deps
+
+      - name: Vérifier les Textos et le clavier sur petit écran
+        run: node e2e/textos.mjs
+
   connexion:
     runs-on: ubuntu-latest
     steps:
