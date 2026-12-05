@@ -11,8 +11,8 @@
   <style>
     @font-face { font-family: "Inter"; src: url("/fonts/inter-latin-400-normal.woff2") format("woff2"); font-weight: 400; font-display: swap; }
     @font-face { font-family: "Inter"; src: url("/fonts/inter-latin-600-normal.woff2") format("woff2"); font-weight: 600; font-display: swap; }
-    :root { --fond: #fffcfd; --texte: #231a20; --doux: #6b5a66; --bord: #eadfe6; --prune: #6c2163; --reserve-quitter: calc(2.75rem + 2.5rem + env(safe-area-inset-bottom, 0px)); }
-    @media (prefers-color-scheme: dark) { :root { --fond: #1a1418; --texte: #f4eef2; --doux: #b9a9b4; --bord: #3a2f36; --prune: #e3b6dc; } }
+    :root { --fond: #fffcfd; --texte: #231a20; --doux: #6b5a66; --bord: #eadfe6; --prune: #6c2163; --md-sys-color-primary: var(--prune); --reserve-quitter: calc(2.75rem + 2.5rem + env(safe-area-inset-bottom, 0px)); }
+    @media (prefers-color-scheme: dark) { :root { --fond: #1a1418; --texte: #f4eef2; --doux: #b9a9b4; --bord: #3a2f36; --prune: #f0c4e4; --md-sys-color-primary: #f0c4e4; } }
     * { box-sizing: border-box; }
     html { scroll-padding-bottom: var(--reserve-quitter); }
     body { margin: 0; background: var(--fond); color: var(--texte); font: 400 1rem/1.5 Inter, system-ui, sans-serif; }
@@ -20,7 +20,7 @@
     h1 { margin: 0 0 0.5rem; font-size: 1.75rem; font-weight: 600; }
     h2 { margin: 2rem 0 0.75rem; font-size: 1.125rem; font-weight: 600; }
     p { margin: 0 0 0.75rem; }
-    a { color: var(--prune); text-underline-offset: 0.15em; }
+    a { color: var(--md-sys-color-primary); text-underline-offset: 0.15em; }
     .doux { color: var(--doux); font-size: 0.875rem; }
     .symbole-copyleft { display: inline-block; transform: scaleX(-1); }
     ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 0.75rem; }

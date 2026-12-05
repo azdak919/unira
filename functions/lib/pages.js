@@ -31,6 +31,7 @@ const CHAINES_ALTCHA_CONNEXION = {
 
 const VARS_SOMBRE = `
         --marque-couleur: #f0c4e4;
+        --md-sys-color-primary: #f0c4e4;
         color-scheme: dark;
         --background: #1a1418;
         --foreground: #faf7f8;
@@ -72,6 +73,7 @@ const STYLE = `
       color-scheme: light;
       --prune: #6c2163;
       --prune-fonce: #581a52;
+      --md-sys-color-primary: var(--prune);
       --background: #fffcfd;
       --foreground: #1c1917;
       --card: #ffffff;
@@ -170,6 +172,7 @@ const STYLE = `
       letter-spacing: -0.03em;
     }
     .mention, .aide, .bandeau, small { color: var(--muted-foreground); }
+    a { color: var(--md-sys-color-primary); }
     .pied-licence { margin: 0; color: var(--muted-foreground); font-size: 0.75rem; text-align: center; }
     .pied-licence a { color: inherit; }
     .symbole-copyleft { display: inline-block; transform: scaleX(-1); }
@@ -342,7 +345,7 @@ const STYLE = `
     .normes li { margin: 0; padding: 0.75rem 0; border-top: 1px solid var(--border); }
     .normes li:first-child { border-top: 0; }
     .normes .ligne { display: flex; flex-wrap: wrap; align-items: center; gap: 0.375rem; margin: 0; font-weight: 600; }
-    .normes a { color: var(--prune); font-weight: 600; display: inline-flex; align-items: center; min-height: 44px; white-space: nowrap; }
+    .normes a { color: var(--md-sys-color-primary); font-weight: 600; display: inline-flex; align-items: center; min-height: 44px; white-space: nowrap; }
     .normes-liens { display: flex; flex-wrap: wrap; align-items: center; column-gap: 0.5rem; }
     .autres summary small { display: block; font-size: 0.8125rem; font-weight: 400; }
     /* Même largeur que la carte, ouvert ou fermé : rien ne saute à l’ouverture. */
@@ -780,8 +783,7 @@ const STYLE_NIP = `
     .js .envoyer-nip { display: none; }
     .liens-nip { display: grid; gap: 0.25rem; justify-items: center; }
     .liens-nip a, .liens-nip button { min-height: 2.75rem; display: inline-flex; align-items: center; }
-    .liens-nip a { color: var(--prune); font-weight: 600; }
-    html.dark .liens-nip a { color: var(--ring); }
+    .liens-nip a { color: var(--md-sys-color-primary); font-weight: 600; }
     .liens-nip button { background: none; border: 0; color: var(--muted-foreground); font: inherit; text-decoration: underline; cursor: pointer; }
     .points.secoue { animation: secoue 0.35s; }
     @keyframes secoue { 25% { transform: translateX(-8px); } 75% { transform: translateX(8px); } }
