@@ -7,7 +7,7 @@ import { modeStockageAdmin } from "./migration-admin.js";
 export const LIMITE_JOURNAL = 300;
 export const AFFICHAGE_JOURNAL = 80;
 
-const CATEGORIES = new Set(["compte", "connexion", "lien", "reglages"]);
+const CATEGORIES = new Set(["compte", "connexion", "lien", "reglages", "signalement"]);
 const EVENEMENTS = new Set([
   "demande_compte",
   "connexion_reussie",
@@ -21,6 +21,7 @@ const EVENEMENTS = new Set([
   "changement_role",
   "reglages_modifies",
   "reglages_reinitialises",
+  "signalement_retire",
 ]);
 
 export function assainirTexte(valeur, max) {
