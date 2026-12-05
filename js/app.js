@@ -251,7 +251,7 @@ const ICONES = {
   demarches: '<path d="M8 6h12M8 12h12M8 18h12"/><path d="m4 6 .8.8L6.5 5M4 12l.8.8L6.5 11M4 18l.8.8L6.5 17"/>',
   agenda: '<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M8 3v4M16 3v4M4 10h16"/>',
   notes: '<path d="M6 3h9l3 3v15H6z"/><path d="M15 3v4h4M8 11h8M8 15h5"/>',
-  acces: '<circle cx="9" cy="14" r="3.2"/><path d="M11.4 12.2 20 4.5 18 7.5h-2.2L14.2 9"/>',
+  acces: '<circle cx="11.75" cy="7.25" r="3.25"/><path d="M11.75 10.5v9.2M11.75 17h3.25M11.75 19.7h4.75"/>',
   perte: '<path d="M12 4 3 19h18z"/><path d="M12 10v4M12 16h.01"/>',
   pres: '<path d="M12 21s7-6.2 7-11a7 7 0 1 0-14 0c0 4.8 7 11 7 11z"/><circle cx="12" cy="10" r="2.2"/>',
   messages: '<path d="M5 6h14v9H8l-3 3z"/>',

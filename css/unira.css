@@ -3356,9 +3356,18 @@ html.theme-fige *::after {
   transition: none !important;
 }
 
-.btn:has(svg):not(.btn-theme) {
+/* Padding asymétrique : seulement les boutons avec pictogramme et libellé.
+   Les boutons à icône seule (Fermer, thème, etc.) gardent un padding nul,
+   sinon l’icône part vers la gauche. */
+.btn:has(svg):not(.btn-theme):not(.btn-icone):not(.btn-fermer-feuille) {
   padding-inline-start: calc(0.75rem - 2px);
   padding-inline-end: 1rem;
+}
+
+.btn.btn-icone,
+.btn.btn-fermer-feuille,
+.btn.btn-theme {
+  padding: 0;
 }
 
 @media (min-width: 48rem) {
