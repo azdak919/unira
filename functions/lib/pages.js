@@ -10,7 +10,7 @@ const CHAINES_ALTCHA = {
   loading: "Chargement…",
   verify: "Vérifier",
   verificationRequired: "Vérification requise.",
-  waitAlert: "Vérification en cours. Veuillez patienter.",
+  waitAlert: "", // vide : pas d’alerte native ; la page affiche l’état sous le champ
   reload: "Recharger",
   enterCode: "Entrez le code",
   enterCodeAria: "Entrez le code que vous entendez. Appuyez sur la barre d’espace pour écouter l’audio.",
@@ -637,7 +637,7 @@ export function htmlConnexion({
   const chainesConnexion = echapper(JSON.stringify(CHAINES_ALTCHA_CONNEXION));
   const worker = echapper(`${origine}/vendor/altcha/worker.js`);
   const formulaireDemande = inscriptionsOuvertes
-    ? `<form id="formulaire-demande" method="post" action="/connexion/demande">
+    ? `<form id="formulaire-demande" method="post" action="/connexion/demande" novalidate>
         <label class="champ">Nom d’affichage
           <input id="nom-demande" name="nom" type="text" autocomplete="name" maxlength="80" value="${echapper(valeurs.nom ?? "")}" required>
         </label>
@@ -681,7 +681,7 @@ export function htmlConnexion({
       <button type="button" id="onglet-demande" role="tab" aria-selected="${vueDemande ? "true" : "false"}" aria-controls="panneau-demande">Demander un compte</button>
     </div>
     <div id="panneau-connexion" role="tabpanel" aria-labelledby="onglet-connexion"${vueDemande ? " hidden" : ""}>
-      <form id="formulaire-connexion" method="post" action="/connexion">
+      <form id="formulaire-connexion" method="post" action="/connexion" novalidate>
         <fieldset>
           <legend>Type d’accès</legend>
           <label class="choix">
