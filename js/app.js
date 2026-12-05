@@ -2,6 +2,7 @@
    Infrastructure commune : courriel, documents, numéro, courrier, textos.
    Unira ne touche pas à l’argent. L’équipe d’accompagnement ne lit pas les courriels. */
 
+import "./journal-bogue-demarrage.js";
 import {
   ancrerAffichage,
   echapper,
@@ -205,6 +206,7 @@ import {
   libelleDuree,
 } from "./appel.js";
 import { memoriserRetour, transmettreRetour } from "./retours.js";
+import { oublierSignalement, ouvrirSignalement, piecesJointes, titreEcranNeutre } from "./signalement-ui.js";
 import { demarrerMinuteur } from "./minuteur-session.js";
 import { demarrerBarreMobile, libelleCourt, rendreBarreMobile } from "./barre-mobile.js";
 import { demarrerAppli, destinationFermeture } from "./appli.js";
@@ -1763,7 +1765,7 @@ function carteRendezVous(personne, rdv) {
     ? `<button type="button" class="btn" data-reporter-rdv="${echapper(rdv.id)}">Reporter d’une semaine</button>`
     : "";
   const pastille = `<span class="pill ${rdv.statut === "confirme" ? "pill-repondue" : "pill-recue"}">${echapper(STATUTS_RDV[rdv.statut] || rdv.statut)}</span>`;
-  return `<article class="panel"><p class="agenda-detail-entete"><span class="etiquette">Rendez-vous</span>${pastille}</p><h3>${echapper(rdv.objet)}</h3><p><a class="nom-lien" href="#/intervenant/personnes/${echapper(personne.id)}">${echapper(nomComplet(personne))}</a> · ${echapper(rdv.organisme)}${rdv.service ? ` · ${echapper(rdv.service)}` : ""}</p><p class="meta">${echapper(formaterMoment(rdv.date, rdv.heure))} · ${echapper(rdv.lieu)}</p>${rdv.rappelVocal?.libelle ? `<p class="meta">${echapper(rdv.rappelVocal.libelle)}</p>` : ""}<div class="actions">${texto}${confirmation}${reporter}${lien}</div></article>`;
+  return `<article class="panel"><p class="agenda-detail-entete"><span class="etiquette">Rendez-vous</span>${pastille}</p><h3>${echapper(rdv.objet)}</h3><p><a class="nom-lien" href="#/intervenant/personnes/${echapper(personne.id)}">${echapper(nomComplet(personne))}</a> · ${echapper(rdv.organisme)}${rdv.service ? ` · ${echapper(rdv.service)}` : ""}</p><p class="meta" data-prive>${echapper(formaterMoment(rdv.date, rdv.heure))} · ${echapper(rdv.lieu)}</p>${rdv.rappelVocal?.libelle ? `<p class="meta">${echapper(rdv.rappelVocal.libelle)}</p>` : ""}<div class="actions">${texto}${confirmation}${reporter}${lien}</div></article>`;
 }
 
 function vueRendezVous() {
@@ -2011,7 +2013,7 @@ function listeChrono(evenements, role) {
   const lignes = aVenir.map((evenement) => {
     const heure = evenement.heure ? ` · ${formaterMoment(evenement.date, evenement.heure)}` : ` · ${formaterMoment(evenement.date)}`;
     const qui = role === "intervenant" ? `${nomComplet(evenement.personne)} · ` : "";
-    return `<li><button type="button" class="agenda-ligne" data-agenda-event="${echapper(evenement.id)}" data-agenda-jour="${echapper(evenement.date)}"><strong class="nom-lien">${echapper(evenement.titre)}</strong><small>${echapper(qui)}${echapper(evenement.organisme)}${heure}</small></button></li>`;
+    return `<li><button type="button" class="agenda-ligne" data-agenda-event="${echapper(evenement.id)}" data-agenda-jour="${echapper(evenement.date)}"><strong class="nom-lien">${echapper(evenement.titre)}</strong><small data-prive>${echapper(qui)}${echapper(evenement.organisme)}${heure}</small></button></li>`;
   }).join("");
   return `<section class="section"><h2>À venir</h2><ul class="entity-list">${lignes || `<li><p class="empty-state">Rien à venir.</p></li>`}</ul></section>`;
 }
@@ -3740,18 +3742,43 @@ function choixOuVide(donnees, nom, options) {
   return choix;
 }
 
+// Noms à brouiller dans la capture, où qu’ils s’affichent : personnes, contacts, équipe, organisme.
+function nomsPourCapture() {
+  const noms = new Set();
+  const ajouter = (valeur) => {
+    const texte = String(valeur ?? "").trim();
+    if (texte.length >= 3 && texte !== "Unira") noms.add(texte);
+  };
+  const personne = (p) => {
+    ajouter(p?.prenom);
+    ajouter(p?.nom);
+    if (p?.prenom && p?.nom) ajouter(`${p.prenom} ${p.nom}`);
+  };
+  personne(scenario.intervenant);
+  ajouter(scenario.organisme?.nom);
+  for (const p of personnes) {
+    personne(p);
+    for (const c of p.contacts || []) ajouter(c.nom);
+    for (const c of p.conversations || []) ajouter(c.nom);
+    for (const c of p.appelsRecents || []) ajouter(c.nom);
+    for (const a of p.acces || []) {
+      ajouter(a.contact);
+      ajouter(a.organisme);
+      ajouter(a.equipe);
+    }
+  }
+  return [...noms];
+}
+
 function onClic(event) {
   if (event.target.closest("#quitter-rapidement")) {
     quitterRapidement();
     return;
   }
   if (event.target.closest("#signaler-bogue")) {
-    const titre = titreDe(lireRoute());
-    const visible = document.getElementById("signalement-ecran");
-    const cache = document.getElementById("signalement-ecran-valeur");
-    if (visible) visible.textContent = titre;
-    if (cache) cache.value = titre;
-    document.getElementById("signalement")?.showModal();
+    // La capture se prend avant l’ouverture de la fenêtre, pour montrer l’écran réel.
+    const route = lireRoute();
+    ouvrirSignalement({ titre: titreEcranNeutre(titreDe(route), route), noms: nomsPourCapture() });
     return;
   }
   if (event.target.closest("[data-fermer-signalement]")) {
@@ -4970,11 +4997,15 @@ function onEnvoyer(event) {
       precision: choix.precision,
       description: String(donnees.get("description") || "").trim(),
     };
+    // Le journal local ne garde ni l’image ni le journal technique : ils ne servent qu’à l’envoi.
     memoriserRetour(localStorage, entree);
-    transmettreRetour(fetch, "/api/signalements", entree);
+    const { capture, journal } = piecesJointes();
+    transmettreRetour(fetch, "/api/signalements", { ...entree, capture, journal }).then((envoye) => {
+      toast(envoye ? "Signalement envoyé à l’administrateur d’Unira." : "Le signalement n’a pas pu partir. Réessayez dans un moment.");
+    });
     form.reset();
+    oublierSignalement();
     document.getElementById("signalement")?.close();
-    toast("Signalement envoyé à l’administrateur d’Unira.");
     return;
   }
   if (form.dataset.action === "reponse-billet") {
@@ -5244,6 +5275,7 @@ function demarrer() {
   });
   document.querySelector(".vue-switch").addEventListener("keydown", onToucheSelecteur);
   document.addEventListener("keydown", onToucheSegment);
+  document.getElementById("signalement")?.addEventListener("close", () => oublierSignalement());
   document.getElementById("boite-revenir").addEventListener("close", (event) => {
     if (event.target.returnValue !== "ok") return;
     effacerPersonnes(stockage);

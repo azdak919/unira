@@ -40,6 +40,14 @@ export const ENONCES_ADMIN = [
   description TEXT
 )`,
   `CREATE INDEX IF NOT EXISTS idx_signalements_cree ON signalements (cree_le)`,
+  `CREATE TABLE IF NOT EXISTS signalements_pieces (
+  id TEXT PRIMARY KEY,
+  capture TEXT,
+  capture_type TEXT,
+  journal TEXT,
+  fournisseur TEXT,
+  reference TEXT
+)`,
 ];
 
 const MODES = new WeakMap();

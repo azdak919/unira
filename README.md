@@ -164,6 +164,19 @@ Quatre volets :
 
 Le compte de démonstration partagé et les liens `?jeton=` continuent de fonctionner, y compris sans JavaScript pour le compte partagé.
 
+## Signaler un problème : capture, journal et billets
+
+Le bouton d’insecte (à côté de « Quitter rapidement ») ouvre un billet pour l’administrateur.
+
+- **Capture.** Le navigateur redessine la fenêtre visible avec [modern-screenshot](https://github.com/qq15725/modern-screenshot) (MIT, copie dans `vendor/modern-screenshot/`). Aucune invite de partage d’écran. Elle est prise avant l’ouverture du formulaire, pour montrer l’écran réel, et compressée en JPEG (260 Ko au plus).
+- **Confidentialité.** Le masquage se fait dans une copie du DOM ; la page affichée ne change pas. Sont brouillés d’office : champs de saisie, images, canvas, messages, courriels, documents, notes, noms, numéros, adresses, et tout élément portant `data-prive`. Le texte masqué est remplacé par des « x » de même longueur : le contenu d’origine n’existe plus dans l’image. Les courriels, numéros de téléphone, adresses et jetons qui resteraient dans un texte sont aussi remplacés. L’usager voit l’aperçu, peut décocher « Joindre la capture » et lit en mots simples ce qui part.
+- **Journal technique.** Tampon circulaire de 100 entrées gardé en mémoire (alertes et erreurs de la console, erreurs non capturées, rejets de promesses, requêtes échouées : méthode, chemin sans paramètres ni identifiants, statut), plus la route sans identifiants, la version, le navigateur, la taille de l’écran, le thème et l’heure. Les objets de la console ne sont jamais copiés. Le nettoyage (`js/nettoyage-journal.js`) retire courriels, téléphones, adresses, codes postaux, numéros longs et jetons dans le navigateur, puis le serveur le refait. L’heure est conservée en UTC et affichée en heure de Montréal.
+- **Envoi.** `POST /api/signalements` (session requise, 10 par quart d’heure et par adresse, 640 Ko au plus). Le fournisseur se choisit dans cet ordre :
+  1. **API FreeScout**, seulement si les trois secrets `FREESCOUT_URL` (https), `FREESCOUT_API_KEY` et `FREESCOUT_MAILBOX_ID` existent. Ce chemin demande le module payant « API & Webhooks » de FreeScout : ce n’est pas le défaut.
+  2. **Courriel vers la boîte FreeScout** (chemin gratuit, forfait Cloudflare). FreeScout crée le billet à la réception du courriel (IMAP), avec la capture et le journal en pièces jointes. Voir [la configuration](docs/billets-freescout.md).
+  3. **Repli de la démo** : l’onglet **Signalements** de l’espace d’administration, avec la capture (servie par `/admin/capture`, réservée à la session d’administration) et le journal.
+  Si l’envoi vers FreeScout refuse ou ne répond pas, le billet va dans l’administration : rien ne se perd. Quand le billet est transmis, l’administration ne garde ni image ni journal, seulement le texte et la référence. Dans D1, les pièces sont dans la table `signalements_pieces` (migration idempotente, `schema/002_admin.sql`).
+
 ## Publier
 
 La démo est publiée par Cloudflare Pages, branché sur ce dépôt : chaque PR reçoit un aperçu et `main` est déployée. C’est là que `functions/_middleware.js` ferme la démo derrière une connexion. Il n’y a pas de publication GitHub Pages : elle servirait le site sans cette protection.
