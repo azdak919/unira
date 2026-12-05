@@ -68,6 +68,7 @@ const STYLE = `
       color-scheme: light;
       --prune: #6c2163;
       --prune-fonce: #581a52;
+      --md-sys-color-primary: var(--prune);
       --secondaire: #6c2163;
       --marque: #6c2163;
       --background: #fffcfd;
@@ -116,6 +117,7 @@ const STYLE = `
         --ombre: 0 1px 2px rgb(0 0 0 / 40%), 0 12px 32px rgb(0 0 0 / 35%);
         --secondaire: #f4d7ea;
         --marque: #f0c6e2;
+        --md-sys-color-primary: #f0c4e4;
       }
     }
     html.clair {
@@ -137,6 +139,7 @@ const STYLE = `
       --ombre: 0 1px 2px rgb(28 25 23 / 6%), 0 12px 32px rgb(88 26 82 / 8%);
       --secondaire: #6c2163;
       --marque: #6c2163;
+      --md-sys-color-primary: var(--prune);
     }
     html.dark {
       color-scheme: dark;
@@ -157,6 +160,7 @@ const STYLE = `
       --ombre: 0 1px 2px rgb(0 0 0 / 40%), 0 12px 32px rgb(0 0 0 / 35%);
       --secondaire: #f4d7ea;
       --marque: #f0c6e2;
+      --md-sys-color-primary: #f0c4e4;
     }
     @font-face {
       font-family: Inter;
@@ -215,6 +219,7 @@ const STYLE = `
     }
     h1 { margin: 0.125rem 0 0; font-size: 1.375rem; font-weight: 600; letter-spacing: -0.02em; }
     h2 { margin: 1.25rem 0 0.375rem; font-size: 1rem; }
+    a { color: var(--md-sys-color-primary); }
     .mention, .aide, .precision { color: var(--muted-foreground); }
     .mention { margin: 0.375rem 0 0; font-size: 0.9375rem; }
     .entete {
