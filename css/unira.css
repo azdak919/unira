@@ -3728,22 +3728,47 @@ html.dark {
 /* ===================================================================
    Textos et clavier téléphonique, petit écran : mêmes composants Material Web et mêmes repères que dans Android.
    - Textos : liste de conversations à plat, bouton « Nouveau » flottant en bas à droite ; Nouveau message et
-     conversation : titre et flèche de retour dans l’en-tête, saisie ancrée en bas avec un bouton d’envoi rond.
-   - Clavier : numéro en grand, touches rondes, bouton d’appel vert rond centré au bas du clavier.
+     conversation : titre et flèche de retour dans l’en-tête, hauteur dynamique (100dvh / visualViewport),
+     saisie collée en bas au-dessus du clavier ou de la barre de navigation.
+   - Clavier : numéro en grand, touches rondes ancrées en bas, bouton d’appel vert rond juste au-dessus de la barre,
+     l’espace libre au-dessus du numéro.
    Le bureau garde sa mise en page : tout ceci est limité à .messagerie-materiel et .tel-clavier-materiel.
    =================================================================== */
 @media (max-width: 47.99rem) {
-  :root { --clavier-recouvrement: 0px; }
+  :root { --clavier-recouvrement: 0px; --ecran-hauteur: 100dvh; }
   body.clavier-ouvert { --tel-bas: var(--clavier-recouvrement, 0px); }
   body.clavier-ouvert .barre-onglets { display: none; }
+
+  /* Conversation, nouveau message et clavier : toute la hauteur visible, sans défiler la page. */
+  body:has(.messagerie-materiel[data-vue="fil"], .messagerie-materiel[data-vue="nouveau"], .tel-clavier-materiel) {
+    overflow: hidden;
+  }
+  body:has(.messagerie-materiel[data-vue="fil"], .messagerie-materiel[data-vue="nouveau"], .tel-clavier-materiel) .admin-cadre {
+    height: var(--ecran-hauteur, 100dvh);
+    max-height: var(--ecran-hauteur, 100dvh);
+    overflow: hidden;
+    translate: 0 var(--ecran-decalage, 0px);
+  }
+  body:has(.messagerie-materiel[data-vue="fil"], .messagerie-materiel[data-vue="nouveau"], .tel-clavier-materiel) .admin-app {
+    height: 100%;
+    min-height: 0;
+    align-content: stretch;
+    grid-template-rows: auto auto auto minmax(0, 1fr) auto;
+    overflow: hidden;
+  }
+  body:has(.messagerie-materiel[data-vue="fil"], .messagerie-materiel[data-vue="nouveau"], .tel-clavier-materiel) #admin-main {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    overflow: hidden;
+  }
 
   body[data-canal="textos"]:has(.messagerie-materiel) #admin-main {
     padding: 0 env(safe-area-inset-right, 0px) var(--reserve-quitter) env(safe-area-inset-left, 0px);
   }
   body[data-canal="textos"]:has(.messagerie-materiel[data-vue="fil"], .messagerie-materiel[data-vue="nouveau"]) #admin-main { padding-bottom: 0; }
-  body[data-canal="textos"]:has(.messagerie-materiel[data-vue="fil"], .messagerie-materiel[data-vue="nouveau"]) .admin-app { align-content: stretch; }
   body[data-canal="textos"]:has(.messagerie-materiel) .barre-onglets { background: var(--card); backdrop-filter: none; }
-  .messagerie-materiel { container-type: normal; display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; min-width: 0; }
+  .messagerie-materiel { container-type: normal; display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; min-width: 0; overflow: hidden; }
   .messagerie-materiel .tel-avatar { width: 3rem; height: 3rem; font-size: 1rem; }
   .messagerie-materiel .empty-state { margin: 1.5rem 1rem; }
 
@@ -3811,11 +3836,11 @@ html.dark {
   }
   .msg-envoyer svg, .tel-clavier-materiel md-icon-button svg { display: block; width: 1.5rem; height: 1.5rem; }
 
-  /* Saisie ancrée en bas : zone arrondie et bouton d’envoi rond. */
+  /* Saisie collée en bas de la colonne, juste au-dessus du clavier ou de la barre de navigation. */
   .msg-saisie {
-    position: sticky;
-    bottom: 0;
+    position: relative;
     z-index: 4;
+    flex: none;
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
     align-items: end;
@@ -3845,9 +3870,10 @@ html.dark {
   .msg-saisie .field-error { grid-column: 1 / -1; margin: 0; padding-inline: 0.5rem; }
   .msg-materiel + .brouillon-saisie-etat { display: none; }
 
-  /* Conversation : bulles groupées, la plus récente en bas. */
-  .msg-fil { flex: 1 1 auto; gap: 0; min-height: 0; }
-  .msg-fil .bulles { flex: 1 1 auto; justify-content: flex-end; gap: 0.125rem; min-height: 0; padding: 0.75rem 1rem 1rem; }
+  /* Conversation : la zone des messages défile, la plus récente reste visible au-dessus de la saisie. */
+  .msg-fil { display: flex; flex-direction: column; flex: 1 1 auto; gap: 0; min-height: 0; overflow: hidden; }
+  .msg-fil .bulles { flex: 1 1 auto; justify-content: flex-start; gap: 0.125rem; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 0.75rem 1rem 1rem; }
+  .msg-fil .bulles::before { content: ""; flex: 1 1 auto; }
   .msg-fil .bulle { max-width: 82%; padding: 0.625rem 0.875rem; border-radius: 1.25rem; font-size: 1rem; line-height: 1.4; }
   .msg-fil .bulle:not(.suite) { margin-top: 0.5rem; }
   .msg-fil .bulle.sortante.suite { border-start-end-radius: 0.375rem; }
@@ -3901,27 +3927,48 @@ html.dark {
   .msg-contact[hidden] { display: none; }
   .msg-materiel .field-error { color: var(--destructive); font-size: 0.875rem; }
 
-  /* Clavier : sans carte, numéro en grand, touches rondes, bouton d’appel vert rond. */
+  /* Nouveau message : champ « À » en haut, contacts qui défilent, saisie collée en bas. */
+  .nouveau-texte.msg-materiel { flex: 1 1 auto; min-height: 0; height: 100%; gap: 0; overflow: hidden; }
+  .nouveau-texte.msg-materiel .msg-contacts { flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; }
+
+  /* Clavier : remplit la hauteur, pavé ancré en bas, espace libre au-dessus du numéro. */
+  body[data-canal="telephone"]:has(.tel-clavier-materiel) #admin-main {
+    padding: 0 env(safe-area-inset-right, 0px) 0 env(safe-area-inset-left, 0px);
+  }
+  .telephone-materiel:has(.tel-clavier-materiel),
+  .telephone-materiel:has(.tel-clavier-materiel) .telephone-corps {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: hidden;
+  }
   .composeur.tel-clavier-materiel {
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    flex: 1 1 auto;
+    align-self: center;
     gap: 0;
     width: 100%;
     max-width: 24rem;
+    min-height: 0;
     margin-inline: auto;
-    padding: 0.5rem 1rem 0;
+    padding: 0.5rem 1rem calc(1.25rem + var(--tel-bas));
     border: 0;
     border-radius: 0;
     background: transparent;
   }
-  .tel-clavier-materiel .tel-affichage { grid-template-columns: 3rem minmax(0, 1fr) 3rem; gap: 0; min-height: 4.5rem; }
+  .tel-clavier-materiel .tel-affichage { flex: none; grid-template-columns: 3rem minmax(0, 1fr) 3rem; gap: 0; min-height: 4.5rem; }
   .tel-clavier-materiel .tel-champ { font-size: clamp(1.25rem, 6.8vw, 2rem); letter-spacing: 0; }
   .tel-clavier-materiel .tel-champ::placeholder { font-size: 1.125rem; }
-  .tel-clavier-materiel .tel-touches { gap: 0.25rem 0; margin-top: 0.5rem; }
+  .tel-clavier-materiel .tel-touches { flex: none; gap: 0.25rem 0; margin-top: 0.5rem; }
   .tel-clavier-materiel .tel-touche {
     position: relative;
     justify-self: center;
-    width: clamp(4.25rem, 12dvh, 5.25rem);
-    height: clamp(4.25rem, 12dvh, 5.25rem);
-    min-height: 0;
+    width: clamp(3.5rem, 8dvh, 4.25rem);
+    height: clamp(3.5rem, 8dvh, 4.25rem);
+    min-height: 3.5rem;
     padding: 0;
     border-radius: 50%;
     background: transparent;
@@ -3933,7 +3980,7 @@ html.dark {
   .tel-clavier-materiel .tel-touche-chiffre { font-size: 2rem; font-weight: 400; line-height: 1.05; }
   .tel-clavier-materiel .tel-touche-lettres { min-height: 0.75rem; font-size: 0.625rem; line-height: 1.2; }
   .tel-clavier-materiel svg.tel-touche-lettres { margin-top: 0.125rem; }
-  .tel-appel-zone { display: grid; place-items: center; padding: 1rem 0 0.75rem; }
+  .tel-appel-zone { flex: none; display: grid; place-items: center; padding: 0.75rem 0 0; }
   .tel-appel-vert {
     --md-filled-icon-button-container-color: var(--appel-vert);
     --md-filled-icon-button-icon-color: #ffffff;
