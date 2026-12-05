@@ -3438,6 +3438,10 @@ html.dark #admin-main a.tel-rond:link, html.dark #admin-main a.tel-rond:visited 
 /* Mon numéro. */
 .tel-mon-numero { display: grid; gap: 0.75rem; max-width: 40rem; min-width: 0; }
 .tel-retour { justify-self: start; }
+@media (max-width: 47.99rem) {
+  /* L’en-tête offre déjà Retour : pas de second bouton dans la page. */
+  .tel-retour { display: none; }
+}
 .numero-carte .etiquette { margin: 0; font-size: 1rem; }
 .numero-carte .fait-valeur {
   margin: 0.125rem 0 0.5rem;
