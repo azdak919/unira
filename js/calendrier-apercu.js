@@ -143,6 +143,9 @@ function ligneRendezVous(rdv, aujourdhui, ouvert) {
   </li>`;
 }
 
+const ICONE_AJOUTER = `<svg class="icone-ajouter" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 6v12M6 12h12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>`;
+const ICONE_FERMER = `<svg class="icone-fermer" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>`;
+
 function formulaireRappel(aujourdhui, ouvert) {
   if (!ouvert) return "";
   return `<form class="calendrier-ajout" id="rappel-accueil" data-action="rappel-accueil" novalidate>
@@ -187,7 +190,9 @@ export function htmlCalendrierApercu({ rendezvous, aujourdhui, etat, ancreAgenda
   const enGros = jourCourant
     ? `<p class="calendrier-date-jour" aria-label="Aujourd’hui : ${echapper(libelleDate(aujourdhui, false))}"><span class="calendrier-gros-chiffre" aria-hidden="true">${jourCourant.jour}</span><span class="calendrier-gros-texte" aria-hidden="true"><strong>${echapper(JOURS_LONGS[jourCourant.utc.getUTCDay()])}</strong><span>${echapper(MOIS_LONGS[jourCourant.mois - 1])} ${jourCourant.annee}</span></span><time class="calendrier-horloge" data-horloge aria-label="Heure : ${echapper(heureActuelle(maintenant))}">${echapper(heureActuelle(maintenant))}</time></p>`
     : "";
-  const libelleAjout = courant.ajout ? "Fermer" : "+ Rappel";
+  const libelleAjout = courant.ajout
+    ? `${ICONE_FERMER}<span class="pilule-texte">Fermer</span>`
+    : `${ICONE_AJOUTER}<span class="pilule-texte">Rappel</span>`;
   const ariaAjout = courant.ajout ? "Fermer le formulaire" : "Ajouter un rappel";
   return `<section class="panel calendrier-apercu" id="calendrier-apercu" aria-labelledby="calendrier-titre">
     <header class="calendrier-entete">
@@ -197,7 +202,7 @@ export function htmlCalendrierApercu({ rendezvous, aujourdhui, etat, ancreAgenda
       </div>
       <p class="calendrier-actions">
         <a class="lien-texte" href="${echapper(ancreAgenda)}">Voir l’agenda</a>
-        <button type="button" class="lien-texte" id="cal-ajout" data-cal-ajout aria-expanded="${courant.ajout ? "true" : "false"}" aria-label="${ariaAjout}"${courant.ajout ? ` aria-controls="rappel-accueil"` : ""}>${libelleAjout}</button>
+        <button type="button" class="lien-texte btn-avec-icone" id="cal-ajout" data-cal-ajout aria-expanded="${courant.ajout ? "true" : "false"}" aria-label="${ariaAjout}"${courant.ajout ? ` aria-controls="rappel-accueil"` : ""}>${libelleAjout}</button>
       </p>
     </header>
     <div class="calendrier-ruban" role="group" aria-label="Semaine du ${echapper(libelleDate(debut, false))} au ${echapper(libelleDate(fin, false))}">${ruban}</div>

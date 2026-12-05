@@ -69,7 +69,8 @@ test("le sélecteur a le rayon imbriqué, la hauteur mobile et les requêtes d�
   assert.match(css, /@media \(forced-colors: active\)/);
   assert.match(css, /@media \(prefers-reduced-motion: reduce\)/);
   assert.match(css, /@media \(hover: hover\)/);
-  assert.match(css, /html\.leger \.segmente-piste/);
+  assert.doesNotMatch(css, /html\.leger/);
+  assert.match(css, /prefers-reduced-transparency: reduce/);
   assert.match(css, /inset 0 -3px 0 var\(--prune\)/);
   assert.match(css, /#f0c4e4/);
 });
