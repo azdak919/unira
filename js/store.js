@@ -1253,16 +1253,16 @@ function accesValide(acces, aujourdhui) {
   return !fin || !aujourdhui || fin >= aujourdhui;
 }
 
+// L’organisme du bouton et des validateurs de recours : relais.organisme, sinon l’accès d’accompagnement.
+export function organismeRelais(personne) {
+  return String(personne?.relais?.organisme || accesEquipeSoins(personne || {})?.organisme || EQUIPE_SOINS.organisme).trim();
+}
+
 // Le personnel actif de l’organisme du dossier : tout membre dont l’emploi est actif.
 // Les accès du dossier (acces) et la liste du personnel (COLLEGUES_DEMO) restent les seules sources.
 export function personnelActif(personne, personnel = COLLEGUES_DEMO) {
-  const organisme = accesEquipeSoins(personne)?.organisme || EQUIPE_SOINS.organisme;
+  const organisme = organismeRelais(personne);
   return personnel.filter((membre) => membre.organisme === organisme && emploiActif(membre));
-}
-
-// L’organisme qui suit le dossier : celui de l’accès d’accompagnement, le même que le personnel qui valide.
-export function organismeDuDossier(personne) {
-  return accesEquipeSoins(personne)?.organisme || EQUIPE_SOINS.organisme;
 }
 
 // Les intervenants actifs au dossier : désignés sur l’accès de l’organisme, accès
@@ -1309,7 +1309,7 @@ export function preparerRecuperation(personnes, personneId, voie, moment, choix 
   const relais = personne.relais || {};
   const recuperation = {
     voie,
-    organisme: organismeDuDossier(personne),
+    organisme: organismeRelais(personne),
     confiance: relais.confiance || "",
     etat: "prete",
     date: moment.date,
@@ -1334,6 +1334,14 @@ export function poserPremiereCle(personnes, personneId, intervenant, moment, per
   if (!peutValiderRecuperation(personne, nom, personnel)) {
     noterAcces(personne, moment, `Récupération : clé refusée, ${nom} n’est pas actif dans l’organisme`);
     return { ok: false, erreur: "inactif" };
+  }
+  // Si la personne a choisi un intervenant encore actif au dossier, c’est lui qui pose la première clé.
+  if (rec.voie === "intervenant") {
+    const choisi = intervenantsActifs(personne, moment.date, personnel).find((item) => item.id === rec.intervenant?.id);
+    if (choisi && choisi.nom !== nom) {
+      noterAcces(personne, moment, `Récupération : clé refusée, en attente de ${choisi.nom}`);
+      return { ok: false, erreur: "choisi" };
+    }
   }
   rec.etat = "premiere-cle";
   rec.premiereCle = { nom, date: moment.date, heure: moment.heure };
@@ -1363,18 +1371,6 @@ export function poserDeuxiemeCle(personnes, personneId, champs, moment, collegue
   rec.date = moment.date;
   rec.heure = moment.heure;
   noterAcces(personne, moment, `Récupération confirmée à deux clés : ${rec.premiereCle.nom} et ${collegue.nom}`);
-  return { ok: true, personne };
-}
-
-// Ancien raccourci, gardé pour les données existantes : passe par les deux clés.
-export function confirmerRecuperation(personnes, personneId, moment) {
-  const personne = trouverPersonne(personnes, personneId);
-  if (!personne?.recuperation || personne.recuperation.etat === "confirmee") {
-    return { ok: false, erreur: "etat" };
-  }
-  personne.recuperation.etat = "confirmee";
-  personne.recuperation.date = moment.date;
-  personne.recuperation.heure = moment.heure;
   return { ok: true, personne };
 }
 

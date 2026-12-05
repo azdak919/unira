@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test from "node:test";
 
 import scenario from "../data/scenario.json" with { type: "json" };
@@ -7,7 +8,7 @@ import {
   COLLEGUES_DEMO,
   accesEquipeSoins,
   intervenantsActifs,
-  organismeDuDossier,
+  organismeRelais,
   personnelActif,
   personnesInitiales,
   peutValiderRecuperation,
@@ -169,11 +170,42 @@ test("les deux clés valident aussi sans intervenant désigné : le personnel ac
   assert.equal(personne.recuperation.etat, "confirmee");
 });
 
-test("le bouton et la récupération nomment l’organisme du dossier, pas un relais distinct", () => {
+test("le nom de l’organisme vient de relais.organisme, sinon de l’accès d’accompagnement", () => {
   const { personnes, personne } = dossier();
-  personne.relais = { organisme: "Lauberivière", confiance: "" };
-  assert.equal(organismeDuDossier(personne), "Maison des Berges");
+  assert.equal(organismeRelais(personne), "Maison des Berges");
   assert.equal(preparerRecuperation(personnes, "mathieu", "relais", moment).ok, true);
   assert.equal(personne.recuperation.organisme, "Maison des Berges");
-  assert.equal(recuperationAvec(personne, AUJOURDHUI), "Maison des Berges");
+  personne.relais = { organisme: "Lauberivière", confiance: "" };
+  assert.equal(organismeRelais(personne), "Lauberivière");
+  assert.equal(preparerRecuperation(personnes, "mathieu", "relais", moment).ok, true);
+  assert.equal(personne.recuperation.organisme, "Lauberivière");
+  delete personne.relais;
+  assert.equal(organismeRelais(personne), "Maison des Berges");
+});
+
+test("si un intervenant est choisi, c’est lui qui pose la première clé", () => {
+  const { personnes, personne } = dossier();
+  preparerRecuperation(personnes, "mathieu", "intervenant", moment, { intervenant: "col-marc" });
+  assert.equal(poserPremiereCle(personnes, "mathieu", "Samira Nguyen", moment).erreur, "choisi");
+  assert.equal(personne.recuperation.etat, "prete");
+  assert.equal(poserPremiereCle(personnes, "mathieu", "Marc-André Lavoie", moment).ok, true);
+});
+
+test("si l’intervenant choisi part, un autre membre actif du personnel peut poser la première clé", () => {
+  const { personnes } = dossier();
+  preparerRecuperation(personnes, "mathieu", "intervenant", moment, { intervenant: "col-marc" });
+  const personnel = equipePersonnel();
+  personnel.find((membre) => membre.id === "col-marc").emploi = { actif: false };
+  assert.equal(poserPremiereCle(personnes, "mathieu", "Samira Nguyen", moment, personnel).ok, true);
+});
+
+test("le raccourci de confirmation à une seule clé n’existe plus", async () => {
+  const store = await import("../js/store.js");
+  assert.equal("confirmerRecuperation" in store, false);
+});
+
+test("côté intervenant, le texte En attente remplace le bouton Clé 1 si une autre personne a été choisie", () => {
+  const app = readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
+  assert.match(app, /En attente de \$\{echapper\(attendu\)\}/);
+  assert.match(app, /choisiEncore && rec\.intervenant\?\.nom !== nomIntervenant\(\)/);
 });

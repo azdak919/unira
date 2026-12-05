@@ -48,7 +48,7 @@ import {
   ajouterLettre,
   COLLEGUES_DEMO,
   intervenantsActifs,
-  organismeDuDossier,
+  organismeRelais,
   personnelActif,
   recuperationAvec,
   poserDeuxiemeCle,
@@ -1181,7 +1181,7 @@ function panneauRecuperation(personne, role, options = {}) {
     const actions = htmlChoixRecuperation({
       intervenants: intervenantsActifs(personne, aujourdhui),
       listeOuverte: recuperationListeOuverte,
-      organisme: organismeDuDossier(personne),
+      organisme: organismeRelais(personne),
       confiance: relais.confiance,
     });
     return `<section class="section" id="recuperation"><h2>Retrouver mon accès</h2>${etat ? `<p>${echapper(etat)}</p>` : ""}${rec?.etat === "confirmee" ? "" : actions}</section>`;
@@ -1210,8 +1210,12 @@ function panneauRecuperation(personne, role, options = {}) {
         <div class="actions"><button class="btn primary" type="submit">Confirmer la deuxième clé</button></div>
       </form>`;
   } else {
-    corps = `<p>Préparée avec ${echapper(avec)} ${echapper(formaterAvecArticle(rec.date, rec.heure))}.</p>
-      <div class="actions"><button type="button" class="btn primary" data-premiere-cle="${echapper(personne.id)}">Clé 1 : j’ai vérifié l’identité avec la personne</button></div>`;
+    const choisiEncore = rec.voie === "intervenant" && intervenantsActifs(personne, aujourdhui).some((item) => item.id === rec.intervenant?.id);
+    const attendu = choisiEncore && rec.intervenant?.nom !== nomIntervenant() ? rec.intervenant.nom : "";
+    const action = attendu
+      ? `<p class="meta">En attente de ${echapper(attendu)}.</p>`
+      : `<div class="actions"><button type="button" class="btn primary" data-premiere-cle="${echapper(personne.id)}">Clé 1 : j’ai vérifié l’identité avec la personne</button></div>`;
+    corps = `<p>Préparée avec ${echapper(avec)} ${echapper(formaterAvecArticle(rec.date, rec.heure))}.</p>${action}`;
   }
   return options.sansTitre
     ? `<section class="recuperation-corps" id="recuperation" aria-label="Récupération à double clé">${regle}${corps}</section>`
@@ -4150,7 +4154,11 @@ function onClic(event) {
     const resultat = poserPremiereCle(personnes, premiereCle.dataset.premiereCle, nomIntervenant(), momentDemo(scenario));
     if (!resultat.ok) {
       sauvegarder();
-      toast(resultat.erreur === "inactif" ? "Seul le personnel actif de l’organisme peut poser une clé." : "Préparez d’abord la récupération avec la personne.");
+      const messages = {
+        inactif: "Seul le personnel actif de l’organisme peut poser une clé.",
+        choisi: `En attente de ${trouverPersonne(personnes, premiereCle.dataset.premiereCle)?.recuperation?.intervenant?.nom || "l’intervenant choisi"}.`,
+      };
+      toast(messages[resultat.erreur] || "Préparez d’abord la récupération avec la personne.");
       return;
     }
     sauvegarder();
