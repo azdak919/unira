@@ -1,4 +1,4 @@
-/* Démo Unira — AGPL-3.0-or-later. Copyright (C) 2026 Azdak.
+/* Démo Unira — AGPL-3.0-or-later. Copyright (C) 2026 Charles Tison.
    Défi ALTCHA (preuve de travail SHA-256) signé par HMAC. Le navigateur cherche
    le nombre ; le serveur ne calcule qu’un condensé et une signature. */
 

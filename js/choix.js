@@ -1,4 +1,4 @@
-/* Démo Unira — AGPL-3.0-or-later. Copyright (C) 2026 Azdak.
+/* Démo Unira — AGPL-3.0-or-later. Copyright (C) 2026 Charles Tison.
    Cases à cocher et précision « Autre », pour les choix répétitifs. */
 
 import { echapper } from "./texte.js";

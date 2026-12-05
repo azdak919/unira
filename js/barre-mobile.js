@@ -1,4 +1,4 @@
-/* Démo Unira — AGPL-3.0-or-later. Copyright (C) 2026 Azdak.
+/* Démo Unira — AGPL-3.0-or-later. Copyright (C) 2026 Charles Tison.
    Navigation du téléphone, comme une application :
    - une barre d’onglets en bas (4 outils + « Plus »), à portée du pouce ;
    - « Plus » ouvre un panneau avec toutes les applis en grille et les réglages ;

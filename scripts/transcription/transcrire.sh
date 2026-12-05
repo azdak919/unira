@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Démo Unira — AGPL-3.0-or-later. Copyright (C) 2026 Azdak.
+# Démo Unira — AGPL-3.0-or-later. Copyright (C) 2026 Charles Tison.
 # Prototype local : transcrit un message vocal avec whisper.cpp, sur cette machine seulement,
 # puis le convertit au format de la boîte vocale d’Unira (mots incertains entre [[ ]]).
 # Les fichiers intermédiaires sont dans un dossier temporaire effacé à la fin.

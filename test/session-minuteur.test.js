@@ -1,4 +1,4 @@
-/* Démo Unira — AGPL-3.0-or-later. Copyright (C) 2026 Azdak.
+/* Démo Unira — AGPL-3.0-or-later. Copyright (C) 2026 Charles Tison.
    Session fermée après 10 minutes sans activité (30 côté intervenant), renouvelée par l’activité,
    en pause pendant un appel ou une rédaction, avec un plafond absolu. */
 

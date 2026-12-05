@@ -1,4 +1,4 @@
-/* Démo Unira — AGPL-3.0-or-later. Copyright (C) 2026 Azdak.
+/* Démo Unira — AGPL-3.0-or-later. Copyright (C) 2026 Charles Tison.
    Garde-fous de la retouche visuelle (passe « unslop ») : deux graisses, pas de
    libellés en capitales espacées, espacements sur la grille de 4 px, prune réservé. */
 

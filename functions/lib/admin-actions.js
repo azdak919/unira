@@ -1,4 +1,4 @@
-/* Démo Unira — AGPL-3.0-or-later. Copyright (C) 2026 Azdak.
+/* Démo Unira — AGPL-3.0-or-later. Copyright (C) 2026 Charles Tison.
    Actions de l’espace d’administration. Le jeton signé n’est pas journalisé. */
 
 import { noterJournal } from "./journal.js";

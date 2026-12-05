@@ -1,4 +1,4 @@
-/* Démo Unira — AGPL-3.0-or-later. Copyright (C) 2026 Azdak.
+/* Démo Unira — AGPL-3.0-or-later. Copyright (C) 2026 Charles Tison.
    Réglages de la démonstration. Valeurs courtes, aucun secret. */
 
 import { etatLocal } from "./etat.js";

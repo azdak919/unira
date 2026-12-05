@@ -1,4 +1,4 @@
-/* Démo Unira — AGPL-3.0-or-later. Copyright (C) 2026 Azdak.
+/* Démo Unira — AGPL-3.0-or-later. Copyright (C) 2026 Charles Tison.
    Limitation de débit légère. L’adresse n’est pas conservée : seule une empreinte
    sert de clé, dans le cache HTTP ou, à défaut, dans la mémoire de l’isolat. */
 

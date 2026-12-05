@@ -1,4 +1,4 @@
-/* Démo Unira — AGPL-3.0-or-later. Copyright (C) 2026 Azdak.
+/* Démo Unira — AGPL-3.0-or-later. Copyright (C) 2026 Charles Tison.
    Espace d’administration : comptes, liens, journal et réglages. */
 
 import { DUREES_LIEN } from "./liens.js";

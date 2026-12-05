@@ -1,4 +1,4 @@
-/* Démo Unira — AGPL-3.0-or-later. Copyright (C) 2026 Azdak.
+/* Démo Unira — AGPL-3.0-or-later. Copyright (C) 2026 Charles Tison.
    Sons du téléphone, synthétisés sur place (Web Audio) : aucun fichier, aucune licence, rien
    de téléchargé. Tonalités des touches (DTMF, comme un vrai clavier), tonalité de retour
    d’appel nord-américaine (440 + 480 Hz, 2 s de son, 4 s de silence) et petit signal de fin.

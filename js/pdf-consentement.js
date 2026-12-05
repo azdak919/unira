@@ -1,4 +1,4 @@
-/* Démo Unira — AGPL-3.0-or-later. Copyright (C) 2026 Azdak.
+/* Démo Unira — AGPL-3.0-or-later. Copyright (C) 2026 Charles Tison.
    PDF minimal, produit dans le navigateur. Police standard, aucun service externe. */
 
 const WINANSI = new Map([

@@ -1,4 +1,4 @@
-/* Démo Unira — AGPL-3.0-or-later. Copyright (C) 2026 Azdak.
+/* Démo Unira — AGPL-3.0-or-later. Copyright (C) 2026 Charles Tison.
    Boîte vocale : les messages laissés au numéro de la personne, avec leur transcription.
    - On y arrive par la carte « Boîte vocale » du Téléphone, ou en composant 1 (comme sur un
      cellulaire) ou son propre numéro, puis Appeler.

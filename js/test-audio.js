@@ -1,4 +1,4 @@
-/* Démo Unira — AGPL-3.0-or-later. Copyright (C) 2026 Azdak.
+/* Démo Unira — AGPL-3.0-or-later. Copyright (C) 2026 Charles Tison.
    Tester l’audio : choisir le micro et la sortie (haut-parleurs, casque) parmi les appareils
    branchés, avec les autorisations du navigateur.
    - Le micro s’ouvre dès le clic sur « Tester l’audio » : ce clic est le geste qui le demande, et

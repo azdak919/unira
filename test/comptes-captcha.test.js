@@ -243,7 +243,9 @@ test("la page de connexion montre la demande, ALTCHA en français et une politiq
   assert.match(page.texte, /src="\/js\/connexion-compte\.js"/);
   assert.doesNotMatch(page.texte, /src="https?:/);
   assert.match(page.texte, /Stockage temporaire/);
-  assert.doesNotMatch(page.texte, /tison\.pro|Charles/i);
+  assert.match(page.texte, /aria-label="Copyleft"/);
+  assert.match(page.texte, /Charles Tison/);
+  assert.doesNotMatch(page.texte, /tison\.pro|azdak-qc@proton\.me/i);
   const politique = page.reponse.headers.get("content-security-policy");
   assert.match(politique, /script-src 'self'/);
   assert.match(politique, /form-action 'self'/);

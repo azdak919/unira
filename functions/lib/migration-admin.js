@@ -1,4 +1,4 @@
-/* Démo Unira — AGPL-3.0-or-later. Copyright (C) 2026 Azdak.
+/* Démo Unira — AGPL-3.0-or-later. Copyright (C) 2026 Charles Tison.
    Migration idempotente de l’espace d’administration.
    Le texte suit schema/002_admin.sql. Aucun secret n’y figure. */
 

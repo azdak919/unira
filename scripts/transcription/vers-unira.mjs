@@ -1,4 +1,4 @@
-/* Démo Unira — AGPL-3.0-or-later. Copyright (C) 2026 Azdak.
+/* Démo Unira — AGPL-3.0-or-later. Copyright (C) 2026 Charles Tison.
    Prototype : convertit la sortie JSON complète de whisper.cpp (whisper-cli -ojf) au format de
    la boîte vocale d’Unira. Les mots dont le modèle doute (probabilité sous le seuil) deviennent
    [[mot]] : la page les souligne. Rien n’est envoyé nulle part.

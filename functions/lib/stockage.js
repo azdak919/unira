@@ -1,4 +1,4 @@
-/* Démo Unira — AGPL-3.0-or-later. Copyright (C) 2026 Azdak.
+/* Démo Unira — AGPL-3.0-or-later. Copyright (C) 2026 Charles Tison.
    Comptes dans D1 quand UNIRA_DB est relié, sinon dans une mémoire d’isolat. */
 
 import { etatLocal } from "./etat.js";
