@@ -196,6 +196,7 @@ import { memoriserRetour, transmettreRetour } from "./retours.js";
 import { demarrerMinuteur } from "./minuteur-session.js";
 import { demarrerBarreMobile, libelleCourt, rendreBarreMobile } from "./barre-mobile.js";
 import { demarrerAppli, destinationFermeture } from "./appli.js";
+import { demarrerTestAudio } from "./test-audio.js";
 import { arreterSonnerie, demarrerSonnerie, jouerFinAppel, jouerTouche, reglerVolumeSonnerie } from "./sons-appel.js";
 import {
   CHAMPS_SAISIE,
@@ -1057,7 +1058,7 @@ function clavierTelephone(suspendu) {
   return `<section class="composeur panel" id="composeur"><h2>Composer un numéro</h2>
     <div class="field"><label for="numero-compose">Numéro à appeler</label><div class="compose-ligne"><input id="numero-compose" inputmode="tel" autocomplete="off" maxlength="20" value="${echapper(numeroCompose)}"${bloque}><button type="button" class="btn" data-effacer-touche${bloque}>Effacer</button></div></div>
     <div class="clavier" role="group" aria-label="Clavier téléphonique">${boutons}</div>
-    <div class="actions"><button type="button" class="btn primary" data-appeler-numero${bloque}>Appeler</button></div>
+    <div class="actions"><button type="button" class="btn primary" data-appeler-numero${bloque}>Appeler</button><button type="button" class="btn" data-tester-audio>Tester l’audio</button></div>
   </section>`;
 }
 
@@ -5043,6 +5044,7 @@ function demarrer() {
   demarrerMinuteur({ toast, avantDeconnexion: enregistrerBrouillonCourant, raisonPause: raisonPauseSession });
   demarrerBarreMobile({ reduitMouvement });
   demarrerAppli({ toast, avantDeconnexion: enregistrerBrouillonCourant });
+  demarrerTestAudio({ toast });
   // Fermer l’onglet ou recharger garde aussi le brouillon.
   window.addEventListener("pagehide", () => { enregistrerBrouillonCourant(); });
   afficher();

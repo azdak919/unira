@@ -3,6 +3,7 @@
    Un seul Échap ne quitte pas. Deux Échap rapprochés, oui. */
 
 import { CLE_BROUILLONS_SAISIE } from "./brouillons-saisie.js";
+import { CLE_AUDIO } from "./test-audio.js";
 import { CLE_STOCKAGE } from "./store.js";
 
 export const URL_SORTIE = "/sortie/";
@@ -32,6 +33,8 @@ export function effacerEtatLocal(stockageSession, stockageLocal) {
   try { stockageLocal?.removeItem(CLE_STOCKAGE); } catch { /* navigation quand même */ }
   // Les brouillons de notes, textos et Support partent aussi.
   try { stockageLocal?.removeItem(CLE_BROUILLONS_SAISIE); } catch { /* navigation quand même */ }
+  // Et les choix de micro et de sortie (identifiants d’appareils).
+  try { stockageLocal?.removeItem(CLE_AUDIO); } catch { /* navigation quand même */ }
 }
 
 export async function verrouillerSession(envoyer, attenteMs = ATTENTE_DECONNEXION_MS) {
