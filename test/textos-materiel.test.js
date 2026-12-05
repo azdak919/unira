@@ -91,7 +91,13 @@ test("style : tout est limité au petit écran, jetons Material, bouton vert ron
   assert.equal((bloc.match(/@media/g) || []).length, 1, "aucune règle hors du petit écran");
   assert.match(bloc, /\.messagerie-materiel \{ container-type: normal;/, "le conteneur de bureau couperait le bouton fixe");
   assert.match(bloc, /\.msg-bouton-nouveau \{[^}]*position: fixed;[^}]*right: calc\(1rem \+ env\(safe-area-inset-right, 0px\)\);[^}]*bottom: calc\(var\(--tel-bas\) \+ 1rem\)/s);
-  assert.match(bloc, /\.msg-saisie \{\s*position: sticky;\s*bottom: 0;/);
+  assert.match(bloc, /\.msg-saisie \{\s*position: relative;/);
+  assert.match(bloc, /--ecran-hauteur: 100dvh/);
+  assert.match(bloc, /height: var\(--ecran-hauteur, 100dvh\)/);
+  assert.match(bloc, /\.msg-fil \.bulles \{[^}]*overflow: auto/s);
+  assert.match(bloc, /\.composeur\.tel-clavier-materiel \{[^}]*justify-content: flex-end/s);
+  assert.match(bloc, /padding: 0\.5rem 1rem calc\(1\.25rem \+ var\(--tel-bas\)\)/);
+  assert.match(bloc, /clamp\(3\.5rem, 8dvh, 4\.25rem\)/);
   assert.match(bloc, /padding: 0\.5rem 0\.75rem calc\(0\.5rem \+ var\(--tel-bas\)\)/);
   assert.match(bloc, /body\.clavier-ouvert \{ --tel-bas: var\(--clavier-recouvrement, 0px\); \}/);
   assert.match(bloc, /body\.clavier-ouvert \.barre-onglets \{ display: none; \}/);
@@ -105,7 +111,10 @@ test("comportements : titre de l’en-tête, clavier virtuel, Entrée, envoi, pa
   assert.match(app, /function titreMobileTextos\(route\)[\s\S]*"Nouveau message"/);
   assert.match(app, /const titre = titreMobileTextos\(route\) \|\| titreDe\(route\);/);
   assert.match(app, /window\.visualViewport\?\.addEventListener\("resize", majClavierVirtuel\)/);
+  assert.match(app, /window\.visualViewport\?\.addEventListener\("scroll", majClavierVirtuel\)/);
+  assert.match(app, /"--ecran-hauteur"/);
   assert.match(app, /document\.body\.classList\.toggle\("clavier-ouvert", saisie\)/);
+  assert.match(app, /querySelector\("\.msg-fil \.bulles"\)/);
   assert.match(app, /zone\.classList\.contains\("msg-materiel"\)/, "petit écran : Entrée passe à la ligne");
   assert.match(app, /bouton\.disabled = !\(texte && destinataire\)/);
   assert.match(app, /document\.addEventListener\("remove", \(event\) => \{[\s\S]*retirerDestinataire\(\)/);
