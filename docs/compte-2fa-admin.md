@@ -6,7 +6,7 @@ La demande suit le modèle de l’inscription Google : un écran par action, bou
 
 | Étape | Contenu |
 | --- | --- |
-| 1. Votre nom | nom d’affichage |
+| 1. Prénom et nom | prénom, nom de famille (lettres, traits d’union, apostrophes) |
 | 2. Type d’accès | usager ou intervenant |
 | 3. Votre courriel / Votre identifiant | un courriel valide est exigé pour tout type sauf usager |
 | 4. Mot de passe | mot de passe et confirmation |

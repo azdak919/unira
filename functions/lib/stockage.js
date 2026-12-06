@@ -30,6 +30,8 @@ function normaliser(ligne) {
   return {
     id: String(ligne.id),
     nom: String(ligne.nom),
+    prenom: ligne.prenom == null ? "" : String(ligne.prenom),
+    nom_famille: ligne.nom_famille == null ? "" : String(ligne.nom_famille),
     identifiant: String(ligne.identifiant),
     role: String(ligne.role),
     motif: ligne.motif == null ? "" : String(ligne.motif),
@@ -66,6 +68,9 @@ export const COLONNES_COMPTE = [
   // Confirmation du courriel (tous sauf usager) et nouvelle adresse en attente de son lien.
   ["courriel_confirme_le", "INTEGER"],
   ["courriel_attente", "TEXT"],
+  // Prénom et nom de famille séparés (nom garde « Prénom Nom » pour l’affichage).
+  ["prenom", "TEXT"],
+  ["nom_famille", "TEXT"],
 ];
 
 export const REQUETE_JOURNAL_COMPTE = `CREATE TABLE IF NOT EXISTS journal_compte (
@@ -129,6 +134,8 @@ function stockageMemoire(map) {
       if (!ligne) return;
       Object.assign(ligne, {
         nom: compte.nom,
+        prenom: compte.prenom ?? null,
+        nom_famille: compte.nom_famille ?? null,
         role: compte.role,
         motif: compte.motif || null,
         sel: compte.sel,
@@ -273,7 +280,7 @@ function stockageD1(db) {
   }
 
   const colonnes = "id, nom, identifiant, role, motif, sel, iterations, passe_hmac, statut, cree_le, decide_le";
-  const colonnesLecture = `${colonnes}, derniere_connexion_le, admin, totp_secret, totp_actif, totp_dernier, codes_secours, version_session, courriel_confirme_le, courriel_attente`;
+  const colonnesLecture = `${colonnes}, derniere_connexion_le, admin, totp_secret, totp_actif, totp_dernier, codes_secours, version_session, courriel_confirme_le, courriel_attente, prenom, nom_famille`;
 
   async function lire(suite, params, plusieurs) {
     await assurer();
@@ -311,7 +318,7 @@ function stockageD1(db) {
     async inserer(compte) {
       await assurer();
       await db.prepare(
-        `INSERT INTO comptes (${colonnes}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO comptes (${colonnes}, prenom, nom_famille) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       ).bind(
         compte.id,
         compte.nom,
@@ -324,6 +331,8 @@ function stockageD1(db) {
         compte.statut,
         compte.cree_le,
         compte.decide_le ?? null,
+        compte.prenom ?? null,
+        compte.nom_famille ?? null,
       ).run();
     },
     async decider(id, statut, decideLe) {
@@ -351,9 +360,11 @@ function stockageD1(db) {
     async rouvrir(compte) {
       await assurer();
       await db.prepare(
-        "UPDATE comptes SET nom = ?, role = ?, motif = ?, sel = ?, iterations = ?, passe_hmac = ?, statut = ?, cree_le = ?, decide_le = ?, courriel_confirme_le = NULL, courriel_attente = NULL WHERE id = ?",
+        "UPDATE comptes SET nom = ?, prenom = ?, nom_famille = ?, role = ?, motif = ?, sel = ?, iterations = ?, passe_hmac = ?, statut = ?, cree_le = ?, decide_le = ?, courriel_confirme_le = NULL, courriel_attente = NULL WHERE id = ?",
       ).bind(
         compte.nom,
+        compte.prenom ?? null,
+        compte.nom_famille ?? null,
         compte.role,
         compte.motif || null,
         compte.sel,

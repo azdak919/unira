@@ -64,15 +64,33 @@ function depuisBase64Longueur(texte) {
   }
 }
 
+// Prénom et nom de famille, en lettres : pas de pseudonyme, pas d’ambiguïté sur la personne.
+// Deux champs distincts, comme HumanName (given, family) de HL7 FHIR, pour les bases reliées plus tard.
+// Accents, espaces, traits d’union et apostrophes permis (Marie-Ève, O’Neil, Nguyen Van), comme
+// le recommande le W3C (« Personal names around the world ») ; aucune casse imposée.
+export const LONGUEUR_PARTIE_NOM = 50;
+const MOTIF_PARTIE_NOM = /^[\p{L}\p{M}]+(?:[ '’-][\p{L}\p{M}]+)*$/u;
+
+export function nettoyerPartieNom(valeur) {
+  return String(valeur ?? "").normalize("NFC").trim().replace(/\s+/g, " ");
+}
+
+export function partieNomValide(valeur) {
+  const propre = nettoyerPartieNom(valeur);
+  return [...propre].length <= LONGUEUR_PARTIE_NOM && MOTIF_PARTIE_NOM.test(propre);
+}
+
 export function validerDemande(champs) {
-  const nom = String(champs.nom ?? "").trim().replace(/\s+/g, " ");
+  const prenom = nettoyerPartieNom(champs.prenom);
+  const nomFamille = nettoyerPartieNom(champs.nom_famille);
+  const nom = [prenom, nomFamille].filter(Boolean).join(" ");
   const identifiant = normaliserIdentifiant(champs.identifiant);
   const role = champs.role === "intervenant" ? "intervenant" : champs.role === "membre" ? "membre" : "";
   const motif = String(champs.motif ?? "").trim().replace(/\s+/g, " ");
   const empreinte = String(champs.empreinte ?? "").trim().toLowerCase();
   const sel = String(champs.sel ?? "").trim();
   const iterations = Number(champs.iterations);
-  const nomOk = [...nom].length >= 1 && [...nom].length <= 80 && !/[\u0000-\u001f]/.test(nom);
+  const nomOk = partieNomValide(prenom) && partieNomValide(nomFamille);
   const motifOk = [...motif].length <= 400 && !/[\u0000-\u001f]/.test(motif);
   const ok = nomOk
     && identifiantRecevable(identifiant)
@@ -83,6 +101,7 @@ export function validerDemande(champs) {
     && /^[0-9a-f]{64}$/.test(empreinte);
   return {
     ok,
-    valeurs: { nom, identifiant, role, motif, sel, empreinte, iterations: ITERATIONS },
+    nomOk,
+    valeurs: { nom, prenom, nomFamille, identifiant, role, motif, sel, empreinte, iterations: ITERATIONS },
   };
 }

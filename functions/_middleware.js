@@ -586,7 +586,8 @@ async function traiterDemande(contexte) {
     antiRejeu: creerAntiRejeu(env, new URL(request.url).origin),
   });
   const valeursSaisies = {
-    nom: formulaire.get("nom"),
+    prenom: formulaire.get("prenom"),
+    nom_famille: formulaire.get("nom_famille"),
     identifiant: formulaire.get("identifiant"),
     role: formulaire.get("role"),
     motif: formulaire.get("motif"),
@@ -598,7 +599,7 @@ async function traiterDemande(contexte) {
     empreinte: formulaire.get("empreinte"),
     iterations: formulaire.get("iterations"),
   });
-  if (!validation.ok) return page({ statut: 400, erreur: "champs", valeurs: validation.valeurs });
+  if (!validation.ok) return page({ statut: 400, erreur: validation.nomOk ? "champs" : "nom", valeurs: validation.valeurs });
   const { valeurs } = validation;
   // Tout type de compte sauf usager : l’identifiant est un courriel, à confirmer par un lien.
   if (valeurs.role !== "membre" && !courrielValide(valeurs.identifiant)) return page({ statut: 400, erreur: "courriel", valeurs });
@@ -633,6 +634,8 @@ async function traiterDemande(contexte) {
     await stockage.rouvrir({
       id: existant.id,
       nom: valeurs.nom,
+      prenom: valeurs.prenom,
+      nom_famille: valeurs.nomFamille,
       role: valeurs.role,
       motif: valeurs.motif,
       sel: valeurs.sel,
@@ -656,6 +659,8 @@ async function traiterDemande(contexte) {
     await stockage.inserer({
       id: idNeuf,
       nom: valeurs.nom,
+      prenom: valeurs.prenom,
+      nom_famille: valeurs.nomFamille,
       identifiant: valeurs.identifiant,
       role: valeurs.role,
       motif: valeurs.motif,

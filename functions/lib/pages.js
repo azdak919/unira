@@ -692,6 +692,7 @@ function texteAlerte(erreur, vue) {
   if (erreur === "origine") return "La demande n’a pas pu être envoyée depuis cette page. Rechargez-la, puis réessayez.";
   if (erreur === "nip-bloque") return "Trop d’essais : par sécurité, le NIP de ce téléphone est effacé. Connectez-vous avec votre mot de passe, puis choisissez un nouveau NIP.";
   if (erreur === "courriel") return "Entrez un courriel valide.";
+  if (erreur === "nom") return "Entrez votre prénom et votre nom de famille, en lettres (traits d’union et apostrophes permis).";
   if (erreur === "lien-session") return "Reconnectez-vous pour renvoyer le lien.";
   if (erreur === "nip-efface") return "Le NIP de ce téléphone n’est plus valide. Connectez-vous avec votre mot de passe, puis choisissez un nouveau NIP.";
   return "";
@@ -806,6 +807,7 @@ export function htmlConnexion({
   // Assistant par étapes : une action par écran, la double authentification à la fin (tous sauf usager).
   const etapeInitiale = !erreur ? "nom"
     : erreur === "courriel" ? "identifiant"
+    : erreur === "nom" ? "nom"
     : valeurs.nom && valeurs.identifiant && role ? "mot"
     : "nom";
   const estCourriel = role === "intervenant";
@@ -813,9 +815,13 @@ export function htmlConnexion({
     ? `<form id="formulaire-demande" class="assistant" method="post" action="/connexion/demande" novalidate data-etape-initiale="${etapeInitiale}" ${SANS_GESTIONNAIRE}>
         <div class="progression" role="progressbar" aria-label="Progression de la demande" aria-valuemin="1" aria-valuemax="5" aria-valuenow="1" hidden><span></span></div>
         <section class="etape" data-etape="nom" aria-labelledby="titre-etape-nom">
-          <h2 id="titre-etape-nom" tabindex="-1">Votre nom</h2>
-          <label class="champ">Nom d’affichage
-            <input id="nom-demande" name="nom" type="text" maxlength="80" value="${echapper(valeurs.nom ?? "")}" required ${SANS_GESTIONNAIRE}>
+          <h2 id="titre-etape-nom" tabindex="-1">Prénom et nom</h2>
+          <p class="aide">Tels qu’ils figurent sur vos pièces d’identité.</p>
+          <label class="champ">Prénom
+            <input id="prenom-demande" name="prenom" type="text" autocomplete="given-name" autocapitalize="words" spellcheck="false" maxlength="50" value="${echapper(valeurs.prenom ?? "")}" required ${SANS_GESTIONNAIRE}>
+          </label>
+          <label class="champ">Nom de famille
+            <input id="nom-famille-demande" name="nom_famille" type="text" autocomplete="family-name" autocapitalize="words" spellcheck="false" maxlength="50" value="${echapper(valeurs.nomFamille ?? valeurs.nom_famille ?? "")}" required ${SANS_GESTIONNAIRE}>
           </label>
         </section>
         <section class="etape" data-etape="type" aria-labelledby="titre-etape-type">

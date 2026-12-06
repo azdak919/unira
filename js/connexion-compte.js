@@ -113,6 +113,12 @@ async function preparerConnexion(form) {
   return true;
 }
 
+// Même règle que le serveur (functions/lib/mots-de-passe.js) : lettres, espaces, traits d’union, apostrophes.
+const MOTIF_PARTIE_NOM = /^[\p{L}\p{M}]+(?:[ '’-][\p{L}\p{M}]+)*$/u;
+const partieNom = (valeur) => {
+  const propre = String(valeur ?? "").normalize("NFC").trim().replace(/\s+/g, " ");
+  return [...propre].length <= 50 && MOTIF_PARTIE_NOM.test(propre);
+};
 const MOTIF_COURRIEL = /^[^\s@<>"',;]+@[^\s@<>"',;]+\.[^\s@<>"',;]{2,}$/;
 
 /* Assistant de demande de compte : une action par écran (Suivant, Retour), progression discrète,
@@ -136,8 +142,8 @@ function creerAssistant(form) {
   const erreur = (texte, cible) => ({ texte, cible });
   const VALIDER = {
     nom() {
-      const nom = champ("#nom-demande").value.trim();
-      if (![...nom].length) return erreur("Entrez votre nom.", "#nom-demande");
+      if (!partieNom(champ("#prenom-demande").value)) return erreur("Entrez votre prénom, en lettres.", "#prenom-demande");
+      if (!partieNom(champ("#nom-famille-demande").value)) return erreur("Entrez votre nom de famille, en lettres.", "#nom-famille-demande");
       return null;
     },
     type() {

@@ -25,3 +25,9 @@ export async function avecCaptcha(chemin, options, env) {
   if ("altcha" in options.champs) return options;
   return { ...options, champs: { ...options.champs, altcha: await solutionCaptcha(env) } };
 }
+
+// « Prénom Nom de famille » → champs prenom et nom_famille du formulaire de demande.
+export function champsNom(nom) {
+  const [prenom = "", ...reste] = String(nom ?? "").trim().split(/\s+/);
+  return { prenom, nom_famille: reste.join(" ") };
+}
