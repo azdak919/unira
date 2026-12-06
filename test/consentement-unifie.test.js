@@ -28,30 +28,32 @@ test("un seul formulaire offre les quatre façons de consentir, en personne d’
   assert.match(page, /data-mode-panneau="document deja" hidden/);
 });
 
-test("chaque fonction a sa case, et Accès complet dit qu’il couvre les messages", () => {
+test("chaque module du site a sa case, dans l’ordre de la navigation", () => {
   const ids = ACCES_STANDARDS.map(([id]) => id);
-  for (const id of ["courrier", "papiers", "agenda", "demarches", "messages", "notes", "textos"]) assert.ok(ids.includes(id), id);
-  const page = htmlRecueilConsentement({ personneId: "mathieu", date: "2026-12-04", durees: DUREES_ACCES, motifs: CHOIX["motifs-acces"] });
-  assert.match(page, /Accès complet<\/strong> <span class="meta">Tout ce qui suit, y compris lire les messages \(courriel et messagerie texte\)/);
+  assert.deepEqual(ids, ["courriel", "textos", "telephone", "coffre", "courrier", "agenda", "demarches", "notes"]);
+  const page = htmlRecueilConsentement({ personneId: "mathieu", date: "2026-12-04", durees: DUREES_ACCES, motifs: CHOIX["motifs-acces"], organisme: "Maison des Berges" });
+  assert.match(page, /<strong>Accès complet<\/strong><\/span>/);
+  assert.doesNotMatch(page, /Tout ce qui suit|y compris/);
 });
 
-test("Accès complet et la case Messages ouvrent la lecture des messages", () => {
+test("Accès complet et chaque module ouvrent seulement ce qu’ils nomment", () => {
   const personnes = personnesInitiales(scenario);
   const seul = enregistrerDemandeAcces(personnes, "mathieu", {
-    elements: ["messages"], duree: "retrait", motif: "Suivi", consentementDejaDonne: true,
+    elements: ["courriel", "textos"], duree: "retrait", motif: "Suivi", consentementDejaDonne: true,
     lieu: "Comptoir", date: "2026-12-04", heure: "10:15",
   }, moment);
   assert.equal(seul.ok, true);
-  assert.equal(domaineCouvert(seul.personne, "messages"), true);
-  assert.equal(domaineCouvert(seul.personne, "courrier"), false);
+  assert.equal(domaineCouvert(seul.personne, "courriel"), true);
+  assert.equal(domaineCouvert(seul.personne, "textos"), true);
+  assert.equal(domaineCouvert(seul.personne, "telephone"), false);
 
   const autres = personnesInitiales(scenario);
   const complet = enregistrerDemandeAcces(autres, "mathieu", {
     elements: ["complet"], duree: "retrait", motif: "Suivi", consentementDejaDonne: true,
     lieu: "Comptoir", date: "2026-12-04", heure: "10:15",
   }, moment);
-  assert.equal(complet.acces.elements.includes("messages"), true);
-  assert.equal(domaineCouvert(complet.personne, "messages"), true);
+  assert.equal(complet.acces.elements.includes("courriel"), true);
+  assert.equal(domaineCouvert(complet.personne, "telephone"), true);
   assert.equal(domaineCouvert(complet.personne, "notes"), true);
 });
 

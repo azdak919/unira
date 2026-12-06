@@ -47,7 +47,7 @@ test("l’adresse s’écrit comme une adresse civique : le code Unira est l’a
   assert.deepEqual(lignesAdresse(mathieu), ["120, rue des Berges, app. U-1042", "Québec (Québec)"]);
   const fichiers = ["js/app.js", "js/specimens.js", "data/scenario.json"].map((f) => readFileSync(new URL(`../${f}`, import.meta.url), "utf8")).join("\n");
   assert.doesNotMatch(fichiers, /aux soins d’Unira/);
-  assert.match(readFileSync(new URL("../js/store.js", import.meta.url), "utf8"), /VERSION_STOCKAGE = 15/);
+  assert.match(readFileSync(new URL("../js/store.js", import.meta.url), "utf8"), /VERSION_STOCKAGE = 16/);
 });
 
 test("les attestations portent des dates complètes et l’échéance réelle", async () => {

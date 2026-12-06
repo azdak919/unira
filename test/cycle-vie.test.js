@@ -292,8 +292,8 @@ test("zone Compte : pastille d’état, Restaurer seulement si désactivé, pas 
   assert.match(htmlChoixRecuperation({ confiance: "Sophie Tremblay" }), /Avec ma personne de confiance/);
 });
 
-test("stockage : version 15, et une visite en version 14 migre sans rien perdre", () => {
-  assert.equal(VERSION_STOCKAGE, 15);
+test("stockage : version 16, et une visite en version 14 migre sans rien perdre", () => {
+  assert.equal(VERSION_STOCKAGE, 16);
   const anciennes = structuredClone(scenario.personnes).map((p) => {
     delete p.cycleVie;
     delete p.organismeCreateur;

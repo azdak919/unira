@@ -65,7 +65,7 @@ function heureLisible(heure) {
   return `${Number(morceaux[1])} h ${morceaux[2]}`;
 }
 
-const DETAIL_ACCES_COMPLET = "courrier, papiers, agenda, démarches, notes, lecture des messages (courriel et messagerie texte) et envoi de rappels par messagerie texte";
+const DETAIL_ACCES_COMPLET = "courriel, messagerie texte, téléphone et boîte vocale, coffre-fort, courrier, agenda, démarches et notes";
 
 function ligneAcces(champs) {
   const acces = String(champs.acces || "").trim();
@@ -84,7 +84,9 @@ export function texteConsentement(champs) {
   const lignes = [
     "Consentement",
     "",
-    `Je, ${champs.personne}, consens librement à ce que ${champs.organisme}${intervenant} consulte seulement ce qui suit, pour m’accompagner :`,
+    champs.equipe
+      ? `Je, ${champs.personne}, consens librement à ce que ${champs.organisme}${intervenant} et toute son équipe consultent seulement ce qui suit, pour m’accompagner :`
+      : `Je, ${champs.personne}, consens librement à ce que ${champs.organisme}${intervenant} consulte seulement ce qui suit, pour m’accompagner :`,
     ligneAcces(champs),
     `Durée : ${champs.duree}.`,
   ];

@@ -3,6 +3,7 @@
 
 import { echapper, extrait, formaterAdresse, formaterDateCourte, formaterDateLongue, formaterHeure, formaterMoment, htmlEtiquetteConfiance } from "./texte.js";
 import { CHOIX, htmlCases } from "./choix.js";
+import { htmlCarteDemandeElement } from "./acces-ui.js";
 import { LONGUEUR_NOM_DOSSIER, MAX_DOSSIERS_PERSO } from "./store.js";
 import {
   TIERS,
@@ -56,27 +57,10 @@ export function htmlControlesPartage(personne, element, type) {
   return `<div class="partage-controles"><label class="ligne-choix"><input type="checkbox" data-partage-cible="equipe" data-element-type="${echapper(type)}" data-element-id="${echapper(element.id)}"${equipe ? " checked" : ""}> Partager avec mon équipe d’accompagnement</label><label class="ligne-choix"><input type="checkbox" data-partage-cible="tiers" data-element-type="${echapper(type)}" data-element-id="${echapper(element.id)}"${tiers ? " checked" : ""}> Tiers autorisé</label>${select}</div>`;
 }
 
-export function htmlDemandes(personne, type, etiquette = "Demande") {
+export function htmlDemandes(personne, type, icone) {
   const demandes = demandesEnAttente(personne, type || "");
   if (!demandes.length) return "";
-  const cartes = demandes.map((demande) => {
-    const element = demande.elementType === "note"
-      ? (personne.notes || []).find((note) => note.id === demande.elementId)
-      : demande.elementType === "rendez-vous"
-        ? (personne.rendezvous || []).find((rdv) => rdv.id === demande.elementId)
-        : (personne.documents || []).find((document) => document.id === demande.elementId);
-    const qui = demande.demandeur === "tiers" ? libelleTiers(demande.tiersType) : "Votre équipe";
-    const pour = titreElement(element, demande.elementType);
-    return `<article class="panel demande-carte">
-      <p class="etiquette">${echapper(etiquette)}</p>
-      <p class="demande-phrase"><strong>${echapper(qui)}</strong> demande à voir : <strong>${echapper(pour)}</strong></p>
-      <p class="meta">Si vous acceptez, l’accès dure jusqu’à ce que vous le retiriez, dans Accès.</p>
-      <div class="actions">
-        <button type="button" class="btn primary acces-bouton" data-reponse-demande="${echapper(demande.id)}" data-decision="accepter">Accepter</button>
-        <button type="button" class="btn acces-bouton" data-reponse-demande="${echapper(demande.id)}" data-decision="refuser">Refuser</button>
-      </div>
-    </article>`;
-  }).join("");
+  const cartes = demandes.map((demande) => htmlCarteDemandeElement(demande, { icone })).join("");
   return `<div class="pile demandes-acces">${cartes}</div>`;
 }
 
