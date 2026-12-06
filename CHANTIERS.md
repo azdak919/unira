@@ -10,6 +10,7 @@ Fichier de passation entre IA (Claude Code, Codex, Cursor, OpenCode…). Détail
 - [Accès par module et journal des accès](#accès-par-module-et-journal-des-accès)
 - [Téléphone de la démo (Web/PWA) et future appli officielle](docs/telephone-demo.md)
 - [Gestionnaires de mots de passe](docs/gestionnaires.md)
+- [Compte, double authentification et administrateur](docs/compte-2fa-admin.md)
 - [Transcription des messages vocaux (serveur au Québec)](docs/transcription.md)
 
 ## Règles de travail (obligatoires pour toute IA)
@@ -280,3 +281,9 @@ Détails et références : [docs/journal-acces.md](docs/journal-acces.md).
 - Le journal de la démo s’écrit dans le navigateur. En production, l’écriture se fait côté serveur, au Québec, à chaque lecture, dans une table où l’application ne peut qu’ajouter (aucun `UPDATE` ni `DELETE` pour le rôle applicatif), et l’empreinte de la dernière entrée est ancrée hors de la base (la chaîne seule ne révèle pas le retrait des dernières entrées).
 - Heures : la démo inscrit l’heure locale ; la production inscrira aussi l’heure UTC.
 - Exportation du journal pour l’usager, durée de conservation à fixer et à faire valider.
+
+## Compte, double authentification et administrateur
+Voir [docs/compte-2fa-admin.md](docs/compte-2fa-admin.md).
+- En place : Gérer votre compte (courriel, mot de passe, activité), TOTP obligatoire hors usager, codes de secours, rôle d’administrateur, avis de demande par courriel (API REST, gratuit si le domaine est dans Cloudflare).
+- Pas encore : courriel de confirmation à la nouvelle adresse et avis à l’ancienne (il n’existe pas d’envoi de courriel aux usagers), invalidation du témoin d’appareil du NIP au changement de mot de passe. Suivi dans [#89](https://github.com/azdak919/unira/issues/89).
+- Le domaine `le-radar.ca` n’est pas dans Cloudflare : l’envoi gratuit par Cloudflare demande une zone Cloudflare (autre domaine) ; sinon `RESEND_API_KEY`.
