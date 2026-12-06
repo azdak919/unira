@@ -7,6 +7,7 @@ import { libelleMode, precisionMode } from "./migration-admin.js";
 import { REGLAGES_DEFAUT } from "./reglages.js";
 import { libelleRole, ROLES_ASSIGNABLES } from "./roles.js";
 import { SANS_GESTIONNAIRE } from "../../js/gestionnaires.js";
+import { LIBELLES_ETAT_COURRIEL, confirmationRequise, courrielConfirme, etatCourriel } from "./confirmation-courriel.js";
 
 const LIBELLES_EVENEMENT = {
   demande_compte: "Demande de compte",
@@ -469,6 +470,11 @@ const STYLE = `
     }
     .confirmer-actions button.danger:hover { background: var(--destructive); filter: brightness(0.92); }
     .vide { margin: 0.375rem 0 0.75rem; color: var(--muted-foreground); }
+    .ligne-courriel { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.375rem; }
+    .etat-courriel { display: inline-block; padding: 0.125rem 0.5rem; border-radius: 999px; font-size: 0.75rem; font-weight: 600; border: 1px solid var(--border); background: var(--card); color: var(--foreground); }
+    .etat-courriel[data-etat="confirme"] { background: var(--succes-fond); color: var(--succes-texte); border-color: transparent; }
+    .lien-demo { display: inline-flex; align-items: center; min-height: 2.75rem; font-weight: 600; overflow-wrap: anywhere; }
+    .actions button:disabled { opacity: 0.38; cursor: not-allowed; }
     .compte-pastille {
       display: inline-block;
       margin-left: 0.375rem;
@@ -696,6 +702,7 @@ function messageErreur(code) {
   if (code === "duree") return "Choisissez une durée parmi celles proposées.";
   if (code === "libelle") return "Le libellé doit rester court, sans caractère de contrôle.";
   if (code === "comptes") return "Les comptes ne peuvent pas être lus pour le moment.";
+  if (code === "courriel") return "Le courriel de ce compte n’est pas encore confirmé.";
   return "";
 }
 
@@ -720,7 +727,17 @@ function champsCaches(jeton, extra = "") {
   return `<input type="hidden" name="jeton" value="${echapper(jeton)}">${extra}`;
 }
 
-function ficheCompte(compte, jeton, corpsActions) {
+/* Tous sauf usager : état du courriel, et en mode démo (aucun service d’envoi) le lien de confirmation actif. */
+function ligneCourriel(compte, liensCourriel) {
+  if (!confirmationRequise(compte)) return "";
+  const etat = etatCourriel(compte);
+  const demo = liensCourriel?.get?.(compte.id);
+  const attente = compte.courriel_attente ? ` <span class="identifiant">${echapper(compte.courriel_attente)}</span>` : "";
+  return `<span class="meta ligne-courriel">Courriel <span class="etat-courriel" data-etat="${etat}">${echapper(LIBELLES_ETAT_COURRIEL[etat])}</span>${attente}</span>
+      ${demo ? `<a class="lien-demo" href="${echapper(demo.lien)}" data-lien-demo>Lien de confirmation</a>` : ""}`;
+}
+
+function ficheCompte(compte, jeton, corpsActions, liensCourriel) {
   const motif = compte.motif ? ` · ${echapper(compte.motif)}` : "";
   const connexion = compte.derniere_connexion_le
     ? `Dernière connexion : ${echapper(formaterDate(compte.derniere_connexion_le))}`
@@ -732,6 +749,7 @@ function ficheCompte(compte, jeton, corpsActions) {
       <span class="meta">${echapper(libelleRole(compte.role))}${motif}</span>
       <time class="meta" datetime="${Number.isFinite(compte.cree_le) ? new Date(compte.cree_le).toISOString() : ""}">${echapper(formaterDate(compte.cree_le))}</time>
       <span class="meta">${connexion}</span>
+      ${ligneCourriel(compte, liensCourriel)}
     </div>
     <form class="actions" method="post" action="/admin" ${SANS_GESTIONNAIRE}>
       ${champsCaches(jeton, `<input type="hidden" name="onglet" value="comptes"><input type="hidden" name="id" value="${echapper(compte.id)}">`)}
@@ -760,7 +778,7 @@ function correspond(compte, texte) {
   return brut.includes(cherche);
 }
 
-function panneauComptes({ comptes, jeton, filtre, comptesIndisponibles }) {
+function panneauComptes({ comptes, jeton, filtre, comptesIndisponibles, liensCourriel }) {
   if (comptesIndisponibles) return `<p class="erreur" role="alert">${messageErreur("comptes")}</p>`;
   const texte = String(filtre.q ?? "").trim().slice(0, 80);
   const statut = ["en_attente", "approuve", "refuse", "revoque"].includes(filtre.statut) ? filtre.statut : "";
@@ -787,9 +805,9 @@ function panneauComptes({ comptes, jeton, filtre, comptesIndisponibles }) {
       <button class="secondaire" type="submit">Filtrer</button>
     </form>
     ${voir("en_attente") ? `<h2>Demandes en attente</h2>${listeOuVide(attente, (compte) => ficheCompte(compte, jeton, `
-      <button type="submit" name="action" value="approuver">Approuver</button>
+      <button type="submit" name="action" value="approuver"${confirmationRequise(compte) && !courrielConfirme(compte) ? " disabled" : ""}>Approuver</button>
       <button class="secondaire" type="submit" name="action" value="refuser">Refuser</button>
-    `))}` : ""}
+    `, liensCourriel))}` : ""}
     ${voir("approuve") ? `<h2>Comptes approuvés</h2>${listeOuVide(approuves, (compte) => ficheCompte(compte, jeton, `
       <label class="champ">Rôle
         <select name="role" ${SANS_GESTIONNAIRE}>${optionsRole(compte)}</select>
@@ -803,7 +821,7 @@ function panneauComptes({ comptes, jeton, filtre, comptesIndisponibles }) {
           <button class="secondaire" type="button" data-annuler>Annuler</button>
         </div>
       </details>
-    `))}` : ""}
+    `, liensCourriel))}` : ""}
     ${voir("refuse") || voir("revoque") ? `<details class="repli" open>
       <summary>Refusés ou révoqués <span class="compte-pastille">${(voir("refuse") && voir("revoque") ? archives : archives.filter((compte) => compte.statut === statut)).length}</span></summary>
       ${listeOuVide(archives.filter((compte) => voir(compte.statut)), (compte) => ficheCompte(compte, jeton, `
@@ -995,6 +1013,7 @@ export function htmlEspaceAdmin({
   lienCree = null,
   mode = "memoire",
   comptesIndisponibles = false,
+  liensCourriel = new Map(),
   categorie = "",
   maintenant = Date.now(),
 } = {}) {
@@ -1027,7 +1046,7 @@ export function htmlEspaceAdmin({
   else if (courant === "journal") panneau = panneauJournal({ journal, categorie });
   else if (courant === "signalements") panneau = panneauSignalements(signalements, session.csrf);
   else if (courant === "reglages") panneau = panneauReglages({ reglages, jeton: session.csrf });
-  else panneau = panneauComptes({ comptes, jeton: session.csrf, filtre, comptesIndisponibles });
+  else panneau = panneauComptes({ comptes, jeton: session.csrf, filtre, comptesIndisponibles, liensCourriel });
   const corps = `<div class="cadre">
     <header class="entete">
       <div>

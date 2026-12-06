@@ -247,9 +247,10 @@ test("la page de connexion montre la demande, ALTCHA en français et une politiq
   const page = await appel("/connexion", { env: milieu() });
   assert.equal(page.reponse.status, 200);
   assert.match(page.texte, /Demander un compte/);
-  assert.match(page.texte, /Je ne suis pas un robot/);
-  assert.match(page.texte, /Vérification…/);
-  assert.match(page.texte, /Vérifié/);
+  // Demande par étapes : l’antirobot est discret, comme à la connexion (aucune case à cocher).
+  assert.doesNotMatch(page.texte, /Je ne suis pas un robot/);
+  assert.match(page.texte, /La vérification antirobot a échoué/);
+  assert.equal((page.texte.match(/class="altcha-discret"/g) || []).length, 2);
   assert.match(page.texte, /challengeurl="\/captcha"/);
   assert.match(page.texte, /src="\/vendor\/altcha\/altcha\.js"/);
   assert.match(page.texte, /src="\/js\/connexion-compte\.js"/);
@@ -339,20 +340,25 @@ test("une demande sans captcha ou avec un captcha invalide est refusée, et le d
   });
   assert.equal(loin.reponse.status, 403);
 
+  // Tous sauf usager : l’identifiant doit être un courriel.
+  const sansCourriel = await demander(env, { nom: "Camille Roy", identifiant: "camille.roy", role: "intervenant" });
+  assert.equal(sansCourriel.reponse.status, 400);
+  assert.match(sansCourriel.texte, /Entrez un courriel valide/);
+
   const bon = await demander(env, {
     nom: "Camille <b>Roy</b>",
-    identifiant: "camille.roy",
+    identifiant: "camille.roy@exemple.ca",
     role: "intervenant",
     motif: "Organisme du quartier",
   });
   assert.equal(bon.reponse.status, 200);
-  assert.match(bon.texte, /Demande enregistrée\. Vous pourrez vous connecter ici dès qu’elle aura été approuvée\./);
+  assert.match(bon.texte, /Demande enregistrée\. Confirmez votre courriel avec le lien reçu\./);
   assert.doesNotMatch(bon.texte, new RegExp(MOT));
   assert.doesNotMatch(bon.texte, /existe déjà|déjà utilisé/i);
 
   const doublon = await demander(env, {
     nom: "Autre nom",
-    identifiant: "camille.roy",
+    identifiant: "camille.roy@exemple.ca",
     role: "membre",
     mot: "une-autre-phrase-solide",
   });
@@ -364,7 +370,7 @@ test("une demande sans captcha ou avec un captcha invalide est refusée, et le d
     env,
     method: "POST",
     champs: {
-      identifiant: "camille.roy",
+      identifiant: "camille.roy@exemple.ca",
       empreinte: bon.empreinte,
       derivation: "pbkdf2",
       espace: "membre",
@@ -372,7 +378,10 @@ test("une demande sans captcha ou avec un captcha invalide est refusée, et le d
   });
   assert.equal(attente.reponse.status, 401);
   assert.match(attente.texte, /en attente d’approbation/);
-  assert.equal(attente.reponse.headers.get("set-cookie"), null);
+  // Courriel non confirmé : seul un cookie d’étape (renvoi du lien) est posé, aucune session.
+  assert.match(attente.texte, /Renvoyer le lien/);
+  assert.match(attente.reponse.headers.get("set-cookie"), /^unira_etape=/);
+  assert.doesNotMatch(attente.reponse.headers.get("set-cookie"), /unira_session=[^;]/);
 
   const mauvais = await appel("/connexion", {
     env,
@@ -464,7 +473,7 @@ test("le propriétaire approuve, refuse, révoque, et la session du compte suit 
   });
   const intervenant = await demander(env, {
     nom: "Samir <script>",
-    identifiant: "samir.benali",
+    identifiant: "samir.benali@exemple.ca",
     role: "intervenant",
     motif: "Organisme d’accueil",
   });
@@ -518,7 +527,7 @@ test("le propriétaire approuve, refuse, révoque, et la session du compte suit 
   }
 
   const idLouise = decoderCompte(consoleVide.texte, "louise.martin");
-  const idSamir = decoderCompte(consoleVide.texte, "samir.benali");
+  const idSamir = decoderCompte(consoleVide.texte, "samir.benali@exemple.ca");
   assert.equal((await agir(idSamir, "refuser")).reponse.status, 303);
   const approuve = await agir(idLouise, "approuver");
   assert.equal(approuve.reponse.status, 303);
@@ -556,7 +565,7 @@ test("le propriétaire approuve, refuse, révoque, et la session du compte suit 
   const refuse = await appel("/connexion", {
     env,
     method: "POST",
-    champs: { identifiant: "samir.benali", empreinte: intervenant.empreinte, derivation: "pbkdf2", espace: "intervenant" },
+    champs: { identifiant: "samir.benali@exemple.ca", empreinte: intervenant.empreinte, derivation: "pbkdf2", espace: "intervenant" },
   });
   assert.equal(refuse.reponse.status, 401);
   assert.match(refuse.texte, /n’est plus disponible/);
@@ -576,7 +585,7 @@ test("le propriétaire approuve, refuse, révoque, et la session du compte suit 
   const retour = await appel("/connexion", {
     env,
     method: "POST",
-    champs: { identifiant: "samir.benali", empreinte: intervenant.empreinte, derivation: "pbkdf2", espace: "membre" },
+    champs: { identifiant: "samir.benali@exemple.ca", empreinte: intervenant.empreinte, derivation: "pbkdf2", espace: "membre" },
   });
   // Intervenant : le mot de passe ne suffit pas, le code de la double authentification suit.
   assert.equal(retour.reponse.status, 303);
@@ -695,7 +704,7 @@ test("la limite de débit bloque la sixième demande et la onzième connexion ra
 function decoderCompte(html, identifiant) {
   const indice = html.indexOf(identifiant);
   assert.ok(indice > 0, identifiant);
-  const voisin = html.slice(indice, indice + 900);
+  const voisin = html.slice(indice, indice + 1600);
   const trouve = voisin.match(/name="id" value="([^"]+)"/);
   assert.ok(trouve, voisin);
   return trouve[1];

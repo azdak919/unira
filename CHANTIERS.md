@@ -284,6 +284,7 @@ Détails et références : [docs/journal-acces.md](docs/journal-acces.md).
 
 ## Compte, double authentification et administrateur
 Voir [docs/compte-2fa-admin.md](docs/compte-2fa-admin.md).
-- En place : Gérer votre compte (courriel, mot de passe, activité), TOTP obligatoire hors usager, codes de secours, rôle d’administrateur, avis de demande par courriel (API REST, gratuit si le domaine est dans Cloudflare).
-- Pas encore : courriel de confirmation à la nouvelle adresse et avis à l’ancienne (il n’existe pas d’envoi de courriel aux usagers), invalidation du témoin d’appareil du NIP au changement de mot de passe. Suivi dans [#89](https://github.com/azdak919/unira/issues/89).
+- En place : demande de compte par étapes (double authentification en dernier, Ente Auth proposée comme application libre), Gérer votre compte (courriel, mot de passe, activité), TOTP obligatoire hors usager, codes de secours, rôle d’administrateur, avis de demande par courriel (API REST, gratuit si le domaine est dans Cloudflare), confirmation du courriel par lien (tous sauf usager ; approbation bloquée sans confirmation), changement de courriel appliqué au clic sur le lien avec avis à l’ancienne adresse.
+- Mode démo de l’envoi : aucun fournisseur n’est configuré sur la démo, les liens de confirmation ne sont visibles que dans l’administration. Activer l’envoi réel : `RESEND_API_KEY` + `COURRIEL_EXPEDITEUR` (domaine vérifié chez Resend), ou Cloudflare Email Sending sur un domaine dont la zone est dans Cloudflare.
+- Pas encore : invalidation du témoin d’appareil du NIP au changement de mot de passe. Suivi dans [#89](https://github.com/azdak919/unira/issues/89).
 - Le domaine `le-radar.ca` n’est pas dans Cloudflare : l’envoi gratuit par Cloudflare demande une zone Cloudflare (autre domaine) ; sinon `RESEND_API_KEY`.

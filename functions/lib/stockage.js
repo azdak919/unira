@@ -48,6 +48,8 @@ function normaliser(ligne) {
     totp_dernier: ligne.totp_dernier == null || ligne.totp_dernier === "" ? null : Number(ligne.totp_dernier),
     codes_secours: ligne.codes_secours == null ? "" : String(ligne.codes_secours),
     version_session: Number.isInteger(Number(ligne.version_session)) ? Number(ligne.version_session) : 0,
+    courriel_confirme_le: ligne.courriel_confirme_le == null || ligne.courriel_confirme_le === "" ? null : Number(ligne.courriel_confirme_le),
+    courriel_attente: ligne.courriel_attente == null ? "" : String(ligne.courriel_attente),
   };
 }
 
@@ -61,6 +63,9 @@ export const COLONNES_COMPTE = [
   ["totp_dernier", "INTEGER"],
   ["codes_secours", "TEXT"],
   ["version_session", "INTEGER NOT NULL DEFAULT 0"],
+  // Confirmation du courriel (tous sauf usager) et nouvelle adresse en attente de son lien.
+  ["courriel_confirme_le", "INTEGER"],
+  ["courriel_attente", "TEXT"],
 ];
 
 export const REQUETE_JOURNAL_COMPTE = `CREATE TABLE IF NOT EXISTS journal_compte (
@@ -132,6 +137,8 @@ function stockageMemoire(map) {
         statut: "en_attente",
         cree_le: compte.cree_le,
         decide_le: null,
+        courriel_confirme_le: null,
+        courriel_attente: null,
       });
     },
     async lister() {
@@ -202,6 +209,31 @@ function stockageMemoire(map) {
     async compterAdmins() {
       return [...map.values()].filter((ligne) => Number(ligne.admin) === 1).length;
     },
+    async confirmerCourriel(id, adresse, quand) {
+      const ligne = map.get(id);
+      if (!ligne || ligne.identifiant !== adresse) return false;
+      ligne.courriel_confirme_le = quand;
+      return true;
+    },
+    async fixerCourrielAttente(id, adresse) {
+      const ligne = map.get(id);
+      if (!ligne) return false;
+      ligne.courriel_attente = adresse || null;
+      return true;
+    },
+    // Nouvelle adresse confirmée : elle remplace l’identifiant, déjà confirmée, et les autres sessions tombent.
+    async appliquerCourrielAttente(id, adresse, quand) {
+      const ligne = map.get(id);
+      if (!ligne || ligne.courriel_attente !== adresse) return false;
+      if ([...map.values()].some((autre) => autre.id !== id && autre.identifiant === adresse)) {
+        const erreur = new Error("identifiant déjà présent");
+        erreur.code = "UNIQUE";
+        throw erreur;
+      }
+      Object.assign(ligne, { identifiant: adresse, courriel_attente: null, courriel_confirme_le: quand });
+      ligne.version_session = (ligne.version_session || 0) + 1;
+      return true;
+    },
   };
 }
 
@@ -241,7 +273,7 @@ function stockageD1(db) {
   }
 
   const colonnes = "id, nom, identifiant, role, motif, sel, iterations, passe_hmac, statut, cree_le, decide_le";
-  const colonnesLecture = `${colonnes}, derniere_connexion_le, admin, totp_secret, totp_actif, totp_dernier, codes_secours, version_session`;
+  const colonnesLecture = `${colonnes}, derniere_connexion_le, admin, totp_secret, totp_actif, totp_dernier, codes_secours, version_session, courriel_confirme_le, courriel_attente`;
 
   async function lire(suite, params, plusieurs) {
     await assurer();
@@ -319,7 +351,7 @@ function stockageD1(db) {
     async rouvrir(compte) {
       await assurer();
       await db.prepare(
-        "UPDATE comptes SET nom = ?, role = ?, motif = ?, sel = ?, iterations = ?, passe_hmac = ?, statut = ?, cree_le = ?, decide_le = ? WHERE id = ?",
+        "UPDATE comptes SET nom = ?, role = ?, motif = ?, sel = ?, iterations = ?, passe_hmac = ?, statut = ?, cree_le = ?, decide_le = ?, courriel_confirme_le = NULL, courriel_attente = NULL WHERE id = ?",
       ).bind(
         compte.nom,
         compte.role,
@@ -394,6 +426,22 @@ function stockageD1(db) {
       await assurer();
       const ligne = await db.prepare("SELECT COUNT(*) AS n FROM comptes WHERE admin = 1").first();
       return Number(ligne?.n ?? 0);
+    },
+    async confirmerCourriel(id, adresse, quand) {
+      await assurer();
+      const r = await db.prepare("UPDATE comptes SET courriel_confirme_le = ? WHERE id = ? AND identifiant = ?").bind(quand, id, adresse).run();
+      return (r?.meta?.changes ?? 0) > 0;
+    },
+    async fixerCourrielAttente(id, adresse) {
+      await assurer();
+      const r = await db.prepare("UPDATE comptes SET courriel_attente = ? WHERE id = ?").bind(adresse || null, id).run();
+      return (r?.meta?.changes ?? 1) > 0;
+    },
+    async appliquerCourrielAttente(id, adresse, quand) {
+      await assurer();
+      const r = await db.prepare("UPDATE comptes SET identifiant = ?, courriel_attente = NULL, courriel_confirme_le = ?, version_session = version_session + 1 WHERE id = ? AND courriel_attente = ?")
+        .bind(adresse, quand, id, adresse).run();
+      return (r?.meta?.changes ?? 0) > 0;
     },
   };
 }

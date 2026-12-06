@@ -122,9 +122,8 @@ async function resoudreAltcha(page, portee) {
 }
 
 
-/* Copier la clé, copier / télécharger / imprimer les codes de secours. */
-async function actionsCodes(page, nom, cle, codes) {
-  await page.evaluate(() => { window.__impressions = 0; window.print = () => { window.__impressions += 1; }; });
+/* Copier la clé (étape du code QR). */
+async function copierCle(page, nom, cle) {
   const snack = page.locator(".snackbar");
   await page.click("#panneau-demande [data-df-copier-cle]");
   await page.waitForFunction(() => document.querySelector(".snackbar")?.classList.contains("visible") && document.querySelector(".snackbar").textContent === "Clé copiée");
@@ -132,6 +131,11 @@ async function actionsCodes(page, nom, cle, codes) {
   verifier(await snack.getAttribute("role") === "status" && await snack.getAttribute("aria-live") === "polite", `${nom} : la confirmation est une zone de statut`);
   await attendre(400);
   if (CAPTURES) await page.screenshot({ path: join(CAPTURES, `${nom}-inscription-cle-copiee.png`) });
+}
+
+/* Copier / télécharger / imprimer les codes de secours (étape des codes). */
+async function actionsCodes(page, nom, cle, codes) {
+  await page.evaluate(() => { window.__impressions = 0; window.print = () => { window.__impressions += 1; }; });
   await page.click("#panneau-demande [data-df-copier]");
   await page.waitForFunction(() => document.querySelector(".snackbar").textContent === "Codes copiés");
   verifier((await page.evaluate(() => navigator.clipboard.readText())).split("\n").join(",") === codes.join(","), `${nom} : les dix codes sont copiés`);
@@ -164,42 +168,167 @@ async function actionsCodes(page, nom, cle, codes) {
   await page.emulateMedia({ media: "screen" });
 }
 
-/* 1. Demande d’un compte intervenant : la double authentification fait partie de la création. */
+/* Assistant de demande : l’étape visible, la progression, les boutons. */
+async function etatAssistant(page) {
+  return page.evaluate(() => {
+    const form = document.querySelector("#formulaire-demande");
+    const visibles = [...form.querySelectorAll(".etape")].filter((e) => !e.hidden && e.offsetParent !== null).map((e) => e.dataset.etape);
+    const barre = form.querySelector(".progression");
+    const vu = (sel) => { const b = form.querySelector(sel); return Boolean(b && !b.hidden && b.offsetParent !== null); };
+    return { visibles, texte: barre.getAttribute("aria-valuetext"), precedent: vu("[data-precedent]"), suivant: vu("[data-suivant]"), envoyer: vu("[data-envoyer]"), retour: form.querySelector("[data-retour]").textContent };
+  });
+}
+
+async function suivant(page) {
+  await page.click("#formulaire-demande [data-suivant]");
+  await attendre(120);
+}
+
+/* Sans chevauchement : la barre d’actions et la carte restent dans la largeur, rien ne déborde. */
+async function verifierMiseEnPage(page, nom, etape, largeur) {
+  const mesures = await page.evaluate(() => {
+    const nav = document.querySelector("#formulaire-demande .nav-etapes").getBoundingClientRect();
+    const carte = document.querySelector("main.carte").getBoundingClientRect();
+    const boutons = [...document.querySelectorAll("#formulaire-demande .nav-etapes button")].filter((b) => !b.hidden).map((b) => b.getBoundingClientRect());
+    const chevauche = boutons.some((a, i) => boutons.some((b, k) => k > i && a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom));
+    return { largeur: document.documentElement.scrollWidth, droite: nav.right, carte: carte.right, chevauche, hauteurs: boutons.map((b) => Math.round(b.height)) };
+  });
+  verifier(mesures.largeur <= largeur && mesures.droite <= mesures.carte + 0.5 && !mesures.chevauche, `${nom} : ${etape} sans débordement ni chevauchement`);
+  verifier(mesures.hauteurs.every((h) => h >= 44), `${nom} : ${etape} cibles d’au moins 44 px (${mesures.hauteurs.join(",")})`);
+}
+
+/* 1. Demande d’un compte intervenant, par étapes : la double authentification vient en dernier. */
 async function inscription(largeur, sombre, nom) {
   const ctx = await contexte(largeur, sombre);
   const page = await ctx.newPage();
   await page.goto(`${ORIGINE}/connexion`, { waitUntil: "domcontentloaded" });
   await page.click("#onglet-demande");
-  verifier(await page.locator("#panneau-demande [data-df]").isHidden(), `${nom} : usager par défaut, pas de double authentification imposée`);
+  let etat = await etatAssistant(page);
+  verifier(etat.visibles.join() === "nom" && etat.texte === "Étape 1 sur 5" && !etat.precedent && etat.suivant && !etat.envoyer, `${nom} : première étape seule, sans Retour (${etat.visibles} · ${etat.texte})`);
+  await verifierMiseEnPage(page, nom, "nom", largeur);
+  await capture(page, `${nom}-etape-1-nom`);
+  await suivant(page);
+  etat = await etatAssistant(page);
+  verifier(etat.visibles.join() === "nom" && /Entrez votre nom/.test(etat.retour), `${nom} : étape validée avant de passer (nom vide)`);
+  await capture(page, `${nom}-etape-1-nom-erreur`);
   await page.fill("#nom-demande", "Samir Benali");
-  await page.fill("#identifiant-demande", "samir@exemple.ca");
+  await page.press("#nom-demande", "Enter");
+  await attendre(120);
+  etat = await etatAssistant(page);
+  verifier(etat.visibles.join() === "type" && etat.precedent, `${nom} : Entrée passe à l’étape suivante`);
   await page.check("#panneau-demande input[name=role][value=intervenant]");
+  await attendre(80);
+  etat = await etatAssistant(page);
+  verifier(etat.texte === "Étape 2 sur 8", `${nom} : intervenant, 8 étapes dont 3 de double authentification (${etat.texte})`);
+  await verifierMiseEnPage(page, nom, "type", largeur);
+  await capture(page, `${nom}-etape-2-type`);
+  await suivant(page);
+  verifier(await page.locator("[data-titre-identifiant]").innerText() === "Votre courriel", `${nom} : un courriel est demandé à l’intervenant`);
+  await page.fill("#identifiant-demande", "samir");
+  await suivant(page);
+  verifier(/courriel valide/.test((await etatAssistant(page)).retour), `${nom} : courriel invalide refusé`);
+  await page.fill("#identifiant-demande", "samir@exemple.ca");
+  await page.locator("#identifiant-demande").blur();
+  await capture(page, `${nom}-etape-3-courriel`);
+  await suivant(page);
+  await page.fill("#mot-demande", MOT);
+  await page.fill("#confirmation-demande", "autre-chose-encore");
+  await suivant(page);
+  verifier(/ne correspondent pas/.test((await etatAssistant(page)).retour), `${nom} : mots de passe différents refusés`);
+  await page.fill("#confirmation-demande", MOT);
+  await capture(page, `${nom}-etape-4-mot-de-passe`);
+  // Retour en arrière : les saisies restent.
+  await page.click("#formulaire-demande [data-precedent]");
+  await attendre(80);
+  verifier(await page.inputValue("#identifiant-demande") === "samir@exemple.ca", `${nom} : Retour garde le courriel saisi`);
+  await page.click("#formulaire-demande [data-precedent]");
+  await page.click("#formulaire-demande [data-precedent]");
+  verifier(await page.inputValue("#nom-demande") === "Samir Benali", `${nom} : Retour garde le nom`);
+  for (let i = 0; i < 3; i += 1) await suivant(page);
+  verifier(await page.inputValue("#mot-demande") === MOT, `${nom} : le mot de passe reste après un aller-retour`);
+  await suivant(page);
+  await capture(page, `${nom}-etape-5-motif`);
+  await suivant(page);
   await page.waitForSelector("#panneau-demande [data-df-qr] svg", { timeout: 10000 });
-  verifier(await page.locator("#panneau-demande [data-df]").isVisible(), `${nom} : le bloc de double authentification s’affiche pour un intervenant`);
+  etat = await etatAssistant(page);
+  verifier(etat.visibles.join() === "qr" && etat.texte === "Étape 6 sur 8", `${nom} : code QR à l’avant-dernière série d’étapes (${etat.texte})`);
   const cle = await lireCleAffichee(page);
   verifier(/^[A-Z2-7]{32}$/.test(cle), `${nom} : la clé à saisir fait 32 caractères en base 32`);
+  const rectQr = await page.locator("[data-df-qr] svg").boundingBox();
+  verifier(rectQr && rectQr.width > 120 && rectQr.width < 280, `${nom} : le code QR est lisible (${Math.round(rectQr?.width || 0)} px)`);
+  await verifierMiseEnPage(page, nom, "qr", largeur);
+  await capture(page, `${nom}-etape-6-qr`);
+  // Pas d’application ? Ente Auth (libre) d’abord, puis Google et Microsoft, liens officiels.
+  await page.click("#panneau-demande .applis-df summary");
+  const applis = await page.evaluate(() => [...document.querySelectorAll("#panneau-demande .applis-df li")].map((li) => ({ nom: li.querySelector("strong").textContent, libre: Boolean(li.querySelector(".pastille-libre")), liens: [...li.querySelectorAll("a")].map((a) => [a.textContent, a.href, a.target, a.rel]) })));
+  verifier(applis.map((a) => a.nom).join() === "Ente Auth,Google Authenticator,Microsoft Authenticator" && applis[0].libre && !applis[1].libre, `${nom} : Ente Auth (libre) en premier`);
+  verifier(applis.every((a) => a.liens.every(([, href, cible, rel]) => /^https:\/\/(play\.google\.com|apps\.apple\.com|ente\.io)\//.test(href) && cible === "_blank" && /noopener/.test(rel))), `${nom} : liens officiels, nouvel onglet, noopener`);
+  await capture(page, `${nom}-etape-6-qr-applis`);
+  await page.click("#panneau-demande .applis-df summary");
+  await copierCle(page, nom, cle);
+  await suivant(page);
   const codes = await page.locator("[data-df-codes] code").allInnerTexts();
   verifier(codes.length === 10 && codes.every((c) => /^[a-z0-9]{5}-[a-z0-9]{5}$/.test(c)), `${nom} : dix codes de secours`);
-  const rectQr = await page.locator("[data-df-qr] svg").boundingBox();
-  verifier(rectQr && rectQr.width > 120 && rectQr.width < 260, `${nom} : le code QR est lisible (${Math.round(rectQr?.width || 0)} px)`);
-  await page.locator("#panneau-demande [data-df]").scrollIntoViewIfNeeded();
-  await capture(page, `${nom}-inscription-qr`);
+  await verifierMiseEnPage(page, nom, "codes", largeur);
+  await capture(page, `${nom}-etape-7-codes`);
+  await suivant(page);
+  verifier(/codes de secours/.test((await etatAssistant(page)).retour), `${nom} : sans la case, on reste sur les codes`);
   await actionsCodes(page, nom, cle, codes);
-  await page.fill("#mot-demande", MOT);
-  await page.fill("#confirmation-demande", MOT);
-  // Sans la case des codes de secours ni le code, l’envoi est refusé dans la page.
-  await resoudreAltcha(page, "#formulaire-demande");
-  await page.click("#formulaire-demande button[type=submit]");
-  await page.waitForFunction(() => /codes de secours|code à 6 chiffres/.test(document.querySelector("#formulaire-demande [data-retour]")?.textContent || ""), null, { timeout: 10000 });
-  verifier(true, `${nom} : sans case ni code, l’envoi est retenu`);
   await page.check("#panneau-demande [data-df-conserve]");
+  await suivant(page);
+  etat = await etatAssistant(page);
+  verifier(etat.visibles.join() === "code" && etat.envoyer && !etat.suivant && etat.texte === "Étape 8 sur 8", `${nom} : dernière étape, bouton Envoyer la demande`);
+  await page.click("#formulaire-demande [data-envoyer]");
+  await attendre(150);
+  verifier(/code à 6 chiffres/.test((await etatAssistant(page)).retour), `${nom} : sans code, l’envoi est retenu`);
   await page.fill("#panneau-demande [data-df-code]", await codePour(cle));
-  await capture(page, `${nom}-inscription-code`);
-  await page.click("#formulaire-demande button[type=submit]");
+  await verifierMiseEnPage(page, nom, "code", largeur);
+  await capture(page, `${nom}-etape-8-code`);
+  await page.click("#formulaire-demande [data-envoyer]");
   await page.waitForFunction(() => /Demande enregistrée/.test(document.body.innerText), null, { timeout: 30000 });
-  verifier(true, `${nom} : la demande est enregistrée`);
+  verifier(/Confirmez votre courriel avec le lien reçu/.test(await page.locator("body").innerText()), `${nom} : la demande est enregistrée, le lien est annoncé`);
+  verifier(!/confirmer-courriel#/.test(await page.content()), `${nom} : le lien n’est jamais montré à la personne`);
+  await capture(page, `${nom}-demande-enregistree`);
   await ctx.close();
   return { cle, codes };
+}
+
+/* Usager : cinq étapes, pas de double authentification, la dernière est le motif. */
+async function inscriptionUsager(largeur, sombre, nom, envoyer = true) {
+  const ctx = await contexte(largeur, sombre);
+  const page = await ctx.newPage();
+  await page.goto(`${ORIGINE}/connexion`, { waitUntil: "domcontentloaded" });
+  await page.click("#onglet-demande");
+  await page.fill("#nom-demande", "Louise Martin");
+  await suivant(page);
+  await page.check("#panneau-demande input[name=role][value=membre]");
+  await capture(page, `${nom}-usager-etape-2-type`);
+  await suivant(page);
+  verifier(await page.locator("[data-titre-identifiant]").innerText() === "Votre identifiant", `${nom} : usager, identifiant ou courriel`);
+  await page.fill("#identifiant-demande", "louise.m");
+  await capture(page, `${nom}-usager-etape-3-identifiant`);
+  await suivant(page);
+  await page.fill("#mot-demande", MOT);
+  await page.fill("#confirmation-demande", MOT);
+  await suivant(page);
+  const etat = await etatAssistant(page);
+  verifier(etat.visibles.join() === "motif" && etat.envoyer && etat.texte === "Étape 5 sur 5", `${nom} : usager, le motif est la dernière étape (${etat.texte})`);
+  await capture(page, `${nom}-usager-etape-5-motif`);
+  // Cinq demandes par heure et par adresse : la seconde variante s’arrête avant l’envoi.
+  if (!envoyer) { await ctx.close(); return; }
+  await page.click("#formulaire-demande [data-envoyer]");
+  await page.waitForFunction(() => /Demande enregistrée/.test(document.body.innerText), null, { timeout: 30000 });
+  verifier(/dès qu’elle aura été approuvée/.test(await page.locator("body").innerText()), `${nom} : usager, demande enregistrée sans lien`);
+  await ctx.close();
+}
+
+async function ouvrirAdmin(page) {
+  await page.goto(`${ORIGINE}/connexion?acces=admin`, { waitUntil: "domcontentloaded" });
+  await page.check("input[name=espace][value=admin]");
+  await page.fill("#identifiant-connexion", env.ADMIN_USER);
+  await page.fill("#mot-connexion", env.ADMIN_PASS);
+  await page.click("#formulaire-connexion button[type=submit]");
+  await page.waitForURL("**/admin**", { timeout: 20000 });
 }
 
 async function seConnecter(page, identifiant, mot) {
@@ -211,20 +340,93 @@ async function seConnecter(page, identifiant, mot) {
   await page.click("#formulaire-connexion button[type=submit]");
 }
 
+const VARIANTES = [[412, false, "412-clair"], [412, true, "412-sombre"], [320, false, "320-clair"], [320, true, "320-sombre"]];
+
 try {
   const { cle, codes } = await inscription(412, false, "412-clair");
-  await inscription(412, true, "412-sombre").catch(() => {});
-  await inscription(320, false, "320-clair").catch(() => {});
-  await inscription(320, true, "320-sombre").catch(() => {});
-  // Les deux demandes suivantes visent le même identifiant : la première seule compte, les autres restent neutres.
+  // Les demandes suivantes visent le même identifiant : la première seule compte, les autres restent neutres.
+  for (const [largeur, sombre, nom] of VARIANTES.slice(1)) await inscription(largeur, sombre, nom);
+  await inscriptionUsager(412, false, "412-clair");
+  await inscriptionUsager(320, true, "320-sombre", false);
   const stockage = creerStockage(env);
   const compte = await stockage.parIdentifiant("samir@exemple.ca");
   verifier(Boolean(compte) && compte.totp_actif === 1, "la demande a enregistré la double authentification avec le compte");
   verifier(!compte.totp_secret.includes(cle), "le secret n’est pas lisible dans la base");
-  await stockage.decider(compte.id, "approuve", Date.now());
+
+  // Demande en attente, courriel non confirmé : après le bon mot de passe, Renvoyer le lien.
+  for (const [largeur, sombre, nom] of VARIANTES) {
+    const ctx = await contexte(largeur, sombre);
+    const page = await ctx.newPage();
+    await seConnecter(page, "samir@exemple.ca", MOT);
+    await page.waitForSelector("form.renvoi-lien", { timeout: 20000 });
+    verifier(/Non confirmé/.test(await page.locator("form.renvoi-lien").innerText()), `${nom} : connexion en attente, courriel non confirmé et Renvoyer le lien`);
+    await capture(page, `${nom}-connexion-renvoi-lien`);
+    await ctx.close();
+  }
+
+  // Liste admin : état du courriel, Approuver désactivé ; en mode démo, le lien est là seulement.
+  let lienDemo = "";
+  for (const [largeur, sombre, nom] of VARIANTES) {
+    const ctx = await contexte(largeur, sombre);
+    const page = await ctx.newPage();
+    await ouvrirAdmin(page);
+    const fiche = page.locator("article.fiche", { hasText: "samir@exemple.ca" }).first();
+    verifier(/Non confirmé/.test(await fiche.innerText()), `${nom} : admin, courriel non confirmé visible`);
+    verifier(await fiche.locator("button[value=approuver]").isDisabled(), `${nom} : admin, Approuver désactivé`);
+    lienDemo = await fiche.locator("[data-lien-demo]").getAttribute("href");
+    const largeurPage = await page.evaluate(() => document.documentElement.scrollWidth);
+    verifier(largeurPage <= largeur, `${nom} : admin sans défilement horizontal`);
+    await fiche.scrollIntoViewIfNeeded();
+    await capture(page, `${nom}-admin-non-confirme`);
+    await ctx.close();
+  }
+  verifier(/\/confirmer-courriel#[A-Za-z0-9_-]{43}$/.test(lienDemo || ""), "mode démo : lien de confirmation dans la liste admin");
+
+  // Page du lien : Confirmer, puis Courriel confirmé.
+  for (const [largeur, sombre, nom] of VARIANTES) {
+    const ctx = await contexte(largeur, sombre);
+    const page = await ctx.newPage();
+    if (nom === "412-clair") {
+      await page.goto(lienDemo.replace(/^https?:\/\/[^/]+/, ORIGINE), { waitUntil: "domcontentloaded" });
+      await page.waitForFunction(() => location.hash === "" && document.querySelector("[data-jeton]")?.value.length === 43);
+      verifier(true, `${nom} : le fragment est effacé de l’adresse, le jeton est prêt`);
+      await capture(page, `${nom}-confirmer-courriel`);
+      await page.click("#formulaire-confirmation button[type=submit]");
+      await page.waitForFunction(() => /Courriel confirmé/.test(document.body.innerText), null, { timeout: 20000 });
+      verifier(true, `${nom} : courriel confirmé par le lien`);
+      await capture(page, `${nom}-courriel-confirme`);
+    } else {
+      await page.goto(`${ORIGINE}/confirmer-courriel#${"a".repeat(43)}`, { waitUntil: "domcontentloaded" });
+      await capture(page, `${nom}-confirmer-courriel`);
+      await page.click("#formulaire-confirmation button[type=submit]");
+      await page.waitForFunction(() => /Lien expiré ou déjà utilisé/.test(document.body.innerText), null, { timeout: 20000 });
+      verifier(true, `${nom} : un jeton inconnu est refusé`);
+      await capture(page, `${nom}-lien-invalide`);
+    }
+    await ctx.close();
+  }
+
+  // Admin : Confirmé, puis Approuver.
+  for (const [largeur, sombre, nom] of VARIANTES) {
+    const ctx = await contexte(largeur, sombre);
+    const page = await ctx.newPage();
+    await ouvrirAdmin(page);
+    const fiche = page.locator("article.fiche", { hasText: "samir@exemple.ca" }).first();
+    await fiche.scrollIntoViewIfNeeded();
+    if (nom === "412-clair" || !(await fiche.locator("button[value=approuver]").count())) {
+      verifier(/Confirmé/.test(await fiche.innerText()), `${nom} : admin, courriel confirmé`);
+    }
+    await capture(page, `${nom}-admin-confirme`);
+    if (nom === "320-sombre") {
+      await fiche.locator("button[value=approuver]").click();
+      await page.waitForURL("**/admin?onglet=comptes", { timeout: 20000 });
+      verifier((await stockage.parId(compte.id)).statut === "approuve", `${nom} : approuvé depuis la liste admin`);
+    }
+    await ctx.close();
+  }
 
   // Saisie du code : captures aux quatre combinaisons, sans la soumettre.
-  for (const [largeur, sombre, nom] of [[412, false, "412-clair"], [412, true, "412-sombre"], [320, false, "320-clair"], [320, true, "320-sombre"]]) {
+  for (const [largeur, sombre, nom] of VARIANTES) {
     const ctx = await contexte(largeur, sombre);
     const page = await ctx.newPage();
     await seConnecter(page, "samir@exemple.ca", MOT);
@@ -269,6 +471,26 @@ try {
     const activite = await page.locator("body").innerText();
     verifier(/Mot de passe modifié/.test(activite) && /Code de secours utilisé/.test(activite) && /Connexion/.test(activite), `${nom} : l’activité du compte montre les changements`);
     await capture(page, `${nom}-activite`);
+    // Changement de courriel : la nouvelle adresse attend son lien, l’ancienne reste active.
+    await page.goto(`${ORIGINE}/compte/courriel`, { waitUntil: "domcontentloaded" });
+    verifier(await page.locator("[data-etat-courriel=confirme]").count() === 1, `${nom} : courriel confirmé dans le profil`);
+    await capture(page, `${nom}-courriel`);
+    await page.fill("input[name=identifiant]", "samir.benali@exemple.ca");
+    await page.fill("[data-mdp-actuel]", NOUVEAU);
+    await page.click("[data-bascule-secours]");
+    await page.fill("[data-champ-code]", codes[9]);
+    await page.click("main form[data-derivation] button[type=submit]");
+    await page.waitForFunction(() => /Lien envoyé à la nouvelle adresse/.test(document.body.innerText), null, { timeout: 20000 });
+    const texteAttente = await page.locator("main").innerText();
+    verifier(/samir\.benali@exemple\.ca/.test(texteAttente) && /En attente de confirmation/.test(texteAttente) && /Renvoyer le lien/.test(texteAttente), `${nom} : nouvelle adresse en attente, Renvoyer le lien`);
+    verifier(!/confirmer-courriel#/.test(await page.content()), `${nom} : aucun lien dans le profil`);
+    verifier((await creerStockage(env).parId(compte.id)).identifiant === "samir@exemple.ca", `${nom} : l’ancienne adresse reste active`);
+    await capture(page, `${nom}-courriel-attente`);
+    await page.goto(`${ORIGINE}/compte`, { waitUntil: "domcontentloaded" });
+    verifier(/En attente de confirmation/.test(await page.locator("main").innerText()), `${nom} : Gérer votre compte montre le changement en attente`);
+    await capture(page, `${nom}-reglages-compte-attente`);
+    await page.goto(`${ORIGINE}/compte/activite`, { waitUntil: "domcontentloaded" });
+    verifier(/Changement de courriel demandé/.test(await page.locator("body").innerText()), `${nom} : le changement est consigné`);
     await creerStockage(env).fixerAdmin(compte.id, true);
     await page.goto(`${ORIGINE}/compte`, { waitUntil: "domcontentloaded" });
     await page.click('a[href="/admin"]');

@@ -314,7 +314,7 @@ test("les rôles, la dernière connexion et le filtre tiennent sans D1", async (
   });
   assert.equal(visiteur.reponse.headers.get("location"), "/#/membre/accueil");
 
-  const autre = await demander(env, { nom: "Samir Benali", identifiant: "samir.benali", role: "intervenant" });
+  const autre = await demander(env, { nom: "Samir Benali", identifiant: "samir.benali@exemple.ca", role: "intervenant" });
   assert.equal(autre.reponse.status, 200);
   const filtre = await appel("/admin?onglet=comptes&q=samir", { env, cookie });
   assert.match(filtre.texte, /samir\.benali/);
