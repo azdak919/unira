@@ -24,6 +24,9 @@ const REGLES = {
   verification: { max: 10, fenetre: 15 * 60 },
   // Page de confirmation du courriel : essais de jetons par adresse.
   lien: { max: 20, fenetre: 15 * 60 },
+  // Mot de passe oublié et demande d’aide : peu de demandes par heure et par adresse.
+  oubli: { max: 5, fenetre: 60 * 60 },
+  aide: { max: 3, fenetre: 60 * 60 },
 };
 
 function cacheParDefaut() {

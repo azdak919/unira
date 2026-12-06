@@ -102,3 +102,54 @@ export async function envoyerCourriel(env, effectuer, destinataires, message) {
     return false;
   }
 }
+
+const dateLisible = (quand) => new Intl.DateTimeFormat("fr-CA", { dateStyle: "long", timeStyle: "short", timeZone: "America/Toronto" }).format(new Date(quand));
+
+/* Compte approuvé : la personne apprend qu’elle peut se connecter. */
+export function messageApprobation({ lien }) {
+  const sujet = "Unira : votre compte est approuvé";
+  const texte = `Bonjour,\n\nVotre compte Unira est approuvé. Vous pouvez vous connecter :\n\n${lien}\n\nSi vous n’avez pas demandé de compte, écrivez-nous en répondant à ce courriel.\n`;
+  const html = `<p>Bonjour,</p><p>Votre compte Unira est approuvé. Vous pouvez vous connecter.</p><p><a href="${echapperHtml(lien)}">Se connecter à Unira</a></p><p>Si vous n’avez pas demandé de compte, écrivez-nous en répondant à ce courriel.</p>`;
+  return { sujet, texte, html };
+}
+
+/* Avis de sécurité : un changement sensible a eu lieu sur le compte (jamais de lien, jamais de secret). */
+export const AVIS_SECURITE = {
+  mot_de_passe: "Le mot de passe de votre compte Unira a été changé.",
+  double_facteur: "La double authentification de votre compte Unira a été désactivée.",
+  reinitialisation: "L’administration d’Unira a réinitialisé l’accès à votre compte : le mot de passe et la double authentification sont à refaire.",
+};
+
+export function messageAvisSecurite({ quoi, quand }) {
+  const phrase = AVIS_SECURITE[quoi] || AVIS_SECURITE.mot_de_passe;
+  const sujet = "Unira : avis de sécurité sur votre compte";
+  const texte = `Bonjour,\n\n${phrase}\nDate : ${dateLisible(quand)}.\n\nSi c’est bien vous, il n’y a rien à faire. Sinon, répondez à ce courriel tout de suite : l’administration fermera l’accès et vous aidera à le reprendre.\n`;
+  const html = `<p>Bonjour,</p><p>${echapperHtml(phrase)}<br>Date : ${echapperHtml(dateLisible(quand))}.</p><p>Si c’est bien vous, il n’y a rien à faire. Sinon, répondez à ce courriel tout de suite : l’administration fermera l’accès et vous aidera à le reprendre.</p>`;
+  return { sujet, texte, html };
+}
+
+/** Envoie l’avis si le compte a un courriel et qu’un service d’envoi est branché. Ne bloque jamais l’action. */
+export async function avertirCompte(env, effectuer, compte, quoi, quand = Date.now()) {
+  try {
+    if (!compte || !courrielValide(compte.identifiant) || !fournisseurCourriel(env)) return false;
+    return await envoyerCourriel(env, effectuer || globalThis.fetch, [compte.identifiant], messageAvisSecurite({ quoi, quand }));
+  } catch {
+    return false;
+  }
+}
+
+export const SITUATIONS_AIDE = {
+  courriel: "Je ne me souviens plus de mon courriel ou de mon identifiant",
+  telephone: "Je n’ai plus mon téléphone ni mes codes de secours",
+  autre: "Autre problème pour me connecter",
+};
+
+/* Demande d’aide pour retrouver l’accès : à l’administration, qui vérifie l’identité avant d’agir. */
+export function messageAideAcces({ nom, joindre, situation, precision, lien }) {
+  const sujet = "Unira : demande d’aide pour se connecter";
+  const lignes = [`Nom : ${nettoyer(nom)}`, `Pour joindre la personne : ${nettoyer(joindre)}`, `Situation : ${SITUATIONS_AIDE[situation] || SITUATIONS_AIDE.autre}`];
+  if (precision) lignes.push(`Précision : ${nettoyer(precision)}`);
+  const texte = `${lignes.join("\n")}\n\nVérifiez l’identité avant d’agir (rappel au numéro connu, rencontre au comptoir). Puis, dans l’administration, « Réinitialiser l’accès » sur le bon compte :\n${lien}\n`;
+  const html = `<p>${lignes.map(echapperHtml).join("<br>")}</p><p>Vérifiez l’identité avant d’agir (rappel au numéro connu, rencontre au comptoir). Puis, dans l’administration, « Réinitialiser l’accès » sur le bon compte.</p><p><a href="${echapperHtml(lien)}">${echapperHtml(lien)}</a></p>`;
+  return { sujet, texte, html };
+}
