@@ -149,7 +149,9 @@ async function parcoursDemande(largeur, sombre, nom) {
   await page.check("#panneau-demande input[name=role][value=membre]");
   await suivant(page);
   verifier((await etatAssistant(page)).visibles.join() === "naissance", `${nom} : usager, la date de naissance seule`);
+  verifier(/14 ans et plus/.test(await page.locator("#panneau-demande [data-etape=naissance] .notice").innerText()), `${nom} : notice d’âge à la date de naissance`);
   verifier(await page.locator("#age14-demande").evaluate((e) => !e.getClientRects().length), `${nom} : usager, pas de case d’âge en plus`);
+  await capture(page, `${nom}-naissance`);
   await page.fill("#naissance-jour", "15");
   await page.selectOption("#naissance-mois", "6");
   await page.fill("#naissance-annee", String(new Date().getFullYear() - 10));
@@ -171,7 +173,9 @@ async function parcoursDemande(largeur, sombre, nom) {
   verifier((await etatAssistant(p2)).visibles.join() === "age", `${nom} : intervenant, étape d’âge`);
   const titres = await p2.locator("#panneau-demande [data-etape=age] h2").count();
   verifier(titres === 1, `${nom} : un seul titre sur l’étape d’âge`);
-  verifier(/Sous 14 ans, la loi exige l’accord d’un parent/.test(await p2.locator("#panneau-demande [data-etape=age] .aide").innerText()), `${nom} : notice d’une ligne sous la case`);
+  verifier(/Sous 14 ans, la loi exige l’accord d’un parent/.test(await p2.locator("#panneau-demande [data-etape=age] .notice").innerText()), `${nom} : notice d’une ligne sous la case`);
+  const iconeAge = await p2.locator("#panneau-demande [data-etape=age] .notice").evaluate((e) => getComputedStyle(e, "::before").maskImage || getComputedStyle(e, "::before").webkitMaskImage);
+  verifier(/url\(/.test(iconeAge), `${nom} : l’icône info de la notice est visible`);
   const etiquette = await p2.locator("#panneau-demande [data-etape=age] label").boundingBox();
   verifier(etiquette && etiquette.height >= 44, `${nom} : la case d’âge a une cible d’au moins 44 px (${Math.round(etiquette?.height || 0)})`);
   await sansDebordement(p2, largeur, nom, "étape d’âge");
@@ -209,10 +213,22 @@ async function pagesPubliques(largeur, sombre, nom) {
   }
 }
 
+async function pageOubli(largeur, sombre, nom) {
+  const ctx = await contexte(largeur, sombre);
+  const page = await ctx.newPage();
+  const reponse = await page.goto(`${ORIGINE}/connexion/oubli`, { waitUntil: "load" });
+  verifier(reponse.status() === 200, `${nom} : /connexion/oubli se lit sans session`);
+  verifier(await page.locator(".notice").count() >= 1, `${nom} : notice sur mot de passe oublié`);
+  await sansDebordement(page, largeur, nom, "/connexion/oubli");
+  await capture(page, `${nom}-oubli`);
+  await ctx.close();
+}
+
 try {
   for (const [largeur, sombre, nom] of VARIANTES) {
     await parcoursDemande(largeur, sombre, nom);
     await pagesPubliques(largeur, sombre, nom);
+    await pageOubli(largeur, sombre, nom);
   }
 } finally {
   await navigateur.close();

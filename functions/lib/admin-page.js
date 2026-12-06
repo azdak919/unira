@@ -1047,7 +1047,7 @@ function panneauReglages({ reglages, jeton }) {
     </form>
     <form method="post" action="/admin" ${SANS_GESTIONNAIRE}>
       ${champsCaches(jeton, `<input type="hidden" name="onglet" value="reglages">`)}
-      <p class="aide">Le rétablissement efface le bandeau, rouvre les demandes et réaffiche les modules.</p>
+      <p class="notice" role="note">Le rétablissement efface le bandeau, rouvre les demandes et réaffiche les modules.</p>
       <button class="secondaire" type="submit" name="action" value="reinitialiser_reglages">Rétablir les valeurs par défaut</button>
     </form>`;
 }
