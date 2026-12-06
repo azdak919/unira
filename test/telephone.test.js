@@ -15,10 +15,13 @@ import {
   formaterMinuteur,
   formaterNumeroNA,
   grouperParJour,
+  hrefContact,
   hrefTelephone,
   htmlChoixRecuperation,
   htmlClavierTelephone,
   htmlContacts,
+  htmlFicheContact,
+  htmlFormulaireContact,
   htmlMessagerieVocale,
   htmlMonNumero,
   htmlPageTelephone,
@@ -31,6 +34,12 @@ import {
   ongletsTelephone,
   segmentTelephoneValide,
 } from "../js/telephone.js";
+import {
+  ajouterContact,
+  modifierContact,
+  retirerContact,
+  synchroniserContactConfiance,
+} from "../js/store.js";
 
 const lire = (chemin) => readFileSync(new URL(`../${chemin}`, import.meta.url), "utf8");
 const css = lire("css/unira.css");
@@ -225,18 +234,23 @@ test("Récents : par jour, avatar, nom, organisme, heure, manqué en couleur plu
   assert.doesNotMatch(htmlRecents([{ id: "y", sens: "manque", nom: "<img src=x onerror=1>", numero: "1", date: "2026-12-03", heure: "10:00" }]), /<img/);
 });
 
-test("Contacts : tri, appeler, texto, retirer et ajouter gardés", () => {
+test("Contacts : tri, appeler, texto, et une ligne pour créer un contact", () => {
   const html = htmlContacts(scenario.personnes[0].contacts || [
     { id: "c2", nom: "Samira Nguyen", lien: "Intervenante", numero: "418 555-0108" },
     { id: "c1", nom: "Atelier du Quai", lien: "Travail", numero: "418 555-0133" },
   ]);
+  assert.match(html, /Créer un contact/);
+  assert.match(html, /href="#\/membre\/messages\/telephone\/contacts\/nouveau"/);
   assert.match(html, /data-appel="/);
   assert.match(html, /data-texto-contact="/);
-  assert.match(html, /data-retirer-contact="/);
-  assert.match(html, /data-action="contact"/);
+  assert.doesNotMatch(html, /Ajouter ou retirer un contact/);
+  assert.doesNotMatch(html, /data-retirer-contact="/);
+  assert.doesNotMatch(html, /data-action="contact"/);
   assert.doesNotMatch(html, /L’équipe ne voit pas ces numéros/);
   assert.doesNotMatch(html, /Ce carnet vous appartient/);
-  assert.match(htmlContacts([]), /Aucun contact pour le moment\./);
+  const vide = htmlContacts([]);
+  assert.match(vide, /Créer un contact/);
+  assert.match(vide, /Aucun contact pour le moment\./);
 });
 
 test("Messagerie vocale : lecture, transcription, durée en minuterie", () => {
@@ -360,10 +374,12 @@ test("petit écran, Récents : liste Material à plat, une ligne type et heure, 
 
 test("petit écran, Contacts et Boîte vocale : même liste à plat, le message se déplie dans sa ligne", () => {
   const contacts = htmlContacts([{ id: "c2", nom: "Samira Nguyen", lien: "Intervenante", numero: "418 555-0108" }], { mobile: true });
-  assert.match(contacts, /<md-list-item class="tel-item/);
+  assert.match(contacts, /<md-list-item type="link" class="tel-item tel-creer" href="[^"]*\/contacts\/nouveau"/);
+  assert.match(contacts, /<md-list-item type="button" class="tel-item tel-contact"/);
+  assert.match(contacts, /data-ouvrir-contact="c2"/);
   assert.match(contacts, /<md-icon-button class="tel-texto-rond"[^>]*data-texto-contact=/);
   assert.match(contacts, /<md-filled-tonal-icon-button[^>]*class="tel-appeler-rond"[^>]*data-appel=/);
-  assert.match(contacts, /data-action="contact"/, "ajouter ou retirer un contact reste");
+  assert.doesNotMatch(contacts, /Ajouter ou retirer un contact/);
   const vocaux = scenario.personnes[0].vocaux;
   const html = htmlMessagerieVocale(vocaux, { mobile: true });
   assert.equal((html.match(/data-deplier-vocal="/g) || []).length, vocaux.length);
@@ -393,7 +409,7 @@ test("petit écran, page : onglets primaires, panneau, réserve de fin et bouton
 test("petit écran, style : jetons Material reliés à ceux d’Unira, bouton réduit, réserve, zones sûres, bureau intact", () => {
   assert.match(css, /--md-sys-color-primary: var\(--prune\)/);
   assert.match(css, /html\.dark \{[^}]*--md-sys-color-primary: #f0c4e4/s);
-  assert.match(css, /\.tel-fin \{ height: calc\(var\(--tel-fab\) \+ 1rem\); \}/);
+  assert.match(css, /\.tel-fin \{ height: calc\(var\(--tel-fab\) \+ 2rem\); \}/);
   assert.match(css, /\.tel-bouton-clavier \{[^}]*position: fixed;[^}]*left: 50%;[^}]*bottom: calc\(var\(--tel-bas\) \+ 1rem\)/s);
   assert.match(css, /@media \(min-width: 48rem\) \{\s*\.tel-bouton-clavier, \.tel-fin \{ display: none; \}/);
   assert.match(css, /\.admin-header \{\s*padding-inline: max\(0\.75rem, env\(safe-area-inset-left, 0px\)\)/);
@@ -493,4 +509,93 @@ test("clavier mobile : ligne de composition toujours visible, suggestions sur un
   assert.doesNotMatch(app, /affichage\.hidden = !numeroCompose/);
   assert.match(app, /ignorerClicApresEffacerLong/);
   assert.match(app, /\[data-effacer-touche\]/);
+});
+
+test("routes des contacts : création, fiche et modification", () => {
+  assert.equal(hrefContact("nouveau"), "#/membre/messages/telephone/contacts/nouveau");
+  assert.equal(hrefContact("ct-louise"), "#/membre/messages/telephone/contacts/ct-louise");
+  assert.equal(hrefContact("ct-louise", true), "#/membre/messages/telephone/contacts/ct-louise/modifier");
+  assert.equal(etatTelephone("contacts").contactMode, "");
+  assert.equal(etatTelephone("contacts", ["nouveau"]).contactMode, "nouveau");
+  assert.equal(etatTelephone("contacts", ["nouveau"]).onglet, "contacts");
+  assert.equal(etatTelephone("contacts", ["ct-louise"]).contactMode, "fiche");
+  assert.equal(etatTelephone("contacts", ["ct-louise"]).contactId, "ct-louise");
+  assert.equal(etatTelephone("contacts", ["ct-louise", "modifier"]).contactMode, "modifier");
+  assert.equal(etatTelephone("contacts", ["nouveau"]).clavier, false);
+  const page = htmlPageTelephone({
+    segment: "contacts",
+    suite: ["nouveau"],
+    formulaire: htmlFormulaireContact(),
+    mobile: true,
+  });
+  assert.match(page, /data-ecran="contact-nouveau"/);
+  assert.doesNotMatch(page, /tel-bouton-clavier|tel-onglets|Créer un contact<\/div>/);
+  assert.match(page, />Annuler</);
+  assert.match(page, />Enregistrer</);
+});
+
+test("formulaire de contact : champs, barre Annuler / Enregistrer, gestionnaires écartés", () => {
+  const html = htmlFormulaireContact();
+  assert.match(html, /<h2 class="titre-deja-en-tete">Créer un contact</);
+  assert.match(html, /<label for="contact-prenom">Prénom</);
+  assert.match(html, /<label for="contact-nom">Nom</);
+  assert.match(html, /<label for="contact-numero">Téléphone</);
+  assert.match(html, /<label for="contact-courriel">Courriel</);
+  assert.match(html, /<label for="contact-lien">Étiquette ou organisme</);
+  assert.match(html, /Personne de confiance/);
+  assert.match(html, /data-action="contact"/);
+  assert.match(html, /data-bwignore="true"/);
+  assert.match(html, /data-1p-ignore/);
+  assert.match(html, /data-lpignore="true"/);
+  assert.doesNotMatch(html, /bouton-retour|Retour au téléphone|Ajouter ou retirer/);
+  const edition = htmlFormulaireContact({ id: "ct-louise", nom: "Sophie Tremblay", numero: "418 555-0190", confiance: true });
+  assert.match(edition, /data-action="modifier-contact"/);
+  assert.match(edition, /value="Sophie"/);
+  assert.match(edition, /value="Tremblay"/);
+  assert.match(edition, /name="confiance" checked/);
+  assert.match(edition, /href="#\/membre\/messages\/telephone\/contacts\/ct-louise"/);
+});
+
+test("fiche de contact : menu Modifier et Supprimer, confirmation, pas de titre en double", () => {
+  const contact = { id: "ct-louise", nom: "Sophie Tremblay", numero: "418 555-0190", confiance: true };
+  const html = htmlFicheContact(contact, { mobile: true });
+  assert.match(html, /<h2 class="titre-deja-en-tete">Sophie Tremblay</);
+  assert.match(html, /data-ouvrir-menu="contact-menu"/);
+  assert.match(html, />Modifier</);
+  assert.match(html, />Supprimer</);
+  assert.match(html, /data-demander-supprimer-contact="ct-louise"/);
+  assert.doesNotMatch(html, /Supprimer Sophie Tremblay/);
+  const confirm = htmlFicheContact(contact, { mobile: true, confirmerSuppression: true });
+  assert.match(confirm, /Supprimer Sophie Tremblay/);
+  assert.match(confirm, /data-retirer-contact="ct-louise"/);
+  assert.match(confirm, /data-annuler-supprimer-contact/);
+  assert.doesNotMatch(htmlFicheContact(null), /tel-avatar/);
+});
+
+test("carnet : création, dédoublonnage par numéro ou courriel, modification et suppression", () => {
+  const personnes = [{ id: "p1", contacts: [], relais: { organisme: "Démo", confiance: "" } }];
+  const premier = ajouterContact(personnes, "p1", { prenom: "Nadia", nomFamille: "Pelletier", numero: "418 555-0101", courriel: "nadia@example.com", lien: "Proche" });
+  assert.equal(premier.ok, true);
+  assert.equal(premier.cree, true);
+  assert.equal(premier.contact.nom, "Nadia Pelletier");
+  const doublon = ajouterContact(personnes, "p1", { nom: "Nadia P.", numero: "1 418 555-0101", lien: "Amie" });
+  assert.equal(doublon.cree, false);
+  assert.equal(doublon.contact.id, premier.contact.id);
+  assert.equal(doublon.contact.nom, "Nadia P.");
+  assert.equal(doublon.contact.lien, "Amie");
+  assert.equal(personnes[0].contacts.length, 1);
+  const parCourriel = ajouterContact(personnes, "p1", { nom: "Nadia Pelletier", courriel: "NADIA@example.com" });
+  assert.equal(parCourriel.cree, false);
+  assert.equal(personnes[0].contacts.length, 1);
+  const modif = modifierContact(personnes, "p1", premier.contact.id, { prenom: "Nadia", nomFamille: "Pelletier", numero: "418 555-0101", lien: "Sœur" });
+  assert.equal(modif.ok, true);
+  assert.equal(modif.contact.nom, "Nadia Pelletier");
+  assert.equal(modif.contact.lien, "Sœur");
+  synchroniserContactConfiance(personnes[0], { nom: "Nadia Pelletier", joindre: "418 555-0101" });
+  personnes[0].relais.confiance = "Nadia Pelletier";
+  assert.equal(premier.contact.confiance, true);
+  const retrait = retirerContact(personnes, "p1", premier.contact.id);
+  assert.equal(retrait.ok, true);
+  assert.equal(personnes[0].contacts.length, 0);
+  assert.equal(personnes[0].relais.confiance, "");
 });
