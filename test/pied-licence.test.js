@@ -1,5 +1,5 @@
 /* Démo Unira — AGPL-3.0-or-later. Copyright (C) 2026 Charles Tison.
-   Pied de page copyleft, titulaire et courriel du projet. */
+   Pied de page copyleft et titulaire du projet. */
 
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -36,19 +36,19 @@ test("les pages de connexion portent le même pied et le même symbole", () => {
   assert.match(MENTION_COPYLEFT, mention);
 });
 
-test("la page des licences, le manifeste npm et le README portent le titulaire et le courriel", () => {
+test("la page des licences, le manifeste npm et le README portent le titulaire, sans courriel personnel", () => {
   const licences = readFileSync(new URL("../licences/index.html", import.meta.url), "utf8");
   const readme = readFileSync(new URL("../README.md", import.meta.url), "utf8");
   const paquet = require("../package.json");
   assert.match(licences, /<meta name="author" content="Charles Tison">/);
   assert.match(licences, /<span class="symbole-copyleft" aria-label="Copyleft">©<\/span> 2026 Charles Tison/);
   assert.match(licences, cssSymbole);
-  assert.match(licences, /mailto:charles@tison\.pro/);
+  assert.doesNotMatch(licences, /tison\.pro|mailto:/i);
   assert.doesNotMatch(licences, /azdak-qc@proton\.me/);
-  assert.equal(paquet.author, "Charles Tison <charles@tison.pro>");
+  assert.equal(paquet.author, "Charles Tison");
   assert.equal(paquet.license, "AGPL-3.0-or-later");
   assert.match(readme, /Droits d’auteur : Charles Tison, 2026/);
-  assert.match(readme, /\[charles@tison\.pro\]\(mailto:charles@tison\.pro\)/);
+  assert.doesNotMatch(readme, /tison\.pro/i);
 });
 
 test("Azdak et le courriel Proton ne restent que dans les adresses du compte GitHub", () => {
