@@ -40,7 +40,7 @@ Pas de témoin autre que fonctionnel (session, appareil, administration : HttpOn
 
 | Étape | Prévu / constaté | À compléter |
 | --- | --- | --- |
-| Collecte | Auprès de la personne ou de l’intervenant, avec consentements séparés (finalités). | Avis de l’art. 8 en place depuis le 6 décembre 2026 : bloc replié « Vos renseignements » à la première étape de la demande (fins, moyens, hébergement par Cloudflare et Resend, droits d’accès et de rectification, retrait du consentement, contact, lien vers `/confidentialite/`). **[À COMPLÉTER : faire valider le contenu par une personne juriste]**. |
+| Collecte | Auprès de la personne ou de l’intervenant, avec consentements séparés (finalités). | L’avis de l’art. 8 passe par le lien « Confidentialité » du pied de page vers `/confidentialite/` (le bloc « Vos renseignements » a été retiré du formulaire le 6 décembre 2026). **[À COMPLÉTER : faire valider par une personne juriste que ce seul lien suffit à l’art. 8]**. |
 | Âge | Décidé le 6 décembre 2026 : plateforme offerte aux personnes de **14 ans et plus**. L’usager donne sa date de naissance à la demande de compte ; la demande est refusée sous 14 ans (calcul à l’heure de Montréal). L’intervenant coche « J’ai 14 ans ou plus » ; le serveur refuse la demande sans la case. | Art. 4.1 : à 14 ans et plus, la personne consent elle-même. [À COMPLÉTER : la date déclarée n’est pas vérifiée ; l’organisme la confirme à l’approbation ?] |
 | Utilisation | Prestation du service d’adresse stable et d’accompagnement. | [À COMPLÉTER : finalités exactes] |
 | Communication | Équipe d’accompagnement selon les consentements ; fournisseur de textos s’il y en a un ; hébergeur. | [À COMPLÉTER : liste des tiers, ententes écrites] |
@@ -91,7 +91,7 @@ Décidé le 6 décembre 2026 : des intervenants créent un **vrai compte** sur l
   - **Cloudflare** : l’entente client (DPA, version 6.4 du 3 avril 2026, https://www.cloudflare.com/cloudflare-customer-dpa/) prend effet à la signature ou à l’accord des parties. **[À FAIRE par le titulaire du compte : l’accepter depuis le tableau de bord Cloudflare, puis archiver la copie ; sous-traitants : https://www.cloudflare.com/gdpr/subprocessors/]**
   - Ces ententes visent le RGPD ; leur suffisance au regard de l’art. 17 reste à conclure dans l’évaluation ci-dessus.
 - **Régime juridique de l’État de destination.** États-Unis : accès possible des autorités en vertu du droit américain (par exemple le CLOUD Act) **[À COMPLÉTER : analyse]**.
-- **Information des personnes (art. 8).** Fait : l’avis replié de la première étape nomme Cloudflare et Resend et dit « possiblement hors du Québec » ; la politique de confidentialité (`/confidentialite/`) précise le déplacement au Québec puis l’effacement chez les fournisseurs. **[À COMPLÉTER : faire valider le texte, et reconfirmer les emplacements réels de Cloudflare D1 et de Resend]**
+- **Information des personnes (art. 8).** L’avis de l’art. 8 passe par le lien vers la politique de confidentialité (`/confidentialite/`), qui nomme Cloudflare et Resend, dit que l’hébergement peut être hors du Québec pendant la phase pilote, et précise le déplacement au Québec puis l’effacement chez les fournisseurs. **[À COMPLÉTER : faire valider par une personne juriste que ce seul lien suffit ; reconfirmer les emplacements réels de Cloudflare D1 et de Resend]**
 - **Fin du pilote.** À la migration : transfert des comptes vers le serveur au Québec, suppression de la base D1 et des journaux d’envoi Resend, preuve de destruction consignée.
 
 ## 6. Risques (facteur B) — première liste, à évaluer

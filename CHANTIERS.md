@@ -252,7 +252,7 @@ Issue : [#89](https://github.com/azdak919/unira/issues/89). Audit du 5 décembre
 - En-têtes de sécurité de toutes les réponses : CSP applicative sans hôte tiers, avec empreintes des scripts en ligne calculées à la volée ; `Referrer-Policy: no-referrer` ; HSTS d’un an sans `includeSubDomains` ; `Permissions-Policy` ; `Access-Control-Allow-Origin` retiré.
 - Contrôle en CI : `test/en-tetes-securite.test.js` et `e2e/en-tetes.mjs` (zéro violation de CSP, zéro requête vers un autre hôte, après connexion, côté usager et côté intervenant).
 - Constaté conforme : aucune police ni aucun script tiers, aucun outil d’analyse, aucun secret dans le dépôt.
-- Décisions du 6 décembre 2026 appliquées : 14 ans et plus (date de naissance de l’usager, case « J’ai 14 ans ou plus » de l’intervenant, refus côté serveur) ; formulaire public gardé avec l’avis court et replié de l’art. 8 ; `tison.pro` et le nom Charles Tison permis dans Unira. Contrôle : `e2e/avis-age-confidentialite.mjs` (CI) et `test/documents-juridiques.test.js`.
+- Décisions du 6 décembre 2026 appliquées : 14 ans et plus (date de naissance de l’usager, case « J’ai 14 ans ou plus » de l’intervenant, refus côté serveur) ; formulaire public gardé, sans bloc d’avis dans le formulaire — l’art. 8 passe par le lien « Confidentialité » du pied vers `/confidentialite/` (à valider par une personne juriste). Contrôle : `e2e/avis-age-confidentialite.mjs` (CI) et `test/documents-juridiques.test.js`.
 
 ### Reste (voir la liste à cocher de l’issue)
 
@@ -266,7 +266,7 @@ Issue : [#89](https://github.com/azdak919/unira/issues/89). Audit du 5 décembre
 - Aucun hôte tiers dans la CSP : tout composant s’auto-héberge dans `vendor/` ou `fonts/`.
 - Toute nouvelle page HTML avec un script en ligne reste couverte par l’empreinte calculée ; ne pas ajouter `unsafe-inline` aux scripts.
 - Ne jamais ajouter d’analytique, d’enregistrement de session ni de service tiers sans EFVP préalable (art. 3.3 et 17).
-- Toute nouvelle collecte de renseignements ou tout nouveau fournisseur : mettre à jour `docs/juridique/politique-confidentialite.md`, relancer `node scripts/generer-pages-legales.mjs` (un test échoue sinon) et l’avis replié de la demande de compte.
+- Toute nouvelle collecte de renseignements ou tout nouveau fournisseur : mettre à jour `docs/juridique/politique-confidentialite.md` et relancer `node scripts/generer-pages-legales.mjs` (un test échoue sinon).
 
 ## Accès par module et journal des accès
 

@@ -234,8 +234,6 @@ export const STYLE = `
     .autres ul { list-style: none; margin: 0; padding: 0; }
     .autres li { margin: 0.5rem 0 0; font-size: 0.875rem; font-weight: 400; overflow-wrap: anywhere; }
     .autres li strong { display: block; font-size: 0.9375rem; }
-    .autres-liens { display: flex; flex-wrap: wrap; gap: 0 1rem; margin: 0.25rem 0 0; font-size: 0.875rem; }
-    .autres-liens a { display: inline-flex; align-items: center; min-height: 2.75rem; overflow-wrap: anywhere; }
     label.champ { display: grid; gap: 0.25rem; margin: 0 0 0.75rem; font-weight: 600; min-width: 0; }
     .aide { font-size: 0.8125rem; font-weight: 400; }
     input[type="text"], input[type="password"], input[type="email"], textarea, .date-naissance select {
@@ -571,29 +569,6 @@ export function htmlEnteteCarte() {
 
 export const MENTION_COPYLEFT = `<span class="symbole-copyleft" aria-label="Copyleft">©</span>&nbsp;2026&nbsp;Charles Tison`;
 
-// Contact pour les droits d’accès et de rectification, en attendant la désignation du responsable
-// de la protection des renseignements personnels (art. 3.1 de la Loi P-39.1).
-export const CONTACT_VIE_PRIVEE = "charles@tison.pro";
-
-// Avis à la collecte (art. 8 de la Loi P-39.1) : fins, moyens, droits, lieu d’hébergement, contact. Court et replié.
-export function htmlAvisCollecte() {
-  return `<details class="autres avis-collecte">
-          <summary>
-            <span>Vos renseignements</span>
-            <svg class="chevron" viewBox="0 0 20 20" aria-hidden="true"><path d="M5 7.5 10 12.5 15 7.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
-          </summary>
-          <div class="autres-corps">
-            <ul>
-              <li><strong>Fins</strong> Créer et gérer votre compte, vérifier votre âge et votre courriel, sécuriser l’accès.</li>
-              <li><strong>Moyens</strong> Ce formulaire : nom, identifiant ou courriel, date de naissance (usager), motif facultatif. Cloudflare reçoit l’adresse IP.</li>
-              <li><strong>Hébergement</strong> Pendant la phase pilote : Cloudflare (comptes) et Resend (courriels de confirmation), possiblement hors du Québec.</li>
-              <li><strong>Vos droits</strong> Accès, rectification, retrait du consentement.</li>
-            </ul>
-            <p class="autres-liens"><a href="mailto:${CONTACT_VIE_PRIVEE}">${CONTACT_VIE_PRIVEE}</a><a href="/confidentialite/">Politique de confidentialité</a></p>
-          </div>
-        </details>`;
-}
-
 export function htmlPiedLicence({ barre = false } = {}) {
   if (barre) {
     return `<p class="pied-licence"><span class="nav-libelle">Logiciel libre · </span><a href="/licences/">AGPL-3.0</a><span class="nav-libelle"><br>${MENTION_COPYLEFT}<br><a href="/confidentialite/">Confidentialité</a> · <a href="/conditions/">Conditions</a></span></p>`;
@@ -865,7 +840,6 @@ export function htmlConnexion({
           <label class="champ">Nom de famille
             <input id="nom-famille-demande" name="nom_famille" type="text" autocapitalize="words" spellcheck="false" maxlength="50" value="${echapper(valeurs.nomFamille ?? valeurs.nom_famille ?? "")}" required ${SANS_GESTIONNAIRE}>
           </label>
-          ${htmlAvisCollecte()}
         </section>
         <section class="etape" data-etape="type" aria-labelledby="titre-etape-type">
           <h2 id="titre-etape-type" tabindex="-1">Type d’accès</h2>

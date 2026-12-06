@@ -7,7 +7,7 @@
 Unira est une démonstration d’un service d’adresse stable (courriel, numéro, textos, courrier, documents) pour des personnes en situation de précarité et leur équipe d’accompagnement.
 
 - Entreprise qui exploite Unira : **[À COMPLÉTER : nom de l’entité juridique]**.
-- Responsable de la protection des renseignements personnels : **[À COMPLÉTER : titre, nom et coordonnées]**. Tant qu’il n’est pas désigné, écrivez à [charles@tison.pro](mailto:charles@tison.pro).
+- Responsable de la protection des renseignements personnels : **[À COMPLÉTER : titre, nom et coordonnées]**. Contact : **[À COMPLÉTER : adresse générique du responsable de la protection des renseignements personnels]**.
 
 ## 2. Ce que la démo recueille
 
