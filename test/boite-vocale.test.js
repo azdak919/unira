@@ -51,7 +51,7 @@ test("branchements : route, touche 1, Appeler, exemples de la démo", () => {
   const telephone = readFileSync(new URL("../js/telephone.js", import.meta.url), "utf8");
   assert.match(telephone, /aria-label="1, boîte vocale"/);
   assert.match(app, /if \(composeBoiteVocale\(numeroCompose, membreDemo\(\)\?\.numero\)\) \{/);
-  assert.match(app, /etatTelephone\(id\)\.onglet === "messagerie"/);
+  assert.match(app, /etatTelephone\(id, suite\)\.onglet === "messagerie"/);
   assert.match(app, /location\.hash = `\$\{ROUTE_TELEPHONE\}\/boite-vocale`;/);
   const scenario = JSON.parse(readFileSync(new URL("../data/scenario.json", import.meta.url), "utf8"));
   const vocaux = scenario.personnes[0].vocaux;

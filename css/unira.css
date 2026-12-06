@@ -3308,6 +3308,58 @@ html.dark .acces-attente { background: #4a3410; color: #fde68a; }
 .tel-retrait { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; }
 .tel-retrait span { min-width: 0; overflow-wrap: anywhere; }
 
+/* Créer un contact : une ligne en tête de liste, comme dans l’appli Téléphone, pour laisser
+   le bouton Clavier comme seule action flottante. */
+.tel-ligne.tel-creer,
+.tel-ligne.tel-contact { grid-template-columns: minmax(0, 1fr) auto; }
+.tel-creer-lien,
+.tel-contact-lien {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 0 0.75rem;
+  min-width: 0;
+  color: inherit;
+  text-decoration: none;
+}
+.tel-creer-lien { min-height: 2.75rem; }
+.tel-avatar-creer {
+  background: color-mix(in oklab, var(--accent) 70%, var(--muted));
+  color: var(--accent-foreground);
+}
+.tel-avatar-creer svg { width: 1.5rem; height: 1.5rem; }
+
+/* Formulaire et fiche d’un contact. */
+.tel-contact-form { display: grid; min-width: 0; }
+.tel-form-barre {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  min-height: 3.5rem;
+  padding: 0.5rem 0;
+}
+.tel-form-barre .btn { margin: 0; }
+.tel-form-champs { display: grid; gap: 0.75rem; }
+.tel-fiche { display: grid; gap: 1rem; min-width: 0; }
+.tel-fiche-menu { justify-self: end; display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.tel-fiche-identite { display: grid; justify-items: center; gap: 0.5rem; text-align: center; }
+.tel-fiche-identite .tel-avatar { width: 4.5rem; height: 4.5rem; font-size: 1.5rem; }
+.tel-fiche-faits { display: grid; gap: 0.75rem; margin: 0; }
+.tel-fiche-faits div { display: grid; gap: 0.125rem; }
+.tel-fiche-faits dt { font-size: 0.875rem; color: var(--muted-foreground); }
+.tel-fiche-faits dd { margin: 0; overflow-wrap: anywhere; }
+.tel-fiche-boutons { display: flex; gap: 0.5rem; justify-content: center; }
+.tel-confirm {
+  display: grid;
+  gap: 0.75rem;
+  padding: 1rem;
+  border: 1px solid var(--border);
+  border-radius: var(--rayon-carte);
+  background: var(--card);
+}
+.tel-confirm p { margin: 0; }
+
 /* Messagerie vocale. */
 .tel-vocaux { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.75rem; }
 .tel-vocal {
@@ -3698,12 +3750,36 @@ html.dark {
   .tel-vocal .vocal-transcription { margin: 0; }
   .tel-vocal [data-ouvert="true"] { --md-list-item-container-color: color-mix(in oklab, var(--accent) 45%, transparent); }
 
-  /* Contacts : la gestion reste un panneau replié, avec les marges de la page. */
-  .telephone-materiel .tel-gerer { margin: 0.75rem 1rem 0; }
+  /* Formulaire et fiche : pleine largeur, barre Annuler / Enregistrer collée sous l’en-tête. */
+  .tel-contact-form-materiel .tel-form-barre,
+  .tel-fiche-materiel { padding-inline: 1rem; }
+  .tel-contact-form-materiel .tel-form-barre {
+    position: sticky;
+    top: var(--hauteur-entete, 0px);
+    z-index: 4;
+    margin-inline: -1rem;
+    padding-inline: 1rem;
+    background: var(--background);
+    border-bottom: 1px solid var(--border);
+  }
+  .tel-contact-form-materiel .tel-form-barre { min-height: 3rem; }
+  .tel-contact-form-materiel .tel-form-champs { padding: 0.5rem 0 1.5rem; gap: 0.5rem; }
+  .tel-contact-form-materiel .field { gap: 0.25rem; }
+  .tel-fiche-materiel { padding-block: 0 1.5rem; }
+  .tel-fiche-materiel .tel-fiche-menu {
+    min-height: 3rem;
+    align-items: center;
+    margin-inline-end: -0.5rem;
+  }
+  .tel-fiche-menu md-icon-button {
+    --md-icon-button-icon-color: var(--foreground);
+    color: var(--foreground);
+  }
+  .tel-fiche-menu md-icon-button svg { width: 1.5rem; height: 1.5rem; }
 
   /* Bouton Clavier : étendu (icône + texte) en haut de la liste, rond quand on descend.
      Centré, entre les boutons d’appel (bord droit) et la lecture (bord gauche), pour ne jamais en couvrir un.
-     Au bas de la liste, .tel-fin réserve sa hauteur plus une marge : aucune action ne reste cachée dessous. */
+     Au bas de la liste, .tel-fin réserve la hauteur du bouton plus la marge au-dessus et en dessous. */
   .tel-bouton-clavier {
     --tel-fab: 3.5rem;
     --md-fab-container-color: var(--md-sys-color-primary-container);
@@ -3719,7 +3795,7 @@ html.dark {
     z-index: 6;
   }
   .tel-bouton-clavier svg { display: block; width: 1.5rem; height: 1.5rem; }
-  .tel-fin { height: calc(var(--tel-fab) + 1rem); }
+  .tel-fin { height: calc(var(--tel-fab) + 2rem); }
   .telephone-materiel[data-clavier="ouvert"] .tel-bouton-clavier { display: none; }
 }
 @media (min-width: 48rem) {

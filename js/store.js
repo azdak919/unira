@@ -1352,29 +1352,111 @@ export function contactsPourRole(personne, role) {
   return Array.isArray(personne?.contacts) ? personne.contacts : [];
 }
 
+/** Nom affiché : prénom et nom de famille, ou le champ unique « nom ». */
+export function nomComposeContact(champs) {
+  if (champs && ("prenom" in champs || "nomFamille" in champs)) {
+    return `${String(champs.prenom ?? "").trim()} ${String(champs.nomFamille ?? "").trim()}`.trim();
+  }
+  return String(champs?.nom ?? "").trim();
+}
+
+/** Découpe un nom affiché pour le formulaire (premier mot = prénom, le reste = nom). */
+export function decomposerNomContact(nom) {
+  const texte = String(nom || "").trim();
+  if (!texte) return { prenom: "", nomFamille: "" };
+  const espace = texte.indexOf(" ");
+  if (espace === -1) return { prenom: texte, nomFamille: "" };
+  return { prenom: texte.slice(0, espace), nomFamille: texte.slice(espace + 1) };
+}
+
+function appliquerChampsContact(contact, champs) {
+  const nom = nomComposeContact(champs);
+  if (nom) contact.nom = nom.slice(0, 80);
+  if ("lien" in champs) contact.lien = String(champs.lien ?? "").trim().slice(0, 80);
+  if ("numero" in champs) {
+    const numero = String(champs.numero ?? "").trim().slice(0, 20);
+    if (numero) contact.numero = numero;
+    else delete contact.numero;
+  }
+  if ("courriel" in champs) {
+    const courriel = String(champs.courriel ?? "").trim().slice(0, 120);
+    if (courriel) contact.courriel = courriel;
+    else delete contact.courriel;
+  }
+  return contact;
+}
+
+function reglerConfianceContact(personne, contact, confiance) {
+  if (confiance) {
+    synchroniserContactConfiance(personne, { nom: contact.nom, joindre: contact.numero || contact.courriel || "" });
+    return;
+  }
+  if (!contact.confiance) return;
+  synchroniserContactConfiance(personne, { nom: "", joindre: "" });
+  if (!personne.relais) personne.relais = { organisme: personne.organismeCreateur || organismeRelais(personne), confiance: "" };
+  personne.relais.confiance = "";
+  personne.relais.confianceJoindre = "";
+}
+
 export function ajouterContact(personnes, personneId, champs) {
   const personne = trouverPersonne(personnes, personneId);
   if (!personne) return { ok: false, erreur: "personne" };
-  const nom = String(champs.nom ?? "").trim();
+  const nom = nomComposeContact(champs);
   const numero = String(champs.numero ?? "").trim();
-  if (!nom || !numero) return { ok: false, erreur: "vide" };
+  const courriel = String(champs.courriel ?? "").trim();
+  if (!nom || (!numero && !courriel)) return { ok: false, erreur: "vide" };
   if (!personne.contacts) personne.contacts = [];
-  const contact = {
-    id: nouvelId("contact"),
-    nom: nom.slice(0, 80),
-    lien: String(champs.lien ?? "Proche").trim().slice(0, 80) || "Proche",
-    numero: numero.slice(0, 20),
-  };
-  personne.contacts.push(contact);
+  const existant = trouverContactParJoindre(personne, numero || courriel);
+  let contact;
+  let cree = false;
+  if (existant) {
+    contact = existant;
+    appliquerChampsContact(contact, {
+      ...champs,
+      lien: "lien" in champs ? champs.lien : contact.lien,
+    });
+  } else {
+    contact = { id: nouvelId("contact") };
+    appliquerChampsContact(contact, {
+      ...champs,
+      lien: "lien" in champs ? champs.lien : "Proche",
+    });
+    personne.contacts.push(contact);
+    cree = true;
+  }
+  if ("confiance" in champs) reglerConfianceContact(personne, contact, Boolean(champs.confiance));
+  return { ok: true, personne, contact, cree };
+}
+
+export function modifierContact(personnes, personneId, contactId, champs) {
+  const personne = trouverPersonne(personnes, personneId);
+  if (!personne) return { ok: false, erreur: "personne" };
+  const contact = (personne.contacts || []).find((item) => item.id === contactId);
+  if (!contact) return { ok: false, erreur: "introuvable" };
+  const parties = decomposerNomContact(contact.nom);
+  const nom = nomComposeContact(
+    ("prenom" in champs || "nomFamille" in champs)
+      ? {
+        prenom: "prenom" in champs ? champs.prenom : parties.prenom,
+        nomFamille: "nomFamille" in champs ? champs.nomFamille : parties.nomFamille,
+      }
+      : ("nom" in champs ? champs : { nom: contact.nom }),
+  );
+  const numero = "numero" in champs ? String(champs.numero ?? "").trim() : (contact.numero || "");
+  const courriel = "courriel" in champs ? String(champs.courriel ?? "").trim() : (contact.courriel || "");
+  if (!nom || (!numero && !courriel)) return { ok: false, erreur: "vide" };
+  appliquerChampsContact(contact, champs);
+  if ("confiance" in champs) reglerConfianceContact(personne, contact, Boolean(champs.confiance));
   return { ok: true, personne, contact };
 }
 
 export function retirerContact(personnes, personneId, contactId) {
   const personne = trouverPersonne(personnes, personneId);
   if (!personne) return { ok: false, erreur: "personne" };
-  const avant = personne.contacts?.length || 0;
-  personne.contacts = (personne.contacts || []).filter((contact) => contact.id !== contactId);
-  if (personne.contacts.length === avant) return { ok: false, erreur: "introuvable" };
+  const cible = (personne.contacts || []).find((contact) => contact.id === contactId);
+  if (!cible) return { ok: false, erreur: "introuvable" };
+  if (cible.confiance) reglerConfianceContact(personne, cible, false);
+  personne.contacts = personne.contacts.filter((contact) => contact.id !== contactId);
   return { ok: true, personne };
 }
 

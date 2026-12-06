@@ -50,6 +50,7 @@ import {
   demanderAccesEquipe,
   enregistrerConsentementDeja,
   ajouterContact,
+  modifierContact,
   ajouterLettre,
   COLLEGUES_DEMO,
   personnelActif,
@@ -257,7 +258,11 @@ import {
   formaterMinuteur,
   formaterNumeroNA,
   htmlClavierTelephone,
+  hrefContact,
+  hrefTelephone,
   htmlContacts,
+  htmlFicheContact,
+  htmlFormulaireContact,
   htmlMessagerieVocale,
   htmlChoixRecuperation,
   htmlMonNumero,
@@ -421,6 +426,7 @@ let agenda = { mois: "", jour: "", evenement: "", personne: "" };
 let apercuCal = etatCalendrierInitial();
 let courrielUi = { dossier: "reception", recherche: "", composition: null, gestion: null };
 let texteUi = { contactId: "" };
+let contactAConfirmer = "";
 let appelUi = null;
 let appelMinuterie = 0;
 let appelHorloge = 0;
@@ -532,7 +538,7 @@ function normaliserRoute(role, vue, reste) {
     if (vue === "courriel") return { vue: "messages", sous: "courriel", id: reste[0] || null };
     if (vue === "telephone") {
       const vocal = (reste[0] === "boite-vocale" || reste[0] === "messagerie") ? (reste[1] || null) : null;
-      return { vue: "messages", sous: "telephone", id: segmentTelephoneValide(reste[0]), vocal };
+      return { vue: "messages", sous: "telephone", id: segmentTelephoneValide(reste[0]), vocal, suite: reste.slice(1) };
     }
     if (vue === "textos") return { vue: "messages", sous: "textos", id: null };
     if (vue === "documents") return { vue: "papiers", sous: "documents", id: null };
@@ -545,7 +551,8 @@ function normaliserRoute(role, vue, reste) {
       const vocal = sous === "telephone" && (reste[1] === "boite-vocale" || reste[1] === "messagerie")
         ? (reste[2] || null)
         : null;
-      return { vue, sous, id, vocal };
+      const suite = sous === "telephone" ? reste.slice(2) : [];
+      return { vue, sous, id, vocal, suite };
     }
     if (vue === "papiers") {
       const sous = ["documents", "courrier", "formulaires"].includes(reste[0]) ? reste[0] : "documents";
@@ -1206,22 +1213,30 @@ function chargerMateriel() {
   return promesseMateriel;
 }
 
-function vueTelephone(personne, segment, vocalOuvert = "") {
+function vueTelephone(personne, segment, vocalOuvert = "", suite = []) {
+  const etatCourant = etatTelephone(segment, suite);
+  if (!(etatCourant.contactMode === "fiche" && etatCourant.contactId === contactAConfirmer)) contactAConfirmer = "";
   const suspendu = depotVerrouille(personne);
   const mobile = telephoneMateriel();
   const contacts = contactsPourRole(personne, "membre");
   const nonLus = (personne.vocaux || []).filter((vocal) => vocal.lu === false).length;
-  const etat = etatTelephone(segment);
+  const etat = etatTelephone(segment, suite);
+  const contact = etat.contactId ? contacts.find((item) => item.id === etat.contactId) || null : null;
   return htmlPageTelephone({
     segment,
+    suite,
     numero: personne.numero,
     suspendu,
     nonLus,
     mobile,
-    recents: etat.onglet === "recents" ? htmlRecents(personne.appelsRecents, { libelleJour: quandAppel, mobile }) : "",
-    contacts: etat.onglet === "contacts" ? htmlContacts(contacts, { mobile }) : "",
+    recents: etat.onglet === "recents" && !etat.contactMode ? htmlRecents(personne.appelsRecents, { libelleJour: quandAppel, mobile }) : "",
+    contacts: etat.onglet === "contacts" && !etat.contactMode ? htmlContacts(contacts, { mobile }) : "",
     messagerie: etat.onglet === "messagerie" ? htmlMessagerieVocale(personne.vocaux, { formaterMoment: (date, heure) => formaterMoment(date, heure), mobile, vocalOuvert }) : "",
     monNumero: etat.numero ? htmlMonNumero({ numero: personne.numero, suspendu, recuperation: panneauRecuperation(personne, "membre") }) : "",
+    fiche: etat.contactMode === "fiche" ? htmlFicheContact(contact, { mobile, confirmerSuppression: Boolean(contact && contactAConfirmer === contact.id) }) : "",
+    formulaire: etat.contactMode === "nouveau" || etat.contactMode === "modifier"
+      ? htmlFormulaireContact(etat.contactMode === "modifier" ? contact : null, { mobile })
+      : "",
     clavier: htmlClavierTelephone({
       numero: numeroCompose,
       suspendu,
@@ -2544,21 +2559,21 @@ function vueSupport(role) {
   return blocSegments({ libelle: "Support", onglets: ongletsSupport(), actif: "billets", panneauId: "panneau-support" }, corps);
 }
 
-function vueMessages(personne, sous, id, vocal = "") {
+function vueMessages(personne, sous, id, vocal = "", suite = []) {
   const canal = sous || "courriel";
   // Les messages vocaux sont « écoutés » quand on ouvre la messagerie vocale, pas le téléphone.
   // Un lien profond ne marque comme lu que le message visé.
-  if (canal === "telephone" && etatTelephone(id).onglet === "messagerie" && !etatTelephone(id).clavier && !etatTelephone(id).numero) {
+  if (canal === "telephone" && etatTelephone(id, suite).onglet === "messagerie" && !etatTelephone(id, suite).clavier && !etatTelephone(id, suite).numero) {
     const change = vocal ? marquerVocalLu(personne, vocal) : marquerVocauxLus(personne);
     if (change) sauvegarder();
-    return vueTelephone(personne, id, vocal);
+    return vueTelephone(personne, id, vocal, suite);
   }
   if (canal === "textos" && id && id !== "nouveau") {
     const marque = marquerConversationLue(personnes, personne.id, id);
     if (marque.change) sauvegarder();
   }
   // Chaque canal a sa propre entrée dans le menu : plus d’onglets ici, la place va au contenu.
-  if (canal === "telephone") return vueTelephone(personne, id, vocal);
+  if (canal === "telephone") return vueTelephone(personne, id, vocal, suite);
   if (canal === "textos") return vueTextos(personne);
   return vueCourrielMembre(personne, id);
 }
@@ -2644,13 +2659,25 @@ function titreMobileCourriel(route) {
   return { nouveau: "Nouveau courriel", reponse: "Répondre", transfert: "Transférer", brouillon: "Brouillon" }[mode] || "";
 }
 
+function titreTelephone(route) {
+  const etat = etatTelephone(route.id, route.suite || []);
+  if (etat.numero) return "Mon numéro";
+  if (etat.contactMode === "nouveau") return "Créer un contact";
+  if (etat.contactMode === "modifier") return "Modifier le contact";
+  if (etat.contactMode === "fiche") {
+    const contact = contactsPourRole(membreDemo(), "membre").find((item) => item.id === etat.contactId);
+    return contact?.nom || "Contact";
+  }
+  return "Téléphone";
+}
+
 function titreDe(route) {
   if (!routeValide(route)) return "Page introuvable";
   if (route.role === "membre") {
     const personne = membreDemo();
     return {
       accueil: `Bonjour ${personne.prenom}`,
-      messages: route.sous === "telephone" && route.id === "numero" ? "Mon numéro" : { textos: "Messagerie texte", telephone: "Téléphone" }[route.sous] || "Courriel",
+      messages: route.sous === "telephone" ? titreTelephone(route) : { textos: "Messagerie texte" }[route.sous] || "Courriel",
       papiers: "Courrier et documents",
       agenda: "Agenda",
       parcours: route.sous === "echelle" ? "Sur quoi repose cette échelle" : "Mon parcours",
@@ -2690,7 +2717,7 @@ function corpsDe(route) {
       return htmlCompteSuspendu(etatCompte, panneauRecuperation(personne, "membre", { sansTitre: true }));
     }
     if (route.vue === "accueil") return vueAccueil(personne);
-    if (route.vue === "messages") return vueMessages(personne, route.sous, route.id, route.vocal);
+    if (route.vue === "messages") return vueMessages(personne, route.sous, route.id, route.vocal, route.suite || []);
     if (route.vue === "papiers") return vuePapiers("membre", route.sous);
     if (route.vue === "agenda") return vueAgendaMembre();
     if (route.vue === "parcours") return route.sous === "echelle" ? htmlEchelle("#/membre/parcours") : vueParcoursMembre(personne);
@@ -2838,6 +2865,14 @@ function remplirNavigation(route) {
   }).join("");
   // Téléphone : la même liste, en barre d’onglets et en grille « Plus ».
   rendreBarreMobile(route.role, elementsMobile, icone, { retourForce: redactionMobileOuverte(route) });
+  const etatContact = route.role === "membre" && route.vue === "messages" && route.sous === "telephone"
+    ? etatTelephone(route.id, route.suite || [])
+    : null;
+  // Formulaire : Annuler remplace la flèche, pour ne pas avoir deux façons de partir.
+  if (etatContact && (etatContact.contactMode === "nouveau" || etatContact.contactMode === "modifier")) {
+    const retour = document.getElementById("retour-ecran");
+    if (retour) retour.hidden = true;
+  }
   const qui = document.getElementById("feuille-qui");
   if (qui) qui.textContent = document.getElementById("marque-mobile")?.textContent || "";
   const lienCourant = navigation.querySelector("[aria-current='page']");
@@ -2993,8 +3028,8 @@ function afficherSortie() {
 function majSousTitre(route) {
   const lien = document.getElementById("titre-sous");
   if (!lien) return;
-  const etat = route.role === "membre" && route.vue === "messages" && route.sous === "telephone" ? etatTelephone(route.id) : null;
-  const visible = Boolean(etat) && !etat.clavier && !etat.numero;
+  const etat = route.role === "membre" && route.vue === "messages" && route.sous === "telephone" ? etatTelephone(route.id, route.suite || []) : null;
+  const visible = Boolean(etat) && !etat.clavier && !etat.numero && !etat.contactMode;
   lien.hidden = !visible;
   lien.innerHTML = visible
     ? `<span>Mon numéro</span> <span class="titre-sous-numero">${echapper(formaterNumeroNA(membreDemo()?.numero || ""))}</span>`
@@ -4932,13 +4967,32 @@ function onClic(event) {
     } else afficher({ focus: "texte-nouveau" });
     return;
   }
+  const ouvrirContact = event.target.closest("[data-ouvrir-contact]");
+  if (ouvrirContact && !event.target.closest("[data-appel], [data-texto-contact]")) {
+    location.hash = hrefContact(ouvrirContact.dataset.ouvrirContact);
+    return;
+  }
+  const demanderSupprimer = event.target.closest("[data-demander-supprimer-contact]");
+  if (demanderSupprimer) {
+    contactAConfirmer = demanderSupprimer.dataset.demanderSupprimerContact;
+    afficher({ focus: "supprimer-contact-titre" });
+    return;
+  }
+  if (event.target.closest("[data-annuler-supprimer-contact]")) {
+    contactAConfirmer = "";
+    afficher({ focus: "titre" });
+    return;
+  }
   const retirerContactBtn = event.target.closest("[data-retirer-contact]");
   if (retirerContactBtn) {
     const resultat = retirerContact(personnes, scenario.membreDemo, retirerContactBtn.dataset.retirerContact);
     if (!resultat.ok) return;
+    contactAConfirmer = "";
     sauvegarder();
-    afficher({ focus: "contacts-utiles" });
+    const liste = hrefTelephone("contacts");
     toast("Contact retiré de votre carnet.");
+    if (location.hash === liste) afficher({ focus: "titre" });
+    else location.hash = liste;
     return;
   }
   if (event.target.closest("[data-revoquer-procuration]")) {
@@ -5978,19 +6032,25 @@ function onEnvoyer(event) {
     toast(resultat.fiche.partagee ? "Note enregistrée et partagée avec votre équipe." : "Note enregistrée. Elle reste chez vous.");
     return;
   }
-  if (form.dataset.action === "contact") {
-    const resultat = ajouterContact(personnes, scenario.membreDemo, {
-      nom: donnees.get("nom"),
+  if (form.dataset.action === "contact" || form.dataset.action === "modifier-contact") {
+    const champs = {
+      prenom: donnees.get("prenom"),
+      nomFamille: donnees.get("nomFamille"),
       lien: donnees.get("lien"),
       numero: donnees.get("numero"),
-    });
+      courriel: donnees.get("courriel"),
+      confiance: donnees.get("confiance") === "on",
+    };
+    const resultat = form.dataset.action === "modifier-contact"
+      ? modifierContact(personnes, scenario.membreDemo, String(donnees.get("id") || ""), champs)
+      : ajouterContact(personnes, scenario.membreDemo, champs);
     if (!resultat.ok) {
-      montrerErreur(form, "Indiquez un nom et un numéro.");
+      montrerErreur(form, resultat.erreur === "introuvable" ? "Contact introuvable." : "Indiquez un nom et un numéro ou un courriel.", "#contact-prenom");
       return;
     }
     sauvegarder();
-    afficher({ focus: "contacts-utiles" });
-    toast("Contact ajouté à votre carnet.");
+    location.hash = hrefContact(resultat.contact.id);
+    toast(form.dataset.action === "modifier-contact" || !resultat.cree ? "Contact mis à jour." : "Contact ajouté à votre carnet.");
     return;
   }
   if (form.dataset.action === "coffre") {
