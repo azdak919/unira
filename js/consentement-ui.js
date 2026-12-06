@@ -5,6 +5,7 @@
 import { htmlAccesCouverts, htmlCases, htmlEquipeOrganisme } from "./choix.js";
 import { texteConsentement } from "./pdf-consentement.js";
 import { echapper, formaterDateLongue } from "./texte.js";
+import { SANS_GESTIONNAIRE } from "./gestionnaires.js";
 
 export const MODES_CONSENTEMENT = [
   ["personne", "En personne, maintenant", "La personne lit et signe sur cet écran, au doigt ou à la souris."],
@@ -29,14 +30,14 @@ export function htmlRecueilConsentement({ personneId, date, heure = "", durees, 
           <span><strong>${echapper(libelle)}</strong><br><span class="meta">${echapper(aide)}</span></span>
         </label>`).join("");
   return `<div class="recueil-consentement" id="recueil-consentement">
-    <form class="recueil-carte" id="form-consentement" data-action="consentement" novalidate>
+    <form class="recueil-carte" id="form-consentement" data-action="consentement" novalidate ${SANS_GESTIONNAIRE}>
       <h2 id="recueil-titre">Demander un consentement</h2>
       <input type="hidden" name="personne" value="${echapper(personneId)}">
       ${htmlAccesCouverts({ nom: "acces", legende: "Modules", icone })}
       ${organisme ? htmlEquipeOrganisme({ organisme }) : ""}
       <div class="field">
         <label for="consentement-duree">Durée</label>
-        <select id="consentement-duree" name="duree">${dureeOptions}</select>
+        <select id="consentement-duree" name="duree" ${SANS_GESTIONNAIRE}>${dureeOptions}</select>
       </div>
       ${htmlCases({ nom: "motif", legende: "Motif", options: motifs })}
       <fieldset class="choix-groupe modes-consentement">
@@ -46,7 +47,7 @@ export function htmlRecueilConsentement({ personneId, date, heure = "", durees, 
       <div class="champs-consentement" data-mode-panneau="document" hidden>
         <div class="field">
           <label for="depot-nom">Nom du document</label>
-          <input id="depot-nom" name="nom" maxlength="120" autocomplete="off">
+          <input id="depot-nom" name="nom" maxlength="120" ${SANS_GESTIONNAIRE}>
         </div>
         <div class="field">
           <span id="etiquette-fichier-consentement">Fichier PDF ou image</span>
@@ -64,20 +65,20 @@ export function htmlRecueilConsentement({ personneId, date, heure = "", durees, 
         <div class="champs-moment">
           <div class="field">
             <label for="consentement-date">Date</label>
-            <input id="consentement-date" name="date" type="text" inputmode="numeric" maxlength="10" value="${echapper(date)}" placeholder="aaaa-mm-jj" autocomplete="off">
+            <input id="consentement-date" name="date" type="text" inputmode="numeric" maxlength="10" value="${echapper(date)}" placeholder="aaaa-mm-jj" ${SANS_GESTIONNAIRE}>
           </div>
           <div class="field">
             <label for="consentement-heure">Heure</label>
-            <input id="consentement-heure" name="heure" type="text" inputmode="numeric" maxlength="5" value="${echapper(heure)}" placeholder="hh:mm" autocomplete="off">
+            <input id="consentement-heure" name="heure" type="text" inputmode="numeric" maxlength="5" value="${echapper(heure)}" placeholder="hh:mm" ${SANS_GESTIONNAIRE}>
           </div>
         </div>
         <div class="field">
           <label for="consentement-lieu">Lieu</label>
-          <input id="consentement-lieu" name="lieu" maxlength="160" autocomplete="off" placeholder="Comptoir, salle, adresse">
+          <input id="consentement-lieu" name="lieu" maxlength="160" placeholder="Comptoir, salle, adresse" ${SANS_GESTIONNAIRE}>
         </div>
         <div class="field">
           <label for="consentement-note">Note <span class="meta">(facultatif)</span></label>
-          <input id="consentement-note" name="note" maxlength="400" autocomplete="off">
+          <input id="consentement-note" name="note" maxlength="400" ${SANS_GESTIONNAIRE}>
         </div>
       </div>
       <span class="field-error" id="erreur-consentement-unifie" hidden></span>
@@ -122,7 +123,7 @@ export function htmlEcranSignature({ acces, personneNom, personneId = "", surPla
       : `<p class="fil"><a href="#/membre/acces">Retour aux accès</a></p>`}
     <h2 id="ecran-signature-titre"${titreDansEntete ? ' class="titre-deja-en-tete"' : ""}>Lire et signer</h2>
     <div class="texte-consentement">${paragraphes(texte)}</div>
-    <form id="form-signature" data-action="signer-consentement" novalidate>
+    <form id="form-signature" data-action="signer-consentement" novalidate ${SANS_GESTIONNAIRE}>
       <input type="hidden" name="acces" value="${echapper(acces.id)}">
       ${surPlace ? `<input type="hidden" name="personne" value="${echapper(personneId)}"><input type="hidden" name="sur-place" value="1">` : ""}
       <fieldset class="signature-bloc">
@@ -137,7 +138,7 @@ export function htmlEcranSignature({ acces, personneNom, personneId = "", surPla
         <p class="meta">Si le tracé ne vous convient pas, écrivez votre nom et confirmez-le. C’est une signature explicite.</p>
         <div class="field">
           <label for="signature-nom">Votre nom, en toutes lettres</label>
-          <input id="signature-nom" name="nom" maxlength="80" autocomplete="name">
+          <input id="signature-nom" name="nom" maxlength="80" ${SANS_GESTIONNAIRE}>
         </div>
         <label class="ligne-choix" for="signature-confirme">
           <input type="checkbox" id="signature-confirme" name="confirme">

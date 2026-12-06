@@ -1,6 +1,8 @@
 /* Démo Unira — AGPL-3.0-or-later. Copyright (C) 2026 Charles Tison.
    Pages de connexion et de demande de compte. */
 
+import { SANS_GESTIONNAIRE } from "../../js/gestionnaires.js";
+
 const CHAINES_ALTCHA = {
   label: "Je ne suis pas un robot",
   verifying: "Vérification…",
@@ -591,7 +593,7 @@ function coquille({ titre, corps, feuilles = "", scripts = "" }) {
   ${feuilles}
   <style>${STYLE}</style>
 </head>
-<body>
+<body ${SANS_GESTIONNAIRE}>
   ${corps}
   ${htmlPiedLicence()}
   ${scripts}
@@ -708,12 +710,12 @@ export function htmlConnexion({
   const chainesConnexion = echapper(JSON.stringify(CHAINES_ALTCHA_CONNEXION));
   const worker = echapper(`${origine}/vendor/altcha/worker.js`);
   const formulaireDemande = inscriptionsOuvertes
-    ? `<form id="formulaire-demande" method="post" action="/connexion/demande" novalidate>
+    ? `<form id="formulaire-demande" method="post" action="/connexion/demande" novalidate ${SANS_GESTIONNAIRE}>
         <label class="champ">Nom d’affichage
-          <input id="nom-demande" name="nom" type="text" autocomplete="name" maxlength="80" value="${echapper(valeurs.nom ?? "")}" required>
+          <input id="nom-demande" name="nom" type="text" maxlength="80" value="${echapper(valeurs.nom ?? "")}" required ${SANS_GESTIONNAIRE}>
         </label>
         <label class="champ">Identifiant ou courriel
-          <input id="identifiant-demande" name="identifiant" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="120" value="${echapper(valeurs.identifiant ?? "")}" required>
+          <input id="identifiant-demande" name="identifiant" type="text" autocapitalize="none" spellcheck="false" maxlength="120" value="${echapper(valeurs.identifiant ?? "")}" required ${SANS_GESTIONNAIRE}>
         </label>
         <fieldset>
           <legend>Type d’accès demandé</legend>
@@ -727,14 +729,14 @@ export function htmlConnexion({
           </label>
         </fieldset>
         <label class="champ">Mot de passe choisi
-          <input id="mot-demande" type="password" autocomplete="new-password" minlength="10" required>
+          <input id="mot-demande" type="password" minlength="10" required ${SANS_GESTIONNAIRE}>
           <span class="aide">Au moins 10 caractères.</span>
         </label>
         <label class="champ">Confirmer le mot de passe
-          <input id="confirmation-demande" type="password" autocomplete="new-password" minlength="10" required>
+          <input id="confirmation-demande" type="password" minlength="10" required ${SANS_GESTIONNAIRE}>
         </label>
         <label class="champ">Motif ou organisme <span class="aide">Facultatif</span>
-          <textarea name="motif" maxlength="400">${echapper(valeurs.motif ?? "")}</textarea>
+          <textarea name="motif" maxlength="400" ${SANS_GESTIONNAIRE}>${echapper(valeurs.motif ?? "")}</textarea>
         </label>
         <altcha-widget challengeurl="/captcha" workerurl="${worker}" workers="1" hidefooter hidelogo name="altcha" strings="${chaines}"></altcha-widget>
         <p data-retour role="status"></p>
@@ -753,7 +755,7 @@ export function htmlConnexion({
       <button type="button" id="onglet-demande" role="tab" aria-selected="${vueDemande ? "true" : "false"}" aria-controls="panneau-demande">Demander un compte</button>
     </div>
     <div id="panneau-connexion" role="tabpanel" aria-labelledby="onglet-connexion"${vueDemande ? " hidden" : ""}>
-      <form id="formulaire-connexion" method="post" action="/connexion" novalidate>
+      <form id="formulaire-connexion" method="post" action="/connexion" novalidate ${SANS_GESTIONNAIRE}>
         <fieldset>
           <legend>Type d’accès</legend>
           <label class="choix">
@@ -770,10 +772,10 @@ export function htmlConnexion({
           </label>
         </fieldset>
         <label class="champ">Identifiant ou courriel
-          <input id="identifiant-connexion" name="identifiant" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" required>
+          <input id="identifiant-connexion" name="identifiant" type="text" autocapitalize="none" spellcheck="false" required ${SANS_GESTIONNAIRE}>
         </label>
         <label class="champ">Mot de passe
-          <input id="mot-connexion" name="mot_de_passe" type="password" autocomplete="current-password" required>
+          <input id="mot-connexion" name="mot_de_passe" type="password" required ${SANS_GESTIONNAIRE}>
         </label>
         <altcha-widget id="altcha-connexion" class="altcha-discret" auto="onload" challengeurl="/captcha" workerurl="${worker}" workers="1" hidefooter hidelogo name="altcha" strings="${chainesConnexion}"></altcha-widget>
         <p data-retour role="status"></p>
@@ -834,7 +836,7 @@ const STYLE_NIP = `
     .points { display: flex; justify-content: center; gap: 0.875rem; margin: 0.5rem 0 1rem; }
     .points span { width: 0.875rem; height: 0.875rem; border-radius: 999px; border: 2px solid var(--foreground); }
     .points span.plein { background: var(--foreground); }
-    .champ-nip input { width: 100%; text-align: center; font-size: 1.5rem; letter-spacing: 0.5em; padding: 0.5rem; }
+    .champ-nip input { width: 100%; text-align: center; font-size: 1.5rem; letter-spacing: 0.5em; padding: 0.5rem; -webkit-text-security: disc; }
     .js .champ-nip { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
     .pave { display: none; grid-template-columns: repeat(3, 4.5rem); gap: 1rem 1.5rem; justify-content: center; margin: 0.5rem 0 1.25rem; }
     .js .pave { display: grid; }
@@ -877,10 +879,10 @@ export function htmlNip({ espace = "membre", restants = 5, erreur = "", avis = "
     <h1 id="titre-nip">Entrez votre NIP</h1>
     <p class="sous-titre">${libelleEspace} · ce téléphone</p>
     ${alerte}${info}
-    <form id="formulaire-nip" method="post" action="/appareil/deverrouiller" aria-labelledby="titre-nip">
+    <form id="formulaire-nip" method="post" action="/appareil/deverrouiller" aria-labelledby="titre-nip" ${SANS_GESTIONNAIRE}>
       <div class="points" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><span></span></div>
       <label class="champ champ-nip">NIP à 6 chiffres
-        <input id="nip" name="nip" type="password" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="off" required autofocus>
+        <input id="nip" name="nip" type="text" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required autofocus spellcheck="false" autocapitalize="off" ${SANS_GESTIONNAIRE}>
       </label>
       <div class="pave" role="group" aria-label="Pavé numérique">
         ${touches}<span></span><button type="button" data-chiffre="0">0</button><button type="button" class="effacer" data-effacer aria-label="Effacer le dernier chiffre">Effacer</button>
@@ -889,7 +891,7 @@ export function htmlNip({ espace = "membre", restants = 5, erreur = "", avis = "
     </form>
     <div class="liens-nip">
       <a href="/connexion?app=1">Utiliser mon mot de passe</a>
-      <form method="post" action="/appareil/oublier"><button type="submit">Oublier ce téléphone</button></form>
+      <form method="post" action="/appareil/oublier" ${SANS_GESTIONNAIRE}><button type="submit">Oublier ce téléphone</button></form>
     </div>
   </main>`;
   return coquille({

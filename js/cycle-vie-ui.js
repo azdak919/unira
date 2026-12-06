@@ -5,6 +5,7 @@
 
 import { echapper, formaterDateLongue } from "./texte.js";
 import { BORNES_CYCLE, ETATS_CYCLE, MOTIFS_PAUSE } from "./cycle-vie.js";
+import { SANS_GESTIONNAIRE } from "./gestionnaires.js";
 
 const CLASSES_ETAT = { actif: "pill-repondue", pause: "pill-recue", desactive: "pill-expire", archive: "pill-cours" };
 
@@ -18,13 +19,13 @@ function date(iso) {
 }
 
 function champsConfiance(prefixe, { nom = "", joindre = "" } = {}) {
-  return `<div class="field"><label for="${prefixe}-nom">Nom</label><input id="${prefixe}-nom" name="nom" maxlength="80" autocomplete="off" value="${echapper(nom)}"></div>
-    <div class="field"><label for="${prefixe}-joindre">Téléphone ou courriel</label><input id="${prefixe}-joindre" name="joindre" maxlength="120" autocomplete="off" value="${echapper(joindre)}"></div>`;
+  return `<div class="field"><label for="${prefixe}-nom">Nom</label><input id="${prefixe}-nom" name="nom" maxlength="80" value="${echapper(nom)}" ${SANS_GESTIONNAIRE}></div>
+    <div class="field"><label for="${prefixe}-joindre">Téléphone ou courriel</label><input id="${prefixe}-joindre" name="joindre" maxlength="120" value="${echapper(joindre)}" ${SANS_GESTIONNAIRE}></div>`;
 }
 
 /** Inscription, étape 2 : la personne de confiance, qu’on peut passer. */
 export function htmlEtapeConfiance({ personneId }) {
-  return `<form class="panel etape-confiance" id="etape-confiance" data-action="personne-confiance" data-inscription="1" novalidate>
+  return `<form class="panel etape-confiance" id="etape-confiance" data-action="personne-confiance" data-inscription="1" novalidate ${SANS_GESTIONNAIRE}>
     <input type="hidden" name="personne" value="${echapper(personneId)}">
     <p class="kicker">Inscription · 2 sur 2</p>
     <h2 id="confiance-titre">Personne de confiance</h2>
@@ -39,7 +40,7 @@ export function htmlEtapeConfiance({ personneId }) {
 
 function formConfiance(personne) {
   const relais = personne.relais || {};
-  return `<form class="sous-form" data-action="personne-confiance" novalidate>
+  return `<form class="sous-form" data-action="personne-confiance" novalidate ${SANS_GESTIONNAIRE}>
     <input type="hidden" name="personne" value="${echapper(personne.id)}">
     <div class="grille-identite">${champsConfiance(`confiance-${personne.id}`, { nom: relais.confiance, joindre: relais.confianceJoindre })}</div>
     <span class="field-error" id="erreur-confiance-${echapper(personne.id)}" hidden></span>
@@ -49,11 +50,11 @@ function formConfiance(personne) {
 
 function formPause(personne, aujourdhui) {
   const motifs = Object.entries(MOTIFS_PAUSE).map(([cle, libelle]) => `<option value="${cle}">${libelle}</option>`).join("");
-  return `<form class="sous-form" data-action="pause-compte" novalidate>
+  return `<form class="sous-form" data-action="pause-compte" novalidate ${SANS_GESTIONNAIRE}>
     <input type="hidden" name="personne" value="${echapper(personne.id)}">
     <div class="grille-identite">
-      <div class="field"><label for="pause-motif-${echapper(personne.id)}">Motif <span class="meta">(facultatif)</span></label><select id="pause-motif-${echapper(personne.id)}" name="motif"><option value="">—</option>${motifs}</select></div>
-      <div class="field"><label for="pause-fin-${echapper(personne.id)}">Fin prévue <span class="meta">(facultatif)</span></label><input id="pause-fin-${echapper(personne.id)}" name="finPrevue" type="date" min="${echapper(aujourdhui)}"></div>
+      <div class="field"><label for="pause-motif-${echapper(personne.id)}">Motif <span class="meta">(facultatif)</span></label><select id="pause-motif-${echapper(personne.id)}" name="motif" ${SANS_GESTIONNAIRE}><option value="">—</option>${motifs}</select></div>
+      <div class="field"><label for="pause-fin-${echapper(personne.id)}">Fin prévue <span class="meta">(facultatif)</span></label><input id="pause-fin-${echapper(personne.id)}" name="finPrevue" type="date" min="${echapper(aujourdhui)}" ${SANS_GESTIONNAIRE}></div>
     </div>
     <span class="field-error" id="erreur-pause-${echapper(personne.id)}" hidden></span>
     <div class="actions"><button type="button" class="btn" data-compte-fermer>Annuler</button><button class="btn primary" type="submit">Mettre en pause</button></div>
@@ -62,11 +63,11 @@ function formPause(personne, aujourdhui) {
 
 function formRestaurerArchive(personne, coordination) {
   const options = coordination.map((membre) => `<option value="${echapper(membre.id)}">${echapper(membre.nom)}</option>`).join("");
-  return `<form class="sous-form" data-action="restaurer-compte" novalidate>
+  return `<form class="sous-form" data-action="restaurer-compte" novalidate ${SANS_GESTIONNAIRE}>
     <input type="hidden" name="personne" value="${echapper(personne.id)}">
     <div class="grille-identite">
-      <div class="field"><label for="restaurer-coordination-${echapper(personne.id)}">Coordination</label><select id="restaurer-coordination-${echapper(personne.id)}" name="coordination">${options}</select></div>
-      <div class="field"><label for="restaurer-code-${echapper(personne.id)}">Code</label><input id="restaurer-code-${echapper(personne.id)}" name="code" type="password" inputmode="numeric" autocomplete="off" maxlength="12"></div>
+      <div class="field"><label for="restaurer-coordination-${echapper(personne.id)}">Coordination</label><select id="restaurer-coordination-${echapper(personne.id)}" name="coordination" ${SANS_GESTIONNAIRE}>${options}</select></div>
+      <div class="field"><label for="restaurer-code-${echapper(personne.id)}">Code</label><input id="restaurer-code-${echapper(personne.id)}" name="code" type="password" inputmode="numeric" maxlength="12" ${SANS_GESTIONNAIRE}></div>
     </div>
     <p class="meta demo-note">Démo : ${coordination.map((membre) => `code de ${echapper(membre.nom)} ${echapper(membre.code)}`).join(", ")}.</p>
     <span class="field-error" id="erreur-restaurer-${echapper(personne.id)}" hidden></span>
@@ -143,10 +144,10 @@ export function libelleJournal(entree) {
 export function htmlReglagesCycle({ organisme, reglages, facturables, total }) {
   const champ = (nom, libelle, unite) => {
     const [min, max] = BORNES_CYCLE[nom];
-    return `<div class="field"><label for="cycle-${nom}">${libelle} <span class="meta">(${unite})</span></label><input id="cycle-${nom}" name="${nom}" type="number" inputmode="numeric" min="${min}" max="${max}" value="${echapper(reglages[nom])}"></div>`;
+    return `<div class="field"><label for="cycle-${nom}">${libelle} <span class="meta">(${unite})</span></label><input id="cycle-${nom}" name="${nom}" type="number" inputmode="numeric" min="${min}" max="${max}" value="${echapper(reglages[nom])}" ${SANS_GESTIONNAIRE}></div>`;
   };
   return `<details class="replie reglages-cycle" id="reglages-cycle"><summary>Inactivité des comptes · ${echapper(organisme)}</summary><div class="replie-corps">
-    <form class="sous-form" data-action="reglages-cycle" novalidate>
+    <form class="sous-form" data-action="reglages-cycle" novalidate ${SANS_GESTIONNAIRE}>
       <input type="hidden" name="organisme" value="${echapper(organisme)}">
       <div class="grille-identite grille-reglages">
         ${champ("desactivationJours", "Désactivation après", "jours sans activité")}

@@ -9,6 +9,7 @@ Fichier de passation entre IA (Claude Code, Codex, Cursor, OpenCode…). Détail
 - [Conformité Loi 25 et sécurité](#conformité-loi-25-et-sécurité) ([#89](https://github.com/azdak919/unira/issues/89))
 - [Accès par module et journal des accès](#accès-par-module-et-journal-des-accès)
 - [Téléphone de la démo (Web/PWA) et future appli officielle](docs/telephone-demo.md)
+- [Gestionnaires de mots de passe](docs/gestionnaires.md)
 - [Transcription des messages vocaux (serveur au Québec)](docs/transcription.md)
 
 ## Règles de travail (obligatoires pour toute IA)

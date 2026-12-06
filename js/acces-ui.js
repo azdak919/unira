@@ -5,6 +5,7 @@
 import { echapper, formaterJusqua, formaterMoment } from "./texte.js";
 import { IDS_MODULES, MODULES_ACCES, libelleEquipe, libelleModule, modulesDeAcces, symboleModule } from "./acces-modules.js";
 import { ACTIONS_JOURNAL, entreesJournal, intervenantsDuJournal, lireJournalBrut, verifierJournal } from "./journal-acces.js";
+import { SANS_GESTIONNAIRE } from "./gestionnaires.js";
 
 export function qui(acces) {
   return acces.contact || acces.organisme || "Un organisme";
@@ -129,9 +130,9 @@ export function htmlJournal(personne, { icone, intervenant = "", module = "" }) 
     </li>`;
   }).join("");
   const alerte = verif.ok ? "" : `<p class="alerte-journal" role="alert">${icone("alerte")}<span>Journal altéré</span></p>`;
-  return `${alerte}<form class="journal-filtres" data-journal-filtres>
-      <div class="field"><label for="journal-intervenant">Intervenant</label><select id="journal-intervenant" data-journal-filtre="intervenant">${optionsFiltre(intervenants, intervenant, "Tous")}</select></div>
-      <div class="field"><label for="journal-module">Module</label><select id="journal-module" data-journal-filtre="module">${optionsFiltre(modules, module, "Tous")}</select></div>
+  return `${alerte}<form class="journal-filtres" data-journal-filtres ${SANS_GESTIONNAIRE}>
+      <div class="field"><label for="journal-intervenant">Intervenant</label><select id="journal-intervenant" data-journal-filtre="intervenant" ${SANS_GESTIONNAIRE}>${optionsFiltre(intervenants, intervenant, "Tous")}</select></div>
+      <div class="field"><label for="journal-module">Module</label><select id="journal-module" data-journal-filtre="module" ${SANS_GESTIONNAIRE}>${optionsFiltre(modules, module, "Tous")}</select></div>
     </form>
     ${lignes ? `<ol class="journal-liste">${lignes}</ol>` : `<p class="empty-state">Aucune entrée.</p>`}`;
 }

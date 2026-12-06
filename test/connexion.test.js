@@ -78,7 +78,9 @@ test("sans cookie, un document redirige vers la connexion et un fichier reste fe
   assert.doesNotMatch(page.texte, /Protection antirobot : vérifiée/);
   assert.doesNotMatch(page.texte, /Stockage temporaire/);
   assert.doesNotMatch(page.texte, /mémoire de cette instance/);
-  assert.match(page.texte, /type="text"[^>]*autocomplete="username"/);
+  const identifiant = page.texte.match(/<input[^>]*id="identifiant-connexion"[^>]*>/)?.[0] || "";
+  assert.match(identifiant, /autocomplete="off"/);
+  assert.match(identifiant, /data-bwignore="true"/);
   assert.doesNotMatch(page.texte, /Espace personnel de Mathieu Bérubé/);
   assert.doesNotMatch(page.texte, /Espace d’accompagnement — Maison des Berges/);
   assert.match(page.texte, /<details class="autres">/);

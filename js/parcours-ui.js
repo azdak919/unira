@@ -25,6 +25,7 @@ import {
   stadeActuel,
   texteSens,
 } from "./parcours.js";
+import { SANS_GESTIONNAIRE } from "./gestionnaires.js";
 
 const SENS = {
   debut: "Premier repère",
@@ -97,11 +98,11 @@ function formulaireStade(d, actuel, options) {
     if (enAttente) return `<p class="parcours-attente"><span class="pill pill-recue">Proposition envoyée</span> <span class="meta">${echapper(prenom)} n’a pas encore répondu : ${entreGuillemets(stade(enAttente.proposition.vers).nom)}.</span></p>`;
     return `<details class="doc-details parcours-modifier">
       <summary>Proposer un changement</summary>
-      <form class="parcours-form" data-action="parcours-proposer" novalidate>
+      <form class="parcours-form" data-action="parcours-proposer" novalidate ${SANS_GESTIONNAIRE}>
         <input type="hidden" name="personne" value="${echapper(personneId)}">
         <input type="hidden" name="domaine" value="${echapper(d.id)}">
         <fieldset class="choix-groupe"><legend>Nouveau stade</legend><div class="choix-cases">${radiosStades("stade", actuel, id, false)}</div></fieldset>
-        <div class="field"><label for="${id}-motif">Pourquoi <span class="indice">(${echapper(prenom)} le lira)</span></label><input id="${id}-motif" name="motif" maxlength="${LONGUEURS.contexte}" autocomplete="off"></div>
+        <div class="field"><label for="${id}-motif">Pourquoi <span class="indice">(${echapper(prenom)} le lira)</span></label><input id="${id}-motif" name="motif" maxlength="${LONGUEURS.contexte}" ${SANS_GESTIONNAIRE}></div>
         <p class="field-error" id="${id}-erreur" hidden></p>
         <div class="actions"><button type="submit" class="btn primary">Envoyer pour accord</button></div>
         <p class="meta">Rien ne change tant que ${echapper(prenom)} n’a pas dit oui.</p>
@@ -110,10 +111,10 @@ function formulaireStade(d, actuel, options) {
   }
   return `<details class="doc-details parcours-modifier">
     <summary>Mettre à jour</summary>
-    <form class="parcours-form" data-action="parcours-placer" novalidate>
+    <form class="parcours-form" data-action="parcours-placer" novalidate ${SANS_GESTIONNAIRE}>
       <input type="hidden" name="domaine" value="${echapper(d.id)}">
       <fieldset class="choix-groupe"><legend>Où en êtes-vous ?</legend><div class="choix-cases">${radiosStades("stade", actuel, id)}</div></fieldset>
-      <div class="field"><label for="${id}-note">Un mot, si vous voulez <span class="indice">(facultatif)</span></label><input id="${id}-note" name="note" maxlength="${LONGUEURS.note}" autocomplete="off"></div>
+      <div class="field"><label for="${id}-note">Un mot, si vous voulez <span class="indice">(facultatif)</span></label><input id="${id}-note" name="note" maxlength="${LONGUEURS.note}" ${SANS_GESTIONNAIRE}></div>
       <p class="field-error" id="${id}-erreur" hidden></p>
       <div class="actions"><button type="submit" class="btn primary">Enregistrer</button></div>
     </form>
@@ -193,19 +194,19 @@ export function htmlFrise(personne, options = {}) {
 function champsReponse(question) {
   const nom = `q-${question.id}`;
   if (question.type === "texte") {
-    return `<div class="field"><label for="${nom}-texte">Votre réponse</label><input id="${nom}-texte" name="texte" maxlength="${LONGUEURS.texte}" autocomplete="off"></div>`;
+    return `<div class="field"><label for="${nom}-texte">Votre réponse</label><input id="${nom}-texte" name="texte" maxlength="${LONGUEURS.texte}" ${SANS_GESTIONNAIRE}></div>`;
   }
   if (question.type === "echelle") {
     const points = question.options.map((option) => `<label class="echelle-point"><input type="radio" name="${nom}" value="${echapper(option.id)}"><span>${echapper(option.libelle)}</span></label>`).join("");
     return `<fieldset class="choix-groupe echelle-groupe"><legend class="sr-only">${echapper(question.titre)}</legend><div class="echelle-points">${points}</div></fieldset>`;
   }
   const genre = question.type === "multiple" ? "checkbox" : "radio";
-  const cases = question.options.map((option) => `<label class="ligne-choix"><input type="${genre}" name="${nom}" value="${echapper(option.id)}"> ${echapper(option.libelle)}</label>`).join("");
+  const cases = question.options.map((option) => `<label class="ligne-choix"><input type="${genre}" name="${nom}" value="${echapper(option.id)}" ${SANS_GESTIONNAIRE}> ${echapper(option.libelle)}</label>`).join("");
   const autre = question.autre
-    ? `<label class="ligne-choix"><input type="${genre}" name="${nom}" value="autre" data-choix-autre="${nom}"> Autre</label>`
+    ? `<label class="ligne-choix"><input type="${genre}" name="${nom}" value="autre" data-choix-autre="${nom}" ${SANS_GESTIONNAIRE}> Autre</label>`
     : "";
   const precision = question.autre
-    ? `<div class="field choix-precision" data-precision-pour="${nom}" hidden><label for="${nom}-precision">Précision</label><input id="${nom}-precision" name="${nom}-precision" maxlength="${LONGUEURS.precision}" autocomplete="off"></div>`
+    ? `<div class="field choix-precision" data-precision-pour="${nom}" hidden><label for="${nom}-precision">Précision</label><input id="${nom}-precision" name="${nom}-precision" maxlength="${LONGUEURS.precision}" ${SANS_GESTIONNAIRE}></div>`
     : "";
   const consigne = question.type === "multiple" ? "Cochez tout ce qui s’applique." : "Un seul choix.";
   return `<fieldset class="choix-groupe" data-choix="${nom}"><legend class="sr-only">${echapper(question.titre)}</legend><p class="meta">${consigne}</p><div class="choix-cases">${cases}${autre}</div>${precision}</fieldset>`;
@@ -226,7 +227,7 @@ export function htmlQuestionMembre(question, personne) {
     const p = question.proposition;
     const radios = STADES.filter((item) => item.id !== p.vers).map((item) => `<label class="ligne-choix"><input type="radio" name="stade" value="${item.id}"> ${echapper(item.nom)}</label>`).join("");
     return `<article class="panel parcours-question" id="${id}" aria-labelledby="${id}-titre">
-      <form class="parcours-form" data-action="parcours-repondre" novalidate>
+      <form class="parcours-form" data-action="parcours-repondre" novalidate ${SANS_GESTIONNAIRE}>
         <input type="hidden" name="question" value="${echapper(question.id)}">
         ${enteteQuestion(question)}
         <h3 id="${id}-titre">Passer à ${entreGuillemets(stade(p.vers).nom)} ?</h3>
@@ -249,7 +250,7 @@ export function htmlQuestionMembre(question, personne) {
     ? `<label class="ligne-choix parcours-maj"><input type="checkbox" name="majParcours" value="1" checked> Mettre aussi à jour mon parcours (${echapper(domaine(question.domaine)?.nom || "")})</label>`
     : "";
   return `<article class="panel parcours-question" id="${id}" aria-labelledby="${id}-titre">
-    <form class="parcours-form" data-action="parcours-repondre" novalidate>
+    <form class="parcours-form" data-action="parcours-repondre" novalidate ${SANS_GESTIONNAIRE}>
       <input type="hidden" name="question" value="${echapper(question.id)}">
       ${enteteQuestion(question)}
       <h3 id="${id}-titre">${echapper(question.titre)}</h3>
@@ -305,17 +306,17 @@ export function htmlComposer(personne) {
   const modeles = MODELES_QUESTIONS.map((modele) => `<option value="${echapper(modele.id)}">${echapper(modele.nom)}</option>`).join("");
   const types = TYPES_QUESTION.map(([id, libelle], index) => `<label class="ligne-choix"><input type="radio" name="type" value="${id}"${index === 0 ? " checked" : ""}> ${echapper(libelle)}</label>`).join("");
   const domaines = domainesSuivis(personne).map((d) => `<option value="${echapper(d.id)}">${echapper(d.nom)}</option>`).join("");
-  return `<form class="panel parcours-composer" id="parcours-composer" data-action="parcours-question" novalidate aria-labelledby="parcours-questions-titre">
+  return `<form class="panel parcours-composer" id="parcours-composer" data-action="parcours-question" novalidate aria-labelledby="parcours-questions-titre" ${SANS_GESTIONNAIRE}>
     <p class="meta">Elle arrive dans ses choix à faire. La réponse reste au dossier, avec la date et votre nom.</p>
     <input type="hidden" name="personne" value="${echapper(personne.id)}">
-    <div class="field"><label for="parcours-modele">Partir d’un modèle</label><select id="parcours-modele" name="modele"><option value="">Question libre</option>${modeles}</select></div>
+    <div class="field"><label for="parcours-modele">Partir d’un modèle</label><select id="parcours-modele" name="modele" ${SANS_GESTIONNAIRE}><option value="">Question libre</option>${modeles}</select></div>
     <fieldset class="choix-groupe parcours-types"><legend>Type de réponse</legend><div class="choix-cases choix-ligne">${types}</div></fieldset>
-    <div class="field"><label for="parcours-titre">Question</label><input id="parcours-titre" name="titre" maxlength="${LONGUEURS.titre}" autocomplete="off" placeholder="Votre question" required></div>
-    <div class="field" data-zone-options><label for="parcours-options">Choix de réponse <span class="indice">(un par ligne)</span></label><textarea id="parcours-options" name="options" rows="6"></textarea></div>
+    <div class="field"><label for="parcours-titre">Question</label><input id="parcours-titre" name="titre" maxlength="${LONGUEURS.titre}" placeholder="Votre question" required ${SANS_GESTIONNAIRE}></div>
+    <div class="field" data-zone-options><label for="parcours-options">Choix de réponse <span class="indice">(un par ligne)</span></label><textarea id="parcours-options" name="options" rows="6" ${SANS_GESTIONNAIRE}></textarea></div>
     <label class="ligne-choix" data-zone-autre><input type="checkbox" name="autre" value="1" checked> Ajouter « Autre » avec un champ pour préciser</label>
     <div class="grille-formulaire">
-      <div class="field"><label for="parcours-domaine">Domaine du parcours <span class="indice">(facultatif)</span></label><select id="parcours-domaine" name="domaine"><option value="">Aucun</option>${domaines}</select></div>
-      <div class="field"><label for="parcours-contexte">Pourquoi vous demandez <span class="indice">(${echapper(prenom)} le lira)</span></label><input id="parcours-contexte" name="contexte" maxlength="${LONGUEURS.contexte}" autocomplete="off"></div>
+      <div class="field"><label for="parcours-domaine">Domaine du parcours <span class="indice">(facultatif)</span></label><select id="parcours-domaine" name="domaine" ${SANS_GESTIONNAIRE}><option value="">Aucun</option>${domaines}</select></div>
+      <div class="field"><label for="parcours-contexte">Pourquoi vous demandez <span class="indice">(${echapper(prenom)} le lira)</span></label><input id="parcours-contexte" name="contexte" maxlength="${LONGUEURS.contexte}" ${SANS_GESTIONNAIRE}></div>
     </div>
     <p class="field-error" id="parcours-composer-erreur" hidden></p>
     <div class="actions"><button type="submit" class="btn primary">Envoyer à ${echapper(prenom)}</button></div>
@@ -373,7 +374,7 @@ export function htmlDomainesSuivis(personne) {
   const cases = DOMAINES.map((d) => `<label class="ligne-choix"><input type="checkbox" name="domaines" value="${echapper(d.id)}"${suivis.includes(d.id) ? " checked" : ""}> <span>${echapper(d.nom)}<span class="meta">${echapper(d.couvre)}</span></span></label>`).join("");
   return `<details class="panel replie parcours-reglage">
     <summary>Choisir les domaines suivis</summary>
-    <form class="replie-corps parcours-form" data-action="parcours-domaines" novalidate>
+    <form class="replie-corps parcours-form" data-action="parcours-domaines" novalidate ${SANS_GESTIONNAIRE}>
       <div class="choix-cases">${cases}</div>
       <p class="field-error" id="parcours-domaines-erreur" hidden></p>
       <div class="actions"><button type="submit" class="btn primary">Enregistrer</button></div>

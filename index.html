@@ -54,7 +54,7 @@
   #quitter-rapidement, #signaler-bogue { display: none !important; }
 </style></noscript>
 </head>
-<body>
+<body autocomplete="off" data-bwignore="true" data-1p-ignore data-op-ignore data-lpignore="true" data-form-type="other">
   <a class="admin-skip" href="#admin-main">Aller au contenu</a>
   <button type="button" class="quitter-rapidement" id="quitter-rapidement" aria-label="Quitter rapidement">
     <span class="pilule-icone" aria-hidden="true"><svg class="icone-fermer" viewBox="0 0 24 24" focusable="false"><path d="M6 6l12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></span><span class="pilule-texte">Quitter rapidement</span><span class="pilule-texte-court">Quitter</span>
@@ -171,12 +171,12 @@
   </dialog>
   <!-- Application installée : NIP à 6 chiffres, choisi après la première connexion. -->
   <dialog id="nip-creation" class="nip-dialogue" aria-labelledby="nip-creation-titre" aria-describedby="nip-creation-texte">
-    <form id="nip-creation-form" novalidate>
+    <form id="nip-creation-form" novalidate autocomplete="off" data-bwignore="true" data-1p-ignore data-op-ignore data-lpignore="true" data-form-type="other">
       <h2 id="nip-creation-titre">Choisissez un NIP</h2>
       <p id="nip-creation-texte">6 chiffres pour rouvrir Unira sur ce téléphone, sans votre mot de passe.</p>
       <div class="points" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><span></span></div>
       <label class="sr-only" for="nip-creation-champ">NIP à 6 chiffres</label>
-      <input class="nip-champ-cache" id="nip-creation-champ" type="password" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="off">
+      <input class="nip-champ-cache" id="nip-creation-champ" type="text" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" spellcheck="false" autocapitalize="off" autocomplete="off" data-bwignore="true" data-1p-ignore data-op-ignore data-lpignore="true" data-form-type="other">
       <p class="erreur" id="nip-creation-erreur" role="alert" hidden></p>
       <div class="pave" role="group" aria-label="Pavé numérique">
         <button type="button" data-chiffre="1">1</button><button type="button" data-chiffre="2">2</button><button type="button" data-chiffre="3">3</button>
@@ -204,7 +204,7 @@
     <div id="apercu-corps" class="apercu-corps"></div>
   </dialog>
   <dialog id="retirer-acces" aria-labelledby="retirer-acces-titre">
-    <form id="form-retirer-acces">
+    <form id="form-retirer-acces" autocomplete="off" data-bwignore="true" data-1p-ignore data-op-ignore data-lpignore="true" data-form-type="other">
       <h2 id="retirer-acces-titre">Retirer les accès&nbsp;?</h2>
       <p id="retirer-acces-texte">Votre équipe d’accompagnement ne verra plus vos papiers, votre agenda ni vos démarches en cours. Vos rendez-vous ne sont pas effacés. Vous pourrez redonner l’accès plus tard.</p>
       <label class="ligne-choix" for="retirer-compris"><input type="checkbox" id="retirer-compris"> Je comprends</label>
@@ -215,7 +215,7 @@
     </form>
   </dialog>
   <dialog id="retirer-mon-acces" aria-labelledby="retirer-mon-titre">
-    <form>
+    <form autocomplete="off" data-bwignore="true" data-1p-ignore data-op-ignore data-lpignore="true" data-form-type="other">
       <h2 id="retirer-mon-titre">Retirer mon accès&nbsp;?</h2>
       <p id="retirer-mon-texte">Vous ne verrez plus cet accès. Il passera dans les accès passés, des deux côtés.</p>
       <div class="actions">
@@ -225,7 +225,7 @@
     </form>
   </dialog>
   <dialog id="prolonger-dialogue" class="prolonger-dialogue" role="alertdialog" aria-labelledby="prolonger-titre" aria-describedby="prolonger-texte">
-    <form id="prolonger-form" novalidate>
+    <form id="prolonger-form" novalidate autocomplete="off" data-bwignore="true" data-1p-ignore data-op-ignore data-lpignore="true" data-form-type="other">
       <h2 id="prolonger-titre">Toujours là&nbsp;?</h2>
       <p id="prolonger-texte">Pour protéger vos informations, l’écran est masqué. La session se fermera dans <strong><time id="prolonger-restant">30 s</time></strong> si rien ne se passe.</p>
       <p class="meta" id="prolonger-brouillons">Si la session se ferme, ce que vous écriviez sera effacé de cet appareil.</p>
@@ -236,7 +236,7 @@
     </form>
   </dialog>
   <dialog id="boite-revenir">
-    <form method="dialog">
+    <form method="dialog" autocomplete="off" data-bwignore="true" data-1p-ignore data-op-ignore data-lpignore="true" data-form-type="other">
       <h2>Revenir aux données de départ&nbsp;?</h2>
       <p>Les demandes, les messages et les notes ajoutés dans ce navigateur seront effacés.</p>
       <div class="actions">
@@ -247,7 +247,7 @@
   </dialog>
   <script type="module" src="js/app.js"></script>
   <dialog id="signalement" aria-labelledby="signalement-titre">
-    <form id="form-signalement" data-action="signalement" novalidate>
+    <form id="form-signalement" data-action="signalement" novalidate autocomplete="off" data-bwignore="true" data-1p-ignore data-op-ignore data-lpignore="true" data-form-type="other">
       <h2 id="signalement-titre">Signaler un problème</h2>
       <p>Le signalement va à l’administrateur d’Unira. L’écran courant est noté tout seul.</p>
       <p class="meta">Écran : <span id="signalement-ecran">Accueil</span></p>
@@ -263,12 +263,12 @@
         </div>
         <div class="field choix-precision" data-precision-pour="types" hidden>
           <label for="signalement-precision">Précision</label>
-          <input id="signalement-precision" name="types-precision" maxlength="160" autocomplete="off">
+          <input id="signalement-precision" name="types-precision" maxlength="160" autocomplete="off" data-bwignore="true" data-1p-ignore data-op-ignore data-lpignore="true" data-form-type="other">
         </div>
       </fieldset>
       <div class="field">
         <label for="signalement-description">Description <span class="meta">(facultatif, sans renseignements personnels)</span></label>
-        <textarea id="signalement-description" name="description" maxlength="500" rows="3"></textarea>
+        <textarea id="signalement-description" name="description" maxlength="500" rows="3" autocomplete="off" data-bwignore="true" data-1p-ignore data-op-ignore data-lpignore="true" data-form-type="other"></textarea>
       </div>
       <section class="signalement-pieces" aria-labelledby="signalement-pieces-titre">
         <h3 id="signalement-pieces-titre">Ce qui part avec votre message</h3>
@@ -294,13 +294,13 @@
   <dialog id="audio-dialogue" class="audio-dialogue" aria-labelledby="audio-titre" aria-describedby="audio-texte">
     <h2 id="audio-titre">Tester l’audio</h2>
     <p id="audio-texte">Parlez : la barre doit bouger. Rien n’est enregistré, et le micro se coupe quand vous fermez.</p>
-    <div class="field"><label for="audio-micro">Micro</label><select id="audio-micro"></select></div>
+    <div class="field"><label for="audio-micro">Micro</label><select id="audio-micro" autocomplete="off" data-bwignore="true" data-1p-ignore data-op-ignore data-lpignore="true" data-form-type="other"></select></div>
     <div class="audio-jauge">
       <meter id="audio-niveau" min="0" max="1" low="0.12" high="0.85" optimum="0.5" value="0" aria-labelledby="audio-niveau-texte"></meter>
       <p class="meta" id="audio-niveau-texte" aria-live="polite">Ouverture du micro…</p>
     </div>
     <button type="button" class="btn" id="audio-autoriser" hidden>Réessayer</button>
-    <div class="field" id="audio-sortie-zone" hidden><label for="audio-sortie">Sortie</label><select id="audio-sortie"></select></div>
+    <div class="field" id="audio-sortie-zone" hidden><label for="audio-sortie">Sortie</label><select id="audio-sortie" autocomplete="off" data-bwignore="true" data-1p-ignore data-op-ignore data-lpignore="true" data-form-type="other"></select></div>
     <p class="meta" id="audio-sortie-aide">Ce navigateur ne laisse pas choisir la sortie : elle se choisit dans les réglages du son de l’appareil.</p>
     <p class="meta" id="audio-etat" role="status"></p>
     <div class="actions">

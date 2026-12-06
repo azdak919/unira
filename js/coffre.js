@@ -2,6 +2,8 @@
    Coffre-fort : le mot de passe est redemandé à chaque entrée.
    Démo : le mot de passe est fictif et déjà inscrit ; on exige seulement qu’il soit présent. */
 
+import { SANS_GESTIONNAIRE } from "./gestionnaires.js";
+
 export const MOT_DE_PASSE_DEMO = "demo-unira-2026";
 
 // Le coffre reste ouvert tant qu’on est dans Courrier et documents › Coffre-fort, du même côté.
@@ -23,10 +25,10 @@ export function htmlCoffreVerrouille(role = "membre") {
     </div>
     <h2 id="coffre-titre">Coffre-fort verrouillé</h2>
     <p>${texte}</p>
-    <form class="coffre-form" id="coffre-form" data-action="coffre" novalidate>
+    <form class="coffre-form" id="coffre-form" data-action="coffre" novalidate ${SANS_GESTIONNAIRE}>
       <div class="field">
         <label for="coffre-mot">Mot de passe</label>
-        <input id="coffre-mot" name="mot" type="password" value="${MOT_DE_PASSE_DEMO}" autocomplete="off" spellcheck="false" aria-describedby="coffre-note">
+        <input id="coffre-mot" name="mot" type="password" value="${MOT_DE_PASSE_DEMO}" spellcheck="false" aria-describedby="coffre-note" ${SANS_GESTIONNAIRE}>
         <p class="meta" id="coffre-note">Démo : un mot de passe fictif est déjà inscrit.</p>
         <span class="field-error" id="erreur-coffre" hidden></span>
       </div>

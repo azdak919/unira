@@ -3,6 +3,7 @@
 
 import { echapper, formaterHeure } from "./texte.js";
 import { CHOIX, htmlCases } from "./choix.js";
+import { SANS_GESTIONNAIRE } from "./gestionnaires.js";
 
 const JOURS_LONGS = ["dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"];
 const JOURS_COURTS = ["dim.", "lun.", "mar.", "mer.", "jeu.", "ven.", "sam."];
@@ -148,13 +149,13 @@ const ICONE_FERMER = `<svg class="icone-fermer" viewBox="0 0 24 24" aria-hidden=
 
 function formulaireRappel(aujourdhui, ouvert) {
   if (!ouvert) return "";
-  return `<form class="calendrier-ajout" id="rappel-accueil" data-action="rappel-accueil" novalidate>
+  return `<form class="calendrier-ajout" id="rappel-accueil" data-action="rappel-accueil" novalidate ${SANS_GESTIONNAIRE}>
     ${htmlCases({ nom: "categorie", legende: "Rappel", options: CHOIX.rappels })}
     <div class="calendrier-ajout-ligne">
-      <div class="field"><label for="rappel-date">Date</label><input id="rappel-date" name="date" type="date" value="${echapper(aujourdhui)}"></div>
-      <div class="field"><label for="rappel-heure">Heure</label><input id="rappel-heure" name="heure" type="time" value="10:00"></div>
+      <div class="field"><label for="rappel-date">Date</label><input id="rappel-date" name="date" type="date" value="${echapper(aujourdhui)}" ${SANS_GESTIONNAIRE}></div>
+      <div class="field"><label for="rappel-heure">Heure</label><input id="rappel-heure" name="heure" type="time" value="10:00" ${SANS_GESTIONNAIRE}></div>
     </div>
-    <div class="field"><label for="rappel-lieu">Lieu</label><input id="rappel-lieu" name="lieu" maxlength="80" autocomplete="off" placeholder="Comptoir, CLSC…"></div>
+    <div class="field"><label for="rappel-lieu">Lieu</label><input id="rappel-lieu" name="lieu" maxlength="80" placeholder="Comptoir, CLSC…" ${SANS_GESTIONNAIRE}></div>
     <span class="field-error" id="erreur-rappel" hidden></span>
     <div class="actions"><button class="btn primary" type="submit">Enregistrer le rappel</button></div>
   </form>`;

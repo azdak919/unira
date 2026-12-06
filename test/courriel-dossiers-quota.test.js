@@ -150,7 +150,7 @@ test("l’écran montre les dossiers, l’ajout, « Déplacer vers » et le text
   const html = htmlCourriel(mathieu, { dossier: `${PREFIXE_DOSSIER_PERSO}${dossier.id}`, id: "courriel-logement", quota: 17, plafond: 15, plafondFerme: 40 });
   assert.match(html, /Logement &lt;b&gt;/);
   assert.doesNotMatch(html, /Logement <b>/);
-  assert.match(html, /<label for="deplacer-cible">Déplacer vers<\/label><select id="deplacer-cible" name="cible">/);
+  assert.match(html, /<label for="deplacer-cible">Déplacer vers<\/label><select id="deplacer-cible" name="cible"[^>]*>/);
   assert.match(html, /<button class="btn" type="submit">Déplacer<\/button>/);
   assert.match(html, /data-renommer-dossier=/);
   assert.match(html, /Au-delà de 15, chaque envoi est confirmé/);

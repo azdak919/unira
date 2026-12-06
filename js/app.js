@@ -316,6 +316,7 @@ import {
   htmlPrincipes,
   htmlQuestionMembre,
 } from "./parcours-ui.js";
+import { SANS_GESTIONNAIRE, appliquerAuxChamps, appliquerAuDocument } from "./gestionnaires.js";
 
 pdfjs.GlobalWorkerOptions.workerSrc = new URL("../vendor/pdfjs/pdf.worker.min.js", import.meta.url).href;
 const POLICE_PDF = new URL("../vendor/pdfjs/standard_fonts/", import.meta.url).href;
@@ -764,11 +765,11 @@ const PARTENAIRES = [
 function formulaireLier(personne) {
   const actifs = new Set(classerAcces(personne).actifs.map((acces) => acces.organisme));
   const options = PARTENAIRES.filter(([nom]) => !actifs.has(nom)).map(([nom]) => `<option value="${echapper(nom)}">${echapper(nom)}</option>`).join("");
-  return `<form class="panel" data-action="lier-organisme" novalidate>
+  return `<form class="panel" data-action="lier-organisme" novalidate ${SANS_GESTIONNAIRE}>
     <h2>Lier un organisme</h2>
     <p class="meta">Par exemple un organisme d’habitation ou de santé communautaire à Québec. L’accès s’active tout de suite et se retire quand vous voulez.</p>
-    <div class="field"><label for="lier-organisme">Organisme partenaire</label><select id="lier-organisme" name="organisme"><option value="">Choisir un organisme</option>${options}</select></div>
-    <div class="field"><label for="lier-autre">Autre organisme</label><input id="lier-autre" name="autre" maxlength="120"></div>
+    <div class="field"><label for="lier-organisme">Organisme partenaire</label><select id="lier-organisme" name="organisme" ${SANS_GESTIONNAIRE}><option value="">Choisir un organisme</option>${options}</select></div>
+    <div class="field"><label for="lier-autre">Autre organisme</label><input id="lier-autre" name="autre" maxlength="120" ${SANS_GESTIONNAIRE}></div>
     <div class="actions"><button class="btn primary" type="submit">Lier cet organisme</button></div>
   </form>`;
 }
@@ -777,23 +778,23 @@ function formulaireQuitter(personne) {
   const organismes = [...new Set(classerAcces(personne).actifs.map((acces) => acces.organisme))];
   if (!organismes.length) return "";
   const options = organismes.map((nom) => `<option value="${echapper(nom)}">${echapper(nom)}</option>`).join("");
-  return `<form class="panel" data-action="quitter-organisme" novalidate>
+  return `<form class="panel" data-action="quitter-organisme" novalidate ${SANS_GESTIONNAIRE}>
     <h2>Quitter un organisme</h2>
-    <div class="field"><label for="quitter-organisme">Organisme</label><select id="quitter-organisme" name="organisme">${options}</select></div>
+    <div class="field"><label for="quitter-organisme">Organisme</label><select id="quitter-organisme" name="organisme" ${SANS_GESTIONNAIRE}>${options}</select></div>
     <div class="actions"><button class="btn" type="submit">Quitter cet organisme</button></div>
   </form>`;
 }
 
 function formulaireFiche(personne) {
   const fiche = personne.ficheVolontaire || {};
-  return `<form class="panel" id="fiche-volontaire" data-action="fiche-volontaire">
+  return `<form class="panel" id="fiche-volontaire" data-action="fiche-volontaire" ${SANS_GESTIONNAIRE}>
     <h2>Ce que je veux qu’on sache</h2>
     <p class="meta">Note volontaire : langue, moment pour vous joindre, accessibilité, démarches déjà en cours. Ce n’est pas un dossier clinique.</p>
     <label class="ligne-choix"><input type="checkbox" name="partagee"${fiche.partagee ? " checked" : ""}> Partager cette note avec mon équipe</label>
-    <div class="field"><label for="fiche-langue">Langue préférée</label><input id="fiche-langue" name="langue" maxlength="80" value="${echapper(fiche.langue || "")}"></div>
-    <div class="field"><label for="fiche-joindre">Meilleur moment ou canal</label><input id="fiche-joindre" name="joindre" maxlength="160" value="${echapper(fiche.joindre || "")}"></div>
-    <div class="field"><label for="fiche-acces">Accessibilité</label><textarea id="fiche-acces" name="accessibilite" maxlength="280">${echapper(fiche.accessibilite || "")}</textarea></div>
-    <div class="field"><label for="fiche-demarches">Démarches déjà en cours</label><textarea id="fiche-demarches" name="demarches" maxlength="280">${echapper(fiche.demarches || "")}</textarea></div>
+    <div class="field"><label for="fiche-langue">Langue préférée</label><input id="fiche-langue" name="langue" maxlength="80" value="${echapper(fiche.langue || "")}" ${SANS_GESTIONNAIRE}></div>
+    <div class="field"><label for="fiche-joindre">Meilleur moment ou canal</label><input id="fiche-joindre" name="joindre" maxlength="160" value="${echapper(fiche.joindre || "")}" ${SANS_GESTIONNAIRE}></div>
+    <div class="field"><label for="fiche-acces">Accessibilité</label><textarea id="fiche-acces" name="accessibilite" maxlength="280" ${SANS_GESTIONNAIRE}>${echapper(fiche.accessibilite || "")}</textarea></div>
+    <div class="field"><label for="fiche-demarches">Démarches déjà en cours</label><textarea id="fiche-demarches" name="demarches" maxlength="280" ${SANS_GESTIONNAIRE}>${echapper(fiche.demarches || "")}</textarea></div>
     <div class="actions"><button class="btn primary" type="submit">Enregistrer la note</button></div>
   </form>`;
 }
@@ -1139,20 +1140,20 @@ function formulaireDepot(role) {
   const personnesOptions = personnes.map((personne) => `<option value="${echapper(personne.id)}"${personne.id === scenario.membreDemo ? " selected" : ""}>${echapper(nomComplet(personne))}</option>`).join("");
   const choixPersonne = membre
     ? ""
-    : `<div class="field"><label for="depot-personne">Personne</label><select id="depot-personne" name="personne">${personnesOptions}</select></div>`;
+    : `<div class="field"><label for="depot-personne">Personne</label><select id="depot-personne" name="personne" ${SANS_GESTIONNAIRE}>${personnesOptions}</select></div>`;
   const partage = membre
     ? `<label class="ligne-choix"><input type="checkbox" name="partage"> Partager avec mon équipe d’accompagnement</label>`
     : "";
-  return `<form class="panel" id="depot-document" data-action="${action}" novalidate>
+  return `<form class="panel" id="depot-document" data-action="${action}" novalidate ${SANS_GESTIONNAIRE}>
       <h2>${membre ? "Déposer un document" : "Déposer dans sa banque de documents"}</h2>
       ${choixPersonne}
       ${champFichier(fichierId)}
-      <div class="field"><label for="${typeId}">Type de document</label><select id="${typeId}" name="type" data-type-document>${optionsTypesDocument()}</select></div>
+      <div class="field"><label for="${typeId}">Type de document</label><select id="${typeId}" name="type" data-type-document ${SANS_GESTIONNAIRE}>${optionsTypesDocument()}</select></div>
       <div class="field" data-precision hidden>
         <label for="${precisionId}">Quel est ce document ?</label>
-        <input id="${precisionId}" name="precision" maxlength="120" placeholder="Carte d’autobus, lettre d’employeur, jugement…">
+        <input id="${precisionId}" name="precision" maxlength="120" placeholder="Carte d’autobus, lettre d’employeur, jugement…" ${SANS_GESTIONNAIRE}>
       </div>
-      <div class="field"><label for="expiration-${fichierId}">Date d’expiration <span class="meta">(facultatif)</span></label><input id="expiration-${fichierId}" name="expiration" type="date"></div>
+      <div class="field"><label for="expiration-${fichierId}">Date d’expiration <span class="meta">(facultatif)</span></label><input id="expiration-${fichierId}" name="expiration" type="date" ${SANS_GESTIONNAIRE}></div>
       ${partage}
       <span class="field-error" id="${erreurId}" hidden></span>
       <div class="actions"><button class="btn primary" type="submit">Déposer le document</button></div>
@@ -1289,10 +1290,10 @@ function panneauRecuperation(personne, role, options = {}) {
         <li><span class="pill pill-repondue">Clé 1</span> ${echapper(rec.premiereCle?.nom || "")}, ${echapper(formaterAvecArticle(rec.premiereCle?.date, rec.premiereCle?.heure))}</li>
         <li><span class="pill pill-recue">Clé 2</span> En attente d’un collègue</li>
       </ol>
-      <form class="panel" data-action="deuxieme-cle" novalidate>
+      <form class="panel" data-action="deuxieme-cle" novalidate ${SANS_GESTIONNAIRE}>
         <input type="hidden" name="personne" value="${echapper(personne.id)}">
-        <div class="field"><label for="cle-collegue-${echapper(personne.id)}">Collègue qui confirme</label><select id="cle-collegue-${echapper(personne.id)}" name="collegue">${options}</select></div>
-        <div class="field"><label for="cle-code-${echapper(personne.id)}">Son code d’accès</label><input id="cle-code-${echapper(personne.id)}" name="code" type="password" inputmode="numeric" autocomplete="off" maxlength="12"></div>
+        <div class="field"><label for="cle-collegue-${echapper(personne.id)}">Collègue qui confirme</label><select id="cle-collegue-${echapper(personne.id)}" name="collegue" ${SANS_GESTIONNAIRE}>${options}</select></div>
+        <div class="field"><label for="cle-code-${echapper(personne.id)}">Son code d’accès</label><input id="cle-code-${echapper(personne.id)}" name="code" type="password" inputmode="numeric" maxlength="12" ${SANS_GESTIONNAIRE}></div>
         <p class="meta demo-note">Démo : ${collegues.map((item) => `code de ${echapper(item.nom)} ${echapper(item.code)}`).join(", ")}.</p>
         <span class="field-error" id="erreur-cle-${echapper(personne.id)}" hidden></span>
         <div class="actions"><button class="btn primary" type="submit">Confirmer la deuxième clé</button></div>
@@ -1311,12 +1312,12 @@ function blocProcuration(personne) {
   if (procuration?.active) {
     return `<article class="panel"><h3>Procuration temporaire</h3><p>${echapper(procuration.nom)}, ${echapper(procuration.lien)}, peut récupérer le courrier ${echapper(formaterJusqua(procuration.jusqua).replace(/\.$/, ""))}.</p><div class="actions"><button type="button" class="btn" data-revoquer-procuration>Révoquer la procuration</button></div></article>`;
   }
-  return `<form class="panel" data-action="procuration" novalidate>
+  return `<form class="panel" data-action="procuration" novalidate ${SANS_GESTIONNAIRE}>
     <h3>Procuration temporaire</h3>
     <p class="meta">Une personne proche, ou une personne de votre équipe, peut récupérer le courrier jusqu’à une date que vous choisissez.</p>
-    <div class="field"><label for="procuration-nom">Nom</label><input id="procuration-nom" name="nom" maxlength="80"></div>
-    <div class="field"><label for="procuration-lien">Lien</label><input id="procuration-lien" name="lien" maxlength="80" value="Proche"></div>
-    <div class="field"><label for="procuration-date">Jusqu’au</label><input id="procuration-date" name="jusqua" type="date"></div>
+    <div class="field"><label for="procuration-nom">Nom</label><input id="procuration-nom" name="nom" maxlength="80" ${SANS_GESTIONNAIRE}></div>
+    <div class="field"><label for="procuration-lien">Lien</label><input id="procuration-lien" name="lien" maxlength="80" value="Proche" ${SANS_GESTIONNAIRE}></div>
+    <div class="field"><label for="procuration-date">Jusqu’au</label><input id="procuration-date" name="jusqua" type="date" ${SANS_GESTIONNAIRE}></div>
     <span class="field-error" id="erreur-procuration" hidden></span>
     <div class="actions"><button class="btn primary" type="submit">Activer la procuration</button></div>
   </form>`;
@@ -1424,7 +1425,7 @@ function vueConsentements(personne) {
   ];
   const boutons = cases.map(([cle, libelle]) => `<label><input type="checkbox" data-consentement="${cle}"${c[cle] ? " checked" : ""}> ${echapper(libelle)}</label>`).join("");
   return `
-    <form class="panel" id="qui-voit-quoi" data-action="consentements">
+    <form class="panel" id="qui-voit-quoi" data-action="consentements" ${SANS_GESTIONNAIRE}>
       <div class="choix">${boutons}</div>
       <fieldset>
         <legend>Courrier papier</legend>
@@ -1478,13 +1479,13 @@ function htmlListeUsagers() {
 
 function formulaireAjoutUsager() {
   if (!ajoutUsagerOuvert) return "";
-  return `<form class="panel" id="ajout-usager" data-action="ajout-usager" novalidate>
+  return `<form class="panel" id="ajout-usager" data-action="ajout-usager" novalidate ${SANS_GESTIONNAIRE}>
     <h2>Ajouter un usager</h2>
     <div class="grille-identite">
-      <div class="field"><label for="usager-prenom">Prénom</label><input id="usager-prenom" name="prenom" maxlength="80" autocomplete="off"></div>
-      <div class="field"><label for="usager-nom">Nom</label><input id="usager-nom" name="nom" maxlength="80" autocomplete="off"></div>
-      <div class="field pleine"><label for="usager-contact">Téléphone ou courriel <span class="meta">(facultatif)</span></label><input id="usager-contact" name="contact" maxlength="120" autocomplete="off"></div>
-      <div class="field pleine"><label for="usager-note">Note d’accueil <span class="meta">(facultatif)</span></label><textarea id="usager-note" name="note" maxlength="400" rows="3"></textarea></div>
+      <div class="field"><label for="usager-prenom">Prénom</label><input id="usager-prenom" name="prenom" maxlength="80" ${SANS_GESTIONNAIRE}></div>
+      <div class="field"><label for="usager-nom">Nom</label><input id="usager-nom" name="nom" maxlength="80" ${SANS_GESTIONNAIRE}></div>
+      <div class="field pleine"><label for="usager-contact">Téléphone ou courriel <span class="meta">(facultatif)</span></label><input id="usager-contact" name="contact" maxlength="120" ${SANS_GESTIONNAIRE}></div>
+      <div class="field pleine"><label for="usager-note">Note d’accueil <span class="meta">(facultatif)</span></label><textarea id="usager-note" name="note" maxlength="400" rows="3" ${SANS_GESTIONNAIRE}></textarea></div>
     </div>
     <span class="field-error" id="erreur-usager" hidden></span>
     <div class="actions"><button class="btn primary" type="submit">Créer l’usager</button></div>
@@ -1497,7 +1498,7 @@ function vueEntreeUsagers() {
   return `<div class="entree-usagers">
     <p class="lede">Choisissez un usager, ou ajoutez-en un.</p>
     <div class="entree-barre">
-      <div class="field"><label for="recherche-usager">Recherche</label><input id="recherche-usager" type="search" value="${echapper(rechercheUsager)}" autocomplete="off" placeholder="Prénom ou nom"></div>
+      <div class="field"><label for="recherche-usager">Recherche</label><input id="recherche-usager" type="search" value="${echapper(rechercheUsager)}" placeholder="Prénom ou nom" ${SANS_GESTIONNAIRE}></div>
       <button type="button" class="btn primary" id="ouvrir-ajout-usager" aria-expanded="${ouvert}"${controles}>Ajouter un usager</button>
     </div>
     ${formulaireAjoutUsager()}
@@ -1530,7 +1531,7 @@ function htmlEnteteUsager(personne) {
       ${note}
     </div>
     <div class="entete-outils">
-      <div class="field"><label for="changer-usager">Changer d’usager</label><select id="changer-usager">${options}</select></div>
+      <div class="field"><label for="changer-usager">Changer d’usager</label><select id="changer-usager" ${SANS_GESTIONNAIRE}>${options}</select></div>
       <a class="btn fil-bureau" href="#/intervenant/tableau">Tous les usagers</a>
     </div>
     <p class="compte-acces resume-acces">${echapper(resumeCompteAcces(personne))}</p>
@@ -2005,16 +2006,16 @@ function vueDemarches() {
   const choix = personnes.map((personne) => `<option value="${echapper(personne.id)}">${echapper(nomComplet(personne))}</option>`).join("");
   return `<p class="lede">Le plan d’accompagnement reste administratif : pièces, courrier, rendez-vous. Ce n’est pas un dossier clinique.</p>
     <div class="filtre">
-      <label>Personne<select id="filtre-personne">${optionsPersonnes}</select></label>
-      <label>Statut<select id="filtre-statut">${optionsStatuts}</select></label>
+      <label>Personne<select id="filtre-personne" ${SANS_GESTIONNAIRE}>${optionsPersonnes}</select></label>
+      <label>Statut<select id="filtre-statut" ${SANS_GESTIONNAIRE}>${optionsStatuts}</select></label>
     </div>
     <div class="pile">${cartes.join("") || `<p class="empty-state">Aucune démarche pour ce filtre.</p>`}</div>
-    <form class="panel" data-action="demarche" novalidate>
+    <form class="panel" data-action="demarche" novalidate ${SANS_GESTIONNAIRE}>
       <h2>Ajouter une démarche</h2>
-      <div class="field"><label for="demarche-personne">Personne</label><select id="demarche-personne" name="personne">${choix}</select></div>
-      <div class="field"><label for="demarche-titre">Titre</label><input id="demarche-titre" name="titre" maxlength="120"></div>
-      <div class="field"><label for="demarche-organisme">Organisme</label><input id="demarche-organisme" name="organisme" maxlength="120"></div>
-      <div class="field"><label for="demarche-echeance">Échéance</label><input id="demarche-echeance" name="echeance" type="date"></div>
+      <div class="field"><label for="demarche-personne">Personne</label><select id="demarche-personne" name="personne" ${SANS_GESTIONNAIRE}>${choix}</select></div>
+      <div class="field"><label for="demarche-titre">Titre</label><input id="demarche-titre" name="titre" maxlength="120" ${SANS_GESTIONNAIRE}></div>
+      <div class="field"><label for="demarche-organisme">Organisme</label><input id="demarche-organisme" name="organisme" maxlength="120" ${SANS_GESTIONNAIRE}></div>
+      <div class="field"><label for="demarche-echeance">Échéance</label><input id="demarche-echeance" name="echeance" type="date" ${SANS_GESTIONNAIRE}></div>
       <span class="field-error" id="erreur-demarche" hidden></span>
       <div class="actions"><button class="btn primary" type="submit">Ajouter</button></div>
     </form>`;
@@ -2131,11 +2132,11 @@ function vuePres(role) {
     return `<p class="lede">Une courte sélection à Québec : repas, répit, soins, aide juridique, logement. Les horaires changent.</p>${lien}<div class="pile">${cartes}</div>`;
   }
   const choix = personnes.map((personne) => `<option value="${echapper(personne.id)}">${echapper(nomComplet(personne))}</option>`).join("");
-  return `<form data-action="mini-liste" novalidate>
+  return `<form data-action="mini-liste" novalidate ${SANS_GESTIONNAIRE}>
     <p class="lede">Cochez deux ou trois ressources et envoyez-les en un texto. La personne les retrouve dans ses textos.</p>
     ${lien}
     <div class="panel">
-      <div class="field"><label for="liste-personne">Personne</label><select id="liste-personne" name="personne">${choix}</select></div>
+      <div class="field"><label for="liste-personne">Personne</label><select id="liste-personne" name="personne" ${SANS_GESTIONNAIRE}>${choix}</select></div>
       <span class="field-error" id="erreur-liste" hidden></span>
       <div class="actions"><button class="btn primary" type="submit">Envoyer la mini-liste par texto</button></div>
     </div>
@@ -2326,7 +2327,7 @@ function vueAgendaIntervenant() {
     const personne = trouverPersonne(personnes, id);
     return personne ? nomComplet(personne) : "";
   })}
-    <div class="field filtre-agenda"><label for="filtre-agenda">Personne</label><select id="filtre-agenda">${choix}</select></div>
+    <div class="field filtre-agenda"><label for="filtre-agenda">Personne</label><select id="filtre-agenda" ${SANS_GESTIONNAIRE}>${choix}</select></div>
     <div class="agenda-colonnes">
       <div class="agenda-col">${grilleAgenda(evenements)}</div>
       <div class="agenda-col agenda-col-detail">
@@ -2381,9 +2382,9 @@ function filBillet(billet, role) {
     ${ligneDestinataire(billet)}
     <div class="pile">${messages}</div>
     ${prendre ? `<div class="actions">${prendre}</div>` : ""}
-    <form class="panel" data-action="reponse-billet" novalidate>
+    <form class="panel" data-action="reponse-billet" novalidate ${SANS_GESTIONNAIRE}>
       <input type="hidden" name="billet" value="${echapper(billet.id)}">
-      <div class="field"><label for="reponse-billet">Votre message</label><textarea id="reponse-billet" name="texte" maxlength="2000"></textarea><span class="field-error" id="erreur-reponse" hidden></span></div>
+      <div class="field"><label for="reponse-billet">Votre message</label><textarea id="reponse-billet" name="texte" maxlength="2000" ${SANS_GESTIONNAIRE}></textarea><span class="field-error" id="erreur-reponse" hidden></span></div>
       <div class="actions"><button class="btn primary" type="submit">${role === "membre" ? "Ajouter un message" : "Répondre"}</button>${actions}</div>
     </form>
     ${billet.sujet === "perte" ? panneauRecuperation(trouverBillet(personnes, billet.id).personne, role) : ""}`;
@@ -2407,23 +2408,23 @@ function choixDestinataire(personne) {
 function formulaireBillet(role) {
   if (role === "membre") {
     return `<p class="fil"><a href="#/membre/support">Retour à mes questions</a></p>
-  <form class="panel question-simple" id="ouvrir-billet" data-action="billet" novalidate>
+  <form class="panel question-simple" id="ouvrir-billet" data-action="billet" novalidate ${SANS_GESTIONNAIRE}>
     <p class="lede">Trois étapes. La personne choisie vous répond ici, dans Support.</p>
     <ol class="etapes-question">
       <li>${htmlCases({ nom: "sujet", legende: "C’est à propos de quoi ?", options: CHOIX.billets, type: "radio" })}</li>
       <li>${choixDestinataire(membreDemo())}</li>
-      <li><div class="field"><label for="billet-texte">Votre question</label><p class="meta" id="billet-aide">Quelques mots suffisent. Pas besoin de tout expliquer.</p><textarea id="billet-texte" name="texte" maxlength="2000" rows="5" aria-describedby="billet-aide"></textarea><span class="field-error" id="erreur-billet" hidden></span></div></li>
+      <li><div class="field"><label for="billet-texte">Votre question</label><p class="meta" id="billet-aide">Quelques mots suffisent. Pas besoin de tout expliquer.</p><textarea id="billet-texte" name="texte" maxlength="2000" rows="5" aria-describedby="billet-aide" ${SANS_GESTIONNAIRE}></textarea><span class="field-error" id="erreur-billet" hidden></span></div></li>
     </ol>
     <div class="actions"><button class="btn primary" type="submit">Envoyer ma question</button><a class="btn" href="#/membre/support">Annuler</a></div>
   </form>`;
   }
-  const personne = `<div class="field"><label for="billet-personne">Personne</label><select id="billet-personne" name="personne">${personnes.map((item) => `<option value="${echapper(item.id)}">${echapper(nomComplet(item))}</option>`).join("")}</select></div>`;
-  return `<form class="panel" id="ouvrir-billet" data-action="billet" novalidate>
+  const personne = `<div class="field"><label for="billet-personne">Personne</label><select id="billet-personne" name="personne" ${SANS_GESTIONNAIRE}>${personnes.map((item) => `<option value="${echapper(item.id)}">${echapper(nomComplet(item))}</option>`).join("")}</select></div>`;
+  return `<form class="panel" id="ouvrir-billet" data-action="billet" novalidate ${SANS_GESTIONNAIRE}>
     <h2>Nouveau billet</h2>
     <p class="meta">Pour une personne au comptoir. Le billet vous est attitré, à vous et à ${echapper(scenario.organisme.nom)}.</p>
     ${personne}
     ${htmlCases({ nom: "sujet", legende: "Sujet", options: CHOIX.billets })}
-    <div class="field"><label for="billet-texte">Votre message</label><textarea id="billet-texte" name="texte" maxlength="2000"></textarea><span class="field-error" id="erreur-billet" hidden></span></div>
+    <div class="field"><label for="billet-texte">Votre message</label><textarea id="billet-texte" name="texte" maxlength="2000" ${SANS_GESTIONNAIRE}></textarea><span class="field-error" id="erreur-billet" hidden></span></div>
     <div class="actions"><button class="btn primary" type="submit">Ouvrir un billet</button></div>
   </form>`;
 }
@@ -2609,7 +2610,7 @@ function vueNotes(role) {
   const notes = personne && (role === "membre" || autorise(personne, "notes")) ? notesPourRole(personne, role) : [];
   const privees = role === "intervenant" && personne ? notesPrivees(personne) : [];
   const choix = role === "intervenant"
-    ? `<div class="field"><label for="notes-personne">Personne</label><select id="notes-personne">${personnes.map((item) => `<option value="${echapper(item.id)}"${item.id === personne?.id ? " selected" : ""}>${echapper(nomComplet(item))}</option>`).join("")}</select></div>`
+    ? `<div class="field"><label for="notes-personne">Personne</label><select id="notes-personne" ${SANS_GESTIONNAIRE}>${personnes.map((item) => `<option value="${echapper(item.id)}"${item.id === personne?.id ? " selected" : ""}>${echapper(nomComplet(item))}</option>`).join("")}</select></div>`
     : "";
   const demandes = role === "membre" && personne ? htmlDemandes(personne, "note", icone) : "";
   const notifications = role === "intervenant"
@@ -3176,6 +3177,7 @@ function afficher(options = {}) {
   // Le contenu d’abord (il marque ce qui est lu), puis le menu et ses compteurs.
   arreterLectureVocale();
   document.getElementById("admin-main").innerHTML = figerDates(corpsDe(route));
+  appliquerAuxChamps(document.getElementById("admin-main"));
   reprendreSaisies();
   journaliserLectures(route);
   document.body.dataset.canal = route.role === "membre" && route.vue === "messages" ? (route.sous || "courriel") : "";
@@ -6588,6 +6590,7 @@ try {
   reglagesDemo = await chargerReglagesDemo(fetch);
   appliquerBandeauReglage();
   await chargerMateriel();
+  appliquerAuDocument(document);
   demarrer();
 } catch {
   afficherErreurLecture();
