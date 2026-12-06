@@ -218,7 +218,8 @@ test("migration v15 → v16 : accès, demandes, journal, sans rien perdre", () =
     assert.equal(ancien.statut, "actif");
     assert.equal(ancien.dateFin, "2027-01-02");
     const total = m.acces.find((a) => a.id === "acces-total");
-    assert.equal(total.elements.length, 8);
+    assert.equal(total.elements.length, 7);
+    assert.equal(total.elements.includes("notes"), false);
     assert.equal(total.complet, true);
     assert.ok(m.demandesAcces.every((d) => d.intervenant?.nom));
     assert.ok(m.journalAcces.length >= 30);

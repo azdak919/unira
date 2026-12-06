@@ -30,7 +30,7 @@ test("un seul formulaire offre les quatre façons de consentir, en personne d’
 
 test("chaque module du site a sa case, dans l’ordre de la navigation", () => {
   const ids = ACCES_STANDARDS.map(([id]) => id);
-  assert.deepEqual(ids, ["courriel", "textos", "telephone", "coffre", "courrier", "agenda", "demarches", "notes"]);
+  assert.deepEqual(ids, ["courriel", "textos", "telephone", "coffre", "courrier", "agenda", "demarches"]);
   const page = htmlRecueilConsentement({ personneId: "mathieu", date: "2026-12-04", durees: DUREES_ACCES, motifs: CHOIX["motifs-acces"], organisme: "Maison des Berges" });
   assert.match(page, /<strong>Accès complet<\/strong><\/span>/);
   assert.doesNotMatch(page, /Tout ce qui suit|y compris/);
@@ -54,7 +54,7 @@ test("Accès complet et chaque module ouvrent seulement ce qu’ils nomment", ()
   }, moment);
   assert.equal(complet.acces.elements.includes("courriel"), true);
   assert.equal(domaineCouvert(complet.personne, "telephone"), true);
-  assert.equal(domaineCouvert(complet.personne, "notes"), true);
+  assert.equal(domaineCouvert(complet.personne, "agenda"), true);
 });
 
 test("la signature en personne se fait sur l’écran de l’intervenant et garde le lieu", async () => {

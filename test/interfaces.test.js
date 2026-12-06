@@ -7,7 +7,6 @@ import { getDocument, GlobalWorkerOptions } from "../vendor/pdfjs/pdf.min.js";
 import scenario from "../data/scenario.json" with { type: "json" };
 import { ajouterCourriel, ajouterRendezVous, personnesInitiales, trouverPersonne } from "../js/store.js";
 import {
-  ajouterNote,
   ajouterPieceIdentite,
   consommerJeton,
   courrielNonLu,
@@ -19,10 +18,6 @@ import {
   filCourriel,
   filtrerCourriels,
   jetonValide,
-  notesPourRole,
-  notesPrivees,
-  notificationsEquipe,
-  reglerPartageElement,
   repondreDemandeElement,
   svgQr,
   urlVisio,
@@ -196,36 +191,6 @@ test("le jeton d’identité est à usage unique et la pièce entre au coffre-fo
   assert.equal(ajoute.document.verso.startsWith("data:image/"), true);
 });
 
-test("les notes restent privées tant que la personne ne les partage pas", () => {
-  const personnes = personnesInitiales(scenario);
-  const mathieu = trouverPersonne(personnes, "mathieu");
-  assert.equal(notesPourRole(mathieu, "membre").some((note) => note.id === "note-suivi"), false);
-  assert.equal(notesPourRole(mathieu, "intervenant").some((note) => note.id === "note-rappel"), false);
-  assert.equal(notesPrivees(mathieu).some((note) => note.id === "note-rappel"), true);
-  assert.equal(notesPourRole(mathieu, "intervenant").some((note) => note.id === "note-logement"), true);
-  assert.equal(notesPourRole(mathieu, "intervenant").some((note) => note.auteur === "intervenant"), true);
-  const creee = ajouterNote(personnes, "mathieu", { titre: "Téléphone", texte: "418 555-0199", auteur: "membre" }, moment);
-  assert.equal(creee.note.partageEquipe, false);
-  assert.equal(notesPourRole(mathieu, "intervenant").some((note) => note.id === creee.note.id), false);
-  const partage = reglerPartageElement(personnes, "mathieu", {
-    type: "note",
-    id: creee.note.id,
-    cible: "equipe",
-    actif: true,
-  }, moment);
-  assert.equal(partage.notifie, true);
-  assert.equal(notesPourRole(mathieu, "intervenant").some((note) => note.id === creee.note.id), true);
-  assert.equal(notificationsEquipe(personnes).some((notification) => notification.elementId === creee.note.id), true);
-  const tiers = reglerPartageElement(personnes, "mathieu", {
-    type: "note",
-    id: "note-rappel",
-    cible: "tiers",
-    actif: true,
-    tiersType: "aide-juridique",
-  }, moment);
-  assert.equal(tiers.element.partageTiers, true);
-  assert.equal(estPartageEquipe(mathieu, tiers.element), false);
-});
 
 test("une demande d’accès s’accepte ou se refuse, des deux côtés", () => {
   const personnes = personnesInitiales(scenario);
@@ -277,7 +242,6 @@ test("l’interface nomme les nouveaux écrans sans anglicisme ni terme clinique
     "Accepter",
     "Refuser",
     "Demander l’accès",
-    "Nouvelle note",
     "Coffre-fort",
     "Tester l’audio",
     "Mon numéro",

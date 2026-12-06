@@ -1,5 +1,5 @@
 /* Démo Unira — AGPL-3.0-or-later. Copyright (C) 2026 Charles Tison.
-   Courriel, messagerie texte, notes, partage et jeton de pièce d’identité. */
+   Courriel, messagerie texte, partage et jeton de pièce d’identité. */
 
 import { qrcode } from "../vendor/qrcode/qrcode.js";
 import { ajouterEntree } from "./journal-acces.js";
@@ -293,90 +293,6 @@ export function marquerConversationLue(personnes, personneId, conversationId) {
   return { ok: true, change, conversation };
 }
 
-function assurerNotes(personne) {
-  if (!Array.isArray(personne.notes)) personne.notes = [];
-  return personne.notes;
-}
-
-export function notesPourRole(personne, role) {
-  const notes = [...(personne?.notes || [])];
-  const visibles = role === "intervenant"
-    ? notes.filter((note) => note.auteur === "intervenant" || note.partageEquipe)
-    : notes.filter((note) => note.auteur !== "intervenant");
-  return visibles.sort((a, b) => Number(Boolean(b.epingle)) - Number(Boolean(a.epingle)) || `${b.modifie || ""}`.localeCompare(`${a.modifie || ""}`));
-}
-
-export function notesPrivees(personne) {
-  return (personne?.notes || []).filter((note) => note.auteur !== "intervenant" && !note.partageEquipe);
-}
-
-export function ajouterNote(personnes, personneId, champs, moment) {
-  const personne = trouverPersonne(personnes, personneId);
-  if (!personne) return { ok: false, erreur: "personne" };
-  const texte = String(champs.texte ?? "").trim();
-  if (!texte) return { ok: false, erreur: "vide" };
-  const note = {
-    id: nouvelId("note"),
-    titre: String(champs.titre ?? "").trim().slice(0, 120) || String(champs.categorie ?? "").split(",")[0].trim().slice(0, 120),
-    texte: texte.slice(0, 4000),
-    date: moment.date,
-    heure: moment.heure,
-    modifie: `${moment.date}T${moment.heure}`,
-    categorie: String(champs.categorie ?? "").trim().slice(0, 160),
-    epingle: false,
-    auteur: champs.auteur === "intervenant" ? "intervenant" : "membre",
-    partageEquipe: false,
-    partageTiers: false,
-    tiersType: "",
-  };
-  assurerNotes(personne).unshift(note);
-  return { ok: true, personne, note };
-}
-
-function noteModifiable(note, auteur) {
-  return note && note.auteur === (auteur === "intervenant" ? "intervenant" : "membre");
-}
-
-export function modifierNote(personnes, noteId, champs, moment, auteur) {
-  for (const personne of personnes) {
-    const note = (personne.notes || []).find((item) => item.id === noteId);
-    if (!note) continue;
-    if (!noteModifiable(note, auteur)) return { ok: false, erreur: "interdit", personne, note };
-    const texte = String(champs.texte ?? note.texte).trim();
-    if (!texte) return { ok: false, erreur: "vide", personne, note };
-    note.titre = String(champs.titre ?? note.titre).trim().slice(0, 120);
-    if (champs.categorie != null) note.categorie = String(champs.categorie).trim().slice(0, 160);
-    note.texte = texte.slice(0, 4000);
-    note.modifie = `${moment.date}T${moment.heure}`;
-    note.date = moment.date;
-    note.heure = moment.heure;
-    return { ok: true, personne, note };
-  }
-  return { ok: false, erreur: "introuvable" };
-}
-
-export function supprimerNote(personnes, noteId, auteur) {
-  for (const personne of personnes) {
-    const note = (personne.notes || []).find((item) => item.id === noteId);
-    if (!note) continue;
-    if (!noteModifiable(note, auteur)) return { ok: false, erreur: "interdit" };
-    personne.notes = personne.notes.filter((item) => item.id !== noteId);
-    return { ok: true, personne };
-  }
-  return { ok: false, erreur: "introuvable" };
-}
-
-export function epinglerNote(personnes, noteId, epingle, auteur) {
-  for (const personne of personnes) {
-    const note = (personne.notes || []).find((item) => item.id === noteId);
-    if (!note) continue;
-    if (!noteModifiable(note, auteur)) return { ok: false, erreur: "interdit" };
-    note.epingle = Boolean(epingle);
-    return { ok: true, personne, note };
-  }
-  return { ok: false, erreur: "introuvable" };
-}
-
 export function trouverElement(personne, type, id) {
   if (!personne) return null;
   if (type === "note") return (personne.notes || []).find((item) => item.id === id) || null;
@@ -436,7 +352,7 @@ export function reglerPartageElement(personnes, personneId, champs, moment) {
 }
 
 export function demandesEnAttente(personne, type) {
-  return (personne?.demandesAcces || []).filter((demande) => demande.statut === "en-attente" && (!type || demande.elementType === type));
+  return (personne?.demandesAcces || []).filter((demande) => demande.statut === "en-attente" && demande.elementType !== "note" && (!type || demande.elementType === type));
 }
 
 export function demandeEnAttente(personne, elementId, demandeur) {
@@ -518,7 +434,7 @@ export function notificationsEquipe(personnes) {
   const liste = [];
   for (const personne of personnes) {
     for (const notification of personne.notificationsPartage || []) {
-      if (!notification.lu) liste.push({ ...notification, personneId: personne.id });
+      if (!notification.lu && notification.elementType !== "note") liste.push({ ...notification, personneId: personne.id });
     }
   }
   return liste.sort((a, b) => `${b.date}T${b.heure}`.localeCompare(`${a.date}T${a.heure}`));
