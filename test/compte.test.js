@@ -425,6 +425,10 @@ for (const mode of ["memoire", "d1"]) {
     assert.equal(neufs.statut, 200);
     assert.match(neufs.texte, /Nouveaux codes de secours créés/);
     assert.equal((neufs.texte.match(/<code>[a-z0-9]{5}-[a-z0-9]{5}<\/code>/g) || []).length, 10);
+    // Les nouveaux codes se copient, se téléchargent et s’impriment ; aucun texte explicatif.
+    for (const attribut of ["data-df-copier", "data-df-telecharger", "data-df-imprimer"]) assert.equal(neufs.texte.split(`${attribut}>`).length - 1, 1, attribut);
+    assert.match(neufs.texte, new RegExp(`data-df-codes-fixes data-utilisateur="${usager.identifiant}"`));
+    assert.doesNotMatch(neufs.texte, /Affichés une seule fois/);
     const ancien = amorce.codes[0];
     const stockage = creerStockage(env);
     const hache = await empreinteCodeSecours(env, ancien);
@@ -624,4 +628,37 @@ test("courriel : Resend sert de repli gratuit et un destinataire invalide est é
   assert.equal(appels[0].url, "https://api.resend.com/emails");
   assert.equal(JSON.parse(appels[0].init.body).from, "Unira <onboarding@resend.dev>");
   assert.match(JSON.parse(appels[0].init.body).text, /Nom : A B/);
+});
+
+/* Codes de secours : copier, télécharger (.txt), imprimer ; clé à saisir copiable. */
+test("l’étape du code QR : clé copiable, codes à copier, télécharger et imprimer, sans doublon", async () => {
+  const env = milieu();
+  const nav = navigateur(env);
+  const page = (await nav.appel("/connexion")).texte;
+  assert.equal(page.split("data-df-copier-cle>").length - 1, 1);
+  for (const attribut of ["data-df-copier", "data-df-telecharger", "data-df-imprimer"]) assert.equal(page.split(`${attribut}>`).length - 1, 1, attribut);
+  assert.match(page, />Copier la clé</);
+  assert.match(page, />Télécharger</);
+  assert.match(page, />Imprimer</);
+  assert.doesNotMatch(page, /Copier les codes/);
+  // Feuille d’impression : tout le reste de la page est masqué, la feuille seule s’affiche.
+  assert.match(page, /@media print[\s\S]*body > \*:not\(\.feuille-impression\) \{ display: none !important; \}/);
+  assert.match(page, /\.feuille-impression \{ display: none; \}/);
+  assert.match(page, /\.snackbar \{/);
+  assert.match(page, /role="group" aria-label="Codes de secours"/);
+  // Le script passe la porte sans session (pas de redirection vers la connexion).
+  const js = await nav.appel("/js/codes-secours.js");
+  assert.equal(js.statut, 200);
+  assert.equal(js.texte, "demo ouverte");
+});
+
+test("fichier .txt des codes de secours : titre, nom d’utilisateur, date, un code par ligne", async () => {
+  const { dateDuJour, nomFichier, texteCodes } = await import("../js/codes-secours.js");
+  const moment = new Date("2026-12-06T07:15:00Z");
+  assert.equal(dateDuJour(moment), "2026-12-06");
+  assert.equal(nomFichier(moment), "unira-codes-de-secours-2026-12-06.txt");
+  const codes = ["abcde-12345", "fghij-67890"];
+  const texte = texteCodes(codes, "samir@exemple.ca", moment);
+  assert.deepEqual(texte.split("\r\n"), ["Unira · Codes de secours", "Nom d’utilisateur : samir@exemple.ca", "Date : 2026-12-06", "", ...codes, ""]);
+  assert.doesNotMatch(texte, /mot de passe|clé/i);
 });
