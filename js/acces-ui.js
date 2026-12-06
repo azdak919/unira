@@ -1,0 +1,139 @@
+/* Démo Unira — AGPL-3.0-or-later. Copyright (C) 2026 Charles Tison.
+   Écran Accès : une carte par intervenant nommé, des modules, et le journal des accès.
+   Aucun texte explicatif : l’intervenant, l’organisme, les modules, la durée, une action. */
+
+import { echapper, formaterJusqua, formaterMoment } from "./texte.js";
+import { IDS_MODULES, MODULES_ACCES, libelleEquipe, libelleModule, modulesDeAcces, symboleModule } from "./acces-modules.js";
+import { ACTIONS_JOURNAL, entreesJournal, intervenantsDuJournal, lireJournalBrut, verifierJournal } from "./journal-acces.js";
+
+export function qui(acces) {
+  return acces.contact || acces.organisme || "Un organisme";
+}
+
+function enTete(nom, role, organisme) {
+  const ligne = [role, organisme].filter(Boolean).join(", ");
+  return `<h3>${echapper(nom)}</h3>${ligne ? `<p class="meta acces-organisme">${echapper(ligne)}</p>` : ""}`;
+}
+
+export function htmlModules(modules, icone, retrait = null) {
+  const items = modules.map((id) => {
+    const bouton = retrait
+      ? `<button type="button" class="module-retrait" data-retirer-module="${echapper(id)}" data-acces-id="${echapper(retrait.accesId)}" data-personne="${echapper(retrait.personneId)}" aria-label="Retirer ${echapper(libelleModule(id))}">${icone("fermer")}</button>`
+      : "";
+    return `<li data-module="${echapper(id)}"><span class="module-icone">${icone(symboleModule(id))}</span><span class="module-libelle">${echapper(libelleModule(id))}</span>${bouton}</li>`;
+  }).join("");
+  return items ? `<ul class="modules-liste">${items}</ul>` : "";
+}
+
+export function dureeAcces(acces) {
+  if (acces.statut === "actif") return acces.dateFin ? formaterJusqua(acces.dateFin).replace(/^./, (c) => c.toLocaleUpperCase("fr-CA")) : "Jusqu’au retrait";
+  if (acces.statut === "en-attente" || acces.statut === "a-signer") return acces.duree || "Jusqu’au retrait";
+  if (acces.dateActivation && acces.dateFin) return `Du ${formaterMoment(acces.dateActivation)} au ${formaterMoment(acces.dateFin)}`;
+  if (acces.dateFin) return `Terminé ${formaterMoment(acces.dateFin)}`;
+  return "";
+}
+
+function caseEquipe(acces, personneId, { modifiable }) {
+  if (!acces.organisme || acces.equipeSoins) return "";
+  return `<label class="ligne-choix ligne-equipe"><input type="checkbox" data-equipe-acces="${echapper(acces.id)}" data-personne="${echapper(personneId)}"${acces.parEquipe ? " checked" : ""}${modifiable ? "" : " disabled"}> <span>${echapper(libelleEquipe(acces.organisme))}</span></label>`;
+}
+
+function lienJournal(acces, icone) {
+  const id = acces.intervenantId || acces.contact;
+  if (!id) return "";
+  return `<a class="btn lien-journal-acces" href="#/membre/acces/journal/${encodeURIComponent(id)}" aria-label="Journal de ${echapper(qui(acces))}">${icone("journal")}<span>Journal</span></a>`;
+}
+
+/** Carte de l’usager : demande à décider, accès en cours ou accès passé. */
+export function htmlCarteAccesMembre(acces, personne, { icone, piece = "" }) {
+  const modules = modulesDeAcces(acces);
+  const retirable = acces.statut === "actif" && !acces.equipeSoins && modules.length > 1;
+  const base = `data-personne="${echapper(personne.id)}" data-acces-id="${echapper(acces.id)}"`;
+  const equipe = caseEquipe(acces, personne.id, { modifiable: acces.statut === "en-attente" || acces.statut === "actif" });
+  let actions = "";
+  if (acces.statut === "a-signer") {
+    actions = `<a class="btn primary acces-bouton" href="#/membre/acces/signer/${echapper(acces.id)}">Lire et signer</a><button type="button" class="btn acces-bouton" data-acces-action="refuser" ${base}>Refuser</button>`;
+  } else if (acces.statut === "en-attente") {
+    actions = `<button type="button" class="btn primary acces-bouton" data-acces-action="autoriser" ${base}>Accepter</button><button type="button" class="btn acces-bouton" data-acces-action="refuser" ${base}>Refuser</button>`;
+  } else if (acces.statut === "actif") {
+    actions = `<button type="button" class="btn acces-bouton" data-acces-action="retirer" ${base}>Tout retirer</button>`;
+  } else {
+    actions = `<button type="button" class="btn primary acces-bouton" data-acces-action="reactiver" ${base}>Redonner l’accès</button>`;
+  }
+  const lien = acces.statut === "actif" ? lienJournal(acces, icone) : "";
+  return `<article class="panel demande-carte acces-carte acces-carte-modules" id="acces-${echapper(acces.id)}" data-statut="${echapper(acces.statut)}">
+    ${enTete(qui(acces), acces.intervenantRole, acces.organisme)}
+    ${htmlModules(modules, icone, retirable ? { accesId: acces.id, personneId: personne.id } : null)}
+    <p class="meta acces-duree">${echapper(dureeAcces(acces))}</p>
+    ${equipe}
+    ${piece}
+    <div class="actions">${actions}${lien}</div>
+  </article>`;
+}
+
+/** Demande sur un élément précis (hérité) : la carte reste la même, avec le module de l’élément. */
+export function htmlCarteDemandeElement(demande, { icone }) {
+  const module = demande.elementType === "note" ? "notes" : demande.elementType === "rendez-vous" ? "agenda" : "coffre";
+  const intervenant = demande.intervenant || {};
+  return `<article class="panel demande-carte acces-carte acces-carte-modules" data-demande="${echapper(demande.id)}">
+    ${enTete(intervenant.nom || intervenant.organisme || "Votre équipe", intervenant.role, intervenant.nom ? intervenant.organisme : "")}
+    ${htmlModules([module], icone)}
+    <div class="actions">
+      <button type="button" class="btn primary acces-bouton" data-reponse-demande="${echapper(demande.id)}" data-decision="accepter">Accepter</button>
+      <button type="button" class="btn acces-bouton" data-reponse-demande="${echapper(demande.id)}" data-decision="refuser">Refuser</button>
+    </div>
+  </article>`;
+}
+
+/** Carte de l’intervenant, dans le bloc de l’usager : le demandeur, les modules, l’état. */
+export function htmlCarteAccesIntervenant(acces, { icone, actions = "" }) {
+  const modules = modulesDeAcces(acces);
+  const equipe = acces.parEquipe && acces.organisme && !acces.equipeSoins ? libelleEquipe(acces.organisme) : "";
+  return `<article class="panel demande-carte acces-carte acces-carte-modules acces-carte-intervenant" id="acces-${echapper(acces.id)}" data-statut="${echapper(acces.statut)}">
+    ${enTete(qui(acces), acces.intervenantRole, acces.organisme)}
+    ${htmlModules(modules, icone)}
+    <p class="meta acces-duree">${echapper([dureeAcces(acces), equipe].filter(Boolean).join(", "))}</p>
+    ${actions ? `<div class="actions">${actions}</div>` : ""}
+  </article>`;
+}
+
+function optionsFiltre(liste, courant, toutes) {
+  return [`<option value="">${echapper(toutes)}</option>`, ...liste.map(([id, libelle]) => `<option value="${echapper(id)}"${id === courant ? " selected" : ""}>${echapper(libelle)}</option>`)].join("");
+}
+
+export function htmlJournal(personne, { icone, intervenant = "", module = "" }) {
+  const journal = lireJournalBrut(personne);
+  const verif = verifierJournal(journal);
+  const filtre = { intervenant, module };
+  const entrees = entreesJournal(personne, filtre);
+  const intervenants = intervenantsDuJournal(personne).map((item) => [item.id, item.nom || item.organisme]);
+  const modules = MODULES_ACCES.map(([id, libelle]) => [id, libelle]);
+  const lignes = entrees.map((entree) => {
+    const inhabituel = entree.inhabituel ? entree.inhabituel.split(",") : [];
+    const marque = inhabituel.length
+      ? `<span class="journal-alerte" role="img" aria-label="Accès inhabituel">${icone("alerte")}</span>`
+      : "";
+    const symbole = entree.module ? symboleModule(entree.module) : "agenda";
+    const moduleTexte = entree.module ? libelleModule(entree.module) : libelleEquipe(entree.qui.organisme);
+    const complement = [entree.objet, entree.motif].filter(Boolean).join(", ");
+    const identite = [entree.qui.role, entree.qui.organisme].filter(Boolean).join(", ");
+    return `<li class="journal-ligne" data-action="${echapper(entree.action)}"${inhabituel.length ? ` data-inhabituel="${echapper(entree.inhabituel)}"` : ""}>
+      <span class="journal-icone">${entree.module ? icone(symbole) : icone("personnes")}</span>
+      <div class="journal-corps">
+        <p class="journal-qui"><strong>${echapper(entree.qui.nom || entree.qui.organisme)}</strong>${marque}</p>
+        ${identite ? `<p class="meta">${echapper(identite)}</p>` : ""}
+        <p class="journal-quoi"><span>${echapper(moduleTexte)}</span> <span class="pill pill-journal">${echapper(ACTIONS_JOURNAL[entree.action])}</span></p>
+        ${complement ? `<p class="meta">${echapper(complement)}</p>` : ""}
+      </div>
+      <time class="journal-quand" datetime="${echapper(entree.date)}T${echapper(entree.heure)}">${echapper(formaterMoment(entree.date, entree.heure))}</time>
+    </li>`;
+  }).join("");
+  const alerte = verif.ok ? "" : `<p class="alerte-journal" role="alert">${icone("alerte")}<span>Journal altéré</span></p>`;
+  return `${alerte}<form class="journal-filtres" data-journal-filtres>
+      <div class="field"><label for="journal-intervenant">Intervenant</label><select id="journal-intervenant" data-journal-filtre="intervenant">${optionsFiltre(intervenants, intervenant, "Tous")}</select></div>
+      <div class="field"><label for="journal-module">Module</label><select id="journal-module" data-journal-filtre="module">${optionsFiltre(modules, module, "Tous")}</select></div>
+    </form>
+    ${lignes ? `<ol class="journal-liste">${lignes}</ol>` : `<p class="empty-state">Aucune entrée.</p>`}`;
+}
+
+export { IDS_MODULES };

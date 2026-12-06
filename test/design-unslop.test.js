@@ -36,7 +36,7 @@ test("marges, retraits et écarts en rem tombent sur la grille de 4 px (pas de 2
 
 test("la connexion n’a plus de cercles décoratifs, et le prune reste au bouton d’envoi", () => {
   assert.doesNotMatch(feuilles.connexion, /radial-gradient|body::before|body::after/);
-  assert.match(feuilles.connexion, /\.onglets button\[aria-selected="true"\] \{\s*background: var\(--muted\);/);
+  assert.match(feuilles.connexion, /\.onglets button\[aria-selected="true"\] \{\s*background: color-mix\(in srgb, var\(--foreground\) 10%, var\(--muted\)\);/);
   assert.match(feuilles.connexion, /--marque-couleur: #f0c4e4;/);
 });
 

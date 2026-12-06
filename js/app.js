@@ -38,6 +38,11 @@ import {
   ajouterRendezVous,
   basculerEtapeDemarche,
   changerAcces,
+  consulterModule,
+  intervenantsDemo,
+  moduleOuvert,
+  reglerEquipeAcces,
+  retirerModuleAcces,
   ancrerScenario,
   classerAcces,
   cloreAppelRecent,
@@ -225,7 +230,10 @@ import {
   idsAccesSoumis,
   lireAccesCouverts,
   lireChoix,
+  lireEquipe,
 } from "./choix.js";
+import { htmlCarteAccesIntervenant, htmlCarteAccesMembre, htmlJournal } from "./acces-ui.js";
+import { IDS_MODULES, modulesDeAcces, phraseModules } from "./acces-modules.js";
 import {
   DELAI_RETOUR_MS,
   DELAI_SANS_REPONSE_MS,
@@ -340,6 +348,9 @@ const ICONES = {
   papiers: '<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v5h5"/>',
   parcours: '<circle cx="6" cy="18" r="2"/><circle cx="18" cy="6" r="2"/><path d="M8 18h5a3 3 0 0 0 0-6h-2a3 3 0 0 1 0-6h5"/>',
   support: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.8.4-1.5 1-1.5 1.9V14"/><path d="M12 17h.01"/>',
+  coffre: '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
+  journal: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  alerte: '<path d="M12 4 3 19h18z"/><path d="M12 10v4M12 16h.01"/>',
   fermer: '<path d="M6 6l12 12M18 6 6 18"/>',
   ajouter: '<path d="M12 6v12M6 12h12"/>',
   precedent: '<path d="M15 5l-7 7 7 7"/>',
@@ -391,6 +402,7 @@ const STATUTS_DEMARCHE = {
 };
 const STATUTS_RDV = { confirme: "Confirmé", "a-confirmer": "À confirmer", reporte: "Reporté" };
 let filtreDemarche = { personne: "", statut: "" };
+let filtreJournalModule = "";
 let rechercheUsager = "";
 let ajoutUsagerOuvert = false;
 // Inscription : l’usager qui vient d’être créé passe par l’étape « Personne de confiance ».
@@ -496,6 +508,19 @@ function nomIntervenant() {
   return `${scenario.intervenant.prenom} ${scenario.intervenant.nom}`;
 }
 
+function intervenantCourant() {
+  const nom = nomIntervenant();
+  const membre = intervenantsDemo().find((item) => item.nom === nom && item.organisme === scenario.organisme.nom);
+  return membre
+    ? { id: membre.id, nom: membre.nom, organisme: membre.organisme, role: membre.role }
+    : { id: scenario.intervenant.id, nom, organisme: scenario.organisme.nom, role: scenario.intervenant.role || "" };
+}
+
+// Moteur d’autorisation : l’intervenant courant ne lit que les modules que la personne lui a accordés.
+function autorise(personne, module) {
+  return moduleOuvert(personne, module, intervenantCourant(), scenario?.aujourdhui || "");
+}
+
 function membreDemo() {
   return trouverPersonne(personnes, scenario.membreDemo);
 }
@@ -520,6 +545,7 @@ function normaliserRoute(role, vue, reste) {
       return { vue, sous, id: null };
     }
     if (vue === "acces" && reste[0] === "signer") return { vue, sous: "signer", id: reste[1] || null };
+    if (vue === "acces" && reste[0] === "journal") return { vue, sous: "journal", id: reste[1] || null };
     if (vue === "parcours") return { vue, sous: reste[0] === "echelle" ? "echelle" : null, id: null };
     if (vue === "support") return { vue, sous: reste[0] || null, id: null };
     return { vue, sous: null, id: reste[0] || null };
@@ -681,60 +707,15 @@ function pieceAcces(acces, personne) {
   return htmlPieceSignee(acces, document, personne.id);
 }
 
-function carteAcces(acces, personne, role, options = {}) {
-  const qui = phraseQui(acces);
-  const actions = boutonsAcces(acces, personne.id, role);
-  const duree = acces.duree || phraseDuree(acces, role);
-  const motif = acces.motifDemande ? `<div><dt>Motif</dt><dd>${echapper(acces.motifDemande)}</dd></div>` : "";
-  const cache = acces.cache ? `<p class="acces-cache">${echapper(acces.cache)}</p>` : "";
-  const piece = pieceAcces(acces, personne);
-  const boutons = actions ? `<div class="actions">${actions}</div>` : "";
-  if (role === "intervenant") {
-    const titre = acces.organisme || qui;
-    const personneLigne = options.compact
-      ? ""
-      : `<p class="meta"><a class="nom-lien" href="#/intervenant/personnes/${echapper(personne.id)}">${echapper(nomComplet(personne))}</a></p>`;
-    return `<article class="panel demande-carte acces-carte acces-carte-intervenant" id="acces-${echapper(acces.id)}">
-      <h3>${echapper(titre)}</h3>
-      ${personneLigne}
-      <p>${echapper(phrasePour(acces, personne))}</p>
-      <p class="meta">${echapper(duree)}</p>
-      ${motif ? `<p class="meta">${echapper(acces.motifDemande)}</p>` : ""}
-      ${htmlTraceAcces(acces)}
-      ${piece}
-      ${cache}
-      ${boutons}
-    </article>`;
-  }
-  const etiquette = acces.statut === "a-signer"
-    ? "À signer"
-    : acces.statut === "en-attente"
-      ? "Demande"
-      : acces.statut === "actif"
-        ? "Accès en cours"
-        : "Accès passé";
-  return `<article class="panel demande-carte acces-carte" id="acces-${echapper(acces.id)}">
-    <p class="etiquette">${etiquette}</p>
-    <h3>${echapper(qui)}</h3>
-    <dl class="demande-faits">
-      <div><dt>Pour</dt><dd>${echapper(phrasePour(acces, personne))}</dd></div>
-      <div><dt>Durée</dt><dd>${echapper(duree)}</dd></div>
-      ${motif}
-    </dl>
-    ${htmlTraceAcces(acces)}
-    ${piece}
-    ${cache}
-    ${boutons}
-  </article>`;
+function carteAcces(acces, personne, role) {
+  if (role === "membre") return htmlCarteAccesMembre(acces, personne, { icone, piece: pieceAcces(acces, personne) });
+  return htmlCarteAccesIntervenant(acces, { icone, actions: boutonsAcces(acces, personne.id, role) });
 }
 
 function apercuDemandesQuebec(personne) {
   const demandes = classerAcces(personne).attente;
   if (!demandes.length) return "";
-  const lignes = demandes.map((acces) => {
-    const motif = acces.portee || acces.cache || "";
-    return `<li><a class="nom-lien" href="#/membre/acces">${echapper(phraseQui(acces))}</a>${acces.duree ? ` <span class="pill pill-cours">${echapper(acces.duree)}</span>` : ""}<p>${echapper(motif)}</p></li>`;
-  }).join("");
+  const lignes = demandes.map((acces) => `<li><a class="nom-lien" href="#/membre/acces">${echapper(phraseQui(acces))}</a>${acces.duree ? ` <span class="pill pill-cours">${echapper(acces.duree)}</span>` : ""}<p>${echapper(phraseModules(modulesDeAcces(acces)))}</p></li>`).join("");
   return `<section class="section acces-apercu" aria-label="Demandes d’accès"><h2>Demandes d’accès</h2><ul>${lignes}</ul></section>`;
 }
 
@@ -743,20 +724,16 @@ function blocAideGenerale(personne) {
     return `<section class="panel aide-generale" id="aide-generale">
       <h2>Aide généralisée</h2>
       <p><span class="pill pill-repondue">Accès complet activé</span></p>
-      <p>Votre équipe d’accompagnement voit votre courrier, vos papiers, votre agenda et vos démarches, pour vous aider.</p>
-      <p class="meta">Durée : jusqu’à ce que vous le retiriez.</p>
     </section>`;
   }
   return `<section class="panel aide-generale" id="aide-generale">
     <h2>Aide généralisée</h2>
-    <p>Votre équipe d’accompagnement pourra voir votre courrier, vos papiers, votre agenda et vos démarches, pour vous aider.</p>
-    <p class="meta">Durée : jusqu’à ce que vous le retiriez.</p>
     <div class="actions"><button type="button" class="btn primary" data-aide-generale>Donner un accès complet pour m’aider</button></div>
   </section>`;
 }
 
 function barreRetrait() {
-  return `<div class="acces-outils"><p class="meta">Vous pouvez tout arrêter d’un coup.</p><button type="button" class="btn btn-retrait" data-ouvrir-retrait>Retirer les accès</button></div>`;
+  return `<div class="acces-outils"><button type="button" class="btn btn-retrait" data-ouvrir-retrait>Retirer les accès</button></div>`;
 }
 
 function sectionAcces(titre, cartes, vide, compact = false) {
@@ -795,7 +772,6 @@ function formulaireQuitter(personne) {
   const options = organismes.map((nom) => `<option value="${echapper(nom)}">${echapper(nom)}</option>`).join("");
   return `<form class="panel" data-action="quitter-organisme" novalidate>
     <h2>Quitter un organisme</h2>
-    <p class="meta">Tous les accès de cet organisme sont retirés d’un coup. Votre courriel, votre numéro, votre adresse postale et votre dépôt restent les mêmes.</p>
     <div class="field"><label for="quitter-organisme">Organisme</label><select id="quitter-organisme" name="organisme">${options}</select></div>
     <div class="actions"><button class="btn" type="submit">Quitter cet organisme</button></div>
   </form>`;
@@ -833,18 +809,19 @@ function vueSignatureMembre(personne, accesId) {
 function vueAccesMembre(personne) {
   const route = lireRoute();
   if (route.sous === "signer") return vueSignatureMembre(personne, route.id);
+  if (route.sous === "journal") return vueJournalMembre(personne, route.id ? decodeURIComponent(route.id) : "");
   const comptes = classerAcces(personne);
   const aDecider = [
     ...(comptes.aSigner || []).map((acces) => carteAcces(acces, personne, "membre")),
     ...comptes.attente.map((acces) => carteAcces(acces, personne, "membre")),
-  ].join("") + htmlDemandes(personne) + questionsEnAttente(personne).map((question) => htmlQuestionMembre(question, personne)).join("");
+  ].join("") + htmlDemandes(personne, "", icone) + questionsEnAttente(personne).map((question) => htmlQuestionMembre(question, personne)).join("");
   const blocDecider = aDecider
-    ? `<section class="section acces-section" id="a-decider"><h2>À décider</h2><p class="meta">Oui ou non. Vous pouvez changer d’avis plus tard.</p><div class="pile">${aDecider}</div></section>`
+    ? `<section class="section acces-section" id="a-decider"><h2>À décider</h2><div class="pile">${aDecider}</div></section>`
     : "";
   const actifs = comptes.actifs.map((acces) => carteAcces(acces, personne, "membre")).join("");
-  const quiVoit = `<section class="section acces-section" id="qui-voit-quoi-resume"><h2>Qui voit quoi</h2><div class="pile">${actifs || `<p class="empty-state">Personne ne voit vos informations pour le moment.</p>`}</div>${actifs ? barreRetrait() : ""}</section>`;
+  const quiVoit = `<section class="section acces-section" id="qui-voit-quoi-resume"><h2>Qui voit quoi</h2><div class="pile">${actifs || `<p class="empty-state">Aucun accès en cours.</p>`}</div>${actifs ? barreRetrait() : ""}</section>`;
   const passes = comptes.inactifs.map((acces) => carteAcces(acces, personne, "membre")).join("");
-  return `<p class="lede">Ce qui attend votre accord, et qui voit quoi.</p>
+  return `<nav class="acces-haut" aria-label="Accès"><a class="btn lien-journal" href="#/membre/acces/journal">${icone("journal")}<span>Journal</span></a></nav>
     ${blocDecider}
     ${quiVoit}
     ${blocAideGenerale(personne)}
@@ -856,11 +833,14 @@ function vueAccesMembre(personne) {
         ${panneauAttestationResidence()}
         ${passes ? sectionAcces("Accès passés", passes, "") : ""}
         ${formulaireQuitter(personne)}
-        ${formulaireLier(personne)}
         ${formulaireFiche(personne)}
         ${htmlTraceConsentement(personne)}
       </div>
     </details>`;
+}
+
+function vueJournalMembre(personne, intervenant) {
+  return htmlJournal(personne, { icone, intervenant, module: filtreJournalModule });
 }
 
 function pastilleAccesEquipe(personne) {
@@ -871,36 +851,24 @@ function pastilleAccesEquipe(personne) {
 }
 
 function vueAccesIntervenant() {
+  const moi = intervenantCourant();
   const groupes = personnes.map((personne) => {
     const comptes = classerAcces(personne);
-    const visibles = (liste) => liste.filter((acces) => accesEquipeActif(personne) || acces.equipeSoins || acces.elements || acces.consentement || acces.formulaire);
-    const cartes = (liste) => visibles(liste).map((acces) => carteAcces(acces, personne, "intervenant", { compact: true })).join("");
+    const visibles = (liste) => liste.filter((acces) => acces.organisme === moi.organisme && (acces.equipeSoins || acces.elements || acces.consentement || acces.formulaire));
+    const cartes = (liste) => visibles(liste).map((acces) => carteAcces(acces, personne, "intervenant")).join("");
     const enAttente = `${cartes(comptes.aSigner || [])}${cartes(comptes.attente)}`;
     const actifs = cartes(comptes.actifs);
     const passes = cartes(comptes.inactifs);
     if (!enAttente && !actifs && !passes) return "";
-    const nbAttente = visibles(comptes.aSigner || []).length + visibles(comptes.attente).length;
-    const nbActifs = visibles(comptes.actifs).length;
-    const fiche = fichePourRole(personne, "intervenant");
-    const ficheHtml = fiche
-      ? `<p>${echapper(fiche.langue)}. ${echapper(fiche.joindre)}</p>${ligneCanaux(fiche)}<p class="texte-libre">${echapper(fiche.accessibilite)}</p><p class="meta">${echapper(fiche.demarches)}</p>`
-      : `<p class="meta">Fiche non partagée.</p>`;
-    const choix = `<p>Papiers\u00a0: ${personne.consentements.partage ? "partagés" : "fermés"}. Textos\u00a0: ${personne.consentements.textos ? "oui" : "non"}. Courrier\u00a0: ${personne.consentements.ouvrirCourrier ? "peut être ouvert" : "remettre fermé"}.${aideGeneraliseeActive(personne) || accesCompletActif(personne) ? " Accès complet activé." : ""}</p><p class="meta">Ces choix se règlent chez la personne. Vous ne les changez pas.</p>`;
     return `<section class="panel acces-usager" aria-labelledby="acces-usager-${echapper(personne.id)}">
       <h2 id="acces-usager-${echapper(personne.id)}"><a class="nom-lien lien-cible" href="#/intervenant/personnes/${echapper(personne.id)}">${echapper(nomComplet(personne))}</a></h2>
-      <p class="meta">${nbActifs} accès en cours${nbAttente ? ` · ${nbAttente} en attente` : ""}</p>
       ${enAttente ? `<h3>En attente</h3><div class="pile">${enAttente}</div>` : ""}
       ${actifs ? `<h3>En cours</h3><div class="pile">${actifs}</div>` : ""}
-      <details class="replie"><summary>Accès passés, fiche et choix</summary><div class="replie-corps">
-        ${passes ? `<div class="pile">${passes}</div>` : `<p class="meta">Aucun accès passé.</p>`}
-        <h3>Ce que la personne veut qu’on sache</h3>${ficheHtml}
-        <h3>Choix de la personne</h3>${choix}
-      </div></details>
+      ${passes ? `<details class="replie"><summary>Accès passés</summary><div class="replie-corps"><div class="pile">${passes}</div></div></details>` : ""}
     </section>`;
   }).filter(Boolean).join("");
-  return `<p class="lede">Un bloc par usager : ce qui attend, ce qui est en cours. Sans consentement déjà noté, c’est la personne qui accepte.</p>
-    <div class="pile">${groupes || `<p class="empty-state">Aucun accès pour le moment.</p>`}</div>
-    <p class="fil"><a href="#/intervenant/tableau">Choisir un usager</a> pour demander un consentement.</p>`;
+  return `<div class="pile">${groupes || `<p class="empty-state">Aucun accès pour le moment.</p>`}</div>
+    <p class="fil"><a href="#/intervenant/tableau">Choisir un usager</a></p>`;
 }
 
 function sessionFermee() {
@@ -956,7 +924,6 @@ function banniereADecider(personne) {
     : questions === total ? "#/membre/parcours" : "#/membre/acces";
   return `<section class="panel a-decider" aria-labelledby="a-decider-titre">
     <h2 id="a-decider-titre">${total === 1 ? "1 choix à faire" : `${total} choix à faire`}</h2>
-    <p>Rien ne change sans votre accord.</p>
     <div class="actions"><a class="btn primary" href="${cible}">Voir et décider</a></div>
   </section>`;
 }
@@ -1188,7 +1155,7 @@ function formulaireDepot(role) {
 function vueDocumentsMembre(personne) {
   const documents = personne.documents || [];
   const aRenouveler = documents.filter((document) => document.validite === "bientot" || document.validite === "expire");
-  const demandes = htmlDemandes(personne, "document");
+  const demandes = htmlDemandes(personne, "document", icone);
   const aFaire = demandes || aRenouveler.length
     ? `<section class="section" aria-labelledby="coffre-afaire-titre"><h2 id="coffre-afaire-titre">À faire</h2>
         ${demandes}
@@ -1449,7 +1416,7 @@ function vueConsentements(personne) {
     ["statistiques", "Compter des statistiques anonymes, sans mon nom, pour le bilan du projet."],
   ];
   const boutons = cases.map(([cle, libelle]) => `<label><input type="checkbox" data-consentement="${cle}"${c[cle] ? " checked" : ""}> ${echapper(libelle)}</label>`).join("");
-  return `<p class="lede">Chaque choix est séparé. Vous pouvez changer d’idée. Vos documents restent à vous. Rien n’est gardé hors du Québec dans cette démo.</p>
+  return `
     <form class="panel" id="qui-voit-quoi" data-action="consentements">
       <div class="choix">${boutons}</div>
       <fieldset>
@@ -1564,6 +1531,7 @@ function htmlEnteteUsager(personne) {
 }
 
 function zoneDocuments(personne) {
+  if (!autorise(personne, "coffre")) return "";
   const tous = personne.documents || [];
   const visibles = tous.filter((document) => contenuDocumentVisible(personne, document, "intervenant"));
   const noms = visibles.slice(0, 4).map((document) => `<li>${echapper(document.nom)}</li>`).join("");
@@ -1582,27 +1550,32 @@ function zoneDocuments(personne) {
 }
 
 function rendezVousVisible(personne, rdv) {
+  if (!autorise(personne, "agenda")) return false;
   return estPartageEquipe(personne, rdv) || accesCompletActif(personne);
 }
 
 function zoneSuivi(personne) {
+  const agendaOuvert = autorise(personne, "agenda");
+  const demarchesOuvertes = autorise(personne, "demarches");
+  if (!agendaOuvert && !demarchesOuvertes) return "";
   const prochain = (personne.rendezvous || [])
     .filter((rdv) => rdv.date >= scenario.aujourdhui && rendezVousVisible(personne, rdv))
     .sort((a, b) => `${a.date}T${a.heure}`.localeCompare(`${b.date}T${b.heure}`))[0];
   const phrase = prochain
     ? `${prochain.objet}, ${formaterAvecArticle(prochain.date, prochain.heure)}`
     : "Aucun rendez-vous partagé à venir.";
-  const partagees = personne.voirDemarches === false && !accesCompletActif(personne)
+  const partagees = !demarchesOuvertes || (personne.voirDemarches === false && !accesCompletActif(personne))
     ? null
     : (personne.demarches || []).filter((demarche) => demarche.statut !== "termine");
   const demarches = partagees
     ? `<p class="nombre">${partagees.length} démarche${partagees.length > 1 ? "s" : ""} ouverte${partagees.length > 1 ? "s" : ""}.</p>${partagees.slice(0, 2).map((demarche) => `<p class="meta">${echapper(demarche.titre)}</p>`).join("")}`
     : `<p>Les démarches ne sont pas partagées.</p>`;
+  const titre = agendaOuvert && demarchesOuvertes ? "Rendez-vous et démarches" : agendaOuvert ? "Rendez-vous" : "Démarches";
   return `<section class="zone-usager" aria-labelledby="zone-suivi">
-    <h2 id="zone-suivi">Rendez-vous et démarches</h2>
-    <p>${echapper(phrase)}</p>
-    ${demarches}
-    <div class="actions"><a class="btn primary" data-ouvrir-agenda="${echapper(personne.id)}" href="#/intervenant/agenda">Voir l’agenda</a></div>
+    <h2 id="zone-suivi">${titre}</h2>
+    ${agendaOuvert ? `<p>${echapper(phrase)}</p>` : ""}
+    ${demarchesOuvertes ? demarches : ""}
+    ${agendaOuvert ? `<div class="actions"><a class="btn primary" data-ouvrir-agenda="${echapper(personne.id)}" href="#/intervenant/agenda">Voir l’agenda</a></div>` : ""}
   </section>`;
 }
 
@@ -1708,7 +1681,7 @@ function zoneBillets(personne) {
 }
 
 function zoneAcces(personne) {
-  const recents = listeAcces(personne).filter((acces) => acces.elements || acces.consentement || acces.formulaire);
+  const recents = listeAcces(personne).filter((acces) => acces.organisme === scenario.organisme.nom && (acces.elements || acces.consentement || acces.formulaire));
   const cartes = recents.map((acces) => carteAcces(acces, personne, "intervenant", { compact: true })).join("");
   const enCours = signatureSurPlace?.personneId === personne.id
     ? listeAcces(personne).find((acces) => acces.id === signatureSurPlace.accesId && acces.statut === "a-signer")
@@ -1723,6 +1696,8 @@ function zoneAcces(personne) {
       heure: heureIsoLocale(maintenant),
       durees: DUREES_ACCES,
       motifs: CHOIX["motifs-acces"],
+      organisme: scenario.organisme.nom,
+      icone,
     });
   return `<section class="zone-usager zone-acces" aria-labelledby="${enCours ? "ecran-signature-titre" : "recueil-titre"}">
     ${formulaire}
@@ -1731,26 +1706,37 @@ function zoneAcces(personne) {
 }
 
 function zoneMessages(personne) {
-  if (!domaineCouvert(personne, "messages")) return "";
-  const courriels = (personne.courriels || [])
-    .filter((courriel) => courriel.dossier !== "envoyes")
-    .slice(0, 3)
-    .map((courriel) => `<li>${echapper(courriel.objet || "Sans objet")} <span class="meta">${echapper(courriel.auteurNom || courriel.expediteur || "")}</span></li>`)
-    .join("");
-  const textos = assurerConversations(personne)
-    .slice(0, 3)
-    .map((conversation) => {
-      const dernier = dernierMessage(conversation);
-      return `<li>${echapper(conversation.nom || conversation.numero || "Contact")}${dernier?.texte ? ` <span class="meta">${echapper(String(dernier.texte).slice(0, 80))}</span>` : ""}</li>`;
-    })
-    .join("");
+  const courrielOuvert = autorise(personne, "courriel");
+  const textosOuverts = autorise(personne, "textos");
+  const telephoneOuvert = autorise(personne, "telephone");
+  if (!courrielOuvert && !textosOuverts && !telephoneOuvert) return "";
+  const courriels = courrielOuvert
+    ? (personne.courriels || [])
+      .filter((courriel) => courriel.dossier !== "envoyes")
+      .slice(0, 3)
+      .map((courriel) => `<li>${echapper(courriel.objet || "Sans objet")} <span class="meta">${echapper(courriel.auteurNom || courriel.expediteur || "")}</span></li>`)
+      .join("")
+    : "";
+  const textos = textosOuverts
+    ? assurerConversations(personne)
+      .slice(0, 3)
+      .map((conversation) => {
+        const dernier = dernierMessage(conversation);
+        return `<li>${echapper(conversation.nom || conversation.numero || "Contact")}${dernier?.texte ? ` <span class="meta">${echapper(String(dernier.texte).slice(0, 80))}</span>` : ""}</li>`;
+      })
+      .join("")
+    : "";
+  const vocaux = telephoneOuvert
+    ? (personne.vocaux || [])
+      .slice(0, 3)
+      .map((vocal) => `<li>${echapper(vocal.de || vocal.numero || "Appelant")} <span class="meta">${echapper(formaterAvecArticle(vocal.date, vocal.heure))}</span></li>`)
+      .join("")
+    : "";
   return `<section class="zone-usager" aria-labelledby="zone-messages">
     <h2 id="zone-messages">Messages</h2>
-    <p class="meta">Visibles parce que le consentement couvre la lecture des messages.</p>
-    <h3>Courriel</h3>
-    ${courriels ? `<ul class="liste-claire">${courriels}</ul>` : "<p>Aucun courriel reçu.</p>"}
-    <h3>Messagerie texte</h3>
-    ${textos ? `<ul class="liste-claire">${textos}</ul>` : "<p>Aucune conversation.</p>"}
+    ${courrielOuvert ? `<h3>Courriel</h3>${courriels ? `<ul class="liste-claire">${courriels}</ul>` : "<p>Aucun courriel reçu.</p>"}` : ""}
+    ${textosOuverts ? `<h3>Messagerie texte</h3>${textos ? `<ul class="liste-claire">${textos}</ul>` : "<p>Aucune conversation.</p>"}` : ""}
+    ${telephoneOuvert ? `<h3>Téléphone</h3>${vocaux ? `<ul class="liste-claire">${vocaux}</ul>` : "<p>Aucun message vocal.</p>"}` : ""}
   </section>`;
 }
 
@@ -1764,27 +1750,21 @@ function journalAccesUsager(personne) {
 }
 
 function zoneConformite(personne) {
-  const actifs = listeAcces(personne).filter((acces) => acces.statut === "actif");
+  const actifs = listeAcces(personne).filter((acces) => acces.statut === "actif" && acces.organisme === scenario.organisme.nom);
   const rangees = ACCES_STANDARDS.map(([id, libelle]) => {
-    const couvrants = actifs.filter((acces) => acces.complet || (Array.isArray(acces.elements) && acces.elements.includes(id)));
+    const couvrants = actifs.filter((acces) => modulesDeAcces(acces).includes(id));
     const valeur = couvrants.length
-      ? `Oui · ${couvrants.map((acces) => `${acces.organisme}, ${String(acces.duree || "").toLowerCase()}`).join(" ; ")}`
+      ? couvrants.map((acces) => `${acces.contact ? `${acces.contact}, ` : ""}${acces.organisme}`).join(" ; ")
       : "Non";
     return `<tr><th scope="row">${echapper(libelle)}</th><td>${echapper(valeur)}</td></tr>`;
   }).join("");
-  const autres = actifs
-    .filter((acces) => !acces.complet && !(Array.isArray(acces.elements) && acces.elements.some((id) => ACCES_STANDARDS.some(([cle]) => cle === id))))
-    .map((acces) => `<li>${echapper(acces.organisme || phraseQui(acces))} : ${echapper(phrasePour(acces, personne))}</li>`).join("");
   const journal = journalAccesUsager(personne);
   const lignesJournal = journal.slice(0, 25).map((ligne) => `<li>${echapper(ligne.texte)} <span class="meta">${echapper(formaterMoment(ligne.date, ligne.heure))}</span></li>`).join("");
   const recEnCours = personne.recuperation && personne.recuperation.etat !== "confirmee";
   return `<section class="zone-usager zone-conformite" aria-labelledby="zone-conformite">
     <h2 id="zone-conformite">Conformité</h2>
-    <p class="meta">Loi 25 et LPRPDE : ce qui est consenti, qui a vu quoi, et la récupération d’accès. La personne n’a pas à gérer ceci.</p>
-    <details class="replie"><summary>Consentements, point par point</summary><div class="replie-corps">
-      <table class="table-conformite"><caption class="sr-only">Ce que chaque consentement actif couvre</caption><thead><tr><th scope="col">Accès</th><th scope="col">Consenti</th></tr></thead><tbody>${rangees}</tbody></table>
-      ${autres ? `<h3>Autres accès en cours</h3><ul class="liste-claire">${autres}</ul>` : ""}
-      <p class="meta">Pour changer un point, demandez un nouveau consentement ci-dessus. La personne peut tout retirer de son côté.</p>
+    <details class="replie"><summary>Accès par module</summary><div class="replie-corps">
+      <table class="table-conformite"><caption class="sr-only">Qui a accès à chaque module</caption><thead><tr><th scope="col">Module</th><th scope="col">Accès</th></tr></thead><tbody>${rangees}</tbody></table>
     </div></details>
     <details class="replie"><summary>Journal des accès (${journal.length})</summary><div class="replie-corps">
       ${lignesJournal ? `<ul class="journal">${lignesJournal}</ul>` : `<p class="meta">Aucune entrée pour le moment.</p>`}
@@ -1912,9 +1892,9 @@ function vueEspaceUsager(personne) {
 }
 
 function resumePersonne(personne) {
-  if (!accesEquipeActif(personne)) return "Accès fermé";
-  const resume = resumeCourriel(personne);
-  return `Courriel actif · dernier message ${resume.dernier ? formaterAvecArticle(resume.dernier) : "—"}`;
+  const moi = intervenantCourant();
+  const modules = IDS_MODULES.filter((module) => moduleOuvert(personne, module, moi, scenario.aujourdhui));
+  return modules.length ? phraseModules(modules) : "Accès fermé";
 }
 
 function resumeCoupOeil(personne) {
@@ -1938,19 +1918,19 @@ function vueFiche(personne) {
 
 function vueCourrielIntervenant() {
   const lignes = personnes.map((personne) => {
-    if (!accesEquipeActif(personne)) {
+    if (!autorise(personne, "courriel")) {
       return `<li><a href="#/intervenant/personnes/${echapper(personne.id)}"><strong class="nom-lien">${echapper(nomComplet(personne))}</strong><small>Accès fermé</small></a></li>`;
     }
     const resume = resumeCourriel(personne);
     return `<li><a href="#/intervenant/personnes/${echapper(personne.id)}"><strong class="nom-lien">${echapper(nomComplet(personne))}</strong><small>${resume.recus} reçu${resume.recus > 1 ? "s" : ""}, ${resume.envoyes} envoyé${resume.envoyes > 1 ? "s" : ""}${resume.dernier ? ` · dernier ${echapper(formaterAvecArticle(resume.dernier))}` : ""}</small></a></li>`;
   }).join("");
-  return `<p class="lede">Les courriels et les messages vocaux appartiennent à la personne. Vous voyez qu’ils existent, pas leur contenu.</p><ul class="entity-list">${lignes}</ul>`;
+  return `<ul class="entity-list">${lignes}</ul>`;
 }
 
 function vueDocumentsIntervenant() {
   const cartes = [];
   for (const personne of personnes) {
-    if (!accesEquipeActif(personne)) {
+    if (!autorise(personne, "coffre")) {
       cartes.push(`<article class="panel">${pastilleAccesEquipe(personne)}<h2><a class="nom-lien" href="#/intervenant/personnes/${echapper(personne.id)}">${echapper(nomComplet(personne))}</a></h2><p>Accès fermé.</p></article>`);
       continue;
     }
@@ -2006,6 +1986,7 @@ function vueDemarches() {
   const cartes = [];
   for (const personne of personnes) {
     if (filtreDemarche.personne && personne.id !== filtreDemarche.personne) continue;
+    if (!autorise(personne, "demarches")) continue;
     if (personne.voirDemarches === false && !accesCompletActif(personne)) continue;
     for (const demarche of personne.demarches || []) {
       if (filtreDemarche.statut && demarche.statut !== filtreDemarche.statut) continue;
@@ -2077,7 +2058,7 @@ function vueRendezVous() {
 }
 
 function vueCourrierIntervenant() {
-  const cartes = personnes.filter((personne) => personne.plis.length || personne.domiciliation).map((personne) => {
+  const cartes = personnes.filter((personne) => (personne.plis.length || personne.domiciliation) && autorise(personne, "courrier")).map((personne) => {
     const nombre = enveloppesARetirer(personne).length;
     const procuration = personne.domiciliation?.procuration;
     const ligneProcuration = procuration?.active
@@ -2089,7 +2070,7 @@ function vueCourrierIntervenant() {
     const plis = personne.plis.map((pli) => `<p class="texte-libre"><strong>${echapper(pli.description)}</strong> — ${echapper(phrasePliIntervenant(pli))}</p>`).join("");
     return `<article class="panel"><h2><a class="nom-lien" href="#/intervenant/personnes/${echapper(personne.id)}">${echapper(nomComplet(personne))}</a></h2><p class="fait-valeur">${phraseEnveloppes(nombre)}</p>${protection}${ligneProcuration}${plis}<div class="actions"><button type="button" class="btn" data-attestation-residence data-personne="${echapper(personne.id)}">Voir l’attestation de résidence</button><button type="button" class="btn primary" data-lettre="${echapper(personne.id)}">Simuler l’arrivée d’une lettre</button></div><p class="meta">La voie papier existe toujours. Le spécimen se montre au comptoir.</p></article>`;
   }).join("");
-  return `<p class="lede">L’adresse de correspondance a l’apparence d’une adresse civique. Les enveloppes rigides ne sont pas ouvertes. Vous n’êtes pas la personne désignée au courrier.</p><div class="pile">${cartes}</div>`;
+  return `<p class="lede">L’adresse de correspondance a l’apparence d’une adresse civique. Les enveloppes rigides ne sont pas ouvertes. Vous n’êtes pas la personne désignée au courrier.</p><div class="pile">${cartes || `<p class="empty-state">Aucun courrier accessible.</p>`}</div>`;
 }
 
 function vuePerte() {
@@ -2305,6 +2286,7 @@ function evenementsVisibles(role) {
   const evenements = evenementsCourants(role);
   if (role !== "intervenant") return evenements;
   return evenements.filter((evenement) => {
+    if (!autorise(evenement.personne, "agenda")) return false;
     if (evenement.type !== "rendez-vous") return true;
     const rdv = evenement.personne.rendezvous?.find((item) => item.id === evenement.id);
     return rendezVousVisible(evenement.personne, rdv);
@@ -2316,7 +2298,7 @@ function vueAgendaMembre() {
   const evenements = evenementsVisibles("membre");
   const duJour = evenements.filter((evenement) => evenement.date === agenda.jour);
   const details = duJour.map((evenement) => carteEvenement(evenement, "membre")).join("");
-  return `${htmlDemandes(membreDemo(), "rendez-vous")}
+  return `${htmlDemandes(membreDemo(), "rendez-vous", icone)}
     <div class="agenda-colonnes">
       <div class="agenda-col">${grilleAgenda(evenements)}</div>
       <div class="agenda-col agenda-col-detail">
@@ -2616,12 +2598,12 @@ function vueNotes(role) {
     ? membreDemo()
     : trouverPersonne(personnes, notesUi.personne || scenario.membreDemo) || personnes[0];
   if (role === "intervenant" && personne) notesUi.personne = personne.id;
-  const notes = personne ? notesPourRole(personne, role) : [];
+  const notes = personne && (role === "membre" || autorise(personne, "notes")) ? notesPourRole(personne, role) : [];
   const privees = role === "intervenant" && personne ? notesPrivees(personne) : [];
   const choix = role === "intervenant"
     ? `<div class="field"><label for="notes-personne">Personne</label><select id="notes-personne">${personnes.map((item) => `<option value="${echapper(item.id)}"${item.id === personne?.id ? " selected" : ""}>${echapper(nomComplet(item))}</option>`).join("")}</select></div>`
     : "";
-  const demandes = role === "membre" && personne ? htmlDemandes(personne, "note") : "";
+  const demandes = role === "membre" && personne ? htmlDemandes(personne, "note", icone) : "";
   const notifications = role === "intervenant"
     ? htmlNotifications(notificationsEquipe(personnes), (id) => {
       const qui = trouverPersonne(personnes, id);
@@ -2665,7 +2647,7 @@ function titreDe(route) {
       agenda: "Agenda",
       parcours: route.sous === "echelle" ? "Sur quoi repose cette échelle" : "Mon parcours",
       notes: "Notes",
-      acces: route.sous === "signer" ? "Lire et signer" : "Accès",
+      acces: route.sous === "signer" ? "Lire et signer" : route.sous === "journal" ? "Journal" : "Accès",
       pres: "Près d’ici",
       support: route.sous === "nouvelle" ? "Poser une question" : route.sous && billetVisiblePour(personnes, route.sous, "membre", membreDemo().id) ? `Demande ${route.sous}` : "Support",
     }[route.vue];
@@ -3125,6 +3107,38 @@ function majClavierVirtuel() {
   }
 }
 
+// Modules lus par l’intervenant à l’écran : chaque lecture permise s’inscrit au journal de l’usager.
+function lecturesDeLaRoute(route) {
+  if (route.role !== "intervenant") return [];
+  const tous = (module) => personnes.map((personne) => [personne.id, module]);
+  if (route.vue === "personnes") {
+    if (route.sous === "demarches") return tous("demarches");
+    if (!route.id) return [];
+    if (route.sous === "parcours") return [[route.id, "demarches"]];
+    if (route.sous === "avis") return [];
+    return ["coffre", "agenda", "demarches", "courriel", "textos", "telephone"].map((module) => [route.id, module]);
+  }
+  if (route.vue === "papiers") {
+    if (route.sous === "documents") return tous("coffre");
+    if (route.sous === "courriel") return tous("courriel");
+    if (route.sous === "courrier") return tous("courrier");
+  }
+  if (route.vue === "agenda") return tous("agenda");
+  if (route.vue === "notes") return [[notesUi.personne || scenario.membreDemo, "notes"]];
+  return [];
+}
+
+function journaliserLectures(route) {
+  const moi = intervenantCourant();
+  const moment = momentDemo(scenario);
+  let ecrit = false;
+  for (const [personneId, module] of lecturesDeLaRoute(route)) {
+    const resultat = consulterModule(personnes, personneId, module, moi, moment);
+    if (resultat.ok && resultat.entree) ecrit = true;
+  }
+  if (ecrit) sauvegarder();
+}
+
 function afficher(options = {}) {
   if (sortieEnCours) return;
   // Le formulaire va être remplacé : ce qui est tapé part d’abord dans les brouillons.
@@ -3155,6 +3169,7 @@ function afficher(options = {}) {
   arreterLectureVocale();
   document.getElementById("admin-main").innerHTML = figerDates(corpsDe(route));
   reprendreSaisies();
+  journaliserLectures(route);
   document.body.dataset.canal = route.role === "membre" && route.vue === "messages" ? (route.sous || "courriel") : "";
   remplirNavigation(route);
   synchroniserReglageSources();
@@ -4414,6 +4429,7 @@ function gererClicInterface(event) {
       type: demande.dataset.demanderAcces,
       id: demande.dataset.elementId,
       demandeur: "equipe",
+      intervenant: intervenantCourant(),
     }, momentDemo(scenario));
     if (!resultat.ok && resultat.erreur === "attente") toast("Demande déjà envoyée.");
     else if (!resultat.ok && resultat.erreur === "deja") toast("Déjà partagé.");
@@ -4677,6 +4693,16 @@ function onClic(event) {
     toast("Signature annulée. Aucun accès n’a été donné.");
     return;
   }
+  const retraitModule = event.target.closest("[data-retirer-module]");
+  if (retraitModule) {
+    const resultat = retirerModuleAcces(personnes, retraitModule.dataset.personne || scenario.membreDemo, retraitModule.dataset.accesId, retraitModule.dataset.retirerModule, momentDemo(scenario));
+    if (resultat.ok) {
+      sauvegarder();
+      afficher({ focus: `acces-${retraitModule.dataset.accesId}`, repli: ["qui-voit-quoi-resume"] });
+      toast("Module retiré.");
+    }
+    return;
+  }
   const acces = event.target.closest("[data-acces-action]");
   if (acces) {
     const moment = momentDemo(scenario);
@@ -4694,7 +4720,8 @@ function onClic(event) {
     const detail = action === "retirer"
       ? `Retiré par ${personne?.prenom || "la personne"}`
       : action === "refuser" ? "Refusé" : "";
-    const resultat = changerAcces(personnes, personneId, acces.dataset.accesId, action, moment, detail);
+    const caseEquipe = action === "autoriser" ? acces.closest("article")?.querySelector("[data-equipe-acces]") : null;
+    const resultat = changerAcces(personnes, personneId, acces.dataset.accesId, action, moment, detail, caseEquipe ? { parEquipe: caseEquipe.checked } : {});
     if (!resultat.ok && resultat.erreur === "deja") toast("L’accès est déjà activé.");
     else if (!resultat.ok && resultat.erreur === "attente") toast("La demande est déjà en attente.");
     else if (resultat.ok) {
@@ -5025,6 +5052,26 @@ function onChangement(event) {
     }
     return;
   }
+  if (event.target.matches("[data-equipe-acces]")) {
+    const personneId = event.target.dataset.personne || scenario.membreDemo;
+    const cible = trouverPersonne(personnes, personneId);
+    const acces = listeAcces(cible || {}).find((item) => item.id === event.target.dataset.equipeAcces);
+    // Une demande en attente : le choix s’applique à l’acceptation.
+    if (acces?.statut === "actif") {
+      const resultat = reglerEquipeAcces(personnes, personneId, acces.id, event.target.checked, momentDemo(scenario));
+      if (resultat.ok) sauvegarder();
+    }
+    return;
+  }
+  if (event.target.matches("[data-journal-filtre]")) {
+    if (event.target.dataset.journalFiltre === "module") {
+      filtreJournalModule = event.target.value;
+      afficher({ focus: "journal-module" });
+    } else {
+      location.hash = `#/membre/acces/journal${event.target.value ? `/${encodeURIComponent(event.target.value)}` : ""}`;
+    }
+    return;
+  }
   if (event.target.matches("[data-acces-complet], [data-acces-standard]")) {
     appliquerAccesComplet(event.target);
     return;
@@ -5300,6 +5347,9 @@ async function recueillirConsentement(form, donnees, moment) {
     motif: motif.texte,
     organisme: scenario.organisme.nom,
     contact: nomIntervenant(),
+    intervenantId: intervenantCourant().id,
+    intervenantRole: intervenantCourant().role,
+    parEquipe: lireEquipe(donnees),
   };
   let resultat;
   let contenu = "";

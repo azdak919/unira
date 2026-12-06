@@ -1,29 +1,22 @@
 /* Démo Unira — AGPL-3.0-or-later. Copyright (C) 2026 Charles Tison.
    Cases à cocher et précision « Autre », pour les choix répétitifs. */
 
+import { MODULES_ACCES, libelleEquipe } from "./acces-modules.js";
 import { echapper } from "./texte.js";
 
 export const ID_ACCES_COMPLET = "complet";
 export const LIBELLE_ACCES_COMPLET = "Accès complet";
 
-export const ACCES_STANDARDS = [
-  ["courrier", "Courrier"],
-  ["papiers", "Papiers"],
-  ["agenda", "Agenda"],
-  ["demarches", "Démarches"],
-  ["messages", "Lire les messages (courriel et messagerie texte)"],
-  ["notes", "Notes"],
-  ["textos", "Envoyer des rappels par messagerie texte"],
-];
+// Les modules du site, dans l’ordre de la navigation (js/acces-modules.js).
+export const ACCES_STANDARDS = MODULES_ACCES.map(([id, libelle]) => [id, libelle]);
 
-export const DETAIL_ACCES_COMPLET = "tout ce qui suit, y compris lire les messages (courriel et messagerie texte)";
 
 export const CHOIX = {
   "motifs-acces": [
     ["suivi", "Suivi administratif"],
     ["rendez-vous", "Rendez-vous et rappels"],
-    ["courrier", "Courrier"],
-    ["papiers", "Papiers choisis"],
+    ["logement", "Logement"],
+    ["finances", "Impôt et aide financière"],
   ],
   "lieux-consentement": [
     ["comptoir", "Comptoir"],
@@ -115,19 +108,19 @@ export function basculerPrecision(caseAutre) {
   return zone;
 }
 
-export function htmlAccesCouverts({ nom, legende, classe = "" }) {
-  const complet = `<label class="ligne-choix ligne-acces-complet"><input type="checkbox" name="${echapper(nom)}" id="${echapper(nom)}-${ID_ACCES_COMPLET}" value="${ID_ACCES_COMPLET}" data-acces-complet> <span><strong>${LIBELLE_ACCES_COMPLET}</strong> <span class="meta">${DETAIL_ACCES_COMPLET.charAt(0).toUpperCase()}${DETAIL_ACCES_COMPLET.slice(1)}.</span></span></label>`;
-  const cases = ACCES_STANDARDS.map(([id, libelle]) => `<label class="ligne-choix"><input type="checkbox" name="${echapper(nom)}" id="${echapper(nom)}-${echapper(id)}" value="${echapper(id)}" data-acces-standard> ${echapper(libelle)}</label>`).join("");
-  const precisionId = `${nom}-precision`;
+export function htmlAccesCouverts({ nom, legende, classe = "", icone = null }) {
+  const complet = `<label class="ligne-choix ligne-acces-complet"><input type="checkbox" name="${echapper(nom)}" id="${echapper(nom)}-${ID_ACCES_COMPLET}" value="${ID_ACCES_COMPLET}" data-acces-complet> <span><strong>${LIBELLE_ACCES_COMPLET}</strong></span></label>`;
+  const cases = MODULES_ACCES.map(([id, libelle, symbole]) => `<label class="ligne-choix ligne-module"><input type="checkbox" name="${echapper(nom)}" id="${echapper(nom)}-${echapper(id)}" value="${echapper(id)}" data-acces-standard> ${icone ? `<span class="module-icone">${icone(symbole)}</span>` : ""}<span>${echapper(libelle)}</span></label>`).join("");
   const classes = ["choix-groupe", classe].filter(Boolean).join(" ");
   return `<fieldset class="${classes}" data-choix="${echapper(nom)}" data-acces-couverts>
     <legend>${echapper(legende)}</legend>
-    <div class="choix-cases">${complet}${cases}<label class="ligne-choix"><input type="checkbox" name="${echapper(nom)}" id="${echapper(nom)}-autre" value="autre" data-choix-autre="${echapper(nom)}"> Autre</label></div>
-    <div class="field choix-precision" data-precision-pour="${echapper(nom)}" hidden>
-      <label for="${echapper(precisionId)}">Précision</label>
-      <input id="${echapper(precisionId)}" name="${echapper(nom)}-precision" maxlength="160" autocomplete="off">
-    </div>
+    <div class="choix-cases">${complet}${cases}</div>
   </fieldset>`;
+}
+
+/** Case « Équipe de [organisme] », cochée par défaut : l’accès vaut pour toute l’équipe. */
+export function htmlEquipeOrganisme({ organisme, nom = "equipe", coche = true }) {
+  return `<label class="ligne-choix ligne-equipe"><input type="checkbox" name="${echapper(nom)}" value="1"${coche ? " checked" : ""} data-acces-equipe> <span>${echapper(libelleEquipe(organisme))}</span></label>`;
 }
 
 export function etatAccesComplet(etat, cible, coche) {
@@ -191,4 +184,8 @@ export function lireAccesCouverts(donnees, nom) {
     texte,
     suggestion: autre ? { famille: nom, precision } : null,
   };
+}
+
+export function lireEquipe(donnees, nom = "equipe") {
+  return donnees?.get?.(nom) === "1";
 }
