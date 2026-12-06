@@ -3,6 +3,7 @@
    demandes de compte et approbation. Aucun secret dans le dépôt. */
 
 import { SITUATIONS_AIDE, avertirCompte, courrielValide, destinatairesAdmin, envoyerCourriel, fournisseurCourriel, messageAideAcces, messageDemande } from "./lib/courriel.js";
+import { auditEnCsv, lireAudit } from "./lib/audit.js";
 import { balayerComptes } from "./lib/cycle-comptes.js";
 import { CHEMIN_CODE_COMPTOIR, CHEMIN_CONFIRMATION, CHEMIN_REINITIALISATION, demanderOubli, reinitialiserParCode, reinitialiserParLien, annulerChangement, confirmationRequise, confirmerLien, courrielConfirme, demanderChangement, emettreLien, liensDemoParCompte, renvoyerLien } from "./lib/confirmation-courriel.js";
 import { appliquerActionAdmin } from "./lib/admin-actions.js";
@@ -1455,6 +1456,9 @@ async function traiterAdmin(contexte) {
     reponse.headers.append("Set-Cookie", await emettreCookieAdmin(env, session.csrf, session.compte ?? null, session.debut));
     return reponse;
   };
+  if ((request.method === "GET" || request.method === "HEAD") && url.searchParams.get("onglet") === "audit" && url.searchParams.get("format") === "csv") {
+    return prolonger(await exporterAudit(env, url));
+  }
   if (request.method === "GET" || request.method === "HEAD") return prolonger(await renduAdmin(env, session, url, { vues }));
   if (request.method !== "POST") {
     return reponseHtml(htmlMessage({ titre: "Méthode refusée", message: "Cette action n’est pas disponible." }), 405);
@@ -1480,7 +1484,7 @@ async function traiterAdmin(contexte) {
     const statut = resultat.erreur && resultat.erreur !== "indisponible" ? 400 : 200;
     return prolonger(await renduAdmin(env, session, url, { ...resultat, statut, vues }));
   }
-  const onglet = ["comptes", "liens", "journal", "reglages", "signalements"].includes(resultat.onglet) ? resultat.onglet : "comptes";
+  const onglet = ["comptes", "liens", "journal", "audit", "reglages", "signalements"].includes(resultat.onglet) ? resultat.onglet : "comptes";
   return prolonger(redirection(`/admin?onglet=${onglet}`, null, 303));
 }
 
@@ -1555,7 +1559,21 @@ function pageAdminRefusee() {
 
 function ongletDemande(url, impose) {
   const valeur = impose || url.searchParams.get("onglet") || "comptes";
-  return ["comptes", "liens", "journal", "reglages", "signalements"].includes(valeur) ? valeur : "comptes";
+  return ["comptes", "liens", "journal", "audit", "reglages", "signalements"].includes(valeur) ? valeur : "comptes";
+}
+
+/* Export CSV de l’audit, avec les filtres de la page. Ouvrable dans un tableur, sans formule exécutée. */
+async function exporterAudit(env, url) {
+  const resultat = await lireAudit(env, url.searchParams, { tout: true });
+  if (resultat.erreur) return reponseHtml(htmlMessage({ titre: "Audit indisponible", message: "Le journal d’audit ne peut pas être lu pour le moment. Réessayez dans un instant.", lien: "/admin?onglet=audit", libelleLien: "Réessayer" }), 503);
+  const jour = new Date().toISOString().slice(0, 10);
+  return new Response(auditEnCsv(resultat.lignes), {
+    status: 200,
+    headers: entetes({
+      "Content-Type": "text/csv; charset=utf-8",
+      "Content-Disposition": `attachment; filename="audit-unira-${jour}.csv"`,
+    }),
+  });
 }
 
 // En production (Pages), le cycle de vie passe au plus une fois l’heure par isolat, après la réponse.
@@ -1589,6 +1607,7 @@ async function renduAdmin(env, session, url, extra = {}) {
   } catch {
     comptesIndisponibles = true;
   }
+  const audit = onglet === "audit" ? await lireAudit(env, url.searchParams) : null;
   const [liens, journal, reglages, mode, signalements, liensCourriel] = await Promise.all([
     lireLiens(env),
     lireJournal(env, onglet === "journal" ? categorie : ""),
@@ -1615,6 +1634,7 @@ async function renduAdmin(env, session, url, extra = {}) {
     lienCree: extra.lienCree || null,
     succes: extra.reinitialise || (extra.supprime ? "supprime" : ""),
     codeComptoir: extra.codeComptoir || "",
+    audit,
     mode,
     comptesIndisponibles,
     liensCourriel,
