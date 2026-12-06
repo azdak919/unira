@@ -68,6 +68,8 @@ function afficher(vue) {
   ongletConnexion?.setAttribute("aria-selected", demande ? "false" : "true");
   ongletDemande?.setAttribute("aria-selected", demande ? "true" : "false");
   if (titre) titre.textContent = demande ? "Demander un compte" : "Connexion";
+  const repli = $(".repli-identifiants");
+  if (repli && demande) repli.open = true;
 }
 
 // Le widget résout le défi dès l’ouverture de la page, pendant la saisie.
