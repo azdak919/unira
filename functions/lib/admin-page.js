@@ -6,6 +6,7 @@ import { DUREES_LIEN } from "./liens.js";
 import { libelleMode, precisionMode } from "./migration-admin.js";
 import { REGLAGES_DEFAUT } from "./reglages.js";
 import { libelleRole, ROLES_ASSIGNABLES } from "./roles.js";
+import { SANS_GESTIONNAIRE } from "../../js/gestionnaires.js";
 
 const LIBELLES_EVENEMENT = {
   demande_compte: "Demande de compte",
@@ -673,7 +674,7 @@ function coquille({ titre, corps, porte = false }) {
   <script src="/js/admin.js"></script>
   <style>${STYLE}</style>
 </head>
-<body class="${porte ? "porte" : ""}">
+<body class="${porte ? "porte" : ""}" ${SANS_GESTIONNAIRE}>
   ${corps}
 </body>
 </html>`;
@@ -732,7 +733,7 @@ function ficheCompte(compte, jeton, corpsActions) {
       <time class="meta" datetime="${Number.isFinite(compte.cree_le) ? new Date(compte.cree_le).toISOString() : ""}">${echapper(formaterDate(compte.cree_le))}</time>
       <span class="meta">${connexion}</span>
     </div>
-    <form class="actions" method="post" action="/admin">
+    <form class="actions" method="post" action="/admin" ${SANS_GESTIONNAIRE}>
       ${champsCaches(jeton, `<input type="hidden" name="onglet" value="comptes"><input type="hidden" name="id" value="${echapper(compte.id)}">`)}
       ${corpsActions}
     </form>
@@ -769,13 +770,13 @@ function panneauComptes({ comptes, jeton, filtre, comptesIndisponibles }) {
   const archives = gardes.filter((compte) => compte.statut === "refuse" || compte.statut === "revoque");
   const voir = (id) => !statut || statut === id;
   const option = (valeur, libelle) => `<option value="${valeur}"${statut === valeur ? " selected" : ""}>${libelle}</option>`;
-  return `<form class="filtre" method="get" action="/admin">
+  return `<form class="filtre" method="get" action="/admin" ${SANS_GESTIONNAIRE}>
       <input type="hidden" name="onglet" value="comptes">
       <label class="champ">Recherche
-        <input name="q" type="search" value="${echapper(texte)}" maxlength="80" autocomplete="off">
+        <input name="q" type="search" value="${echapper(texte)}" maxlength="80" ${SANS_GESTIONNAIRE}>
       </label>
       <label class="champ">Statut
-        <select name="statut">
+        <select name="statut" ${SANS_GESTIONNAIRE}>
           ${option("", "Tous")}
           ${option("en_attente", "En attente")}
           ${option("approuve", "Approuvés")}
@@ -791,7 +792,7 @@ function panneauComptes({ comptes, jeton, filtre, comptesIndisponibles }) {
     `))}` : ""}
     ${voir("approuve") ? `<h2>Comptes approuvés</h2>${listeOuVide(approuves, (compte) => ficheCompte(compte, jeton, `
       <label class="champ">Rôle
-        <select name="role">${optionsRole(compte)}</select>
+        <select name="role" ${SANS_GESTIONNAIRE}>${optionsRole(compte)}</select>
       </label>
       <button class="secondaire" type="submit" name="action" value="role">Enregistrer le rôle</button>
       <details class="confirmer">
@@ -825,7 +826,7 @@ function ficheLien(lien, jeton, maintenant) {
       <time class="meta">${lien.revoque_le ? `Révoqué le ${echapper(formaterDate(lien.revoque_le))}` : `Expire le ${echapper(formaterDate(lien.expire_le))}`}</time>
       ${lien.derniere_utilisation_le ? `<span class="meta">Dernière utilisation : ${echapper(formaterDate(lien.derniere_utilisation_le))}</span>` : ""}
     </div>
-    ${action ? `<form class="actions" method="post" action="/admin">
+    ${action ? `<form class="actions" method="post" action="/admin" ${SANS_GESTIONNAIRE}>
       ${champsCaches(jeton, `<input type="hidden" name="onglet" value="liens"><input type="hidden" name="id" value="${echapper(lien.id)}">`)}
       ${action}
     </form>` : ""}
@@ -850,14 +851,14 @@ function panneauLiens({ liens, jeton, lienCree, maintenant }) {
     </div>` : "";
   const durees = DUREES_LIEN.map((duree, index) => `<label><input type="radio" name="duree" value="${duree.heures}"${index === 0 ? " checked" : ""} required><span>${duree.libelle}</span></label>`).join("");
   return `${cree}
-    <form method="post" action="/admin">
+    <form method="post" action="/admin" ${SANS_GESTIONNAIRE}>
       ${champsCaches(jeton, `<input type="hidden" name="onglet" value="liens"><input type="hidden" name="action" value="creer_lien">`)}
       <fieldset>
         <legend>Durée</legend>
         <div class="durees" role="radiogroup" aria-label="Durée du lien">${durees}</div>
       </fieldset>
       <label class="champ">Libellé du destinataire <span class="aide">Facultatif, par exemple Organisme X</span>
-        <input name="libelle" type="text" maxlength="80" autocomplete="off">
+        <input name="libelle" type="text" maxlength="80" ${SANS_GESTIONNAIRE}>
       </label>
       <fieldset>
         <legend>Type d’accès</legend>
@@ -911,7 +912,7 @@ function panneauSignalements(signalements, jeton) {
         ${entree.precision ? `<p>${echapper(entree.precision)}</p>` : ""}
         ${entree.description ? `<p>${echapper(entree.description)}</p>` : ""}
       </div>
-      <form class="actions" method="post" action="/admin">
+      <form class="actions" method="post" action="/admin" ${SANS_GESTIONNAIRE}>
         ${champsCaches(jeton, `<input type="hidden" name="onglet" value="signalements"><input type="hidden" name="id" value="${echapper(entree.id)}">`)}
         <details class="confirmer">
           <summary>Retirer</summary>
@@ -952,13 +953,13 @@ function caseReglage(nom, libelle, coche, aide = "") {
 
 function panneauReglages({ reglages, jeton }) {
   const source = { ...REGLAGES_DEFAUT, ...reglages };
-  return `<form method="post" action="/admin">
+  return `<form method="post" action="/admin" ${SANS_GESTIONNAIRE}>
       ${champsCaches(jeton, `<input type="hidden" name="onglet" value="reglages"><input type="hidden" name="action" value="enregistrer_reglages">`)}
       <fieldset>
         <legend>Bandeau d’accueil</legend>
         ${caseReglage("bandeau_actif", "Afficher un bandeau dans la démo", source.bandeau_actif === "1", "Texte court, en plus du rappel « données fictives ».")}
         <label class="champ">Texte du bandeau
-          <textarea name="bandeau_texte" maxlength="180">${echapper(source.bandeau_texte)}</textarea>
+          <textarea name="bandeau_texte" maxlength="180" ${SANS_GESTIONNAIRE}>${echapper(source.bandeau_texte)}</textarea>
         </label>
       </fieldset>
       <fieldset>
@@ -974,7 +975,7 @@ function panneauReglages({ reglages, jeton }) {
       </fieldset>
       <button type="submit">Enregistrer</button>
     </form>
-    <form method="post" action="/admin">
+    <form method="post" action="/admin" ${SANS_GESTIONNAIRE}>
       ${champsCaches(jeton, `<input type="hidden" name="onglet" value="reglages">`)}
       <p class="aide">Le rétablissement efface le bandeau, rouvre les demandes et réaffiche les modules.</p>
       <button class="secondaire" type="submit" name="action" value="reinitialiser_reglages">Rétablir les valeurs par défaut</button>
@@ -1004,9 +1005,9 @@ export function htmlEspaceAdmin({
       <p class="marque">Unira</p>
       <p class="mention">Espace d’administration</p>
       <h1>Ouverture</h1>
-      <form method="post" action="/admin">
+      <form method="post" action="/admin" ${SANS_GESTIONNAIRE}>
         <label class="champ">Mot de passe d’approbation
-          <input name="mot_de_passe" type="password" autocomplete="current-password" required>
+          <input name="mot_de_passe" type="password" required ${SANS_GESTIONNAIRE}>
         </label>
         ${alerte}
         <button type="submit">Ouvrir</button>
@@ -1036,7 +1037,7 @@ export function htmlEspaceAdmin({
       </div>
       <div class="entete-actions">
         ${themeBouton()}
-        <form method="post" action="/admin">
+        <form method="post" action="/admin" ${SANS_GESTIONNAIRE}>
           ${champsCaches(session.csrf)}
           <button class="secondaire" type="submit" name="action" value="deconnexion">Se déconnecter</button>
         </form>

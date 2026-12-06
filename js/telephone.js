@@ -11,6 +11,7 @@ import { echapper, formaterHeure, htmlEtiquetteConfiance, typographierHtml } fro
 import { initialesAppel } from "./appel.js";
 import { segmenteHtml } from "./segments.js";
 import { htmlTranscription, texteTranscription } from "./boite-vocale.js";
+import { SANS_GESTIONNAIRE } from "./gestionnaires.js";
 
 export const ROUTE_TELEPHONE = "#/membre/messages/telephone";
 export const ONGLETS_TELEPHONE = ["recents", "contacts", "messagerie"];
@@ -312,8 +313,6 @@ export function htmlRecents(appels, { libelleJour = (date) => date, mobile = fal
 
 /* ---------- Contacts ---------- */
 
-const SAISIE_SANS_GESTIONNAIRE = 'autocomplete="off" autocapitalize="off" spellcheck="false" data-bwignore="true" data-1p-ignore data-op-ignore data-lpignore="true" data-form-type="other"';
-
 function partiesNomContact(nom) {
   const texte = String(nom || "").trim();
   if (!texte) return { prenom: "", nomFamille: "" };
@@ -370,7 +369,7 @@ export function htmlFormulaireContact(contact = null, { mobile = false } = {}) {
   const parties = partiesNomContact(contact?.nom);
   const retour = edition ? hrefContact(contact.id) : hrefTelephone("contacts");
   const action = edition ? "modifier-contact" : "contact";
-  return `<form class="tel-contact-form${mobile ? " tel-contact-form-materiel" : ""}" data-action="${action}" novalidate ${SAISIE_SANS_GESTIONNAIRE}>
+  return `<form class="tel-contact-form${mobile ? " tel-contact-form-materiel" : ""}" data-action="${action}" novalidate ${SANS_GESTIONNAIRE}>
     ${edition ? `<input type="hidden" name="id" value="${echapper(contact.id)}">` : ""}
     <h2 class="titre-deja-en-tete">${edition ? "Modifier le contact" : "Créer un contact"}</h2>
     <div class="tel-form-barre">
@@ -378,11 +377,11 @@ export function htmlFormulaireContact(contact = null, { mobile = false } = {}) {
       <button class="btn primary" type="submit">Enregistrer</button>
     </div>
     <div class="tel-form-champs">
-      <div class="field"><label for="contact-prenom">Prénom</label><input id="contact-prenom" name="prenom" maxlength="80" value="${echapper(parties.prenom)}" ${SAISIE_SANS_GESTIONNAIRE}></div>
-      <div class="field"><label for="contact-nom">Nom</label><input id="contact-nom" name="nomFamille" maxlength="80" value="${echapper(parties.nomFamille)}" ${SAISIE_SANS_GESTIONNAIRE}></div>
-      <div class="field"><label for="contact-numero">Téléphone</label><input id="contact-numero" name="numero" maxlength="20" inputmode="tel" value="${echapper(contact?.numero || "")}" ${SAISIE_SANS_GESTIONNAIRE}></div>
-      <div class="field"><label for="contact-courriel">Courriel</label><input id="contact-courriel" name="courriel" maxlength="120" inputmode="email" value="${echapper(contact?.courriel || "")}" ${SAISIE_SANS_GESTIONNAIRE}></div>
-      <div class="field"><label for="contact-lien">Étiquette ou organisme</label><input id="contact-lien" name="lien" maxlength="80" value="${echapper(contact?.lien || "")}" ${SAISIE_SANS_GESTIONNAIRE}></div>
+      <div class="field"><label for="contact-prenom">Prénom</label><input id="contact-prenom" name="prenom" maxlength="80" value="${echapper(parties.prenom)}" ${SANS_GESTIONNAIRE}></div>
+      <div class="field"><label for="contact-nom">Nom</label><input id="contact-nom" name="nomFamille" maxlength="80" value="${echapper(parties.nomFamille)}" ${SANS_GESTIONNAIRE}></div>
+      <div class="field"><label for="contact-numero">Téléphone</label><input id="contact-numero" name="numero" maxlength="20" inputmode="tel" value="${echapper(contact?.numero || "")}" ${SANS_GESTIONNAIRE}></div>
+      <div class="field"><label for="contact-courriel">Courriel</label><input id="contact-courriel" name="courriel" maxlength="120" inputmode="email" value="${echapper(contact?.courriel || "")}" ${SANS_GESTIONNAIRE}></div>
+      <div class="field"><label for="contact-lien">Étiquette ou organisme</label><input id="contact-lien" name="lien" maxlength="80" value="${echapper(contact?.lien || "")}" ${SANS_GESTIONNAIRE}></div>
       <label class="ligne-choix"><input type="checkbox" name="confiance"${contact?.confiance ? " checked" : ""}> Personne de confiance</label>
       <span class="field-error" id="erreur-contact" hidden></span>
     </div>
@@ -538,7 +537,7 @@ export function htmlClavierTelephone({ numero = "", suspendu = false, mobile = f
     <div class="tel-pave">
       <div class="tel-affichage">
         <label class="sr-only" for="numero-compose">Numéro à appeler</label>
-        <input id="numero-compose" class="tel-champ" inputmode="none" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="24" value="${echapper(formaterNumeroNA(numero))}"${bloque}>
+        <input id="numero-compose" class="tel-champ" inputmode="none" autocapitalize="off" spellcheck="false" maxlength="24" value="${echapper(formaterNumeroNA(numero))}"${bloque} ${SANS_GESTIONNAIRE}>
         <md-icon-button class="tel-effacer${vide ? " tel-effacer-vide" : ""}" data-effacer-touche aria-label="Effacer le dernier chiffre"${vide ? ' aria-hidden="true"' : ""}${effacerBloque}>${iconeTelephone("effacer")}</md-icon-button>
       </div>
       <p class="sr-only" id="numero-annonce" role="status"></p>
@@ -552,7 +551,7 @@ export function htmlClavierTelephone({ numero = "", suspendu = false, mobile = f
     <div class="tel-affichage">
       <a class="tel-rond tel-rond-discret tel-masquer" href="${ROUTE_TELEPHONE}" aria-label="Masquer le clavier">${iconeTelephone("masquer")}</a>
       <label class="sr-only" for="numero-compose">Numéro à appeler</label>
-      <input id="numero-compose" class="tel-champ" inputmode="none" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="24" placeholder="Entrez un numéro" value="${echapper(formaterNumeroNA(numero))}"${bloque}>
+      <input id="numero-compose" class="tel-champ" inputmode="none" autocapitalize="off" spellcheck="false" maxlength="24" placeholder="Entrez un numéro" value="${echapper(formaterNumeroNA(numero))}"${bloque} ${SANS_GESTIONNAIRE}>
       <button type="button" class="tel-rond tel-rond-discret tel-effacer" data-effacer-touche aria-label="Effacer le dernier chiffre"${bloque}>${iconeTelephone("effacer")}</button>
     </div>
     <p class="sr-only" id="numero-annonce" role="status"></p>

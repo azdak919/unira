@@ -157,7 +157,7 @@ async function ouvrirAdmin(env) {
 function decoderCompte(html, identifiant) {
   const indice = html.indexOf(identifiant);
   assert.ok(indice > 0, identifiant);
-  const voisin = html.slice(indice, indice + 1200);
+  const voisin = html.slice(indice, indice + 4000);
   const trouve = voisin.match(/name="id" value="([^"]+)"/);
   assert.ok(trouve, voisin);
   return trouve[1];
