@@ -210,7 +210,7 @@ Node 22 ou plus récent. Aucun paquet à installer.
 
 ## Licence
 
-[GNU AGPL-3.0 ou ultérieure](LICENSE). Droits d’auteur : Charles Tison, 2026. Contact : [charles@tison.pro](mailto:charles@tison.pro).
+[GNU AGPL-3.0 ou ultérieure](LICENSE). Droits d’auteur : Charles Tison, 2026.
 
 Le code repris (PDF.js sous Apache-2.0 ; qrcode-generator et ALTCHA sous MIT ; pictogramme Accès [Lucide](https://lucide.dev) `key-round` sous ISC), les polices (Inter et Fraunces sous SIL OFL 1.1 ; Foxit et Liberation, jointes à PDF.js) et la charte reprise du Socle sont crédités dans [`THIRD_PARTY.md`](THIRD_PARTY.md). Le texte de chaque licence est joint à côté des fichiers.
 

@@ -14,7 +14,7 @@ Fichier de passation entre IA (Claude Code, Codex, Cursor, OpenCode…). Détail
 - [Transcription des messages vocaux (serveur au Québec)](docs/transcription.md)
 
 ## Règles de travail (obligatoires pour toute IA)
-- Commits signés `Charles Tison <charles@tison.pro>` avec `git commit -s`.
+- Commits signés au nom de Charles Tison, avec l’identité git habituelle et `git commit -s`.
 - Ajouter les fichiers un par un ; jamais `git add -A` ni `git add .`.
 - Aucun force-push, aucune réécriture d’historique.
 - Fusions en local avec `--no-ff`, puis poussée simple.
@@ -24,7 +24,7 @@ Fichier de passation entre IA (Claude Code, Codex, Cursor, OpenCode…). Détail
 - Ne rien présenter comme déjà en place s’il s’agit d’une cible (libellés « Cadre visé », « Horizon », « Cible de production »).
 - Contenu juridique : sources officielles uniquement, jamais inventé.
 - Secrets uniquement dans les secrets GitHub ou du serveur, jamais dans le code.
-- Unira fait exception : le nom et le courriel de Charles Tison (`charles@tison.pro`) peuvent y figurer (licences, pied de page, métadonnées, commits). Dans tout autre projet, le courriel `tison.pro` ne doit pas apparaître dans le site, le code exécuté ou les pages servies.
+- Le nom Charles Tison peut figurer dans Unira (licences, pied de page, métadonnées). Le courriel personnel de l’auteur ne doit apparaître nulle part dans le site, les pages servies, les métadonnées publiques ou le répertoire publié. Il sert uniquement à signer les commits (identité git locale, pas dans les fichiers).
 - Aucun dépôt rendu public sans l’accord du propriétaire.
 - Ne pas toucher aux branches ou PR d’un autre agent en cours de travail.
 

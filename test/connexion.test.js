@@ -332,7 +332,7 @@ test("les liens en mode sombre atteignent le contraste AA, le mode clair reste p
 test("connexion : ?acces=admin garde la porte de secours, sans choix de type d’accès", () => {
   const html = htmlConnexion({ espace: "admin" });
   assert.match(html, /<input type="hidden" name="espace" value="admin">/);
-  assert.match(html, /class="aide acces-secours">Accès d’administration de secours/);
+  assert.match(html, /class="notice acces-secours" role="note">Accès d’administration de secours/);
   assert.match(html, /<a href="\/connexion">Connexion ordinaire<\/a>/);
   assert.doesNotMatch(html, /type="radio" name="espace"/);
   // Une erreur après un essai intervenant ne recrée pas de choix : le champ caché reste « membre ».

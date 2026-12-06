@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { extname, join, relative } from "node:path";
+import { fileURLToPath } from "node:url";
 import test from "node:test";
 
 import { onRequest } from "../functions/_middleware.js";
@@ -17,9 +19,31 @@ const DOCUMENTS = [
 ];
 
 
-test("aucun courriel tison.pro dans les brouillons juridiques ni dans les pages publiques générées", () => {
-  for (const chemin of [...DOCUMENTS, "confidentialite/index.html", "conditions/index.html"]) {
-    assert.doesNotMatch(lire(chemin), /tison\.pro/i, chemin);
+const RACINE_DEPOT = fileURLToPath(new URL("..", import.meta.url));
+const IGNORER = new Set([".git", "node_modules"]);
+const BINAIRE = new Set([".png", ".jpg", ".jpeg", ".gif", ".webp", ".ico", ".woff", ".woff2", ".ttf", ".eot", ".pdf", ".zip", ".gz", ".wasm", ".mp3", ".mp4", ".webm"]);
+
+function fichiersPublies(dossier, acc = []) {
+  for (const entree of readdirSync(dossier, { withFileTypes: true })) {
+    if (IGNORER.has(entree.name)) continue;
+    const chemin = join(dossier, entree.name);
+    if (entree.isDirectory()) fichiersPublies(chemin, acc);
+    else if (!BINAIRE.has(extname(entree.name).toLowerCase())) acc.push(chemin);
+  }
+  return acc;
+}
+
+test("aucun courriel tison.pro dans le répertoire publié", () => {
+  for (const chemin of fichiersPublies(RACINE_DEPOT)) {
+    const rel = relative(RACINE_DEPOT, chemin);
+    let texte;
+    try { texte = readFileSync(chemin, "utf8"); } catch { continue; }
+    // Tests et parcours : le domaine n’apparaît que comme motif d’absence, jamais comme adresse.
+    if (/^(test|e2e)\//.test(rel)) {
+      assert.doesNotMatch(texte, /charles@tison\.pro/i, rel);
+      continue;
+    }
+    assert.doesNotMatch(texte, /tison\.pro/i, rel);
   }
 });
 

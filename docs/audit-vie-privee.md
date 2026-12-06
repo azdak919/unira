@@ -37,7 +37,7 @@ Gravité : **élevée** (risque direct pour des personnes ou obligation légale 
 | 23 | Composants tiers vulnérables | Conforme | — | PDF.js 4.10.38 : hors des plages touchées par les deux avis publiés par Mozilla (≥ 5.6.83 pour GHSA-hq66-cqwq-w95j ; ≤ 4.1.392 pour GHSA-wgrm-67xf-hhpq). `isEvalSupported: false`. Dependabot ne surveille que les actions GitHub, pas `vendor/` : à compléter (faible). | |
 | 24 | Permissions du jeton CI | **Corrigé** | Faible | `verification.yml` n’avait pas de bloc `permissions` ; `contents: read` ajouté. Actions déjà épinglées par empreinte. | |
 | 25 | Protection de la branche `main` | À faire | Faible | Non protégée. Sur un dépôt privé, cela peut exiger un forfait GitHub payant : pas de dépense sans l’accord de Charles. | |
-| 26 | Courriel de contact dans `/licences/` | À signaler | Faible | La page publique des licences affiche encore `charles@tison.pro`. Charles a confirmé que, dans Unira, le nom et le courriel peuvent figurer (licences, pied de page, métadonnées, commits). Le courriel a été retiré du formulaire de demande et des pages `/confidentialite/` et `/conditions/`. | |
+| 26 | Courriel de contact dans les pages servies | **Corrigé** (6 décembre 2026) | Faible | Le courriel personnel de l’auteur a été retiré de `/licences/`, des pages publiques, des métadonnées et de tout le répertoire publié. Le nom Charles Tison reste au pied de page. L’adresse ne sert plus qu’à signer les commits (identité git locale). | |
 
 ## Changements faits
 

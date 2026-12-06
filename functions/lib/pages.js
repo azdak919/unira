@@ -52,6 +52,7 @@ const VARS_SOMBRE = `
         --succes-texte: #d1fae5;
         --erreur-fond: #4c1d2a;
         --erreur-texte: #fecdd3;
+        --accent: #3a2a38;
         --ombre: 0 1px 2px rgb(0 0 0 / 40%), 0 12px 32px rgb(0 0 0 / 35%);
         --altcha-color-base: #241c22;
         --altcha-color-text: #faf7f8;
@@ -97,6 +98,8 @@ export const STYLE = `
       --rayon-carte: 1.125rem;
       --rayon-controle: 0.75rem;
       --rayon-champ: 0.625rem;
+      --rayon-encart: 0.75rem;
+      --accent: #f7eef5;
       --ombre: 0 1px 2px rgb(28 25 23 / 6%), 0 12px 32px rgb(88 26 82 / 8%);
       --altcha-max-width: 100%;
       --altcha-border-radius: 0.75rem;
@@ -236,6 +239,37 @@ export const STYLE = `
     .autres li strong { display: block; font-size: 0.9375rem; }
     label.champ { display: grid; gap: 0.25rem; margin: 0 0 0.75rem; font-weight: 600; min-width: 0; }
     .aide { font-size: 0.8125rem; font-weight: 400; }
+    .notice {
+  --icone-info: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%20-960%20960%20960%22%3E%3Cpath%20fill%3D%22black%22%20d%3D%22M453-280h60v-240h-60v240Zm50.5-323.2q9.5-9.2%209.5-22.8%200-14.45-9.48-24.22-9.48-9.78-23.5-9.78t-23.52%209.78Q447-640.45%20447-626q0%2013.6%209.48%2022.8%209.48%209.2%2023.5%209.2t23.52-9.2ZM480.27-80q-82.74%200-155.5-31.5Q252-143%20197.5-197.5t-86-127.34Q80-397.68%2080-480.5t31.5-155.66Q143-709%20197.5-763t127.34-85.5Q397.68-880%20480.5-880t155.66%2031.5Q709-817%20763-763t85.5%20127Q880-563%20880-480.27q0%2082.74-31.5%20155.5Q817-252%20763-197.68q-54%2054.31-127%2086Q563-80%20480.27-80Zm.23-60Q622-140%20721-239.5t99-241Q820-622%20721.19-721T480-820q-141%200-240.5%2098.81T140-480q0%20141%2099.5%20240.5t241%2099.5Zm-.5-340Z%22%2F%3E%3C%2Fsvg%3E");
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0.75rem 1rem;
+  border-radius: var(--rayon-encart, 0.75rem);
+  background: var(--accent, var(--muted));
+  color: var(--foreground);
+  font-size: 0.875rem;
+  font-weight: 400;
+  line-height: 1.35;
+}
+.notice::before {
+  content: "";
+  flex: none;
+  width: 1.25rem;
+  height: 1.25rem;
+  margin-block-start: calc((1lh - 1.25rem) / 2);
+  background-color: currentColor;
+  -webkit-mask: var(--icone-info) center / contain no-repeat;
+  mask: var(--icone-info) center / contain no-repeat;
+}
+.notice a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+    }
+    .etape .notice { margin: 0.75rem 0 0; }
+    h1 + .notice { margin: 0 0 1rem; }
     input[type="text"], input[type="password"], input[type="email"], textarea, .date-naissance select {
       width: 100%;
       max-width: 100%;
@@ -857,7 +891,7 @@ export function htmlConnexion({
         </section>
         <section class="etape" data-etape="naissance" data-usager aria-labelledby="titre-etape-naissance">
           <h2 id="titre-etape-naissance" tabindex="-1">Date de naissance</h2>
-          <p class="aide">Unira est offerte aux personnes de 14 ans et plus. La date distingue aussi deux personnes du même nom.</p>
+          <p class="notice" role="note">Unira est offerte aux personnes de 14 ans et plus. La date distingue aussi deux personnes du même nom.</p>
           <fieldset class="date-naissance">
             <legend class="sr-only">Date de naissance</legend>
             <label class="champ">Jour
@@ -880,7 +914,7 @@ export function htmlConnexion({
             <input id="age14-demande" type="checkbox" name="age14" value="oui"${valeurs.age14 === "oui" ? " checked" : ""} ${SANS_GESTIONNAIRE}>
             <span>J’ai 14 ans ou plus</span>
           </label>
-          <p class="aide">Sous 14 ans, la loi exige l’accord d’un parent.</p>
+          <p class="notice" role="note">Sous 14 ans, la loi exige l’accord d’un parent.</p>
         </section>
         <section class="etape" data-etape="identifiant" aria-labelledby="titre-etape-identifiant">
           <h2 id="titre-etape-identifiant" tabindex="-1" data-titre-identifiant>${estCourriel ? "Votre courriel" : "Votre identifiant"}</h2>
@@ -913,7 +947,7 @@ export function htmlConnexion({
           <button type="submit" data-envoyer>Envoyer la demande</button>
         </div>
       </form>`
-    : `<p class="avis" role="status">Les demandes de compte sont temporairement fermées.</p><p class="aide">Vous pourrez envoyer une demande lorsque l’ouverture sera rétablie.</p>`;
+    : `<p class="notice" role="note">Les demandes de compte sont temporairement fermées. Vous pourrez envoyer une demande lorsque l’ouverture sera rétablie.</p>`;
   const corps = `<main class="carte">
     ${htmlEnteteCarte()}
     <p class="mention">Démonstration protégée — données fictives</p>
@@ -928,7 +962,7 @@ export function htmlConnexion({
     <div id="panneau-connexion" role="tabpanel" aria-labelledby="onglet-connexion"${vueDemande ? " hidden" : ""}>
       <form id="formulaire-connexion" method="post" action="/connexion" novalidate ${SANS_GESTIONNAIRE}>
         ${choixEspace === "admin"
-          ? `<p class="aide acces-secours">Accès d’administration de secours, par l’identifiant d’administration. Un compte administrateur se connecte normalement. <a href="/connexion">Connexion ordinaire</a></p>`
+          ? `<p class="notice acces-secours" role="note">Accès d’administration de secours, par l’identifiant d’administration. Un compte administrateur se connecte normalement. <a href="/connexion">Connexion ordinaire</a></p>`
           : ""}
         <input type="hidden" name="espace" value="${choixEspace === "admin" ? "admin" : "membre"}">
         <label class="champ">Identifiant ou courriel
@@ -942,7 +976,7 @@ export function htmlConnexion({
         <button type="submit">Se connecter</button>
       </form>
       ${choixEspace === "admin" ? "" : `<p class="liens-aide"><a href="/connexion/oubli">Mot de passe oublié ?</a><a href="/connexion/aide">Courriel oublié ou plus de téléphone ?</a></p>`}
-      <noscript><p class="note">La connexion et la demande de compte ont besoin de JavaScript : la vérification antirobot se fait dans le navigateur.</p></noscript>
+      <noscript><p class="notice" role="note">La connexion et la demande de compte ont besoin de JavaScript : la vérification antirobot se fait dans le navigateur.</p></noscript>
     </div>
     <div id="panneau-demande" role="tabpanel" aria-labelledby="onglet-demande"${vueDemande ? "" : " hidden"}>
       ${formulaireDemande}
@@ -1053,7 +1087,7 @@ export function htmlBlocDoubleFacteur({ auto = false, etiquette = "", masque = f
       </section>
       <section class="etape" data-etape="codes" aria-labelledby="titre-etape-codes">
         <h2 id="titre-etape-codes" tabindex="-1">Codes de secours</h2>
-        <p class="aide">Votre application fonctionne. Gardez ces codes en lieu sûr : ils servent si vous perdez votre téléphone.</p>
+        <p class="notice" role="note">Votre application fonctionne. Gardez ces codes en lieu sûr : ils servent si vous perdez votre téléphone.</p>
         ${codes}
       </section>
     </div>`;
@@ -1153,7 +1187,7 @@ export function htmlCodeComptoir({ etat = "", erreur = "", identifiant = "" } = 
     const alerte = erreur === "faible" ? `<p class="erreur" role="alert">Choisissez un autre mot de passe, d’au moins 10 caractères.</p>`
       : erreur === "invalide" ? `<p class="erreur" role="alert">Identifiant ou code incorrect, expiré ou déjà utilisé. Vérifiez-les, ou demandez un nouveau code au comptoir.</p>` : "";
     corps = `<h1>Code du comptoir</h1>${alerte}
-    <p class="aide-carte">Entrez l’identifiant de votre compte et le code de 8 caractères remis par l’équipe, puis choisissez un nouveau mot de passe.</p>
+    <p class="notice" role="note">Entrez l’identifiant de votre compte et le code de 8 caractères remis par l’équipe, puis choisissez un nouveau mot de passe.</p>
     <form method="post" action="/connexion/code-comptoir" data-derivation novalidate ${SANS_GESTIONNAIRE}>
       <label class="champ">Identifiant ou courriel
         <input name="identifiant" type="text" autocapitalize="none" spellcheck="false" required maxlength="254" value="${echapper(identifiant)}" ${SANS_GESTIONNAIRE}>
@@ -1207,7 +1241,7 @@ export function htmlOubli({ envoye = false, erreur = "", origine = "" } = {}) {
   }
   const alerte = ERREURS_AIDE[erreur] ? `<p class="erreur" role="alert">${ERREURS_AIDE[erreur]}</p>` : "";
   return pageAide({ origine, titre: "Mot de passe oublié", corps: `<h1>Mot de passe oublié</h1>${alerte}
-    <p class="aide-carte">Entrez le courriel de votre compte. Vous recevrez un lien pour choisir un nouveau mot de passe. Votre double authentification ne change pas.</p>
+    <p class="notice" role="note">Entrez le courriel de votre compte. Vous recevrez un lien pour choisir un nouveau mot de passe. Votre double authentification ne change pas.</p>
     <form method="post" action="/connexion/oubli" novalidate ${SANS_GESTIONNAIRE}>
       <label class="champ">Courriel
         <input name="courriel" type="email" inputmode="email" autocapitalize="none" spellcheck="false" required maxlength="254" ${SANS_GESTIONNAIRE}>
@@ -1215,7 +1249,7 @@ export function htmlOubli({ envoye = false, erreur = "", origine = "" } = {}) {
       <!--antirobot-->
       <button type="submit">Recevoir le lien</button>
     </form>
-    <p class="aide">Votre compte n’a pas de courriel ? Demandez un code au comptoir ou à votre intervenant.</p>
+    <p class="notice" role="note">Votre compte n’a pas de courriel ? Demandez un code au comptoir ou à votre intervenant.</p>
     <p class="liens-aide"><a href="/connexion/code-comptoir">J’ai un code du comptoir</a></p>` });
 }
 
@@ -1230,7 +1264,7 @@ export function htmlAideAcces({ envoye = false, erreur = "", origine = "", valeu
   const situation = ["courriel", "telephone", "autre"].includes(valeurs.situation) ? valeurs.situation : "";
   const choix = (valeur, libelle) => `<label class="choix"><input type="radio" name="situation" value="${valeur}"${situation === valeur ? " checked" : ""} required><span>${libelle}</span></label>`;
   return pageAide({ origine, titre: "Aide pour se connecter", corps: `<h1>Aide pour se connecter</h1>${alerte}
-    <p class="aide-carte">Vous avez encore votre mot de passe mais pas votre application ? Utilisez un <strong>code de secours</strong> à l’étape du code. Sinon, décrivez la situation : l’administration vous recontacte.</p>
+    <p class="notice" role="note">Vous avez encore votre mot de passe mais pas votre application ? Utilisez un <strong>code de secours</strong> à l’étape du code. Sinon, décrivez la situation : l’administration vous recontacte.</p>
     <form method="post" action="/connexion/aide" novalidate ${SANS_GESTIONNAIRE}>
       <fieldset>
         <legend>Ce qui se passe</legend>
