@@ -171,8 +171,11 @@ async function parcoursDemande(largeur, sombre, nom) {
   verifier((await etatAssistant(p2)).visibles.join() === "age", `${nom} : intervenant, étape d’âge`);
   const titres = await p2.locator("#panneau-demande [data-etape=age] h2").count();
   verifier(titres === 1, `${nom} : un seul titre sur l’étape d’âge`);
+  verifier(/Sous 14 ans, la loi exige l’accord d’un parent/.test(await p2.locator("#panneau-demande [data-etape=age] .aide").innerText()), `${nom} : notice d’une ligne sous la case`);
   const etiquette = await p2.locator("#panneau-demande [data-etape=age] label").boundingBox();
   verifier(etiquette && etiquette.height >= 44, `${nom} : la case d’âge a une cible d’au moins 44 px (${Math.round(etiquette?.height || 0)})`);
+  await sansDebordement(p2, largeur, nom, "étape d’âge");
+  await capture(p2, `${nom}-age`);
   await suivant(p2);
   verifier(/14 ans/.test((await etatAssistant(p2)).retour), `${nom} : sans la case, l’étape d’âge reste`);
   await sansDebordement(p2, largeur, nom, "étape d’âge");

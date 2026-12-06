@@ -946,6 +946,7 @@ test("le formulaire de demande : case d’âge de l’intervenant, sans bloc d�
   assert.match(page.texte, /<section class="etape" data-etape="age" data-intervenant/);
   assert.match(page.texte, /<input id="age14-demande" type="checkbox" name="age14" value="oui"/);
   assert.match(page.texte, /J’ai 14 ans ou plus/);
+  assert.match(page.texte, /Sous 14 ans, la loi exige l’accord d’un parent\./);
   assert.doesNotMatch(page.texte, /avis-collecte|Vos renseignements/);
   assert.doesNotMatch(page.texte, /tison\.pro/i);
   assert.match(page.texte, /href="\/confidentialite\/"/);

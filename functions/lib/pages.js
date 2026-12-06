@@ -880,6 +880,7 @@ export function htmlConnexion({
             <input id="age14-demande" type="checkbox" name="age14" value="oui"${valeurs.age14 === "oui" ? " checked" : ""} ${SANS_GESTIONNAIRE}>
             <span>J’ai 14 ans ou plus</span>
           </label>
+          <p class="aide">Sous 14 ans, la loi exige l’accord d’un parent.</p>
         </section>
         <section class="etape" data-etape="identifiant" aria-labelledby="titre-etape-identifiant">
           <h2 id="titre-etape-identifiant" tabindex="-1" data-titre-identifiant>${estCourriel ? "Votre courriel" : "Votre identifiant"}</h2>
