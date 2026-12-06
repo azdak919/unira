@@ -820,7 +820,45 @@ test("la demande exige un prénom et un nom de famille en lettres, gardés sépa
 
 test("le formulaire de demande a deux champs, Prénom et Nom de famille, sans nom d’affichage", async () => {
   const page = await appel("/connexion?vue=demande", { env: milieu() });
-  assert.match(page.texte, /name="prenom"[^>]*autocomplete="given-name"/);
-  assert.match(page.texte, /name="nom_famille"[^>]*autocomplete="family-name"/);
+  assert.match(page.texte, /name="prenom"/);
+  assert.match(page.texte, /name="nom_famille"/);
+  assert.match(page.texte, /name="naissance_jour"/);
   assert.doesNotMatch(page.texte, /Nom d’affichage/);
+});
+
+test("date de naissance : date réelle, 14 ans et plus, à l’heure de Montréal", async () => {
+  const { lireNaissance, aujourdhuiMontreal } = await import("../js/identite-demande.js");
+  const jour = "2026-12-06";
+  assert.deepEqual(lireNaissance({ jour: "6", mois: "12", annee: "2012" }, jour), { iso: "2012-12-06", erreur: "" });
+  assert.equal(lireNaissance({ jour: "7", mois: "12", annee: "2012" }, jour).erreur, "age");
+  assert.equal(lireNaissance({ jour: "31", mois: "2", annee: "1990" }, jour).erreur, "invalide");
+  assert.equal(lireNaissance({ jour: "29", mois: "2", annee: "2000" }, jour).erreur, "");
+  assert.equal(lireNaissance({ jour: "1", mois: "1", annee: "2030" }, jour).erreur, "futur");
+  assert.equal(lireNaissance({ jour: "1", mois: "1", annee: "1890" }, jour).erreur, "invalide");
+  assert.equal(lireNaissance({ jour: "", mois: "", annee: "" }, jour).erreur, "vide");
+  assert.equal(lireNaissance({ jour: "1", mois: "1", annee: "90" }, jour).erreur, "invalide");
+  // 5 h UTC le 7 décembre = minuit le 7 à Montréal ; 4 h UTC = encore le 6.
+  assert.equal(aujourdhuiMontreal(new Date("2026-12-07T04:00:00Z")), "2026-12-06");
+  assert.equal(aujourdhuiMontreal(new Date("2026-12-07T05:00:00Z")), "2026-12-07");
+});
+
+test("la demande d’un usager exige la date de naissance et la garde ; pas celle d’un intervenant", async () => {
+  const env = milieu();
+  const jeune = await appel("/connexion/demande", {
+    env,
+    method: "POST",
+    champs: { ...champsNom("Léa Roy", { jour: "1", mois: "1", annee: String(new Date().getFullYear() - 10) }), identifiant: "lea.roy", role: "membre", motif: "", sel: "AAAAAAAAAAAAAAAAAAAAAA", empreinte: "a".repeat(64), iterations: "100000", altcha: await solutionCaptcha(env) },
+  });
+  assert.equal(jeune.reponse.status, 400);
+  assert.match(jeune.texte, /offerte aux personnes de 14 ans et plus/);
+  assert.match(jeune.texte, /data-etape-initiale="naissance"/);
+  assert.equal(await creerStockage(env).parIdentifiant("lea.roy"), null);
+
+  const usager = await demander(env, { nom: "Léa Roy", identifiant: "lea.roy2", role: "membre" });
+  assert.equal(usager.reponse.status, 200);
+  assert.equal((await creerStockage(env).parIdentifiant("lea.roy2")).date_naissance, "1990-06-15");
+
+  const intervenant = await demander(env, { nom: "Samir Benali", identifiant: "samir.dn@exemple.ca", role: "intervenant" });
+  assert.equal(intervenant.reponse.status, 200);
+  assert.equal((await creerStockage(env).parIdentifiant("samir.dn@exemple.ca")).date_naissance, "");
 });

@@ -26,8 +26,15 @@ export async function avecCaptcha(chemin, options, env) {
   return { ...options, champs: { ...options.champs, altcha: await solutionCaptcha(env) } };
 }
 
-// « Prénom Nom de famille » → champs prenom et nom_famille du formulaire de demande.
-export function champsNom(nom) {
+// « Prénom Nom de famille » → champs prenom et nom_famille du formulaire de demande,
+// plus une date de naissance d’adulte (exigée de l’usager, ignorée pour les autres).
+export function champsNom(nom, naissance = { jour: "15", mois: "6", annee: "1990" }) {
   const [prenom = "", ...reste] = String(nom ?? "").trim().split(/\s+/);
-  return { prenom, nom_famille: reste.join(" ") };
+  return {
+    prenom,
+    nom_famille: reste.join(" "),
+    naissance_jour: naissance.jour,
+    naissance_mois: naissance.mois,
+    naissance_annee: naissance.annee,
+  };
 }

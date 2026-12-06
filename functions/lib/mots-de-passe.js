@@ -2,7 +2,11 @@
    Poivre serveur, sel factice et comparaison en temps constant.
    Le PBKDF2 reste dans le navigateur : le serveur ne voit jamais le mot de passe. */
 
+import { lireNaissance, nettoyerPartieNom, partieNomValide } from "../../js/identite-demande.js";
 import { depuisHex, hmacHex, hmacOctets, identique, versBase64, versHex } from "./codec.js";
+
+// Règles d’identité partagées avec le navigateur.
+export { LONGUEUR_PARTIE_NOM, nettoyerPartieNom, partieNomValide } from "../../js/identite-demande.js";
 
 export const ITERATIONS = 100_000;
 export const LONGUEUR_MIN = 10;
@@ -64,28 +68,16 @@ function depuisBase64Longueur(texte) {
   }
 }
 
-// Prénom et nom de famille, en lettres : pas de pseudonyme, pas d’ambiguïté sur la personne.
-// Deux champs distincts, comme HumanName (given, family) de HL7 FHIR, pour les bases reliées plus tard.
-// Accents, espaces, traits d’union et apostrophes permis (Marie-Ève, O’Neil, Nguyen Van), comme
-// le recommande le W3C (« Personal names around the world ») ; aucune casse imposée.
-export const LONGUEUR_PARTIE_NOM = 50;
-const MOTIF_PARTIE_NOM = /^[\p{L}\p{M}]+(?:[ '’-][\p{L}\p{M}]+)*$/u;
-
-export function nettoyerPartieNom(valeur) {
-  return String(valeur ?? "").normalize("NFC").trim().replace(/\s+/g, " ");
-}
-
-export function partieNomValide(valeur) {
-  const propre = nettoyerPartieNom(valeur);
-  return [...propre].length <= LONGUEUR_PARTIE_NOM && MOTIF_PARTIE_NOM.test(propre);
-}
-
 export function validerDemande(champs) {
   const prenom = nettoyerPartieNom(champs.prenom);
   const nomFamille = nettoyerPartieNom(champs.nom_famille);
   const nom = [prenom, nomFamille].filter(Boolean).join(" ");
   const identifiant = normaliserIdentifiant(champs.identifiant);
   const role = champs.role === "intervenant" ? "intervenant" : champs.role === "membre" ? "membre" : "";
+  // Date de naissance : exigée de l’usager (14 ans et plus, homonymes) ; pas demandée aux intervenants.
+  const naissance = role === "membre"
+    ? lireNaissance({ jour: champs.naissance_jour, mois: champs.naissance_mois, annee: champs.naissance_annee }, champs.aujourdhui)
+    : { iso: "", erreur: "" };
   const motif = String(champs.motif ?? "").trim().replace(/\s+/g, " ");
   const empreinte = String(champs.empreinte ?? "").trim().toLowerCase();
   const sel = String(champs.sel ?? "").trim();
@@ -93,6 +85,7 @@ export function validerDemande(champs) {
   const nomOk = partieNomValide(prenom) && partieNomValide(nomFamille);
   const motifOk = [...motif].length <= 400 && !/[\u0000-\u001f]/.test(motif);
   const ok = nomOk
+    && !naissance.erreur
     && identifiantRecevable(identifiant)
     && (role === "membre" || role === "intervenant")
     && motifOk
@@ -102,6 +95,7 @@ export function validerDemande(champs) {
   return {
     ok,
     nomOk,
-    valeurs: { nom, prenom, nomFamille, identifiant, role, motif, sel, empreinte, iterations: ITERATIONS },
+    naissanceErreur: naissance.erreur,
+    valeurs: { nom, prenom, nomFamille, dateNaissance: naissance.iso, naissance: { jour: champs.naissance_jour ?? "", mois: champs.naissance_mois ?? "", annee: champs.naissance_annee ?? "" }, identifiant, role, motif, sel, empreinte, iterations: ITERATIONS },
   };
 }

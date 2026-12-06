@@ -2,6 +2,9 @@
    Pages de connexion et de demande de compte. */
 
 import { SANS_GESTIONNAIRE } from "../../js/gestionnaires.js";
+import { MESSAGES_NAISSANCE } from "../../js/identite-demande.js";
+
+const MOIS_NAISSANCE = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
 
 const CHAINES_ALTCHA = {
   label: "Je ne suis pas un robot",
@@ -233,7 +236,7 @@ export const STYLE = `
     .autres li strong { display: block; font-size: 0.9375rem; }
     label.champ { display: grid; gap: 0.25rem; margin: 0 0 0.75rem; font-weight: 600; min-width: 0; }
     .aide { font-size: 0.8125rem; font-weight: 400; }
-    input[type="text"], input[type="password"], input[type="email"], textarea {
+    input[type="text"], input[type="password"], input[type="email"], textarea, .date-naissance select {
       width: 100%;
       max-width: 100%;
       min-height: 2.75rem;
@@ -582,6 +585,10 @@ export const STYLE_DF = `
     .qr svg { width: min(12rem, 60vw); height: auto; border-radius: 0.5rem; }
     .cle-df { display: grid; gap: 0.25rem; justify-items: center; margin: 0.75rem 0 0; }
     .cle-df code { font: 600 1rem/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: 0.06em; overflow-wrap: anywhere; text-align: center; }
+    .date-naissance { display: grid; grid-template-columns: minmax(0, 5rem) minmax(0, 1fr) minmax(0, 6rem); gap: 0.5rem; margin: 0; padding: 0; border: 0; min-width: 0; }
+    .date-naissance legend { padding: 0; margin: 0 0 0.25rem; font-weight: 600; }
+    .date-naissance .champ { margin: 0; font-weight: 400; }
+    .date-naissance select { width: 100%; min-height: 2.75rem; }
     .codes-df { list-style: none; margin: 0 0 0.5rem; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 0.25rem 0.75rem; }
     .codes-df code { font: 400 0.9375rem/1.6 ui-monospace, SFMono-Regular, Menlo, monospace; }
     .choix-df { margin-top: 0.5rem; }
@@ -692,6 +699,7 @@ function texteAlerte(erreur, vue) {
   if (erreur === "origine") return "La demande n’a pas pu être envoyée depuis cette page. Rechargez-la, puis réessayez.";
   if (erreur === "nip-bloque") return "Trop d’essais : par sécurité, le NIP de ce téléphone est effacé. Connectez-vous avec votre mot de passe, puis choisissez un nouveau NIP.";
   if (erreur === "courriel") return "Entrez un courriel valide.";
+  if (String(erreur).startsWith("naissance-")) return MESSAGES_NAISSANCE[String(erreur).slice(10)] ?? MESSAGES_NAISSANCE.invalide;
   if (erreur === "nom") return "Entrez votre prénom et votre nom de famille, en lettres (traits d’union et apostrophes permis).";
   if (erreur === "lien-session") return "Reconnectez-vous pour renvoyer le lien.";
   if (erreur === "nip-efface") return "Le NIP de ce téléphone n’est plus valide. Connectez-vous avec votre mot de passe, puis choisissez un nouveau NIP.";
@@ -808,9 +816,15 @@ export function htmlConnexion({
   const etapeInitiale = !erreur ? "nom"
     : erreur === "courriel" ? "identifiant"
     : erreur === "nom" ? "nom"
+    : String(erreur).startsWith("naissance-") ? "naissance"
     : valeurs.nom && valeurs.identifiant && role ? "mot"
     : "nom";
   const estCourriel = role === "intervenant";
+  const naissance = {
+    jour: valeurs.naissance?.jour ?? valeurs.naissance_jour ?? "",
+    mois: valeurs.naissance?.mois ?? valeurs.naissance_mois ?? "",
+    annee: valeurs.naissance?.annee ?? valeurs.naissance_annee ?? "",
+  };
   const formulaireDemande = inscriptionsOuvertes
     ? `<form id="formulaire-demande" class="assistant" method="post" action="/connexion/demande" novalidate data-etape-initiale="${etapeInitiale}" ${SANS_GESTIONNAIRE}>
         <div class="progression" role="progressbar" aria-label="Progression de la demande" aria-valuemin="1" aria-valuemax="5" aria-valuenow="1" hidden><span></span></div>
@@ -818,10 +832,10 @@ export function htmlConnexion({
           <h2 id="titre-etape-nom" tabindex="-1">Prénom et nom</h2>
           <p class="aide">Tels qu’ils figurent sur vos pièces d’identité.</p>
           <label class="champ">Prénom
-            <input id="prenom-demande" name="prenom" type="text" autocomplete="given-name" autocapitalize="words" spellcheck="false" maxlength="50" value="${echapper(valeurs.prenom ?? "")}" required ${SANS_GESTIONNAIRE}>
+            <input id="prenom-demande" name="prenom" type="text" autocapitalize="words" spellcheck="false" maxlength="50" value="${echapper(valeurs.prenom ?? "")}" required ${SANS_GESTIONNAIRE}>
           </label>
           <label class="champ">Nom de famille
-            <input id="nom-famille-demande" name="nom_famille" type="text" autocomplete="family-name" autocapitalize="words" spellcheck="false" maxlength="50" value="${echapper(valeurs.nomFamille ?? valeurs.nom_famille ?? "")}" required ${SANS_GESTIONNAIRE}>
+            <input id="nom-famille-demande" name="nom_famille" type="text" autocapitalize="words" spellcheck="false" maxlength="50" value="${echapper(valeurs.nomFamille ?? valeurs.nom_famille ?? "")}" required ${SANS_GESTIONNAIRE}>
           </label>
         </section>
         <section class="etape" data-etape="type" aria-labelledby="titre-etape-type">
@@ -835,6 +849,25 @@ export function htmlConnexion({
             <label class="choix">
               <input type="radio" name="role" value="intervenant"${role === "intervenant" ? " checked" : ""} required>
               <span><strong>Intervenant</strong></span>
+            </label>
+          </fieldset>
+        </section>
+        <section class="etape" data-etape="naissance" data-usager aria-labelledby="titre-etape-naissance">
+          <h2 id="titre-etape-naissance" tabindex="-1">Date de naissance</h2>
+          <p class="aide">Unira est offerte aux personnes de 14 ans et plus. La date distingue aussi deux personnes du même nom.</p>
+          <fieldset class="date-naissance">
+            <legend class="sr-only">Date de naissance</legend>
+            <label class="champ">Jour
+              <input id="naissance-jour" name="naissance_jour" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="2" value="${echapper(naissance.jour)}" ${SANS_GESTIONNAIRE}>
+            </label>
+            <label class="champ">Mois
+              <select id="naissance-mois" name="naissance_mois" ${SANS_GESTIONNAIRE}>
+                <option value="">—</option>
+                ${MOIS_NAISSANCE.map((libelle, rang) => `<option value="${rang + 1}"${String(naissance.mois) === String(rang + 1) ? " selected" : ""}>${libelle}</option>`).join("")}
+              </select>
+            </label>
+            <label class="champ">Année
+              <input id="naissance-annee" name="naissance_annee" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="4" value="${echapper(naissance.annee)}" ${SANS_GESTIONNAIRE}>
             </label>
           </fieldset>
         </section>
