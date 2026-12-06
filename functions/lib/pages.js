@@ -173,7 +173,7 @@ const STYLE = `
       font-weight: 600;
       letter-spacing: -0.03em;
     }
-    .mention, .aide, .bandeau, small { color: var(--muted-foreground); }
+    .mention, .aide, small { color: var(--muted-foreground); }
     a { color: var(--md-sys-color-primary); }
     .pied-licence { margin: 0; color: var(--muted-foreground); font-size: 0.75rem; text-align: center; }
     .pied-licence a { color: inherit; }
@@ -359,7 +359,7 @@ const STYLE = `
     .erreur, [data-retour]:not(:empty) { background: var(--erreur-fond); color: var(--erreur-texte); }
     .succes { background: var(--succes-fond); color: var(--succes-texte); }
     [data-retour]:empty { display: none; }
-    .bandeau, .avis {
+    .avis {
       margin: 1rem 0 0;
       padding: 0.5rem 0.75rem;
       border-radius: var(--rayon-champ);
@@ -599,11 +599,6 @@ function coquille({ titre, corps, feuilles = "", scripts = "" }) {
 </html>`;
 }
 
-function bandeau(stockageTemporaire) {
-  if (!stockageTemporaire) return "";
-  return `<p class="bandeau">Stockage temporaire : les demandes restent dans la mémoire de cette instance.</p>`;
-}
-
 function texteAlerte(erreur, vue) {
   if (erreur === "identifiants") return "Identifiant ou mot de passe incorrect.";
   if (erreur === "attente") return "Votre demande de compte est en attente d’approbation. Vous pourrez vous connecter ici dès qu’elle aura été approuvée.";
@@ -682,7 +677,6 @@ export function htmlConnexion({
   vue = "connexion",
   valeurs = {},
   origine = "",
-  stockageTemporaire = false,
   inscriptionsOuvertes = true,
   appli = false,
   avisNip = "",
@@ -791,7 +785,6 @@ export function htmlConnexion({
       ${formulaireDemande}
     </div>
     ${nipDisponible ? "</div></details>" : ""}
-    ${bandeau(stockageTemporaire)}
   </main>
   <div class="pour-organismes">
     <details class="autres">

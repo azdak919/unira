@@ -138,7 +138,7 @@ Le mot de passe n’arrive jamais en clair. Le navigateur calcule PBKDF2-SHA256 
 
 La demande est enregistrée au statut `en_attente`. La personne ne peut pas ouvrir la démo tant qu’elle n’est pas approuvée. Si l’identifiant existe déjà, le message reste le même. Si `ADMIN_WEBHOOK_URL` est défini, une notification JSON part vers cette adresse avec le nom, le rôle et le lien `/admin`. Le mot de passe et le HMAC n’y figurent pas. Si les inscriptions sont fermées dans l’espace d’administration, l’onglet **Demander un compte** le dit clairement et le serveur refuse la demande.
 
-Sans liaison D1, les demandes restent dans la mémoire de l’instance et un bandeau l’indique. Elles disparaissent au redémarrage.
+Sans liaison D1, les demandes restent dans la mémoire de l’instance et disparaissent au redémarrage. Ce détail n’est pas affiché dans l’interface.
 
 ### Secrets et base
 

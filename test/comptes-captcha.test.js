@@ -242,7 +242,8 @@ test("la page de connexion montre la demande, ALTCHA en français et une politiq
   assert.match(page.texte, /src="\/vendor\/altcha\/altcha\.js"/);
   assert.match(page.texte, /src="\/js\/connexion-compte\.js"/);
   assert.doesNotMatch(page.texte, /src="https?:/);
-  assert.match(page.texte, /Stockage temporaire/);
+  assert.doesNotMatch(page.texte, /Stockage temporaire/);
+  assert.doesNotMatch(page.texte, /mémoire de cette instance/);
   assert.match(page.texte, /aria-label="Copyleft"/);
   assert.match(page.texte, /Charles Tison/);
   assert.doesNotMatch(page.texte, /tison\.pro|azdak-qc@proton\.me/i);
@@ -584,7 +585,7 @@ test("le propriétaire approuve, refuse, révoque, et la session du compte suit 
   assert.equal(ferme.reponse.headers.get("location"), "/connexion?acces=admin");
 });
 
-test("D1 conserve le HMAC, prévient le propriétaire et masque le bandeau", async () => {
+test("D1 conserve le HMAC et prévient le propriétaire", async () => {
   const base = await fauxD1();
   const appels = [];
   const attentes = [];

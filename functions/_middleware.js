@@ -207,7 +207,6 @@ function estNavigation(request, chemin) {
 function optionsPage(request, env) {
   return {
     origine: new URL(request.url).origin,
-    stockageTemporaire: !baseReliee(env),
   };
 }
 
@@ -1174,7 +1173,6 @@ function pageConnexion({
   valeurs,
   demandeEnregistree = false,
   origine = "",
-  stockageTemporaire = false,
   inscriptionsOuvertes = true,
   cookie = null,
   appli = false,
@@ -1191,7 +1189,6 @@ function pageConnexion({
     valeurs,
     demandeEnregistree,
     origine,
-    stockageTemporaire,
     inscriptionsOuvertes,
     appli,
     avisNip,
