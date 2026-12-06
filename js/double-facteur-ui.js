@@ -4,6 +4,7 @@
    secours (une seule fois). Le serveur garde le secret scellé dans le jeton jusqu’à la confirmation. */
 
 import { qrcode } from "../vendor/qrcode/qrcode.js";
+import { brancherActionsCodes, brancherCopieCle } from "./codes-secours.js";
 
 export function uriOtpauth(cle, etiquette) {
   const nom = encodeURIComponent(String(etiquette || "compte").trim() || "compte");
@@ -60,15 +61,11 @@ export async function preparerBloc(bloc, etiquetteCourante = () => "") {
   bloc.dataset.pret = "oui";
   bloc.dataset.codes = donnees.codes.join("\n");
   bloc._redessiner = dessiner;
-  const copier = bloc.querySelector("[data-df-copier]");
-  copier?.addEventListener("click", async () => {
-    try {
-      await navigator.clipboard.writeText(bloc.dataset.codes);
-      copier.textContent = "Copiés";
-    } catch {
-      copier.textContent = "Copie impossible";
-    }
+  brancherActionsCodes(bloc, {
+    lireCodes: () => bloc.dataset.codes.split("\n"),
+    lireUtilisateur: () => etiquetteCourante() || bloc.dataset.etiquette || "",
   });
+  brancherCopieCle(bloc, () => donnees.cle);
   return true;
 }
 
@@ -85,6 +82,14 @@ export function blocComplet(bloc) {
   if (!conserve) return "Confirmez que vous avez conservé les codes de secours.";
   if (!/^[0-9]{6}$/.test(code)) return "Entrez le code à 6 chiffres affiché par l’application.";
   return "";
+}
+
+// Codes affichés par le serveur (nouveaux codes de secours) : mêmes actions.
+for (const zone of document.querySelectorAll("[data-df-codes-fixes]")) {
+  brancherActionsCodes(zone, {
+    lireCodes: () => [...zone.querySelectorAll("[data-df-codes] code")].map((c) => c.textContent.trim()),
+    lireUtilisateur: () => zone.dataset.utilisateur || "",
+  });
 }
 
 // Pages /connexion/2fa et /compte/double-facteur : le bloc se prépare à l’ouverture.

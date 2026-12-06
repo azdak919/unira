@@ -4,7 +4,7 @@
 
 import { SANS_GESTIONNAIRE } from "../../js/gestionnaires.js";
 import { EVENEMENTS_COMPTE } from "./journal-compte.js";
-import { coquille, echapper, htmlBlocDoubleFacteur, htmlEnteteCarte } from "./pages.js";
+import { coquille, echapper, htmlActionsCodes, htmlBlocDoubleFacteur, htmlEnteteCarte } from "./pages.js";
 import { libelleRole } from "./roles.js";
 
 const STYLE_COMPTE = `
@@ -196,9 +196,9 @@ export function htmlCompteMotDePasse({ compte, doubleFacteur, erreur = "", succe
 export function htmlCompteDoubleFacteur({ compte, active, obligatoire, erreur = "", succes = "", codes = null }) {
   let corps = `<h1>Double authentification</h1>${alerte(erreur, succes)}`;
   if (codes) {
-    corps += `<section class="bloc-df"><h2>Codes de secours</h2>
-      <ul class="codes-df">${codes.map((code) => `<li><code>${echapper(code)}</code></li>`).join("")}</ul>
-      <p class="aide">Affichés une seule fois.</p></section>`;
+    corps += `<section class="bloc-df" data-df-codes-fixes data-utilisateur="${echapper(compte.identifiant)}"><h2>Codes de secours</h2>
+      <ul class="codes-df" data-df-codes>${codes.map((code) => `<li><code>${echapper(code)}</code></li>`).join("")}</ul>
+      ${htmlActionsCodes()}</section>`;
   }
   if (!active) {
     corps += `<form method="post" action="/compte/double-facteur" ${SANS_GESTIONNAIRE}>

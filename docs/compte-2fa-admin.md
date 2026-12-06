@@ -27,6 +27,8 @@ Il n’y a pas d’envoi de courriel de confirmation à la nouvelle adresse : l�
 - Méthode ouverte : TOTP, RFC 6238 (HMAC-SHA1, 6 chiffres, période de 30 s), calculé avec Web Crypto, sans bibliothèque. Compatible avec Aegis, 2FAS, Google Authenticator, Bitwarden. Code QR dessiné dans le navigateur par qrcode-generator (MIT), et clé à saisir à la main.
 - Tolérance de ± 1 période. Un code déjà accepté ne sert pas deux fois (garde atomique `totp_dernier`).
 - Dix codes de secours à usage unique, affichés une seule fois, conservés sous forme d’empreintes HMAC.
+- Conservation des codes (étape du code QR à la demande de compte, activation et renouvellement dans Gérer votre compte) : **Copier**, **Télécharger** (`.txt`) et **Imprimer** (feuille propre via `@media print` : titre, nom d’utilisateur, date, codes avec une case à cocher ; tout le reste de la page est masqué, noir sur blanc même en thème sombre). La clé à saisir a son bouton **Copier la clé**. La copie passe par l’API Clipboard (repli `execCommand` hors contexte sécurisé) et une confirmation brève de type snackbar Material (zone de statut `aria-live="polite"`). Tout est fait dans le navigateur (`js/codes-secours.js`) : rien ne transite par le serveur, aucune dépendance ajoutée.
+- Pas d’archive chiffrée (ZIP) : voir « Pourquoi pas d’archive chiffrée » ci-dessous.
 - Le secret TOTP est chiffré (AES-GCM) avec une clé dérivée du poivre ; il n’apparaît ni en clair dans la base ni dans les journaux.
 - Essais limités par `functions/lib/limite.js` (règles `code` et `amorce`).
 - À la demande de compte, l’étape fait partie de la création et ne peut pas être sautée. Un compte existant qui l’exige sans l’avoir configurée la configure à sa prochaine connexion, avant tout le reste.
@@ -64,3 +66,15 @@ Migration : `schema/003_compte.sql`, appliquée aussi automatiquement au premier
 | `RESEND_API_KEY` | Autre voie gratuite : sans `COURRIEL_EXPEDITEUR`, l’expéditeur d’essai de Resend n’écrit qu’au titulaire du compte Resend. |
 
 Cloudflare Email Sending est gratuit sur le forfait Workers Free pour les adresses de destination vérifiées du compte. Il exige un domaine dont la zone est dans Cloudflare : `le-radar.ca` est actuellement servi par d’autres serveurs de noms, donc Email Routing ne peut pas y être activé tel quel.
+
+## Pourquoi pas d’archive chiffrée
+
+Normes consultées : NIST SP 800-63B-4 (les codes de récupération sont des secrets à consulter, « look-up secrets », générés aléatoirement, à usage unique, conservés hachés côté serveur, remis dans une session authentifiée), OWASP Multifactor Authentication Cheat Sheet (prévoir une procédure sûre de réinitialisation ; les personnes se verrouillent quand elles perdent un facteur). Google, GitHub et Proton remettent les codes à copier, télécharger en `.txt` et imprimer.
+
+Une archive ZIP chiffrée avec le mot de passe du compte n’est pas retenue :
+
+- ZIP AES-256 : l’Explorateur de Windows 11 et Archive Utility (macOS) ne l’ouvrent pas ; Fichiers (iOS) ne gère pas les archives protégées ; Files by Google (Android) n’extrait que les ZIP sans mot de passe. Il faudrait installer 7-Zip, Keka ou ZArchiver, ce qui est hors de portée de la clientèle visée (itinérance, grande précarité, appareils prêtés ou partagés).
+- ZipCrypto, le seul chiffrement ouvert nativement par Windows, est cassé depuis 1994.
+- Les codes servent à récupérer l’accès quand le mot de passe est oublié : un fichier chiffré avec ce mot de passe serait alors illisible, au moment précis où il sert.
+
+La feuille imprimée est le support le plus robuste pour cette clientèle : elle ne dépend ni d’un appareil, ni d’un mot de passe, ni d’un logiciel. Le `.txt` téléchargé reste en clair sur l’appareil : à éviter sur un appareil partagé, d’où l’impression.

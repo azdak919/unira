@@ -8,7 +8,8 @@
 
 import http from "node:http";
 import { existsSync, mkdirSync } from "node:fs";
-import { readFile } from "node:fs/promises";
+import { spawnSync } from "node:child_process";
+import { readFile, readFile as lire, writeFile } from "node:fs/promises";
 import { extname, join, normalize } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -94,6 +95,7 @@ async function contexte(largeur, sombre = false) {
     locale: "fr-CA",
     colorScheme: sombre ? "dark" : "light",
     deviceScaleFactor: 2,
+    permissions: ["clipboard-read", "clipboard-write"],
   });
 }
 
@@ -119,6 +121,49 @@ async function resoudreAltcha(page, portee) {
   await page.waitForFunction((selecteur) => (document.querySelector(selecteur)?.value ?? document.querySelector(`${selecteur} input[name=altcha]`)?.value ?? "") !== "" || Boolean(document.querySelector(`${portee} input[name=altcha]`)?.value), portee, { timeout: 30000 }).catch(() => {});
 }
 
+
+/* Copier la clé, copier / télécharger / imprimer les codes de secours. */
+async function actionsCodes(page, nom, cle, codes) {
+  await page.evaluate(() => { window.__impressions = 0; window.print = () => { window.__impressions += 1; }; });
+  const snack = page.locator(".snackbar");
+  await page.click("#panneau-demande [data-df-copier-cle]");
+  await page.waitForFunction(() => document.querySelector(".snackbar")?.classList.contains("visible") && document.querySelector(".snackbar").textContent === "Clé copiée");
+  verifier(await page.evaluate(() => navigator.clipboard.readText()) === cle, `${nom} : la clé copiée est la clé sans espaces`);
+  verifier(await snack.getAttribute("role") === "status" && await snack.getAttribute("aria-live") === "polite", `${nom} : la confirmation est une zone de statut`);
+  await attendre(400);
+  if (CAPTURES) await page.screenshot({ path: join(CAPTURES, `${nom}-inscription-cle-copiee.png`) });
+  await page.click("#panneau-demande [data-df-copier]");
+  await page.waitForFunction(() => document.querySelector(".snackbar").textContent === "Codes copiés");
+  verifier((await page.evaluate(() => navigator.clipboard.readText())).split("\n").join(",") === codes.join(","), `${nom} : les dix codes sont copiés`);
+  const [telechargement] = await Promise.all([page.waitForEvent("download"), page.click("#panneau-demande [data-df-telecharger]")]);
+  const chemin = await telechargement.path();
+  const fichier = await lire(chemin, "utf8");
+  verifier(/^unira-codes-de-secours-\d{4}-\d{2}-\d{2}\.txt$/.test(telechargement.suggestedFilename()), `${nom} : fichier ${telechargement.suggestedFilename()}`);
+  verifier(codes.every((c) => fichier.includes(c)) && fichier.includes("Nom d’utilisateur : samir@exemple.ca") && /Date : \d{4}-\d{2}-\d{2}/.test(fichier), `${nom} : le .txt contient les codes, le nom d’utilisateur et la date`);
+  verifier(!fichier.includes(cle), `${nom} : le .txt ne contient pas la clé`);
+  await page.click("#panneau-demande [data-df-imprimer]");
+  verifier(await page.evaluate(() => window.__impressions) === 1, `${nom} : window.print est appelé une fois`);
+  const feuille = await page.evaluate(() => document.querySelector(".feuille-impression")?.innerText ?? "");
+  verifier(codes.every((c) => feuille.includes(c)) && feuille.includes("samir@exemple.ca") && /\d{4}-\d{2}-\d{2}/.test(feuille), `${nom} : la feuille porte les codes, le nom d’utilisateur et la date`);
+  await page.emulateMedia({ media: "print" });
+  const visibles = await page.evaluate(() => [...document.body.children].filter((e) => getComputedStyle(e).display !== "none" && !e.matches("script")).map((e) => e.className || e.tagName));
+  verifier(visibles.length === 1 && visibles[0] === "feuille-impression", `${nom} : à l’impression, seule la feuille est visible (${visibles.join(",")})`);
+  const couleurs = await page.evaluate(() => { const f = document.querySelector(".feuille-impression"); return [getComputedStyle(f).color, getComputedStyle(document.body).backgroundColor]; });
+  verifier(couleurs[0] === "rgb(0, 0, 0)" && couleurs[1] === "rgb(255, 255, 255)", `${nom} : noir sur blanc à l’impression, même en thème sombre`);
+  const pdf = await page.pdf({ width: "412px", height: "915px", printBackground: false });
+  if (CAPTURES) {
+    const fichierPdf = join(CAPTURES, `${nom}-impression.pdf`);
+    await writeFile(fichierPdf, pdf);
+    const sortie = spawnSync("pdftoppm", ["-png", "-r", "110", "-f", "1", "-l", "1", "-singlefile", fichierPdf, join(CAPTURES, `${nom}-impression`)]);
+    if (sortie.status !== 0) console.log("aperçu PNG de l’impression non produit (pdftoppm absent)");
+  }
+  const texte = spawnSync("pdftotext", ["-layout", "-", "-"], { input: pdf, encoding: "utf8" });
+  if (texte.status === 0) {
+    verifier(codes.every((c) => texte.stdout.includes(c)) && !/Double authentification|Demander un compte|Connexion/.test(texte.stdout), `${nom} : le PDF d’impression ne contient que la feuille`);
+  }
+  await page.emulateMedia({ media: "screen" });
+}
+
 /* 1. Demande d’un compte intervenant : la double authentification fait partie de la création. */
 async function inscription(largeur, sombre, nom) {
   const ctx = await contexte(largeur, sombre);
@@ -139,6 +184,7 @@ async function inscription(largeur, sombre, nom) {
   verifier(rectQr && rectQr.width > 120 && rectQr.width < 260, `${nom} : le code QR est lisible (${Math.round(rectQr?.width || 0)} px)`);
   await page.locator("#panneau-demande [data-df]").scrollIntoViewIfNeeded();
   await capture(page, `${nom}-inscription-qr`);
+  await actionsCodes(page, nom, cle, codes);
   await page.fill("#mot-demande", MOT);
   await page.fill("#confirmation-demande", MOT);
   // Sans la case des codes de secours ni le code, l’envoi est refusé dans la page.
