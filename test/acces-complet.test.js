@@ -67,14 +67,14 @@ function groupe(initial = {}) {
 function ordre(html) {
   const marques = [
     "data-acces-complet",
+    'value="courriel"',
+    'value="textos"',
+    'value="telephone"',
+    'value="coffre"',
     'value="courrier"',
-    'value="papiers"',
     'value="agenda"',
     'value="demarches"',
-    'value="messages"',
     'value="notes"',
-    'value="textos"',
-    'value="autre"',
   ];
   let dernier = -1;
   for (const marque of marques) {
@@ -82,7 +82,6 @@ function ordre(html) {
     assert.ok(index > dernier, marque);
     dernier = index;
   }
-  assert.equal(html.includes('value="autre" data-acces-standard'), false);
 }
 
 test("cocher Accès complet aligne les accès standards et laisse Autre de côté", () => {
@@ -131,23 +130,27 @@ test("cocher Accès complet aligne les accès standards et laisse Autre de côt�
 });
 
 test("chaque formulaire d’accès couvert place Accès complet en tête", () => {
-  for (const legende of ["Accès couverts par ce consentement", "Accès couverts"]) {
+  for (const legende of ["Modules", "Accès couverts"]) {
     const html = htmlAccesCouverts({ nom: "essai", legende });
     assert.match(html, new RegExp(`<legend>${legende}</legend>`));
     ordre(html);
     assert.match(html, /Accès complet/);
-    assert.match(html, /rappels par messagerie texte/);
-    assert.match(html, /Lire les messages \(courriel et messagerie texte\)/);
-    assert.match(html, /y compris lire les messages/);
-    assert.match(html, /data-precision-pour="essai" hidden/);
+    for (const libelle of ["Courriel", "Messagerie texte", "Téléphone et boîte vocale", "Coffre-fort", "Courrier", "Agenda", "Démarches", "Notes"]) {
+      assert.match(html, new RegExp(`<span>${libelle}</span>`));
+    }
+    assert.doesNotMatch(html, /Autre|Précision|y compris/);
   }
   const page = htmlRecueilConsentement({
     personneId: "mathieu",
     date: "2026-12-04",
     durees: DUREES_ACCES,
     motifs: CHOIX["motifs-acces"],
+    organisme: "Maison des Berges",
   });
   assert.equal(page.match(/data-acces-complet/g).length, 1);
+  assert.match(page, /data-acces-equipe[^>]*>/);
+  assert.match(page, /<input type="checkbox" name="equipe" value="1" checked data-acces-equipe>/);
+  assert.match(page, /Équipe de Maison des Berges/);
   assert.equal(page.match(/<form/g).length, 1);
   assert.match(page, /En personne, maintenant/);
   assert.match(page, /En ligne, dans son espace/);
@@ -156,7 +159,7 @@ test("chaque formulaire d’accès couvert place Accès complet en tête", () =>
   ordre(page);
   const app = readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
   const ui = readFileSync(new URL("../js/consentement-ui.js", import.meta.url), "utf8");
-  assert.match(ui, /htmlAccesCouverts\(\{ nom: "acces", legende: "Accès couverts par ce consentement" \}\)/);
+  assert.match(ui, /htmlAccesCouverts\(\{ nom: "acces", legende: "Modules", icone \}\)/);
   assert.match(app, /appliquerAccesComplet/);
   assert.match(app, /rendezVousVisible/);
   assert.doesNotMatch(`${page}\n${app}`, /tison\.pro/i);
@@ -320,7 +323,7 @@ test("le formulaire à signer et le PDF nomment l’accès complet sans répéte
     acces: envoi.acces,
   });
   assert.match(ecran, /Lire et signer/);
-  assert.match(ecran, /Accès complet\.<br>Courrier, papiers, agenda, démarches, notes, lecture des messages \(courriel et messagerie texte\) et envoi de rappels par messagerie texte\./);
+  assert.match(ecran, /Accès complet\.<br>Courriel, messagerie texte, téléphone et boîte vocale, coffre-fort, courrier, agenda, démarches et notes\./);
   assert.match(ecran, /Aussi : Boîte vocale/);
   assert.equal(ecran.match(/Accès complet/g).length, 1);
   assert.doesNotMatch(ecran, /Courrier, Papiers, Agenda, Démarches/);
@@ -335,8 +338,7 @@ test("le formulaire à signer et le PDF nomment l’accès complet sans répéte
   assert.match(signe.acces.charge, /complet=oui/);
   const pdf = Buffer.from(signe.document.contenuLocal.split(",")[1], "base64").toString("latin1");
   assert.match(pdf, /Acc\\350s complet\./);
-  assert.match(pdf, /Courrier, papiers, agenda, d\\351marches, notes, lecture des messages \\\(courriel et/);
-  assert.match(pdf, /envoi de rappels par messagerie texte\./);
+  assert.match(pdf, /Courriel, messagerie texte, t\\351l\\351phone et bo\\356te vocale, coffre-fort, courrier,/);
   assert.match(pdf, /Aussi : Bo\\356te vocale\./);
   assert.doesNotMatch(pdf, /Courrier, Papiers, Agenda, D/);
   assert.match(texteConsentement({

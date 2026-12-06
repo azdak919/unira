@@ -333,7 +333,7 @@ test("l’interface nomme le dépôt, l’envoi et la signature sans anglicisme"
   assert.match(page, /Comment la personne consent/);
   assert.match(page, /Passer à la signature/);
   assert.match(page, /id="apercu-depot"/);
-  assert.match(page, /Accès couverts/);
+  assert.match(page, /<legend>Modules<\/legend>/);
   assert.match(page, /value="autre"/);
   assert.match(page, /Nom du document/);
   const ecran = htmlEcranSignature({
