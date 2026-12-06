@@ -584,6 +584,33 @@ export const STYLE_DF = `
     .codes-df { list-style: none; margin: 0 0 0.5rem; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 0.25rem 0.75rem; }
     .codes-df code { font: 400 0.9375rem/1.6 ui-monospace, SFMono-Regular, Menlo, monospace; }
     .choix-df { margin-top: 0.5rem; }
+    .actions-df { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.5rem; margin: 0 0 0.5rem; }
+    .actions-df button { margin-top: 0; padding-inline: 0.25rem; font-size: 0.875rem; }
+    @media (max-width: 22.5rem) { .actions-df { grid-template-columns: 1fr; } }
+    .bloc-df > button[data-df-copier-cle] { margin-top: 0.5rem; }
+    .snackbar {
+      position: fixed; z-index: 30; left: 50%; bottom: max(1rem, env(safe-area-inset-bottom));
+      transform: translate(-50%, 1rem); opacity: 0; pointer-events: none;
+      box-sizing: border-box; width: max-content; max-width: calc(100vw - 2rem); min-height: 3rem; display: flex; align-items: center;
+      padding: 0.5rem 1rem; border-radius: 0.25rem; background: var(--foreground); color: var(--background);
+      font-size: 0.875rem; line-height: 1.43; box-shadow: 0 3px 5px -1px rgba(0,0,0,.2), 0 6px 10px rgba(0,0,0,.14), 0 1px 18px rgba(0,0,0,.12);
+      transition: opacity 150ms ease, transform 150ms ease;
+    }
+    .snackbar.visible { opacity: 1; transform: translate(-50%, 0); }
+    @media (prefers-reduced-motion: reduce) { .snackbar { transition: none; } }
+    .feuille-impression { display: none; }
+    @media print {
+      @page { margin: 12mm; }
+      body > *:not(.feuille-impression) { display: none !important; }
+      html, body { background: #fff !important; color: #000 !important; }
+      .feuille-impression { display: block; color: #000; background: #fff; font-family: system-ui, sans-serif; }
+      .feuille-impression h1 { font-size: 20pt; margin: 0 0 12pt; color: #000; }
+      .feuille-impression p { font-size: 12pt; margin: 0 0 4pt; }
+      .feuille-codes { list-style: none; margin: 18pt 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(130pt, 1fr)); gap: 10pt 18pt; }
+      .feuille-codes li { display: flex; align-items: center; gap: 8pt; break-inside: avoid; }
+      .feuille-codes code { font: 600 14pt/1.4 ui-monospace, Menlo, Consolas, monospace; color: #000; letter-spacing: 0.02em; white-space: nowrap; }
+      .feuille-codes .case { flex: none; width: 11pt; height: 11pt; border: 1.5pt solid #000; border-radius: 2pt; }
+    }
 `;
 
 export function coquille({ titre, corps, feuilles = "", scripts = "" }) {
@@ -830,6 +857,15 @@ export function htmlConnexion({
   });
 }
 
+/** Copier, télécharger (.txt) et imprimer les codes de secours. Branché par js/codes-secours.js. */
+export function htmlActionsCodes() {
+  return `<div class="actions-df" role="group" aria-label="Codes de secours">
+        <button type="button" class="secondaire" data-df-copier>Copier</button>
+        <button type="button" class="secondaire" data-df-telecharger>Télécharger</button>
+        <button type="button" class="secondaire" data-df-imprimer>Imprimer</button>
+      </div>`;
+}
+
 /** Bloc de configuration de la double authentification (QR, clé à saisir, codes de secours, code de confirmation).
  *  Rempli par js/double-facteur-ui.js. Les champs portent jeton_2fa et code_2fa. */
 export function htmlBlocDoubleFacteur({ auto = false, etiquette = "", masque = false } = {}) {
@@ -838,9 +874,10 @@ export function htmlBlocDoubleFacteur({ auto = false, etiquette = "", masque = f
       <p class="etape-df">1. Scannez le code avec votre application</p>
       <div class="qr" data-df-qr></div>
       <p class="cle-df"><span class="aide">Clé à saisir</span><code data-df-cle></code></p>
+      <button type="button" class="secondaire" data-df-copier-cle>Copier la clé</button>
       <p class="etape-df">2. Conservez vos codes de secours</p>
       <ul class="codes-df" data-df-codes></ul>
-      <button type="button" class="secondaire" data-df-copier>Copier les codes</button>
+      ${htmlActionsCodes()}
       <label class="choix choix-df"><input type="checkbox" name="conserve" value="oui" data-df-conserve><span>J’ai conservé mes codes de secours</span></label>
       <p class="etape-df">3. Entrez le code à 6 chiffres</p>
       <input type="hidden" name="jeton_2fa" data-df-jeton>

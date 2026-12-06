@@ -198,7 +198,7 @@ function estActifPublic(chemin) {
   if (chemin.includes("..") || chemin.includes("%") || chemin.includes("\\")) return false;
   if (chemin === "/js/connexion-compte.js" || chemin === "/js/theme-connexion.js" || chemin === "/js/admin.js" || chemin === "/favicon.svg") return true;
   // Double authentification et réglages du compte : scripts de la page de connexion et de /compte.
-  if (chemin === "/js/derivation.js" || chemin === "/js/double-facteur-ui.js" || chemin === "/js/compte.js" || chemin === "/vendor/qrcode/qrcode.js") return true;
+  if (chemin === "/js/derivation.js" || chemin === "/js/double-facteur-ui.js" || chemin === "/js/codes-secours.js" || chemin === "/js/compte.js" || chemin === "/vendor/qrcode/qrcode.js") return true;
   // Application installée : le navigateur lit le manifeste et les icônes sans cookie ;
   // le service worker et la page du NIP doivent se charger avant toute session.
   if (chemin === "/manifest.webmanifest" || chemin === "/sw.js" || chemin === "/js/nip.js") return true;
