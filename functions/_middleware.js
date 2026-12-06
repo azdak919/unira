@@ -195,7 +195,10 @@ function identifiantsPresents(env) {
 function estPageSortie(chemin) {
   return chemin === "/sortie" || chemin === "/sortie/index.html"
     // Les licences sont publiques : l’AGPL veut qu’on puisse les lire sans compte.
-    || chemin === "/licences" || chemin === "/licences/" || chemin === "/licences/index.html";
+    || chemin === "/licences" || chemin === "/licences/" || chemin === "/licences/index.html"
+    // Politique de confidentialité (art. 8.2 de la Loi P-39.1) et conditions : lisibles avant de demander un compte.
+    || chemin === "/confidentialite" || chemin === "/confidentialite/" || chemin === "/confidentialite/index.html"
+    || chemin === "/conditions" || chemin === "/conditions/" || chemin === "/conditions/index.html";
 }
 
 function estActifPublic(chemin) {
@@ -592,6 +595,7 @@ async function traiterDemande(contexte) {
     naissance_jour: formulaire.get("naissance_jour"),
     naissance_mois: formulaire.get("naissance_mois"),
     naissance_annee: formulaire.get("naissance_annee"),
+    age14: formulaire.get("age14"),
     identifiant: formulaire.get("identifiant"),
     role: formulaire.get("role"),
     motif: formulaire.get("motif"),

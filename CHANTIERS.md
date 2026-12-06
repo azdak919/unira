@@ -239,23 +239,26 @@ Si le serveur refuse ou ne répond pas, le client garde la copie locale et rées
 
 ## Conformité Loi 25 et sécurité
 
-Issue : [#89](https://github.com/azdak919/unira/issues/89). Audit du 5 décembre 2026. Ce n’est pas un avis juridique.
+Issue : [#89](https://github.com/azdak919/unira/issues/89). Audit du 5 décembre 2026, décisions de Charles du 6 décembre 2026. Ce n’est pas un avis juridique.
 
 ### Où lire
 
 - [docs/audit-vie-privee.md](docs/audit-vie-privee.md) : tableau des constats (statut, gravité, source officielle).
 - [docs/efvp-brouillon.md](docs/efvp-brouillon.md) : brouillon d’EFVP **à valider** par le responsable ; contient le gabarit du registre des incidents.
+- [docs/juridique/](docs/juridique/) : brouillons **à valider** : [politique de confidentialité](docs/juridique/politique-confidentialite.md) et [conditions d’utilisation](docs/juridique/conditions-utilisation.md) (publiées en brouillon à `/confidentialite/` et `/conditions/`, générées par `node scripts/generer-pages-legales.mjs`), [gouvernance des renseignements personnels](docs/juridique/politique-gouvernance-rp.md), [gestion des incidents](docs/juridique/politique-incidents.md), [registre des incidents](docs/juridique/registre-incidents.md).
 
 ### Fait
 
 - En-têtes de sécurité de toutes les réponses : CSP applicative sans hôte tiers, avec empreintes des scripts en ligne calculées à la volée ; `Referrer-Policy: no-referrer` ; HSTS d’un an sans `includeSubDomains` ; `Permissions-Policy` ; `Access-Control-Allow-Origin` retiré.
 - Contrôle en CI : `test/en-tetes-securite.test.js` et `e2e/en-tetes.mjs` (zéro violation de CSP, zéro requête vers un autre hôte, après connexion, côté usager et côté intervenant).
 - Constaté conforme : aucune police ni aucun script tiers, aucun outil d’analyse, aucun secret dans le dépôt.
+- Décisions du 6 décembre 2026 appliquées : 14 ans et plus (date de naissance de l’usager, case « J’ai 14 ans ou plus » de l’intervenant, refus côté serveur) ; formulaire public gardé avec l’avis court et replié de l’art. 8 ; `tison.pro` et le nom Charles Tison permis dans Unira. Contrôle : `e2e/avis-age-confidentialite.mjs` (CI) et `test/documents-juridiques.test.js`.
 
 ### Reste (voir la liste à cocher de l’issue)
 
-- Décisions de Charles : âge et consentement parental (art. 4.1), formulaire public de demande de compte et information à la collecte (art. 8), responsable de la protection des renseignements personnels (art. 3.1), courriel de `/licences/`.
-- Documents à faire valider : EFVP, politique de gouvernance, procédure d’incidents et registre, durées de conservation, ententes écrites (art. 17).
+- Décision de Charles : désigner le responsable de la protection des renseignements personnels (art. 3.1) ; chaque document a un champ **[À COMPLÉTER]**, puis publier son titre et ses coordonnées.
+- Documents à faire valider par une personne juriste, puis à faire approuver par le responsable : politique de confidentialité, conditions, gouvernance, incidents, registre ; à compléter : nom de l’entité, emplacements réels de Cloudflare D1 et de Resend, durées de conservation, délais internes d’incident, loi applicable et tribunaux. Retirer le bandeau « Brouillon à valider » des pages publiques une fois validées.
+- EFVP et ententes écrites avec les fournisseurs (art. 17).
 - À la bascule de production : RLS PostgreSQL, Argon2id, jeton hors de l’adresse, réglages Cloudflare à vérifier, analyse de secrets, stockage des signalements au Québec.
 
 ### Règles qui découlent de l’audit
@@ -263,6 +266,7 @@ Issue : [#89](https://github.com/azdak919/unira/issues/89). Audit du 5 décembre
 - Aucun hôte tiers dans la CSP : tout composant s’auto-héberge dans `vendor/` ou `fonts/`.
 - Toute nouvelle page HTML avec un script en ligne reste couverte par l’empreinte calculée ; ne pas ajouter `unsafe-inline` aux scripts.
 - Ne jamais ajouter d’analytique, d’enregistrement de session ni de service tiers sans EFVP préalable (art. 3.3 et 17).
+- Toute nouvelle collecte de renseignements ou tout nouveau fournisseur : mettre à jour `docs/juridique/politique-confidentialite.md`, relancer `node scripts/generer-pages-legales.mjs` (un test échoue sinon) et l’avis replié de la demande de compte.
 
 ## Accès par module et journal des accès
 

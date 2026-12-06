@@ -5167,7 +5167,7 @@ h3 > a.nom-lien {
 .outils-demo-corps { display: grid; justify-items: start; gap: 0.125rem; }
 .outils-demo-corps .lien-texte { min-height: 44px; }
 .pied-licence { margin: 0; color: var(--muted-foreground); font-size: 0.75rem; }
-.pied-licence a { color: inherit; display: inline-flex; align-items: center; min-height: 1.5rem; }
+.pied-licence a { color: inherit; display: inline-flex; align-items: center; min-height: 2.75rem; }
 .symbole-copyleft { display: inline-block; transform: scaleX(-1); }
 
 /* Revue UI : tout repli ressemble à un bouton, avec un chevron. */

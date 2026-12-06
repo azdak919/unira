@@ -189,7 +189,7 @@ async function demander(env, champs, extra = {}) {
     env,
     method: "POST",
     champs: {
-      ...champsNom(champs.nom),
+      ...champsNom(champs.nom, undefined, { age14: champs.sansAge14 ? null : "oui" }),
       identifiant: champs.identifiant,
       role: champs.role,
       motif: champs.motif ?? "",
@@ -259,7 +259,8 @@ test("la page de connexion montre la demande, ALTCHA en français et une politiq
   assert.doesNotMatch(page.texte, /mémoire de cette instance/);
   assert.match(page.texte, /aria-label="Copyleft"/);
   assert.match(page.texte, /Charles Tison/);
-  assert.doesNotMatch(page.texte, /tison\.pro|azdak-qc@proton\.me/i);
+  // Seul le contact d’Unira (charles@tison.pro) peut figurer, dans l’avis à la collecte (exception d’Unira, CHANTIERS.md).
+  assert.doesNotMatch(page.texte.replaceAll("charles@tison.pro", ""), /tison\.pro|azdak-qc@proton\.me/i);
   const politique = page.reponse.headers.get("content-security-policy");
   assert.match(politique, /script-src 'self'/);
   assert.match(politique, /form-action 'self'/);
@@ -905,4 +906,54 @@ test("la vérification du code est limitée et refuse une autre origine", async 
     derniere = await appel("/connexion/2fa/verifier", { env, method: "POST", champs: { jeton_2fa: double.jeton, code_2fa: "000000" } });
   }
   assert.equal(derniere.reponse.status, 429);
+});
+
+test("âge minimal de 14 ans : la limite exacte, côté serveur, pour l’usager", () => {
+  const base = { ...champsNom("Léa Roy"), identifiant: "lea.roy", role: "membre", motif: "", sel: "AAAAAAAAAAAAAAAAAAAAAA", empreinte: "a".repeat(64), iterations: "100000", aujourdhui: "2026-12-06" };
+  const le14 = validerDemande({ ...base, naissance_jour: "6", naissance_mois: "12", naissance_annee: "2012" });
+  assert.equal(le14.ok, true);
+  assert.equal(le14.valeurs.dateNaissance, "2012-12-06");
+  const veille = validerDemande({ ...base, naissance_jour: "7", naissance_mois: "12", naissance_annee: "2012" });
+  assert.equal(veille.ok, false);
+  assert.equal(veille.naissanceErreur, "age");
+  // Aucune date : refusée aussi (la case d’âge n’y supplée pas).
+  const sansDate = validerDemande({ ...base, naissance_jour: "", naissance_mois: "", naissance_annee: "", age14: "oui" });
+  assert.equal(sansDate.ok, false);
+  assert.equal(sansDate.naissanceErreur, "vide");
+});
+
+test("âge minimal : l’intervenant doit cocher « J’ai 14 ans ou plus », le serveur refuse sinon", async () => {
+  const base = { ...champsNom("Samir Benali", undefined, { age14: null }), identifiant: "samir@exemple.ca", role: "intervenant", motif: "", sel: "AAAAAAAAAAAAAAAAAAAAAA", empreinte: "a".repeat(64), iterations: "100000" };
+  assert.equal(validerDemande(base).ok, false);
+  assert.equal(validerDemande(base).naissanceErreur, "age");
+  assert.equal(validerDemande({ ...base, age14: "non" }).ok, false);
+  assert.equal(validerDemande({ ...base, age14: "on" }).ok, false);
+  assert.equal(validerDemande({ ...base, age14: "oui" }).ok, true);
+
+  const env = milieu();
+  const refuse = await demander(env, { nom: "Samir Benali", identifiant: "samir.age@exemple.ca", role: "intervenant", sansAge14: true });
+  assert.equal(refuse.reponse.status, 400);
+  assert.match(refuse.texte, /offerte aux personnes de 14 ans et plus/);
+  assert.match(refuse.texte, /data-etape-initiale="age"/);
+  assert.equal(await creerStockage(env).parIdentifiant("samir.age@exemple.ca"), null);
+
+  const accepte = await demander(env, { nom: "Samir Benali", identifiant: "samir.age@exemple.ca", role: "intervenant" });
+  assert.equal(accepte.reponse.status, 200);
+  assert.ok(await creerStockage(env).parIdentifiant("samir.age@exemple.ca"));
+});
+
+test("le formulaire de demande : case d’âge de l’intervenant, avis de l’art. 8 court et replié", async () => {
+  const page = await appel("/connexion?vue=demande", { env: milieu() });
+  assert.match(page.texte, /<section class="etape" data-etape="age" data-intervenant/);
+  assert.match(page.texte, /<input id="age14-demande" type="checkbox" name="age14" value="oui"/);
+  assert.match(page.texte, /J’ai 14 ans ou plus/);
+  // Un seul avis, replié, dans la première étape ; fins, moyens, hébergement, droits, contact, politique.
+  assert.equal((page.texte.match(/class="autres avis-collecte"/g) || []).length, 1);
+  assert.doesNotMatch(page.texte, /<details class="autres avis-collecte" open/);
+  const avis = page.texte.slice(page.texte.indexOf('class="autres avis-collecte"'));
+  const bloc = avis.slice(0, avis.indexOf("</details>"));
+  for (const mot of ["Fins", "Moyens", "Hébergement", "Vos droits", "hors du Québec", "mailto:charles@tison.pro", 'href="/confidentialite/"']) assert.ok(bloc.includes(mot), mot);
+  assert.ok(bloc.length < 1400, `avis court (${bloc.length} caractères)`);
+  assert.ok(page.texte.indexOf('data-etape="nom"') < page.texte.indexOf("avis-collecte"));
+  assert.ok(page.texte.indexOf("avis-collecte") < page.texte.indexOf('data-etape="type"'));
 });
