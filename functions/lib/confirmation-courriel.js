@@ -20,8 +20,12 @@ export const CHEMIN_CONFIRMATION = "/confirmer-courriel";
 // Réinitialisation de l’accès par l’administration : même jeton, page où choisir un nouveau mot de passe.
 export const CHEMIN_REINITIALISATION = "/reinitialiser-acces";
 // « oubli » : la personne demande elle-même un nouveau mot de passe ; sa double authentification reste.
-const GENRES = new Set(["inscription", "changement", "reinitialisation", "oubli"]);
-const GENRES_MOT_DE_PASSE = new Set(["reinitialisation", "oubli"]);
+// « comptoir » : code court remis en personne (compte sans courriel), lié au compte.
+const GENRES = new Set(["inscription", "changement", "reinitialisation", "oubli", "comptoir"]);
+const GENRES_MOT_DE_PASSE = new Set(["reinitialisation", "oubli", "comptoir"]);
+export const CHEMIN_CODE_COMPTOIR = "/connexion/code-comptoir";
+// Sans 0/O, 1/I/L : un code dicté ou lu sur papier ne se confond pas.
+const ALPHABET_CODE = "23456789ABCDEFGHJKMNPQRSTUVWXYZ";
 
 export const REQUETE_JETONS = `CREATE TABLE IF NOT EXISTS jetons_courriel (
   empreinte TEXT PRIMARY KEY,
@@ -335,10 +339,49 @@ export async function confirmerLien(env, jeton, maintenant = Date.now()) {
  * avant d’enregistrer le nouveau mot de passe (les sessions tombent par la version de session).
  * Rend { ok: true, compte } ou { ok: false, erreur: "invalide" }.
  */
-export async function reinitialiserParLien(env, jeton, { sel, iterations, passe_hmac }, maintenant = Date.now()) {
+export async function reinitialiserParLien(env, jeton, nouveau, maintenant = Date.now()) {
   if (!formeJeton(jeton)) return { ok: false, erreur: "invalide" };
+  return appliquerReinitialisation(env, await empreinteJeton(env, jeton), nouveau, maintenant);
+}
+
+/** Code de comptoir : 8 caractères, 24 h, une seule fois, lié au compte (l’identifiant est demandé avec). */
+export function normaliserCodeComptoir(texte) {
+  const brut = String(texte ?? "").toUpperCase().replace(/[\s-]+/g, "");
+  return /^[23456789ABCDEFGHJKMNPQRSTUVWXYZ]{8}$/.test(brut) ? brut : "";
+}
+
+export async function emettreCodeComptoir(env, compte, maintenant = Date.now()) {
   const jetons = depot(env);
-  const empreinte = await empreinteJeton(env, jeton);
+  await jetons.invalider(compte.id, maintenant);
+  // Tirage sans biais : un octet au-delà du dernier multiple de 31 est rejeté.
+  let code = "";
+  while (code.length < 8) {
+    for (const o of crypto.getRandomValues(new Uint8Array(16))) {
+      if (o < 248 && code.length < 8) code += ALPHABET_CODE[o % ALPHABET_CODE.length];
+    }
+  }
+  await jetons.inserer({
+    empreinte: await empreinteJeton(env, `comptoir:${compte.id}:${code}`),
+    compte_id: compte.id,
+    adresse: compte.identifiant,
+    genre: "comptoir",
+    cree_le: maintenant,
+    expire_le: maintenant + DUREE_LIEN_MS,
+    lien_demo: null,
+  });
+  return `${code.slice(0, 4)}-${code.slice(4)}`;
+}
+
+export async function reinitialiserParCode(env, { identifiant, code }, nouveau, maintenant = Date.now()) {
+  const propre = normaliserCodeComptoir(code);
+  if (!propre || !identifiant) return { ok: false, erreur: "invalide" };
+  const compte = await creerStockage(env).parIdentifiant(identifiant);
+  if (!compte) return { ok: false, erreur: "invalide" };
+  return appliquerReinitialisation(env, await empreinteJeton(env, `comptoir:${compte.id}:${propre}`), nouveau, maintenant);
+}
+
+async function appliquerReinitialisation(env, empreinte, { sel, iterations, passe_hmac }, maintenant) {
+  const jetons = depot(env);
   const ligne = await jetons.parEmpreinte(empreinte);
   if (!ligne || !GENRES_MOT_DE_PASSE.has(ligne.genre) || ligne.utilise_le != null || ligne.expire_le <= maintenant) return { ok: false, erreur: "invalide" };
   const stockage = creerStockage(env);
@@ -346,7 +389,7 @@ export async function reinitialiserParLien(env, jeton, { sel, iterations, passe_
   if (!compte || compte.statut !== "approuve" || compte.identifiant !== ligne.adresse) return { ok: false, erreur: "invalide" };
   if (!(await jetons.consommer(empreinte, maintenant))) return { ok: false, erreur: "invalide" };
   await stockage.changerMotDePasse(compte.id, { sel, iterations, passe_hmac });
-  await noterCompte(env, compte.id, "mot_de_passe_modifie", ligne.genre === "oubli" ? "Par le lien « mot de passe oublié »" : "Par le lien de réinitialisation", maintenant);
+  await noterCompte(env, compte.id, "mot_de_passe_modifie", ligne.genre === "oubli" ? "Par le lien « mot de passe oublié »" : ligne.genre === "comptoir" ? "Par le code de comptoir" : "Par le lien de réinitialisation", maintenant);
   return { ok: true, compte: await stockage.parId(compte.id) };
 }
 

@@ -13,9 +13,10 @@ import {
 import { libelleRole, roleAutorise } from "./roles.js";
 import { retirerSignalement } from "./signalements.js";
 import { creerStockage } from "./stockage.js";
-import { confirmationRequise, courrielConfirme, emettreLien } from "./confirmation-courriel.js";
+import { confirmationRequise, courrielConfirme, emettreCodeComptoir, emettreLien } from "./confirmation-courriel.js";
 import { courrielValide, envoyerCourriel, fournisseurCourriel, messageApprobation } from "./courriel.js";
 import { noterCompte } from "./journal-compte.js";
+import { supprimerCompte } from "./cycle-comptes.js";
 
 function identifiantCompte(valeur) {
   const id = String(valeur ?? "");
@@ -84,8 +85,17 @@ async function actionCompte(env, action, formulaire, deps = {}) {
       await noterCompte(env, id, "role_admin_retire", auteur ? `Par ${auteur}` : "", maintenant);
       return {};
     }
-    if (action === "reinitialiser_acces" && compte.statut === "approuve") {
-      if (!courrielValide(compte.identifiant)) return { erreur: "reinit_courriel" };
+    if ((action === "reinitialiser_acces" || action === "reinitialiser_comptoir") && compte.statut === "approuve") {
+      // Sans courriel, ou au choix de l’administration : un code court remis en personne.
+      if (action === "reinitialiser_comptoir" || !courrielValide(compte.identifiant)) {
+        await stockage.desactiverTotp(id);
+        const code = await emettreCodeComptoir(env, compte, maintenant);
+        const fixe = await stockage.parId(id);
+        await stockage.changerMotDePasse(id, { sel: fixe.sel, iterations: fixe.iterations, passe_hmac: `reinitialise:${crypto.randomUUID()}` });
+        await noterCompte(env, id, "code_comptoir", auteur ? `Par ${auteur}` : "", maintenant);
+        await noterJournal(env, { auteur, categorie: "compte", evenement: "acces_reinitialise", sujet, detail: "Code de comptoir remis en personne" });
+        return { reinitialise: "comptoir", codeComptoir: code };
+      }
       // Double authentification remise à zéro et sessions fermées ; le lien choisit le mot de passe.
       await stockage.desactiverTotp(id);
       const fixe = await stockage.parId(id);
@@ -111,15 +121,7 @@ async function actionCompte(env, action, formulaire, deps = {}) {
     }
     if (action === "supprimer_compte" && (compte.statut === "refuse" || compte.statut === "revoque")) {
       if (compte.admin) return { erreur: "admin_suppression" };
-      await stockage.supprimer(id);
-      // Trace minimale : ni nom ni courriel, seulement le rôle et la date de la demande.
-      await noterJournal(env, {
-        auteur,
-        categorie: "compte",
-        evenement: "compte_supprime",
-        sujet: libelleRole(compte.role),
-        detail: `Demande du ${new Intl.DateTimeFormat("fr-CA", { dateStyle: "long", timeZone: "America/Toronto" }).format(new Date(compte.cree_le))}`,
-      });
+      await supprimerCompte(env, compte, { auteur });
       return { supprime: true };
     }
     if (action === "role" && compte.statut === "approuve") {
@@ -259,7 +261,7 @@ async function actionReinitialiser(env, auteur = "") {
 export async function appliquerActionAdmin(env, formulaire, deps) {
   const action = String(formulaire.get("action") ?? "");
   const auteur = deps?.auteur || "";
-  if (["approuver", "refuser", "revoquer", "reapprouver", "reactiver", "role", "donner_admin", "retirer_admin", "reinitialiser_acces", "supprimer_compte"].includes(action)) {
+  if (["approuver", "refuser", "revoquer", "reapprouver", "reactiver", "role", "donner_admin", "retirer_admin", "reinitialiser_acces", "reinitialiser_comptoir", "supprimer_compte"].includes(action)) {
     const resultat = await actionCompte(env, action, formulaire, deps);
     return { onglet: "comptes", ...resultat };
   }

@@ -467,3 +467,116 @@ test("favicon et icônes : cache d’un jour ; le reste du site reste en no-stor
   const page = await onRequest({ request: new Request(`${ORIGINE}/connexion`), env, next: async () => new Response("x") });
   assert.equal(page.headers.get("Cache-Control"), "no-store");
 });
+
+/* Cycle de vie des comptes et code de comptoir. */
+import { balayerComptes, CYCLE_COMPTES } from "../functions/lib/cycle-comptes.js";
+
+for (const mode of ["memoire", "d1"]) {
+  const fabrique = (extra = {}) => {
+    const db = mode === "d1" ? new DatabaseSync(":memory:") : null;
+    return { env: milieu({ ...(db ? { UNIRA_DB: emballerSqlite(db) } : {}), RESEND_API_KEY: "cle-de-test", COURRIEL_EXPEDITEUR: "Unira <avis@unira.exemple>", ...extra }), db };
+  };
+  const JOUR = 24 * 60 * 60 * 1000;
+
+  test(`[${mode}] cycle de vie : rappel unique, désactivation à 180 jours, suppression à 12 mois avec purge du journal`, async (t) => {
+    t.mock.timers.enable({ apis: ["Date"], now: 1_800_000_000_000 });
+    const { envois, effectuer } = boite();
+    const { env } = fabrique();
+    const nav = navigateur(env, effectuer);
+    const { compte } = await demander(env, nav, { identifiant: "samir@exemple.ca" });
+    const confirmation = envois.find((e) => /confirmez votre courriel/.test(e.corps.subject));
+    await nav.appel("/confirmer-courriel", { method: "POST", champs: { jeton: lienDans(confirmation.corps.text) } });
+    const admin = navigateur(env, effectuer);
+    const jeton = await ouvrirAdmin(env, admin);
+    await admin.appel("/admin", { method: "POST", champs: { jeton, onglet: "comptes", action: "approuver", id: compte.id } });
+    // Une demande jamais traitée.
+    const autre = navigateur(env, effectuer);
+    const { compte: attente } = await demander(env, autre, { identifiant: "lea@exemple.ca" });
+    const stockage = creerStockage(env);
+    const origine = ORIGINE;
+
+    // 89 jours : rien. 149 jours : la demande jamais traitée (90 jours et plus) est supprimée.
+    t.mock.timers.tick(89 * JOUR);
+    assert.deepEqual(await balayerComptes(env, { origine, effectuer }), { rappels: 0, desactives: 0, supprimes: 0 });
+    t.mock.timers.tick(60 * JOUR);
+    assert.deepEqual(await balayerComptes(env, { origine, effectuer }), { rappels: 0, desactives: 0, supprimes: 1 });
+    assert.equal(await stockage.parId(attente.id), null);
+    // 151 jours : un rappel, une seule fois.
+    t.mock.timers.tick(2 * JOUR);
+    assert.equal((await balayerComptes(env, { origine, effectuer })).rappels, 1);
+    assert.equal((await balayerComptes(env, { origine, effectuer })).rappels, 0);
+    const rappel = envois.filter((e) => /sera désactivé faute d’utilisation/.test(e.corps.subject));
+    assert.equal(rappel.length, 1);
+    assert.deepEqual(rappel[0].corps.to, ["samir@exemple.ca"]);
+    assert.equal((await stockage.parId(compte.id)).statut, "approuve");
+    // 181 jours : désactivé.
+    t.mock.timers.tick(30 * JOUR);
+    assert.deepEqual(await balayerComptes(env, { origine, effectuer }), { rappels: 0, desactives: 1, supprimes: 0 });
+    assert.equal((await stockage.parId(compte.id)).statut, "revoque");
+    assert.ok((await lireCompte(env, compte.id)).some((e) => e.evenement === "desactivation_inactivite"));
+    // 12 mois plus tard : supprimé, et le journal ne contient plus son courriel ni son nom.
+    t.mock.timers.tick(CYCLE_COMPTES.conservationJours * JOUR);
+    assert.equal((await balayerComptes(env, { origine, effectuer })).supprimes, 1);
+    assert.equal(await stockage.parId(compte.id), null);
+    const relecture = navigateur(env, effectuer);
+    await ouvrirAdmin(env, relecture);
+    const journal = (await relecture.appel("/admin?onglet=journal")).texte;
+    assert.match(journal, /Journal/);
+    assert.doesNotMatch(journal, /samir@exemple\.ca|lea@exemple\.ca|Samir Benali/);
+    assert.match(journal, /Cycle de vie automatique/);
+    assert.match(journal, /compte supprimé/);
+  });
+
+  test(`[${mode}] cycle de vie : l’administration et les comptes actifs ne sont jamais touchés`, async (t) => {
+    t.mock.timers.enable({ apis: ["Date"], now: 1_800_000_000_000 });
+    const { envois, effectuer } = boite();
+    const { env } = fabrique();
+    const nav = navigateur(env, effectuer);
+    const { compte } = await demander(env, nav, { identifiant: "samir@exemple.ca" });
+    await nav.appel("/confirmer-courriel", { method: "POST", champs: { jeton: lienDans(envois[0].corps.text) } });
+    const admin = navigateur(env, effectuer);
+    const jeton = await ouvrirAdmin(env, admin);
+    await admin.appel("/admin", { method: "POST", champs: { jeton, onglet: "comptes", action: "approuver", id: compte.id } });
+    await admin.appel("/admin", { method: "POST", champs: { jeton, onglet: "comptes", action: "donner_admin", id: compte.id } });
+    t.mock.timers.tick(400 * JOUR);
+    assert.deepEqual(await balayerComptes(env, { origine: ORIGINE, effectuer }), { rappels: 0, desactives: 0, supprimes: 0 });
+    assert.equal((await creerStockage(env).parId(compte.id)).statut, "approuve");
+  });
+
+  test(`[${mode}] code de comptoir : compte sans courriel, code unique de 24 h, lié au compte`, async () => {
+    const { envois, effectuer } = boite();
+    const { env } = fabrique();
+    const nav = navigateur(env, effectuer);
+    const { compte } = await demander(env, nav, { identifiant: "louise.m", role: "membre" });
+    const admin = navigateur(env, effectuer);
+    const jeton = await ouvrirAdmin(env, admin);
+    await admin.appel("/admin", { method: "POST", champs: { jeton, onglet: "comptes", action: "approuver", id: compte.id } });
+    const liste = (await admin.appel("/admin?onglet=comptes")).texte;
+    assert.match(liste, /Obtenir le code de comptoir/);
+    const page = await admin.appel("/admin", { method: "POST", champs: { jeton, onglet: "comptes", action: "reinitialiser_acces", id: compte.id } });
+    const code = page.texte.match(/class="code-remis"><strong>([A-Z0-9]{4}-[A-Z0-9]{4})<\/strong>/)?.[1];
+    assert.ok(code, "le code est montré une fois à l’administration");
+    assert.match(code, /^[23456789ABCDEFGHJKMNPQRSTUVWXYZ]{4}-[23456789ABCDEFGHJKMNPQRSTUVWXYZ]{4}$/);
+    assert.doesNotMatch((await admin.appel("/admin?onglet=comptes")).texte, new RegExp(code), "plus affiché ensuite");
+
+    assert.match((await nav.appel("/connexion/oubli")).texte, /href="\/connexion\/code-comptoir">J’ai un code du comptoir/);
+    const NOUVEAU = "phrase-du-comptoir-solide";
+    const essai = async (identifiant, c) => {
+      const sel = selAleatoire();
+      return nav.appel("/connexion/code-comptoir", { method: "POST", champs: { identifiant, code: c, sel_nouveau: sel, empreinte_nouvelle: await deriver(NOUVEAU, sel), iterations: "100000" } });
+    };
+    assert.equal((await essai("louise.m", "ABCD-EFGH")).statut, 400);
+    // Le code ne marche que pour son compte.
+    const { compte: autre } = await demander(env, navigateur(env, effectuer), { identifiant: "paul.r", role: "membre" });
+    await admin.appel("/admin", { method: "POST", champs: { jeton, onglet: "comptes", action: "approuver", id: autre.id } });
+    assert.equal((await essai("paul.r", code)).statut, 400);
+    const ok = await essai("louise.m", code.toLowerCase().replace("-", " "));
+    assert.match(ok.texte, /Mot de passe enregistré/);
+    assert.ok((await lireCompte(env, compte.id)).some((e) => /code de comptoir/.test(e.detail)));
+    assert.equal((await essai("louise.m", code)).statut, 400, "une seule fois");
+    // Connexion avec le nouveau mot de passe.
+    const sel = JSON.parse((await nav.appel("/connexion/sel?identifiant=louise.m")).texte).sel;
+    const entree = await nav.appel("/connexion", { method: "POST", champs: { identifiant: "louise.m", empreinte: await deriver(NOUVEAU, sel), derivation: "pbkdf2", espace: "membre", altcha: await solutionCaptcha(env) } });
+    assert.ok(entree.lieu && !/connexion\?/.test(entree.lieu), `connexion acceptée (${entree.lieu} ${entree.statut})`);
+  });
+}
