@@ -132,14 +132,13 @@ import {
 } from "./store.js";
 import {
   REGLAGES_CYCLE_DEFAUT,
-  comptesFacturables,
   compteModifiable,
   etapeCycleVie,
   normaliserReglages,
   noterActionEquipe,
   noterConnexion,
 } from "./cycle-vie.js";
-import { htmlAvis, htmlCompteSuspendu, htmlEtapeConfiance, htmlReglagesCycle, htmlZoneCompte, pastilleCycle } from "./cycle-vie-ui.js";
+import { htmlAvis, htmlCompteSuspendu, htmlEtapeConfiance, htmlZoneCompte, pastilleCycle } from "./cycle-vie-ui.js";
 import { htmlAttestation, htmlAttestationResidence, renduAttestation, renduAttestationResidence, renduSpecimen } from "./specimens.js";
 import * as pdfjs from "../vendor/pdfjs/pdf.min.js";
 import {
@@ -1518,7 +1517,6 @@ function vueEntreeUsagers() {
     </div>
     ${formulaireAjoutUsager()}
     ${htmlListeUsagers()}
-    ${htmlReglagesCycle({ organisme: scenario.organisme.nom, reglages: reglagesCyclePour(reglagesCycle, { organismeCreateur: scenario.organisme.nom }), facturables: comptesFacturables(personnes), total: personnes.length })}
   </div>`;
 }
 
@@ -5607,7 +5605,7 @@ function envoyerParcours(form, donnees, moment) {
   }
 }
 
-const ACTIONS_CYCLE = ["personne-confiance", "pause-compte", "restaurer-compte", "reglages-cycle"];
+const ACTIONS_CYCLE = ["personne-confiance", "pause-compte", "restaurer-compte"];
 
 function onEnvoyer(event) {
   const form = event.target;
@@ -5792,19 +5790,6 @@ function onEnvoyer(event) {
     sauvegarder();
     afficher({ focus: "zone-compte-titre" });
     toast("Compte restauré.");
-    return;
-  }
-  if (form.dataset.action === "reglages-cycle") {
-    const organisme = String(donnees.get("organisme") || scenario.organisme.nom);
-    reglagesCycle = { ...reglagesCycle, [organisme]: normaliserReglages({
-      rappelJours: donnees.get("rappelJours"),
-      desactivationJours: donnees.get("desactivationJours"),
-      archivageMois: donnees.get("archivageMois"),
-    }) };
-    ecrireReglagesCycle();
-    evaluerCycle(true);
-    afficher({ focus: "reglages-cycle" });
-    toast("Délais enregistrés.");
     return;
   }
   if (form.dataset.action === "deuxieme-cle") {

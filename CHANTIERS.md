@@ -169,7 +169,7 @@ Aucun montant n’est inscrit ici : les tarifs changent, et ils doivent être lu
 
 - **États** : Actif, En pause, Désactivé, Archivé. La logique est dans `js/cycle-vie.js`, un module pur et testé (`etapeCycleVie(compte, maintenant, reglages)`, `transitionsAFaire`, `appliquerTransition`, `poserPause`, `leverPause`, `restaurerCycle`). L’orchestration (permissions, destinataires, avis) est dans `js/store.js` (`evaluerCycleVie`, `restaurerCompte`, `mettreEnPause`, `reprendreCompte`).
 - **Activité** : toute connexion de l’usager, toute action d’un intervenant ou du personnel actif au dossier, tout rendez-vous passé et toute note de suivi remettent le compteur à zéro. Une date future ne compte pas.
-- **Délais par défaut**, réglables par organisme (liste des usagers, « Inactivité des comptes ») :
+- **Délais par défaut**, réglables par l’administration Unira, par organisme (volet Réglages, « Inactivité des comptes ») :
   - rappel à l’équipe active 30 jours avant la désactivation ;
   - désactivation après 180 jours sans aucune activité ;
   - archivage 12 mois après la désactivation.

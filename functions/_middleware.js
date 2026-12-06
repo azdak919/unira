@@ -19,6 +19,7 @@ import { comparerHmac, forceSuffisante, identifiantRecevable, normaliserIdentifi
 import { htmlConfirmationCourriel, htmlConnexion, htmlMessage, htmlAideAcces, htmlCodeComptoir, htmlNip, htmlOubli, htmlReinitialisation } from "./lib/pages.js";
 import { htmlCodeVerification, htmlCompteActivite, htmlCompteCourriel, htmlCompteDoubleFacteur, htmlCompteMotDePasse, htmlConfigurationObligatoire, htmlGererCompte } from "./lib/pages-compte.js";
 import { demandesOuvertes, reglagesPublics, lireReglages } from "./lib/reglages.js";
+import { enrichirDecompte, lireReglagesCycle, saisieReglagesCycle, enregistrerReglagesCycle, decrireReglagesCycle } from "./lib/reglages-cycle.js";
 import { espaceDuRole } from "./lib/roles.js";
 import { CORPS_OCTETS_MAX, traiterBillet } from "./lib/billets.js";
 import { lireCapture, lireSignalements } from "./lib/signalements.js";
@@ -157,6 +158,7 @@ export async function onRequest(contexte) {
     return redirection(`/admin${url.search}`, null, 302);
   }
   if (chemin === "/admin") return traiterAdmin(contexte);
+  if (chemin === "/admin/cycle") return traiterCycleAdmin(contexte);
   if (chemin === "/admin/capture") return traiterCaptureAdmin(contexte);
   if (chemin === "/demo/reglages") return reponseReglagesDemo(request, env);
   if (chemin === "/api/signalements" || chemin === "/api/suggestions") return traiterSignalement(request, env, chemin);
@@ -1394,6 +1396,76 @@ async function sessionActive(request, env) {
   return { session, compte };
 }
 
+
+async function sessionAdminUnira(request, env) {
+  const session = await lireSessionAdmin(request, env);
+  if (session?.compte) {
+    let titulaire = null;
+    try {
+      titulaire = await creerStockage(env).parId(session.compte);
+    } catch {
+      return { interdit: true };
+    }
+    if (!titulaire || !titulaire.admin || titulaire.statut !== "approuve" || !doubleFacteurActive(titulaire)) {
+      return { interdit: true };
+    }
+    return { session, auteur: titulaire.nom };
+  }
+  if (session) return { session, auteur: "Accès de secours" };
+  const lecture = await sessionActive(request, env);
+  if (lecture.session?.compte && lecture.compte?.admin && lecture.compte.statut === "approuve" && doubleFacteurActive(lecture.compte)) {
+    return { session: { csrf: "", compte: lecture.compte.id }, auteur: lecture.compte.nom, viaCompte: true };
+  }
+  return { interdit: true };
+}
+
+function reponseCycleInterdite() {
+  return reponseJson({ erreur: "interdit" }, 403);
+}
+
+async function traiterCycleAdmin(contexte) {
+  const { request, env } = contexte;
+  if (!adminActif(env)) return reponseCycleInterdite();
+  const acces = await sessionAdminUnira(request, env);
+  if (acces.interdit) return reponseCycleInterdite();
+  const prolonger = async (reponse) => {
+    if (acces.session?.csrf) {
+      reponse.headers.append("Set-Cookie", await emettreCookieAdmin(env, acces.session.csrf, acces.session.compte ?? null, acces.session.debut));
+    }
+    return reponse;
+  };
+  if (request.method === "GET" || request.method === "HEAD") {
+    const liste = enrichirDecompte(await lireReglagesCycle(env));
+    return prolonger(reponseJson({ organismes: liste }));
+  }
+  if (request.method !== "POST") {
+    return reponseJson({ erreur: "methode" }, 405);
+  }
+  if (acces.viaCompte || !acces.session?.csrf) return reponseCycleInterdite();
+  if (!origineFiable(request)) return reponseCycleInterdite();
+  let formulaire;
+  try {
+    formulaire = await request.formData();
+  } catch {
+    return reponseCycleInterdite();
+  }
+  const jetonOk = await empreintesEgales(String(formulaire.get("jeton") ?? ""), acces.session.csrf);
+  if (!jetonOk) return reponseCycleInterdite();
+  const { organisme, reglages } = saisieReglagesCycle(formulaire);
+  if (!organisme) return reponseJson({ erreur: "organisme" }, 400);
+  const resultat = await enregistrerReglagesCycle(env, organisme, reglages);
+  if (!resultat.ok) return reponseJson({ erreur: resultat.erreur || "indisponible" }, 400);
+  await noterJournal(env, {
+    auteur: acces.auteur,
+    categorie: "reglages",
+    evenement: "reglages_cycle_modifies",
+    sujet: resultat.organisme,
+    detail: decrireReglagesCycle(resultat.reglages),
+  });
+  const [item] = enrichirDecompte([{ organisme: resultat.organisme, ...resultat.reglages }]);
+  return prolonger(reponseJson({ ok: true, ...item }));
+}
+
 async function traiterAdmin(contexte) {
   const { request, env } = contexte;
   if (!adminActif(env)) {
@@ -1589,7 +1661,7 @@ async function renduAdmin(env, session, url, extra = {}) {
   } catch {
     comptesIndisponibles = true;
   }
-  const [liens, journal, reglages, mode, signalements, liensCourriel] = await Promise.all([
+  const [liens, journal, reglages, mode, signalements, liensCourriel, cycleBrut] = await Promise.all([
     lireLiens(env),
     lireJournal(env, onglet === "journal" ? categorie : ""),
     lireReglages(env),
@@ -1597,7 +1669,9 @@ async function renduAdmin(env, session, url, extra = {}) {
     lireSignalements(env),
     // Liens gardés seulement en mode démo ou quand le service a refusé l’envoi.
     liensDemoParCompte(env),
+    lireReglagesCycle(env),
   ]);
+  const cycle = enrichirDecompte(cycleBrut);
   const statut = extra.statut || 200;
   return reponseHtml(htmlEspaceAdmin({
     session,
@@ -1620,6 +1694,7 @@ async function renduAdmin(env, session, url, extra = {}) {
     liensCourriel,
     categorie: onglet === "journal" ? categorie : "",
     vues: Boolean(extra.vues),
+    cycle,
   }), statut);
 }
 
