@@ -10,6 +10,7 @@ function creer() {
     rejeux: new Map(),
     liens: new Map(),
     journal: [],
+    journalComptes: new Map(),
     reglages: new Map(),
     signalements: [],
   };

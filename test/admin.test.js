@@ -6,6 +6,7 @@ import test from "node:test";
 
 import { onRequest, genererJetonAcces, verifierJetonAcces } from "../functions/_middleware.js";
 import { avecCaptcha } from "./aide-captcha.js";
+import { codePour } from "../functions/lib/totp.js";
 import { etatLocal } from "../functions/lib/etat.js";
 import { ENONCES_ADMIN, appliquerEnonces } from "../functions/lib/migration-admin.js";
 import { lireJournal, noterJournal } from "../functions/lib/journal.js";
@@ -125,6 +126,12 @@ function selAleatoire() {
 async function demander(env, champs) {
   const sel = selAleatoire();
   const empreinte = await deriver(champs.mot || MOT, sel);
+  let double = {};
+  if (champs.role !== "membre") {
+    // Hors usager, la double authentification fait partie de la demande.
+    const amorce = JSON.parse((await appel("/connexion/2fa/amorce", { env, method: "POST" })).texte);
+    double = { jeton_2fa: amorce.jeton, code_2fa: await codePour(amorce.cle), conserve: "oui" };
+  }
   return appel("/connexion/demande", {
     env,
     method: "POST",
@@ -137,6 +144,7 @@ async function demander(env, champs) {
       empreinte,
       iterations: "100000",
       altcha: await defiHttp(env),
+      ...double,
     },
   });
 }
@@ -292,8 +300,9 @@ test("les rôles, la dernière connexion et le filtre tiennent sans D1", async (
     method: "POST",
     champs: { identifiant: "louise.martin", empreinte, derivation: "pbkdf2", espace: "membre" },
   });
-  assert.equal(retour.reponse.headers.get("location"), "/#/intervenant/tableau");
-  assert.equal(decoderCookie(cookieEmis(retour.reponse)).espace, "intervenant");
+  // Organisme sans double authentification : elle se configure avant d’aller plus loin.
+  assert.equal(retour.reponse.headers.get("location"), "/connexion/2fa");
+  assert.equal(cookieEmis(retour.reponse, "unira_session"), "");
 
   await appel("/admin", {
     env, method: "POST", cookie, champs: { jeton, id, action: "role", role: "visiteur", onglet: "comptes" },

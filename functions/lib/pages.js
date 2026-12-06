@@ -62,7 +62,7 @@ const ICONE_CADENAS = `<svg class="icone-nip" viewBox="0 0 24 24" aria-hidden="t
 const ICONE_LUNE = `<svg class="icone-theme icone-lune" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>`;
 const ICONE_SOLEIL = `<svg class="icone-theme icone-soleil" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="2"/><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M12 2.4v2.2M12 19.4v2.2M4.7 4.7l1.6 1.6M17.7 17.7l1.6 1.6M2.4 12h2.2M19.4 12h2.2M4.7 19.3l1.6-1.6M17.7 6.3l1.6-1.6"/></svg>`;
 
-function echapper(valeur) {
+export function echapper(valeur) {
   return String(valeur ?? "").replace(/[&<>"']/g, (caractere) => ({
     "&": "&amp;",
     "<": "&lt;",
@@ -72,7 +72,7 @@ function echapper(valeur) {
   }[caractere]));
 }
 
-const STYLE = `
+export const STYLE = `
     :root {
       color-scheme: light;
       --prune: #6c2163;
@@ -269,8 +269,8 @@ const STYLE = `
     button:active, .lien-bouton:active { background: var(--prune-fonce); }
     button.secondaire, button.danger {
       background: transparent;
-      color: var(--prune);
-      border: 1px solid var(--prune);
+      color: var(--marque-couleur, var(--prune));
+      border: 1px solid var(--marque-couleur, var(--prune));
     }
     button.danger { color: var(--destructive); border-color: var(--destructive); }
     button.secondaire:active { background: color-mix(in srgb, var(--prune) 8%, var(--card)); }
@@ -556,7 +556,7 @@ const STYLE = `
     }
 `;
 
-function htmlEnteteCarte() {
+export function htmlEnteteCarte() {
   return `<div class="entete-carte">
     <p class="marque">Unira</p>
     <button type="button" class="bouton-theme" id="theme-connexion" aria-pressed="false" aria-label="Activer le thème sombre" title="Activer le thème sombre">${ICONE_LUNE}${ICONE_SOLEIL}</button>
@@ -572,7 +572,21 @@ export function htmlPiedLicence({ barre = false } = {}) {
   return `<p class="pied-licence">Logiciel libre · <a href="/licences/">AGPL-3.0</a> · ${MENTION_COPYLEFT}</p>`;
 }
 
-function coquille({ titre, corps, feuilles = "", scripts = "" }) {
+export const STYLE_DF = `
+    .bloc-df { margin: 0 0 1rem; padding: 0.75rem; border: 1px solid var(--border); border-radius: var(--rayon-controle); background: var(--muted); }
+    .bloc-df[hidden] { display: none; }
+    .bloc-df h2 { margin: 0 0 0.25rem; }
+    .etape-df { margin: 0.75rem 0 0.5rem; font-weight: 600; }
+    .qr { display: flex; justify-content: center; min-height: 4rem; }
+    .qr svg { width: min(12rem, 60vw); height: auto; border-radius: 0.5rem; }
+    .cle-df { display: grid; gap: 0.25rem; justify-items: center; margin: 0.75rem 0 0; }
+    .cle-df code { font: 600 1rem/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: 0.06em; overflow-wrap: anywhere; text-align: center; }
+    .codes-df { list-style: none; margin: 0 0 0.5rem; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 0.25rem 0.75rem; }
+    .codes-df code { font: 400 0.9375rem/1.6 ui-monospace, SFMono-Regular, Menlo, monospace; }
+    .choix-df { margin-top: 0.5rem; }
+`;
+
+export function coquille({ titre, corps, feuilles = "", scripts = "" }) {
   return `<!doctype html>
 <html lang="fr-CA">
 <head>
@@ -591,7 +605,7 @@ function coquille({ titre, corps, feuilles = "", scripts = "" }) {
   <meta name="apple-mobile-web-app-title" content="Unira">
   <script src="/js/theme-connexion.js"></script>
   ${feuilles}
-  <style>${STYLE}</style>
+  <style>${STYLE}${STYLE_DF}</style>
 </head>
 <body ${SANS_GESTIONNAIRE}>
   ${corps}
@@ -609,6 +623,7 @@ function texteAlerte(erreur, vue) {
   if (erreur === "limite") return "Trop de tentatives. Réessayez dans quelques minutes.";
   if (erreur === "admin-inactif") return "L’accès administrateur n’est pas encore configuré sur ce serveur.";
   if (erreur === "captcha") return "La vérification antirobot a échoué. Réessayez.";
+  if (erreur === "2fa") return "Le code de double authentification est incorrect ou a expiré. Reprenez la configuration.";
   if (erreur === "champs") return "Vérifiez le nom, l’identifiant, le type d’accès et le mot de passe (10 caractères au minimum).";
   if (erreur === "origine") return "La demande n’a pas pu être envoyée depuis cette page. Rechargez-la, puis réessayez.";
   if (erreur === "nip-bloque") return "Trop d’essais : par sécurité, le NIP de ce téléphone est effacé. Connectez-vous avec votre mot de passe, puis choisissez un nouveau NIP.";
@@ -728,6 +743,7 @@ export function htmlConnexion({
             <span><strong>Intervenant</strong></span>
           </label>
         </fieldset>
+        ${htmlBlocDoubleFacteur({ masque: true })}
         <label class="champ">Mot de passe choisi
           <input id="mot-demande" type="password" minlength="10" required ${SANS_GESTIONNAIRE}>
           <span class="aide">Au moins 10 caractères.</span>
@@ -812,6 +828,26 @@ export function htmlConnexion({
     scripts: `<script type="module" src="/vendor/altcha/altcha.js"></script>
   <script type="module" src="/js/connexion-compte.js"></script>`,
   });
+}
+
+/** Bloc de configuration de la double authentification (QR, clé à saisir, codes de secours, code de confirmation).
+ *  Rempli par js/double-facteur-ui.js. Les champs portent jeton_2fa et code_2fa. */
+export function htmlBlocDoubleFacteur({ auto = false, etiquette = "", masque = false } = {}) {
+  return `<section class="bloc-df" data-df${auto ? " data-auto" : ""}${masque ? " hidden" : ""} data-etiquette="${echapper(etiquette)}" aria-labelledby="titre-df">
+      <h2 id="titre-df">Double authentification</h2>
+      <p class="etape-df">1. Scannez le code avec votre application</p>
+      <div class="qr" data-df-qr></div>
+      <p class="cle-df"><span class="aide">Clé à saisir</span><code data-df-cle></code></p>
+      <p class="etape-df">2. Conservez vos codes de secours</p>
+      <ul class="codes-df" data-df-codes></ul>
+      <button type="button" class="secondaire" data-df-copier>Copier les codes</button>
+      <label class="choix choix-df"><input type="checkbox" name="conserve" value="oui" data-df-conserve><span>J’ai conservé mes codes de secours</span></label>
+      <p class="etape-df">3. Entrez le code à 6 chiffres</p>
+      <input type="hidden" name="jeton_2fa" data-df-jeton>
+      <label class="champ"><span>Code de vérification</span>
+        <input name="code_2fa" data-df-code type="text" inputmode="numeric" maxlength="7" autocomplete="one-time-code" spellcheck="false" autocapitalize="off" ${SANS_GESTIONNAIRE}>
+      </label>
+    </section>`;
 }
 
 export function htmlMessage({ titre, message, lien, libelleLien }) {

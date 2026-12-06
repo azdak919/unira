@@ -27,6 +27,11 @@ async function matierePoivre(env) {
   return hmacHex("unira-poivre-v1", String(env?.DEMO_PASS ?? ""));
 }
 
+/** Octets dérivés du poivre pour un usage donné (chiffrement du secret TOTP, jetons, codes de secours). */
+export async function deriverDuPoivre(env, contexte) {
+  return hmacOctets(await matierePoivre(env), `unira:${contexte}`);
+}
+
 export async function selFactice(env, identifiant) {
   const mac = await hmacOctets(await matierePoivre(env), `sel-factice:${normaliserIdentifiant(identifiant)}`);
   return versBase64(mac.slice(0, 16));

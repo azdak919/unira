@@ -2,16 +2,20 @@
    Porte d’entrée Cloudflare Pages : compte de démonstration, lien temporaire,
    demandes de compte et approbation. Aucun secret dans le dépôt. */
 
+import { destinatairesAdmin, envoyerCourriel, fournisseurCourriel, messageDemande } from "./lib/courriel.js";
 import { appliquerActionAdmin } from "./lib/admin-actions.js";
 import { DUREE_APPAREIL_SECONDES, ESSAIS_NIP_MAX, NOM_COOKIE_APPAREIL, essaisRestants, formeNip, raisonNipRefuse } from "./lib/appareil.js";
 import { htmlEspaceAdmin } from "./lib/admin-page.js";
 import { creerDefi, verifierSolution } from "./lib/altcha.js";
+import { amorcer, confirmerAmorce, doubleFacteurActive, doubleFacteurExigee, empreinteCodeSecours, enregistrementTotp, genererCodesSecours, verifierSecondFacteur } from "./lib/double-facteur.js";
 import { lireJournal, noterJournal, sujetIdentifiable } from "./lib/journal.js";
+import { lireCompte, noterCompte } from "./lib/journal-compte.js";
 import { autoriserLien, lireLiens } from "./lib/liens.js";
 import { creerAntiRejeu, creerLimiteur } from "./lib/limite.js";
 import { modeStockageAdmin } from "./lib/migration-admin.js";
-import { comparerHmac, normaliserIdentifiant, scellerEmpreinte, selFactice, validerDemande, ITERATIONS } from "./lib/mots-de-passe.js";
+import { comparerHmac, forceSuffisante, identifiantRecevable, normaliserIdentifiant, scellerEmpreinte, selFactice, selValide, validerDemande, ITERATIONS } from "./lib/mots-de-passe.js";
 import { htmlConnexion, htmlMessage, htmlNip } from "./lib/pages.js";
+import { htmlCodeVerification, htmlCompteActivite, htmlCompteCourriel, htmlCompteDoubleFacteur, htmlCompteMotDePasse, htmlConfigurationObligatoire, htmlGererCompte } from "./lib/pages-compte.js";
 import { demandesOuvertes, reglagesPublics, lireReglages } from "./lib/reglages.js";
 import { espaceDuRole } from "./lib/roles.js";
 import { CORPS_OCTETS_MAX, traiterBillet } from "./lib/billets.js";
@@ -20,6 +24,9 @@ import { baseReliee, creerStockage } from "./lib/stockage.js";
 
 const NOM_COOKIE = "unira_session";
 const NOM_COOKIE_ADMIN = "unira_admin";
+const NOM_COOKIE_ETAPE = "unira_etape";
+// Entre le mot de passe (ou le NIP) et le code de la double authentification : 10 minutes.
+const DUREE_ETAPE_SECONDES = 10 * 60;
 // La session se ferme après un temps SANS ACTIVITÉ. Côté usager, dans un navigateur : 3 minutes,
 // car ce peut être un ordinateur public, avec du monde autour (OWASP : 2 à 5 minutes pour des
 // données sensibles). Dans l’application installée, déverrouillée par NIP sur son propre
@@ -128,6 +135,10 @@ export async function onRequest(contexte) {
     return traiterDemande(contexte);
   }
 
+  if (chemin === "/connexion/2fa/amorce") return traiterAmorce(request, env);
+  if (chemin === "/connexion/code") return traiterCodeConnexion(request, env);
+  if (chemin === "/connexion/2fa") return traiterConfigurationObligatoire(request, env);
+
   if (chemin === "/connexion" && request.method === "GET") return traiterArrivee(url, request, env);
   if (chemin === "/connexion" && request.method === "POST") return traiterConnexion(request, env);
   if (chemin === "/approbation") {
@@ -152,6 +163,7 @@ export async function onRequest(contexte) {
     if (estNavigation(request, chemin)) return redirection("/connexion", cookie, 302);
     return pageCompte({ statut: 401, cookie });
   }
+  if (chemin === "/compte" || chemin.startsWith("/compte/")) return traiterCompte(request, env, chemin, lecture);
   // /session/prolonger reste accepté : un onglet ouvert avant la mise à jour s’en sert encore.
   if (chemin === "/session" || chemin === "/session/activite" || chemin === "/session/prolonger") {
     if (!lecture.session) return reponseJson({ erreur: "Session expirée." }, 401);
@@ -185,6 +197,8 @@ function estPageSortie(chemin) {
 function estActifPublic(chemin) {
   if (chemin.includes("..") || chemin.includes("%") || chemin.includes("\\")) return false;
   if (chemin === "/js/connexion-compte.js" || chemin === "/js/theme-connexion.js" || chemin === "/js/admin.js" || chemin === "/favicon.svg") return true;
+  // Double authentification et réglages du compte : scripts de la page de connexion et de /compte.
+  if (chemin === "/js/derivation.js" || chemin === "/js/double-facteur-ui.js" || chemin === "/js/compte.js" || chemin === "/vendor/qrcode/qrcode.js") return true;
   // Application installée : le navigateur lit le manifeste et les icônes sans cookie ;
   // le service worker et la page du NIP doivent se charger avant toute session.
   if (chemin === "/manifest.webmanifest" || chemin === "/sw.js" || chemin === "/js/nip.js") return true;
@@ -317,14 +331,21 @@ async function traiterDeverrouiller(request, env) {
         return redirection("/connexion?app=1&nip=efface", enteteCookieAppareil("", 0), 303);
       }
     }
+    let compteNip = null;
+    if (appareil.compte) {
+      compteNip = await creerStockage(env).parId(appareil.compte);
+      const etape = await etapeSuivante(env, compteNip, { appli: true });
+      if (etape) return etape;
+    }
     await noterJournal(env, {
       categorie: "connexion",
       evenement: "connexion_reussie",
       sujet: appareil.compte ? "Compte (application)" : "Compte de démonstration",
       detail: `${appareil.espace === "intervenant" ? "Accès intervenant" : "Accès usager"}, NIP de l’application`,
     });
+    if (compteNip) await noterCompte(env, compteNip.id, "connexion", "NIP de l’application");
     const headers = entetes({ Location: ACCUEIL_ESPACE[appareil.espace] });
-    headers.append("Set-Cookie", await emettreCookie(env, appareil.espace, null, appareil.compte || null, true));
+    headers.append("Set-Cookie", await emettreCookie(env, appareil.espace, null, appareil.compte || null, true, compteNip?.version_session || 0));
     if (appareil.essais) headers.append("Set-Cookie", await emettreAppareil(env, { ...appareil, essais: 0 }));
     return new Response(null, { status: 303, headers });
   }
@@ -383,7 +404,7 @@ async function traiterAppareil(request, env, chemin, session) {
     exp,
     maxAge: Math.floor((exp - maintenant) / 1000),
     lim: session.lim,
-  }, session.compte || null, true));
+  }, session.compte || null, true, session.v || 0));
   return reponse;
 }
 
@@ -481,20 +502,12 @@ async function traiterConnexion(request, env) {
   }
   const resultat = await verifierCompte(env, identifiant, empreinte);
   if (resultat.ok) {
-    try {
-      await creerStockage(env).noterConnexion(resultat.id, Date.now());
-    } catch {
-      // L’horodatage manque si la colonne n’est pas encore là. La session reste ouverte.
-    }
-    await noterJournal(env, {
-      categorie: "connexion",
-      evenement: "connexion_reussie",
-      sujet: sujetIdentifiable(env, identifiant),
-      detail: resultat.espace === "intervenant" ? "Accès intervenant" : "Accès usager",
-    });
-    const cookie = await emettreCookie(env, resultat.espace, null, resultat.id);
-    const lieu = resultat.espace === "intervenant" ? "/#/intervenant/tableau" : "/#/membre/accueil";
-    return redirection(lieu, cookie);
+    const etape = await etapeSuivante(env, resultat.compte, { appli: false });
+    if (etape) return etape;
+    return finaliserConnexion(env, resultat.compte, { via: "Mot de passe" });
+  }
+  if (resultat.id && resultat.erreur === "identifiants") {
+    await noterCompte(env, resultat.id, "connexion_refusee", "Mot de passe refusé");
   }
   await limiteur.noter("connexion", request);
   await limiteur.noterPour("compte", request, sujetCompte);
@@ -521,11 +534,11 @@ async function verifierCompte(env, identifiant, empreinte) {
   const compte = await creerStockage(env).parIdentifiant(normaliserIdentifiant(identifiant));
   const cible = compte?.passe_hmac || bidon;
   const motOk = comparerHmac(scelle, cible) && Boolean(compte) && empreinteValide;
-  if (!motOk) return { ok: false, erreur: "identifiants" };
+  if (!motOk) return { ok: false, erreur: "identifiants", id: compte?.id || null };
   if (compte.statut === "en_attente") return { ok: false, erreur: "attente" };
   const espaceCompte = espaceDuRole(compte.role);
   if (compte.statut !== "approuve" || !espaceCompte) return { ok: false, erreur: "retire" };
-  return { ok: true, espace: espaceCompte, id: compte.id };
+  return { ok: true, espace: espaceCompte, id: compte.id, compte };
 }
 
 async function reponseSel(url, env) {
@@ -573,9 +586,22 @@ async function traiterDemande(contexte) {
   });
   if (!validation.ok) return page({ statut: 400, erreur: "champs", valeurs: validation.valeurs });
   const { valeurs } = validation;
+  // Tout type de compte sauf usager : la double authentification fait partie de la création.
+  let secondFacteur = null;
+  if (valeurs.role !== "membre") {
+    secondFacteur = formulaire.get("conserve") === "oui"
+      ? await confirmerAmorce(env, String(formulaire.get("jeton_2fa") ?? ""), String(formulaire.get("code_2fa") ?? ""))
+      : null;
+    if (!secondFacteur) return page({ statut: 400, erreur: "2fa", valeurs });
+  }
+  const activerSecondFacteur = async (id) => {
+    if (!secondFacteur) return;
+    await stockage.activerTotp(id, { ...(await enregistrementTotp(env, secondFacteur.cle, secondFacteur.empreintes)), compteur: secondFacteur.compteur });
+  };
   const brut = String(formulaire.get("identifiant") ?? "");
   const demoSaisi = await empreintesEgales(brut, env.DEMO_USER);
   const demoNormalise = await empreintesEgales(valeurs.identifiant, normaliserIdentifiant(env.DEMO_USER));
+  const stockage = creerStockage(env);
   const succes = () => pageConnexion({
     ...optionsPage(request, env),
     statut: 200,
@@ -583,7 +609,6 @@ async function traiterDemande(contexte) {
     vue: "connexion",
   });
   if (demoSaisi || demoNormalise) return succes();
-  const stockage = creerStockage(env);
   const passe = await scellerEmpreinte(env, valeurs.empreinte);
   const maintenant = Date.now();
   const existant = await stockage.parIdentifiant(valeurs.identifiant);
@@ -599,7 +624,8 @@ async function traiterDemande(contexte) {
       passe_hmac: passe,
       cree_le: maintenant,
     });
-    notifierDemande(contexte, valeurs);
+    await activerSecondFacteur(existant.id);
+    notifierDemande(contexte, valeurs, stockage);
     await noterJournal(env, {
       categorie: "compte",
       evenement: "demande_compte",
@@ -608,9 +634,10 @@ async function traiterDemande(contexte) {
     });
     return succes();
   }
+  const idNeuf = crypto.randomUUID();
   try {
     await stockage.inserer({
-      id: crypto.randomUUID(),
+      id: idNeuf,
       nom: valeurs.nom,
       identifiant: valeurs.identifiant,
       role: valeurs.role,
@@ -622,12 +649,13 @@ async function traiterDemande(contexte) {
       cree_le: maintenant,
       decide_le: null,
     });
+    await activerSecondFacteur(idNeuf);
   } catch {
     const encore = await stockage.parIdentifiant(valeurs.identifiant);
     if (encore && (encore.statut === "en_attente" || encore.statut === "approuve")) return succes();
     return page({ statut: 503, erreur: "champs", valeurs });
   }
-  notifierDemande(contexte, valeurs);
+  notifierDemande(contexte, valeurs, stockage);
   await noterJournal(env, {
     categorie: "compte",
     evenement: "demande_compte",
@@ -637,21 +665,32 @@ async function traiterDemande(contexte) {
   return succes();
 }
 
-function notifierDemande(contexte, valeurs) {
-  const url = String(contexte.env?.ADMIN_WEBHOOK_URL ?? "").trim();
-  if (!url) return;
+function notifierDemande(contexte, valeurs, stockage) {
+  const env = contexte.env ?? {};
   const effectuer = typeof contexte.fetch === "function" ? contexte.fetch : globalThis.fetch;
   const lien = new URL("/admin", contexte.request.url).href;
-  const tache = Promise.resolve().then(() => effectuer(url, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      evenement: "demande_compte",
-      nom: valeurs.nom,
-      role: valeurs.role,
-      lien,
-    }),
-  })).then(() => {}, () => {});
+  const taches = [];
+  const url = String(env.ADMIN_WEBHOOK_URL ?? "").trim();
+  if (url) {
+    taches.push(Promise.resolve().then(() => effectuer(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        evenement: "demande_compte",
+        nom: valeurs.nom,
+        role: valeurs.role,
+        lien,
+      }),
+    })).then(() => {}, () => {}));
+  }
+  if (fournisseurCourriel(env)) {
+    taches.push((async () => {
+      const destinataires = await destinatairesAdmin(env, stockage);
+      await envoyerCourriel(env, effectuer, destinataires, messageDemande({ nom: valeurs.nom, role: valeurs.role, lien }));
+    })().then(() => {}, () => {}));
+  }
+  if (!taches.length) return;
+  const tache = Promise.all(taches);
   if (typeof contexte.waitUntil === "function") contexte.waitUntil(tache);
 }
 
@@ -691,10 +730,349 @@ async function traiterSession(request, env, chemin, session) {
     exp: renouvelee.exp,
     maxAge: Math.floor((renouvelee.exp - maintenant) / 1000),
     lim: session.lim,
-  }, session.compte || null, session.app === 1);
+  }, session.compte || null, session.app === 1, session.v || 0);
   const reponse = reponseJson(infos(renouvelee.exp));
   reponse.headers.set("Set-Cookie", cookie);
   return reponse;
+}
+
+/* ---------- Double authentification et gestion du compte ---------- */
+
+function enteteCookieEtape(valeur, maxAge) {
+  return `${NOM_COOKIE_ETAPE}=${valeur}; HttpOnly; Secure; SameSite=Lax; Path=/connexion; Max-Age=${maxAge}`;
+}
+
+async function emettreCookieEtape(env, donnees) {
+  const exp = Date.now() + DUREE_ETAPE_SECONDES * 1000;
+  const charge = versBase64Url(new TextEncoder().encode(JSON.stringify({ ...donnees, exp })));
+  const signature = versBase64Url(await signer(await cleSession(env), `etape-v1.${charge}`));
+  return enteteCookieEtape(`${charge}.${signature}`, DUREE_ETAPE_SECONDES);
+}
+
+async function lireEtape(request, env) {
+  const valeur = lireCookie(request, NOM_COOKIE_ETAPE);
+  if (!valeur || !valeur.includes(".")) return null;
+  const point = valeur.lastIndexOf(".");
+  const charge = valeur.slice(0, point);
+  let signatureRecue;
+  try {
+    signatureRecue = depuisBase64Url(valeur.slice(point + 1));
+  } catch {
+    return null;
+  }
+  if (!identique(signatureRecue, await signer(await cleSession(env), `etape-v1.${charge}`))) return null;
+  let donnees;
+  try {
+    donnees = JSON.parse(new TextDecoder().decode(depuisBase64Url(charge)));
+  } catch {
+    return null;
+  }
+  if (!donnees || typeof donnees.compte !== "string" || !/^[A-Za-z0-9-]{8,80}$/.test(donnees.compte)) return null;
+  if (donnees.etape !== "code" && donnees.etape !== "config") return null;
+  if (!Number.isFinite(donnees.exp) || donnees.exp <= Date.now()) return null;
+  return donnees;
+}
+
+// Après le mot de passe (ou le NIP) : le code si la double authentification est active, sa configuration si elle
+// est obligatoire et absente, sinon rien (la session s’ouvre).
+async function etapeSuivante(env, compte, { appli }) {
+  if (!compte) return null;
+  if (doubleFacteurActive(compte)) {
+    return redirection("/connexion/code", await emettreCookieEtape(env, { compte: compte.id, etape: "code", appli: Boolean(appli) }), 303);
+  }
+  if (doubleFacteurExigee(compte)) {
+    return redirection("/connexion/2fa", await emettreCookieEtape(env, { compte: compte.id, etape: "config", appli: Boolean(appli) }), 303);
+  }
+  return null;
+}
+
+async function finaliserConnexion(env, compte, { via, appli = false, double = "" }) {
+  const stockage = creerStockage(env);
+  const espace = espaceDuRole(compte.role);
+  try {
+    await stockage.noterConnexion(compte.id, Date.now());
+  } catch {
+    // L’horodatage manque si la colonne n’est pas encore là. La session reste ouverte.
+  }
+  await noterJournal(env, {
+    categorie: "connexion",
+    evenement: "connexion_reussie",
+    sujet: sujetIdentifiable(env, compte.identifiant),
+    detail: `${espace === "intervenant" ? "Accès intervenant" : "Accès usager"}${double ? `, ${double}` : ""}`,
+  });
+  await noterCompte(env, compte.id, "connexion", `${via}${double ? `, ${double}` : ""}`);
+  const headers = entetes({ Location: ACCUEIL_ESPACE[espace] });
+  headers.append("Set-Cookie", await emettreCookie(env, espace, null, compte.id, appli, compte.version_session || 0));
+  headers.append("Set-Cookie", enteteCookieEtape("", 0));
+  return new Response(null, { status: 303, headers });
+}
+
+async function traiterAmorce(request, env) {
+  if (request.method !== "POST") return reponseJson({ erreur: "Méthode refusée." }, 405);
+  if (!origineFiable(request)) return reponseJson({ erreur: "Origine refusée." }, 403);
+  const limiteur = creerLimiteur(env);
+  if (await limiteur.sature("amorce", request)) return reponseJson({ erreur: "limite" }, 429);
+  await limiteur.noter("amorce", request);
+  const { cle, codes, jeton } = await amorcer(env, "Unira");
+  return reponseJson({ cle, codes, jeton });
+}
+
+async function traiterCodeConnexion(request, env) {
+  const etape = await lireEtape(request, env);
+  if (!etape || etape.etape !== "code") return redirection("/connexion", enteteCookieEtape("", 0), 303);
+  if (request.method === "GET" || request.method === "HEAD") return reponseHtml(htmlCodeVerification());
+  if (request.method !== "POST") return reponseJson({ erreur: "Méthode refusée." }, 405);
+  if (!origineFiable(request)) return reponseHtml(htmlCodeVerification({ erreur: "origine" }), 403);
+  const stockage = creerStockage(env);
+  let compte;
+  try {
+    compte = await stockage.parId(etape.compte);
+  } catch {
+    return reponseHtml(htmlCodeVerification({ erreur: "indisponible" }), 503);
+  }
+  if (!compte || compte.statut !== "approuve" || !espaceDuRole(compte.role) || !doubleFacteurActive(compte)) {
+    return redirection("/connexion", enteteCookieEtape("", 0), 303);
+  }
+  const limiteur = creerLimiteur(env);
+  if ((await limiteur.sature("code", request)) || (await limiteur.saturePour("code", request, compte.id))) {
+    return reponseHtml(htmlCodeVerification({ erreur: "limite" }), 429);
+  }
+  let saisi = "";
+  try {
+    saisi = String((await request.formData()).get("code") ?? "");
+  } catch {
+    saisi = "";
+  }
+  const verification = await verifierSecondFacteur(env, stockage, compte, saisi);
+  if (verification.ok) {
+    if (verification.genre === "secours") {
+      await noterCompte(env, compte.id, "code_secours_utilise", `${verification.restants} restant${verification.restants > 1 ? "s" : ""}`);
+    }
+    return finaliserConnexion(env, compte, {
+      via: etape.appli ? "NIP de l’application" : "Mot de passe",
+      appli: Boolean(etape.appli),
+      double: verification.genre === "secours" ? "code de secours" : "code de vérification",
+    });
+  }
+  await limiteur.noter("code", request);
+  await limiteur.noterPour("code", request, compte.id);
+  await noterCompte(env, compte.id, "code_refuse", "Connexion");
+  await noterJournal(env, {
+    categorie: "connexion",
+    evenement: "connexion_echouee",
+    sujet: sujetIdentifiable(env, compte.identifiant),
+    detail: "Code de vérification refusé",
+  });
+  return reponseHtml(htmlCodeVerification({ erreur: verification.rejeu ? "rejeu" : "code" }), 401);
+}
+
+async function traiterConfigurationObligatoire(request, env) {
+  const etape = await lireEtape(request, env);
+  if (!etape || etape.etape !== "config") return redirection("/connexion", enteteCookieEtape("", 0), 303);
+  const stockage = creerStockage(env);
+  let compte;
+  try {
+    compte = await stockage.parId(etape.compte);
+  } catch {
+    return reponseHtml(htmlMessage({ titre: "Comptes indisponibles", message: "Les comptes ne peuvent pas être vérifiés pour le moment. Réessayez dans un instant.", lien: "/connexion", libelleLien: "Réessayer" }), 503);
+  }
+  if (!compte || compte.statut !== "approuve" || !espaceDuRole(compte.role) || !doubleFacteurExigee(compte)) {
+    return redirection("/connexion", enteteCookieEtape("", 0), 303);
+  }
+  if (doubleFacteurActive(compte)) return redirection("/connexion/code", null, 303);
+  if (request.method === "GET" || request.method === "HEAD") {
+    return reponseHtml(htmlConfigurationObligatoire({ etiquette: compte.identifiant }));
+  }
+  if (request.method !== "POST") return reponseJson({ erreur: "Méthode refusée." }, 405);
+  if (!origineFiable(request)) return reponseHtml(htmlConfigurationObligatoire({ etiquette: compte.identifiant, erreur: "origine" }), 403);
+  const limiteur = creerLimiteur(env);
+  if ((await limiteur.sature("code", request)) || (await limiteur.saturePour("code", request, compte.id))) {
+    return reponseHtml(htmlConfigurationObligatoire({ etiquette: compte.identifiant, erreur: "limite" }), 429);
+  }
+  let formulaire;
+  try {
+    formulaire = await request.formData();
+  } catch {
+    formulaire = new FormData();
+  }
+  const confirme = formulaire.get("conserve") === "oui"
+    ? await confirmerAmorce(env, String(formulaire.get("jeton_2fa") ?? ""), String(formulaire.get("code_2fa") ?? ""))
+    : null;
+  if (!confirme) {
+    await limiteur.noter("code", request);
+    await limiteur.noterPour("code", request, compte.id);
+    return reponseHtml(htmlConfigurationObligatoire({ etiquette: compte.identifiant, erreur: "2fa" }), 400);
+  }
+  const enregistrement = await enregistrementTotp(env, confirme.cle, confirme.empreintes);
+  await stockage.activerTotp(compte.id, { ...enregistrement, compteur: confirme.compteur });
+  await noterCompte(env, compte.id, "double_facteur_activee", "À la connexion");
+  const actif = await stockage.parId(compte.id);
+  return finaliserConnexion(env, actif, { via: etape.appli ? "NIP de l’application" : "Mot de passe", appli: Boolean(etape.appli), double: "double authentification configurée" });
+}
+
+/* ---------- Gérer votre compte ---------- */
+
+async function motDePasseActuelValide(env, compte, empreinteBrute) {
+  const forme = /^[0-9a-f]{64}$/i.test(String(empreinteBrute ?? ""));
+  const scelle = await scellerEmpreinte(env, forme ? String(empreinteBrute).toLowerCase() : "0".repeat(64));
+  return comparerHmac(scelle, compte.passe_hmac) && forme;
+}
+
+async function cookieSessionCompte(env, session, compte) {
+  const maintenant = Date.now();
+  return emettreCookie(env, session.espace, {
+    exp: session.exp,
+    maxAge: Math.max(1, Math.floor((session.exp - maintenant) / 1000)),
+    lim: session.lim,
+  }, compte.id, session.app === 1, compte.version_session || 0);
+}
+
+async function traiterCompte(request, env, chemin, lecture) {
+  const session = lecture.session;
+  const compte = lecture.compte;
+  const apercu = chemin === "/compte/etat";
+  if (!session || !compte) {
+    if (apercu) return reponseJson({ compte: false });
+    return redirection(session ? "/" : "/connexion", null, 302);
+  }
+  const stockage = creerStockage(env);
+  const exige = doubleFacteurExigee(compte);
+  const active = doubleFacteurActive(compte);
+  if (apercu) return reponseJson({ compte: true, admin: Boolean(compte.admin), doubleFacteur: active });
+  const lecturePage = request.method === "GET" || request.method === "HEAD";
+  if (!lecturePage && request.method !== "POST") return reponseJson({ erreur: "Méthode refusée." }, 405);
+  if (!lecturePage && !origineFiable(request)) return reponseHtml(htmlMessage({ titre: "Demande refusée", message: "Rechargez la page, puis réessayez.", lien: "/compte", libelleLien: "Gérer votre compte" }), 403);
+
+  if (chemin === "/compte") {
+    if (!lecturePage) return reponseJson({ erreur: "Méthode refusée." }, 405);
+    return reponseHtml(htmlGererCompte({ compte, doubleFacteur: active, admin: Boolean(compte.admin) }));
+  }
+  if (chemin === "/compte/activite") {
+    if (!lecturePage) return reponseJson({ erreur: "Méthode refusée." }, 405);
+    return reponseHtml(htmlCompteActivite({ entrees: await lireCompte(env, compte.id) }));
+  }
+
+  const pages = {
+    "/compte/courriel": (extra = {}) => htmlCompteCourriel({ compte: extra.compte || compte, doubleFacteur: active, ...extra }),
+    "/compte/mot-de-passe": (extra = {}) => htmlCompteMotDePasse({ compte: extra.compte || compte, doubleFacteur: active, ...extra }),
+    "/compte/double-facteur": (extra = {}) => htmlCompteDoubleFacteur({ compte: extra.compte || compte, active: extra.active ?? active, obligatoire: exige, ...extra }),
+  };
+  const rendre = pages[chemin];
+  if (!rendre) return reponseHtml(htmlMessage({ titre: "Page introuvable", message: "Cette page n’existe pas.", lien: "/compte", libelleLien: "Gérer votre compte" }), 404);
+  if (lecturePage) return reponseHtml(rendre());
+
+  let formulaire;
+  try {
+    formulaire = await request.formData();
+  } catch {
+    return reponseHtml(rendre({ erreur: "champs" }), 400);
+  }
+  const limiteur = creerLimiteur(env);
+  const sujet = `modif:${compte.id}`;
+  const action = chemin === "/compte/double-facteur" ? String(formulaire.get("action") ?? "") : "";
+
+  // Activation d’un second facteur : le jeton scellé et le code confirment la clé. Aucun autre secret n’est demandé.
+  if (action === "activer") {
+    if (active) return reponseHtml(rendre({ erreur: "champs" }), 400);
+    if ((await limiteur.sature("code", request)) || (await limiteur.saturePour("code", request, compte.id))) {
+      return reponseHtml(rendre({ erreur: "limite" }), 429);
+    }
+    const confirme = formulaire.get("conserve") === "oui"
+      ? await confirmerAmorce(env, String(formulaire.get("jeton_2fa") ?? ""), String(formulaire.get("code_2fa") ?? ""))
+      : null;
+    if (!confirme) {
+      await limiteur.noter("code", request);
+      await limiteur.noterPour("code", request, compte.id);
+      return reponseHtml(rendre({ erreur: "2fa" }), 400);
+    }
+    await stockage.activerTotp(compte.id, { ...(await enregistrementTotp(env, confirme.cle, confirme.empreintes)), compteur: confirme.compteur });
+    await noterCompte(env, compte.id, "double_facteur_activee", "Gérer votre compte");
+    const apres = await stockage.parId(compte.id);
+    return reponseHtml(htmlCompteDoubleFacteur({ compte: apres, active: true, obligatoire: exige, succes: "active" }));
+  }
+
+  // Tout le reste exige le mot de passe actuel (courriel, mot de passe) et le code si la double authentification est active.
+  if ((await limiteur.saturePour("compte", request, sujet)) || (active && ((await limiteur.sature("code", request)) || (await limiteur.saturePour("code", request, compte.id))))) {
+    return reponseHtml(rendre({ erreur: "limite" }), 429);
+  }
+  if (chemin !== "/compte/double-facteur") {
+    if (!(await motDePasseActuelValide(env, compte, formulaire.get("empreinte_actuelle")))) {
+      await limiteur.noterPour("compte", request, sujet);
+      await noterCompte(env, compte.id, "connexion_refusee", "Mot de passe actuel refusé (réglages)");
+      return reponseHtml(rendre({ erreur: "identifiants" }), 401);
+    }
+  }
+  let verification = { ok: true };
+  if (active) {
+    verification = await verifierSecondFacteur(env, stockage, compte, String(formulaire.get("code") ?? ""));
+    if (!verification.ok) {
+      await limiteur.noter("code", request);
+      await limiteur.noterPour("code", request, compte.id);
+      await noterCompte(env, compte.id, "code_refuse", "Réglages du compte");
+      return reponseHtml(rendre({ erreur: verification.rejeu ? "rejeu" : "code" }), 401);
+    }
+    if (verification.genre === "secours") {
+      await noterCompte(env, compte.id, "code_secours_utilise", "Réglages du compte");
+    }
+  }
+
+  if (chemin === "/compte/courriel") {
+    const nouveau = normaliserIdentifiant(formulaire.get("identifiant"));
+    if (!identifiantRecevable(nouveau)) return reponseHtml(rendre({ erreur: "identifiant" }), 400);
+    if (nouveau === compte.identifiant) return reponseHtml(rendre());
+    const reserve = (await empreintesEgales(nouveau, normaliserIdentifiant(env.DEMO_USER)))
+      || (await empreintesEgales(nouveau, normaliserIdentifiant(env.ADMIN_USER)));
+    if (reserve) return reponseHtml(rendre({ erreur: "pris" }), 409);
+    try {
+      if (await stockage.parIdentifiant(nouveau)) return reponseHtml(rendre({ erreur: "pris" }), 409);
+      await stockage.changerIdentifiant(compte.id, nouveau);
+    } catch (erreur) {
+      if (erreur?.code === "UNIQUE" || /unique/i.test(String(erreur?.message || ""))) return reponseHtml(rendre({ erreur: "pris" }), 409);
+      return reponseHtml(rendre({ erreur: "indisponible" }), 503);
+    }
+    await noterCompte(env, compte.id, "courriel_modifie", `${compte.identifiant} → ${nouveau}`);
+    const apres = await stockage.parId(compte.id);
+    // Les autres sessions tombent (version de session) ; celle-ci reçoit la nouvelle version.
+    return reponseHtml(htmlCompteCourriel({ compte: apres, doubleFacteur: active, succes: "courriel" }), 200, await cookieSessionCompte(env, session, apres));
+  }
+
+  if (chemin === "/compte/mot-de-passe") {
+    const sel = String(formulaire.get("sel_nouveau") ?? "").trim();
+    const nouvelle = String(formulaire.get("empreinte_nouvelle") ?? "").trim().toLowerCase();
+    const iterations = Number(formulaire.get("iterations"));
+    if (!selValide(sel) || iterations !== ITERATIONS || !/^[0-9a-f]{64}$/.test(nouvelle)) {
+      return reponseHtml(rendre({ erreur: "faible" }), 400);
+    }
+    const passe = await scellerEmpreinte(env, nouvelle);
+    if (comparerHmac(passe, compte.passe_hmac)) return reponseHtml(rendre({ erreur: "faible" }), 400);
+    await stockage.changerMotDePasse(compte.id, { sel, iterations: ITERATIONS, passe_hmac: passe });
+    await noterCompte(env, compte.id, "mot_de_passe_modifie", "Les autres sessions sont fermées");
+    const apres = await stockage.parId(compte.id);
+    return reponseHtml(htmlCompteMotDePasse({ compte: apres, doubleFacteur: active, succes: "mot_de_passe" }), 200, await cookieSessionCompte(env, session, apres));
+  }
+
+  // /compte/double-facteur : renouveler les codes de secours, ou désactiver (usager seulement).
+  if (action === "renouveler" && active) {
+    const { codes, empreintes } = await nouveauxCodesSecours(env);
+    await stockage.remplacerCodesSecours(compte.id, JSON.stringify(empreintes));
+    await noterCompte(env, compte.id, "codes_secours_renouveles", "");
+    return reponseHtml(htmlCompteDoubleFacteur({ compte, active: true, obligatoire: exige, succes: "codes", codes }));
+  }
+  if (action === "desactiver" && active) {
+    if (exige) return reponseHtml(rendre({ erreur: "obligatoire" }), 403);
+    await stockage.desactiverTotp(compte.id);
+    await noterCompte(env, compte.id, "double_facteur_desactivee", "Gérer votre compte");
+    const apres = await stockage.parId(compte.id);
+    return reponseHtml(htmlCompteDoubleFacteur({ compte: apres, active: false, obligatoire: exige, succes: "desactivee" }));
+  }
+  return reponseHtml(rendre({ erreur: "champs" }), 400);
+}
+
+async function nouveauxCodesSecours(env) {
+  const codes = genererCodesSecours();
+  const empreintes = [];
+  for (const code of codes) empreintes.push(await empreinteCodeSecours(env, code));
+  return { codes, empreintes };
 }
 
 // Activité : l’échéance repart de maintenant, sans jamais reculer ni dépasser le plafond.
@@ -719,7 +1097,11 @@ async function sessionActive(request, env) {
   if (!compte || compte.statut !== "approuve" || espaceDuRole(compte.role) !== session.espace) {
     return { session: null, revoque: true };
   }
-  return { session };
+  // Mot de passe ou courriel changé ailleurs : cette session n’est plus la bonne.
+  if ((session.v || 0) !== (compte.version_session || 0)) return { session: null, revoque: true };
+  // Double authentification exigée mais absente : retour à la connexion, où elle se configure.
+  if (doubleFacteurExigee(compte) && !doubleFacteurActive(compte)) return { session: null, revoque: true };
+  return { session, compte };
 }
 
 async function traiterAdmin(contexte) {
@@ -733,7 +1115,21 @@ async function traiterAdmin(contexte) {
     }), 503);
   }
   const url = new URL(request.url);
-  const session = await lireSessionAdmin(request, env);
+  let session = await lireSessionAdmin(request, env);
+  // Compte administrateur connecté (double authentification faite à la connexion) : accès sans seconde connexion.
+  if (!session) {
+    const lecture = await sessionActive(request, env);
+    if (lecture.session?.compte && lecture.compte?.admin && doubleFacteurActive(lecture.compte)) {
+      const csrf = versBase64Url(crypto.getRandomValues(new Uint8Array(16)));
+      await noterJournal(env, {
+        categorie: "connexion",
+        evenement: "connexion_reussie",
+        sujet: sujetIdentifiable(env, lecture.compte.identifiant),
+        detail: "Accès administrateur (compte)",
+      });
+      return redirection(`/admin${url.search}`, await emettreCookieAdmin(env, csrf), 303);
+    }
+  }
   // Sans session, l’administration s’ouvre depuis la page de connexion (identifiant + mot de passe).
   if (!session && (request.method === "GET" || request.method === "HEAD")) return redirection("/connexion?acces=admin", null, 303);
   if (request.method === "GET" || request.method === "HEAD") return renduAdmin(env, session, url);
@@ -967,12 +1363,16 @@ async function signer(cleBrute, texte) {
   return new Uint8Array(await crypto.subtle.sign("HMAC", cle, new TextEncoder().encode(texte)));
 }
 
-async function emettreCookie(env, espace, session = null, compte = null, appli = false) {
+async function emettreCookie(env, espace, session = null, compte = null, appli = false, version = 0) {
   const maintenant = Date.now();
   const exp = session?.exp ?? (maintenant + dureeSession(espace, appli) * 1000);
   const maxAge = session?.maxAge ?? dureeSession(espace, appli);
   const chargeUtile = { exp, espace };
-  if (compte) chargeUtile.compte = compte;
+  if (compte) {
+    chargeUtile.compte = compte;
+    // Version de session du compte : un changement de courriel ou de mot de passe invalide les autres sessions.
+    chargeUtile.v = Number.isInteger(version) ? version : 0;
+  }
   if (appli) chargeUtile.app = 1;
   // Toute session a un plafond absolu, posé à la connexion et gardé ensuite.
   chargeUtile.lim = Number.isFinite(session?.lim) ? session.lim : maintenant + plafondSession(espace) * 1000;
@@ -1075,6 +1475,7 @@ async function lireSession(request, env) {
   if (!Number.isFinite(donnees.exp) || donnees.exp <= Date.now()) return null;
   if (donnees.lim != null && !Number.isFinite(donnees.lim)) return null;
   if (donnees.app != null && donnees.app !== 1) return null;
+  if (donnees.v != null && !Number.isInteger(donnees.v)) return null;
   if (donnees.compte != null && (typeof donnees.compte !== "string" || !/^[A-Za-z0-9-]{8,80}$/.test(donnees.compte))) {
     return null;
   }

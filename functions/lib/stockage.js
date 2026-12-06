@@ -42,8 +42,37 @@ function normaliser(ligne) {
     derniere_connexion_le: ligne.derniere_connexion_le == null || ligne.derniere_connexion_le === ""
       ? null
       : Number(ligne.derniere_connexion_le),
+    admin: Number(ligne.admin) === 1 ? 1 : 0,
+    totp_secret: ligne.totp_secret == null ? "" : String(ligne.totp_secret),
+    totp_actif: Number(ligne.totp_actif) === 1 ? 1 : 0,
+    totp_dernier: ligne.totp_dernier == null || ligne.totp_dernier === "" ? null : Number(ligne.totp_dernier),
+    codes_secours: ligne.codes_secours == null ? "" : String(ligne.codes_secours),
+    version_session: Number.isInteger(Number(ligne.version_session)) ? Number(ligne.version_session) : 0,
   };
 }
+
+// Colonnes ajoutées après la création de la table : rôle d’administrateur, double authentification,
+// version de session (invalide les autres sessions à chaque changement sensible).
+export const COLONNES_COMPTE = [
+  ["derniere_connexion_le", "INTEGER"],
+  ["admin", "INTEGER NOT NULL DEFAULT 0"],
+  ["totp_secret", "TEXT"],
+  ["totp_actif", "INTEGER NOT NULL DEFAULT 0"],
+  ["totp_dernier", "INTEGER"],
+  ["codes_secours", "TEXT"],
+  ["version_session", "INTEGER NOT NULL DEFAULT 0"],
+];
+
+export const REQUETE_JOURNAL_COMPTE = `CREATE TABLE IF NOT EXISTS journal_compte (
+  id TEXT PRIMARY KEY,
+  compte_id TEXT NOT NULL,
+  cree_le INTEGER NOT NULL,
+  evenement TEXT NOT NULL,
+  detail TEXT,
+  precedent TEXT,
+  empreinte TEXT
+)`;
+export const INDEX_JOURNAL_COMPTE = "CREATE INDEX IF NOT EXISTS idx_journal_compte ON journal_compte (compte_id, cree_le)";
 
 function messageErreur(erreur) {
   return String(erreur?.message || erreur || "");
@@ -108,14 +137,101 @@ function stockageMemoire(map) {
     async lister() {
       return [...map.values()].map(normaliser).sort((a, b) => b.cree_le - a.cree_le);
     },
+    async changerIdentifiant(id, identifiant) {
+      const ligne = map.get(id);
+      if (!ligne) return false;
+      if ([...map.values()].some((autre) => autre.id !== id && autre.identifiant === identifiant)) {
+        const erreur = new Error("identifiant déjà présent");
+        erreur.code = "UNIQUE";
+        throw erreur;
+      }
+      ligne.identifiant = identifiant;
+      ligne.version_session = (ligne.version_session || 0) + 1;
+      return true;
+    },
+    async changerMotDePasse(id, { sel, iterations, passe_hmac }) {
+      const ligne = map.get(id);
+      if (!ligne) return false;
+      Object.assign(ligne, { sel, iterations, passe_hmac });
+      ligne.version_session = (ligne.version_session || 0) + 1;
+      return true;
+    },
+    async fixerAdmin(id, valeur) {
+      const ligne = map.get(id);
+      if (!ligne) return false;
+      ligne.admin = valeur ? 1 : 0;
+      return true;
+    },
+    async activerTotp(id, { totp_secret, codes_secours, compteur }) {
+      const ligne = map.get(id);
+      if (!ligne) return false;
+      Object.assign(ligne, { totp_secret, codes_secours, totp_actif: 1, totp_dernier: compteur ?? null });
+      return true;
+    },
+    async remplacerCodesSecours(id, codes_secours) {
+      const ligne = map.get(id);
+      if (!ligne) return false;
+      ligne.codes_secours = codes_secours;
+      return true;
+    },
+    async desactiverTotp(id) {
+      const ligne = map.get(id);
+      if (!ligne) return false;
+      Object.assign(ligne, { totp_secret: null, totp_actif: 0, totp_dernier: null, codes_secours: null });
+      return true;
+    },
+    // Vrai seulement si le compteur est plus récent que le dernier accepté : un code ne sert qu’une fois.
+    async noterTotp(id, compteur) {
+      const ligne = map.get(id);
+      if (!ligne) return false;
+      if (ligne.totp_dernier != null && Number(ligne.totp_dernier) >= compteur) return false;
+      ligne.totp_dernier = compteur;
+      return true;
+    },
+    // Rend le nombre de codes restants, ou null si le code n’existe plus.
+    async consommerCodeSecours(id, empreinte) {
+      const ligne = map.get(id);
+      if (!ligne) return null;
+      let liste = [];
+      try { liste = JSON.parse(ligne.codes_secours || "[]"); } catch { liste = []; }
+      if (!liste.includes(empreinte)) return null;
+      liste = liste.filter((valeur) => valeur !== empreinte);
+      ligne.codes_secours = JSON.stringify(liste);
+      return liste.length;
+    },
+    async compterAdmins() {
+      return [...map.values()].filter((ligne) => Number(ligne.admin) === 1).length;
+    },
   };
+}
+
+async function ajouterColonnes(db) {
+  const info = await db.prepare("PRAGMA table_info(comptes)").all();
+  const presentes = new Set((info?.results ?? []).map((ligne) => ligne?.name));
+  for (const [nom, definition] of COLONNES_COMPTE) {
+    if (presentes.has(nom)) continue;
+    try {
+      await db.prepare(`ALTER TABLE comptes ADD COLUMN ${nom} ${definition}`).run();
+    } catch (erreur) {
+      if (!/duplicate column/i.test(messageErreur(erreur))) throw erreur;
+    }
+  }
 }
 
 function stockageD1(db) {
   async function assurer() {
     let promesse = SCHEMAS.get(db);
     if (!promesse) {
-      promesse = db.prepare(REQUETE_CREATION).run().catch((erreur) => {
+      promesse = (async () => {
+        await db.prepare(REQUETE_CREATION).run();
+        await ajouterColonnes(db);
+        await db.prepare(REQUETE_JOURNAL_COMPTE).run();
+        try {
+          await db.prepare(INDEX_JOURNAL_COMPTE).run();
+        } catch {
+          // L’index accélère la lecture ; son absence ne bloque rien.
+        }
+      })().catch((erreur) => {
         SCHEMAS.delete(db);
         throw erreur;
       });
@@ -125,11 +241,12 @@ function stockageD1(db) {
   }
 
   const colonnes = "id, nom, identifiant, role, motif, sel, iterations, passe_hmac, statut, cree_le, decide_le";
+  const colonnesLecture = `${colonnes}, derniere_connexion_le, admin, totp_secret, totp_actif, totp_dernier, codes_secours, version_session`;
 
   async function lire(suite, params, plusieurs) {
     await assurer();
     const executer = async (avecColonne) => {
-      const liste = avecColonne ? `${colonnes}, derniere_connexion_le` : colonnes;
+      const liste = avecColonne ? colonnesLecture : colonnes;
       const requete = db.prepare(`SELECT ${liste} FROM comptes ${suite}`);
       const lie = params.length ? requete.bind(...params) : requete;
       return plusieurs ? lie.all() : lie.first();
@@ -218,6 +335,65 @@ function stockageD1(db) {
     },
     async lister() {
       return lire("ORDER BY cree_le DESC", [], true);
+    },
+    async changerIdentifiant(id, identifiant) {
+      await assurer();
+      const r = await db.prepare("UPDATE comptes SET identifiant = ?, version_session = version_session + 1 WHERE id = ?").bind(identifiant, id).run();
+      return (r?.meta?.changes ?? 1) > 0;
+    },
+    async changerMotDePasse(id, { sel, iterations, passe_hmac }) {
+      await assurer();
+      const r = await db.prepare("UPDATE comptes SET sel = ?, iterations = ?, passe_hmac = ?, version_session = version_session + 1 WHERE id = ?")
+        .bind(sel, iterations, passe_hmac, id).run();
+      return (r?.meta?.changes ?? 1) > 0;
+    },
+    async fixerAdmin(id, valeur) {
+      await assurer();
+      const r = await db.prepare("UPDATE comptes SET admin = ? WHERE id = ?").bind(valeur ? 1 : 0, id).run();
+      return (r?.meta?.changes ?? 1) > 0;
+    },
+    async activerTotp(id, { totp_secret, codes_secours, compteur }) {
+      await assurer();
+      const r = await db.prepare("UPDATE comptes SET totp_secret = ?, codes_secours = ?, totp_actif = 1, totp_dernier = ? WHERE id = ?")
+        .bind(totp_secret, codes_secours, compteur ?? null, id).run();
+      return (r?.meta?.changes ?? 1) > 0;
+    },
+    async remplacerCodesSecours(id, codes_secours) {
+      await assurer();
+      const r = await db.prepare("UPDATE comptes SET codes_secours = ? WHERE id = ?").bind(codes_secours, id).run();
+      return (r?.meta?.changes ?? 1) > 0;
+    },
+    async desactiverTotp(id) {
+      await assurer();
+      const r = await db.prepare("UPDATE comptes SET totp_secret = NULL, totp_actif = 0, totp_dernier = NULL, codes_secours = NULL WHERE id = ?").bind(id).run();
+      return (r?.meta?.changes ?? 1) > 0;
+    },
+    // Une seule requête : le compteur ne peut qu’avancer, donc un code ne sert qu’une fois, même en parallèle.
+    async noterTotp(id, compteur) {
+      await assurer();
+      const r = await db.prepare("UPDATE comptes SET totp_dernier = ? WHERE id = ? AND (totp_dernier IS NULL OR totp_dernier < ?)")
+        .bind(compteur, id, compteur).run();
+      return (r?.meta?.changes ?? 0) > 0;
+    },
+    async consommerCodeSecours(id, empreinte) {
+      await assurer();
+      for (let essai = 0; essai < 3; essai += 1) {
+        const ligne = await db.prepare("SELECT codes_secours FROM comptes WHERE id = ?").bind(id).first();
+        let liste = [];
+        try { liste = JSON.parse(ligne?.codes_secours || "[]"); } catch { liste = []; }
+        if (!liste.includes(empreinte)) return null;
+        const avant = ligne.codes_secours;
+        const apres = JSON.stringify(liste.filter((valeur) => valeur !== empreinte));
+        // Comparaison avant écriture : deux utilisations simultanées du même code ne passent pas toutes les deux.
+        const r = await db.prepare("UPDATE comptes SET codes_secours = ? WHERE id = ? AND codes_secours = ?").bind(apres, id, avant).run();
+        if ((r?.meta?.changes ?? 0) > 0) return JSON.parse(apres).length;
+      }
+      return null;
+    },
+    async compterAdmins() {
+      await assurer();
+      const ligne = await db.prepare("SELECT COUNT(*) AS n FROM comptes WHERE admin = 1").first();
+      return Number(ligne?.n ?? 0);
     },
   };
 }
