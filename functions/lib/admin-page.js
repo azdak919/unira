@@ -23,6 +23,10 @@ const LIBELLES_EVENEMENT = {
   reglages_modifies: "Réglages modifiés",
   reglages_reinitialises: "Réglages rétablis",
   signalement_retire: "Signalement retiré",
+  role_admin_accorde: "Rôle d’administrateur accordé",
+  role_admin_retire: "Rôle d’administrateur retiré",
+  acces_reinitialise: "Accès réinitialisé",
+  compte_supprime: "Compte supprimé",
 };
 
 const LIBELLES_CATEGORIE = {
@@ -717,6 +721,10 @@ function messageErreur(code) {
   if (code === "libelle") return "Le libellé doit rester court, sans caractère de contrôle.";
   if (code === "comptes") return "Les comptes ne peuvent pas être lus pour le moment.";
   if (code === "courriel") return "Le courriel de ce compte n’est pas encore confirmé.";
+  if (code === "admin_courriel") return "Un administrateur doit avoir un courriel confirmé comme identifiant.";
+  if (code === "dernier_admin") return "C’est le dernier compte administrateur : donnez d’abord le rôle à une autre personne.";
+  if (code === "reinit_courriel") return "Ce compte n’a pas de courriel : la réinitialisation se fait au comptoir, avec un intervenant.";
+  if (code === "admin_suppression") return "Retirez d’abord le rôle d’administrateur.";
   return "";
 }
 
@@ -748,7 +756,7 @@ function ligneCourriel(compte, liensCourriel) {
   const demo = liensCourriel?.get?.(compte.id);
   const attente = compte.courriel_attente ? ` <span class="identifiant">${echapper(compte.courriel_attente)}</span>` : "";
   return `<span class="meta ligne-courriel">Courriel <span class="etat-courriel" data-etat="${etat}">${echapper(LIBELLES_ETAT_COURRIEL[etat])}</span>${attente}</span>
-      ${demo ? `<a class="lien-demo" href="${echapper(demo.lien)}" data-lien-demo>Lien de confirmation</a>` : ""}`;
+      ${demo ? `<a class="lien-demo" href="${echapper(demo.lien)}" data-lien-demo>${demo.genre === "reinitialisation" ? "Lien de réinitialisation" : "Lien de confirmation"}</a>` : ""}`;
 }
 
 function ficheCompte(compte, jeton, corpsActions, liensCourriel) {
@@ -760,7 +768,7 @@ function ficheCompte(compte, jeton, corpsActions, liensCourriel) {
     <div class="fiche-texte">
       <strong>${echapper(compte.nom)}</strong>
       <span class="identifiant">${echapper(compte.identifiant)}</span>
-      <span class="meta">${echapper(libelleRole(compte.role))}${motif}</span>
+      <span class="meta">${echapper(libelleRole(compte.role))}${compte.admin ? ` · <span class="pastille">Administrateur</span>` : ""}${motif}</span>
       <time class="meta" datetime="${Number.isFinite(compte.cree_le) ? new Date(compte.cree_le).toISOString() : ""}">${echapper(formaterDate(compte.cree_le))}</time>
       <span class="meta">${connexion}</span>
       ${ligneCourriel(compte, liensCourriel)}
@@ -827,6 +835,17 @@ function panneauComptes({ comptes, jeton, filtre, comptesIndisponibles, liensCou
         <select name="role" ${SANS_GESTIONNAIRE}>${optionsRole(compte)}</select>
       </label>
       <button class="secondaire" type="submit" name="action" value="role">Enregistrer le rôle</button>
+      ${compte.admin
+        ? `<button class="secondaire" type="submit" name="action" value="retirer_admin">Retirer le rôle d’administrateur</button>`
+        : `<button class="secondaire" type="submit" name="action" value="donner_admin"${courrielConfirme(compte) ? "" : " disabled"}>Donner le rôle d’administrateur</button>`}
+      <details class="confirmer">
+        <summary>Réinitialiser l’accès</summary>
+        <p>Le mot de passe et la double authentification sont remis à zéro, et les sessions se ferment. La personne reçoit un lien valable 24 h pour choisir un nouveau mot de passe ; elle reconfigure la double authentification à la connexion.</p>
+        <div class="confirmer-actions">
+          <button class="danger" type="submit" name="action" value="reinitialiser_acces">Confirmer la réinitialisation</button>
+          <button class="secondaire" type="button" data-annuler>Annuler</button>
+        </div>
+      </details>
       <details class="confirmer">
         <summary>Révoquer</summary>
         <p>Cette personne ne pourra plus ouvrir son espace.</p>
@@ -840,6 +859,14 @@ function panneauComptes({ comptes, jeton, filtre, comptesIndisponibles, liensCou
       <summary>Refusés ou révoqués <span class="compte-pastille">${(voir("refuse") && voir("revoque") ? archives : archives.filter((compte) => compte.statut === statut)).length}</span></summary>
       ${listeOuVide(archives.filter((compte) => voir(compte.statut)), (compte) => ficheCompte(compte, jeton, `
         <button type="submit" name="action" value="reactiver">Réactiver</button>
+        <details class="confirmer">
+          <summary>Supprimer</summary>
+          <p>Suppression définitive : le compte, son journal et ses liens. On ne peut pas l’annuler.</p>
+          <div class="confirmer-actions">
+            <button class="danger" type="submit" name="action" value="supprimer_compte">Supprimer définitivement</button>
+            <button class="secondaire" type="button" data-annuler>Annuler</button>
+          </div>
+        </details>
       `))}
     </details>` : ""}`;
 }
@@ -973,7 +1000,7 @@ function panneauJournal({ journal, categorie }) {
   }).join("");
   const lignes = journal.length ? `<ol class="journal">${journal.map((entree) => `<li>
       <span><span class="pastille">${echapper(LIBELLES_CATEGORIE[entree.categorie] || entree.categorie)}</span><strong>${echapper(LIBELLES_EVENEMENT[entree.evenement] || entree.evenement)}</strong></span>
-      <span>${echapper(entree.sujet)}${entree.detail ? ` · ${echapper(entree.detail)}` : ""}</span>
+      <span>${echapper(entree.sujet)}${entree.detail ? ` · ${echapper(entree.detail)}` : ""}${entree.auteur ? ` <span class="auteur">· par ${echapper(entree.auteur)}</span>` : ""}</span>
       <time class="meta" datetime="${Number.isFinite(entree.cree_le) ? new Date(entree.cree_le).toISOString() : ""}">${echapper(formaterDate(entree.cree_le))}</time>
     </li>`).join("")}</ol>` : `<p class="vide">Aucun événement dans cette catégorie.</p>`;
   return `<nav class="pistes" aria-label="Catégorie d’événement">${pistes}</nav>${lignes}`;
@@ -1025,6 +1052,7 @@ export function htmlEspaceAdmin({
   reglages = REGLAGES_DEFAUT,
   filtre = {},
   lienCree = null,
+  succes = "",
   mode = "memoire",
   comptesIndisponibles = false,
   liensCourriel = new Map(),
@@ -1055,7 +1083,12 @@ export function htmlEspaceAdmin({
   const comptesActifs = comptes.filter((compte) => compte.statut === "approuve").length;
   const liensActifs = liens.filter((lien) => !lien.revoque_le && lien.expire_le > maintenant).length;
   const texte = messageErreur(erreur);
-  const alerte = texte ? `<p class="erreur" role="alert">${texte}</p>` : "";
+  const reussite = {
+    courriel: "Accès réinitialisé. Le lien pour choisir un nouveau mot de passe est parti par courriel.",
+    fiche: "Accès réinitialisé. Le courriel n’a pas pu partir : le lien est dans la fiche du compte, à transmettre à la personne.",
+    supprime: "Compte supprimé définitivement. Le journal garde seulement le rôle et la date de la demande.",
+  }[succes] || "";
+  const alerte = texte ? `<p class="erreur" role="alert">${texte}</p>` : reussite ? `<p class="succes" role="status">${reussite}</p>` : "";
   let panneau = "";
   if (courant === "liens") panneau = panneauLiens({ liens, jeton: session.csrf, lienCree, maintenant });
   else if (courant === "journal") panneau = panneauJournal({ journal, categorie });

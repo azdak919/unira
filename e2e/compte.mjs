@@ -585,6 +585,45 @@ try {
     await capture(page, "412-clair-usager-double-facteur-active");
     await ctx.close();
   }
+
+  // Réinitialisation de l’accès : le lien choisit un nouveau mot de passe, dérivé dans le navigateur.
+  {
+    const { emettreLien, liensDemoParCompte } = await import("../functions/lib/confirmation-courriel.js");
+    const stock = creerStockage(env);
+    const louise = await stock.parIdentifiant("louise@exemple.ca");
+    await stock.desactiverTotp(louise.id);
+    await emettreLien(env, { compte: louise, genre: "reinitialisation", origine: ORIGINE, limiter: false });
+    const { lien } = (await liensDemoParCompte(env)).get(louise.id);
+    for (const [largeur, sombre, nom] of [[412, false, "412-clair"], [1280, true, "1280-sombre"]]) {
+      const ctx = await contexte(largeur, sombre);
+      const page = await ctx.newPage();
+      await page.goto(nom === "412-clair" ? lien : `${ORIGINE}/reinitialiser-acces`, { waitUntil: "domcontentloaded" });
+      if (nom === "412-clair") {
+        await page.waitForFunction(() => location.hash === "", null, { timeout: 5000 });
+        verifier(true, `${nom} : le jeton quitte la barre d’adresse`);
+        await capture(page, `${nom}-reinitialisation`);
+        await page.fill("[data-mdp-nouveau]", NOUVEAU);
+        await page.fill("[data-mdp-confirmation]", "pas-pareil-du-tout");
+        await page.click("main button[type=submit]");
+        verifier(/ne correspondent pas/.test(await page.locator("[data-retour]").innerText()), `${nom} : confirmation différente refusée`);
+        await page.fill("[data-mdp-confirmation]", NOUVEAU);
+        await page.click("main button[type=submit]");
+        await page.waitForFunction(() => /Mot de passe enregistré/.test(document.body.innerText), null, { timeout: 20000 });
+        verifier(true, `${nom} : nouveau mot de passe enregistré par le lien`);
+        verifier(await page.evaluate(() => document.documentElement.scrollWidth) <= largeur, `${nom} : sans défilement horizontal`);
+      } else {
+        verifier(await page.locator("[data-sans-jeton]").isVisible(), `${nom} : sans jeton, la page le dit`);
+        await capture(page, `${nom}-reinitialisation-sans-jeton`);
+      }
+      await ctx.close();
+    }
+    const ctx = await contexte(412, false);
+    const page = await ctx.newPage();
+    await seConnecter(page, "louise@exemple.ca", NOUVEAU);
+    await page.waitForFunction(() => location.hash.includes("/membre"), null, { timeout: 20000 });
+    verifier(true, "réinitialisation : connexion avec le nouveau mot de passe");
+    await ctx.close();
+  }
 } finally {
   await navigateur.close();
   serveur.close();

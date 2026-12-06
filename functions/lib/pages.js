@@ -1087,6 +1087,44 @@ export function htmlConfirmationCourriel({ etat = "", adresse = "" } = {}) {
   });
 }
 
+/* Lien de réinitialisation de l’accès : le jeton arrive dans le fragment (#), le mot de passe est
+   dérivé dans le navigateur (PBKDF2) ; seuls le sel et l’empreinte partent par POST. */
+export function htmlReinitialisation({ etat = "", erreur = "" } = {}) {
+  const seConnecter = `<a class="lien-bouton" href="/connexion">Se connecter</a>`;
+  const resultats = {
+    fait: ["Mot de passe enregistré", "Connectez-vous avec ce mot de passe. Vous configurerez ensuite la double authentification.", seConnecter],
+    invalide: ["Lien expiré ou déjà utilisé", "Demandez un nouveau lien à l’administration.", seConnecter],
+    limite: ["Trop de tentatives", "Réessayez dans quelques minutes.", ""],
+    indisponible: ["Service momentanément indisponible", "Réessayez dans un instant.", ""],
+  };
+  let corps;
+  if (resultats[etat]) {
+    const [titre, texte, action] = resultats[etat];
+    corps = `<h1>${echapper(titre)}</h1><p>${echapper(texte)}</p>${action}`;
+  } else {
+    const alerte = erreur === "faible" ? `<p class="erreur" role="alert">Choisissez un autre mot de passe, d’au moins 10 caractères.</p>` : "";
+    corps = `<h1>Nouveau mot de passe</h1>${alerte}
+    <form id="formulaire-confirmation" method="post" action="/reinitialiser-acces" data-derivation novalidate ${SANS_GESTIONNAIRE}>
+      <input type="hidden" name="jeton" data-jeton>
+      <label class="champ">Nouveau mot de passe
+        <input data-mdp-nouveau type="password" minlength="10" required ${SANS_GESTIONNAIRE}>
+        <span class="aide">Au moins 10 caractères.</span>
+      </label>
+      <label class="champ">Confirmer le nouveau mot de passe
+        <input data-mdp-confirmation type="password" minlength="10" required ${SANS_GESTIONNAIRE}>
+      </label>
+      <p data-retour role="status"></p>
+      <button type="submit">Enregistrer</button>
+    </form>
+    <div data-sans-jeton hidden><p class="erreur" role="alert">Lien expiré ou déjà utilisé.</p>${seConnecter}</div>`;
+  }
+  return coquille({
+    titre: "Nouveau mot de passe — Unira",
+    corps: `<main class="carte carte-confirmation">${htmlEnteteCarte()}${corps}</main>`,
+    scripts: etat ? "" : `<script type="module" src="/js/confirmer-courriel.js"></script><script type="module" src="/js/compte.js"></script>`,
+  });
+}
+
 export function htmlMessage({ titre, message, lien, libelleLien }) {
   const aller = lien
     ? `<p><a class="lien-bouton" href="${echapper(lien)}">${echapper(libelleLien || "Continuer")}</a></p>`

@@ -91,7 +91,7 @@ function messageErreur(erreur) {
   return String(erreur?.message || erreur || "");
 }
 
-function stockageMemoire(map) {
+function stockageMemoire(map, etat = {}) {
   return {
     async parIdentifiant(identifiant) {
       for (const ligne of map.values()) {
@@ -219,6 +219,15 @@ function stockageMemoire(map) {
     },
     async compterAdmins() {
       return [...map.values()].filter((ligne) => Number(ligne.admin) === 1).length;
+    },
+    // Suppression définitive : le compte, ses jetons de courriel et son journal personnel.
+    async supprimer(id) {
+      const ligne = map.get(id);
+      if (!ligne) return false;
+      map.delete(id);
+      etat.journalComptes?.delete(id);
+      for (const [cle, jeton] of etat.jetonsCourriel || []) if (jeton.compte_id === id) etat.jetonsCourriel.delete(cle);
+      return true;
     },
     async confirmerCourriel(id, adresse, quand) {
       const ligne = map.get(id);
@@ -439,6 +448,15 @@ function stockageD1(db) {
       }
       return null;
     },
+    async supprimer(id) {
+      await assurer();
+      // Tables annexes d’abord ; l’une peut ne pas exister encore (aucun lien jamais émis).
+      for (const table of ["jetons_courriel", "journal_compte"]) {
+        try { await db.prepare(`DELETE FROM ${table} WHERE compte_id = ?`).bind(id).run(); } catch { /* table absente */ }
+      }
+      const r = await db.prepare("DELETE FROM comptes WHERE id = ?").bind(id).run();
+      return (r?.meta?.changes ?? 1) > 0;
+    },
     async compterAdmins() {
       await assurer();
       const ligne = await db.prepare("SELECT COUNT(*) AS n FROM comptes WHERE admin = 1").first();
@@ -465,5 +483,5 @@ function stockageD1(db) {
 
 export function creerStockage(env) {
   if (baseReliee(env)) return stockageD1(env.UNIRA_DB);
-  return stockageMemoire(etatLocal(env).comptes);
+  return stockageMemoire(etatLocal(env).comptes, etatLocal(env));
 }

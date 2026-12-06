@@ -232,6 +232,7 @@ test("la migration d’administration est idempotente, avec ou sans la colonne",
   assert.ok(ancien.prepare("SELECT name FROM sqlite_master WHERE name = 'liens_temporaires'").get());
   assert.ok(ancien.prepare("SELECT name FROM sqlite_master WHERE name = 'journal_activite'").get());
   assert.ok(ancien.prepare("SELECT name FROM sqlite_master WHERE name = 'reglages_demo'").get());
+  assert.equal(ancien.prepare("PRAGMA table_info(journal_activite)").all().filter((ligne) => ligne.name === "auteur").length, 1);
 
   const frais = new DatabaseSync(":memory:");
   frais.exec(comptes);

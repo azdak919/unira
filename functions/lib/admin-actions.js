@@ -13,14 +13,17 @@ import {
 import { libelleRole, roleAutorise } from "./roles.js";
 import { retirerSignalement } from "./signalements.js";
 import { creerStockage } from "./stockage.js";
-import { confirmationRequise, courrielConfirme } from "./confirmation-courriel.js";
+import { confirmationRequise, courrielConfirme, emettreLien } from "./confirmation-courriel.js";
+import { courrielValide } from "./courriel.js";
+import { noterCompte } from "./journal-compte.js";
 
 function identifiantCompte(valeur) {
   const id = String(valeur ?? "");
   return /^[A-Za-z0-9-]{8,80}$/.test(id) ? id : "";
 }
 
-async function actionCompte(env, action, formulaire) {
+async function actionCompte(env, action, formulaire, deps = {}) {
+  const auteur = deps.auteur || "";
   const id = identifiantCompte(formulaire.get("id"));
   if (!id) return { erreur: "introuvable" };
   const stockage = creerStockage(env);
@@ -41,23 +44,77 @@ async function actionCompte(env, action, formulaire) {
     }
     if (action === "approuver" && compte.statut === "en_attente") {
       await stockage.decider(id, "approuve", maintenant);
-      await noterJournal(env, { categorie: "compte", evenement: "approbation", sujet, detail: nom });
+      await noterJournal(env, { auteur, categorie: "compte", evenement: "approbation", sujet, detail: nom });
       return {};
     }
     if (action === "refuser" && compte.statut === "en_attente") {
       await stockage.decider(id, "refuse", maintenant);
-      await noterJournal(env, { categorie: "compte", evenement: "refus", sujet, detail: nom });
+      await noterJournal(env, { auteur, categorie: "compte", evenement: "refus", sujet, detail: nom });
       return {};
     }
     if (action === "revoquer" && compte.statut === "approuve") {
       await stockage.decider(id, "revoque", maintenant);
-      await noterJournal(env, { categorie: "compte", evenement: "revocation", sujet, detail: nom });
+      await noterJournal(env, { auteur, categorie: "compte", evenement: "revocation", sujet, detail: nom });
       return {};
     }
     if ((action === "reactiver" || action === "reapprouver") && (compte.statut === "refuse" || compte.statut === "revoque")) {
       await stockage.decider(id, "approuve", maintenant);
-      await noterJournal(env, { categorie: "compte", evenement: "reactivation", sujet, detail: nom });
+      await noterJournal(env, { auteur, categorie: "compte", evenement: "reactivation", sujet, detail: nom });
       return {};
+    }
+    if (action === "donner_admin" && compte.statut === "approuve" && !compte.admin) {
+      // L’administrateur se connecte par courriel confirmé et double authentification.
+      if (!courrielValide(compte.identifiant) || !courrielConfirme(compte)) return { erreur: "admin_courriel" };
+      await stockage.fixerAdmin(id, true);
+      await noterJournal(env, { auteur, categorie: "compte", evenement: "role_admin_accorde", sujet, detail: nom });
+      await noterCompte(env, id, "role_admin_accorde", auteur ? `Par ${auteur}` : "", maintenant);
+      return {};
+    }
+    if (action === "retirer_admin" && compte.admin) {
+      const autres = (await stockage.lister()).filter((autre) => autre.id !== id && autre.admin && autre.statut === "approuve");
+      if (!autres.length) return { erreur: "dernier_admin" };
+      await stockage.fixerAdmin(id, false);
+      await noterJournal(env, { auteur, categorie: "compte", evenement: "role_admin_retire", sujet, detail: nom });
+      await noterCompte(env, id, "role_admin_retire", auteur ? `Par ${auteur}` : "", maintenant);
+      return {};
+    }
+    if (action === "reinitialiser_acces" && compte.statut === "approuve") {
+      if (!courrielValide(compte.identifiant)) return { erreur: "reinit_courriel" };
+      // Double authentification remise à zéro et sessions fermées ; le lien choisit le mot de passe.
+      await stockage.desactiverTotp(id);
+      const fixe = await stockage.parId(id);
+      const resultat = await emettreLien(env, {
+        compte: fixe,
+        genre: "reinitialisation",
+        origine: deps.origine,
+        effectuer: deps.effectuer,
+        maintenant,
+        limiter: false,
+      });
+      // Un faux mot de passe ferme aussi les sessions ouvertes, jusqu’à l’usage du lien.
+      await stockage.changerMotDePasse(id, { sel: fixe.sel, iterations: fixe.iterations, passe_hmac: `reinitialise:${crypto.randomUUID()}` });
+      await noterCompte(env, id, "double_facteur_desactivee", "Réinitialisation par l’administration", maintenant);
+      await noterJournal(env, {
+        auteur,
+        categorie: "compte",
+        evenement: "acces_reinitialise",
+        sujet,
+        detail: resultat.ok && resultat.mode === "courriel" ? "Lien envoyé par courriel" : "Lien gardé dans la fiche (envoi impossible)",
+      });
+      return { reinitialise: resultat.ok && resultat.mode === "courriel" ? "courriel" : "fiche" };
+    }
+    if (action === "supprimer_compte" && (compte.statut === "refuse" || compte.statut === "revoque")) {
+      if (compte.admin) return { erreur: "admin_suppression" };
+      await stockage.supprimer(id);
+      // Trace minimale : ni nom ni courriel, seulement le rôle et la date de la demande.
+      await noterJournal(env, {
+        auteur,
+        categorie: "compte",
+        evenement: "compte_supprime",
+        sujet: libelleRole(compte.role),
+        detail: `Demande du ${new Intl.DateTimeFormat("fr-CA", { dateStyle: "long", timeZone: "America/Toronto" }).format(new Date(compte.cree_le))}`,
+      });
+      return { supprime: true };
     }
     if (action === "role" && compte.statut === "approuve") {
       const role = String(formulaire.get("role") ?? "");
@@ -65,6 +122,7 @@ async function actionCompte(env, action, formulaire) {
       if (role === compte.role) return {};
       await stockage.changerRole(id, role, maintenant);
       await noterJournal(env, {
+        auteur,
         categorie: "compte",
         evenement: "changement_role",
         sujet,
@@ -79,6 +137,7 @@ async function actionCompte(env, action, formulaire) {
 }
 
 async function actionCreerLien(env, formulaire, deps) {
+  const auteur = deps.auteur || "";
   const heures = dureeAutorisee(formulaire.get("duree"));
   if (!heures) return { onglet: "liens", erreur: "duree" };
   const libelle = libelleRecevable(formulaire.get("libelle"));
@@ -101,6 +160,7 @@ async function actionCreerLien(env, formulaire, deps) {
   }
   const duree = heures === 168 ? "7 jours" : `${heures} h`;
   await noterJournal(env, {
+    auteur,
     categorie: "lien",
     evenement: "lien_cree",
     sujet: libelle.libelle || "Sans libellé",
@@ -113,7 +173,7 @@ async function actionCreerLien(env, formulaire, deps) {
   };
 }
 
-async function actionRevoquerLien(env, formulaire) {
+async function actionRevoquerLien(env, formulaire, auteur = "") {
   const id = identifiantCompte(formulaire.get("id"));
   if (!id) return { onglet: "liens", erreur: "introuvable" };
   try {
@@ -122,6 +182,7 @@ async function actionRevoquerLien(env, formulaire) {
     if (!lien || lien.revoque_le) return { onglet: "liens" };
     await acces.stock.revoquer(id, Date.now());
     await noterJournal(env, {
+      auteur,
       categorie: "lien",
       evenement: "lien_revoque",
       sujet: lien.libelle || "Sans libellé",
@@ -133,7 +194,7 @@ async function actionRevoquerLien(env, formulaire) {
   return { onglet: "liens" };
 }
 
-async function actionReglages(env, formulaire) {
+async function actionReglages(env, formulaire, auteur = "") {
   try {
     const avant = await lireReglages(env);
     const apres = normaliserSaisie(formulaire);
@@ -141,6 +202,7 @@ async function actionReglages(env, formulaire) {
     if (phrases.length) {
       await enregistrerReglages(env, apres);
       await noterJournal(env, {
+        auteur,
         categorie: "reglages",
         evenement: "reglages_modifies",
         sujet: "Démonstration",
@@ -157,12 +219,13 @@ function libelleSignalement(entree) {
   return entree.types || entree.precision || entree.famille || "Signalement";
 }
 
-async function actionSupprimerSignalement(env, formulaire) {
+async function actionSupprimerSignalement(env, formulaire, auteur = "") {
   const resultat = await retirerSignalement(env, formulaire.get("id"));
   if (!resultat.ok) return { onglet: "signalements", erreur: resultat.erreur };
   const entree = resultat.entree;
   const detail = [entree.ecran, entree.description || entree.precision].filter(Boolean).join(" · ");
   await noterJournal(env, {
+    auteur,
     categorie: "signalement",
     evenement: "signalement_retire",
     sujet: libelleSignalement(entree),
@@ -171,10 +234,11 @@ async function actionSupprimerSignalement(env, formulaire) {
   return { onglet: "signalements" };
 }
 
-async function actionReinitialiser(env) {
+async function actionReinitialiser(env, auteur = "") {
   try {
     await reinitialiserReglages(env);
     await noterJournal(env, {
+      auteur,
       categorie: "reglages",
       evenement: "reglages_reinitialises",
       sujet: "Valeurs par défaut",
@@ -188,14 +252,15 @@ async function actionReinitialiser(env) {
 
 export async function appliquerActionAdmin(env, formulaire, deps) {
   const action = String(formulaire.get("action") ?? "");
-  if (["approuver", "refuser", "revoquer", "reapprouver", "reactiver", "role"].includes(action)) {
-    const resultat = await actionCompte(env, action, formulaire);
+  const auteur = deps?.auteur || "";
+  if (["approuver", "refuser", "revoquer", "reapprouver", "reactiver", "role", "donner_admin", "retirer_admin", "reinitialiser_acces", "supprimer_compte"].includes(action)) {
+    const resultat = await actionCompte(env, action, formulaire, deps);
     return { onglet: "comptes", ...resultat };
   }
   if (action === "creer_lien") return actionCreerLien(env, formulaire, deps);
-  if (action === "revoquer_lien") return actionRevoquerLien(env, formulaire);
-  if (action === "enregistrer_reglages") return actionReglages(env, formulaire);
-  if (action === "reinitialiser_reglages") return actionReinitialiser(env);
-  if (action === "supprimer_signalement") return actionSupprimerSignalement(env, formulaire);
+  if (action === "revoquer_lien") return actionRevoquerLien(env, formulaire, auteur);
+  if (action === "enregistrer_reglages") return actionReglages(env, formulaire, auteur);
+  if (action === "reinitialiser_reglages") return actionReinitialiser(env, auteur);
+  if (action === "supprimer_signalement") return actionSupprimerSignalement(env, formulaire, auteur);
   return { onglet: "comptes" };
 }

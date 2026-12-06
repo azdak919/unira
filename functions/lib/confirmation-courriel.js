@@ -17,6 +17,9 @@ export const DUREE_LIEN_MS = 24 * 60 * 60 * 1000;
 export const RENVOIS_PAR_HEURE = 3;
 export const DELAI_RENVOI_MS = 60 * 1000;
 export const CHEMIN_CONFIRMATION = "/confirmer-courriel";
+// Réinitialisation de l’accès par l’administration : même jeton, page où choisir un nouveau mot de passe.
+export const CHEMIN_REINITIALISATION = "/reinitialiser-acces";
+const GENRES = new Set(["inscription", "changement", "reinitialisation"]);
 
 export const REQUETE_JETONS = `CREATE TABLE IF NOT EXISTS jetons_courriel (
   empreinte TEXT PRIMARY KEY,
@@ -159,8 +162,25 @@ function depot(env) {
   };
 }
 
-function lienConfirmation(origine, jeton) {
-  return `${String(origine).replace(/\/$/, "")}${CHEMIN_CONFIRMATION}#${jeton}`;
+function lienConfirmation(origine, jeton, genre = "inscription") {
+  const chemin = genre === "reinitialisation" ? CHEMIN_REINITIALISATION : CHEMIN_CONFIRMATION;
+  return `${String(origine).replace(/\/$/, "")}${chemin}#${jeton}`;
+}
+
+export function messageReinitialisation({ lien }) {
+  const sujet = "Unira : choisissez un nouveau mot de passe";
+  const texte = `Bonjour,
+
+L’administration d’Unira a réinitialisé l’accès à votre compte. Ouvrez ce lien pour choisir un nouveau mot de passe. Il est valable 24 heures et ne sert qu’une fois.
+
+${lien}
+
+À la connexion suivante, vous configurerez de nouveau la double authentification.
+
+Si vous n’avez rien demandé, ne faites rien et écrivez à l’administration : votre compte reste fermé tant que le lien n’est pas utilisé.
+`;
+  const html = `<p>Bonjour,</p><p>L’administration d’Unira a réinitialisé l’accès à votre compte. Ouvrez ce lien pour choisir un nouveau mot de passe. Il est valable 24 heures et ne sert qu’une fois.</p><p><a href="${lien}">Choisir un nouveau mot de passe</a></p><p>À la connexion suivante, vous configurerez de nouveau la double authentification.</p><p>Si vous n’avez rien demandé, ne faites rien et écrivez à l’administration : votre compte reste fermé tant que le lien n’est pas utilisé.</p>`;
+  return { sujet, texte, html };
 }
 
 export function messageConfirmation({ lien, genre }) {
@@ -203,17 +223,19 @@ export async function emettreLien(env, { compte, genre = "inscription", adresse 
   await jetons.invalider(compte.id, maintenant);
   try { await jetons.purger(maintenant - 7 * 24 * 60 * 60 * 1000); } catch { /* ménage seulement */ }
   const jeton = nouveauJeton();
-  const lien = lienConfirmation(origine, jeton);
+  const genreConnu = GENRES.has(genre) ? genre : "inscription";
+  const lien = lienConfirmation(origine, jeton, genreConnu);
   let mode = "demo";
   if (fournisseurCourriel(env)) {
-    const envoye = await envoyerCourriel(env, effectuer, [adresse], messageConfirmation({ lien, genre }));
+    const message = genreConnu === "reinitialisation" ? messageReinitialisation({ lien }) : messageConfirmation({ lien, genre: genreConnu });
+    const envoye = await envoyerCourriel(env, effectuer, [adresse], message);
     mode = envoye ? "courriel" : "echec";
   }
   await jetons.inserer({
     empreinte: await empreinteJeton(env, jeton),
     compte_id: compte.id,
     adresse,
-    genre: genre === "changement" ? "changement" : "inscription",
+    genre: genreConnu,
     cree_le: maintenant,
     expire_le: maintenant + DUREE_LIEN_MS,
     // Mode démo, ou envoi refusé par le service (domaine pas encore vérifié, quota) : le lien reste
@@ -270,6 +292,8 @@ export async function confirmerLien(env, jeton, maintenant = Date.now()) {
   const empreinte = await empreinteJeton(env, jeton);
   const ligne = await jetons.parEmpreinte(empreinte);
   if (!ligne || ligne.utilise_le != null || ligne.expire_le <= maintenant) return { ok: false, erreur: "invalide" };
+  // Un lien de réinitialisation ne confirme pas un courriel : il ne sert que sur sa propre page.
+  if (ligne.genre !== "inscription" && ligne.genre !== "changement") return { ok: false, erreur: "invalide" };
   const stockage = creerStockage(env);
   const compte = await stockage.parId(ligne.compte_id);
   if (!compte) return { ok: false, erreur: "invalide" };
@@ -295,12 +319,32 @@ export async function confirmerLien(env, jeton, maintenant = Date.now()) {
   return { ok: true, genre: ligne.genre, compte: await stockage.parId(compte.id) };
 }
 
+/**
+ * Lien de réinitialisation : jeton valide, compte approuvé, même adresse. Le jeton est consommé
+ * avant d’enregistrer le nouveau mot de passe (les sessions tombent par la version de session).
+ * Rend { ok: true, compte } ou { ok: false, erreur: "invalide" }.
+ */
+export async function reinitialiserParLien(env, jeton, { sel, iterations, passe_hmac }, maintenant = Date.now()) {
+  if (!formeJeton(jeton)) return { ok: false, erreur: "invalide" };
+  const jetons = depot(env);
+  const empreinte = await empreinteJeton(env, jeton);
+  const ligne = await jetons.parEmpreinte(empreinte);
+  if (!ligne || ligne.genre !== "reinitialisation" || ligne.utilise_le != null || ligne.expire_le <= maintenant) return { ok: false, erreur: "invalide" };
+  const stockage = creerStockage(env);
+  const compte = await stockage.parId(ligne.compte_id);
+  if (!compte || compte.statut !== "approuve" || compte.identifiant !== ligne.adresse) return { ok: false, erreur: "invalide" };
+  if (!(await jetons.consommer(empreinte, maintenant))) return { ok: false, erreur: "invalide" };
+  await stockage.changerMotDePasse(compte.id, { sel, iterations, passe_hmac });
+  await noterCompte(env, compte.id, "mot_de_passe_modifie", "Par le lien de réinitialisation", maintenant);
+  return { ok: true, compte: await stockage.parId(compte.id) };
+}
+
 /** Mode démo : liens actifs par compte, pour la liste admin. */
 export async function liensDemoParCompte(env, maintenant = Date.now()) {
   const sortie = new Map();
   try {
     for (const j of await depot(env).liensDemo(maintenant)) {
-      if (!sortie.has(j.compte_id)) sortie.set(j.compte_id, { lien: j.lien_demo, adresse: j.adresse, expire_le: j.expire_le });
+      if (!sortie.has(j.compte_id)) sortie.set(j.compte_id, { lien: j.lien_demo, adresse: j.adresse, expire_le: j.expire_le, genre: j.genre });
     }
   } catch {
     /* la liste reste utilisable sans les liens */

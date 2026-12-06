@@ -48,6 +48,8 @@ export const ENONCES_ADMIN = [
   fournisseur TEXT,
   reference TEXT
 )`,
+  // Qui a fait l’action d’administration : nom du compte administrateur, ou « Accès de secours ».
+  `ALTER TABLE journal_activite ADD COLUMN auteur TEXT`,
 ];
 
 const MODES = new WeakMap();
@@ -87,8 +89,14 @@ export async function appliquerEnonces(db, enonces = ENONCES_ADMIN) {
       }
       continue;
     }
-    if (/^ALTER TABLE\s+comptes\s+ADD COLUMN\s+derniere_connexion_le\b/i.test(statement)) {
-      if (comptes?.has("derniere_connexion_le")) continue;
+    const ajout = /^ALTER TABLE\s+(\w+)\s+ADD COLUMN\s+(\w+)\b/i.exec(statement);
+    if (ajout) {
+      const [, table, colonne] = ajout;
+      let presentes = table === "comptes" ? comptes : null;
+      if (table !== "comptes") {
+        try { presentes = await colonnes(db, table); } catch { presentes = null; }
+      }
+      if (presentes?.has(colonne)) continue;
       try {
         await db.prepare(statement).run();
       } catch (erreur) {
