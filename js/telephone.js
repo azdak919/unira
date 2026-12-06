@@ -38,6 +38,13 @@ export function hrefTelephone(ecran) {
   return ecran === "recents" ? ROUTE_TELEPHONE : `${ROUTE_TELEPHONE}/${ecran === "messagerie" ? "boite-vocale" : ecran}`;
 }
 
+/** Lien profond vers un message précis de la boîte vocale. */
+export function hrefBoiteVocale(vocalId) {
+  const base = hrefTelephone("messagerie");
+  const id = String(vocalId || "").trim();
+  return id ? `${base}/${encodeURIComponent(id)}` : base;
+}
+
 /* ---------- Numéros ---------- */
 
 /** Ne garde que ce qu’un clavier de téléphone produit : chiffres, *, # et un + au début. */
@@ -326,18 +333,21 @@ function trierVocaux(vocaux) {
   return [...(vocaux || [])].sort((a, b) => `${b.date}T${b.heure}`.localeCompare(`${a.date}T${a.heure}`));
 }
 
-export function htmlMessagerieVocale(vocaux, { formaterMoment = (date, heure) => `${date} ${heure}`, mobile = false } = {}) {
+export function htmlMessagerieVocale(vocaux, { formaterMoment = (date, heure) => `${date} ${heure}`, mobile = false, vocalOuvert = "" } = {}) {
   const liste = trierVocaux(vocaux);
+  const cible = vocalOuvert && liste.some((vocal) => vocal.id === vocalOuvert) ? vocalOuvert : "";
   const lignes = liste.map((vocal, index) => {
     const nouveau = vocal.lu === false;
     const secondes = dureeEnSecondes(vocal.duree);
     const inconnu = vocal.de === "Numéro inconnu";
     const nom = inconnu && vocal.numero ? formaterNumeroNA(vocal.numero) : vocal.de;
-    if (mobile) return ligneVocaleMobile(vocal, { nom, inconnu, nouveau, secondes, moment: formaterMoment(vocal.date, vocal.heure), ouvert: index === 0 });
+    const ouvert = cible ? vocal.id === cible : index === 0;
+    const classeCible = cible && vocal.id === cible ? " tel-vocal-cible" : "";
+    if (mobile) return ligneVocaleMobile(vocal, { nom, inconnu, nouveau, secondes, moment: formaterMoment(vocal.date, vocal.heure), ouvert, classeCible });
     const appeler = vocal.numero
       ? `<button type="button" class="btn btn-avec-icone" data-composer-numero="${echapper(vocal.numero)}" data-appel-nom="${echapper(inconnu ? "" : vocal.de)}" aria-label="Rappeler ${echapper(nom)}">${iconeTelephone("appeler")}<span>Rappeler</span></button>`
       : "";
-    return `<li class="tel-vocal${nouveau ? " tel-vocal-nouveau" : ""}" data-vocal="${echapper(vocal.id)}">
+    return `<li class="tel-vocal${nouveau ? " tel-vocal-nouveau" : ""}${classeCible}" data-vocal="${echapper(vocal.id)}">
       <div class="tel-ligne">
         ${avatar(inconnu ? "" : vocal.de)}
         <div class="tel-texte">
@@ -366,12 +376,12 @@ export function htmlMessagerieVocale(vocaux, { formaterMoment = (date, heure) =>
 }
 
 /** Une ligne de la boîte vocale, petit écran : la ligne se déplie sur le lecteur et la transcription. */
-function ligneVocaleMobile(vocal, { nom, inconnu, nouveau, secondes, moment, ouvert }) {
+function ligneVocaleMobile(vocal, { nom, inconnu, nouveau, secondes, moment, ouvert, classeCible = "" }) {
   const id = echapper(vocal.id);
   const appeler = vocal.numero
     ? `<md-filled-tonal-icon-button class="tel-appeler-rond" data-composer-numero="${echapper(vocal.numero)}" data-appel-nom="${echapper(inconnu ? "" : vocal.de)}" aria-label="Rappeler ${echapper(nom)}">${iconeTelephone("appeler")}</md-filled-tonal-icon-button>`
     : "";
-  return `<div class="tel-vocal${nouveau ? " tel-vocal-nouveau" : ""}" data-vocal="${id}">
+  return `<div class="tel-vocal${nouveau ? " tel-vocal-nouveau" : ""}${classeCible}" data-vocal="${id}">
     <div class="tel-vocal-ligne">
       <md-list-item type="button" class="tel-item tel-vocal-entete" data-deplier-vocal="${id}" data-ouvert="${ouvert ? "true" : "false"}" aria-expanded="${ouvert ? "true" : "false"}" aria-controls="vocal-corps-${id}">
         <span slot="start">${avatar(inconnu ? "" : vocal.de)}</span>

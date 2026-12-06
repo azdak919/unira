@@ -3,6 +3,7 @@
    ou d’un message vocal ne sort jamais vers l’équipe d’accompagnement. */
 
 import { ACCES_STANDARDS } from "./choix.js";
+import { assurerTextosVocaux } from "./vocal-textos.js";
 import {
   IDS_MODULES,
   PERSONNEL_PARTENAIRES,
@@ -58,7 +59,8 @@ export function personnesInitiales(scenario) {
 }
 
 // Version 15 : organisme créateur, moyen de joindre la personne de confiance, cycle de vie du compte.
-// Version 16 : accès par module, rattachés à un intervenant nommé ; journal des accès chaîné.
+// Version 16 : accès par module, rattachés à un intervenant nommé ; journal des accès chaîné ;
+// chaque message vocal a son texto (transcription et lien vers la boîte vocale).
 export const VERSION_STOCKAGE = 16;
 
 export function migrerV14versV15(personnes, scenario = {}) {
@@ -131,6 +133,7 @@ export function migrerV15versV16(personnes, scenario = {}, { depuisStockage = tr
       if (amorces.length) sceller(personne, amorces);
       else personne.journalAcces = [];
     }
+    assurerTextosVocaux(personne);
   }
   return personnes;
 }
