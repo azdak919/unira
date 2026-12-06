@@ -204,7 +204,11 @@ export async function emettreLien(env, { compte, genre = "inscription", adresse 
   try { await jetons.purger(maintenant - 7 * 24 * 60 * 60 * 1000); } catch { /* ménage seulement */ }
   const jeton = nouveauJeton();
   const lien = lienConfirmation(origine, jeton);
-  const avecEnvoi = Boolean(fournisseurCourriel(env));
+  let mode = "demo";
+  if (fournisseurCourriel(env)) {
+    const envoye = await envoyerCourriel(env, effectuer, [adresse], messageConfirmation({ lien, genre }));
+    mode = envoye ? "courriel" : "echec";
+  }
   await jetons.inserer({
     empreinte: await empreinteJeton(env, jeton),
     compte_id: compte.id,
@@ -212,14 +216,10 @@ export async function emettreLien(env, { compte, genre = "inscription", adresse 
     genre: genre === "changement" ? "changement" : "inscription",
     cree_le: maintenant,
     expire_le: maintenant + DUREE_LIEN_MS,
-    // Mode démo seulement : le lien reste lisible par l’administration, jamais par la personne.
-    lien_demo: avecEnvoi ? null : lien,
+    // Mode démo, ou envoi refusé par le service (domaine pas encore vérifié, quota) : le lien reste
+    // lisible par l’administration, jamais par la personne. Envoyé : rien n’est gardé en clair.
+    lien_demo: mode === "courriel" ? null : lien,
   });
-  let mode = "demo";
-  if (avecEnvoi) {
-    const envoye = await envoyerCourriel(env, effectuer, [adresse], messageConfirmation({ lien, genre }));
-    mode = envoye ? "courriel" : "echec";
-  }
   await noterCompte(env, compte.id, "courriel_lien_envoye", `${adresse}${mode === "echec" ? " (envoi refusé par le service)" : ""}`, maintenant);
   return { ok: true, mode };
 }
