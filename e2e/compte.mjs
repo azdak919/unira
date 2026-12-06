@@ -209,10 +209,11 @@ async function inscription(largeur, sombre, nom) {
   await capture(page, `${nom}-etape-1-nom`);
   await suivant(page);
   etat = await etatAssistant(page);
-  verifier(etat.visibles.join() === "nom" && /Entrez votre nom/.test(etat.retour), `${nom} : étape validée avant de passer (nom vide)`);
+  verifier(etat.visibles.join() === "nom" && /Entrez votre prénom/.test(etat.retour), `${nom} : étape validée avant de passer (prénom vide)`);
   await capture(page, `${nom}-etape-1-nom-erreur`);
-  await page.fill("#nom-demande", "Samir Benali");
-  await page.press("#nom-demande", "Enter");
+  await page.fill("#prenom-demande", "Samir");
+  await page.fill("#nom-famille-demande", "Benali");
+  await page.press("#nom-famille-demande", "Enter");
   await attendre(120);
   etat = await etatAssistant(page);
   verifier(etat.visibles.join() === "type" && etat.precedent, `${nom} : Entrée passe à l’étape suivante`);
@@ -243,7 +244,7 @@ async function inscription(largeur, sombre, nom) {
   verifier(await page.inputValue("#identifiant-demande") === "samir@exemple.ca", `${nom} : Retour garde le courriel saisi`);
   await page.click("#formulaire-demande [data-precedent]");
   await page.click("#formulaire-demande [data-precedent]");
-  verifier(await page.inputValue("#nom-demande") === "Samir Benali", `${nom} : Retour garde le nom`);
+  verifier(await page.inputValue("#prenom-demande") === "Samir" && await page.inputValue("#nom-famille-demande") === "Benali", `${nom} : Retour garde le prénom et le nom`);
   for (let i = 0; i < 3; i += 1) await suivant(page);
   verifier(await page.inputValue("#mot-demande") === MOT, `${nom} : le mot de passe reste après un aller-retour`);
   await suivant(page);
@@ -267,23 +268,32 @@ async function inscription(largeur, sombre, nom) {
   await page.click("#panneau-demande .applis-df summary");
   await copierCle(page, nom, cle);
   await suivant(page);
-  const codes = await page.locator("[data-df-codes] code").allInnerTexts();
-  verifier(codes.length === 10 && codes.every((c) => /^[a-z0-9]{5}-[a-z0-9]{5}$/.test(c)), `${nom} : dix codes de secours`);
-  await verifierMiseEnPage(page, nom, "codes", largeur);
-  await capture(page, `${nom}-etape-7-codes`);
-  await suivant(page);
-  verifier(/codes de secours/.test((await etatAssistant(page)).retour), `${nom} : sans la case, on reste sur les codes`);
-  await actionsCodes(page, nom, cle, codes);
-  await page.check("#panneau-demande [data-df-conserve]");
-  await suivant(page);
+  // Le code à 6 chiffres est vérifié avant que les codes de secours apparaissent.
   etat = await etatAssistant(page);
-  verifier(etat.visibles.join() === "code" && etat.envoyer && !etat.suivant && etat.texte === "Étape 8 sur 8", `${nom} : dernière étape, bouton Envoyer la demande`);
-  await page.click("#formulaire-demande [data-envoyer]");
-  await attendre(150);
-  verifier(/code à 6 chiffres/.test((await etatAssistant(page)).retour), `${nom} : sans code, l’envoi est retenu`);
+  verifier(etat.visibles.join() === "code" && etat.texte === "Étape 7 sur 8" && etat.suivant, `${nom} : le code à 6 chiffres vient avant les codes de secours (${etat.texte})`);
+  await suivant(page);
+  verifier(/code à 6 chiffres/.test((await etatAssistant(page)).retour), `${nom} : sans code, on reste à l’étape du code`);
+  await page.fill("#panneau-demande [data-df-code]", "000000" === await codePour(cle) ? "111111" : "000000");
+  await suivant(page);
+  await attendre(300);
+  etat = await etatAssistant(page);
+  verifier(etat.visibles.join() === "code" && /pas le bon/.test(etat.retour), `${nom} : un mauvais code est refusé`);
   await page.fill("#panneau-demande [data-df-code]", await codePour(cle));
   await verifierMiseEnPage(page, nom, "code", largeur);
-  await capture(page, `${nom}-etape-8-code`);
+  await capture(page, `${nom}-etape-7-code`);
+  await suivant(page);
+  await page.waitForSelector("#panneau-demande [data-df-codes] code", { timeout: 10000 });
+  const codes = await page.locator("[data-df-codes] code").allInnerTexts();
+  verifier(codes.length === 10 && codes.every((c) => /^[a-z0-9]{5}-[a-z0-9]{5}$/.test(c)), `${nom} : dix codes de secours`);
+  etat = await etatAssistant(page);
+  verifier(etat.visibles.join() === "codes" && etat.envoyer && !etat.suivant && etat.texte === "Étape 8 sur 8", `${nom} : dernière étape, codes de secours et Envoyer la demande`);
+  await verifierMiseEnPage(page, nom, "codes", largeur);
+  await capture(page, `${nom}-etape-8-codes`);
+  await page.click("#formulaire-demande [data-envoyer]");
+  await attendre(150);
+  verifier(/codes de secours/.test((await etatAssistant(page)).retour), `${nom} : sans la case, l’envoi est retenu`);
+  await actionsCodes(page, nom, cle, codes);
+  await page.check("#panneau-demande [data-df-conserve]");
   await page.click("#formulaire-demande [data-envoyer]");
   await page.waitForFunction(() => /Demande enregistrée/.test(document.body.innerText), null, { timeout: 30000 });
   verifier(/Confirmez votre courriel avec le lien reçu/.test(await page.locator("body").innerText()), `${nom} : la demande est enregistrée, le lien est annoncé`);
@@ -293,16 +303,28 @@ async function inscription(largeur, sombre, nom) {
   return { cle, codes };
 }
 
-/* Usager : cinq étapes, pas de double authentification, la dernière est le motif. */
+/* Usager : six étapes (date de naissance comprise), pas de double authentification, la dernière est le motif. */
 async function inscriptionUsager(largeur, sombre, nom, envoyer = true) {
   const ctx = await contexte(largeur, sombre);
   const page = await ctx.newPage();
   await page.goto(`${ORIGINE}/connexion`, { waitUntil: "domcontentloaded" });
   await page.click("#onglet-demande");
-  await page.fill("#nom-demande", "Louise Martin");
+  await page.fill("#prenom-demande", "Louise");
+  await page.fill("#nom-famille-demande", "Martin");
   await suivant(page);
   await page.check("#panneau-demande input[name=role][value=membre]");
   await capture(page, `${nom}-usager-etape-2-type`);
+  await suivant(page);
+  // Date de naissance : 14 ans et plus.
+  verifier((await etatAssistant(page)).visibles.join() === "naissance", `${nom} : usager, la date de naissance est demandée`);
+  const annee = String(new Date().getFullYear() - 10);
+  await page.fill("#naissance-jour", "15");
+  await page.selectOption("#naissance-mois", "6");
+  await page.fill("#naissance-annee", annee);
+  await suivant(page);
+  verifier(/14 ans/.test((await etatAssistant(page)).retour), `${nom} : usager, moins de 14 ans refusé`);
+  await page.fill("#naissance-annee", "1990");
+  await capture(page, `${nom}-usager-etape-3-naissance`);
   await suivant(page);
   verifier(await page.locator("[data-titre-identifiant]").innerText() === "Votre identifiant", `${nom} : usager, identifiant ou courriel`);
   await page.fill("#identifiant-demande", "louise.m");
@@ -312,7 +334,7 @@ async function inscriptionUsager(largeur, sombre, nom, envoyer = true) {
   await page.fill("#confirmation-demande", MOT);
   await suivant(page);
   const etat = await etatAssistant(page);
-  verifier(etat.visibles.join() === "motif" && etat.envoyer && etat.texte === "Étape 5 sur 5", `${nom} : usager, le motif est la dernière étape (${etat.texte})`);
+  verifier(etat.visibles.join() === "motif" && etat.envoyer && etat.texte === "Étape 6 sur 6", `${nom} : usager, le motif est la dernière étape (${etat.texte})`);
   await capture(page, `${nom}-usager-etape-5-motif`);
   // Cinq demandes par heure et par adresse : la seconde variante s’arrête avant l’envoi.
   if (!envoyer) { await ctx.close(); return; }
