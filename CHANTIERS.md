@@ -8,6 +8,7 @@ Fichier de passation entre IA (Claude Code, Codex, Cursor, OpenCode…). Détail
 - [Brouillons de courriel : du stockage de démo à l’API du serveur au Québec](#brouillons-de-courriel--du-stockage-de-démo-à-lapi-du-serveur-au-québec)
 - [Conformité Loi 25 et sécurité](#conformité-loi-25-et-sécurité) ([#89](https://github.com/azdak919/unira/issues/89))
 - [Téléphone de la démo (Web/PWA) et future appli officielle](docs/telephone-demo.md)
+- [Transcription des messages vocaux (serveur au Québec)](docs/transcription.md)
 
 ## Règles de travail (obligatoires pour toute IA)
 - Commits signés `Charles Tison <charles@tison.pro>` avec `git commit -s`.
@@ -62,6 +63,7 @@ flowchart LR
 | Système du serveur | Distribution GNU/Linux maintenue, à choisir | Mises à jour de sécurité à automatiser autant que possible. |
 | Certificats | Let’s Encrypt ou équivalent libre | Chiffrement des échanges vers le serveur d’origine. |
 | Sauvegardes | Outil libre à choisir (par ex. un outil de copie chiffrée vers un espace d’objets au Canada) | Chiffrées avant de quitter le serveur. Produit et offre : à confirmer. |
+| Transcription des messages vocaux | whisper.cpp auto-hébergé (MIT) | Sur le serveur au Québec seulement. Jamais Workers AI ni un service américain. Voir [docs/transcription.md](docs/transcription.md). La démo garde des textes fictifs. |
 
 Aucun logiciel propriétaire n’est prévu au cœur du système. Un choix de fournisseur d’hébergement (OVHcloud ou un autre fournisseur canadien) n’est pas un logiciel : il faudra le documenter dans l’EFVP et le contrat.
 
@@ -71,7 +73,8 @@ Aucun logiciel propriétaire n’est prévu au cœur du système. Un choix de fo
 2. Les pages et les actions authentifiées sont transmises, chiffrées, jusqu’au serveur québécois, qui exécute l’application.
 3. L’application lit et écrit dans PostgreSQL (dossiers, brouillons, journaux) et dialogue avec Stalwart pour le courriel.
 4. Les textos transactionnels, s’ils restent nécessaires, partent du serveur québécois vers le fournisseur de textos retenu (à documenter séparément dans l’EFVP).
-5. Des sauvegardes chiffrées sont copiées hors site, toujours au Canada, selon un calendrier à définir.
+5. La transcription d’un message vocal se fait sur ce même serveur, avec whisper.cpp, puis le texto correspondant (transcription et lien vers la boîte vocale) est enregistré au Québec.
+6. Des sauvegardes chiffrées sont copiées hors site, toujours au Canada, selon un calendrier à définir.
 
 ### Chiffrement
 

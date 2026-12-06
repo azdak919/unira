@@ -1,7 +1,9 @@
 /* Démo Unira — AGPL-3.0-or-later. Copyright (C) 2026 Charles Tison.
    Fragments d’interface : courriel, messagerie, notes, partage. */
 
-import { echapper, extrait, formaterAdresse, formaterDateCourte, formaterDateLongue, formaterHeure, formaterMoment, htmlEtiquetteConfiance } from "./texte.js";
+import { echapper, extrait, formaterAdresse, formaterDateCourte, formaterDateLongue, formaterHeure, formaterMoment, htmlEtiquetteConfiance, typographierHtml } from "./texte.js";
+import { htmlTranscription } from "./boite-vocale.js";
+import { GENRE_VOCAL, apercuTexto, libelleMessageVocal } from "./vocal-textos.js";
 import { CHOIX, htmlCases } from "./choix.js";
 import { LONGUEUR_NOM_DOSSIER, MAX_DOSSIERS_PERSO } from "./store.js";
 import {
@@ -580,11 +582,17 @@ function initiales(nom) {
 
 function bulle(message) {
   const lien = message.lien?.href
-    ? `<a href="${echapper(message.lien.href)}">${echapper(message.lien.libelle || message.lien.href)}</a>`
+    ? `<a href="${echapper(message.lien.href)}"${message.genre === GENRE_VOCAL ? ' class="bulle-vocale-ecouter"' : ""}>${echapper(message.lien.libelle || message.lien.href)}</a>`
     : "";
   const piece = message.piece?.fichier
     ? `<button type="button" class="btn" data-ouvrir-pdf="${echapper(message.piece.fichier)}" data-pdf-titre="${echapper(message.piece.nom)}">${TROMBONE}${echapper(message.piece.nom)}</button>`
     : "";
+  if (message.genre === GENRE_VOCAL) {
+    const duree = echapper(libelleMessageVocal(message.duree));
+    const transcription = typographierHtml(htmlTranscription(message.texte));
+    const vocal = message.vocalId ? ` data-vocal-texto="${echapper(message.vocalId)}"` : "";
+    return `<div class="bulle ${message.de === "sortant" ? "sortante" : "entrante"} bulle-vocale"${vocal}><p class="bulle-vocale-duree">${duree}</p><p class="texte-libre">${transcription}</p>${lien}${piece}<time>${echapper(formaterHeure(message.heure))}</time></div>`;
+  }
   const texte = echapper(message.texte).replace(/\n/g, "<br>");
   return `<div class="bulle ${message.de === "sortant" ? "sortante" : "entrante"}"><p>${texte}</p>${lien}${piece}<time>${echapper(formaterHeure(message.heure))}</time></div>`;
 }
@@ -667,7 +675,7 @@ function htmlMessagerieMateriel({ conversations, active, nouveau, contacts }) {
   const lignes = conversations.map((conversation) => {
     const dernier = dernierMessage(conversation);
     const nonLus = messagesNonLus(conversation);
-    const apercu = echapper(extrait(dernier?.texte || "", 140));
+    const apercu = echapper(apercuTexto(dernier, 140));
     const pastille = nonLus ? `<span class="msg-pastille-non-lu">${nonLus}<span class="sr-only"> non lu${nonLus > 1 ? "s" : ""}</span></span>` : "";
     const confiance = estConversationConfiance(conversation, contacts);
     return `<md-list-item type="link" href="#/membre/messages/textos/${echapper(conversation.id)}" class="tel-item msg-conversation-item${nonLus ? " non-lu" : ""}">
@@ -697,7 +705,7 @@ export function htmlMessagerie(personne, etat) {
   const lignes = conversations.map((conversation) => {
     const dernier = dernierMessage(conversation);
     const nonLus = messagesNonLus(conversation);
-    const apercu = echapper(extrait(dernier?.texte || "", 110));
+    const apercu = echapper(apercuTexto(dernier, 110));
     const badge = nonLus ? `<span class="pastille-non-lu">${nonLus}<span class="sr-only"> non lu${nonLus > 1 ? "s" : ""}</span></span>` : "";
     const confiance = estConversationConfiance(conversation, contacts);
     return `<li><a class="conversation-ligne${conversation.id === active?.id ? " active" : ""}" href="#/membre/messages/textos/${echapper(conversation.id)}"${conversation.id === active?.id ? ` aria-current="true"` : ""}><span class="avatar" aria-hidden="true">${echapper(initiales(conversation.nom))}</span><span class="conversation-nom"><strong>${echapper(conversation.nom)}</strong>${confiance ? htmlEtiquetteConfiance() : ""}<time>${dernier ? echapper(formaterDateCourte(dernier.date)) : ""}</time></span><span class="conversation-bas"><small class="conversation-apercu">${apercu}</small>${badge}</span></a></li>`;

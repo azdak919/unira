@@ -39,6 +39,15 @@ export function compterCanauxNonLus(personne) {
   return { courriel, textos, telephone };
 }
 
+export function marquerVocalLu(personne, vocalId) {
+  const vocal = (personne?.vocaux || []).find((item) => item.id === vocalId);
+  if (vocal && vocal.lu === false) {
+    vocal.lu = true;
+    return true;
+  }
+  return false;
+}
+
 export function marquerVocauxLus(personne) {
   let change = false;
   for (const vocal of personne?.vocaux || []) {

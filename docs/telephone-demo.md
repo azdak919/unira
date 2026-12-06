@@ -10,3 +10,5 @@ Pour la démo, on laisse le comportement actuel, avec ses limites propres au web
 La future appli officielle (native) devra gérer la vraie sortie audio d’appel (écouteur et haut-parleur matériel). Cette note ne change rien à l’interface de la démo.
 
 Décision de Charles, 5 décembre 2026.
+
+Les messages vocaux de la démo ont une transcription fictive, aussi visible dans Textos. La transcription réelle, en production, se fera sur le serveur au Québec : [docs/transcription.md](transcription.md).

@@ -3,6 +3,7 @@
    ou d’un message vocal ne sort jamais vers l’équipe d’accompagnement. */
 
 import { ACCES_STANDARDS } from "./choix.js";
+import { assurerTextosVocaux } from "./vocal-textos.js";
 import { genererPdfConsentement } from "./pdf-consentement.js";
 import {
   REGLAGES_CYCLE_DEFAUT,
@@ -41,11 +42,11 @@ export function nouvelId(prefixe) {
 }
 
 export function personnesInitiales(scenario) {
-  return migrerV14versV15(structuredClone(scenario.personnes), scenario);
+  return migrerV15versV16(migrerV14versV15(structuredClone(scenario.personnes), scenario));
 }
 
-// Version 15 : organisme créateur, moyen de joindre la personne de confiance, cycle de vie du compte.
-export const VERSION_STOCKAGE = 15;
+// Version 16 : chaque message vocal a son texto (transcription et lien vers la boîte vocale).
+export const VERSION_STOCKAGE = 16;
 
 export function migrerV14versV15(personnes, scenario = {}) {
   const organisme = scenario?.organisme?.nom || "Maison des Berges";
@@ -62,6 +63,11 @@ export function migrerV14versV15(personnes, scenario = {}) {
   return personnes;
 }
 
+export function migrerV15versV16(personnes) {
+  for (const personne of personnes || []) assurerTextosVocaux(personne);
+  return personnes;
+}
+
 export function lirePersonnes(scenario, stockage) {
   if (stockage) {
     try {
@@ -70,12 +76,15 @@ export function lirePersonnes(scenario, stockage) {
         const lu = JSON.parse(brut);
         if (
           lu
-          && (lu.version === VERSION_STOCKAGE || lu.version === 14)
+          && (lu.version === VERSION_STOCKAGE || lu.version === 14 || lu.version === 15)
           && lu.ancre === scenario.aujourdhui
           && Array.isArray(lu.personnes)
           && lu.personnes.length > 0
         ) {
-          return lu.version === 14 ? migrerV14versV15(lu.personnes, scenario) : lu.personnes;
+          let liste = lu.personnes;
+          if (lu.version <= 14) liste = migrerV14versV15(liste, scenario);
+          if (lu.version <= 15) liste = migrerV15versV16(liste);
+          return liste;
         }
       }
     } catch {

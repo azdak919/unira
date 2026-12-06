@@ -147,6 +147,7 @@ import {
   estDossierPerso,
   idDossierPerso,
   PREFIXE_DOSSIER_PERSO,
+  marquerVocalLu,
   marquerVocauxLus,
   creerJetonIdentite,
   demanderAccesElement,
@@ -501,7 +502,10 @@ function normaliserRoute(role, vue, reste) {
   if (vue === "rendezvous") return { vue: "agenda", sous: null, id: null };
   if (role === "membre") {
     if (vue === "courriel") return { vue: "messages", sous: "courriel", id: reste[0] || null };
-    if (vue === "telephone") return { vue: "messages", sous: "telephone", id: segmentTelephoneValide(reste[0]) };
+    if (vue === "telephone") {
+      const vocal = (reste[0] === "boite-vocale" || reste[0] === "messagerie") ? (reste[1] || null) : null;
+      return { vue: "messages", sous: "telephone", id: segmentTelephoneValide(reste[0]), vocal };
+    }
     if (vue === "textos") return { vue: "messages", sous: "textos", id: null };
     if (vue === "documents") return { vue: "papiers", sous: "documents", id: null };
     if (vue === "courrier") return { vue: "papiers", sous: "courrier", id: null };
@@ -510,7 +514,10 @@ function normaliserRoute(role, vue, reste) {
       const sous = ["courriel", "telephone", "textos"].includes(reste[0]) ? reste[0] : "courriel";
       const id = sous === "courriel" || sous === "textos" ? reste[1] || null
         : sous === "telephone" ? segmentTelephoneValide(reste[1]) : null;
-      return { vue, sous, id };
+      const vocal = sous === "telephone" && (reste[1] === "boite-vocale" || reste[1] === "messagerie")
+        ? (reste[2] || null)
+        : null;
+      return { vue, sous, id, vocal };
     }
     if (vue === "papiers") {
       const sous = ["documents", "courrier", "formulaires"].includes(reste[0]) ? reste[0] : "documents";
@@ -1229,7 +1236,7 @@ function chargerMateriel() {
   return promesseMateriel;
 }
 
-function vueTelephone(personne, segment) {
+function vueTelephone(personne, segment, vocalOuvert = "") {
   const suspendu = depotVerrouille(personne);
   const mobile = telephoneMateriel();
   const contacts = contactsPourRole(personne, "membre");
@@ -1243,7 +1250,7 @@ function vueTelephone(personne, segment) {
     mobile,
     recents: etat.onglet === "recents" ? htmlRecents(personne.appelsRecents, { libelleJour: quandAppel, mobile }) : "",
     contacts: etat.onglet === "contacts" ? htmlContacts(contacts, { mobile }) : "",
-    messagerie: etat.onglet === "messagerie" ? htmlMessagerieVocale(personne.vocaux, { formaterMoment: (date, heure) => formaterMoment(date, heure), mobile }) : "",
+    messagerie: etat.onglet === "messagerie" ? htmlMessagerieVocale(personne.vocaux, { formaterMoment: (date, heure) => formaterMoment(date, heure), mobile, vocalOuvert }) : "",
     monNumero: etat.numero ? htmlMonNumero({ numero: personne.numero, suspendu, recuperation: panneauRecuperation(personne, "membre") }) : "",
     clavier: htmlClavierTelephone({
       numero: numeroCompose,
@@ -2552,20 +2559,21 @@ function vueSupport(role) {
   return blocSegments({ libelle: "Support", onglets: ongletsSupport(), actif: "billets", panneauId: "panneau-support" }, corps);
 }
 
-function vueMessages(personne, sous, id) {
+function vueMessages(personne, sous, id, vocal = "") {
   const canal = sous || "courriel";
   // Les messages vocaux sont « écoutés » quand on ouvre la messagerie vocale, pas le téléphone.
+  // Un lien profond ne marque comme lu que le message visé.
   if (canal === "telephone" && etatTelephone(id).onglet === "messagerie" && !etatTelephone(id).clavier && !etatTelephone(id).numero) {
-    const html = vueTelephone(personne, id);
-    if (marquerVocauxLus(personne)) sauvegarder();
-    return html;
+    const change = vocal ? marquerVocalLu(personne, vocal) : marquerVocauxLus(personne);
+    if (change) sauvegarder();
+    return vueTelephone(personne, id, vocal);
   }
   if (canal === "textos" && id && id !== "nouveau") {
     const marque = marquerConversationLue(personnes, personne.id, id);
     if (marque.change) sauvegarder();
   }
   // Chaque canal a sa propre entrée dans le menu : plus d’onglets ici, la place va au contenu.
-  if (canal === "telephone") return vueTelephone(personne, id);
+  if (canal === "telephone") return vueTelephone(personne, id, vocal);
   if (canal === "textos") return vueTextos(personne);
   return vueCourrielMembre(personne, id);
 }
@@ -2697,7 +2705,7 @@ function corpsDe(route) {
       return htmlCompteSuspendu(etatCompte, panneauRecuperation(personne, "membre", { sansTitre: true }));
     }
     if (route.vue === "accueil") return vueAccueil(personne);
-    if (route.vue === "messages") return vueMessages(personne, route.sous, route.id);
+    if (route.vue === "messages") return vueMessages(personne, route.sous, route.id, route.vocal);
     if (route.vue === "papiers") return vuePapiers("membre", route.sous);
     if (route.vue === "agenda") return vueAgendaMembre();
     if (route.vue === "parcours") return route.sous === "echelle" ? htmlEchelle("#/membre/parcours") : vueParcoursMembre(personne);
@@ -3158,6 +3166,14 @@ function afficher(options = {}) {
   majSousTitre(route);
   peindreBoutonClavier();
   preparerMessagerieMateriel();
+  if (route.sous === "telephone" && route.vocal) {
+    const ligne = document.querySelector(`[data-vocal="${CSS.escape(route.vocal)}"]`);
+    if (ligne) {
+      const lecture = ligne.querySelector("[data-lire-vocal]");
+      lecture?.focus({ preventScroll: true });
+      ligne.scrollIntoView({ block: "start", behavior: reduitMouvement() ? "auto" : "smooth" });
+    }
+  }
   majClavierVirtuel();
   preparerCanevasSignature();
   const bulles = document.querySelector(".bulles");

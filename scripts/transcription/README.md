@@ -2,7 +2,7 @@
 
 Ce prototype transcrit un message vocal **sur cette machine seulement**. Il le convertit ensuite au format de la boîte vocale d’Unira : les mots dont le modèle doute sont mis entre `[[ ]]`, et la page les souligne. Aucun fichier ne quitte l’ordinateur. Les fichiers intermédiaires sont effacés à la fin.
 
-Ce n’est pas encore branché à la démo. Ça viendra avec le serveur d’Unira et le service de téléphonie, qui restent à choisir.
+La démo n’appelle pas ce script : elle affiche des transcriptions fictives. En production, c’est le serveur au Québec qui l’exécutera (ou un service équivalent basé sur whisper.cpp), jamais un Worker Cloudflare ni un service américain. L’adaptateur à brancher est décrit dans [docs/transcription.md](../../docs/transcription.md).
 
 ## Installer (une fois)
 
@@ -50,7 +50,7 @@ Un deuxième essai, avec des noms propres (« Mathieu », « Maison des Berges �
 
 - **Une voix de synthèse n’est pas une vraie voix.** Le seuil de 0,35 est un point de départ. Il doit être calibré avec de vrais messages, enregistrés **avec consentement**, d’accents d’ici, au téléphone (son compressé à 8 kHz).
 - **Essayer `whisper-large-v3-french`**, un modèle ajusté pour le français, après l’avoir converti au format ggml. Il demande plus de mémoire.
-- **Le serveur** devra être au Canada, séparé des projets publics comme un serveur de jeu. C’est encore à décider.
+- **Le serveur** de transcription est le serveur d’Unira au Québec, dans le modèle d’hébergement hybride. Cloudflare ne fait que la façade, sans conserver l’audio ni le texte.
 
 ## Licences
 

@@ -92,7 +92,7 @@ for (const [largeur, hauteur] of LARGEURS) for (const theme of ["light", "dark"]
       debordement: document.documentElement.scrollWidth - document.documentElement.clientWidth,
     };
   });
-  verifier(m.lignes === 5 && !m.carteListe, `${largeur} px ${theme} : cinq conversations en liste Material, sans carte`);
+  verifier(m.lignes === 7 && !m.carteListe, `${largeur} px ${theme} : sept conversations en liste Material, sans carte`);
   verifier(!m.carte && m.bordABord, `${largeur} px ${theme} : liste à plat, bord à bord`);
   verifier(!m.ancienBouton && m.libelleFab === "Nouveau" && m.fab.largeur > 56 && m.fab.hauteur === 56, `${largeur} px ${theme} : bouton flottant étendu « Nouveau » (${m.fab.largeur}×${m.fab.hauteur}), plus de gros bouton en haut`);
   verifier(m.fab.droite >= 12 && m.fab.droite <= 24 && m.fab.bas > 60, `${largeur} px ${theme} : le bouton est en bas à droite (${m.fab.droite} px du bord droit, ${m.fab.bas} px du bas)`);
@@ -240,7 +240,7 @@ for (const [largeur, hauteur] of LARGEURS) for (const theme of ["light", "dark"]
 // ---------- Conversation ----------
 {
   const { contexte, page } = await ouvrir(390, 844, "light", "textos", "md-fab");
-  await page.click("md-list-item.msg-conversation-item");
+  await page.click('md-list-item.msg-conversation-item[href="#/membre/messages/textos/conv-suivi"]');
   await page.waitForSelector(".msg-fil");
   const m = await page.evaluate(() => ({
     titre: document.querySelector("#titre").textContent,
@@ -250,10 +250,10 @@ for (const [largeur, hauteur] of LARGEURS) for (const theme of ["light", "dark"]
     html: location.hash,
     nonLus: document.querySelectorAll(".msg-pastille-non-lu").length,
   }));
-  verifier(m.titre === "Samira Nguyen" && !m.retour && m.bulles === 5, "toucher une conversation l’ouvre : nom dans l’en-tête, bulles, pas de lien « Retour » en double");
+  verifier(m.titre === "Samira Nguyen" && !m.retour && m.bulles === 6, "toucher une conversation l’ouvre : nom dans l’en-tête, bulles, pas de lien « Retour » en double");
   await page.click(".bouton-retour");
   await page.waitForSelector("md-fab");
-  verifier(await page.evaluate(() => document.querySelectorAll(".msg-pastille-non-lu").length) === 3, "la conversation ouverte est marquée lue : la flèche de retour ramène à la liste avec une pastille de moins (4 → 3)");
+  verifier(await page.evaluate(() => document.querySelectorAll(".msg-pastille-non-lu").length) === 5, "la conversation ouverte est marquée lue : la flèche de retour ramène à la liste avec une pastille de moins (6 → 5)");
   await contexte.close();
 }
 
