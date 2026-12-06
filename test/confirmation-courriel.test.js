@@ -580,3 +580,65 @@ for (const mode of ["memoire", "d1"]) {
     assert.ok(entree.lieu && !/connexion\?/.test(entree.lieu), `connexion acceptée (${entree.lieu} ${entree.statut})`);
   });
 }
+
+/* Administration : cadre (menu, fil d’Ariane, palette) et expiration de la session. */
+test("administration : 15 minutes sans activité ferment la session de secours, l’activité la prolonge, 8 h au plus", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: 1_800_000_000_000 });
+  const env = milieu();
+  const nav = navigateur(env);
+  await ouvrirAdmin(env, nav);
+  const MIN = 60 * 1000;
+  t.mock.timers.tick(10 * MIN);
+  assert.equal((await nav.appel("/admin")).statut, 200);
+  t.mock.timers.tick(10 * MIN);
+  assert.equal((await nav.appel("/admin")).statut, 200, "prolongée par l’activité");
+  t.mock.timers.tick(16 * MIN);
+  const expiree = await nav.appel("/admin");
+  assert.equal(expiree.lieu, "/connexion?acces=admin&session=expiree");
+  assert.ok(expiree.reponse.headers.getSetCookie().some((c) => /Max-Age=0/.test(c)), "cookie effacé");
+  assert.match((await nav.appel("/connexion?acces=admin&session=expiree")).texte, /déconnecté pour protéger vos informations/);
+
+  // Plafond de 8 heures, même avec de l’activité.
+  await ouvrirAdmin(env, nav);
+  let minutes = 0;
+  let lieu = null;
+  while (minutes < 9 * 60 && !lieu) {
+    t.mock.timers.tick(14 * MIN);
+    minutes += 14;
+    lieu = (await nav.appel("/admin")).lieu;
+  }
+  assert.equal(lieu, "/connexion?acces=admin&session=expiree");
+  assert.ok(minutes > 8 * 60 && minutes <= 8 * 60 + 14, `fermée à ${minutes} min`);
+});
+
+for (const mode of ["memoire", "d1"]) {
+  test(`[${mode}] administration ouverte par un compte : elle se ferme avec la session du compte`, async (t) => {
+    t.mock.timers.enable({ apis: ["Date"], now: 1_800_000_000_000 });
+    const { envois, effectuer } = boite();
+    const db = mode === "d1" ? new DatabaseSync(":memory:") : null;
+    const env = milieu({ ...(db ? { UNIRA_DB: emballerSqlite(db) } : {}), RESEND_API_KEY: "cle-de-test" });
+    const nav = navigateur(env, effectuer);
+    const { compte, cle } = await demander(env, nav, { identifiant: "samir@exemple.ca" });
+    await nav.appel("/confirmer-courriel", { method: "POST", champs: { jeton: lienDans(envois[envois.length - 1].corps.text) } });
+    const stockage = creerStockage(env);
+    await stockage.decider(compte.id, "approuve", Date.now());
+    await stockage.fixerAdmin(compte.id, true);
+    t.mock.timers.tick(30_000);
+    const sel = (await stockage.parId(compte.id)).sel;
+    await nav.appel("/connexion", { method: "POST", champs: { identifiant: "samir@exemple.ca", empreinte: await deriver(MOT, sel), derivation: "pbkdf2", espace: "intervenant", altcha: await solutionCaptcha(env) } });
+    await nav.appel("/connexion/code", { method: "POST", champs: { code: await codePour(cle) } });
+    assert.equal((await nav.appel("/admin")).lieu, "/admin", "cookie d’administration émis");
+    const page = await nav.appel("/admin");
+    assert.equal(page.statut, 200);
+    assert.match(page.texte, /<nav class="ariane" aria-label="Fil d’Ariane"><ol><li><a href="\/admin">Administration<\/a><\/li><li aria-current="page">Comptes<\/li><\/ol><\/nav>/);
+    assert.match(page.texte, /<dialog class="palette" id="palette"/);
+    assert.match(page.texte, /data-replier/);
+    // Chaque commande de la palette mène à un volet réel.
+    for (const [, lien] of page.texte.matchAll(/<li role="option"[^>]*><a href="([^"]+)"/g)) {
+      assert.match(lien.replaceAll("&amp;", "&"), /^\/admin\?onglet=(comptes|liens|journal|signalements|reglages)(&|$)/);
+    }
+    // Déconnexion du compte : l’administration se ferme aussi.
+    await nav.appel("/deconnexion", { method: "POST" });
+    assert.equal((await nav.appel("/admin")).lieu, "/connexion?session=expiree");
+  });
+}
