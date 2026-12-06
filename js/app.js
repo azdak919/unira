@@ -415,6 +415,9 @@ let retraitEquipe = null;
 let numeroCompose = "";
 let plusParAppuiLong = false;
 let minuterieZero = 0;
+let minuterieEffacer = 0;
+let intervalleEffacer = 0;
+let ignorerClicApresEffacerLong = false;
 let focusDiffere = "";
 let notesUi = { recherche: "", selection: "", brouillon: false, personne: "" };
 // Le coffre-fort redemande le mot de passe à chaque entrée, des deux côtés ; rien n’est gardé hors de la mémoire.
@@ -3685,12 +3688,23 @@ function filtrerSuggeres() {
   if (titre) titre.hidden = visibles === 0;
 }
 
+function majBoutonEffacer() {
+  const effacer = document.querySelector(".tel-clavier-materiel .tel-effacer");
+  if (!effacer) return;
+  const vide = !numeroCompose;
+  const bloque = document.querySelector(".tel-clavier-materiel [data-touche]")?.disabled;
+  effacer.disabled = Boolean(bloque) || vide;
+  effacer.classList.toggle("tel-effacer-vide", vide);
+  if (vide) effacer.setAttribute("aria-hidden", "true");
+  else effacer.removeAttribute("aria-hidden");
+}
+
 function afficherNumeroCompose() {
   const champ = document.getElementById("numero-compose");
   if (!champ) return;
   champ.value = formaterNumeroNA(numeroCompose);
-  const affichage = document.querySelector(".tel-clavier-materiel .tel-affichage");
-  if (affichage) affichage.hidden = !numeroCompose;
+  // La ligne de composition reste toujours visible, à hauteur fixe : la cacher faisait sauter le pavé sous le doigt.
+  majBoutonEffacer();
   // Le focus reste sur la touche pressée : pas de cadre de focus qui saute sur le numéro. Le lecteur d’écran l’entend.
   const annonce = document.getElementById("numero-annonce");
   if (annonce) annonce.textContent = champ.value ? `Numéro : ${champ.value}` : "Numéro effacé";
@@ -4127,6 +4141,7 @@ function gererClicInterface(event) {
     return true;
   }
   if (event.target.closest("[data-effacer-touche]")) {
+    if (ignorerClicApresEffacerLong) return true;
     numeroCompose = numeroCompose.slice(0, -1);
     afficherNumeroCompose();
     return true;
@@ -4479,6 +4494,10 @@ function nomsPourCapture() {
 }
 
 function onClic(event) {
+  if (ignorerClicApresEffacerLong) {
+    ignorerClicApresEffacerLong = false;
+    return;
+  }
   const simuler = event.target.closest("[data-sources-simuler]");
   if (simuler) {
     const champ = simuler.closest(".sources-reglage")?.querySelector("[data-sources-simuler-jours]");
@@ -6348,10 +6367,40 @@ function demarrer() {
     }, 500);
   });
   const finAppuiZero = () => { if (minuterieZero) { window.clearTimeout(minuterieZero); minuterieZero = 0; } };
-  document.addEventListener("pointerup", finAppuiZero);
-  document.addEventListener("pointercancel", finAppuiZero);
+  const arreterEffacerLong = () => {
+    if (minuterieEffacer) { window.clearTimeout(minuterieEffacer); minuterieEffacer = 0; }
+    if (intervalleEffacer) { window.clearInterval(intervalleEffacer); intervalleEffacer = 0; }
+  };
+  document.addEventListener("pointerdown", (event) => {
+    const bouton = event.target.closest("[data-effacer-touche]");
+    if (!bouton || bouton.disabled) return;
+    ignorerClicApresEffacerLong = false;
+    arreterEffacerLong();
+    minuterieEffacer = window.setTimeout(() => {
+      minuterieEffacer = 0;
+      ignorerClicApresEffacerLong = true;
+      const retirer = () => {
+        if (!numeroCompose) {
+          arreterEffacerLong();
+          majBoutonEffacer();
+          return;
+        }
+        numeroCompose = numeroCompose.slice(0, -1);
+        afficherNumeroCompose();
+      };
+      retirer();
+      intervalleEffacer = window.setInterval(retirer, 70);
+    }, 400);
+  });
+  const finAppuiZeroOuEffacer = () => {
+    finAppuiZero();
+    arreterEffacerLong();
+    if (ignorerClicApresEffacerLong) window.setTimeout(() => { ignorerClicApresEffacerLong = false; }, 500);
+  };
+  document.addEventListener("pointerup", finAppuiZeroOuEffacer);
+  document.addEventListener("pointercancel", finAppuiZeroOuEffacer);
   document.addEventListener("contextmenu", (event) => {
-    if (event.target.closest(".tel-clavier-materiel [data-touche='0']")) event.preventDefault();
+    if (event.target.closest(".tel-clavier-materiel [data-touche='0'], [data-effacer-touche]")) event.preventDefault();
   });
   document.addEventListener("focusin", majClavierVirtuel);
 
@@ -6433,6 +6482,8 @@ function onSaisie(event) {
     numeroCompose = nettoyerNumero(event.target.value).slice(0, 20);
     const affiche = formaterNumeroNA(numeroCompose);
     if (event.target.value !== affiche) event.target.value = affiche;
+    majBoutonEffacer();
+    filtrerSuggeres();
     return;
   }
   if (event.target.id === "recherche-usager") {
