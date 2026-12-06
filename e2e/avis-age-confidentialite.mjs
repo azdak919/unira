@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 /* Démo Unira — AGPL-3.0-or-later. Copyright (C) 2026 Charles Tison.
-   Avis à la collecte (art. 8), confirmation d’âge et pages publiques de confidentialité et de conditions
-   dans un vrai navigateur : clair et sombre, 412 et 1280 px, cibles d’au moins 44 px, sans doublon ni débordement.
+   Confirmation d’âge et pages publiques de confidentialité et de conditions dans un vrai navigateur :
+   clair et sombre, 412 et 1280 px, cibles d’au moins 44 px, sans doublon ni débordement.
+   Vérifie aussi l’absence du bloc d’avis et de tout courriel tison.pro sur le formulaire.
    Nécessite playwright. N’est pas lancé par `node --test`.
    Usage : node e2e/avis-age-confidentialite.mjs [dossier-de-captures] */
 
@@ -135,25 +136,12 @@ async function parcoursDemande(largeur, sombre, nom) {
   const page = await ctx.newPage();
   await page.goto(`${ORIGINE}/connexion`, { waitUntil: "domcontentloaded" });
   await page.click("#onglet-demande");
-  // Avis : un seul, replié, résumé d’au moins 44 px, fins/moyens/droits/contact/politique dedans.
-  const avis = page.locator("#panneau-demande details.avis-collecte");
-  verifier(await avis.count() === 1, `${nom} : un seul avis à la collecte`);
-  verifier(await avis.evaluate((e) => !e.open), `${nom} : l’avis est replié`);
-  const resume = await avis.locator("summary").boundingBox();
-  verifier(resume && resume.height >= 44, `${nom} : le résumé de l’avis fait au moins 44 px (${Math.round(resume?.height || 0)})`);
+  // Pas de bloc « Vos renseignements », pas de courriel tison.pro ; le lien Confidentialité reste au pied.
+  verifier(await page.locator("details.avis-collecte, .avis-collecte").count() === 0, `${nom} : aucun bloc d’avis à la collecte`);
+  verifier(!/tison\.pro/i.test(await page.content()), `${nom} : aucun courriel tison.pro`);
+  verifier(await page.locator(".pied-licence a[href='/confidentialite/']").count() >= 1, `${nom} : le lien Confidentialité est au pied`);
   await sansDebordement(page, largeur, nom, "étape 1");
-  await capture(page, `${nom}-avis-replie`);
-  await avis.locator("summary").click();
-  await attendre(150);
-  const texte = await avis.innerText();
-  for (const mot of ["Fins", "Moyens", "Hébergement", "Vos droits", "charles@tison.pro"]) verifier(texte.includes(mot), `${nom} : l’avis dit « ${mot} »`);
-  const liens = await cibles(page, "#panneau-demande details.avis-collecte a");
-  verifier(liens.length === 2 && liens.every((l) => l.h >= 44), `${nom} : liens de l’avis d’au moins 44 px (${liens.map((l) => `${l.texte}=${l.h}`).join(" ; ")})`);
-  const dedoublonnes = await page.evaluate(() => { const t = [...document.querySelectorAll("#panneau-demande details.avis-collecte li")].map((e) => e.textContent.trim()); return t.length === new Set(t).size; });
-  verifier(dedoublonnes, `${nom} : aucune ligne en double dans l’avis`);
-  await sansDebordement(page, largeur, nom, "avis ouvert");
-  await capture(page, `${nom}-avis-ouvert`);
-  await avis.locator("summary").click();
+  await capture(page, `${nom}-etape-1`);
   // Usager : la date de naissance (pas de case d’âge en double).
   await page.fill("#prenom-demande", "Louise");
   await page.fill("#nom-famille-demande", "Martin");
@@ -183,8 +171,11 @@ async function parcoursDemande(largeur, sombre, nom) {
   verifier((await etatAssistant(p2)).visibles.join() === "age", `${nom} : intervenant, étape d’âge`);
   const titres = await p2.locator("#panneau-demande [data-etape=age] h2").count();
   verifier(titres === 1, `${nom} : un seul titre sur l’étape d’âge`);
+  verifier(/Sous 14 ans, la loi exige l’accord d’un parent/.test(await p2.locator("#panneau-demande [data-etape=age] .aide").innerText()), `${nom} : notice d’une ligne sous la case`);
   const etiquette = await p2.locator("#panneau-demande [data-etape=age] label").boundingBox();
   verifier(etiquette && etiquette.height >= 44, `${nom} : la case d’âge a une cible d’au moins 44 px (${Math.round(etiquette?.height || 0)})`);
+  await sansDebordement(p2, largeur, nom, "étape d’âge");
+  await capture(p2, `${nom}-age`);
   await suivant(p2);
   verifier(/14 ans/.test((await etatAssistant(p2)).retour), `${nom} : sans la case, l’étape d’âge reste`);
   await sansDebordement(p2, largeur, nom, "étape d’âge");

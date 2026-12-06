@@ -22,7 +22,7 @@ Exemples : compte d’intervenant piraté, lien d’accès transmis à la mauvai
 | Administration technique | Confine l’incident, préserve les preuves, corrige |
 | Personne de plus haute autorité | Informée de tout incident présentant un risque de préjudice sérieux |
 
-Point de contact pour signaler : **[À COMPLÉTER : adresse et téléphone du RPRP]**. En attendant : [charles@tison.pro](mailto:charles@tison.pro).
+Point de contact pour signaler : **[À COMPLÉTER : adresse générique du responsable de la protection des renseignements personnels]**.
 
 ## 3. Étapes
 

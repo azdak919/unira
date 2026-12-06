@@ -23,7 +23,7 @@ Unira est une démonstration d’un service d’adresse stable (courriel, numér
 
 - Choisissez un mot de passe d’au moins 10 caractères que vous n’utilisez nulle part ailleurs. Ne le partagez pas.
 - Un intervenant active la double authentification et conserve ses codes de secours.
-- Vous êtes responsable de ce qui se fait avec votre compte tant que vous n’avez pas signalé sa perte ou son vol. Signalez-le sans délai à [charles@tison.pro](mailto:charles@tison.pro). **[À VALIDER : adresse de contact]**
+- Vous êtes responsable de ce qui se fait avec votre compte tant que vous n’avez pas signalé sa perte ou son vol. Signalez-le sans délai à **[À COMPLÉTER : adresse générique du responsable de la protection des renseignements personnels]**.
 - Un compte inactif est désactivé puis archivé selon les durées de la politique de confidentialité.
 
 ## 5. Utilisation permise
@@ -56,4 +56,4 @@ Le droit du Québec s’applique. Les tribunaux du district de **[À COMPLÉTER]
 
 ## 12. Contact
 
-**[À COMPLÉTER : adresse postale de l’entreprise]** · [charles@tison.pro](mailto:charles@tison.pro)
+**[À COMPLÉTER : adresse postale de l’entreprise]** · **[À COMPLÉTER : adresse générique du responsable de la protection des renseignements personnels]**

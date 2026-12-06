@@ -259,8 +259,7 @@ test("la page de connexion montre la demande, ALTCHA en français et une politiq
   assert.doesNotMatch(page.texte, /mémoire de cette instance/);
   assert.match(page.texte, /aria-label="Copyleft"/);
   assert.match(page.texte, /Charles Tison/);
-  // Seul le contact d’Unira (charles@tison.pro) peut figurer, dans l’avis à la collecte (exception d’Unira, CHANTIERS.md).
-  assert.doesNotMatch(page.texte.replaceAll("charles@tison.pro", ""), /tison\.pro|azdak-qc@proton\.me/i);
+  assert.doesNotMatch(page.texte, /tison\.pro|azdak-qc@proton\.me/i);
   const politique = page.reponse.headers.get("content-security-policy");
   assert.match(politique, /script-src 'self'/);
   assert.match(politique, /form-action 'self'/);
@@ -942,18 +941,13 @@ test("âge minimal : l’intervenant doit cocher « J’ai 14 ans ou plus », le
   assert.ok(await creerStockage(env).parIdentifiant("samir.age@exemple.ca"));
 });
 
-test("le formulaire de demande : case d’âge de l’intervenant, avis de l’art. 8 court et replié", async () => {
+test("le formulaire de demande : case d’âge de l’intervenant, sans bloc d’avis ni courriel tison.pro", async () => {
   const page = await appel("/connexion?vue=demande", { env: milieu() });
   assert.match(page.texte, /<section class="etape" data-etape="age" data-intervenant/);
   assert.match(page.texte, /<input id="age14-demande" type="checkbox" name="age14" value="oui"/);
   assert.match(page.texte, /J’ai 14 ans ou plus/);
-  // Un seul avis, replié, dans la première étape ; fins, moyens, hébergement, droits, contact, politique.
-  assert.equal((page.texte.match(/class="autres avis-collecte"/g) || []).length, 1);
-  assert.doesNotMatch(page.texte, /<details class="autres avis-collecte" open/);
-  const avis = page.texte.slice(page.texte.indexOf('class="autres avis-collecte"'));
-  const bloc = avis.slice(0, avis.indexOf("</details>"));
-  for (const mot of ["Fins", "Moyens", "Hébergement", "Vos droits", "hors du Québec", "mailto:charles@tison.pro", 'href="/confidentialite/"']) assert.ok(bloc.includes(mot), mot);
-  assert.ok(bloc.length < 1400, `avis court (${bloc.length} caractères)`);
-  assert.ok(page.texte.indexOf('data-etape="nom"') < page.texte.indexOf("avis-collecte"));
-  assert.ok(page.texte.indexOf("avis-collecte") < page.texte.indexOf('data-etape="type"'));
+  assert.match(page.texte, /Sous 14 ans, la loi exige l’accord d’un parent\./);
+  assert.doesNotMatch(page.texte, /avis-collecte|Vos renseignements/);
+  assert.doesNotMatch(page.texte, /tison\.pro/i);
+  assert.match(page.texte, /href="\/confidentialite\/"/);
 });

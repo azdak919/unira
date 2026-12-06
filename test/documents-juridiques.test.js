@@ -16,6 +16,13 @@ const DOCUMENTS = [
   "docs/juridique/politique-gouvernance-rp.md",
 ];
 
+
+test("aucun courriel tison.pro dans les brouillons juridiques ni dans les pages publiques générées", () => {
+  for (const chemin of [...DOCUMENTS, "confidentialite/index.html", "conditions/index.html"]) {
+    assert.doesNotMatch(lire(chemin), /tison\.pro/i, chemin);
+  }
+});
+
 test("les cinq documents juridiques existent, sont marqués brouillon et laissent un champ pour le responsable", () => {
   for (const chemin of DOCUMENTS) {
     assert.ok(existsSync(new URL(`../${chemin}`, import.meta.url)), chemin);

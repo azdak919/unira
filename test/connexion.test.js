@@ -207,8 +207,7 @@ test("le tiroir des normes est fermé sous la carte et explique chaque repère",
   assert.doesNotMatch(hebergement, /backup/i);
   assert.doesNotMatch(hebergement, /encrypt/i);
   assert.doesNotMatch(html, /encrypt/i);
-  // Unira est l’exception (CHANTIERS.md) : seul le contact d’Unira (charles@tison.pro) peut figurer, dans l’avis à la collecte.
-  assert.doesNotMatch(html.replaceAll("charles@tison.pro", ""), /tison\.pro/i);
+  assert.doesNotMatch(html, /tison\.pro/i);
   assert.doesNotMatch(html, /certifié ISO|nous sommes certifiés/i);
 });
 

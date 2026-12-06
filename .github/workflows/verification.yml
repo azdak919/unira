@@ -225,7 +225,7 @@ jobs:
       - name: Installer Playwright
         run: npm install --no-save --no-package-lock playwright@1.65.2 && npx playwright install chromium --with-deps
 
-      - name: Vérifier l’avis à la collecte, la case d’âge et les pages de confidentialité et de conditions
+      - name: Vérifier l’absence du bloc d’avis, la case d’âge et les pages de confidentialité et de conditions
         run: node e2e/avis-age-confidentialite.mjs
 
   appel-audio:
