@@ -2,7 +2,9 @@
    Les modules du site : ce que l’usager accorde, et le moteur qui l’applique.
    Un accès donne un ou plusieurs modules, jamais un objet précis.
    Les modules suivent la navigation de l’app : Courriel, Messagerie texte, Téléphone
-   (avec la boîte vocale et le bottin), Coffre-fort, Courrier, Agenda, Démarches, Notes. */
+   (avec la boîte vocale et le bottin), Coffre-fort, Courrier, Agenda, Démarches.
+   Le module Notes a été retiré de l’interface (décision de Charles, 6 décembre 2026) ;
+   les données déjà enregistrées sont conservées. */
 
 // [identifiant, libellé, icône de l’app]
 export const MODULES_ACCES = [
@@ -13,13 +15,12 @@ export const MODULES_ACCES = [
   ["courrier", "Courrier", "courrier"],
   ["agenda", "Agenda", "agenda"],
   ["demarches", "Démarches", "demarches"],
-  ["notes", "Notes", "notes"],
 ];
 
 export const IDS_MODULES = MODULES_ACCES.map(([id]) => id);
 
 // L’accès d’accompagnement de l’équipe (hérité) couvre ces modules ; le détail se règle élément par élément.
-export const MODULES_EQUIPE_SOINS = ["courrier", "coffre", "agenda", "demarches", "notes"];
+export const MODULES_EQUIPE_SOINS = ["courrier", "coffre", "agenda", "demarches"];
 
 // Anciens identifiants de cases, lus à la migration et à la saisie.
 const ANCIENS = {
@@ -35,8 +36,10 @@ export function moduleConnu(id) {
   return IDS_MODULES.includes(id);
 }
 
+const MODULES_RETIRES = { notes: "Notes" };
+
 export function libelleModule(id) {
-  return MODULES_ACCES.find(([cle]) => cle === id)?.[1] || String(id || "");
+  return MODULES_ACCES.find(([cle]) => cle === id)?.[1] || MODULES_RETIRES[id] || String(id || "");
 }
 
 export function symboleModule(id) {

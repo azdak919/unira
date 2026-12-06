@@ -27,7 +27,7 @@ D’après le code de la démo (à confirmer pour la production) :
 | Catégorie | Où | Remarques |
 | --- | --- | --- |
 | Compte : prénom et nom de famille (deux colonnes, plus « Prénom Nom » pour l’affichage), date de naissance de l’usager (14 ans et plus, homonymes), identifiant ou courriel, rôle, motif facultatif, empreinte du mot de passe (sel, itérations, HMAC), dates | Table `comptes` (D1 en démo) | Aucun mot de passe en clair. Le champ « motif » est du texte libre (400 caractères). |
-| Dossier usager : courriels, textos, boîte vocale, documents, pièces d’identité, notes, agenda, contacts, personne de confiance | Navigateur en démo (données fictives) ; PostgreSQL et Stalwart en production | Sensibilité élevée. |
+| Dossier usager : courriels, textos, boîte vocale, documents, pièces d’identité, agenda, contacts, personne de confiance | Navigateur en démo (données fictives) ; PostgreSQL et Stalwart en production | Sensibilité élevée. |
 | Signalements de bogue : texte, capture d’écran masquée, journal technique nettoyé | D1 en démo ; billet FreeScout si configuré | Le masquage et le nettoyage sont faits dans le navigateur avant l’envoi ; l’usager confirme l’envoi. |
 | Journal d’activité | D1 en démo (300 lignes au plus) | Sujet et détail ; jamais de mot de passe ni de jeton. |
 | Limitation de débit | Cache ou mémoire | L’adresse IP n’est pas conservée : seule une empreinte HMAC tronquée sert de clé, pour une durée de fenêtre de 15 à 60 minutes. |

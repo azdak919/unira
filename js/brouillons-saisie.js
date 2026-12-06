@@ -1,5 +1,5 @@
 /* Démo Unira — AGPL-3.0-or-later. Copyright (C) 2026 Charles Tison.
-   Brouillons de saisie : notes, textos (nouveau message et réponse) et messages au Support.
+   Brouillons de saisie : textos (nouveau message et réponse) et messages au Support.
    Le courriel a ses propres brouillons (dossier Brouillons) ; ceci couvre le reste, pour que
    rien de ce qu’on tape ne se perde : changement d’écran, rechargement, session fermée.
    Enregistré pendant la frappe, avant chaque changement d’écran et avant toute déconnexion ;
@@ -11,7 +11,6 @@ export const CLE_BROUILLONS_SAISIE = "unira-brouillons-saisie";
 // Champs gardés pour chaque formulaire. Le premier qui contient du texte « compte » : un
 // brouillon sans texte n’est pas gardé.
 export const CHAMPS_SAISIE = {
-  note: ["titre", "texte"],
   texto: ["texte"],
   "texto-nouveau": ["destinataire", "contact", "texte"],
   billet: ["texte"],
@@ -19,7 +18,6 @@ export const CHAMPS_SAISIE = {
 };
 
 const CHAMPS_TEXTE = {
-  note: ["titre", "texte"],
   texto: ["texte"],
   "texto-nouveau": ["texte"],
   billet: ["texte"],
@@ -32,12 +30,11 @@ function valeur(form, nom) {
   return champ.value;
 }
 
-/** Clé stable d’un formulaire : l’espace, le genre et ce qu’il vise (note, conversation, billet). */
+/** Clé stable d’un formulaire : l’espace, le genre et ce qu’il vise (conversation, billet). */
 export function cleDeFormulaire(form, role) {
   const action = form?.dataset?.action;
   if (!CHAMPS_SAISIE[action]) return "";
   const espace = role === "intervenant" ? "intervenant" : "membre";
-  if (action === "note") return `${espace}:note:${valeur(form, "id") || `nouvelle:${valeur(form, "personne") || "moi"}`}`;
   if (action === "texto") return valeur(form, "conversation") ? `${espace}:texto:${valeur(form, "conversation")}` : "";
   if (action === "texto-nouveau") return `${espace}:texto:nouveau`;
   if (action === "billet") return `${espace}:billet:nouveau`;

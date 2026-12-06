@@ -93,7 +93,7 @@ test("clavier, petit écran : suggestions, pavé en pilules, effacement et bouto
 test("style : tout est limité au petit écran, jetons Material, bouton vert rond, saisie ancrée, clavier virtuel", () => {
   const debut = css.indexOf("Textos et clavier téléphonique, petit écran");
   assert.ok(debut > 0);
-  const bloc = css.slice(debut, css.indexOf(".notes-outils input { flex: 1 1 10rem;"));
+  const bloc = css.slice(debut, css.indexOf(".partage-controles { margin-top: 0.5rem;"));
   assert.match(bloc, /@media \(max-width: 47\.99rem\) \{/);
   assert.equal((bloc.match(/@media/g) || []).length, 1, "aucune règle hors du petit écran");
   assert.match(bloc, /\.messagerie-materiel \{ container-type: normal;/, "le conteneur de bureau couperait le bouton fixe");
