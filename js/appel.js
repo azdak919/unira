@@ -4,8 +4,10 @@
    et qu’on peut réduire. En démo, l’appel n’aboutit pas. */
 
 import { echapper } from "./texte.js";
+import { contexteAudio } from "./sons-appel.js";
 
-export const DELAI_SANS_REPONSE_MS = 4000;
+/** Six secondes : un cycle de tonalité de retour (2 s de son, 4 s de silence), deux de plus qu’avant. */
+export const DELAI_SANS_REPONSE_MS = 6000;
 export const DELAI_RETOUR_MS = 2000;
 const NOTES_ECHEC = [620, 480, 350];
 
@@ -110,13 +112,18 @@ export function htmlAppelPlein(appel, maintenant = 0) {
 }
 
 export function jouerTonaliteEchec(fabrique) {
-  let contexte;
-  try {
-    const Cree = fabrique || globalThis.AudioContext || globalThis.webkitAudioContext;
-    if (typeof Cree !== "function") return false;
-    contexte = new Cree();
-  } catch {
-    return false;
+  // Hors test, on réutilise le contexte déjà débloqué pendant l’appel : un nouveau
+  // contexte créé à la minuterie (sans geste) resterait muet sur mobile.
+  let contexte = !fabrique ? contexteAudio() : null;
+  const partage = Boolean(contexte);
+  if (!contexte) {
+    try {
+      const Cree = fabrique || globalThis.AudioContext || globalThis.webkitAudioContext;
+      if (typeof Cree !== "function") return false;
+      contexte = new Cree();
+    } catch {
+      return false;
+    }
   }
   try {
     const debut = Number(contexte.currentTime) || 0;
@@ -134,13 +141,16 @@ export function jouerTonaliteEchec(fabrique) {
       osc.start(quand);
       osc.stop(quand + 0.2);
     });
-    const fermer = () => {
-      try { contexte.close?.(); } catch { /* le navigateur a déjà fermé l’audio */ }
-    };
-    if (typeof setTimeout === "function") setTimeout(fermer, 1200);
+    if (!partage && typeof setTimeout === "function") {
+      setTimeout(() => {
+        try { contexte.close?.(); } catch { /* le navigateur a déjà fermé l’audio */ }
+      }, 1200);
+    }
     return true;
   } catch {
-    try { contexte.close?.(); } catch { /* audio bloqué */ }
+    if (!partage) {
+      try { contexte.close?.(); } catch { /* audio bloqué */ }
+    }
     return false;
   }
 }
