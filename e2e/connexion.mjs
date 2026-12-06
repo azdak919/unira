@@ -189,7 +189,7 @@ async function parcoursNip() {
   verifier(await repli.count() === 1, "nip : le mot de passe est dans un repli");
   verifier(await repli.evaluate((el) => !el.open), "nip : le repli du mot de passe est fermé");
   const avant = await bouton.boundingBox();
-  await repli.locator("summary").click();
+  await repli.locator(":scope > summary").click();
   verifier(await repli.evaluate((el) => el.open), "nip : le repli s’ouvre");
   await page.waitForSelector("#formulaire-connexion");
   const apres = await page.locator("#formulaire-connexion button[type=submit]").boundingBox();

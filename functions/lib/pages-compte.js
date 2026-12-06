@@ -6,6 +6,7 @@ import { SANS_GESTIONNAIRE } from "../../js/gestionnaires.js";
 import { EVENEMENTS_COMPTE } from "./journal-compte.js";
 import { coquille, echapper, htmlActionsCodes, htmlBlocDoubleFacteur, htmlEnteteCarte } from "./pages.js";
 import { libelleRole } from "./roles.js";
+import { LIBELLES_ETAT_COURRIEL, courrielConfirme, etatCourriel } from "./confirmation-courriel.js";
 
 const STYLE_COMPTE = `
     .carte-compte { width: min(30rem, 100%); }
@@ -25,6 +26,10 @@ const STYLE_COMPTE = `
     .rangee:focus-visible { outline: 3px solid var(--ring); outline-offset: -3px; }
     .pastille { display: inline-block; padding: 0.0625rem 0.5rem; border-radius: 999px; font-size: 0.8125rem; font-weight: 600; background: var(--muted); color: var(--foreground); border: 1px solid var(--border); }
     .pastille.ok { background: var(--succes-fond); color: var(--succes-texte); border-color: transparent; }
+    .valeur-courriel { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.5rem; }
+    .actions-courriel { display: grid; gap: 0.5rem; margin: 0.75rem 0 0; }
+    .actions-courriel form { margin: 0; }
+    .actions-courriel button { margin-top: 0; }
     .lien-texte { width: auto; min-height: 2.75rem; margin: 0 0 0.5rem; padding: 0.25rem 0; background: none; color: var(--md-sys-color-primary); text-decoration: underline; border: 0; border-radius: 0; }
     .lien-texte:active, button.lien-texte:hover { background: none; color: var(--prune-fonce); }
     .journal-compte { margin: 0; padding: 0; list-style: none; border: 1px solid var(--border); border-radius: var(--rayon-controle); overflow: hidden; }
@@ -42,6 +47,8 @@ const ERREURS = {
   identifiants: "Mot de passe actuel incorrect.",
   code: "Code incorrect.",
   rejeu: "Ce code a déjà servi. Attendez le prochain code.",
+  courriel: "Entrez un courriel valide.",
+  renvoi: "Trop de renvois. Réessayez plus tard.",
   limite: "Trop de tentatives. Réessayez dans quelques minutes.",
   identifiant: "Courriel ou identifiant invalide.",
   pris: "Ce courriel ou cet identifiant est déjà utilisé.",
@@ -56,6 +63,9 @@ const ERREURS = {
 const SUCCES = {
   mot_de_passe: "Mot de passe modifié.",
   courriel: "Courriel modifié.",
+  lien: "Lien de confirmation envoyé.",
+  attente: "Lien envoyé à la nouvelle adresse.",
+  annule: "Demande annulée.",
   active: "Double authentification activée.",
   desactivee: "Double authentification désactivée.",
   codes: "Nouveaux codes de secours créés.",
@@ -132,7 +142,11 @@ export function htmlConfigurationObligatoire({ erreur = "", etiquette = "" } = {
   });
 }
 
-export function htmlGererCompte({ compte, doubleFacteur, admin }) {
+function pastilleCourriel(etat) {
+  return `<span class="pastille${etat === "confirme" ? " ok" : ""}" data-etat-courriel="${etat}">${echapper(LIBELLES_ETAT_COURRIEL[etat])}</span>`;
+}
+
+export function htmlGererCompte({ compte, doubleFacteur, admin, confirmation = false }) {
   const type = `${libelleRole(compte.role)}${admin ? " · Administrateur" : ""}`;
   const rangee = (lien, titre, valeur) => `<li><a class="rangee" href="${lien}"><strong>${titre}</strong>${valeur ? `<span class="valeur">${valeur}</span>` : ""}${CHEVRON}</a></li>`;
   const statutDf = doubleFacteur
@@ -142,7 +156,9 @@ export function htmlGererCompte({ compte, doubleFacteur, admin }) {
     <h2>Renseignements personnels</h2>
     <ul class="rangees">
       <li><div class="rangee"><strong>Nom</strong><span class="valeur">${echapper(compte.nom)}</span></div></li>
-      ${rangee("/compte/courriel", "Courriel", echapper(compte.identifiant))}
+      ${rangee("/compte/courriel", "Courriel", confirmation
+        ? `<span class="valeur-courriel"><span>${echapper(compte.identifiant)}</span>${pastilleCourriel(etatCourriel(compte))}</span>`
+        : echapper(compte.identifiant))}
       <li><div class="rangee"><strong>Type de compte</strong><span class="valeur">${echapper(type)}</span></div></li>
     </ul>
     <h2>Sécurité</h2>
@@ -155,12 +171,29 @@ export function htmlGererCompte({ compte, doubleFacteur, admin }) {
   return pageCompte({ titre: "Gérer votre compte", corps, retour: "/", libelleRetour: "Unira" });
 }
 
-export function htmlCompteCourriel({ compte, doubleFacteur, erreur = "", succes = "" }) {
-  const corps = `<h1>Courriel</h1>
-    ${alerte(erreur, succes)}
+/* Tous sauf usager (comme dans Le Socle) : état du courriel, nouvelle adresse en attente, Renvoyer le lien,
+   Annuler la demande. La nouvelle adresse n’est appliquée qu’au clic sur le lien qu’elle reçoit. */
+export function htmlCompteCourriel({ compte, doubleFacteur, confirmation = false, erreur = "", succes = "" }) {
+  const attente = confirmation && compte.courriel_attente;
+  const etatActuel = courrielConfirme(compte) ? "confirme" : "non_confirme";
+  const actionCourriel = (action, libelle, classe) => `<form method="post" action="/compte/courriel" ${SANS_GESTIONNAIRE}>
+        <input type="hidden" name="action" value="${action}">
+        <button type="submit" class="${classe}">${libelle}</button>
+      </form>`;
+  const etat = confirmation
+    ? `<ul class="rangees">
+      <li><div class="rangee"><strong>Adresse actuelle</strong><span class="valeur valeur-courriel"><span>${echapper(compte.identifiant)}</span>${pastilleCourriel(etatActuel)}</span></div></li>
+      ${attente ? `<li><div class="rangee"><strong>Nouvelle adresse</strong><span class="valeur valeur-courriel"><span>${echapper(compte.courriel_attente)}</span>${pastilleCourriel("attente")}</span></div></li>` : ""}
+    </ul>
+    ${attente || etatActuel !== "confirme" ? `<div class="actions-courriel">
+      ${actionCourriel("renvoyer", "Renvoyer le lien", "secondaire")}
+      ${attente ? actionCourriel("annuler", "Annuler la demande", "texte") : ""}
+    </div>` : ""}`
+    : "";
+  const formulaire = attente ? "" : `${confirmation ? "<h2>Changer de courriel</h2>" : ""}
     <form method="post" action="/compte/courriel" data-derivation data-sel="${echapper(compte.sel)}" ${SANS_GESTIONNAIRE}>
-      <label class="champ">Courriel ou identifiant
-        <input name="identifiant" type="text" inputmode="email" autocapitalize="none" spellcheck="false" maxlength="120" value="${echapper(compte.identifiant)}" required ${SANS_GESTIONNAIRE}>
+      <label class="champ">${confirmation ? "Nouveau courriel" : "Courriel ou identifiant"}
+        <input name="identifiant" type="${confirmation ? "email" : "text"}" inputmode="email" autocapitalize="none" spellcheck="false" maxlength="120" value="${confirmation ? "" : echapper(compte.identifiant)}" required ${SANS_GESTIONNAIRE}>
       </label>
       <label class="champ">Mot de passe actuel
         <input data-mdp-actuel type="password" required ${SANS_GESTIONNAIRE}>
@@ -169,6 +202,10 @@ export function htmlCompteCourriel({ compte, doubleFacteur, erreur = "", succes 
       <p data-retour role="status"></p>
       <button type="submit">Enregistrer</button>
     </form>`;
+  const corps = `<h1>Courriel</h1>
+    ${alerte(erreur, succes)}
+    ${etat}
+    ${formulaire}`;
   return pageCompte({ titre: "Courriel", corps });
 }
 

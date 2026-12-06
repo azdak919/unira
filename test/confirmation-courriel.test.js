@@ -1,0 +1,363 @@
+/* Démo Unira — AGPL-3.0-or-later. Copyright (C) 2026 Charles Tison.
+   Confirmation du courriel (tous sauf usager) : jeton à usage unique haché en D1, expiration de 24 h,
+   renvois limités, approbation bloquée tant que le courriel n’est pas confirmé, changement de courriel
+   appliqué seulement au clic sur le lien, avis à l’ancienne adresse, journal du compte.
+   Chaque test tourne en mémoire et avec D1 (SQLite). */
+
+import assert from "node:assert/strict";
+import { DatabaseSync } from "node:sqlite";
+import test from "node:test";
+
+import { onRequest } from "../functions/_middleware.js";
+import { DUREE_LIEN_MS, confirmationRequise, demanderChangement, emettreLien, etatCourriel, masquerCourriel, renvoiPermis } from "../functions/lib/confirmation-courriel.js";
+import { lireCompte } from "../functions/lib/journal-compte.js";
+import { creerStockage } from "../functions/lib/stockage.js";
+import { codePour } from "../functions/lib/totp.js";
+import { solutionCaptcha } from "./aide-captcha.js";
+
+const ORIGINE = "https://unira.exemple";
+const MOT = "phrase-de-compte-solide";
+
+function milieu(extra = {}) {
+  return {
+    DEMO_USER: "porte-demo",
+    DEMO_PASS: "phrase-secrete-de-demonstration",
+    SESSION_SECRET: "secret-de-session-pour-les-tests",
+    ALTCHA_SECRET: "secret-altcha-pour-les-tests",
+    PASSWORD_PEPPER: "poivre-de-test-distinct",
+    ADMIN_USER: "responsable",
+    ADMIN_PASS: "phrase-administration-distincte",
+    ...extra,
+  };
+}
+
+function emballerSqlite(db) {
+  return {
+    prepare(sql) {
+      const fabriquer = (params) => ({
+        bind(...nouveaux) { return fabriquer(nouveaux); },
+        async run() {
+          const info = db.prepare(sql).run(...params);
+          return { success: true, meta: { changes: info.changes } };
+        },
+        async first() { return db.prepare(sql).get(...params) ?? null; },
+        async all() { return { results: db.prepare(sql).all(...params) }; },
+      });
+      return fabriquer([]);
+    },
+  };
+}
+
+async function deriver(motDePasse, selBase64) {
+  const cle = await crypto.subtle.importKey("raw", new TextEncoder().encode(motDePasse), "PBKDF2", false, ["deriveBits"]);
+  const bits = await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt: Buffer.from(selBase64, "base64"), iterations: 100_000 }, cle, 256);
+  return Buffer.from(bits).toString("hex");
+}
+
+const selAleatoire = () => Buffer.from(crypto.getRandomValues(new Uint8Array(16))).toString("base64");
+
+// Courriels « envoyés » : un faux fetch remplace l’API du fournisseur.
+function boite() {
+  const envois = [];
+  const effectuer = async (url, init) => {
+    envois.push({ url, corps: JSON.parse(init.body) });
+    return new Response("{}", { status: 200 });
+  };
+  return { envois, effectuer };
+}
+
+function navigateur(env, effectuer) {
+  const pot = new Map();
+  async function appel(chemin, { method = "GET", champs } = {}) {
+    const entetes = new Headers({ Origin: ORIGINE });
+    if (pot.size) entetes.set("Cookie", [...pot].map(([k, v]) => `${k}=${v}`).join("; "));
+    let body;
+    if (champs) {
+      body = new URLSearchParams(champs);
+      entetes.set("Content-Type", "application/x-www-form-urlencoded");
+    }
+    const request = new Request(`${ORIGINE}${chemin}`, { method, headers: entetes, body });
+    const reponse = await onRequest({ request, env, next: async () => new Response("demo ouverte"), fetch: effectuer, waitUntil: () => {} });
+    for (const ligne of reponse.headers.getSetCookie?.() ?? []) {
+      const [paire] = ligne.split(";");
+      const i = paire.indexOf("=");
+      if (/Max-Age=0/i.test(ligne)) pot.delete(paire.slice(0, i));
+      else pot.set(paire.slice(0, i), paire.slice(i + 1));
+    }
+    return { reponse, texte: await reponse.text(), statut: reponse.status, lieu: reponse.headers.get("location") };
+  }
+  return { appel };
+}
+
+async function demander(env, nav, { identifiant, role = "intervenant", mot = MOT }) {
+  const sel = selAleatoire();
+  const champs = { nom: "Samir Benali", identifiant, role, motif: "", sel, empreinte: await deriver(mot, sel), iterations: "100000", altcha: await solutionCaptcha(env) };
+  let cle = null;
+  if (role !== "membre") {
+    const amorce = JSON.parse((await nav.appel("/connexion/2fa/amorce", { method: "POST" })).texte);
+    cle = amorce.cle;
+    Object.assign(champs, { jeton_2fa: amorce.jeton, code_2fa: await codePour(cle), conserve: "oui" });
+  }
+  const reponse = await nav.appel("/connexion/demande", { method: "POST", champs });
+  assert.equal(reponse.statut, 200, reponse.texte.slice(0, 200));
+  return { reponse, cle, compte: await creerStockage(env).parIdentifiant(identifiant) };
+}
+
+async function ouvrirAdmin(env, nav) {
+  const entree = await nav.appel("/connexion", { method: "POST", champs: { identifiant: env.ADMIN_USER, mot_de_passe: env.ADMIN_PASS, espace: "admin", altcha: await solutionCaptcha(env) } });
+  assert.equal(entree.lieu, "/admin");
+  const page = await nav.appel("/admin");
+  return page.texte.match(/name="jeton" value="([^"]+)"/)[1];
+}
+
+function lienDans(texte) {
+  return texte.match(/https:\/\/unira\.exemple\/confirmer-courriel#([A-Za-z0-9_-]{43})/)?.[1] ?? null;
+}
+
+for (const mode of ["memoire", "d1"]) {
+  const fabrique = (extra = {}) => {
+    const db = mode === "d1" ? new DatabaseSync(":memory:") : null;
+    return { env: milieu({ ...(db ? { UNIRA_DB: emballerSqlite(db) } : {}), ...extra }), db };
+  };
+
+  test(`[${mode}] demande d’intervenant : lien unique, haché, approbation bloquée jusqu’à la confirmation`, async () => {
+    const { env, db } = fabrique();
+    const nav = navigateur(env);
+    const { reponse, compte } = await demander(env, nav, { identifiant: "samir@exemple.ca" });
+    assert.match(reponse.texte, /Confirmez votre courriel avec le lien reçu/);
+    assert.equal(etatCourriel(compte), "non_confirme");
+    assert.equal(confirmationRequise(compte), true);
+    // Le lien n’est jamais montré à la personne.
+    assert.equal(lienDans(reponse.texte), null);
+
+    const admin = navigateur(env);
+    const jeton = await ouvrirAdmin(env, admin);
+    const liste = await admin.appel("/admin?onglet=comptes");
+    assert.match(liste.texte, /data-etat="non_confirme">Non confirmé/);
+    assert.match(liste.texte, /value="approuver" disabled>Approuver/);
+    const brut = lienDans(liste.texte);
+    assert.ok(brut, "mode démo : le lien actif est dans la liste admin");
+    if (db) {
+      const lignes = db.prepare("SELECT empreinte, lien_demo FROM jetons_courriel").all();
+      assert.equal(lignes.length, 1);
+      assert.match(lignes[0].empreinte, /^[0-9a-f]{64}$/);
+      assert.notEqual(lignes[0].empreinte, brut);
+    }
+    const refuse = await admin.appel("/admin", { method: "POST", champs: { jeton, id: compte.id, action: "approuver", onglet: "comptes" } });
+    assert.equal(refuse.statut, 400);
+    assert.match(refuse.texte, /pas encore confirmé/);
+    assert.equal((await creerStockage(env).parId(compte.id)).statut, "en_attente");
+
+    const page = await nav.appel("/confirmer-courriel");
+    assert.match(page.texte, /Confirmer votre courriel/);
+    assert.match(page.texte, /src="\/js\/confirmer-courriel\.js"/);
+    assert.equal((await nav.appel("/confirmer-courriel", { method: "POST", champs: { jeton: "x".repeat(43) } })).statut, 400);
+    const ok = await nav.appel("/confirmer-courriel", { method: "POST", champs: { jeton: brut } });
+    assert.equal(ok.statut, 200);
+    assert.match(ok.texte, /Courriel confirmé/);
+    assert.match(ok.texte, /samir@exemple\.ca/);
+    const encore = await nav.appel("/confirmer-courriel", { method: "POST", champs: { jeton: brut } });
+    assert.equal(encore.statut, 400);
+    assert.match(encore.texte, /Lien expiré ou déjà utilisé/);
+
+    const apres = await admin.appel("/admin?onglet=comptes");
+    assert.match(apres.texte, /data-etat="confirme">Confirmé/);
+    assert.equal(lienDans(apres.texte), null);
+    assert.equal((await admin.appel("/admin", { method: "POST", champs: { jeton, id: compte.id, action: "approuver", onglet: "comptes" } })).statut, 303);
+    const journal = await lireCompte(env, compte.id);
+    assert.ok(journal.some((e) => e.evenement === "courriel_lien_envoye"));
+    assert.ok(journal.some((e) => e.evenement === "courriel_confirme"));
+  });
+
+  test(`[${mode}] usager : aucun lien, approbation directe`, async () => {
+    const { env } = fabrique();
+    const nav = navigateur(env);
+    const { reponse, compte } = await demander(env, nav, { identifiant: "louise", role: "membre" });
+    assert.match(reponse.texte, /dès qu’elle aura été approuvée/);
+    assert.equal(confirmationRequise(compte), false);
+    const admin = navigateur(env);
+    const jeton = await ouvrirAdmin(env, admin);
+    const liste = await admin.appel("/admin?onglet=comptes");
+    assert.doesNotMatch(liste.texte, /class="meta ligne-courriel"/);
+    assert.equal((await admin.appel("/admin", { method: "POST", champs: { jeton, id: compte.id, action: "approuver", onglet: "comptes" } })).statut, 303);
+  });
+
+  test(`[${mode}] avec un fournisseur : le lien part par courriel, rien n’est gardé en clair ; expiration de 24 h`, async (t) => {
+    t.mock.timers.enable({ apis: ["Date"], now: 1_800_000_000_000 });
+    const { envois, effectuer } = boite();
+    const { env, db } = fabrique({ RESEND_API_KEY: "cle-de-test", COURRIEL_EXPEDITEUR: "Unira <avis@unira.exemple>" });
+    const nav = navigateur(env, effectuer);
+    const { compte } = await demander(env, nav, { identifiant: "samir@exemple.ca" });
+    const lien = envois.find((e) => e.corps.to.includes("samir@exemple.ca"));
+    assert.ok(lien, "le lien part à l’adresse demandée");
+    assert.equal(lien.url, "https://api.resend.com/emails");
+    assert.match(lien.corps.subject, /confirmez votre courriel/);
+    const brut = lienDans(lien.corps.text);
+    assert.ok(brut);
+    if (db) {
+      const contenu = JSON.stringify(db.prepare("SELECT * FROM jetons_courriel").all());
+      assert.ok(!contenu.includes(brut), "le jeton brut n’est pas en base");
+      assert.match(contenu, /"lien_demo":null/);
+    }
+    const admin = navigateur(env, effectuer);
+    await ouvrirAdmin(env, admin);
+    assert.equal(lienDans((await admin.appel("/admin?onglet=comptes")).texte), null);
+    t.mock.timers.tick(DUREE_LIEN_MS + 1000);
+    const tard = await nav.appel("/confirmer-courriel", { method: "POST", champs: { jeton: brut } });
+    assert.equal(tard.statut, 400);
+    assert.equal(etatCourriel(await creerStockage(env).parId(compte.id)), "non_confirme");
+  });
+
+  test(`[${mode}] compte en attente : renvoi depuis la connexion, limité`, async (t) => {
+    t.mock.timers.enable({ apis: ["Date"], now: 1_800_000_000_000 });
+    const { envois, effectuer } = boite();
+    const { env } = fabrique({ RESEND_API_KEY: "cle-de-test" });
+    const nav = navigateur(env, effectuer);
+    const { compte } = await demander(env, nav, { identifiant: "samir@exemple.ca" });
+    const sel = JSON.parse((await nav.appel("/connexion/sel?identifiant=samir@exemple.ca")).texte).sel;
+    // Sans le bon mot de passe : pas de renvoi possible.
+    const mauvais = await nav.appel("/connexion", { method: "POST", champs: { identifiant: "samir@exemple.ca", empreinte: "ab".repeat(32), derivation: "pbkdf2", espace: "intervenant", altcha: await solutionCaptcha(env) } });
+    assert.doesNotMatch(mauvais.texte, /Renvoyer le lien/);
+    assert.equal((await navigateur(env, effectuer).appel("/connexion/renvoyer-lien", { method: "POST" })).statut, 401);
+    const bon = await nav.appel("/connexion", { method: "POST", champs: { identifiant: "samir@exemple.ca", empreinte: await deriver(MOT, sel), derivation: "pbkdf2", espace: "intervenant", altcha: await solutionCaptcha(env) } });
+    assert.match(bon.texte, /en attente d’approbation/);
+    assert.match(bon.texte, /Non confirmé/);
+    assert.match(bon.texte, /action="\/connexion\/renvoyer-lien"/);
+    // Trop tôt (moins de 60 s depuis le lien de la demande).
+    assert.match((await nav.appel("/connexion/renvoyer-lien", { method: "POST" })).texte, /Trop de renvois/);
+    t.mock.timers.tick(61_000);
+    const renvoi = await nav.appel("/connexion/renvoyer-lien", { method: "POST" });
+    assert.match(renvoi.texte, /Lien de confirmation renvoyé/);
+    const liens = envois.filter((e) => e.corps.to.includes("samir@exemple.ca"));
+    assert.equal(liens.length, 2);
+    const [premier, second] = liens.map((e) => lienDans(e.corps.text));
+    assert.notEqual(premier, second);
+    // L’ancien lien devient caduc dès qu’un nouveau part.
+    assert.equal((await nav.appel("/confirmer-courriel", { method: "POST", champs: { jeton: premier } })).statut, 400);
+    t.mock.timers.tick(61_000);
+    assert.match((await nav.appel("/connexion/renvoyer-lien", { method: "POST" })).texte, /Lien de confirmation renvoyé/);
+    t.mock.timers.tick(61_000);
+    // Trois liens dans l’heure : le quatrième attend.
+    assert.match((await nav.appel("/connexion/renvoyer-lien", { method: "POST" })).texte, /Trop de renvois/);
+    assert.ok((await lireCompte(env, compte.id)).filter((e) => e.evenement === "courriel_lien_envoye").length === 3);
+  });
+
+  test(`[${mode}] changement de courriel : appliqué au clic seulement, avis à l’ancienne adresse, annulation`, async (t) => {
+    t.mock.timers.enable({ apis: ["Date"], now: 1_800_000_000_000 });
+    const { envois, effectuer } = boite();
+    const { env } = fabrique({ RESEND_API_KEY: "cle-de-test" });
+    const nav = navigateur(env, effectuer);
+    const { compte, cle } = await demander(env, nav, { identifiant: "samir@exemple.ca" });
+    const premier = lienDans(envois[envois.length - 1].corps.text);
+    assert.equal((await nav.appel("/confirmer-courriel", { method: "POST", champs: { jeton: premier } })).statut, 200);
+    const stockage = creerStockage(env);
+    await stockage.decider(compte.id, "approuve", Date.now());
+    t.mock.timers.tick(30_000);
+    const sel = (await stockage.parId(compte.id)).sel;
+    await nav.appel("/connexion", { method: "POST", champs: { identifiant: "samir@exemple.ca", empreinte: await deriver(MOT, sel), derivation: "pbkdf2", espace: "intervenant", altcha: await solutionCaptcha(env) } });
+    const entre = await nav.appel("/connexion/code", { method: "POST", champs: { code: await codePour(cle) } });
+    assert.equal(entre.lieu, "/#/intervenant/tableau");
+
+    const profil = await nav.appel("/compte");
+    assert.match(profil.texte, /samir@exemple\.ca/);
+    assert.match(profil.texte, /data-etat-courriel="confirme">Confirmé/);
+    const pageCourriel = await nav.appel("/compte/courriel");
+    assert.match(pageCourriel.texte, /Nouveau courriel/);
+    assert.doesNotMatch(pageCourriel.texte, /Renvoyer le lien/);
+
+    t.mock.timers.tick(61_000);
+    const champs = async (identifiant) => ({ identifiant, empreinte_actuelle: await deriver(MOT, sel), code: await codePour(cle) });
+    assert.equal((await nav.appel("/compte/courriel", { method: "POST", champs: await champs("pas-un-courriel") })).statut, 400);
+    t.mock.timers.tick(30_000);
+    const demande = await nav.appel("/compte/courriel", { method: "POST", champs: await champs("samir.nouveau@exemple.ca") });
+    assert.equal(demande.statut, 200);
+    assert.match(demande.texte, /Lien envoyé à la nouvelle adresse/);
+    assert.match(demande.texte, /En attente de confirmation/);
+    assert.match(demande.texte, /Renvoyer le lien/);
+    assert.match(demande.texte, /Annuler la demande/);
+    // L’ancienne adresse reste active, et la session aussi.
+    let ligne = await stockage.parId(compte.id);
+    assert.equal(ligne.identifiant, "samir@exemple.ca");
+    assert.equal(ligne.courriel_attente, "samir.nouveau@exemple.ca");
+    assert.equal((await nav.appel("/compte")).statut, 200);
+    assert.match((await nav.appel("/compte")).texte, /data-etat-courriel="attente">En attente de confirmation/);
+    const avis = envois.find((e) => e.corps.to.includes("samir@exemple.ca") && /changement de courriel demandé/.test(e.corps.subject));
+    assert.ok(avis, "avis à l’ancienne adresse");
+    assert.match(avis.corps.text, /s•••@exemple\.ca/);
+    assert.doesNotMatch(avis.corps.text, /confirmer-courriel/);
+    const versNouvelle = envois.filter((e) => e.corps.to.includes("samir.nouveau@exemple.ca"));
+    assert.equal(versNouvelle.length, 1);
+
+    // Annuler : la nouvelle adresse et son lien tombent.
+    const lienAnnule = lienDans(versNouvelle[0].corps.text);
+    const annule = await nav.appel("/compte/courriel", { method: "POST", champs: { action: "annuler" } });
+    assert.match(annule.texte, /Demande annulée/);
+    assert.equal((await stockage.parId(compte.id)).courriel_attente, "");
+    assert.equal((await nav.appel("/confirmer-courriel", { method: "POST", champs: { jeton: lienAnnule } })).statut, 400);
+
+    t.mock.timers.tick(61_000);
+    await nav.appel("/compte/courriel", { method: "POST", champs: await champs("samir.nouveau@exemple.ca") });
+    const lienFinal = lienDans(envois.filter((e) => e.corps.to.includes("samir.nouveau@exemple.ca")).pop().corps.text);
+    const fait = await navigateur(env, effectuer).appel("/confirmer-courriel", { method: "POST", champs: { jeton: lienFinal } });
+    assert.equal(fait.statut, 200);
+    assert.match(fait.texte, /Courriel modifié/);
+    ligne = await stockage.parId(compte.id);
+    assert.equal(ligne.identifiant, "samir.nouveau@exemple.ca");
+    assert.equal(ligne.courriel_attente, "");
+    assert.equal(etatCourriel(ligne), "confirme");
+    // Le courriel a changé : les sessions ouvertes tombent.
+    assert.equal((await nav.appel("/compte")).statut, 302);
+    const journal = (await lireCompte(env, compte.id)).map((e) => e.evenement);
+    for (const evenement of ["courriel_changement_demande", "courriel_changement_annule", "courriel_modifie", "courriel_confirme"]) {
+      assert.ok(journal.includes(evenement), evenement);
+    }
+  });
+
+  test(`[${mode}] un compte approuvé non confirmé renvoie le lien depuis son profil`, async (t) => {
+    t.mock.timers.enable({ apis: ["Date"], now: 1_800_000_000_000 });
+    const { env } = fabrique();
+    const nav = navigateur(env);
+    const { compte, cle } = await demander(env, nav, { identifiant: "samir@exemple.ca" });
+    const stockage = creerStockage(env);
+    await stockage.decider(compte.id, "approuve", Date.now());
+    t.mock.timers.tick(30_000);
+    const sel = (await stockage.parId(compte.id)).sel;
+    await nav.appel("/connexion", { method: "POST", champs: { identifiant: "samir@exemple.ca", empreinte: await deriver(MOT, sel), derivation: "pbkdf2", espace: "intervenant", altcha: await solutionCaptcha(env) } });
+    await nav.appel("/connexion/code", { method: "POST", champs: { code: await codePour(cle) } });
+    const page = await nav.appel("/compte/courriel");
+    assert.match(page.texte, /Non confirmé/);
+    assert.match(page.texte, /Renvoyer le lien/);
+    t.mock.timers.tick(61_000);
+    const renvoi = await nav.appel("/compte/courriel", { method: "POST", champs: { action: "renvoyer" } });
+    assert.equal(renvoi.statut, 200);
+    assert.match(renvoi.texte, /Lien de confirmation envoyé/);
+    // Mode démo : le lien n’est jamais affiché à la personne.
+    assert.equal(lienDans(renvoi.texte), null);
+    assert.equal((await nav.appel("/compte/courriel", { method: "POST", champs: { action: "renvoyer" } })).statut, 429);
+  });
+}
+
+test("renvois : un lien confirmé ne compte pas, le délai de 60 s vise la même adresse", async () => {
+  const env = milieu();
+  const stockage = creerStockage(env);
+  const id = crypto.randomUUID();
+  await stockage.inserer({ id, nom: "Camille Roy", identifiant: "camille@exemple.ca", role: "intervenant", sel: selAleatoire(), iterations: 100_000, passe_hmac: "x", statut: "approuve", cree_le: 1 });
+  const t0 = 1_800_000_000_000;
+  const compte = await stockage.parId(id);
+  assert.equal((await emettreLien(env, { compte, origine: ORIGINE, maintenant: t0 })).ok, true);
+  assert.equal(await renvoiPermis(env, id, t0 + 10_000, "camille@exemple.ca"), false);
+  // Changement vers une autre adresse juste après : permis.
+  const changement = await demanderChangement(env, { compte, nouvelle: "camille.roy@exemple.ca", origine: ORIGINE, maintenant: t0 + 10_000 });
+  assert.equal(changement.ok, true);
+  assert.equal(await renvoiPermis(env, id, t0 + 20_000, "camille.roy@exemple.ca"), false);
+  assert.equal(await renvoiPermis(env, id, t0 + 80_000, "camille.roy@exemple.ca"), true);
+  // Trois liens non utilisés dans l’heure : refus.
+  assert.equal((await emettreLien(env, { compte, genre: "changement", adresse: "camille.roy@exemple.ca", origine: ORIGINE, maintenant: t0 + 80_000 })).ok, true);
+  assert.equal(await renvoiPermis(env, id, t0 + 200_000, "camille.roy@exemple.ca"), false);
+  assert.equal(await renvoiPermis(env, id, t0 + 61 * 60_000, "camille.roy@exemple.ca"), true);
+});
+
+test("l’adresse de l’avis est masquée", () => {
+  assert.equal(masquerCourriel("samir.nouveau@exemple.ca"), "s•••@exemple.ca");
+  assert.equal(masquerCourriel("pas-un-courriel"), "");
+});

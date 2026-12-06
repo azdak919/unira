@@ -153,7 +153,7 @@ Dans **Settings → Environment variables** du projet Pages :
 | `PASSWORD_PEPPER` | Facultatif. Poivre du HMAC. Sinon, dérivé de `SESSION_SECRET` ou de `DEMO_PASS`. |
 | `ALTCHA_SECRET` | Facultatif. Signature des défis. Sinon, dérivé de `SESSION_SECRET` ou de `DEMO_PASS`. |
 | `ADMIN_WEBHOOK_URL` | Facultatif. Adresse qui reçoit l’avis d’une nouvelle demande. |
-| `ADMIN_COURRIEL`, `CF_EMAIL_API_TOKEN`, `CF_ACCOUNT_ID`, `COURRIEL_EXPEDITEUR`, `RESEND_API_KEY` | Facultatifs. Avis par courriel d’une nouvelle demande de compte, voir [docs/compte-2fa-admin.md](docs/compte-2fa-admin.md). |
+| `ADMIN_COURRIEL`, `CF_EMAIL_API_TOKEN`, `CF_ACCOUNT_ID`, `COURRIEL_EXPEDITEUR`, `RESEND_API_KEY` | Facultatifs. Avis par courriel d’une nouvelle demande de compte et liens de confirmation du courriel ; sans eux, mode démo (lien visible seulement dans l’administration). Voir [docs/compte-2fa-admin.md](docs/compte-2fa-admin.md). |
 
 Les tables se créent toutes seules au premier usage. On peut aussi les appliquer explicitement, dans cet ordre :
 
@@ -161,9 +161,10 @@ Les tables se créent toutes seules au premier usage. On peut aussi les applique
 npx wrangler d1 execute NOM_DE_LA_BASE --remote --file=schema/comptes.sql
 npx wrangler d1 execute NOM_DE_LA_BASE --remote --file=schema/002_admin.sql
 npx wrangler d1 execute NOM_DE_LA_BASE --remote --file=schema/003_compte.sql
+npx wrangler d1 execute NOM_DE_LA_BASE --remote --file=schema/004_courriel.sql
 ```
 
-`schema/003_compte.sql` ajoute le rôle d’administrateur, la double authentification et le journal du compte. La désignation du premier administrateur et le fonctionnement de la double authentification sont dans [docs/compte-2fa-admin.md](docs/compte-2fa-admin.md).
+`schema/003_compte.sql` ajoute le rôle d’administrateur, la double authentification et le journal du compte. `schema/004_courriel.sql` ajoute la confirmation du courriel (jetons hachés, nouvelle adresse en attente). La demande de compte par étapes, la confirmation du courriel, la désignation du premier administrateur et le fonctionnement de la double authentification sont dans [docs/compte-2fa-admin.md](docs/compte-2fa-admin.md).
 
 `NOM_DE_LA_BASE` est le nom de la base dans Wrangler. Dans Pages, la liaison doit s’appeler `UNIRA_DB`. `schema/002_admin.sql` est idempotent quand le Worker l’applique : les tables utilisent `IF NOT EXISTS`, et la colonne `derniere_connexion_le` n’est ajoutée que si elle manque. Sans D1, ou si la migration n’est pas encore appliquée, l’espace d’administration reste utilisable en repli mémoire.
 

@@ -233,7 +233,7 @@ export const STYLE = `
     .autres li strong { display: block; font-size: 0.9375rem; }
     label.champ { display: grid; gap: 0.25rem; margin: 0 0 0.75rem; font-weight: 600; min-width: 0; }
     .aide { font-size: 0.8125rem; font-weight: 400; }
-    input[type="text"], input[type="password"], textarea {
+    input[type="text"], input[type="password"], input[type="email"], textarea {
       width: 100%;
       max-width: 100%;
       min-height: 2.75rem;
@@ -262,6 +262,7 @@ export const STYLE = `
       text-align: center;
       text-decoration: none;
     }
+    .lien-bouton { display: flex; align-items: center; justify-content: center; box-sizing: border-box; }
     button, .lien-bouton, .bouton-theme, a {
       touch-action: manipulation;
       -webkit-tap-highlight-color: transparent;
@@ -598,6 +599,41 @@ export const STYLE_DF = `
     }
     .snackbar.visible { opacity: 1; transform: translate(-50%, 0); }
     @media (prefers-reduced-motion: reduce) { .snackbar { transition: none; } }
+    .sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+    .assistant .etape[hidden], .df-etapes[hidden] { display: none; }
+    .assistant .etape h2 { margin: 0 0 1rem; font-size: 1.125rem; font-weight: 600; letter-spacing: -0.01em; }
+    .assistant .etape h2:focus { outline: none; }
+    .assistant .etape h2:focus-visible { outline: 3px solid var(--ring); outline-offset: 2px; border-radius: 0.25rem; }
+    .assistant .etape .etape-df { margin: -0.5rem 0 0.75rem; font-weight: 400; color: var(--muted-foreground); }
+    .assistant .df-etapes .qr svg { width: min(13rem, 62vw); }
+    .progression { height: 0.25rem; margin: 0 0 1.25rem; border-radius: 999px; background: var(--muted); overflow: hidden; }
+    .progression[hidden] { display: none; }
+    .progression span { display: block; height: 100%; width: var(--avance, 0%); border-radius: inherit; background: var(--marque-couleur, var(--prune)); transition: width 200ms ease-out; }
+    @media (prefers-reduced-motion: reduce) { .progression span { transition: none; } }
+    .nav-etapes { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; margin-top: 0.75rem; }
+    .nav-etapes button { width: auto; min-width: 6.5rem; margin: 0; }
+    .nav-etapes button[hidden] { display: none; }
+    .nav-etapes [data-suivant], .nav-etapes [data-envoyer] { margin-inline-start: auto; }
+    button.texte { min-width: 0; padding-inline: 0.75rem; background: transparent; color: var(--marque-couleur, var(--prune)); }
+    button.texte:active { background: color-mix(in srgb, var(--marque-couleur, var(--prune)) 10%, transparent); }
+    @media (hover: hover) and (pointer: fine) { button.texte:hover { background: color-mix(in srgb, var(--marque-couleur, var(--prune)) 10%, transparent); } }
+    .applis-df { margin: 0.75rem 0 0; border: 1px solid var(--border); border-radius: var(--rayon-champ); background: var(--card); }
+    .applis-df summary { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; min-height: 2.75rem; padding: 0.5rem 0.75rem; cursor: pointer; font-weight: 600; list-style: none; }
+    .applis-df summary::-webkit-details-marker { display: none; }
+    .applis-df summary::marker { content: ""; }
+    .applis-df .chevron { width: 0.95rem; height: 0.95rem; color: var(--muted-foreground); }
+    .applis-df[open] .chevron { transform: rotate(180deg); }
+    .applis-df ul { list-style: none; margin: 0; padding: 0 0.75rem 0.25rem; }
+    .applis-df li { display: grid; gap: 0; padding: 0.5rem 0 0; border-top: 1px solid var(--border); }
+    .nom-appli { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.5rem; }
+    .pastille-libre { padding: 0.125rem 0.5rem; border-radius: 999px; font-size: 0.75rem; font-weight: 600; background: var(--succes-fond); color: var(--succes-texte); }
+    .liens-appli { display: flex; flex-wrap: wrap; column-gap: 1.25rem; }
+    .liens-appli a { display: inline-flex; align-items: center; min-height: 2.75rem; font-weight: 600; }
+    .renvoi-lien { margin: 0 0 1rem; }
+    .etat-ligne { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.25rem 0.75rem; margin: 0 0 0.25rem; font-weight: 600; }
+    .pastille-etat { display: inline-block; padding: 0.125rem 0.5rem; border-radius: 999px; font-size: 0.8125rem; font-weight: 600; border: 1px solid var(--border); background: var(--muted); color: var(--foreground); }
+    .pastille-etat[data-etat="confirme"] { background: var(--succes-fond); color: var(--succes-texte); border-color: transparent; }
+    .adresse-confirmee { margin: 0 0 1rem; color: var(--muted-foreground); overflow-wrap: anywhere; }
     .feuille-impression { display: none; }
     @media print {
       @page { margin: 12mm; }
@@ -654,6 +690,8 @@ function texteAlerte(erreur, vue) {
   if (erreur === "champs") return "Vérifiez le nom, l’identifiant, le type d’accès et le mot de passe (10 caractères au minimum).";
   if (erreur === "origine") return "La demande n’a pas pu être envoyée depuis cette page. Rechargez-la, puis réessayez.";
   if (erreur === "nip-bloque") return "Trop d’essais : par sécurité, le NIP de ce téléphone est effacé. Connectez-vous avec votre mot de passe, puis choisissez un nouveau NIP.";
+  if (erreur === "courriel") return "Entrez un courriel valide.";
+  if (erreur === "lien-session") return "Reconnectez-vous pour renvoyer le lien.";
   if (erreur === "nip-efface") return "Le NIP de ce téléphone n’est plus valide. Connectez-vous avec votre mot de passe, puis choisissez un nouveau NIP.";
   return "";
 }
@@ -725,6 +763,8 @@ export function htmlConnexion({
   appli = false,
   avisNip = "",
   nipDisponible = false,
+  renvoiCourriel = false,
+  avisRenvoi = "",
 } = {}) {
   const vueDemande = vue === "demande";
   if (!erreur && avisNip === "bloque") erreur = "nip-bloque";
@@ -746,51 +786,88 @@ export function htmlConnexion({
     : "";
   const ouvrirIdentifiants = Boolean(texte || sessionExpiree || avisNip || demandeEnregistree || vueDemande);
   const succes = !texte && demandeEnregistree
-    ? `<p class="succes" role="status">Demande enregistrée. Vous pourrez vous connecter ici dès qu’elle aura été approuvée.</p>`
+    ? `<p class="succes" role="status">${demandeEnregistree === "courriel"
+      ? "Demande enregistrée. Confirmez votre courriel avec le lien reçu."
+      : "Demande enregistrée. Vous pourrez vous connecter ici dès qu’elle aura été approuvée."}</p>`
     : "";
-  const chaines = echapper(JSON.stringify(CHAINES_ALTCHA));
+  // Demande en attente, courriel non confirmé : renvoi du lien après le bon mot de passe.
+  const avisLien = avisRenvoi === "envoye"
+    ? `<p class="succes" role="status">Lien de confirmation renvoyé.</p>`
+    : avisRenvoi === "limite" ? `<p class="erreur" role="alert">Trop de renvois. Réessayez plus tard.</p>` : "";
+  const renvoi = renvoiCourriel
+    ? `${avisLien}<form class="renvoi-lien" method="post" action="/connexion/renvoyer-lien" ${SANS_GESTIONNAIRE}>
+        <p class="etat-ligne"><span>Courriel</span><span class="pastille-etat" data-etat="non_confirme">Non confirmé</span></p>
+        <button type="submit" class="secondaire">Renvoyer le lien</button>
+      </form>`
+    : "";
   const chainesConnexion = echapper(JSON.stringify(CHAINES_ALTCHA_CONNEXION));
   const worker = echapper(`${origine}/vendor/altcha/worker.js`);
+  // Assistant par étapes : une action par écran, la double authentification à la fin (tous sauf usager).
+  const etapeInitiale = !erreur ? "nom"
+    : erreur === "courriel" ? "identifiant"
+    : valeurs.nom && valeurs.identifiant && role ? "mot"
+    : "nom";
+  const estCourriel = role === "intervenant";
   const formulaireDemande = inscriptionsOuvertes
-    ? `<form id="formulaire-demande" method="post" action="/connexion/demande" novalidate ${SANS_GESTIONNAIRE}>
-        <label class="champ">Nom d’affichage
-          <input id="nom-demande" name="nom" type="text" maxlength="80" value="${echapper(valeurs.nom ?? "")}" required ${SANS_GESTIONNAIRE}>
-        </label>
-        <label class="champ">Identifiant ou courriel
-          <input id="identifiant-demande" name="identifiant" type="text" autocapitalize="none" spellcheck="false" maxlength="120" value="${echapper(valeurs.identifiant ?? "")}" required ${SANS_GESTIONNAIRE}>
-        </label>
-        <fieldset>
-          <legend>Type d’accès demandé</legend>
-          <label class="choix">
-            <input type="radio" name="role" value="membre"${role === "membre" ? " checked" : ""} required>
-            <span><strong>Usager</strong></span>
+    ? `<form id="formulaire-demande" class="assistant" method="post" action="/connexion/demande" novalidate data-etape-initiale="${etapeInitiale}" ${SANS_GESTIONNAIRE}>
+        <div class="progression" role="progressbar" aria-label="Progression de la demande" aria-valuemin="1" aria-valuemax="5" aria-valuenow="1" hidden><span></span></div>
+        <section class="etape" data-etape="nom" aria-labelledby="titre-etape-nom">
+          <h2 id="titre-etape-nom" tabindex="-1">Votre nom</h2>
+          <label class="champ">Nom d’affichage
+            <input id="nom-demande" name="nom" type="text" maxlength="80" value="${echapper(valeurs.nom ?? "")}" required ${SANS_GESTIONNAIRE}>
           </label>
-          <label class="choix">
-            <input type="radio" name="role" value="intervenant"${role === "intervenant" ? " checked" : ""} required>
-            <span><strong>Intervenant</strong></span>
+        </section>
+        <section class="etape" data-etape="type" aria-labelledby="titre-etape-type">
+          <h2 id="titre-etape-type" tabindex="-1">Type d’accès</h2>
+          <fieldset>
+            <legend class="sr-only">Type d’accès demandé</legend>
+            <label class="choix">
+              <input type="radio" name="role" value="membre"${role === "membre" ? " checked" : ""} required>
+              <span><strong>Usager</strong></span>
+            </label>
+            <label class="choix">
+              <input type="radio" name="role" value="intervenant"${role === "intervenant" ? " checked" : ""} required>
+              <span><strong>Intervenant</strong></span>
+            </label>
+          </fieldset>
+        </section>
+        <section class="etape" data-etape="identifiant" aria-labelledby="titre-etape-identifiant">
+          <h2 id="titre-etape-identifiant" tabindex="-1" data-titre-identifiant>${estCourriel ? "Votre courriel" : "Votre identifiant"}</h2>
+          <label class="champ"><span data-libelle-identifiant>${estCourriel ? "Courriel" : "Identifiant ou courriel"}</span>
+            <input id="identifiant-demande" name="identifiant" type="${estCourriel ? "email" : "text"}" inputmode="email" autocapitalize="none" spellcheck="false" maxlength="120" value="${echapper(valeurs.identifiant ?? "")}" required ${SANS_GESTIONNAIRE}>
           </label>
-        </fieldset>
-        ${htmlBlocDoubleFacteur({ masque: true })}
-        <label class="champ">Mot de passe choisi
-          <input id="mot-demande" type="password" minlength="10" required ${SANS_GESTIONNAIRE}>
-          <span class="aide">Au moins 10 caractères.</span>
-        </label>
-        <label class="champ">Confirmer le mot de passe
-          <input id="confirmation-demande" type="password" minlength="10" required ${SANS_GESTIONNAIRE}>
-        </label>
-        <label class="champ">Motif ou organisme <span class="aide">Facultatif</span>
-          <textarea name="motif" maxlength="400" ${SANS_GESTIONNAIRE}>${echapper(valeurs.motif ?? "")}</textarea>
-        </label>
-        <altcha-widget challengeurl="/captcha" workerurl="${worker}" workers="1" hidefooter hidelogo name="altcha" strings="${chaines}"></altcha-widget>
+        </section>
+        <section class="etape" data-etape="mot" aria-labelledby="titre-etape-mot">
+          <h2 id="titre-etape-mot" tabindex="-1">Mot de passe</h2>
+          <label class="champ">Mot de passe choisi
+            <input id="mot-demande" type="password" minlength="10" required ${SANS_GESTIONNAIRE}>
+            <span class="aide">Au moins 10 caractères.</span>
+          </label>
+          <label class="champ">Confirmer le mot de passe
+            <input id="confirmation-demande" type="password" minlength="10" required ${SANS_GESTIONNAIRE}>
+          </label>
+        </section>
+        <section class="etape" data-etape="motif" aria-labelledby="titre-etape-motif">
+          <h2 id="titre-etape-motif" tabindex="-1">Motif ou organisme</h2>
+          <label class="champ"><span><span class="sr-only">Motif ou organisme </span><span class="aide">Facultatif</span></span>
+            <textarea name="motif" maxlength="400" ${SANS_GESTIONNAIRE}>${echapper(valeurs.motif ?? "")}</textarea>
+          </label>
+        </section>
+        ${htmlBlocDoubleFacteur({ etapes: true, masque: !estCourriel })}
+        <altcha-widget class="altcha-discret" challengeurl="/captcha" workerurl="${worker}" workers="1" hidefooter hidelogo name="altcha" strings="${chainesConnexion}"></altcha-widget>
         <p data-retour role="status"></p>
-        <button type="submit">Envoyer la demande</button>
+        <div class="nav-etapes">
+          <button type="button" class="texte" data-precedent hidden>Retour</button>
+          <button type="button" data-suivant>Suivant</button>
+          <button type="submit" data-envoyer>Envoyer la demande</button>
+        </div>
       </form>`
     : `<p class="avis" role="status">Les demandes de compte sont temporairement fermées.</p><p class="aide">Vous pourrez envoyer une demande lorsque l’ouverture sera rétablie.</p>`;
   const corps = `<main class="carte">
     ${htmlEnteteCarte()}
     <p class="mention">Démonstration protégée — données fictives</p>
     <h1 id="titre-connexion">${vueDemande ? "Demander un compte" : "Connexion"}</h1>
-    ${alerte}${avisSession}${avisOublie}${succes}
+    ${alerte}${renvoi}${avisSession}${avisOublie}${succes}
     ${boutonNip}
     ${nipDisponible ? `<details class="repli-identifiants"${ouvrirIdentifiants ? " open" : ""}><summary>Utiliser mon mot de passe</summary><div class="repli-corps">` : ""}
     <div class="onglets" role="tablist" aria-label="Connexion ou demande de compte">
@@ -857,6 +934,45 @@ export function htmlConnexion({
   });
 }
 
+/* Applications d’authentification proposées à qui n’en a pas : la libre d’abord (Ente Auth, code
+   ouvert, Android et iOS), puis les plus connues. Liens officiels vérifiés le 6 décembre 2026. */
+export const APPLIS_AUTHENTIFICATION = [
+  {
+    nom: "Ente Auth",
+    libre: true,
+    liens: [
+      ["Android", "https://play.google.com/store/apps/details?id=io.ente.auth"],
+      ["iPhone", "https://apps.apple.com/ca/app/ente-auth/id6444121398"],
+      ["Site", "https://ente.io/auth"],
+    ],
+  },
+  {
+    nom: "Google Authenticator",
+    liens: [
+      ["Android", "https://play.google.com/store/apps/details?id=com.google.android.apps.authenticator2"],
+      ["iPhone", "https://apps.apple.com/ca/app/google-authenticator/id388497605"],
+    ],
+  },
+  {
+    nom: "Microsoft Authenticator",
+    liens: [
+      ["Android", "https://play.google.com/store/apps/details?id=com.azure.authenticator"],
+      ["iPhone", "https://apps.apple.com/ca/app/microsoft-authenticator/id983156458"],
+    ],
+  },
+];
+
+export function htmlApplisAuthentification() {
+  const lignes = APPLIS_AUTHENTIFICATION.map((appli) => `<li>
+          <span class="nom-appli"><strong>${echapper(appli.nom)}</strong>${appli.libre ? `<span class="pastille-libre">Libre</span>` : ""}</span>
+          <span class="liens-appli">${appli.liens.map(([libelle, url]) => `<a href="${echapper(url)}" target="_blank" rel="noopener noreferrer" aria-label="${echapper(`${appli.nom}, ${libelle}`)}">${echapper(libelle)}</a>`).join("")}</span>
+        </li>`).join("");
+  return `<details class="applis-df">
+        <summary><span>Pas d’application ?</span><svg class="chevron" viewBox="0 0 20 20" aria-hidden="true"><path d="M5 7.5 10 12.5 15 7.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></summary>
+        <ul>${lignes}</ul>
+      </details>`;
+}
+
 /** Copier, télécharger (.txt) et imprimer les codes de secours. Branché par js/codes-secours.js. */
 export function htmlActionsCodes() {
   return `<div class="actions-df" role="group" aria-label="Codes de secours">
@@ -867,24 +983,76 @@ export function htmlActionsCodes() {
 }
 
 /** Bloc de configuration de la double authentification (QR, clé à saisir, codes de secours, code de confirmation).
- *  Rempli par js/double-facteur-ui.js. Les champs portent jeton_2fa et code_2fa. */
-export function htmlBlocDoubleFacteur({ auto = false, etiquette = "", masque = false } = {}) {
+ *  Rempli par js/double-facteur-ui.js. Les champs portent jeton_2fa et code_2fa.
+ *  etapes : trois écrans de l’assistant de demande (code QR, codes de secours, code à 6 chiffres). */
+export function htmlBlocDoubleFacteur({ auto = false, etiquette = "", masque = false, etapes = false } = {}) {
+  const qr = `<div class="qr" data-df-qr></div>
+      ${htmlApplisAuthentification()}
+      <p class="cle-df"><span class="aide">Clé à saisir</span><code data-df-cle></code></p>
+      <button type="button" class="secondaire" data-df-copier-cle>Copier la clé</button>`;
+  const codes = `<ul class="codes-df" data-df-codes></ul>
+      ${htmlActionsCodes()}
+      <label class="choix choix-df"><input type="checkbox" name="conserve" value="oui" data-df-conserve><span>J’ai conservé mes codes de secours</span></label>`;
+  const champ = `<input type="hidden" name="jeton_2fa" data-df-jeton>
+      <label class="champ"><span>Code de vérification</span>
+        <input name="code_2fa" data-df-code type="text" inputmode="numeric" maxlength="7" autocomplete="one-time-code" spellcheck="false" autocapitalize="off" ${SANS_GESTIONNAIRE}>
+      </label>`;
+  if (etapes) {
+    return `<div class="df-etapes" data-df${masque ? " hidden" : ""} data-etiquette="${echapper(etiquette)}">
+      <section class="etape" data-etape="qr" aria-labelledby="titre-etape-qr">
+        <h2 id="titre-etape-qr" tabindex="-1">Double authentification</h2>
+        <p class="etape-df">Scannez le code avec votre application</p>
+        ${qr}
+      </section>
+      <section class="etape" data-etape="codes" aria-labelledby="titre-etape-codes">
+        <h2 id="titre-etape-codes" tabindex="-1">Codes de secours</h2>
+        ${codes}
+      </section>
+      <section class="etape" data-etape="code" aria-labelledby="titre-etape-code">
+        <h2 id="titre-etape-code" tabindex="-1">Code à 6 chiffres</h2>
+        ${champ}
+      </section>
+    </div>`;
+  }
   return `<section class="bloc-df" data-df${auto ? " data-auto" : ""}${masque ? " hidden" : ""} data-etiquette="${echapper(etiquette)}" aria-labelledby="titre-df">
       <h2 id="titre-df">Double authentification</h2>
       <p class="etape-df">1. Scannez le code avec votre application</p>
-      <div class="qr" data-df-qr></div>
-      <p class="cle-df"><span class="aide">Clé à saisir</span><code data-df-cle></code></p>
-      <button type="button" class="secondaire" data-df-copier-cle>Copier la clé</button>
+      ${qr}
       <p class="etape-df">2. Conservez vos codes de secours</p>
-      <ul class="codes-df" data-df-codes></ul>
-      ${htmlActionsCodes()}
-      <label class="choix choix-df"><input type="checkbox" name="conserve" value="oui" data-df-conserve><span>J’ai conservé mes codes de secours</span></label>
+      ${codes}
       <p class="etape-df">3. Entrez le code à 6 chiffres</p>
-      <input type="hidden" name="jeton_2fa" data-df-jeton>
-      <label class="champ"><span>Code de vérification</span>
-        <input name="code_2fa" data-df-code type="text" inputmode="numeric" maxlength="7" autocomplete="one-time-code" spellcheck="false" autocapitalize="off" ${SANS_GESTIONNAIRE}>
-      </label>
+      ${champ}
     </section>`;
+}
+
+/* Page du lien de confirmation du courriel. Le jeton arrive dans le fragment (#) et part par POST. */
+export function htmlConfirmationCourriel({ etat = "", adresse = "" } = {}) {
+  const seConnecter = `<a class="lien-bouton" href="/connexion">Se connecter</a>`;
+  const resultats = {
+    confirme: ["Courriel confirmé", adresse, seConnecter],
+    change: ["Courriel modifié", adresse, seConnecter],
+    invalide: ["Lien expiré ou déjà utilisé", "", seConnecter],
+    pris: ["Ce courriel est déjà utilisé", "", seConnecter],
+    limite: ["Trop de tentatives", "Réessayez dans quelques minutes.", ""],
+    indisponible: ["Service momentanément indisponible", "Réessayez dans un instant.", ""],
+  };
+  let corps;
+  if (resultats[etat]) {
+    const [titre, texte, action] = resultats[etat];
+    corps = `<h1>${echapper(titre)}</h1>${texte ? `<p class="adresse-confirmee">${echapper(texte)}</p>` : ""}${action}`;
+  } else {
+    corps = `<h1>Confirmer votre courriel</h1>
+    <form id="formulaire-confirmation" method="post" action="/confirmer-courriel" ${SANS_GESTIONNAIRE}>
+      <input type="hidden" name="jeton" data-jeton>
+      <button type="submit">Confirmer</button>
+    </form>
+    <div data-sans-jeton hidden><p class="erreur" role="alert">Lien expiré ou déjà utilisé.</p>${seConnecter}</div>`;
+  }
+  return coquille({
+    titre: "Confirmer votre courriel — Unira",
+    corps: `<main class="carte carte-confirmation">${htmlEnteteCarte()}${corps}</main>`,
+    scripts: etat ? "" : `<script type="module" src="/js/confirmer-courriel.js"></script>`,
+  });
 }
 
 export function htmlMessage({ titre, message, lien, libelleLien }) {

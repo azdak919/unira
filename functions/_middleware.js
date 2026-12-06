@@ -2,7 +2,8 @@
    Porte d’entrée Cloudflare Pages : compte de démonstration, lien temporaire,
    demandes de compte et approbation. Aucun secret dans le dépôt. */
 
-import { destinatairesAdmin, envoyerCourriel, fournisseurCourriel, messageDemande } from "./lib/courriel.js";
+import { courrielValide, destinatairesAdmin, envoyerCourriel, fournisseurCourriel, messageDemande } from "./lib/courriel.js";
+import { CHEMIN_CONFIRMATION, annulerChangement, confirmationRequise, confirmerLien, courrielConfirme, demanderChangement, emettreLien, liensDemoParCompte, renvoyerLien } from "./lib/confirmation-courriel.js";
 import { appliquerActionAdmin } from "./lib/admin-actions.js";
 import { DUREE_APPAREIL_SECONDES, ESSAIS_NIP_MAX, NOM_COOKIE_APPAREIL, essaisRestants, formeNip, raisonNipRefuse } from "./lib/appareil.js";
 import { htmlEspaceAdmin } from "./lib/admin-page.js";
@@ -14,7 +15,7 @@ import { autoriserLien, lireLiens } from "./lib/liens.js";
 import { creerAntiRejeu, creerLimiteur } from "./lib/limite.js";
 import { modeStockageAdmin } from "./lib/migration-admin.js";
 import { comparerHmac, forceSuffisante, identifiantRecevable, normaliserIdentifiant, scellerEmpreinte, selFactice, selValide, validerDemande, ITERATIONS } from "./lib/mots-de-passe.js";
-import { htmlConnexion, htmlMessage, htmlNip } from "./lib/pages.js";
+import { htmlConfirmationCourriel, htmlConnexion, htmlMessage, htmlNip } from "./lib/pages.js";
 import { htmlCodeVerification, htmlCompteActivite, htmlCompteCourriel, htmlCompteDoubleFacteur, htmlCompteMotDePasse, htmlConfigurationObligatoire, htmlGererCompte } from "./lib/pages-compte.js";
 import { demandesOuvertes, reglagesPublics, lireReglages } from "./lib/reglages.js";
 import { espaceDuRole } from "./lib/roles.js";
@@ -136,6 +137,8 @@ export async function onRequest(contexte) {
   }
 
   if (chemin === "/connexion/2fa/amorce") return traiterAmorce(request, env);
+  if (chemin === "/connexion/renvoyer-lien") return traiterRenvoiAttente(contexte);
+  if (chemin === CHEMIN_CONFIRMATION) return traiterConfirmationCourriel(request, env);
   if (chemin === "/connexion/code") return traiterCodeConnexion(request, env);
   if (chemin === "/connexion/2fa") return traiterConfigurationObligatoire(request, env);
 
@@ -163,7 +166,7 @@ export async function onRequest(contexte) {
     if (estNavigation(request, chemin)) return redirection("/connexion", cookie, 302);
     return pageCompte({ statut: 401, cookie });
   }
-  if (chemin === "/compte" || chemin.startsWith("/compte/")) return traiterCompte(request, env, chemin, lecture);
+  if (chemin === "/compte" || chemin.startsWith("/compte/")) return traiterCompte(request, env, chemin, lecture, contexte);
   // /session/prolonger reste accepté : un onglet ouvert avant la mise à jour s’en sert encore.
   if (chemin === "/session" || chemin === "/session/activite" || chemin === "/session/prolonger") {
     if (!lecture.session) return reponseJson({ erreur: "Session expirée." }, 401);
@@ -196,7 +199,7 @@ function estPageSortie(chemin) {
 
 function estActifPublic(chemin) {
   if (chemin.includes("..") || chemin.includes("%") || chemin.includes("\\")) return false;
-  if (chemin === "/js/connexion-compte.js" || chemin === "/js/theme-connexion.js" || chemin === "/js/admin.js" || chemin === "/favicon.svg") return true;
+  if (chemin === "/js/connexion-compte.js" || chemin === "/js/confirmer-courriel.js" || chemin === "/js/theme-connexion.js" || chemin === "/js/admin.js" || chemin === "/favicon.svg") return true;
   // Double authentification et réglages du compte : scripts de la page de connexion et de /compte.
   if (chemin === "/js/derivation.js" || chemin === "/js/double-facteur-ui.js" || chemin === "/js/codes-secours.js" || chemin === "/js/compte.js" || chemin === "/vendor/qrcode/qrcode.js") return true;
   // Application installée : le navigateur lit le manifeste et les icônes sans cookie ;
@@ -509,6 +512,17 @@ async function traiterConnexion(request, env) {
   if (resultat.id && resultat.erreur === "identifiants") {
     await noterCompte(env, resultat.id, "connexion_refusee", "Mot de passe refusé");
   }
+  // Bon mot de passe, demande en attente, courriel non confirmé : le lien peut être renvoyé d’ici.
+  if (resultat.erreur === "attente" && confirmationRequise(resultat.compte) && !courrielConfirme(resultat.compte)) {
+    await noterJournal(env, { categorie: "connexion", evenement: "connexion_echouee", sujet: sujetIdentifiable(env, identifiant), detail: detailEchec("attente") });
+    return page({
+      statut: 401,
+      erreur: "attente",
+      espace,
+      renvoiCourriel: true,
+      cookie: await emettreCookieEtape(env, { compte: resultat.compte.id, etape: "renvoi" }),
+    });
+  }
   await limiteur.noter("connexion", request);
   await limiteur.noterPour("compte", request, sujetCompte);
   await noterJournal(env, {
@@ -535,7 +549,7 @@ async function verifierCompte(env, identifiant, empreinte) {
   const cible = compte?.passe_hmac || bidon;
   const motOk = comparerHmac(scelle, cible) && Boolean(compte) && empreinteValide;
   if (!motOk) return { ok: false, erreur: "identifiants", id: compte?.id || null };
-  if (compte.statut === "en_attente") return { ok: false, erreur: "attente" };
+  if (compte.statut === "en_attente") return { ok: false, erreur: "attente", compte };
   const espaceCompte = espaceDuRole(compte.role);
   if (compte.statut !== "approuve" || !espaceCompte) return { ok: false, erreur: "retire" };
   return { ok: true, espace: espaceCompte, id: compte.id, compte };
@@ -586,6 +600,8 @@ async function traiterDemande(contexte) {
   });
   if (!validation.ok) return page({ statut: 400, erreur: "champs", valeurs: validation.valeurs });
   const { valeurs } = validation;
+  // Tout type de compte sauf usager : l’identifiant est un courriel, à confirmer par un lien.
+  if (valeurs.role !== "membre" && !courrielValide(valeurs.identifiant)) return page({ statut: 400, erreur: "courriel", valeurs });
   // Tout type de compte sauf usager : la double authentification fait partie de la création.
   let secondFacteur = null;
   if (valeurs.role !== "membre") {
@@ -605,7 +621,7 @@ async function traiterDemande(contexte) {
   const succes = () => pageConnexion({
     ...optionsPage(request, env),
     statut: 200,
-    demandeEnregistree: true,
+    demandeEnregistree: valeurs.role !== "membre" ? "courriel" : true,
     vue: "connexion",
   });
   if (demoSaisi || demoNormalise) return succes();
@@ -625,6 +641,7 @@ async function traiterDemande(contexte) {
       cree_le: maintenant,
     });
     await activerSecondFacteur(existant.id);
+    await lienInscription(contexte, existant.id);
     notifierDemande(contexte, valeurs, stockage);
     await noterJournal(env, {
       categorie: "compte",
@@ -650,6 +667,7 @@ async function traiterDemande(contexte) {
       decide_le: null,
     });
     await activerSecondFacteur(idNeuf);
+    await lienInscription(contexte, idNeuf);
   } catch {
     const encore = await stockage.parIdentifiant(valeurs.identifiant);
     if (encore && (encore.statut === "en_attente" || encore.statut === "approuve")) return succes();
@@ -663,6 +681,67 @@ async function traiterDemande(contexte) {
     detail: valeurs.nom,
   });
   return succes();
+}
+
+// Lien de confirmation du courriel à la demande (tous sauf usager). Il ne bloque pas la fin de l’inscription.
+async function lienInscription(contexte, id) {
+  try {
+    const compte = await creerStockage(contexte.env).parId(id);
+    if (!confirmationRequise(compte)) return;
+    await emettreLien(contexte.env, {
+      compte,
+      origine: new URL(contexte.request.url).origin,
+      effectuer: typeof contexte.fetch === "function" ? contexte.fetch : globalThis.fetch,
+      limiter: false,
+    });
+  } catch {
+    // La demande reste enregistrée ; le lien se renvoie depuis la connexion ou le profil.
+  }
+}
+
+/* Compte en attente dont le courriel n’est pas confirmé : après le bon mot de passe, un renvoi est
+   possible depuis la page de connexion (cookie d’étape signé, 10 minutes). */
+async function traiterRenvoiAttente(contexte) {
+  const { request, env } = contexte;
+  const page = async (extra) => pageConnexion({ ...(await contextePage(request, env)), ...extra });
+  if (request.method !== "POST") return redirection("/connexion", null, 303);
+  if (!origineFiable(request)) return page({ statut: 403, erreur: "origine" });
+  const etape = await lireEtape(request, env);
+  if (!etape || etape.etape !== "renvoi") return page({ statut: 401, erreur: "lien-session" });
+  const compte = await creerStockage(env).parId(etape.compte);
+  if (!compte || compte.statut !== "en_attente" || !confirmationRequise(compte) || courrielConfirme(compte)) {
+    return page({ statut: 400, erreur: "attente", cookie: enteteCookieEtape("", 0) });
+  }
+  const resultat = await renvoyerLien(env, {
+    compte,
+    origine: new URL(request.url).origin,
+    effectuer: typeof contexte.fetch === "function" ? contexte.fetch : globalThis.fetch,
+  });
+  if (!resultat.ok) return page({ statut: 429, erreur: "attente", renvoiCourriel: true, avisRenvoi: "limite" });
+  return page({ statut: 200, erreur: "attente", renvoiCourriel: true, avisRenvoi: "envoye" });
+}
+
+async function traiterConfirmationCourriel(request, env) {
+  if (request.method === "GET" || request.method === "HEAD") return reponseHtml(htmlConfirmationCourriel({}));
+  if (request.method !== "POST") return reponseHtml(htmlConfirmationCourriel({ etat: "invalide" }), 405);
+  if (!origineFiable(request)) return reponseHtml(htmlConfirmationCourriel({ etat: "invalide" }), 403);
+  const limiteur = creerLimiteur(env);
+  if (await limiteur.sature("lien", request)) return reponseHtml(htmlConfirmationCourriel({ etat: "limite" }), 429);
+  await limiteur.noter("lien", request);
+  let formulaire;
+  try {
+    formulaire = await request.formData();
+  } catch {
+    return reponseHtml(htmlConfirmationCourriel({ etat: "invalide" }), 400);
+  }
+  let resultat;
+  try {
+    resultat = await confirmerLien(env, String(formulaire.get("jeton") ?? ""));
+  } catch {
+    return reponseHtml(htmlConfirmationCourriel({ etat: "indisponible" }), 503);
+  }
+  if (!resultat.ok) return reponseHtml(htmlConfirmationCourriel({ etat: resultat.erreur }), 400);
+  return reponseHtml(htmlConfirmationCourriel({ etat: resultat.genre === "changement" ? "change" : "confirme", adresse: resultat.compte?.identifiant || "" }));
 }
 
 function notifierDemande(contexte, valeurs, stockage) {
@@ -768,7 +847,7 @@ async function lireEtape(request, env) {
     return null;
   }
   if (!donnees || typeof donnees.compte !== "string" || !/^[A-Za-z0-9-]{8,80}$/.test(donnees.compte)) return null;
-  if (donnees.etape !== "code" && donnees.etape !== "config") return null;
+  if (donnees.etape !== "code" && donnees.etape !== "config" && donnees.etape !== "renvoi") return null;
   if (!Number.isFinite(donnees.exp) || donnees.exp <= Date.now()) return null;
   return donnees;
 }
@@ -927,7 +1006,7 @@ async function cookieSessionCompte(env, session, compte) {
   }, compte.id, session.app === 1, compte.version_session || 0);
 }
 
-async function traiterCompte(request, env, chemin, lecture) {
+async function traiterCompte(request, env, chemin, lecture, contexte = {}) {
   const session = lecture.session;
   const compte = lecture.compte;
   const apercu = chemin === "/compte/etat";
@@ -945,7 +1024,7 @@ async function traiterCompte(request, env, chemin, lecture) {
 
   if (chemin === "/compte") {
     if (!lecturePage) return reponseJson({ erreur: "Méthode refusée." }, 405);
-    return reponseHtml(htmlGererCompte({ compte, doubleFacteur: active, admin: Boolean(compte.admin) }));
+    return reponseHtml(htmlGererCompte({ compte, doubleFacteur: active, admin: Boolean(compte.admin), confirmation: confirmationRequise(compte) }));
   }
   if (chemin === "/compte/activite") {
     if (!lecturePage) return reponseJson({ erreur: "Méthode refusée." }, 405);
@@ -953,7 +1032,7 @@ async function traiterCompte(request, env, chemin, lecture) {
   }
 
   const pages = {
-    "/compte/courriel": (extra = {}) => htmlCompteCourriel({ compte: extra.compte || compte, doubleFacteur: active, ...extra }),
+    "/compte/courriel": (extra = {}) => htmlCompteCourriel({ compte: extra.compte || compte, doubleFacteur: active, confirmation: confirmationRequise(extra.compte || compte), ...extra }),
     "/compte/mot-de-passe": (extra = {}) => htmlCompteMotDePasse({ compte: extra.compte || compte, doubleFacteur: active, ...extra }),
     "/compte/double-facteur": (extra = {}) => htmlCompteDoubleFacteur({ compte: extra.compte || compte, active: extra.active ?? active, obligatoire: exige, ...extra }),
   };
@@ -969,7 +1048,21 @@ async function traiterCompte(request, env, chemin, lecture) {
   }
   const limiteur = creerLimiteur(env);
   const sujet = `modif:${compte.id}`;
-  const action = chemin === "/compte/double-facteur" ? String(formulaire.get("action") ?? "") : "";
+  const action = chemin === "/compte/double-facteur" || chemin === "/compte/courriel" ? String(formulaire.get("action") ?? "") : "";
+  const effectuer = typeof contexte.fetch === "function" ? contexte.fetch : globalThis.fetch;
+  const origine = new URL(request.url).origin;
+
+  // Renvoyer le lien ou annuler la demande : la session suffit ; les renvois sont limités.
+  if (chemin === "/compte/courriel" && (action === "renvoyer" || action === "annuler")) {
+    if (!confirmationRequise(compte)) return reponseHtml(rendre({ erreur: "champs" }), 400);
+    if (action === "annuler") {
+      await annulerChangement(env, compte);
+      return reponseHtml(rendre({ compte: await stockage.parId(compte.id), succes: "annule" }));
+    }
+    const resultat = await renvoyerLien(env, { compte, origine, effectuer });
+    if (!resultat.ok) return reponseHtml(rendre({ erreur: resultat.erreur === "limite" ? "renvoi" : "champs" }), resultat.erreur === "limite" ? 429 : 400);
+    return reponseHtml(rendre({ compte: await stockage.parId(compte.id), succes: "lien" }));
+  }
 
   // Activation d’un second facteur : le jeton scellé et le code confirment la clé. Aucun autre secret n’est demandé.
   if (action === "activer") {
@@ -1020,9 +1113,22 @@ async function traiterCompte(request, env, chemin, lecture) {
     const nouveau = normaliserIdentifiant(formulaire.get("identifiant"));
     if (!identifiantRecevable(nouveau)) return reponseHtml(rendre({ erreur: "identifiant" }), 400);
     if (nouveau === compte.identifiant) return reponseHtml(rendre());
+    const parLien = confirmationRequise(compte);
+    if (parLien && !courrielValide(nouveau)) return reponseHtml(rendre({ erreur: "courriel" }), 400);
     const reserve = (await empreintesEgales(nouveau, normaliserIdentifiant(env.DEMO_USER)))
       || (await empreintesEgales(nouveau, normaliserIdentifiant(env.ADMIN_USER)));
     if (reserve) return reponseHtml(rendre({ erreur: "pris" }), 409);
+    // Tous sauf usager : la nouvelle adresse n’est appliquée qu’au clic sur le lien qu’elle reçoit.
+    if (parLien) {
+      try {
+        if (await stockage.parIdentifiant(nouveau)) return reponseHtml(rendre({ erreur: "pris" }), 409);
+        const resultat = await demanderChangement(env, { compte, nouvelle: nouveau, origine, effectuer });
+        if (!resultat.ok) return reponseHtml(rendre({ erreur: resultat.erreur === "limite" ? "renvoi" : "courriel" }), resultat.erreur === "limite" ? 429 : 400);
+      } catch {
+        return reponseHtml(rendre({ erreur: "indisponible" }), 503);
+      }
+      return reponseHtml(rendre({ compte: await stockage.parId(compte.id), succes: "attente" }));
+    }
     try {
       if (await stockage.parIdentifiant(nouveau)) return reponseHtml(rendre({ erreur: "pris" }), 409);
       await stockage.changerIdentifiant(compte.id, nouveau);
@@ -1033,7 +1139,7 @@ async function traiterCompte(request, env, chemin, lecture) {
     await noterCompte(env, compte.id, "courriel_modifie", `${compte.identifiant} → ${nouveau}`);
     const apres = await stockage.parId(compte.id);
     // Les autres sessions tombent (version de session) ; celle-ci reçoit la nouvelle version.
-    return reponseHtml(htmlCompteCourriel({ compte: apres, doubleFacteur: active, succes: "courriel" }), 200, await cookieSessionCompte(env, session, apres));
+    return reponseHtml(htmlCompteCourriel({ compte: apres, doubleFacteur: active, confirmation: false, succes: "courriel" }), 200, await cookieSessionCompte(env, session, apres));
   }
 
   if (chemin === "/compte/mot-de-passe") {
@@ -1250,12 +1356,13 @@ async function renduAdmin(env, session, url, extra = {}) {
   } catch {
     comptesIndisponibles = true;
   }
-  const [liens, journal, reglages, mode, signalements] = await Promise.all([
+  const [liens, journal, reglages, mode, signalements, liensCourriel] = await Promise.all([
     lireLiens(env),
     lireJournal(env, onglet === "journal" ? categorie : ""),
     lireReglages(env),
     modeStockageAdmin(env),
     lireSignalements(env),
+    fournisseurCourriel(env) ? new Map() : liensDemoParCompte(env),
   ]);
   const statut = extra.statut || 200;
   return reponseHtml(htmlEspaceAdmin({
@@ -1274,6 +1381,7 @@ async function renduAdmin(env, session, url, extra = {}) {
     lienCree: extra.lienCree || null,
     mode,
     comptesIndisponibles,
+    liensCourriel,
     categorie: onglet === "journal" ? categorie : "",
   }), statut);
 }
@@ -1579,6 +1687,8 @@ function pageConnexion({
   appli = false,
   avisNip = "",
   nipDisponible = false,
+  renvoiCourriel = false,
+  avisRenvoi = "",
 } = {}) {
   const code = erreur === true ? "identifiants" : (erreur || "");
   return reponseHtml(htmlConnexion({
@@ -1594,6 +1704,8 @@ function pageConnexion({
     appli,
     avisNip,
     nipDisponible,
+    renvoiCourriel,
+    avisRenvoi,
   }), statut, cookie);
 }
 

@@ -13,6 +13,7 @@ import {
 import { libelleRole, roleAutorise } from "./roles.js";
 import { retirerSignalement } from "./signalements.js";
 import { creerStockage } from "./stockage.js";
+import { confirmationRequise, courrielConfirme } from "./confirmation-courriel.js";
 
 function identifiantCompte(valeur) {
   const id = String(valeur ?? "");
@@ -34,6 +35,10 @@ async function actionCompte(env, action, formulaire) {
   const sujet = compte.identifiant;
   const nom = compte.nom;
   try {
+    // Tous sauf usager : pas d’approbation tant que le courriel n’est pas confirmé.
+    if (action === "approuver" && compte.statut === "en_attente" && confirmationRequise(compte) && !courrielConfirme(compte)) {
+      return { erreur: "courriel" };
+    }
     if (action === "approuver" && compte.statut === "en_attente") {
       await stockage.decider(id, "approuve", maintenant);
       await noterJournal(env, { categorie: "compte", evenement: "approbation", sujet, detail: nom });

@@ -113,42 +113,222 @@ async function preparerConnexion(form) {
   return true;
 }
 
+const MOTIF_COURRIEL = /^[^\s@<>"',;]+@[^\s@<>"',;]+\.[^\s@<>"',;]{2,}$/;
+
+/* Assistant de demande de compte : une action par écran (Suivant, Retour), progression discrète,
+   double authentification en dernier (tous sauf usager). Les saisies restent dans la page : revenir
+   en arrière ne perd rien. Chaque étape est validée avant de passer à la suivante. */
+function creerAssistant(form) {
+  const sections = [...form.querySelectorAll(".etape[data-etape]")];
+  const bloc = form.querySelector("[data-df]");
+  const progression = form.querySelector(".progression");
+  const precedent = form.querySelector("[data-precedent]");
+  const suivant = form.querySelector("[data-suivant]");
+  const envoyer = form.querySelector("[data-envoyer]");
+  const role = () => form.querySelector("[name=role]:checked")?.value || "";
+  const avecDf = () => role() === "intervenant";
+  const actives = () => sections.filter((section) => !bloc?.contains(section) || avecDf());
+  const etiquette = () => $("#identifiant-demande", form)?.value.trim() || "";
+  let courante = form.dataset.etapeInitiale || "nom";
+  let captchaLe = 0;
+
+  const champ = (selecteur) => form.querySelector(selecteur);
+  const erreur = (texte, cible) => ({ texte, cible });
+  const VALIDER = {
+    nom() {
+      const nom = champ("#nom-demande").value.trim();
+      if (![...nom].length) return erreur("Entrez votre nom.", "#nom-demande");
+      return null;
+    },
+    type() {
+      if (role() !== "membre" && role() !== "intervenant") return erreur("Choisissez le type d’accès.", "[name=role]");
+      return null;
+    },
+    identifiant() {
+      const valeur = champ("#identifiant-demande").value.trim().toLowerCase();
+      if (avecDf()) {
+        if (valeur.length > 120 || !MOTIF_COURRIEL.test(valeur)) return erreur("Entrez un courriel valide.", "#identifiant-demande");
+        return null;
+      }
+      if (!/^[a-z0-9._+@-]{3,120}$/.test(valeur)) return erreur("Au moins 3 caractères : lettres, chiffres, . _ + @ ou -.", "#identifiant-demande");
+      return null;
+    },
+    mot() {
+      const mot = champ("#mot-demande").value;
+      if ([...mot].length < 10) return erreur("Le mot de passe doit compter au moins 10 caractères.", "#mot-demande");
+      if ([...mot].length > 200) return erreur("Le mot de passe est trop long.", "#mot-demande");
+      if (mot !== champ("#confirmation-demande").value) return erreur("Les deux mots de passe ne correspondent pas.", "#confirmation-demande");
+      return null;
+    },
+    motif() {
+      return null;
+    },
+    qr() {
+      if (!champ("[data-df-jeton]")?.value) return erreur("La clé n’est pas prête. Réessayez dans un instant.", "[data-df-copier-cle]");
+      return null;
+    },
+    codes() {
+      if (!champ("[data-df-conserve]")?.checked) return erreur("Confirmez que vous avez conservé les codes de secours.", "[data-df-conserve]");
+      return null;
+    },
+    code() {
+      const code = String(champ("[data-df-code]")?.value ?? "").replace(/\s+/g, "");
+      if (!/^[0-9]{6}$/.test(code)) return erreur("Entrez le code à 6 chiffres affiché par l’application.", "[data-df-code]");
+      return null;
+    },
+  };
+
+  function nettoyer() {
+    zone(form, "");
+    for (const invalide of form.querySelectorAll("[aria-invalid=true]")) invalide.removeAttribute("aria-invalid");
+  }
+
+  function signaler(probleme) {
+    zone(form, probleme.texte);
+    const cible = form.querySelector(probleme.cible);
+    if (cible) {
+      cible.setAttribute("aria-invalid", "true");
+      cible.focus();
+    }
+  }
+
+  // Libellés de l’identifiant : un courriel pour tous sauf usager.
+  function majIdentifiant() {
+    const courriel = avecDf();
+    const titre = form.querySelector("[data-titre-identifiant]");
+    const libelle = form.querySelector("[data-libelle-identifiant]");
+    const entree = champ("#identifiant-demande");
+    if (titre) titre.textContent = courriel ? "Votre courriel" : "Votre identifiant";
+    if (libelle) libelle.textContent = courriel ? "Courriel" : "Identifiant ou courriel";
+    if (entree) entree.type = courriel ? "email" : "text";
+    if (bloc) {
+      bloc.hidden = !courriel;
+      for (const entreeDf of bloc.querySelectorAll("input")) entreeDf.disabled = !courriel;
+    }
+  }
+
+  function verifierCaptcha() {
+    const widget = form.querySelector("altcha-widget");
+    if (!widget || typeof widget.verify !== "function") return;
+    // Le défi expire après 5 minutes : on en résout un neuf à l’arrivée sur la dernière étape.
+    if (captchaLe && Date.now() - captchaLe < 4 * 60_000) return;
+    try {
+      if (captchaLe && typeof widget.reset === "function") widget.reset();
+      widget.verify();
+    } catch {
+      /* attendreCaptcha tranchera à l’envoi */
+    }
+  }
+  form.querySelector("altcha-widget")?.addEventListener("statechange", (evenement) => {
+    if (evenement.detail?.state === "verified") captchaLe = Date.now();
+  });
+
+  function montrer(nom, { focus = true } = {}) {
+    const liste = actives();
+    let rang = liste.findIndex((section) => section.dataset.etape === nom);
+    if (rang < 0) rang = 0;
+    courante = liste[rang].dataset.etape;
+    for (const section of sections) section.hidden = section !== liste[rang];
+    const derniere = rang === liste.length - 1;
+    if (precedent) precedent.hidden = rang === 0;
+    if (suivant) suivant.hidden = derniere;
+    if (envoyer) envoyer.hidden = !derniere;
+    if (progression) {
+      progression.hidden = false;
+      progression.setAttribute("aria-valuemax", String(liste.length));
+      progression.setAttribute("aria-valuenow", String(rang + 1));
+      progression.setAttribute("aria-valuetext", `Étape ${rang + 1} sur ${liste.length}`);
+      progression.style.setProperty("--avance", `${((rang + 1) / liste.length) * 100}%`);
+    }
+    if (courante === "qr" && bloc) {
+      preparerBloc(bloc, etiquette).then(() => redessiner(bloc)).catch(() => zone(form, "Impossible de préparer la clé. Réessayez dans un instant."));
+    }
+    if (derniere) verifierCaptcha();
+    if (focus) {
+      liste[rang].querySelector("h2")?.focus({ preventScroll: true });
+      const haut = form.getBoundingClientRect().top;
+      if (haut < 0) window.scrollBy({ top: haut - 16, behavior: "instant" });
+    }
+  }
+
+  function rangCourant() {
+    return actives().findIndex((section) => section.dataset.etape === courante);
+  }
+
+  function avancer() {
+    nettoyer();
+    const probleme = VALIDER[courante]?.();
+    if (probleme) {
+      signaler(probleme);
+      return false;
+    }
+    const liste = actives();
+    const rang = rangCourant();
+    if (rang < liste.length - 1) montrer(liste[rang + 1].dataset.etape);
+    return true;
+  }
+
+  function reculer() {
+    nettoyer();
+    const liste = actives();
+    const rang = rangCourant();
+    if (rang > 0) montrer(liste[rang - 1].dataset.etape);
+  }
+
+  /** Avant l’envoi : toutes les étapes, dans l’ordre. Ouvre la première qui pose problème. */
+  function validerTout() {
+    nettoyer();
+    for (const section of actives()) {
+      const probleme = VALIDER[section.dataset.etape]?.();
+      if (probleme) {
+        montrer(section.dataset.etape, { focus: false });
+        signaler(probleme);
+        return false;
+      }
+    }
+    return true;
+  }
+
+  const estDerniere = () => rangCourant() === actives().length - 1;
+
+  suivant?.addEventListener("click", avancer);
+  precedent?.addEventListener("click", reculer);
+  for (const radio of form.querySelectorAll("[name=role]")) radio.addEventListener("change", () => {
+    majIdentifiant();
+    montrer(courante, { focus: false });
+  });
+  champ("#identifiant-demande")?.addEventListener("input", () => redessiner(bloc));
+  // Une saisie corrigée efface le message de l’étape.
+  const effacer = (evenement) => {
+    if (!evenement.target.matches?.("input, textarea")) return;
+    evenement.target.removeAttribute("aria-invalid");
+    const cible = form.querySelector("[data-retour]");
+    if (cible?.textContent) zone(form, "");
+  };
+  form.addEventListener("input", effacer);
+  form.addEventListener("change", effacer);
+  // Entrée dans un champ : passe à l’étape suivante, sauf à la dernière (envoi).
+  form.addEventListener("submit", (evenement) => {
+    if (estDerniere()) return;
+    evenement.preventDefault();
+    evenement.stopImmediatePropagation();
+    avancer();
+  }, true);
+
+  majIdentifiant();
+  montrer(courante, { focus: false });
+  return { validerTout, avecDf };
+}
+
 async function preparerDemande(form) {
-  const nom = $("#nom-demande", form).value.trim();
-  const identifiant = $("#identifiant-demande", form).value.trim();
-  const role = form.querySelector("[name=role]:checked")?.value;
-  const mot = $("#mot-demande", form).value;
-  const confirmation = $("#confirmation-demande", form).value;
-  const altcha = form.querySelector("input[name=altcha]")?.value ?? "";
-  if ([...nom].length < 1) {
-    zone(form, "Le nom d’affichage est obligatoire.");
+  const assistant = form._assistant;
+  if (assistant && !assistant.validerTout()) return false;
+  zone(form, "Vérification antirobot…");
+  if (!(await attendreCaptcha(form))) {
+    zone(form, "La vérification antirobot n’a pas abouti. Rechargez la page, puis réessayez.");
     return false;
   }
-  if ([...identifiant].length < 3) {
-    zone(form, "L’identifiant ou le courriel est obligatoire.");
-    return false;
-  }
-  if (role !== "membre" && role !== "intervenant") {
-    zone(form, "Choisissez le type d’accès demandé.");
-    return false;
-  }
-  if ([...mot].length < 10) {
-    zone(form, "Le mot de passe doit compter au moins 10 caractères.");
-    return false;
-  }
-  if ([...mot].length > 200) {
-    zone(form, "Le mot de passe est trop long.");
-    return false;
-  }
-  if (mot !== confirmation) {
-    zone(form, "Les deux mots de passe ne correspondent pas.");
-    return false;
-  }
-  if (!altcha) {
-    zone(form, "La vérification antirobot est requise.");
-    return false;
-  }
-  if (role === "intervenant") {
+  if (assistant?.avecDf()) {
     const bloc = form.querySelector("[data-df]");
     const probleme = bloc ? blocComplet(bloc) : "La double authentification est obligatoire.";
     if (probleme) {
@@ -156,6 +336,7 @@ async function preparerDemande(form) {
       return false;
     }
   }
+  const mot = $("#mot-demande", form).value;
   zone(form, "Préparation du mot de passe…");
   const sel = selAleatoire();
   const empreinte = await deriver(mot, sel);
@@ -170,27 +351,6 @@ async function preparerDemande(form) {
   champConfirmation.disabled = true;
   form.submit();
   return true;
-}
-
-// Double authentification : obligatoire hors usager, elle fait partie de la création du compte.
-function brancherDoubleFacteurDemande(form) {
-  if (!form) return;
-  const bloc = form.querySelector("[data-df]");
-  if (!bloc) return;
-  const etiquette = () => $("#identifiant-demande", form)?.value.trim() || "";
-  const maj = () => {
-    const role = form.querySelector("[name=role]:checked")?.value;
-    const visible = role === "intervenant";
-    bloc.hidden = !visible;
-    const champs = bloc.querySelectorAll("input");
-    for (const champ of champs) champ.disabled = !visible;
-    if (visible) {
-      preparerBloc(bloc, etiquette).catch(() => zone(form, "Impossible de préparer la clé. Réessayez dans un instant."));
-    }
-  };
-  for (const radio of form.querySelectorAll("[name=role]")) radio.addEventListener("change", maj);
-  $("#identifiant-demande", form)?.addEventListener("input", () => redessiner(bloc));
-  maj();
 }
 
 function brancher(form, preparer) {
@@ -229,5 +389,7 @@ $("#formulaire-connexion")?.addEventListener("submit", () => {
   try { sessionStorage.removeItem(CLE_SORTIE); } catch { /* stockage indisponible : rien à lever */ }
 }, true);
 brancher($("#formulaire-connexion"), preparerConnexion);
-brancher($("#formulaire-demande"), preparerDemande);
-brancherDoubleFacteurDemande($("#formulaire-demande"));
+const formulaireDemande = $("#formulaire-demande");
+// L’assistant passe avant l’envoi : Entrée avance d’une étape tant que ce n’est pas la dernière.
+if (formulaireDemande) formulaireDemande._assistant = creerAssistant(formulaireDemande);
+brancher(formulaireDemande, preparerDemande);
