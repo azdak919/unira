@@ -261,7 +261,7 @@ import {
   segmentTelephoneValide,
 } from "./telephone.js";
 import { estAppliDocument, stockageDonnees } from "./stockage-poste.js";
-import { arreterSonnerie, demarrerSonnerie, jouerFinAppel, jouerTouche, reglerVolumeSonnerie } from "./sons-appel.js";
+import { arreterSonnerie, debloquerAudio, demarrerSonnerie, jouerFinAppel, jouerTouche, reglerHautParleur } from "./sons-appel.js";
 import {
   CHAMPS_SAISIE,
   brouillonDe,
@@ -3775,7 +3775,12 @@ function lancerAppel(nom, numero) {
   const depart = Date.now();
   appelUi = { ...creerAppel({ nom: nomConnu, numero: formaterNumeroNA(propre), maintenant: depart }), id: resultat.appel?.id || "" };
   if (resultat.ok) sauvegarder();
-  demarrerSonnerie({ hautParleur: false });
+  // Débloque l’audio dans le geste (toucher Appeler) : resume() d’abord, puis la sonnerie.
+  const pret = debloquerAudio();
+  const sonner = () => {
+    if (appelUi?.phase === "encours") demarrerSonnerie({ hautParleur: appelUi.hautParleur });
+  };
+  pret.then(sonner, sonner);
   peindreAppel(depart);
   appelHorloge = setInterval(() => {
     const chrono = document.querySelector("[data-appel-chrono]");
@@ -4153,8 +4158,17 @@ function gererClicInterface(event) {
   }
   if (event.target.closest("[data-appel-hautparleur]") && appelUi) {
     appelUi = { ...appelUi, hautParleur: !appelUi.hautParleur };
-    reglerVolumeSonnerie(appelUi.hautParleur);
     peindreAppel();
+    // Le toucher débloque aussi l’audio, puis applique le volume (et setSinkId s’il existe).
+    // On lit l’état au moment d’appliquer, si la personne a retouché entre-temps.
+    debloquerAudio().then(async () => {
+      if (!appelUi) return;
+      const ok = await reglerHautParleur(appelUi.hautParleur);
+      if (!ok && appelUi.hautParleur) {
+        appelUi = { ...appelUi, hautParleur: false };
+        peindreAppel();
+      }
+    });
     return true;
   }
   if (event.target.closest("[data-appel-reduire]") && appelUi) {

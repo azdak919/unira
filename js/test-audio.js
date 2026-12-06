@@ -7,10 +7,13 @@
      coupe dès que la boîte se ferme.
    - Le choix de sortie n’existe que dans les navigateurs qui le permettent (Chrome, Edge) ;
      ailleurs, la sortie se choisit dans les réglages du système.
-   - Les choix restent sur cet appareil ; Quitter rapidement les efface. */
+   - Les choix restent sur cet appareil ; Quitter rapidement les efface.
+   - Sur mobile, le contexte audio est débloqué dans le même geste que le clic (resume()
+     avant tout await). La barre de niveau réutilise ce contexte : un nouveau contexte créé
+     après getUserMedia resterait suspendu, donc muet, sur Chrome Android et Safari iOS. */
 
 import { stockageDonnees } from "./stockage-poste.js";
-import { arreterSonTest, choisirSortie, demarrerSonTest, sonTestEnCours, sortieChoisissable } from "./sons-appel.js";
+import { arreterSonTest, choisirSortie, contexteAudio, debloquerAudio, demarrerSonTest, sonTestEnCours, sortieChoisissable } from "./sons-appel.js";
 
 export const CLE_AUDIO = "unira-audio";
 
@@ -89,7 +92,8 @@ export function demarrerTestAudio({ toast = () => {} } = {}) {
     image = 0;
     flux?.getTracks().forEach((piste) => piste.stop());
     flux = null;
-    try { analyse?.contexte.close(); } catch { /* déjà fermé */ }
+    try { analyse?.source.disconnect(); } catch { /* déjà coupé */ }
+    // On ne ferme pas le contexte partagé : il sert aussi aux sons d’appel et au son test.
     analyse = null;
     jauge.value = 0;
     jaugeTexte.textContent = "Micro coupé.";
@@ -160,12 +164,19 @@ export function demarrerTestAudio({ toast = () => {} } = {}) {
     dire("");
     await listerAppareils();
     try {
-      const Cree = globalThis.AudioContext || globalThis.webkitAudioContext;
-      const contexte = new Cree();
+      // Réutilise le contexte débloqué au clic : un nouveau contexte ici, après l’await
+      // de getUserMedia, resterait suspendu sur mobile et la barre ne bougerait pas.
+      const contexte = contexteAudio() || (() => {
+        const Cree = globalThis.AudioContext || globalThis.webkitAudioContext;
+        return typeof Cree === "function" ? new Cree() : null;
+      })();
+      if (!contexte) throw new Error("sans contexte");
+      if (contexte.state === "suspended") await contexte.resume?.();
       const noeud = contexte.createAnalyser();
       noeud.fftSize = 512;
-      contexte.createMediaStreamSource(flux).connect(noeud);
-      analyse = { contexte, noeud, octets: new Uint8Array(noeud.fftSize) };
+      const source = contexte.createMediaStreamSource(flux);
+      source.connect(noeud);
+      analyse = { source, noeud, octets: new Uint8Array(noeud.fftSize) };
       parle = false;
       jaugeTexte.textContent = "Parlez : la barre doit bouger.";
       suivreNiveau();
@@ -175,14 +186,17 @@ export function demarrerTestAudio({ toast = () => {} } = {}) {
   };
 
   const ouvrir = async () => {
+    // Dans le même geste : débloque l’AudioContext et démarre getUserMedia, avant tout await.
+    const pret = debloquerAudio();
     dire("");
     jauge.value = 0;
     jaugeTexte.textContent = "Ouverture du micro… Si le navigateur le demande, choisissez Autoriser.";
     autoriser.hidden = true;
+    const micro = ouvrirMicro();
     if (!dialogue.open) dialogue.showModal();
-    // Le clic sur « Tester l’audio » suffit : le micro s’ouvre tout de suite.
-    ouvrirMicro();
     listerAppareils();
+    await pret;
+    await micro;
   };
 
   document.addEventListener("click", (evenement) => {
@@ -201,7 +215,10 @@ export function demarrerTestAudio({ toast = () => {} } = {}) {
     }
     ecrirePreferencesAudio(stockageDonnees(), { ...lirePreferencesAudio(stockageDonnees()), sortie: choixSortie.value });
     // Changer de sortie fait jouer le son test là, s’il ne joue pas déjà.
-    if (!sonTestEnCours()) basculerSon(true);
+    if (!sonTestEnCours()) {
+      await debloquerAudio();
+      basculerSon(true);
+    }
   });
   // Le son test joue en boucle jusqu’à « Arrêter le son » : on a le temps de chercher le volume.
   const basculerSon = (jouer) => {
@@ -222,7 +239,20 @@ export function demarrerTestAudio({ toast = () => {} } = {}) {
     sonTest.classList.add("en-cours");
     dire("Le son joue en boucle. Vous ne l’entendez pas ? Montez le volume ou essayez une autre sortie.");
   };
-  sonTest.addEventListener("click", () => basculerSon(!sonTestEnCours()));
+  sonTest.addEventListener("click", () => {
+    if (sonTestEnCours()) {
+      basculerSon(false);
+      return;
+    }
+    // Le clic débloque l’audio ; on n’attend que resume(), déjà lancé dans ce geste.
+    debloquerAudio().then((ok) => {
+      if (!ok) {
+        dire("Le son est bloqué par ce navigateur.");
+        return;
+      }
+      basculerSon(true);
+    });
+  });
   document.getElementById("audio-fermer")?.addEventListener("click", () => dialogue.close());
   dialogue.addEventListener("close", () => {
     couperMicro();
@@ -233,7 +263,8 @@ export function demarrerTestAudio({ toast = () => {} } = {}) {
     if (dialogue.open) listerAppareils();
   });
 
-  // La sortie choisie la dernière fois vaut aussi pour les sons d’appel.
+  // On mémorise la sortie ; le contexte n’est créé qu’au prochain geste, sinon il resterait
+  // suspendu sur mobile et tous les sons d’après seraient muets.
   const { sortie } = lirePreferencesAudio(stockageDonnees());
-  if (sortie) choisirSortie(sortie).then((ok) => { if (!ok) toast("La sortie audio choisie n’est plus branchée : sortie par défaut."); });
+  if (sortie) choisirSortie(sortie);
 }

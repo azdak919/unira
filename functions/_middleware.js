@@ -75,8 +75,8 @@ const CSP_APPLICATION_BASE = [
   "object-src 'none'",
   "frame-ancestors 'none'",
 ];
-// Capteurs et API inutiles à Unira, refusés. Le micro (essai audio) et la caméra restent permis à Unira seul.
-const PERMISSIONS = "accelerometer=(), browsing-topics=(), camera=(self), display-capture=(), geolocation=(), gyroscope=(), interest-cohort=(), magnetometer=(), microphone=(self), payment=(), usb=()";
+// Capteurs et API inutiles à Unira, refusés. Le micro (essai audio), le choix de sortie et la caméra restent permis à Unira seul.
+const PERMISSIONS = "accelerometer=(), browsing-topics=(), camera=(self), display-capture=(), geolocation=(), gyroscope=(), interest-cohort=(), magnetometer=(), microphone=(self), payment=(), speaker-selection=(self), usb=()";
 // Un an, sans includeSubDomains ni preload : le domaine parent héberge d’autres projets.
 const HSTS = "max-age=31536000";
 const CONTEXTE_HMAC = "unira-demo-session-v1";
