@@ -22,6 +22,10 @@ const EVENEMENTS = new Set([
   "reglages_modifies",
   "reglages_reinitialises",
   "signalement_retire",
+  "role_admin_accorde",
+  "role_admin_retire",
+  "acces_reinitialise",
+  "compte_supprime",
 ]);
 
 export function assainirTexte(valeur, max) {
@@ -49,6 +53,7 @@ function normaliser(ligne) {
     evenement: String(ligne.evenement),
     sujet: ligne.sujet == null ? "" : String(ligne.sujet),
     detail: ligne.detail == null ? "" : String(ligne.detail),
+    auteur: ligne.auteur == null ? "" : String(ligne.auteur),
   };
 }
 
@@ -75,8 +80,8 @@ function journalD1(db) {
   return {
     async ajouter(entree) {
       await db.prepare(
-        "INSERT INTO journal_activite (id, cree_le, categorie, evenement, sujet, detail) VALUES (?, ?, ?, ?, ?, ?)",
-      ).bind(entree.id, entree.cree_le, entree.categorie, entree.evenement, entree.sujet || null, entree.detail || null).run();
+        "INSERT INTO journal_activite (id, cree_le, categorie, evenement, sujet, detail, auteur) VALUES (?, ?, ?, ?, ?, ?, ?)",
+      ).bind(entree.id, entree.cree_le, entree.categorie, entree.evenement, entree.sujet || null, entree.detail || null, entree.auteur || null).run();
       await db.prepare(
         `DELETE FROM journal_activite WHERE cree_le < (
           SELECT cree_le FROM journal_activite ORDER BY cree_le DESC LIMIT 1 OFFSET ?
@@ -85,8 +90,8 @@ function journalD1(db) {
     },
     async lister(categorie) {
       const requete = categorie
-        ? db.prepare("SELECT id, cree_le, categorie, evenement, sujet, detail FROM journal_activite WHERE categorie = ? ORDER BY cree_le DESC LIMIT ?").bind(categorie, AFFICHAGE_JOURNAL)
-        : db.prepare("SELECT id, cree_le, categorie, evenement, sujet, detail FROM journal_activite ORDER BY cree_le DESC LIMIT ?").bind(AFFICHAGE_JOURNAL);
+        ? db.prepare("SELECT id, cree_le, categorie, evenement, sujet, detail, auteur FROM journal_activite WHERE categorie = ? ORDER BY cree_le DESC LIMIT ?").bind(categorie, AFFICHAGE_JOURNAL)
+        : db.prepare("SELECT id, cree_le, categorie, evenement, sujet, detail, auteur FROM journal_activite ORDER BY cree_le DESC LIMIT ?").bind(AFFICHAGE_JOURNAL);
       const resultat = await requete.all();
       return (resultat?.results ?? []).map(normaliser);
     },
@@ -117,6 +122,7 @@ export async function noterJournal(env, entree) {
       evenement: entree.evenement,
       sujet: masquerSecrets(assainirTexte(entree.sujet, 120), env),
       detail: masquerSecrets(assainirTexte(entree.detail, 200), env),
+      auteur: masquerSecrets(assainirTexte(entree.auteur, 120), env),
     };
     await (await stockJournal(env)).ajouter(propre);
   } catch {

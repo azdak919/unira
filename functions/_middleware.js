@@ -3,7 +3,7 @@
    demandes de compte et approbation. Aucun secret dans le dépôt. */
 
 import { courrielValide, destinatairesAdmin, envoyerCourriel, fournisseurCourriel, messageDemande } from "./lib/courriel.js";
-import { CHEMIN_CONFIRMATION, annulerChangement, confirmationRequise, confirmerLien, courrielConfirme, demanderChangement, emettreLien, liensDemoParCompte, renvoyerLien } from "./lib/confirmation-courriel.js";
+import { CHEMIN_CONFIRMATION, CHEMIN_REINITIALISATION, reinitialiserParLien, annulerChangement, confirmationRequise, confirmerLien, courrielConfirme, demanderChangement, emettreLien, liensDemoParCompte, renvoyerLien } from "./lib/confirmation-courriel.js";
 import { appliquerActionAdmin } from "./lib/admin-actions.js";
 import { DUREE_APPAREIL_SECONDES, ESSAIS_NIP_MAX, NOM_COOKIE_APPAREIL, essaisRestants, formeNip, raisonNipRefuse } from "./lib/appareil.js";
 import { htmlEspaceAdmin } from "./lib/admin-page.js";
@@ -15,7 +15,7 @@ import { autoriserLien, lireLiens } from "./lib/liens.js";
 import { creerAntiRejeu, creerLimiteur } from "./lib/limite.js";
 import { modeStockageAdmin } from "./lib/migration-admin.js";
 import { comparerHmac, forceSuffisante, identifiantRecevable, normaliserIdentifiant, scellerEmpreinte, selFactice, selValide, validerDemande, ITERATIONS } from "./lib/mots-de-passe.js";
-import { htmlConfirmationCourriel, htmlConnexion, htmlMessage, htmlNip } from "./lib/pages.js";
+import { htmlConfirmationCourriel, htmlConnexion, htmlMessage, htmlNip, htmlReinitialisation } from "./lib/pages.js";
 import { htmlCodeVerification, htmlCompteActivite, htmlCompteCourriel, htmlCompteDoubleFacteur, htmlCompteMotDePasse, htmlConfigurationObligatoire, htmlGererCompte } from "./lib/pages-compte.js";
 import { demandesOuvertes, reglagesPublics, lireReglages } from "./lib/reglages.js";
 import { espaceDuRole } from "./lib/roles.js";
@@ -140,6 +140,7 @@ export async function onRequest(contexte) {
   if (chemin === "/connexion/2fa/verifier") return traiterVerificationAmorce(request, env);
   if (chemin === "/connexion/renvoyer-lien") return traiterRenvoiAttente(contexte);
   if (chemin === CHEMIN_CONFIRMATION) return traiterConfirmationCourriel(request, env);
+  if (chemin === CHEMIN_REINITIALISATION) return traiterReinitialisation(request, env);
   if (chemin === "/connexion/code") return traiterCodeConnexion(request, env);
   if (chemin === "/connexion/2fa") return traiterConfigurationObligatoire(request, env);
 
@@ -761,6 +762,36 @@ async function traiterConfirmationCourriel(request, env) {
   return reponseHtml(htmlConfirmationCourriel({ etat: resultat.genre === "changement" ? "change" : "confirme", adresse: resultat.compte?.identifiant || "" }));
 }
 
+async function traiterReinitialisation(request, env) {
+  if (request.method === "GET" || request.method === "HEAD") return reponseHtml(htmlReinitialisation({}));
+  if (request.method !== "POST") return reponseHtml(htmlReinitialisation({ etat: "invalide" }), 405);
+  if (!origineFiable(request)) return reponseHtml(htmlReinitialisation({ etat: "invalide" }), 403);
+  const limiteur = creerLimiteur(env);
+  if (await limiteur.sature("lien", request)) return reponseHtml(htmlReinitialisation({ etat: "limite" }), 429);
+  await limiteur.noter("lien", request);
+  let formulaire;
+  try {
+    formulaire = await request.formData();
+  } catch {
+    return reponseHtml(htmlReinitialisation({ etat: "invalide" }), 400);
+  }
+  const sel = String(formulaire.get("sel_nouveau") ?? "").trim();
+  const nouvelle = String(formulaire.get("empreinte_nouvelle") ?? "").trim().toLowerCase();
+  const iterations = Number(formulaire.get("iterations"));
+  if (!selValide(sel) || iterations !== ITERATIONS || !/^[0-9a-f]{64}$/.test(nouvelle)) {
+    return reponseHtml(htmlReinitialisation({ erreur: "faible" }), 400);
+  }
+  let resultat;
+  try {
+    const passe = await scellerEmpreinte(env, nouvelle);
+    resultat = await reinitialiserParLien(env, String(formulaire.get("jeton") ?? ""), { sel, iterations: ITERATIONS, passe_hmac: passe });
+  } catch {
+    return reponseHtml(htmlReinitialisation({ etat: "indisponible" }), 503);
+  }
+  if (!resultat.ok) return reponseHtml(htmlReinitialisation({ etat: "invalide" }), 400);
+  return reponseHtml(htmlReinitialisation({ etat: "fait" }));
+}
+
 function notifierDemande(contexte, valeurs, stockage) {
   const env = contexte.env ?? {};
   const effectuer = typeof contexte.fetch === "function" ? contexte.fetch : globalThis.fetch;
@@ -1271,11 +1302,27 @@ async function traiterAdmin(contexte) {
         sujet: sujetIdentifiable(env, lecture.compte.identifiant),
         detail: "Accès administrateur (compte)",
       });
-      return redirection(`/admin${url.search}`, await emettreCookieAdmin(env, csrf), 303);
+      return redirection(`/admin${url.search}`, await emettreCookieAdmin(env, csrf, lecture.compte.id), 303);
     }
   }
   // Sans session, l’administration s’ouvre depuis la page de connexion (identifiant + mot de passe).
   if (!session && (request.method === "GET" || request.method === "HEAD")) return redirection("/connexion?acces=admin", null, 303);
+  // Session ouverte par un compte : il doit être encore administrateur (rôle retiré, compte révoqué → dehors).
+  let auteur = "Accès de secours";
+  if (session?.compte) {
+    let titulaire = null;
+    try {
+      titulaire = await creerStockage(env).parId(session.compte);
+    } catch {
+      return reponseHtml(htmlMessage({ titre: "Comptes indisponibles", message: "Les comptes ne peuvent pas être vérifiés pour le moment. Réessayez dans un instant." }), 503);
+    }
+    if (!titulaire || !titulaire.admin || titulaire.statut !== "approuve" || !doubleFacteurActive(titulaire)) {
+      const reponse = redirection("/connexion?acces=admin", null, 303);
+      reponse.headers.append("Set-Cookie", enteteCookieAdmin("", 0));
+      return reponse;
+    }
+    auteur = titulaire.nom;
+  }
   // Le sélecteur d’espace (Usager, Intervenant, Administration) suit le compte administrateur.
   const vues = compteAdmin;
   if (request.method === "GET" || request.method === "HEAD") return renduAdmin(env, session, url, { vues });
@@ -1296,8 +1343,10 @@ async function traiterAdmin(contexte) {
   const resultat = await appliquerActionAdmin(env, formulaire, {
     origine: url.origin,
     genererJeton: genererJetonAcces,
+    auteur,
+    effectuer: typeof contexte.fetch === "function" ? contexte.fetch : globalThis.fetch,
   });
-  if (resultat.lienCree || resultat.erreur) {
+  if (resultat.lienCree || resultat.erreur || resultat.reinitialise || resultat.supprime) {
     const statut = resultat.erreur && resultat.erreur !== "indisponible" ? 400 : 200;
     return renduAdmin(env, session, url, { ...resultat, statut, vues });
   }
@@ -1420,6 +1469,7 @@ async function renduAdmin(env, session, url, extra = {}) {
       statut: url.searchParams.get("statut") || "",
     },
     lienCree: extra.lienCree || null,
+    succes: extra.reinitialise || (extra.supprime ? "supprime" : ""),
     mode,
     comptesIndisponibles,
     liensCourriel,
@@ -1767,9 +1817,10 @@ function enteteCookieAdmin(valeur, maxAge) {
   return `${NOM_COOKIE_ADMIN}=${valeur}; HttpOnly; Secure; SameSite=Lax; Path=/admin; Max-Age=${maxAge}`;
 }
 
-async function emettreCookieAdmin(env, csrf) {
+async function emettreCookieAdmin(env, csrf, compte = null) {
   const exp = Date.now() + DUREE_ADMIN * 1000;
-  const charge = versBase64Url(new TextEncoder().encode(JSON.stringify({ exp, csrf })));
+  // compte : l’administrateur connecté par son propre compte, pour attribuer ses actions au journal.
+  const charge = versBase64Url(new TextEncoder().encode(JSON.stringify(compte ? { exp, csrf, compte } : { exp, csrf })));
   const signature = versBase64Url(await signer(await cleAdmin(env), charge));
   return enteteCookieAdmin(`${charge}.${signature}`, DUREE_ADMIN);
 }

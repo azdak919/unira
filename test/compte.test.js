@@ -293,6 +293,90 @@ for (const mode of ["memoire", "d1"]) {
     assert.doesNotMatch((await b.nav.appel("/compte")).texte, /href="\/admin"/);
   });
 
+  test(`[${mode}] administration : rôle admin, réinitialisation de l’accès, suppression, auteur au journal`, async (t) => {
+    t.mock.timers.enable({ apis: ["Date"], now: 1_800_000_000_000 });
+    const env = fabrique();
+    const stockage = creerStockage(env);
+    const chef = await creerCompte(env, { identifiant: "chef@exemple.ca", role: "intervenant", admin: true, nom: "Chef Admin" });
+    const samir = await creerCompte(env, { identifiant: "samir@exemple.ca", role: "intervenant", nom: "Samir Benali" });
+    for (const compte of [chef, samir]) await stockage.confirmerCourriel(compte.id, compte.identifiant, Date.now());
+    avancer(t);
+    const a = await seConnecter(env, chef, { code: await codePour(chef.cle, Date.now() + 30_000) });
+    assert.equal(a.final.lieu, "/#/intervenant/tableau");
+    await a.nav.appel("/admin");
+    const jetonDe = async (nav) => /name="jeton" value="([^"]+)"/.exec((await nav.appel("/admin")).texte)[1];
+    const agir = async (nav, action, id, extra = {}) => nav.appel("/admin", { method: "POST", champs: { jeton: await jetonDe(nav), onglet: "comptes", action, id, ...extra } });
+
+    // 1. Rôle d’administrateur : donné, puis le dernier ne peut pas être retiré.
+    assert.match((await a.nav.appel("/admin")).texte, /value="donner_admin"/);
+    assert.equal((await agir(a.nav, "donner_admin", samir.id)).statut, 303);
+    assert.equal((await stockage.parId(samir.id)).admin, 1);
+    assert.ok((await lireCompte(env, samir.id)).some((e) => e.evenement === "role_admin_accorde" && /Chef Admin/.test(e.detail)));
+    assert.equal((await agir(a.nav, "retirer_admin", samir.id)).statut, 303);
+    assert.equal((await stockage.parId(samir.id)).admin, 0);
+    const dernier = await agir(a.nav, "retirer_admin", chef.id);
+    assert.equal(dernier.statut, 400);
+    assert.match(dernier.texte, /dernier compte administrateur/);
+    assert.equal((await stockage.parId(chef.id)).admin, 1);
+
+    // 3. Le journal dit qui a agi.
+    const journal = (await a.nav.appel("/admin?onglet=journal")).texte;
+    assert.match(journal, /Rôle d’administrateur accordé<\/strong>[\s\S]*?· par Chef Admin/);
+
+    // 2. Réinitialiser l’accès : double authentification remise à zéro, sessions fermées, lien à usage unique.
+    const s = await seConnecter(env, samir, { code: await codePour(samir.cle, Date.now() + 30_000) });
+    assert.equal(s.final.lieu, "/#/intervenant/tableau");
+    const reinit = await agir(a.nav, "reinitialiser_acces", samir.id);
+    assert.equal(reinit.statut, 200);
+    assert.match(reinit.texte, /le lien est dans la fiche du compte/);
+    assert.match(reinit.texte, /Lien de réinitialisation/);
+    const apres = await stockage.parId(samir.id);
+    assert.equal(apres.totp_actif, 0);
+    assert.ok(!apres.totp_secret);
+    assert.equal((await s.nav.appel("/compte", { headers: { Accept: "text/html" } })).statut, 302);
+    const refuse = await seConnecter(env, samir);
+    assert.equal(refuse.premier.statut, 401);
+    const lien = /href="([^"]*\/reinitialiser-acces#[^"]+)"/.exec(reinit.texte)[1].replaceAll("&amp;", "&");
+    const jeton = decodeURIComponent(lien.split("#")[1]);
+    const anonyme = navigateur(env);
+    // Le jeton ne confirme pas un courriel.
+    assert.match((await anonyme.appel("/confirmer-courriel", { method: "POST", champs: { jeton } })).texte, /Lien expiré ou déjà utilisé/);
+    assert.match((await anonyme.appel("/reinitialiser-acces")).texte, /Nouveau mot de passe/);
+    const sel = selAleatoire();
+    const champs = { jeton, sel_nouveau: sel, empreinte_nouvelle: await deriver(NOUVEAU, sel), iterations: "100000" };
+    const fait = await anonyme.appel("/reinitialiser-acces", { method: "POST", champs });
+    assert.equal(fait.statut, 200);
+    assert.match(fait.texte, /Mot de passe enregistré/);
+    assert.equal((await anonyme.appel("/reinitialiser-acces", { method: "POST", champs })).statut, 400);
+    const nouvelle = await seConnecter(env, { ...samir, mot: NOUVEAU });
+    assert.equal(nouvelle.premier.lieu, "/connexion/2fa");
+    assert.ok((await lireCompte(env, samir.id)).some((e) => e.evenement === "mot_de_passe_modifie" && /réinitialisation/.test(e.detail)));
+
+    // Rôle retiré : la session d’administration ouverte par ce compte tombe.
+    await stockage.fixerAdmin(samir.id, true);
+    assert.equal((await agir(a.nav, "retirer_admin", chef.id)).statut, 303);
+    const dehors = await a.nav.appel("/admin");
+    assert.equal(dehors.statut, 303);
+    assert.equal(dehors.lieu, "/connexion?acces=admin");
+
+    // 4. Supprimer : seulement un compte refusé ou révoqué ; trace sans nom ni courriel, auteur « Accès de secours ».
+    const secours = navigateur(env);
+    await secours.appel("/connexion", { method: "POST", champs: { identifiant: env.ADMIN_USER, mot_de_passe: env.ADMIN_PASS, espace: "admin", altcha: await solutionCaptcha(env) } });
+    await stockage.fixerAdmin(samir.id, false);
+    await agir(secours, "supprimer_compte", samir.id);
+    assert.ok(await stockage.parId(samir.id), "un compte approuvé n’est pas supprimé");
+    await agir(secours, "revoquer", samir.id);
+    const supprime = await agir(secours, "supprimer_compte", samir.id);
+    assert.equal(supprime.statut, 200);
+    assert.match(supprime.texte, /Compte supprimé définitivement/);
+    assert.equal(await stockage.parId(samir.id), null);
+    assert.equal((await lireCompte(env, samir.id)).length, 0);
+    const trace = (await secours.appel("/admin?onglet=journal")).texte;
+    assert.match(trace, /Compte supprimé<\/strong>[\s\S]*?· par Accès de secours/);
+    const ligneSupp = trace.split("<li>").find((ligne) => ligne.includes("Compte supprimé</strong>"));
+    assert.doesNotMatch(ligneSupp, /samir|Samir/);
+  });
+
   test(`[${mode}] la porte de secours ADMIN_USER / ADMIN_PASS reste ouverte`, async () => {
     const env = fabrique();
     const nav = navigateur(env);

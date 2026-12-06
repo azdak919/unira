@@ -58,3 +58,7 @@ CREATE TABLE IF NOT EXISTS signalements_pieces (
   fournisseur TEXT,
   reference TEXT
 );
+
+-- Auteur des actions d’administration (nom du compte administrateur, ou « Accès de secours »).
+-- Le Worker vérifie la colonne avant de l’ajouter ; à la main, ne l’exécuter qu’une fois.
+ALTER TABLE journal_activite ADD COLUMN auteur TEXT;
