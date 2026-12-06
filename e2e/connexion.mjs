@@ -119,6 +119,11 @@ async function parcours(nom, options) {
   });
   await page.goto(`${ORIGINE}/connexion`, { waitUntil: "domcontentloaded" });
   await page.waitForSelector("#formulaire-connexion");
+  const onglet = (await page.locator("#onglet-connexion").innerText()).trim();
+  verifier(onglet === "Connexion", `${nom} : l’onglet du sélecteur s’appelle Connexion (pas « Se connecter »)`);
+  const nbSeConnecter = await page.locator("main button, main a").evaluateAll((els) => els.filter((e) => e.textContent.trim() === "Se connecter").length);
+  verifier(nbSeConnecter === 1, `${nom} : un seul bouton « Se connecter » (${nbSeConnecter})`);
+  verifier(await page.locator(".bouton-nip").count() === 0, `${nom} : sans NIP, pas de bouton de déverrouillage`);
   await page.check('input[name=espace][value=membre]');
   await page.fill("#identifiant-connexion", env.DEMO_USER);
   await page.fill("#mot-connexion", env.DEMO_PASS);
@@ -141,9 +146,63 @@ async function parcours(nom, options) {
   await contexte.close();
 }
 
+async function parcoursNip() {
+  const contexte = await navigateur.newContext({
+    viewport: { width: 412, height: 915 },
+    isMobile: true,
+    hasTouch: true,
+    locale: "fr-CA",
+    colorScheme: "light",
+  });
+  const page = await contexte.newPage();
+  await page.goto(`${ORIGINE}/connexion`, { waitUntil: "domcontentloaded" });
+  await page.waitForSelector("#formulaire-connexion");
+  await page.check("input[name=espace][value=membre]");
+  await page.fill("#identifiant-connexion", env.DEMO_USER);
+  await page.fill("#mot-connexion", env.DEMO_PASS);
+  await page.click("#formulaire-connexion button[type=submit]");
+  await page.waitForFunction(() => location.pathname === "/" && location.hash.includes("/membre/accueil"), null, { timeout: 20000 });
+  const choix = await page.evaluate(async () => {
+    const reponse = await fetch("/appareil/nip", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ nip: "482915", confirmation: "482915" }),
+    });
+    return reponse.status;
+  });
+  verifier(choix === 200, `nip : le NIP est enregistré (${choix})`);
+  await page.evaluate(async () => {
+    const form = document.createElement("form");
+    form.method = "post";
+    form.action = "/deconnexion";
+    document.body.append(form);
+    form.submit();
+  });
+  await page.waitForURL("**/connexion**", { timeout: 10000 });
+  await page.goto(`${ORIGINE}/connexion`, { waitUntil: "domcontentloaded" });
+  const bouton = page.locator("a.bouton-nip");
+  verifier(await bouton.count() === 1, "nip : le bouton Déverrouiller avec mon NIP est affiché");
+  verifier(await bouton.innerText().then((tx) => /Déverrouiller avec mon NIP/.test(tx)), "nip : le libellé du bouton principal est visible");
+  const href = await bouton.getAttribute("href");
+  verifier(href === "/app/", `nip : le bouton mène au NIP (${href})`);
+  const repli = page.locator("details.repli-identifiants");
+  verifier(await repli.count() === 1, "nip : le mot de passe est dans un repli");
+  verifier(await repli.evaluate((el) => !el.open), "nip : le repli du mot de passe est fermé");
+  const avant = await bouton.boundingBox();
+  await repli.locator("summary").click();
+  verifier(await repli.evaluate((el) => el.open), "nip : le repli s’ouvre");
+  await page.waitForSelector("#formulaire-connexion");
+  const apres = await page.locator("#formulaire-connexion button[type=submit]").boundingBox();
+  verifier(avant && apres && avant.y < apres.y, "nip : le bouton NIP est au-dessus du formulaire");
+  const nbSeConnecter = await page.locator("main button, main a").evaluateAll((els) => els.filter((e) => e.textContent.trim() === "Se connecter").length);
+  verifier(nbSeConnecter === 1, `nip : un seul bouton « Se connecter » (${nbSeConnecter})`);
+  await contexte.close();
+}
+
 try {
   await parcours("mobile-412", { viewport: { width: 412, height: 915 }, isMobile: true, hasTouch: true });
   await parcours("bureau", { viewport: { width: 1280, height: 800 } });
+  await parcoursNip();
 } finally {
   await navigateur.close();
   serveur.close();

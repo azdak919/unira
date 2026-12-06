@@ -22,11 +22,12 @@ const CHAINES_ALTCHA = {
 // À la connexion, l’antirobot est automatique : une ligne d’état, pas une case à cocher.
 const CHAINES_ALTCHA_CONNEXION = {
   ...CHAINES_ALTCHA,
-  label: "Protection antirobot",
-  verifying: "Protection antirobot : vérification…",
-  verified: "Protection antirobot : vérifiée",
-  error: "Protection antirobot : échec. Rechargez la page.",
-  expired: "Protection antirobot : expirée. Rechargez la page.",
+  // Libellés d’état vides : le widget reste actif, sans ligne « vérifiée » à l’écran.
+  label: "",
+  verifying: "",
+  verified: "",
+  error: "La vérification antirobot a échoué. Rechargez la page.",
+  expired: "La vérification antirobot a expiré. Rechargez la page.",
 };
 
 const VARS_SOMBRE = `
@@ -55,6 +56,7 @@ const VARS_SOMBRE = `
         --altcha-color-error-text: #fecdd3;
 `;
 
+const ICONE_CADENAS = `<svg class="icone-nip" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="11" width="18" height="11" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>`;
 const ICONE_LUNE = `<svg class="icone-theme icone-lune" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>`;
 const ICONE_SOLEIL = `<svg class="icone-theme icone-soleil" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="2"/><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M12 2.4v2.2M12 19.4v2.2M4.7 4.7l1.6 1.6M17.7 17.7l1.6 1.6M2.4 12h2.2M19.4 12h2.2M4.7 19.3l1.6-1.6M17.7 6.3l1.6-1.6"/></svg>`;
 
@@ -171,7 +173,7 @@ const STYLE = `
       font-weight: 600;
       letter-spacing: -0.03em;
     }
-    .mention, .aide, .bandeau, small { color: var(--muted-foreground); }
+    .mention, .aide, small { color: var(--muted-foreground); }
     a { color: var(--md-sys-color-primary); }
     .pied-licence { margin: 0; color: var(--muted-foreground); font-size: 0.75rem; text-align: center; }
     .pied-licence a { color: inherit; }
@@ -276,30 +278,77 @@ const STYLE = `
       button.secondaire:hover { background: color-mix(in srgb, var(--prune) 8%, var(--card)); }
       button.danger:hover { background: var(--erreur-fond); }
       .bouton-theme:hover { background: var(--muted); color: var(--foreground); }
+      .onglets button:hover { background: color-mix(in srgb, var(--foreground) 6%, transparent); color: var(--foreground); }
+      .onglets button[aria-selected="true"]:hover { background: color-mix(in srgb, var(--foreground) 10%, var(--muted)); }
     }
     @media (prefers-reduced-motion: reduce) {
       button, .lien-bouton, .bouton-theme { transition: none; }
     }
+    /* Sélecteur segmenté : un seul encadré, deux segments côte à côte, même sur petit écran. */
     .onglets {
       display: grid;
       grid-template-columns: 1fr 1fr;
-      gap: 0.375rem;
+      gap: 0;
       margin: 0 0 1rem;
+      padding: 0.25rem;
+      border: 1px solid var(--border);
+      border-radius: var(--rayon-controle);
+      background: var(--muted);
     }
     .onglets button {
       margin: 0;
+      min-width: 0;
+      padding: 0.5rem 0.5rem;
       background: transparent;
-      color: var(--foreground);
-      border: 1px solid var(--border);
+      color: var(--muted-foreground);
+      border: 0;
+      border-radius: 0.5rem;
       white-space: normal;
-      font-size: 0.9375rem;
+      font-size: 0.875rem;
     }
     /* L’onglet choisi est une marche de surface : le prune reste au bouton d’envoi. */
     .onglets button[aria-selected="true"] {
+      background: color-mix(in srgb, var(--foreground) 10%, var(--muted));
+      color: var(--foreground);
+      border-color: transparent;
+    }
+    .onglets button:active { background: color-mix(in srgb, var(--foreground) 6%, transparent); color: var(--foreground); }
+    .onglets button[aria-selected="true"]:active { background: color-mix(in srgb, var(--foreground) 10%, var(--muted)); }
+    .bouton-nip {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.5rem;
+      margin: 0 0 1.25rem;
+      padding-inline: 1.25rem;
+    }
+    .bouton-nip svg {
+      width: 1.25rem;
+      height: 1.25rem;
+      flex: none;
+      margin-inline-start: 0.25rem;
+    }
+    .bouton-nip span { margin-inline-end: 0.25rem; }
+    .repli-identifiants { margin: 0; border: 0; background: transparent; }
+    .repli-identifiants > summary {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 2.75rem;
+      margin: 0;
+      padding: 0.5rem 1.25rem;
+      border: 1px solid var(--border);
+      border-radius: 999px;
       background: var(--muted);
       color: var(--foreground);
-      border-color: var(--input);
+      font-weight: 600;
+      list-style: none;
+      cursor: pointer;
+      text-align: center;
     }
+    .repli-identifiants > summary::-webkit-details-marker { display: none; }
+    .repli-identifiants > summary::marker { content: ""; }
+    .repli-identifiants[open] > summary { margin-bottom: 1rem; }
     .erreur, .succes, [data-retour]:not(:empty) {
       margin: 0 0 0.75rem;
       padding: 0.75rem 0.75rem;
@@ -310,7 +359,7 @@ const STYLE = `
     .erreur, [data-retour]:not(:empty) { background: var(--erreur-fond); color: var(--erreur-texte); }
     .succes { background: var(--succes-fond); color: var(--succes-texte); }
     [data-retour]:empty { display: none; }
-    .bandeau, .avis {
+    .avis {
       margin: 1rem 0 0;
       padding: 0.5rem 0.75rem;
       border-radius: var(--rayon-champ);
@@ -322,12 +371,19 @@ const STYLE = `
     .note { margin: 0.75rem 0 0; font-size: 0.875rem; }
     altcha-widget { display: block; width: 100%; margin: 0 0 1rem; }
     .altcha { max-width: 100%; width: 100%; border-radius: 0.75rem; }
-    /* Connexion : pas de case ni de cadre, une petite ligne d’état. */
-    .altcha-discret { margin: -0.25rem 0 0.75rem; }
-    .altcha-discret .altcha { border: 0; background: transparent; box-shadow: none; }
-    .altcha-discret .altcha-main { padding: 0; gap: 0.375rem; min-height: 0; }
+    /* Connexion : widget actif mais hors écran ; les erreurs s’affichent sous le formulaire. */
+    .altcha-discret {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
     .altcha-discret .altcha-checkbox { display: none; }
-    .altcha-discret .altcha-label { color: var(--muted-foreground); font-size: 0.8125rem; font-weight: 400; cursor: default; }
     .normes summary {
       display: flex;
       align-items: center;
@@ -455,7 +511,6 @@ const STYLE = `
         padding: calc(env(safe-area-inset-top, 0px) + 0.5rem) max(0.5rem, env(safe-area-inset-right, 0px)) calc(1.5rem + env(safe-area-inset-bottom, 0px)) max(0.5rem, env(safe-area-inset-left, 0px));
       }
       .carte { padding: 1.25rem clamp(0.75rem, 3vw, 1rem) 1rem; }
-      .onglets { grid-template-columns: 1fr; }
       .entete button, .actions button, .confirmer button, .confirmer summary { width: 100%; max-width: none; }
       .confirmer { flex-basis: 100%; }
     }
@@ -544,11 +599,6 @@ function coquille({ titre, corps, feuilles = "", scripts = "" }) {
 </html>`;
 }
 
-function bandeau(stockageTemporaire) {
-  if (!stockageTemporaire) return "";
-  return `<p class="bandeau">Stockage temporaire : les demandes restent dans la mémoire de cette instance.</p>`;
-}
-
 function texteAlerte(erreur, vue) {
   if (erreur === "identifiants") return "Identifiant ou mot de passe incorrect.";
   if (erreur === "attente") return "Votre demande de compte est en attente d’approbation. Vous pourrez vous connecter ici dès qu’elle aura été approuvée.";
@@ -627,7 +677,6 @@ export function htmlConnexion({
   vue = "connexion",
   valeurs = {},
   origine = "",
-  stockageTemporaire = false,
   inscriptionsOuvertes = true,
   appli = false,
   avisNip = "",
@@ -648,9 +697,10 @@ export function htmlConnexion({
   const avisOublie = !texte && avisNip === "oublie"
     ? `<p class="succes" role="status">Ce téléphone a oublié votre NIP. Connectez-vous avec votre mot de passe.</p>`
     : "";
-  const lienNip = nipDisponible && !vueDemande
-    ? `<p class="note"><a href="/app/">Déverrouiller avec mon NIP</a></p>`
+  const boutonNip = nipDisponible
+    ? `<a class="lien-bouton bouton-nip" href="/app/">${ICONE_CADENAS}<span>Déverrouiller avec mon NIP</span></a>`
     : "";
+  const ouvrirIdentifiants = Boolean(texte || sessionExpiree || avisNip || demandeEnregistree || vueDemande);
   const succes = !texte && demandeEnregistree
     ? `<p class="succes" role="status">Demande enregistrée. Vous pourrez vous connecter ici dès qu’elle aura été approuvée.</p>`
     : "";
@@ -695,10 +745,11 @@ export function htmlConnexion({
     ${htmlEnteteCarte()}
     <p class="mention">Démonstration protégée — données fictives</p>
     <h1 id="titre-connexion">${vueDemande ? "Demander un compte" : "Connexion"}</h1>
-    ${alerte}${avisSession}${avisOublie}${succes}${lienNip}
-    ${appli && !nipDisponible && !vueDemande ? `<p class="note">Première fois dans l’application&nbsp;? Connectez-vous avec votre mot de passe : vous choisirez ensuite un NIP à 6 chiffres pour ce téléphone.</p>` : ""}
+    ${alerte}${avisSession}${avisOublie}${succes}
+    ${boutonNip}
+    ${nipDisponible ? `<details class="repli-identifiants"${ouvrirIdentifiants ? " open" : ""}><summary>Utiliser mon mot de passe</summary><div class="repli-corps">` : ""}
     <div class="onglets" role="tablist" aria-label="Connexion ou demande de compte">
-      <button type="button" id="onglet-connexion" role="tab" aria-selected="${vueDemande ? "false" : "true"}" aria-controls="panneau-connexion">Se connecter</button>
+      <button type="button" id="onglet-connexion" role="tab" aria-selected="${vueDemande ? "false" : "true"}" aria-controls="panneau-connexion">Connexion</button>
       <button type="button" id="onglet-demande" role="tab" aria-selected="${vueDemande ? "true" : "false"}" aria-controls="panneau-demande">Demander un compte</button>
     </div>
     <div id="panneau-connexion" role="tabpanel" aria-labelledby="onglet-connexion"${vueDemande ? " hidden" : ""}>
@@ -727,14 +778,13 @@ export function htmlConnexion({
         <altcha-widget id="altcha-connexion" class="altcha-discret" auto="onload" challengeurl="/captcha" workerurl="${worker}" workers="1" hidefooter hidelogo name="altcha" strings="${chainesConnexion}"></altcha-widget>
         <p data-retour role="status"></p>
         <button type="submit">Se connecter</button>
-        <p class="note">Pas encore de compte&nbsp;? Un intervenant peut le créer avec vous, sur place.</p>
       </form>
       <noscript><p class="note">La connexion et la demande de compte ont besoin de JavaScript : la vérification antirobot se fait dans le navigateur.</p></noscript>
     </div>
     <div id="panneau-demande" role="tabpanel" aria-labelledby="onglet-demande"${vueDemande ? "" : " hidden"}>
       ${formulaireDemande}
     </div>
-    ${bandeau(stockageTemporaire)}
+    ${nipDisponible ? "</div></details>" : ""}
   </main>
   <div class="pour-organismes">
     <details class="autres">

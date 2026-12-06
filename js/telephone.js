@@ -128,7 +128,7 @@ export function suggeresTelephone({ contacts = [], recents = [], intervenants = 
     return cle.length === 11 && cle.startsWith("1") ? cle.slice(1) : cle;
   };
   const connus = new Map((contacts || []).map((contact) => [cleDe(contact.numero), contact]).filter(([cle]) => cle));
-  const ajouter = (item) => {
+  const ajouter = (item, recent = false) => {
     const numero = String(item?.numero || "").trim();
     if (!numero) return;
     const normalise = cleDe(numero);
@@ -142,9 +142,10 @@ export function suggeresTelephone({ contacts = [], recents = [], intervenants = 
       lien: confiance ? "" : String(item.lien || connu?.lien || [item.role, item.organisme].filter(Boolean).join(", ")).trim(),
       numero,
       confiance,
+      recent,
     });
   };
-  for (const appel of recents) ajouter(appel);
+  for (const appel of recents) ajouter(appel, true);
   for (const contact of contacts) ajouter(contact);
   for (const intervenant of intervenants) ajouter(intervenant);
   return liste;
@@ -155,13 +156,18 @@ function htmlSuggeres(suggeres, { suspendu = false } = {}) {
   const lignes = (suggeres || []).map((item) => {
     const nom = echapper(item.nom);
     const numero = echapper(item.numero);
+    const numeroFormate = formaterNumeroNA(item.numero);
+    const titreEstNumero = memeNumero(item.nom, item.numero);
     const lien = item.confiance
       ? htmlEtiquetteConfiance()
-      : (item.lien && item.lien !== item.nom ? `<span class="tel-suggere-lien">${echapper(item.lien)}</span>` : "");
+      : (item.lien && item.lien !== item.nom
+        ? `<span class="tel-suggere-lien">${echapper(item.lien)}</span>`
+        : (titreEstNumero && item.recent ? `<span class="tel-suggere-lien">Appel récent</span>` : ""));
+    const numeroHtml = titreEstNumero ? "" : `<span class="tel-numero-ligne">${echapper(numeroFormate)}</span>`;
     return `<md-list-item type="button" class="tel-suggere${item.confiance ? " tel-suggere-confiance" : ""}" data-composer-numero="${echapper(item.numero)}" data-appel-nom="${nom}" data-nom="${nom}" data-lien="${echapper(item.lien || "")}" data-numero="${numero}">
       <span slot="start">${avatar(item.nom)}</span>
       <div slot="headline" class="tel-nom">${nom}</div>
-      <div slot="supporting-text" class="tel-suggere-detail">${lien}<span class="tel-numero-ligne">${echapper(formaterNumeroNA(item.numero))}</span></div>
+      <div slot="supporting-text" class="tel-suggere-detail">${lien}${numeroHtml}</div>
       <md-icon-button slot="end" class="tel-suggere-appel" data-composer-numero="${echapper(item.numero)}" data-appel-nom="${nom}" aria-label="Appeler ${nom}"${bloque}>${iconeTelephone("appeler")}</md-icon-button>
     </md-list-item>`;
   }).join("");
@@ -419,14 +425,15 @@ export function htmlClavierTelephone({ numero = "", suspendu = false, mobile = f
     // Petit écran : suggestions en haut, pavé en pilules dans un panneau ancré en bas, bouton « Appeler » allongé.
     const vide = !nettoyerNumero(numero);
     const pave = touches.replaceAll("</button>", `<md-ripple></md-ripple></button>`);
+    const effacerBloque = suspendu || vide ? " disabled" : "";
     return `<section class="composeur tel-clavier tel-clavier-materiel" id="composeur" aria-labelledby="clavier-titre">
     <h2 class="sr-only" id="clavier-titre">Clavier</h2>
     ${htmlSuggeres(suggeres, { suspendu })}
     <div class="tel-pave">
-      <div class="tel-affichage"${vide ? " hidden" : ""}>
+      <div class="tel-affichage">
         <label class="sr-only" for="numero-compose">Numéro à appeler</label>
         <input id="numero-compose" class="tel-champ" inputmode="none" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="24" value="${echapper(formaterNumeroNA(numero))}"${bloque}>
-        <md-icon-button class="tel-effacer" data-effacer-touche aria-label="Effacer le dernier chiffre"${bloque}>${iconeTelephone("effacer")}</md-icon-button>
+        <md-icon-button class="tel-effacer${vide ? " tel-effacer-vide" : ""}" data-effacer-touche aria-label="Effacer le dernier chiffre"${vide ? ' aria-hidden="true"' : ""}${effacerBloque}>${iconeTelephone("effacer")}</md-icon-button>
       </div>
       <p class="sr-only" id="numero-annonce" role="status"></p>
       <div class="tel-touches" role="group" aria-label="Clavier téléphonique">${pave}</div>

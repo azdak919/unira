@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 
 import { onRequest } from "../functions/_middleware.js";
+import { htmlConnexion } from "../functions/lib/pages.js";
 import { avecCaptcha } from "./aide-captcha.js";
 
 const ORIGINE = "https://unira.exemple";
@@ -73,7 +74,10 @@ test("sans cookie, un document redirige vers la connexion et un fichier reste fe
   assert.match(page.texte, /Accès usager/);
   assert.match(page.texte, /Accès intervenant/);
   assert.match(page.texte, />Identifiant ou courriel/);
-  assert.match(page.texte, /Un intervenant peut le créer avec vous/);
+  assert.doesNotMatch(page.texte, /Un intervenant peut le créer avec vous/);
+  assert.doesNotMatch(page.texte, /Protection antirobot : vérifiée/);
+  assert.doesNotMatch(page.texte, /Stockage temporaire/);
+  assert.doesNotMatch(page.texte, /mémoire de cette instance/);
   assert.match(page.texte, /type="text"[^>]*autocomplete="username"/);
   assert.doesNotMatch(page.texte, /Espace personnel de Mathieu Bérubé/);
   assert.doesNotMatch(page.texte, /Espace d’accompagnement — Maison des Berges/);
@@ -101,6 +105,37 @@ test("sans cookie, un document redirige vers la connexion et un fichier reste fe
   assert.match(carte, /name="espace" value="admin"/);
   assert.doesNotMatch(page.texte, /ne touche pas à l’argent/);
   assert.doesNotMatch(page.texte, /vous appartiennent/);
+});
+
+test("le NIP enregistré devient le bouton principal, et « Se connecter » n’apparaît qu’une fois", () => {
+  const sans = htmlConnexion({});
+  const carteSans = sans.slice(0, sans.indexOf("</main>"));
+  assert.doesNotMatch(sans, /Déverrouiller avec mon NIP/);
+  assert.doesNotMatch(sans, /Utiliser mon mot de passe/);
+  assert.doesNotMatch(sans, /Un intervenant peut le créer avec vous/);
+  assert.doesNotMatch(sans, /Première fois dans l’application/);
+  assert.doesNotMatch(sans, /Protection antirobot : vérifiée/);
+  assert.equal([...carteSans.matchAll(/>Se connecter</g)].length, 1);
+  assert.match(carteSans, /id="onglet-connexion"[^>]*>Connexion</);
+  assert.match(carteSans, /<button type="submit">Se connecter<\/button>/);
+  assert.match(sans, /\.onglets \{[^}]*grid-template-columns: 1fr 1fr;/);
+  assert.doesNotMatch(sans, /@media \(max-width: 40rem\)[\s\S]*\.onglets \{[^}]*grid-template-columns: 1fr/);
+
+  const avec = htmlConnexion({ nipDisponible: true });
+  const avantFormulaire = avec.slice(0, avec.indexOf('id="formulaire-connexion"'));
+  assert.match(avantFormulaire, /class="lien-bouton bouton-nip"/);
+  assert.match(avantFormulaire, /Déverrouiller avec mon NIP/);
+  assert.ok(avantFormulaire.indexOf("Déverrouiller avec mon NIP") < avantFormulaire.indexOf("Utiliser mon mot de passe"));
+  assert.match(avec, /<details class="repli-identifiants">/);
+  assert.doesNotMatch(avec, /<details class="repli-identifiants"[^>]*\sopen[\s>]/);
+  assert.match(avec, /<button type="submit">Se connecter<\/button>/);
+  assert.equal([...avec.slice(0, avec.indexOf("</main>")).matchAll(/>Se connecter</g)].length, 1);
+
+  const ouvert = htmlConnexion({ nipDisponible: true, erreur: "identifiants" });
+  assert.match(ouvert, /<details class="repli-identifiants" open>/);
+  const demande = htmlConnexion({ nipDisponible: true, vue: "demande" });
+  assert.match(demande, /<details class="repli-identifiants" open>/);
+  assert.match(demande, /Déverrouiller avec mon NIP/);
 });
 
 test("le tiroir des normes est fermé sous la carte et explique chaque repère", async () => {

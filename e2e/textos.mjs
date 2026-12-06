@@ -288,9 +288,13 @@ for (const [largeur, hauteur] of [[320, 640], [360, 640], [360, 740], [390, 844]
         return r.top < -1 || r.bottom > document.documentElement.clientHeight + 1;
       }) || [...document.querySelectorAll(".tel-suggere")].filter((el) => !el.hidden).some((el) => {
         const r = el.getBoundingClientRect();
-        const visible = Math.min(r.bottom, pave.top) - r.top;
-        const sous = r.bottom - pave.top;
-        return visible > 12 && sous > 12;
+        const visible = Math.min(r.bottom, sugg.bottom, pave.top) - Math.max(r.top, sugg.top);
+        if (visible <= 12 || r.bottom <= pave.top + 1) return false;
+        // Une ligne qui dépasse seulement dans le défilement (overflow) n’est pas coupée par le pavé.
+        const x = r.left + Math.min(24, r.width / 2);
+        const y = pave.top + 8;
+        const dessus = document.elementFromPoint(x, y);
+        return !!(dessus && (el === dessus || el.contains(dessus)));
       }),
       jointif: Math.abs(sugg.bottom - pave.top) <= 2,
       remplit: sugg.top <= 200 && appel.bottom <= barre.top + 2 && sugg.height + pave.height > 200,
@@ -298,6 +302,11 @@ for (const [largeur, hauteur] of [[320, 640], [360, 640], [360, 740], [390, 844]
       titre: titre && !titre.hidden ? titre.textContent.trim() : "",
       plus: Boolean(document.querySelector(".tel-touche-plus")),
       ancienneBarre: Boolean(document.querySelector("button.tel-appeler, .tel-appel-vert")),
+      affichage: (() => {
+        const el = document.querySelector(".tel-affichage");
+        const r = el.getBoundingClientRect();
+        return { h: Math.round(r.height), visible: r.height > 0 && getComputedStyle(el).display !== "none" && !el.hidden };
+      })(),
     };
   });
   verifier(!m.carte && m.touches === 12, `${largeur} px ${theme} : clavier sans carte, douze touches`);
@@ -308,6 +317,7 @@ for (const [largeur, hauteur] of [[320, 640], [360, 640], [360, 740], [390, 844]
   verifier(m.titre === "Suggérés" && m.suggeres >= 3, `${largeur} px ${theme} : section Suggérés avec ${m.suggeres} contacts`);
   verifier(m.plus && /0 0$/.test(m.rayonPave) === false, `${largeur} px ${theme} : le 0 porte un + et le pavé a les coins arrondis en haut (${m.rayonPave})`);
   verifier(m.jointif && m.remplit && !m.pageDefile && !m.rogne, `${largeur} px ${theme} : la liste et le pavé occupent la hauteur, sans défilement de page ni élément coupé`);
+  verifier(m.affichage.visible && m.affichage.h === 56, `${largeur} px ${theme} : la ligne de composition est visible à vide, hauteur fixe ${m.affichage.h} px`);
   await contexte.close();
 }
 {
@@ -318,7 +328,7 @@ for (const [largeur, hauteur] of [[320, 640], [360, 640], [360, 740], [390, 844]
   for (const touche of "726") await page.click(`[data-touche="${touche}"]`);
   const t9 = await noms();
   verifier(t9.includes("Samira Nguyen") && !t9.includes("Atelier du Quai") && !t9.includes("Clinique du Quai"), `T9 726 (SAM) ne garde que Samira (${t9.join(", ")})`);
-  verifier(await page.inputValue("#numero-compose") === "726" && await page.evaluate(() => !document.querySelector(".tel-affichage").hidden), "le numéro tapé s’affiche en grand au-dessus du pavé");
+  verifier(await page.inputValue("#numero-compose") === "726" && await page.evaluate(() => document.querySelector(".tel-affichage").getBoundingClientRect().height > 0), "le numéro tapé s’affiche en grand au-dessus du pavé");
   await page.click("[data-effacer-touche]");
   await page.click("[data-effacer-touche]");
   await page.click("[data-effacer-touche]");
@@ -359,6 +369,40 @@ for (const [largeur, hauteur] of [[320, 640], [360, 640], [360, 740], [390, 844]
   await page.waitForTimeout(650);
   await page.mouse.up();
   verifier(await page.inputValue("#numero-compose") === "+", "un appui long sur 0 saisit le plus");
+  await contexte.close();
+}
+{
+  const { contexte, page } = await ouvrir(412, 915, "light", "telephone/clavier", "#composeur");
+  const mesurer = () => page.evaluate(() => {
+    const pave = document.querySelector(".tel-pave").getBoundingClientRect();
+    const liste = document.querySelector(".tel-suggeres").getBoundingClientRect();
+    const affichage = document.querySelector(".tel-affichage").getBoundingClientRect();
+    return {
+      paveTop: Math.round(pave.top),
+      listeBottom: Math.round(liste.bottom),
+      listeTop: Math.round(liste.top),
+      affichageH: Math.round(affichage.height),
+    };
+  });
+  const vide = await mesurer();
+  await page.click('[data-touche="6"]');
+  const rempli = await mesurer();
+  await page.click("[data-effacer-touche]");
+  const apres = await mesurer();
+  const sautPave = Math.max(Math.abs(vide.paveTop - rempli.paveTop), Math.abs(rempli.paveTop - apres.paveTop));
+  const sautListe = Math.max(Math.abs(vide.listeBottom - rempli.listeBottom), Math.abs(rempli.listeBottom - apres.listeBottom), Math.abs(vide.listeTop - rempli.listeTop), Math.abs(rempli.listeTop - apres.listeTop));
+  verifier(vide.affichageH === 56 && rempli.affichageH === 56 && apres.affichageH === 56, `ligne de composition à hauteur fixe (vide ${vide.affichageH}, saisi ${rempli.affichageH}, effacé ${apres.affichageH})`);
+  verifier(sautPave === 0 && sautListe === 0, `aucun saut de mise en page entre vide, saisie et effacement (pavé ${sautPave} px, liste ${sautListe} px)`);
+  for (const touche of "418555") await page.click(`[data-touche="${touche}"]`);
+  verifier(await page.inputValue("#numero-compose") === "418 555", "numéro prêt pour l’appui long sur effacer");
+  const effacer = page.locator("[data-effacer-touche]");
+  await effacer.hover();
+  await page.mouse.down();
+  await page.waitForTimeout(1200);
+  await page.mouse.up();
+  await page.waitForTimeout(200);
+  verifier(await page.inputValue("#numero-compose") === "", "un appui long sur effacer vide le numéro");
+  verifier(await page.locator("#appel-plein[open]").count() === 0, "l’appui long jusqu’à vide ne déclenche aucun appel");
   await contexte.close();
 }
 

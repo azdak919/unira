@@ -2,6 +2,7 @@
    Courriel, messagerie texte, notes, partage et jeton de pièce d’identité. */
 
 import { qrcode } from "../vendor/qrcode/qrcode.js";
+import { ajouterEntree } from "./journal-acces.js";
 import {
   ajouterDocument,
   nouvelId,
@@ -463,8 +464,28 @@ export function demanderAccesElement(personnes, personneId, champs, moment) {
     date: moment.date,
     heure: moment.heure,
   };
+  if (champs.intervenant?.nom) {
+    const { id = "", nom, organisme = "", role = "" } = champs.intervenant;
+    demande.intervenant = { id, nom, organisme, role };
+  }
   personne.demandesAcces.unshift(demande);
+  journaliserDemandeElement(personne, demande, "demande", moment, "intervenant");
   return { ok: true, personne, demande };
+}
+
+const MODULE_DE_ELEMENT = { note: "notes", "rendez-vous": "agenda", document: "coffre" };
+
+function journaliserDemandeElement(personne, demande, action, moment, par) {
+  const qui = demande.intervenant || {};
+  ajouterEntree(personne, {
+    action,
+    par,
+    date: moment.date,
+    heure: moment.heure || "00:00",
+    qui: { id: qui.id || "", nom: qui.nom || "", organisme: qui.organisme || (demande.demandeur === "tiers" ? libelleTiers(demande.tiersType) : ""), role: qui.role || "" },
+    module: MODULE_DE_ELEMENT[demande.elementType] || null,
+    accesId: demande.id,
+  });
 }
 
 export function repondreDemandeElement(personnes, demandeId, decision, moment) {
@@ -474,6 +495,7 @@ export function repondreDemandeElement(personnes, demandeId, decision, moment) {
     if (demande.statut !== "en-attente") return { ok: false, erreur: "deja", personne, demande };
     if (decision === "refuser") {
       demande.statut = "refusee";
+      journaliserDemandeElement(personne, demande, "refus", moment, "usager");
       return { ok: true, personne, demande };
     }
     if (decision !== "accepter") return { ok: false, erreur: "decision" };
@@ -486,6 +508,7 @@ export function repondreDemandeElement(personnes, demandeId, decision, moment) {
     }, moment);
     if (!partage.ok) return partage;
     demande.statut = "acceptee";
+    journaliserDemandeElement(personne, demande, "acceptation", moment, "usager");
     return { ok: true, personne, demande };
   }
   return { ok: false, erreur: "introuvable" };

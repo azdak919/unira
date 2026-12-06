@@ -242,7 +242,8 @@ test("la page de connexion montre la demande, ALTCHA en français et une politiq
   assert.match(page.texte, /src="\/vendor\/altcha\/altcha\.js"/);
   assert.match(page.texte, /src="\/js\/connexion-compte\.js"/);
   assert.doesNotMatch(page.texte, /src="https?:/);
-  assert.match(page.texte, /Stockage temporaire/);
+  assert.doesNotMatch(page.texte, /Stockage temporaire/);
+  assert.doesNotMatch(page.texte, /mémoire de cette instance/);
   assert.match(page.texte, /aria-label="Copyleft"/);
   assert.match(page.texte, /Charles Tison/);
   assert.doesNotMatch(page.texte, /tison\.pro|azdak-qc@proton\.me/i);
@@ -584,7 +585,7 @@ test("le propriétaire approuve, refuse, révoque, et la session du compte suit 
   assert.equal(ferme.reponse.headers.get("location"), "/connexion?acces=admin");
 });
 
-test("D1 conserve le HMAC, prévient le propriétaire et masque le bandeau", async () => {
+test("D1 conserve le HMAC et prévient le propriétaire", async () => {
   const base = await fauxD1();
   const appels = [];
   const attentes = [];
@@ -726,7 +727,8 @@ test("la page de connexion lance l’antirobot seule, sans case à cocher", asyn
   const formulaire = page.texte.slice(page.texte.indexOf('id="formulaire-connexion"'), page.texte.indexOf("</form>", page.texte.indexOf('id="formulaire-connexion"')));
   assert.match(formulaire, /id="formulaire-connexion"[^>]*novalidate/);
   assert.match(formulaire, /<altcha-widget id="altcha-connexion" class="altcha-discret" auto="onload" challengeurl="\/captcha"/);
-  assert.match(formulaire, /Protection antirobot : vérifiée/);
+  assert.match(formulaire, /&quot;verified&quot;:&quot;&quot;/);
+  assert.doesNotMatch(formulaire, /Protection antirobot : vérifiée/);
   assert.doesNotMatch(formulaire, /Je ne suis pas un robot/);
   assert.doesNotMatch(formulaire, /Vérification en cours/);
   assert.match(formulaire, /&quot;waitAlert&quot;:&quot;&quot;/);

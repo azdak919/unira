@@ -204,14 +204,14 @@ test("l’intervenant retire son accès, et le consentement déjà donné garde 
   const index = readFileSync(new URL("../index.html", import.meta.url), "utf8");
   assert.match(page, /Me retirer cet accès/);
   assert.match(index, /Retirer mon accès/);
-  assert.match(page, /acces-carte-intervenant/);
+  assert.match(readFileSync(new URL("../js/acces-ui.js", import.meta.url), "utf8"), /acces-carte-intervenant/);
   const ui = readFileSync(new URL("../js/consentement-ui.js", import.meta.url), "utf8");
   assert.match(ui, /Déjà donné de vive voix/);
   assert.match(ui, /id="consentement-lieu"/);
   assert.match(ui, /id="consentement-date"/);
   assert.match(ui, /id="consentement-heure"/);
   assert.match(ui, /id="consentement-note"/);
-  assert.match(ui, /Accès couverts par ce consentement/);
+  assert.match(ui, /legende: "Modules"/);
   assert.match(index, /id="signaler-bogue"/);
   assert.match(index, /aria-label="Signaler un problème"/);
   assert.match(index, /id="appel-plein"/);

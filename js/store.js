@@ -4,6 +4,19 @@
 
 import { ACCES_STANDARDS } from "./choix.js";
 import { assurerTextosVocaux } from "./vocal-textos.js";
+import {
+  IDS_MODULES,
+  PERSONNEL_PARTENAIRES,
+  accesNominatif,
+  depuisAnciensElements,
+  modulesDeAcces,
+  moduleAutorise,
+  accesPourModule,
+  normaliserModules,
+  phraseModules,
+  trouverIntervenant,
+} from "./acces-modules.js";
+import { ajouterEntree, sceller } from "./journal-acces.js";
 import { genererPdfConsentement } from "./pdf-consentement.js";
 import {
   REGLAGES_CYCLE_DEFAUT,
@@ -42,10 +55,12 @@ export function nouvelId(prefixe) {
 }
 
 export function personnesInitiales(scenario) {
-  return migrerV15versV16(migrerV14versV15(structuredClone(scenario.personnes), scenario));
+  return migrerV15versV16(migrerV14versV15(structuredClone(scenario.personnes), scenario), scenario, { depuisStockage: false });
 }
 
-// Version 16 : chaque message vocal a son texto (transcription et lien vers la boîte vocale).
+// Version 15 : organisme créateur, moyen de joindre la personne de confiance, cycle de vie du compte.
+// Version 16 : accès par module, rattachés à un intervenant nommé ; journal des accès chaîné ;
+// chaque message vocal a son texto (transcription et lien vers la boîte vocale).
 export const VERSION_STOCKAGE = 16;
 
 export function migrerV14versV15(personnes, scenario = {}) {
@@ -63,8 +78,63 @@ export function migrerV14versV15(personnes, scenario = {}) {
   return personnes;
 }
 
-export function migrerV15versV16(personnes) {
-  for (const personne of personnes || []) assurerTextosVocaux(personne);
+const PERSONNEL_DEMO = () => [...COLLEGUES_DEMO, ...PERSONNEL_PARTENAIRES];
+
+function qualifierAcces(acces) {
+  const membre = trouverIntervenant(PERSONNEL_DEMO(), { id: acces.intervenantId, nom: acces.contact, organisme: acces.organisme });
+  return {
+    id: acces.intervenantId || membre?.id || "",
+    nom: acces.contact || "",
+    organisme: acces.organisme || "",
+    role: acces.intervenantRole || membre?.role || "",
+  };
+}
+
+// depuisStockage : vrai pour des données gardées par une version précédente (anciens identifiants de cases).
+export function migrerV15versV16(personnes, scenario = {}, { depuisStockage = true } = {}) {
+  for (const personne of personnes) {
+    const source = (scenario?.personnes || []).find((item) => item.id === personne.id);
+    for (const acces of listeAcces(personne)) {
+      const modele = (source?.acces || []).find((item) => item.id === acces.id);
+      if (depuisStockage && Array.isArray(acces.elements)) {
+        const converti = depuisAnciensElements(acces.elements);
+        // Un ancien « Accès complet » couvrait tout : il couvre tous les modules.
+        acces.elements = acces.complet === true ? [...IDS_MODULES] : converti.elements;
+        if (converti.rappels) acces.rappels = true;
+        acces.complet = acces.elements.length === IDS_MODULES.length;
+        acces.portee = phraseModules(acces.elements) + (acces.precision ? ` — ${acces.precision}` : "");
+      } else if (!Array.isArray(acces.elements) && modele?.elements) {
+        acces.elements = [...modele.elements];
+        acces.portee = modele.portee ?? acces.portee;
+      }
+      if (modele) {
+        for (const cle of ["contact", "intervenantId", "intervenantRole", "duree", "dureeJours"]) {
+          if ((acces[cle] === undefined || acces[cle] === "" || acces[cle] === null) && modele[cle] !== undefined) acces[cle] = modele[cle];
+        }
+      }
+      if (typeof acces.parEquipe !== "boolean") acces.parEquipe = typeof modele?.parEquipe === "boolean" ? modele.parEquipe : true;
+      if (!acces.intervenantId) {
+        const membre = trouverIntervenant(PERSONNEL_DEMO(), { nom: acces.contact, organisme: acces.organisme });
+        if (membre) {
+          acces.intervenantId = membre.id;
+          if (!acces.intervenantRole) acces.intervenantRole = membre.role;
+        }
+      }
+    }
+    for (const demande of personne.demandesAcces || []) {
+      const modele = (source?.demandesAcces || []).find((item) => item.id === demande.id);
+      if (modele?.intervenant && !demande.intervenant) demande.intervenant = structuredClone(modele.intervenant);
+    }
+    const brut = Array.isArray(personne.journalAcces) ? personne.journalAcces : null;
+    if (brut && brut.length && !brut[0].hash) {
+      sceller(personne, [...brut]);
+    } else if (!brut) {
+      const amorces = Array.isArray(source?.journalAcces) ? source.journalAcces.map((amorce) => structuredClone(amorce)) : [];
+      if (amorces.length) sceller(personne, amorces);
+      else personne.journalAcces = [];
+    }
+    assurerTextosVocaux(personne);
+  }
   return personnes;
 }
 
@@ -76,15 +146,15 @@ export function lirePersonnes(scenario, stockage) {
         const lu = JSON.parse(brut);
         if (
           lu
-          && (lu.version === VERSION_STOCKAGE || lu.version === 14 || lu.version === 15)
+          && [14, 15, VERSION_STOCKAGE].includes(lu.version)
           && lu.ancre === scenario.aujourdhui
           && Array.isArray(lu.personnes)
           && lu.personnes.length > 0
         ) {
-          let liste = lu.personnes;
-          if (lu.version <= 14) liste = migrerV14versV15(liste, scenario);
-          if (lu.version <= 15) liste = migrerV15versV16(liste);
-          return liste;
+          let personnes = lu.personnes;
+          if (lu.version === 14) personnes = migrerV14versV15(personnes, scenario);
+          if (lu.version < 16) personnes = migrerV15versV16(personnes, scenario);
+          return personnes;
         }
       }
     } catch {
@@ -504,7 +574,7 @@ const PHRASES_ACCES = {
   annuler: "Demande annulée par l’équipe d’accompagnement",
 };
 
-export function changerAcces(personnes, personneId, accesId, action, moment, detail) {
+export function changerAcces(personnes, personneId, accesId, action, moment, detail, options = {}) {
   const personne = trouverPersonne(personnes, personneId);
   if (!personne) return { ok: false, erreur: "personne" };
   const acces = listeAcces(personne).find((item) => item.id === accesId);
@@ -513,6 +583,10 @@ export function changerAcces(personnes, personneId, accesId, action, moment, det
 
   if (action === "autoriser") {
     if (acces.statut !== "en-attente") return { ok: false, erreur: "etat", personne };
+    if (typeof options.parEquipe === "boolean" && options.parEquipe !== acces.parEquipe) {
+      acces.parEquipe = options.parEquipe;
+      journaliserAcces(personne, acces, "equipe", moment, { par: "usager", module: null, objet: options.parEquipe ? "Équipe" : "Demandeur seul" });
+    }
     acces.statut = "actif";
     acces.dateActivation = quand;
     acces.dateFin = acces.dureeJours && quand ? ajouterJoursIso(quand, acces.dureeJours) : null;
@@ -573,7 +647,104 @@ export function changerAcces(personnes, personneId, accesId, action, moment, det
     memoriserEtatEquipe(personne);
     noterAcces(personne, moment, PHRASES_ACCES[action]);
   }
+  const journal = ACTION_JOURNAL_DE[action];
+  if (journal) journaliserAcces(personne, acces, journal.action, moment, { par: journal.par });
   return { ok: true, personne, acces };
+}
+
+const ACTION_JOURNAL_DE = {
+  autoriser: { action: "acceptation", par: "usager" },
+  reactiver: { action: "acceptation", par: "usager" },
+  refuser: { action: "refus", par: "usager" },
+  retirer: { action: "retrait", par: "usager" },
+  "retirer-equipe": { action: "retrait", par: "intervenant" },
+  demander: { action: "demande", par: "intervenant" },
+  annuler: { action: "retrait", par: "intervenant" },
+};
+
+/** Une entrée du journal par module de l’accès (ou une seule, sans module). */
+function journaliserAcces(personne, acces, action, moment, { par = "usager", module, objet = null } = {}) {
+  if (!moment?.date) return;
+  const modules = module !== undefined ? [module] : modulesDeAcces(acces);
+  for (const cible of (modules.length ? modules : [null])) {
+    ajouterEntree(personne, {
+      action,
+      par,
+      date: moment.date,
+      heure: moment.heure || "00:00",
+      qui: qualifierAcces(acces),
+      module: cible,
+      objet,
+      motif: acces.motifDemande || null,
+      accesId: acces.id,
+    });
+  }
+}
+
+/** La personne retire un seul module d’un accès ; sans module restant, l’accès tout entier est retiré. */
+export function retirerModuleAcces(personnes, personneId, accesId, module, moment) {
+  const personne = trouverPersonne(personnes, personneId);
+  if (!personne) return { ok: false, erreur: "personne" };
+  const acces = listeAcces(personne).find((item) => item.id === accesId);
+  if (!acces) return { ok: false, erreur: "introuvable" };
+  if (acces.statut !== "actif" || acces.equipeSoins) return { ok: false, erreur: "etat", personne };
+  const restants = normaliserModules(acces.elements);
+  if (!restants.includes(module)) return { ok: false, erreur: "module", personne };
+  if (restants.length === 1) return changerAcces(personnes, personneId, accesId, "retirer", moment, "Retiré par la personne");
+  acces.elements = restants.filter((id) => id !== module);
+  acces.complet = false;
+  acces.portee = phraseModules(acces.elements);
+  journaliserAcces(personne, acces, "retrait", moment, { par: "usager", module });
+  return { ok: true, personne, acces };
+}
+
+/** La personne étend l’accès à toute l’équipe de l’organisme, ou le limite au demandeur nommé. */
+export function reglerEquipeAcces(personnes, personneId, accesId, actif, moment) {
+  const personne = trouverPersonne(personnes, personneId);
+  if (!personne) return { ok: false, erreur: "personne" };
+  const acces = listeAcces(personne).find((item) => item.id === accesId);
+  if (!acces) return { ok: false, erreur: "introuvable" };
+  if (acces.equipeSoins || (acces.statut !== "actif" && acces.statut !== "en-attente")) return { ok: false, erreur: "etat", personne };
+  const valeur = Boolean(actif);
+  if (acces.parEquipe === valeur) return { ok: true, personne, acces, change: false };
+  acces.parEquipe = valeur;
+  journaliserAcces(personne, acces, "equipe", moment, { par: "usager", module: null, objet: valeur ? "Toute l’équipe" : "Demandeur seul" });
+  return { ok: true, personne, acces, change: true };
+}
+
+export function intervenantsDemo() {
+  return PERSONNEL_DEMO();
+}
+
+/** Moteur d’autorisation : cet intervenant peut-il lire ce module de ce dossier ? */
+export function moduleOuvert(personne, module, intervenant, aujourdhui = "") {
+  return moduleAutorise(personne, module, intervenant, { aujourdhui, personnel: PERSONNEL_DEMO() });
+}
+
+/**
+ * Lecture d’un module par un intervenant : refusée sans accès, sinon inscrite au journal
+ * avec le nom de l’intervenant qui consulte. Rend l’entrée, ou null pour une relecture rapprochée.
+ */
+export function consulterModule(personnes, personneId, module, intervenant, moment, objet = null) {
+  const personne = trouverPersonne(personnes, personneId);
+  if (!personne) return { ok: false, erreur: "personne" };
+  const options = { aujourdhui: moment?.date || "", personnel: PERSONNEL_DEMO() };
+  const acces = accesPourModule(personne, module, intervenant, options);
+  if (!acces) return { ok: false, erreur: "module", personne };
+  const membre = trouverIntervenant(options.personnel, intervenant);
+  const entree = ajouterEntree(personne, {
+    action: "consultation",
+    par: "intervenant",
+    date: moment.date,
+    heure: moment.heure || "00:00",
+    qui: { id: membre?.id || intervenant.id, nom: membre?.nom || intervenant.nom, organisme: membre?.organisme || intervenant.organisme, role: membre?.role || intervenant.role || "" },
+    module,
+    objet,
+    motif: acces.motifDemande || null,
+    accesId: acces.id,
+    nominatif: accesNominatif(acces, intervenant),
+  });
+  return { ok: true, personne, acces, entree };
 }
 
 export function demanderAccesEquipe(personnes, personneId, moment, contexte = {}) {
@@ -1958,18 +2129,19 @@ export function changerStatutBillet(personnes, billetId, statut) {
 export const ELEMENTS_ACCES = ACCES_STANDARDS;
 
 export function accesCompletActif(personne) {
-  return listeAcces(personne).some((acces) => acces.statut === "actif" && acces.complet === true);
+  return listeAcces(personne).some((acces) => acces.statut === "actif" && (acces.complet === true || (!acces.equipeSoins && normaliserModules(acces.elements).length === IDS_MODULES.length)));
 }
 
+/** Un accès actif couvre-t-il ce module, quel que soit l’intervenant ? */
 export function domaineCouvert(personne, domaine) {
-  if (accesCompletActif(personne) && ELEMENTS_ACCES.some(([id]) => id === domaine)) return true;
-  return listeAcces(personne).some((acces) => (
-    acces.statut === "actif" && Array.isArray(acces.elements) && acces.elements.includes(domaine)
-  ));
+  return listeAcces(personne).some((acces) => acces.statut === "actif" && modulesDeAcces(acces).includes(domaine));
 }
 
 function rappelsAutorises(personne) {
-  return Boolean(personne?.consentements?.textos) || accesCompletActif(personne);
+  return Boolean(personne?.consentements?.textos)
+    || accesCompletActif(personne)
+    || domaineCouvert(personne, "textos")
+    || listeAcces(personne).some((acces) => acces.statut === "actif" && acces.rappels === true);
 }
 
 export const DUREES_ACCES = [
@@ -2096,10 +2268,7 @@ function normaliserElements(champs) {
   const precision = String(champs.precision ?? "").trim().slice(0, 160);
   if (autre && !precision) return { ok: false, erreur: "precision" };
   const permis = new Map(ELEMENTS_ACCES);
-  const coches = [];
-  for (const id of ids) {
-    if (permis.has(id) && !coches.includes(id)) coches.push(id);
-  }
+  const coches = normaliserModules(ids.filter((id) => id !== "complet" && id !== "autre"));
   const tous = ELEMENTS_ACCES.map(([id]) => id);
   const complet = ids.includes("complet") || (tous.length > 0 && tous.every((id) => coches.includes(id)));
   const elements = complet ? tous : coches;
@@ -2149,9 +2318,8 @@ export function enregistrerDemandeAcces(personnes, personneId, champs, moment) {
   const quand = consentement?.date || moment?.date || "";
   const acces = {
     id: nouvelId("acces"),
-    organisme: String(champs.organisme ?? "Maison des Berges").trim() || "Maison des Berges",
+    ...lireOrganismeAcces(champs),
     equipe: "équipe d’accompagnement",
-    contact: String(champs.contact ?? "").trim().slice(0, 120),
     portee: couverture.portee,
     elements: couverture.elements,
     complet: couverture.complet,
@@ -2169,6 +2337,8 @@ export function enregistrerDemandeAcces(personnes, personneId, champs, moment) {
     consentement,
   };
   listeAcces(personne).unshift(acces);
+  journaliserAcces(personne, acces, "demande", { date: moment?.date || quand, heure: moment?.heure || "00:00" }, { par: "intervenant" });
+  if (consentement) journaliserAcces(personne, acces, "acceptation", { date: consentement.date, heure: consentement.heure }, { par: "usager" });
   return { ok: true, personne, acces };
 }
 
@@ -2181,9 +2351,15 @@ function lireDureeAcces(valeur) {
 }
 
 function lireOrganismeAcces(champs) {
+  const organisme = String(champs.organisme ?? "Maison des Berges").trim().slice(0, 120) || "Maison des Berges";
+  const contact = String(champs.contact ?? "").trim().slice(0, 120);
+  const membre = trouverIntervenant(PERSONNEL_DEMO(), { id: champs.intervenantId || "", nom: contact, organisme });
   return {
-    organisme: String(champs.organisme ?? "Maison des Berges").trim().slice(0, 120) || "Maison des Berges",
-    contact: String(champs.contact ?? "").trim().slice(0, 120),
+    organisme,
+    contact: contact || membre?.nom || "",
+    intervenantId: membre?.id || String(champs.intervenantId ?? "").slice(0, 80),
+    intervenantRole: membre?.role || String(champs.intervenantRole ?? "").trim().slice(0, 80),
+    parEquipe: champs.parEquipe !== false,
   };
 }
 
@@ -2226,13 +2402,16 @@ function documentConsentement({
 }
 
 function accesConsentement({
-  id, organisme, contact, portee, elements, complet, precision, motif, duree, quand, consentement, statut, documentId, empreinte, charge,
+  id, organisme, contact, intervenantId, intervenantRole, parEquipe, portee, elements, complet, precision, motif, duree, quand, consentement, statut, documentId, empreinte, charge,
 }) {
   return {
     id,
     organisme,
     equipe: "équipe d’accompagnement",
     contact,
+    intervenantId: intervenantId || "",
+    intervenantRole: intervenantRole || "",
+    parEquipe: parEquipe !== false,
     portee,
     elements,
     complet: Boolean(complet),
@@ -2274,7 +2453,7 @@ export function deposerConsentementSigne(personnes, personneId, champs, moment) 
   const heure = String(champs.heure ?? moment?.heure ?? "").trim();
   const note = String(champs.note ?? "").trim().slice(0, 400);
   if (!lieu || !dateIsoValide(date) || !heureIsoValide(heure)) return { ok: false, erreur: "consentement" };
-  const { organisme, contact } = lireOrganismeAcces(champs);
+  const demandeur = lireOrganismeAcces(champs);
   const documentId = nouvelId("document");
   const accesId = nouvelId("acces");
   const mime = mimeContenu(contenu);
@@ -2296,8 +2475,7 @@ export function deposerConsentementSigne(personnes, personneId, champs, moment) 
   document.accesId = accesId;
   const acces = accesConsentement({
     id: accesId,
-    organisme,
-    contact,
+    ...demandeur,
     portee: portee.portee,
     elements: portee.elements,
     complet: portee.complet,
@@ -2312,6 +2490,8 @@ export function deposerConsentementSigne(personnes, personneId, champs, moment) 
   if (!Array.isArray(personne.documents)) personne.documents = [];
   personne.documents.unshift(document);
   listeAcces(personne).unshift(acces);
+  journaliserAcces(personne, acces, "demande", { date, heure }, { par: "intervenant" });
+  journaliserAcces(personne, acces, "acceptation", { date, heure }, { par: "usager" });
   return { ok: true, personne, acces, document };
 }
 
@@ -2326,11 +2506,10 @@ export function envoyerFormulaireConsentement(personnes, personneId, champs, mom
   if (!motif) return { ok: false, erreur: "motif" };
   const quand = moment?.date || "";
   if (!dateIsoValide(quand)) return { ok: false, erreur: "moment" };
-  const { organisme, contact } = lireOrganismeAcces(champs);
+  const demandeur = lireOrganismeAcces(champs);
   const acces = accesConsentement({
     id: nouvelId("acces"),
-    organisme,
-    contact,
+    ...demandeur,
     portee: portee.portee,
     elements: portee.elements,
     complet: portee.complet,
@@ -2343,6 +2522,7 @@ export function envoyerFormulaireConsentement(personnes, personneId, champs, mom
   });
   acces.formulaire = true;
   listeAcces(personne).unshift(acces);
+  journaliserAcces(personne, acces, "demande", { date: quand, heure: moment?.heure || "00:00" }, { par: "intervenant" });
   return { ok: true, personne, acces };
 }
 
@@ -2396,6 +2576,7 @@ export async function signerConsentement(personnes, personneId, accesId, champs,
     precision: acces.precision || "",
     duree: acces.duree,
     motif: acces.motifDemande || "",
+    equipe: acces.parEquipe === true,
     date,
     heure,
     lieu,
@@ -2442,5 +2623,6 @@ export async function signerConsentement(personnes, personneId, accesId, champs,
     note: "",
     mode: champs.surPlace ? "signature-sur-place" : "signature",
   };
+  journaliserAcces(personne, acces, "acceptation", { date, heure }, { par: "usager" });
   return { ok: true, personne, acces, document, empreinte: pdf.empreinte };
 }
