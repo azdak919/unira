@@ -2148,6 +2148,21 @@
               "date": "2026-12-02",
               "heure": "15:10",
               "lu": false
+            },
+            {
+              "id": "texto-vocal-samira",
+              "de": "entrant",
+              "genre": "vocal",
+              "vocalId": "vocal-samira",
+              "texte": "Salut Mathieu, c’est Samira de la Maison des Berges. J’ai vu passer un logement à [[Limoilou]], un trois et demie, pas trop cher. Le propriétaire fait des visites [[jeudi]] en fin de journée. Si ça t’intéresse, rappelle-moi avant midi demain et je t’accompagne. À plus !",
+              "duree": "0 min 51",
+              "date": "2026-12-03",
+              "heure": "09:40",
+              "lu": false,
+              "lien": {
+                "href": "#/membre/messages/telephone/boite-vocale/vocal-samira",
+                "libelle": "Écouter"
+              }
             }
           ]
         },
@@ -2215,6 +2230,21 @@
               "date": "2026-11-27",
               "heure": "14:05",
               "lu": true
+            },
+            {
+              "id": "texto-vocal-atelier",
+              "de": "entrant",
+              "genre": "vocal",
+              "vocalId": "vocal-atelier",
+              "texte": "Bonjour, c’est Julie de l’Atelier du Quai. Rappelez-nous pour les quarts de la semaine du 2026-12-07. On a besoin de vous lundi et mardi, de 8 h à midi.",
+              "duree": "0 min 28",
+              "date": "2026-11-27",
+              "heure": "11:02",
+              "lu": true,
+              "lien": {
+                "href": "#/membre/messages/telephone/boite-vocale/vocal-atelier",
+                "libelle": "Écouter"
+              }
             }
           ]
         },
@@ -2273,6 +2303,52 @@
               "date": "2026-12-01",
               "heure": "10:30",
               "lu": false
+            }
+          ]
+        },
+        {
+          "id": "conv-vocal-clinique",
+          "nom": "Clinique de proximité",
+          "numero": "418 555-0177",
+          "lien": "",
+          "messages": [
+            {
+              "id": "texto-vocal-clinique",
+              "de": "entrant",
+              "genre": "vocal",
+              "vocalId": "vocal-clinique",
+              "texte": "Bonjour, ici Nadia de la clinique de proximité. Je vous appelle pour confirmer votre rendez-vous de samedi à 9 h 15, au CLSC de la Haute-Ville. Apportez votre carte d’assurance maladie si vous l’avez ; sinon, ce n’est pas grave, on va s’arranger. Si vous ne pouvez pas venir, rappelez-nous au 418 555-0177. Bonne journée !",
+              "duree": "0 min 34",
+              "date": "2026-12-03",
+              "heure": "14:12",
+              "lu": false,
+              "lien": {
+                "href": "#/membre/messages/telephone/boite-vocale/vocal-clinique",
+                "libelle": "Écouter"
+              }
+            }
+          ]
+        },
+        {
+          "id": "conv-vocal-inconnu",
+          "nom": "418 555-0164",
+          "numero": "418 555-0164",
+          "lien": "",
+          "messages": [
+            {
+              "id": "texto-vocal-inconnu",
+              "de": "entrant",
+              "genre": "vocal",
+              "vocalId": "vocal-inconnu",
+              "texte": "Oui, bonjour, c’est pour [[monsieur Bérubé]]. Ici le bureau du logement, au sujet de votre demande, dossier numéro [[4 2 1 7]]. Il manque [[une signature]] sur le formulaire. [[inaudible]] Merci de nous rappeler.",
+              "duree": "0 min 22",
+              "date": "2026-12-02",
+              "heure": "16:05",
+              "lu": false,
+              "lien": {
+                "href": "#/membre/messages/telephone/boite-vocale/vocal-inconnu",
+                "libelle": "Écouter"
+              }
             }
           ]
         }
