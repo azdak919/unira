@@ -676,6 +676,7 @@ function coquille({ titre, corps, porte = false }) {
   <meta name="theme-color" content="#fffcfd" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#1a1418" media="(prefers-color-scheme: dark)">
   <title>${echapper(titre)}</title>
+  <link rel="icon" href="/favicon.ico" sizes="48x48">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <script src="/js/admin.js"></script>
   <style>${STYLE}</style>

@@ -2,7 +2,7 @@
    Application installée : NIP à 6 chiffres, vérifié par le serveur. */
 
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readFileSync, existsSync } from "node:fs";
 import test from "node:test";
 
 import { onRequest } from "../functions/_middleware.js";
@@ -144,8 +144,38 @@ test("un cookie d’appareil modifié est refusé ; Oublier et Quitter rapidemen
   assert.deepEqual(Object.keys(cookiesDe(simple.reponse)), ["unira_session"]);
 });
 
+function dimensionsPng(tampon) {
+  assert.equal(tampon[0], 0x89);
+  assert.equal(tampon.toString("ascii", 1, 4), "PNG");
+  return { largeur: tampon.readUInt32BE(16), hauteur: tampon.readUInt32BE(20) };
+}
+
+function taillesIco(tampon) {
+  assert.equal(tampon.readUInt16LE(0), 0);
+  assert.equal(tampon.readUInt16LE(2), 1);
+  const n = tampon.readUInt16LE(4);
+  const tailles = [];
+  for (let i = 0; i < n; i++) {
+    const o = 6 + i * 16;
+    const cote = tampon[o] === 0 ? 256 : tampon[o];
+    tailles.push(cote);
+  }
+  return tailles.sort((a, b) => a - b);
+}
+
 test("manifeste, icônes et service worker sont publics ; le service worker ne met rien en cache", async () => {
-  for (const chemin of ["/manifest.webmanifest", "/sw.js", "/js/nip.js", "/icones/icone-192.png"]) {
+  const publics = [
+    "/manifest.webmanifest",
+    "/sw.js",
+    "/js/nip.js",
+    "/favicon.svg",
+    "/favicon.ico",
+    "/icones/icone-192.png",
+    "/icones/icone-512.png",
+    "/icones/icone-maskable-512.png",
+    "/icones/apple-touch-icon.png",
+  ];
+  for (const chemin of publics) {
     const { reponse } = await appel(chemin);
     assert.equal(reponse.status, 200, chemin);
   }
@@ -153,6 +183,25 @@ test("manifeste, icônes et service worker sont publics ; le service worker ne m
   assert.equal(manifeste.start_url, "/app/");
   assert.equal(manifeste.display, "standalone");
   assert.ok(manifeste.icons.some((i) => i.purpose === "maskable"));
+  assert.ok(!manifeste.icons.some((i) => String(i.purpose).includes("monochrome")));
+  for (const icone of manifeste.icons) {
+    const relatif = new URL(`..${icone.src}`, import.meta.url);
+    assert.ok(existsSync(relatif), icone.src);
+    const { largeur, hauteur } = dimensionsPng(readFileSync(relatif));
+    const [attendu] = icone.sizes.split("x").map(Number);
+    assert.equal(largeur, attendu, icone.src);
+    assert.equal(hauteur, attendu, icone.src);
+  }
+  const pomme = readFileSync(new URL("../icones/apple-touch-icon.png", import.meta.url));
+  assert.deepEqual(dimensionsPng(pomme), { largeur: 180, hauteur: 180 });
+  assert.deepEqual(taillesIco(readFileSync(new URL("../favicon.ico", import.meta.url))), [16, 32, 48]);
+  const favicon = readFileSync(new URL("../favicon.svg", import.meta.url), "utf8");
+  assert.match(favicon, /#6c2163/);
+  assert.match(favicon, /aria-label="Unira"/);
+  assert.doesNotMatch(favicon, /M9\.2 8\.2h3\.15/);
+  const index = readFileSync(new URL("../index.html", import.meta.url), "utf8");
+  assert.match(index, /<link rel="icon" href="favicon\.ico" sizes="48x48">/);
+  assert.match(index, /<link rel="icon" href="favicon\.svg" type="image\/svg\+xml">/);
   const sw = readFileSync(new URL("../sw.js", import.meta.url), "utf8");
   assert.doesNotMatch(sw, /cache\.put|cache\.add|caches\.open/);
   assert.match(sw, /caches\.delete/);

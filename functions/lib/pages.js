@@ -660,6 +660,7 @@ export function coquille({ titre, corps, feuilles = "", scripts = "" }) {
   <meta name="theme-color" content="#fffcfd" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#1a1418" media="(prefers-color-scheme: dark)">
   <title>${echapper(titre)}</title>
+  <link rel="icon" href="/favicon.ico" sizes="48x48">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="apple-touch-icon" href="/icones/apple-touch-icon.png">
