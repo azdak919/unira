@@ -2,7 +2,8 @@
    Bascule entre la connexion et la demande de compte.
    Le PBKDF2-SHA256 est calculé ici, pour laisser le serveur sous la limite de temps du forfait gratuit. */
 
-const ITERATIONS = 100_000;
+import { ITERATIONS, deriver, selAleatoire } from "./derivation.js";
+import { blocComplet, preparerBloc, redessiner } from "./double-facteur-ui.js";
 
 function $(selecteur, racine = document) {
   return racine.querySelector(selecteur);
@@ -25,34 +26,6 @@ function champCache(form, nom, valeur) {
   }
   champ.value = valeur;
   champ.disabled = false;
-}
-
-function selAleatoire() {
-  const octets = crypto.getRandomValues(new Uint8Array(16));
-  let binaire = "";
-  for (const octet of octets) binaire += String.fromCharCode(octet);
-  return btoa(binaire);
-}
-
-async function deriver(motDePasse, selBase64) {
-  const binaire = atob(selBase64);
-  const sel = new Uint8Array(binaire.length);
-  for (let i = 0; i < binaire.length; i += 1) sel[i] = binaire.charCodeAt(i);
-  if (sel.length !== 16) throw new Error("sel");
-  const cle = await crypto.subtle.importKey(
-    "raw",
-    new TextEncoder().encode(motDePasse),
-    "PBKDF2",
-    false,
-    ["deriveBits"],
-  );
-  const bits = await crypto.subtle.deriveBits({
-    name: "PBKDF2",
-    hash: "SHA-256",
-    salt: sel,
-    iterations: ITERATIONS,
-  }, cle, 256);
-  return [...new Uint8Array(bits)].map((octet) => octet.toString(16).padStart(2, "0")).join("");
 }
 
 function afficher(vue) {
@@ -175,6 +148,14 @@ async function preparerDemande(form) {
     zone(form, "La vérification antirobot est requise.");
     return false;
   }
+  if (role === "intervenant") {
+    const bloc = form.querySelector("[data-df]");
+    const probleme = bloc ? blocComplet(bloc) : "La double authentification est obligatoire.";
+    if (probleme) {
+      zone(form, probleme);
+      return false;
+    }
+  }
   zone(form, "Préparation du mot de passe…");
   const sel = selAleatoire();
   const empreinte = await deriver(mot, sel);
@@ -189,6 +170,27 @@ async function preparerDemande(form) {
   champConfirmation.disabled = true;
   form.submit();
   return true;
+}
+
+// Double authentification : obligatoire hors usager, elle fait partie de la création du compte.
+function brancherDoubleFacteurDemande(form) {
+  if (!form) return;
+  const bloc = form.querySelector("[data-df]");
+  if (!bloc) return;
+  const etiquette = () => $("#identifiant-demande", form)?.value.trim() || "";
+  const maj = () => {
+    const role = form.querySelector("[name=role]:checked")?.value;
+    const visible = role === "intervenant";
+    bloc.hidden = !visible;
+    const champs = bloc.querySelectorAll("input");
+    for (const champ of champs) champ.disabled = !visible;
+    if (visible) {
+      preparerBloc(bloc, etiquette).catch(() => zone(form, "Impossible de préparer la clé. Réessayez dans un instant."));
+    }
+  };
+  for (const radio of form.querySelectorAll("[name=role]")) radio.addEventListener("change", maj);
+  $("#identifiant-demande", form)?.addEventListener("input", () => redessiner(bloc));
+  maj();
 }
 
 function brancher(form, preparer) {
@@ -228,3 +230,4 @@ $("#formulaire-connexion")?.addEventListener("submit", () => {
 }, true);
 brancher($("#formulaire-connexion"), preparerConnexion);
 brancher($("#formulaire-demande"), preparerDemande);
+brancherDoubleFacteurDemande($("#formulaire-demande"));

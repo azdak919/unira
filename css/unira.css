@@ -5920,6 +5920,8 @@ html.dark .billet-carte h3 .nom-lien,
     text-align: left;
     cursor: pointer;
   }
+  .reglage[hidden] { display: none; }
+  a.reglage { text-decoration: none; }
   .reglage:active { background: var(--muted); }
   .reglage:focus-visible { outline: 3px solid var(--ring); outline-offset: -3px; }
   .reglage-sortie { color: var(--destructive); font-weight: 600; }
@@ -7241,3 +7243,6 @@ html.dark .source a { color: var(--md-sys-color-primary); }
 [data-acces-couverts] .ligne-module { flex: 1 0 100%; min-height: 2.75rem; align-items: center; }
 .acces-carte-intervenant .acces-bouton { width: 100%; }
 .acces-carte-intervenant .actions { display: grid; grid-template-columns: minmax(0, 1fr); }
+
+/* Liens du compte réel : le serveur décide de les montrer. */
+.outils .btn[hidden] { display: none; }
