@@ -8,6 +8,7 @@ Fichier de passation entre IA (Claude Code, Codex, Cursor, OpenCode…). Détail
 - [Brouillons de courriel : du stockage de démo à l’API du serveur au Québec](#brouillons-de-courriel--du-stockage-de-démo-à-lapi-du-serveur-au-québec)
 - [Conformité Loi 25 et sécurité](#conformité-loi-25-et-sécurité) ([#89](https://github.com/azdak919/unira/issues/89))
 - [Accès par module et journal des accès](#accès-par-module-et-journal-des-accès)
+- [Téléphone de la démo (Web/PWA) et future appli officielle](docs/telephone-demo.md)
 
 ## Règles de travail (obligatoires pour toute IA)
 - Commits signés `Charles Tison <charles@tison.pro>` avec `git commit -s`.
@@ -124,6 +125,8 @@ Les textes officiels à consulter : [Loi 25, principaux changements (CAI)](https
 ### Étapes de migration depuis la démo
 
 La démo reste sur Cloudflare jusqu’à nouvel ordre. Rien de ce qui suit n’est encore fait.
+
+La version Web et PWA mobile actuelle est la démo, pas la future appli officielle (native). On en garde le comportement, y compris les limites d’audio : le haut-parleur monte seulement le volume (pas de bascule écouteur/haut-parleur matériel), et l’audio se débloque au premier toucher. L’appli officielle devra gérer la vraie sortie audio d’appel. Détail : [docs/telephone-demo.md](docs/telephone-demo.md).
 
 1. Choisir le fournisseur et l’offre, en confirmant le centre de données au Québec.
 2. Provisionner le serveur, le durcir, installer PostgreSQL, Stalwart et l’application.

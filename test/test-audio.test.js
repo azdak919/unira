@@ -56,7 +56,11 @@ test("la boîte : bouton dans Mon numéro, micro ouvert dès le clic, coupé à 
   assert.match(html, /Rien n’est enregistré, et le micro se coupe quand vous fermez\./);
   // Pas d’étape « Autoriser » : le micro s’ouvre au clic sur Tester l’audio ; Réessayer seulement après un refus.
   assert.match(html, /id="audio-autoriser" hidden>Réessayer</);
-  assert.match(module, /if \(!dialogue\.open\) dialogue\.showModal\(\);\s*\/\/[^\n]*\n\s*ouvrirMicro\(\);/);
+  // Le micro et l’AudioContext partent au clic, dans le même geste, avant tout await.
+  assert.match(module, /const pret = debloquerAudio\(\);/);
+  assert.match(module, /const micro = ouvrirMicro\(\);\s*if \(!dialogue\.open\) dialogue\.showModal\(\);/);
+  assert.match(module, /contexteAudio\(\)/);
+  assert.match(module, /analyse\?\.source\.disconnect/);
   // Le bouton vit dans « Mon numéro », une fois, avec les explications du micro.
   const telephone = readFileSync(new URL("../js/telephone.js", import.meta.url), "utf8");
   assert.match(telephone, /<button type="button" class="btn" data-tester-audio>Tester l’audio<\/button>/);
