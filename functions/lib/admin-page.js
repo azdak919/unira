@@ -265,6 +265,40 @@ const STYLE = `
     .etat strong, .nombre, time, .compte-pastille { font-variant-numeric: tabular-nums; }
     .etat strong { margin-top: 0.125rem; font-size: 1.125rem; overflow-wrap: anywhere; }
     .precision { margin: 0.5rem 0 0; font-size: 0.875rem; }
+    .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+    .disposition { min-width: 0; }
+    .contenu { min-width: 0; }
+    .ariane ol { display: flex; flex-wrap: wrap; gap: 0.25rem; margin: 1rem 0 0; padding: 0; list-style: none; font-size: 0.875rem; color: var(--muted-foreground); }
+    .ariane li + li::before { content: "›"; margin-right: 0.25rem; }
+    .ariane a { color: inherit; }
+    .ariane [aria-current="page"] { color: var(--foreground); font-weight: 600; }
+    .ariane + .carte { margin-top: 0.5rem; }
+    .replier { min-height: 2.25rem; margin: 1rem 0 0; padding: 0.25rem 0.75rem; font-size: 0.875rem; }
+    kbd { display: inline-block; padding: 0 0.25rem; border: 1px solid var(--border); border-radius: 0.3rem; font: 600 0.75rem var(--font-sans); color: var(--muted-foreground); }
+    .bouton-palette kbd { margin-left: 0.375rem; }
+    @media (pointer: coarse) { .bouton-palette kbd { display: none; } }
+    .palette { width: min(36rem, calc(100% - 1.5rem)); margin: 12vh auto auto; padding: 0; border: 1px solid var(--border); border-radius: var(--rayon-carte); background: var(--card); color: var(--foreground); }
+    .palette::backdrop { background: rgb(0 0 0 / 0.35); }
+    .palette-cadre { margin: 0; }
+    .palette-champ input { width: 100%; min-height: 3rem; padding: 0.75rem 1rem; border: 0; border-bottom: 1px solid var(--border); border-radius: 0; background: transparent; font-size: 1rem; }
+    .palette ul { max-height: 50vh; margin: 0; padding: 0.375rem; overflow-y: auto; list-style: none; }
+    .palette li a { display: flex; justify-content: space-between; gap: 1rem; padding: 0.5rem 0.75rem; border-radius: var(--rayon-interne); color: var(--foreground); text-decoration: none; }
+    .palette li[aria-selected="true"] a { background: color-mix(in srgb, var(--prune) 12%, var(--card)); }
+    .palette-groupe { color: var(--muted-foreground); font-size: 0.8125rem; }
+    .palette-vide, .palette-aide { margin: 0; padding: 0.5rem 1rem; color: var(--muted-foreground); font-size: 0.8125rem; }
+    .palette-aide { border-top: 1px solid var(--border); }
+    .palette-aide kbd { margin-right: 0.125rem; }
+    @media (max-width: 63.99rem) { .replier { display: none; } }
+    @media (min-width: 64rem) {
+      .avec-menu .disposition { display: grid; grid-template-columns: 12rem minmax(0, 1fr); gap: 1.25rem; align-items: start; }
+      .avec-menu.menu-replie .disposition { grid-template-columns: minmax(0, 1fr); }
+      .menu-lateral { position: sticky; top: 1rem; }
+      .avec-menu.menu-replie .menu-lateral { position: static; }
+      .avec-menu.menu-replie .onglets-admin { display: none; }
+      .avec-menu .onglets-admin { display: flex; flex-direction: column; gap: 0.25rem; margin-top: 0.75rem; }
+      .avec-menu .onglets-admin a { justify-content: flex-start; min-height: 2.5rem; border-radius: var(--rayon-interne); border-color: transparent; text-align: left; }
+      .avec-menu .onglets-admin a:not([aria-current="page"]):hover { background: var(--muted); }
+    }
     .onglets-admin {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(min(100%, 7rem), 1fr));
@@ -735,10 +769,44 @@ function messageErreur(code) {
 }
 
 function onglets(courant) {
-  return `<nav class="onglets-admin" aria-label="Volets de l’espace d’administration">${Object.entries(ONGLET).map(([id, libelle]) => {
+  return `<nav class="onglets-admin" id="menu-admin" aria-label="Volets de l’espace d’administration">${Object.entries(ONGLET).map(([id, libelle]) => {
     const actuel = id === courant ? ` aria-current="page"` : "";
     return `<a href="/admin?onglet=${id}"${actuel}>${libelle}</a>`;
   }).join("")}</nav>`;
+}
+
+/* Fil d’Ariane : Administration › volet (› élément, quand une fiche est ouverte). */
+function filAriane(courant, element = "") {
+  const volet = ONGLET[courant] || ONGLET.comptes;
+  const etapes = [`<li><a href="/admin">Administration</a></li>`];
+  etapes.push(element
+    ? `<li><a href="/admin?onglet=${courant}">${echapper(volet)}</a></li><li aria-current="page">${echapper(element)}</li>`
+    : `<li aria-current="page">${echapper(volet)}</li>`);
+  return `<nav class="ariane" aria-label="Fil d’Ariane"><ol>${etapes.join("")}</ol></nav>`;
+}
+
+/* Palette de commandes (Ctrl/⌘ + K) : liens réels seulement. Le script ajoute « Chercher dans les comptes ». */
+function palette() {
+  const commandes = [
+    ...Object.entries(ONGLET).map(([id, libelle]) => [`/admin?onglet=${id}`, libelle, "Volet"]),
+    ["/admin?onglet=comptes&statut=en_attente", "Demandes en attente", "Comptes"],
+    ["/admin?onglet=comptes&statut=approuve", "Comptes approuvés", "Comptes"],
+    ["/admin?onglet=comptes&statut=revoque", "Comptes révoqués", "Comptes"],
+    ["/admin?onglet=journal&categorie=compte", "Journal des comptes", "Journal"],
+    ["/admin?onglet=journal&categorie=connexion", "Journal des connexions", "Journal"],
+  ];
+  return `<dialog class="palette" id="palette" aria-label="Palette de commandes">
+    <form method="dialog" class="palette-cadre" ${SANS_GESTIONNAIRE}>
+      <label class="palette-champ"><span class="sr-only">Commande ou recherche</span>
+        <input type="search" id="palette-saisie" placeholder="Aller à… ou chercher un compte" autocomplete="off" role="combobox" aria-expanded="true" aria-controls="palette-liste" ${SANS_GESTIONNAIRE}>
+      </label>
+      <ul id="palette-liste" role="listbox" aria-label="Commandes">
+        ${commandes.map(([lien, libelle, groupe]) => `<li role="option" aria-selected="false"><a href="${echapper(lien)}" tabindex="-1"><span>${echapper(libelle)}</span><span class="palette-groupe">${echapper(groupe)}</span></a></li>`).join("")}
+      </ul>
+      <p class="palette-vide" hidden>Aucune commande. Entrée cherche dans les comptes.</p>
+      <p class="palette-aide"><kbd>↑</kbd><kbd>↓</kbd> choisir · <kbd>Entrée</kbd> ouvrir · <kbd>Échap</kbd> fermer</p>
+    </form>
+  </dialog>`;
 }
 
 function etatSynthese({ mode, comptesActifs, liensActifs, comptesIndisponibles }) {
@@ -1112,7 +1180,7 @@ export function htmlEspaceAdmin({
   else if (courant === "signalements") panneau = panneauSignalements(signalements, session.csrf);
   else if (courant === "reglages") panneau = panneauReglages({ reglages, jeton: session.csrf });
   else panneau = panneauComptes({ comptes, jeton: session.csrf, filtre, comptesIndisponibles, liensCourriel });
-  const corps = `<div class="cadre">
+  const corps = `<div class="cadre avec-menu">
     <header class="entete">
       <div>
         <p class="marque">Unira</p>
@@ -1121,6 +1189,7 @@ export function htmlEspaceAdmin({
       </div>
       <div class="entete-actions">
         ${vues ? selecteurVues() : ""}
+        <button type="button" class="secondaire bouton-palette" data-palette hidden aria-keyshortcuts="Control+K Meta+K">Rechercher <kbd>Ctrl K</kbd></button>
         ${themeBouton()}
         <form method="post" action="/admin" ${SANS_GESTIONNAIRE}>
           ${champsCaches(session.csrf)}
@@ -1129,11 +1198,20 @@ export function htmlEspaceAdmin({
       </div>
     </header>
     ${etatSynthese({ mode, comptesActifs, liensActifs, comptesIndisponibles })}
-    ${onglets(courant)}
-    <section class="carte" aria-label="${echapper(ONGLET[courant])}">
-      ${alerte}
-      ${panneau}
-    </section>
-  </div>`;
+    <div class="disposition">
+      <aside class="menu-lateral">
+        <button type="button" class="secondaire replier" data-replier aria-controls="menu-admin" aria-expanded="true" hidden>Réduire le menu</button>
+        ${onglets(courant)}
+      </aside>
+      <main class="contenu">
+        ${filAriane(courant)}
+        <section class="carte" aria-label="${echapper(ONGLET[courant])}">
+          ${alerte}
+          ${panneau}
+        </section>
+      </main>
+    </div>
+  </div>
+  ${palette()}`;
   return coquille({ titre: "Espace d’administration — Unira", corps });
 }
