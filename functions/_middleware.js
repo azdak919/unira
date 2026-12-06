@@ -3,7 +3,8 @@
    demandes de compte et approbation. Aucun secret dans le dépôt. */
 
 import { SITUATIONS_AIDE, avertirCompte, courrielValide, destinatairesAdmin, envoyerCourriel, fournisseurCourriel, messageAideAcces, messageDemande } from "./lib/courriel.js";
-import { CHEMIN_CONFIRMATION, CHEMIN_REINITIALISATION, demanderOubli, reinitialiserParLien, annulerChangement, confirmationRequise, confirmerLien, courrielConfirme, demanderChangement, emettreLien, liensDemoParCompte, renvoyerLien } from "./lib/confirmation-courriel.js";
+import { balayerComptes } from "./lib/cycle-comptes.js";
+import { CHEMIN_CODE_COMPTOIR, CHEMIN_CONFIRMATION, CHEMIN_REINITIALISATION, demanderOubli, reinitialiserParCode, reinitialiserParLien, annulerChangement, confirmationRequise, confirmerLien, courrielConfirme, demanderChangement, emettreLien, liensDemoParCompte, renvoyerLien } from "./lib/confirmation-courriel.js";
 import { appliquerActionAdmin } from "./lib/admin-actions.js";
 import { DUREE_APPAREIL_SECONDES, ESSAIS_NIP_MAX, NOM_COOKIE_APPAREIL, essaisRestants, formeNip, raisonNipRefuse } from "./lib/appareil.js";
 import { htmlEspaceAdmin } from "./lib/admin-page.js";
@@ -15,7 +16,7 @@ import { autoriserLien, lireLiens } from "./lib/liens.js";
 import { creerAntiRejeu, creerLimiteur } from "./lib/limite.js";
 import { modeStockageAdmin } from "./lib/migration-admin.js";
 import { comparerHmac, forceSuffisante, identifiantRecevable, normaliserIdentifiant, scellerEmpreinte, selFactice, selValide, validerDemande, ITERATIONS } from "./lib/mots-de-passe.js";
-import { htmlConfirmationCourriel, htmlConnexion, htmlMessage, htmlAideAcces, htmlNip, htmlOubli, htmlReinitialisation } from "./lib/pages.js";
+import { htmlConfirmationCourriel, htmlConnexion, htmlMessage, htmlAideAcces, htmlCodeComptoir, htmlNip, htmlOubli, htmlReinitialisation } from "./lib/pages.js";
 import { htmlCodeVerification, htmlCompteActivite, htmlCompteCourriel, htmlCompteDoubleFacteur, htmlCompteMotDePasse, htmlConfigurationObligatoire, htmlGererCompte } from "./lib/pages-compte.js";
 import { demandesOuvertes, reglagesPublics, lireReglages } from "./lib/reglages.js";
 import { espaceDuRole } from "./lib/roles.js";
@@ -98,6 +99,7 @@ export async function onRequest(contexte) {
 
   const url = new URL(request.url);
   const chemin = url.pathname.replace(/\/+$/, "") || "/";
+  planifierCycle(contexte, url.origin);
   const pageCompte = async (extra) => pageConnexion({ ...(await contextePage(request, env)), ...extra });
 
   if (chemin === "/deconnexion" && (request.method === "POST" || request.method === "GET")) {
@@ -142,6 +144,7 @@ export async function onRequest(contexte) {
   if (chemin === CHEMIN_CONFIRMATION) return traiterConfirmationCourriel(request, env);
   if (chemin === CHEMIN_REINITIALISATION) return traiterReinitialisation(contexte);
   if (chemin === "/connexion/oubli") return traiterOubli(contexte);
+  if (chemin === CHEMIN_CODE_COMPTOIR) return traiterCodeComptoir(contexte);
   if (chemin === "/connexion/aide") return traiterAideAcces(contexte);
   if (chemin === "/connexion/code") return traiterCodeConnexion(request, env);
   if (chemin === "/connexion/2fa") return traiterConfigurationObligatoire(request, env);
@@ -830,6 +833,45 @@ async function traiterAideAcces(contexte) {
   return reponseHtml(htmlAideAcces({ origine, envoye: true }));
 }
 
+async function traiterCodeComptoir(contexte) {
+  const { request, env } = contexte;
+  if (request.method === "GET" || request.method === "HEAD") return reponseHtml(htmlCodeComptoir({}));
+  if (request.method !== "POST") return reponseHtml(htmlCodeComptoir({}), 405);
+  if (!origineFiable(request)) return reponseHtml(htmlCodeComptoir({ erreur: "invalide" }), 403);
+  const limiteur = creerLimiteur(env);
+  if (await limiteur.sature("lien", request)) return reponseHtml(htmlCodeComptoir({ etat: "limite" }), 429);
+  let formulaire;
+  try {
+    formulaire = await request.formData();
+  } catch {
+    return reponseHtml(htmlCodeComptoir({ erreur: "invalide" }), 400);
+  }
+  const brut = String(formulaire.get("identifiant") ?? "").trim().slice(0, 254);
+  const identifiant = normaliserIdentifiant(brut) || brut;
+  // Par compte aussi : changer d’adresse IP ne donne pas plus d’essais sur un même code.
+  if (identifiant && await limiteur.saturePour("compte", request, identifiant)) return reponseHtml(htmlCodeComptoir({ etat: "limite" }), 429);
+  const sel = String(formulaire.get("sel_nouveau") ?? "").trim();
+  const nouvelle = String(formulaire.get("empreinte_nouvelle") ?? "").trim().toLowerCase();
+  const iterations = Number(formulaire.get("iterations"));
+  if (!selValide(sel) || iterations !== ITERATIONS || !/^[0-9a-f]{64}$/.test(nouvelle)) {
+    return reponseHtml(htmlCodeComptoir({ erreur: "faible", identifiant: brut }), 400);
+  }
+  let resultat;
+  try {
+    const passe = await scellerEmpreinte(env, nouvelle);
+    resultat = await reinitialiserParCode(env, { identifiant, code: formulaire.get("code") }, { sel, iterations: ITERATIONS, passe_hmac: passe });
+  } catch {
+    return reponseHtml(htmlCodeComptoir({ etat: "indisponible" }), 503);
+  }
+  if (!resultat.ok) {
+    await limiteur.noter("lien", request);
+    if (identifiant) await limiteur.noterPour("compte", request, identifiant);
+    return reponseHtml(htmlCodeComptoir({ erreur: "invalide", identifiant: brut }), 400);
+  }
+  await avertirCompte(env, typeof contexte.fetch === "function" ? contexte.fetch : globalThis.fetch, resultat.compte, "mot_de_passe");
+  return reponseHtml(htmlCodeComptoir({ etat: "fait" }));
+}
+
 async function traiterReinitialisation(contexte) {
   const { request, env } = contexte;
   if (request.method === "GET" || request.method === "HEAD") return reponseHtml(htmlReinitialisation({}));
@@ -1500,6 +1542,18 @@ function ongletDemande(url, impose) {
   return ["comptes", "liens", "journal", "reglages", "signalements"].includes(valeur) ? valeur : "comptes";
 }
 
+// En production (Pages), le cycle de vie passe au plus une fois l’heure par isolat, après la réponse.
+const DERNIER_CYCLE = { quand: 0 };
+function planifierCycle(contexte, origine) {
+  const env = contexte.env ?? {};
+  if (!(env.CF_PAGES === "1" || env.CF_PAGES === 1) || typeof contexte.waitUntil !== "function") return;
+  const maintenant = Date.now();
+  if (maintenant - DERNIER_CYCLE.quand < 60 * 60 * 1000) return;
+  DERNIER_CYCLE.quand = maintenant;
+  const effectuer = typeof contexte.fetch === "function" ? contexte.fetch : globalThis.fetch;
+  contexte.waitUntil(balayerComptes(env, { origine, effectuer, maintenant }).catch(() => {}));
+}
+
 async function renduAdmin(env, session, url, extra = {}) {
   const erreur = extra.erreur || "";
   if (!session) {
@@ -1512,6 +1566,8 @@ async function renduAdmin(env, session, url, extra = {}) {
     : "";
   let comptes = [];
   let comptesIndisponibles = false;
+  // Le cycle de vie s’applique avant d’afficher la liste : elle montre toujours l’état réel.
+  try { await balayerComptes(env, { origine: url.origin, effectuer: extra.effectuer }); } catch { /* le balayage reprendra */ }
   try {
     comptes = await creerStockage(env).lister();
   } catch {
@@ -1542,6 +1598,7 @@ async function renduAdmin(env, session, url, extra = {}) {
     },
     lienCree: extra.lienCree || null,
     succes: extra.reinitialise || (extra.supprime ? "supprime" : ""),
+    codeComptoir: extra.codeComptoir || "",
     mode,
     comptesIndisponibles,
     liensCourriel,

@@ -7,6 +7,7 @@ import { libelleMode, precisionMode } from "./migration-admin.js";
 import { REGLAGES_DEFAUT } from "./reglages.js";
 import { libelleRole, ROLES_ASSIGNABLES } from "./roles.js";
 import { SANS_GESTIONNAIRE } from "../../js/gestionnaires.js";
+import { courrielValide } from "./courriel.js";
 import { LIBELLES_ETAT_COURRIEL, confirmationRequise, courrielConfirme, etatCourriel } from "./confirmation-courriel.js";
 
 const LIBELLES_EVENEMENT = {
@@ -28,6 +29,8 @@ const LIBELLES_EVENEMENT = {
   acces_reinitialise: "Accès réinitialisé",
   compte_supprime: "Compte supprimé",
   demande_aide_acces: "Demande d’aide pour se connecter",
+  desactivation_inactivite: "Désactivé faute d’utilisation",
+  code_comptoir: "Code de comptoir remis",
 };
 
 const LIBELLES_CATEGORIE = {
@@ -358,6 +361,8 @@ const STYLE = `
     }
     .erreur { background: var(--erreur-fond); color: var(--erreur-texte); font-weight: 600; }
     .succes { background: var(--succes-fond); color: var(--succes-texte); }
+    .code-comptoir p { margin: 0 0 0.5rem; }
+    .code-remis strong { font-size: 1.75rem; letter-spacing: 0.12em; font-variant-numeric: tabular-nums; }
     .avis { background: var(--muted); }
     .lien-brut {
       margin: 0.5rem 0;
@@ -841,9 +846,14 @@ function panneauComptes({ comptes, jeton, filtre, comptesIndisponibles, liensCou
         : `<button class="secondaire" type="submit" name="action" value="donner_admin"${courrielConfirme(compte) ? "" : " disabled"}>Donner le rôle d’administrateur</button>`}
       <details class="confirmer">
         <summary>Réinitialiser l’accès</summary>
-        <p>Le mot de passe et la double authentification sont remis à zéro, et les sessions se ferment. La personne reçoit un lien valable 24 h pour choisir un nouveau mot de passe ; elle reconfigure la double authentification à la connexion.</p>
+        <p>Le mot de passe et la double authentification sont remis à zéro, et les sessions se ferment. ${courrielValide(compte.identifiant)
+          ? "La personne reçoit un lien valable 24 h pour choisir un nouveau mot de passe, ou vous lui remettez un code au comptoir"
+          : "Ce compte n’a pas de courriel : vous obtenez un code de 8 caractères à remettre en personne"} ; elle reconfigure la double authentification à la connexion.</p>
         <div class="confirmer-actions">
-          <button class="danger" type="submit" name="action" value="reinitialiser_acces">Confirmer la réinitialisation</button>
+          ${courrielValide(compte.identifiant)
+            ? `<button class="danger" type="submit" name="action" value="reinitialiser_acces">Envoyer le lien par courriel</button>
+          <button class="danger" type="submit" name="action" value="reinitialiser_comptoir">Code au comptoir</button>`
+            : `<button class="danger" type="submit" name="action" value="reinitialiser_acces">Obtenir le code de comptoir</button>`}
           <button class="secondaire" type="button" data-annuler>Annuler</button>
         </div>
       </details>
@@ -1054,6 +1064,7 @@ export function htmlEspaceAdmin({
   filtre = {},
   lienCree = null,
   succes = "",
+  codeComptoir = "",
   mode = "memoire",
   comptesIndisponibles = false,
   liensCourriel = new Map(),
@@ -1089,7 +1100,12 @@ export function htmlEspaceAdmin({
     fiche: "Accès réinitialisé. Le courriel n’a pas pu partir : le lien est dans la fiche du compte, à transmettre à la personne.",
     supprime: "Compte supprimé définitivement. Le journal garde seulement le rôle et la date de la demande.",
   }[succes] || "";
-  const alerte = texte ? `<p class="erreur" role="alert">${texte}</p>` : reussite ? `<p class="succes" role="status">${reussite}</p>` : "";
+  const blocCode = succes === "comptoir" && codeComptoir
+    ? `<div class="succes code-comptoir" role="status"><p>Accès réinitialisé. Remettez ce code à la personne, en main propre ou au téléphone après vérification de son identité :</p>
+      <p class="code-remis"><strong>${echapper(codeComptoir)}</strong></p>
+      <p>Valable 24 h, une seule fois. Elle l’entre à <strong>Connexion → Mot de passe oublié → J’ai un code du comptoir</strong>, avec son identifiant. Ce code ne sera plus affiché.</p></div>`
+    : "";
+  const alerte = texte ? `<p class="erreur" role="alert">${texte}</p>` : blocCode || (reussite ? `<p class="succes" role="status">${reussite}</p>` : "");
   let panneau = "";
   if (courant === "liens") panneau = panneauLiens({ liens, jeton: session.csrf, lienCree, maintenant });
   else if (courant === "journal") panneau = panneauJournal({ journal, categorie });

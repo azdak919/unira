@@ -1162,6 +1162,48 @@ export function htmlReinitialisation({ etat = "", erreur = "" } = {}) {
   });
 }
 
+/* Code de comptoir : la personne sans courriel entre son identifiant, le code remis et son nouveau mot de passe. */
+export function htmlCodeComptoir({ etat = "", erreur = "", identifiant = "" } = {}) {
+  const seConnecter = `<a class="lien-bouton" href="/connexion">Se connecter</a>`;
+  const resultats = {
+    fait: ["Mot de passe enregistré", "Connectez-vous avec ce mot de passe.", seConnecter],
+    limite: ["Trop de tentatives", "Réessayez dans quelques minutes.", ""],
+    indisponible: ["Service momentanément indisponible", "Réessayez dans un instant.", ""],
+  };
+  let corps;
+  if (resultats[etat]) {
+    const [titre, texte, action] = resultats[etat];
+    corps = `<h1>${echapper(titre)}</h1><p>${echapper(texte)}</p>${action}`;
+  } else {
+    const alerte = erreur === "faible" ? `<p class="erreur" role="alert">Choisissez un autre mot de passe, d’au moins 10 caractères.</p>`
+      : erreur === "invalide" ? `<p class="erreur" role="alert">Identifiant ou code incorrect, expiré ou déjà utilisé. Vérifiez-les, ou demandez un nouveau code au comptoir.</p>` : "";
+    corps = `<h1>Code du comptoir</h1>${alerte}
+    <p class="aide-carte">Entrez l’identifiant de votre compte et le code de 8 caractères remis par l’équipe, puis choisissez un nouveau mot de passe.</p>
+    <form method="post" action="/connexion/code-comptoir" data-derivation novalidate ${SANS_GESTIONNAIRE}>
+      <label class="champ">Identifiant ou courriel
+        <input name="identifiant" type="text" autocapitalize="none" spellcheck="false" required maxlength="254" value="${echapper(identifiant)}" ${SANS_GESTIONNAIRE}>
+      </label>
+      <label class="champ">Code du comptoir
+        <input name="code" type="text" inputmode="text" autocapitalize="characters" spellcheck="false" required maxlength="12" placeholder="ABCD-2345" ${SANS_GESTIONNAIRE}>
+      </label>
+      <label class="champ">Nouveau mot de passe
+        <input data-mdp-nouveau type="password" minlength="10" required ${SANS_GESTIONNAIRE}>
+        <span class="aide">Au moins 10 caractères.</span>
+      </label>
+      <label class="champ">Confirmer le nouveau mot de passe
+        <input data-mdp-confirmation type="password" minlength="10" required ${SANS_GESTIONNAIRE}>
+      </label>
+      <p data-retour role="status"></p>
+      <button type="submit">Enregistrer</button>
+    </form>`;
+  }
+  return coquille({
+    titre: "Code du comptoir — Unira",
+    corps: `<main class="carte carte-confirmation">${htmlEnteteCarte()}${corps}<p class="liens-aide"><a href="/connexion">Retour à la connexion</a></p></main>`,
+    scripts: etat ? "" : `<script type="module" src="/js/compte.js"></script>`,
+  });
+}
+
 function pageAide({ titre, corps, origine }) {
   const worker = echapper(`${origine}/vendor/altcha/worker.js`);
   const chaines = echapper(JSON.stringify(CHAINES_ALTCHA_CONNEXION));
@@ -1198,7 +1240,8 @@ export function htmlOubli({ envoye = false, erreur = "", origine = "" } = {}) {
       <!--antirobot-->
       <button type="submit">Recevoir le lien</button>
     </form>
-    <p class="aide">Votre compte n’a pas de courriel ? Votre intervenant ou le comptoir peuvent faire réinitialiser votre accès.</p>` });
+    <p class="aide">Votre compte n’a pas de courriel ? Demandez un code au comptoir ou à votre intervenant.</p>
+    <p class="liens-aide"><a href="/connexion/code-comptoir">J’ai un code du comptoir</a></p>` });
 }
 
 /* Courriel oublié, téléphone perdu : une demande à l’administration, qui vérifie l’identité avant d’agir. */

@@ -54,7 +54,7 @@ L’adresse IP n’est pas conservée par Unira : une empreinte tronquée sert s
 | Renseignement | Durée |
 | --- | --- |
 | Compte actif | Tant que le compte est utilisé |
-| Compte inactif | Rappel 30 jours avant la désactivation, désactivation après 180 jours d’inactivité, archivage 12 mois plus tard (valeurs par défaut, modifiables par organisation) |
+| Compte inactif | Rappel par courriel 30 jours avant la désactivation, désactivation après 180 jours sans connexion, suppression du compte 12 mois plus tard ; demande de compte non traitée supprimée après 90 jours. À la suppression, le journal d’activité perd le nom et le courriel |
 | Journal d’activité | Les 300 entrées les plus récentes |
 | Signalements | Les 200 plus récents |
 | Autres durées (sauvegardes, journaux de fournisseurs) | **[À COMPLÉTER]** |

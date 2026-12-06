@@ -27,6 +27,9 @@ const EVENEMENTS = new Set([
   "acces_reinitialise",
   "compte_supprime",
   "demande_aide_acces",
+  "rappel_inactivite",
+  "desactivation_inactivite",
+  "code_comptoir",
 ]);
 
 export function assainirTexte(valeur, max) {
@@ -63,11 +66,32 @@ function purger(liste) {
   if (liste.length > LIMITE_JOURNAL) liste.length = LIMITE_JOURNAL;
 }
 
+// Compte supprimé : ses lignes du journal d’activité perdent le courriel, le nom et le détail.
+export const SUJET_EFFACE = "(compte supprimé)";
+
+function mentionne(entree, valeurs) {
+  const sujet = String(entree.sujet ?? "").toLowerCase();
+  const detail = String(entree.detail ?? "").toLowerCase();
+  return valeurs.some((v) => sujet === v || (v.length >= 4 && (sujet.includes(v) || detail.includes(v))));
+}
+
+function anonymiser(entree) {
+  entree.sujet = SUJET_EFFACE;
+  entree.detail = "";
+}
+
 function journalMemoire(liste) {
   return {
     async ajouter(entree) {
       liste.push({ ...entree });
       purger(liste);
+    },
+    async effacerMentions(valeurs) {
+      let n = 0;
+      for (const entree of liste) {
+        if (mentionne(entree, valeurs)) { anonymiser(entree); n += 1; }
+      }
+      return n;
     },
     async lister(categorie) {
       const trie = [...liste].sort((a, b) => b.cree_le - a.cree_le);
@@ -88,6 +112,16 @@ function journalD1(db) {
           SELECT cree_le FROM journal_activite ORDER BY cree_le DESC LIMIT 1 OFFSET ?
         )`,
       ).bind(LIMITE_JOURNAL - 1).run();
+    },
+    async effacerMentions(valeurs) {
+      const resultat = await db.prepare("SELECT id, sujet, detail FROM journal_activite").all();
+      let n = 0;
+      for (const ligne of resultat?.results ?? []) {
+        if (!mentionne(ligne, valeurs)) continue;
+        await db.prepare("UPDATE journal_activite SET sujet = ?, detail = NULL WHERE id = ?").bind(SUJET_EFFACE, ligne.id).run();
+        n += 1;
+      }
+      return n;
     },
     async lister(categorie) {
       const requete = categorie
@@ -128,6 +162,17 @@ export async function noterJournal(env, entree) {
     await (await stockJournal(env)).ajouter(propre);
   } catch {
     // Le journal ne doit jamais empêcher la connexion, la demande ou l’action.
+  }
+}
+
+/** Efface du journal d’activité toute mention des valeurs données (courriel, nom). Retourne le nombre de lignes touchées. */
+export async function effacerMentionsJournal(env, valeurs) {
+  const propres = [...new Set(valeurs.map((v) => String(v ?? "").trim().toLowerCase()).filter((v) => v.length >= 3))];
+  if (!propres.length) return 0;
+  try {
+    return await (await stockJournal(env)).effacerMentions(propres);
+  } catch {
+    return 0;
   }
 }
 

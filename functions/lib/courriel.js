@@ -153,3 +153,11 @@ export function messageAideAcces({ nom, joindre, situation, precision, lien }) {
   const html = `<p>${lignes.map(echapperHtml).join("<br>")}</p><p>Vérifiez l’identité avant d’agir (rappel au numéro connu, rencontre au comptoir). Puis, dans l’administration, « Réinitialiser l’accès » sur le bon compte.</p><p><a href="${echapperHtml(lien)}">${echapperHtml(lien)}</a></p>`;
   return { sujet, texte, html };
 }
+
+/* Rappel avant la désactivation pour inactivité : un seul geste suffit, se connecter. */
+export function messageRappelInactivite({ lien, date }) {
+  const sujet = "Unira : votre compte sera désactivé faute d’utilisation";
+  const texte = `Bonjour,\n\nVous ne vous êtes pas connecté à Unira depuis longtemps. Sans connexion d’ici le ${date}, votre compte sera désactivé, puis supprimé un an plus tard.\n\nPour le garder, connectez-vous simplement :\n${lien}\n\nSi vous n’en avez plus besoin, il n’y a rien à faire.\n`;
+  const html = `<p>Bonjour,</p><p>Vous ne vous êtes pas connecté à Unira depuis longtemps. Sans connexion d’ici le ${echapperHtml(date)}, votre compte sera désactivé, puis supprimé un an plus tard.</p><p>Pour le garder, connectez-vous simplement : <a href="${echapperHtml(lien)}">Se connecter à Unira</a></p><p>Si vous n’en avez plus besoin, il n’y a rien à faire.</p>`;
+  return { sujet, texte, html };
+}

@@ -23,6 +23,9 @@ export const EVENEMENTS_COMPTE = {
   codes_secours_renouveles: "Codes de secours renouvelés",
   role_admin_accorde: "Rôle d’administrateur accordé",
   role_admin_retire: "Rôle d’administrateur retiré",
+  rappel_inactivite: "Rappel avant désactivation",
+  desactivation_inactivite: "Désactivé faute d’utilisation",
+  code_comptoir: "Code de comptoir remis",
 };
 
 const GENESE = "0".repeat(64);

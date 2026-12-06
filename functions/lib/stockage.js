@@ -53,6 +53,7 @@ function normaliser(ligne) {
     version_session: Number.isInteger(Number(ligne.version_session)) ? Number(ligne.version_session) : 0,
     courriel_confirme_le: ligne.courriel_confirme_le == null || ligne.courriel_confirme_le === "" ? null : Number(ligne.courriel_confirme_le),
     courriel_attente: ligne.courriel_attente == null ? "" : String(ligne.courriel_attente),
+    rappel_inactivite_le: ligne.rappel_inactivite_le == null || ligne.rappel_inactivite_le === "" ? null : Number(ligne.rappel_inactivite_le),
   };
 }
 
@@ -74,6 +75,8 @@ export const COLONNES_COMPTE = [
   ["nom_famille", "TEXT"],
   // Date de naissance de l’usager, « AAAA-MM-JJ » (vide pour les intervenants).
   ["date_naissance", "TEXT"],
+  // Cycle de vie : date du dernier rappel avant la désactivation pour inactivité.
+  ["rappel_inactivite_le", "INTEGER"],
 ];
 
 export const REQUETE_JOURNAL_COMPTE = `CREATE TABLE IF NOT EXISTS journal_compte (
@@ -131,6 +134,12 @@ function stockageMemoire(map, etat = {}) {
       const ligne = map.get(id);
       if (!ligne) return;
       ligne.derniere_connexion_le = quand;
+    },
+    async noterRappel(id, quand) {
+      const ligne = map.get(id);
+      if (!ligne) return false;
+      ligne.rappel_inactivite_le = quand;
+      return true;
     },
     async rouvrir(compte) {
       const ligne = map.get(compte.id);
@@ -293,7 +302,7 @@ function stockageD1(db) {
   }
 
   const colonnes = "id, nom, identifiant, role, motif, sel, iterations, passe_hmac, statut, cree_le, decide_le";
-  const colonnesLecture = `${colonnes}, derniere_connexion_le, admin, totp_secret, totp_actif, totp_dernier, codes_secours, version_session, courriel_confirme_le, courriel_attente, prenom, nom_famille, date_naissance`;
+  const colonnesLecture = `${colonnes}, derniere_connexion_le, admin, totp_secret, totp_actif, totp_dernier, codes_secours, version_session, courriel_confirme_le, courriel_attente, prenom, nom_famille, date_naissance, rappel_inactivite_le`;
 
   async function lire(suite, params, plusieurs) {
     await assurer();
@@ -455,6 +464,11 @@ function stockageD1(db) {
         try { await db.prepare(`DELETE FROM ${table} WHERE compte_id = ?`).bind(id).run(); } catch { /* table absente */ }
       }
       const r = await db.prepare("DELETE FROM comptes WHERE id = ?").bind(id).run();
+      return (r?.meta?.changes ?? 1) > 0;
+    },
+    async noterRappel(id, quand) {
+      await assurer();
+      const r = await db.prepare("UPDATE comptes SET rappel_inactivite_le = ? WHERE id = ?").bind(quand, id).run();
       return (r?.meta?.changes ?? 1) > 0;
     },
     async compterAdmins() {
