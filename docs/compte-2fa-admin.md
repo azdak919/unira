@@ -56,7 +56,7 @@ Pour activer l’envoi réel, au choix :
    1. Créer un compte gratuit sur resend.com.
    2. **Domains → Add Domain** : `unira.le-radar.ca`, région la plus proche. Copier les enregistrements DNS affichés (DKIM `resend._domainkey`, MX et TXT SPF sur `send`) chez l’hébergeur DNS de `le-radar.ca`, puis **Verify**.
    3. **API Keys → Create API Key**, permission « Sending access », limitée à ce domaine.
-   4. Remplir `~/.config/unira/courriel.env` (privé, `chmod 600`) : `RESEND_API_KEY`, `COURRIEL_EXPEDITEUR` (ex. `Unira <avis@unira.le-radar.ca>`), `ADMIN_COURRIEL` (reçoit l’avis de chaque demande).
+   4. Remplir `~/.config/unira/courriel.env` (privé, `chmod 600`) : `RESEND_API_KEY`, `COURRIEL_EXPEDITEUR` (ex. `Unira <avis@unira.le-radar.ca>`), `COURRIEL_REPONSE` (adresse de réponse, Reply-To : on peut répondre aux courriels, la réponse arrive à une boîte surveillée ; pas de « ne pas répondre »), `ADMIN_COURRIEL` (reçoit l’avis de chaque demande).
    5. `bash scripts/secrets-courriel.sh`, puis redéployer.
 
    Sans domaine vérifié, Resend n’écrit qu’au titulaire du compte : un envoi refusé garde le lien de confirmation dans l’administration, comme en mode démo. À la migration vers les serveurs d’Unira, Stalwart remplacera Resend (même interface : un expéditeur et une clé).

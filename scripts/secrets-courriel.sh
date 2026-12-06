@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Démo Unira — AGPL-3.0-or-later. Copyright (C) 2026 Charles Tison.
-# Branche l’envoi réel des courriels (Resend) : envoie RESEND_API_KEY, COURRIEL_EXPEDITEUR et
-# ADMIN_COURRIEL dans les secrets du projet Cloudflare Pages. Le fichier source reste sur ton
+# Branche l’envoi réel des courriels (Resend) : envoie RESEND_API_KEY, COURRIEL_EXPEDITEUR,
+# COURRIEL_REPONSE (adresse de réponse, Reply-To) et ADMIN_COURRIEL dans les secrets du projet Cloudflare Pages. Le fichier source reste sur ton
 # ordinateur, hors du dépôt ; les valeurs passent par l’entrée standard de wrangler.
 #
 #   bash scripts/secrets-courriel.sh                  # lit ~/.config/unira/courriel.env
@@ -34,6 +34,7 @@ lire() {
 cle="$(lire RESEND_API_KEY)"
 expediteur="$(lire COURRIEL_EXPEDITEUR)"
 admin="$(lire ADMIN_COURRIEL)"
+reponse="$(lire COURRIEL_REPONSE)"
 
 if [[ "$cle" != re_* ]]; then
   echo "RESEND_API_KEY doit commencer par « re_ » (clé créée dans Resend, API Keys)." >&2
@@ -48,7 +49,13 @@ if [[ "$admin" != *@*.* ]]; then
   exit 1
 fi
 
+if [[ "$reponse" != *@*.* ]]; then
+  echo "COURRIEL_REPONSE doit être l’adresse qui reçoit les réponses aux courriels d’Unira." >&2
+  exit 1
+fi
+
 printf '%s' "$cle" | npx --yes wrangler pages secret put RESEND_API_KEY --project-name "$projet"
 printf '%s' "$expediteur" | npx --yes wrangler pages secret put COURRIEL_EXPEDITEUR --project-name "$projet"
 printf '%s' "$admin" | npx --yes wrangler pages secret put ADMIN_COURRIEL --project-name "$projet"
+printf '%s' "$reponse" | npx --yes wrangler pages secret put COURRIEL_REPONSE --project-name "$projet"
 echo "Envoi des courriels branché sur le projet $projet. Il prend effet au prochain déploiement."
