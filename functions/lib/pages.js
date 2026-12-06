@@ -949,21 +949,10 @@ export function htmlConnexion({
     </div>
     <div id="panneau-connexion" role="tabpanel" aria-labelledby="onglet-connexion"${vueDemande ? " hidden" : ""}>
       <form id="formulaire-connexion" method="post" action="/connexion" novalidate ${SANS_GESTIONNAIRE}>
-        <fieldset>
-          <legend>Type d’accès</legend>
-          <label class="choix">
-            <input type="radio" name="espace" value="membre"${choixEspace === "membre" ? " checked" : ""}>
-            <span><strong>Accès usager</strong></span>
-          </label>
-          <label class="choix">
-            <input type="radio" name="espace" value="intervenant"${choixEspace === "intervenant" ? " checked" : ""}>
-            <span><strong>Accès intervenant</strong></span>
-          </label>
-          <label class="choix">
-            <input type="radio" name="espace" value="admin"${choixEspace === "admin" ? " checked" : ""}>
-            <span><strong>Administration</strong></span>
-          </label>
-        </fieldset>
+        ${choixEspace === "admin"
+          ? `<p class="aide acces-secours">Accès d’administration de secours, par l’identifiant d’administration. Un compte administrateur se connecte normalement. <a href="/connexion">Connexion ordinaire</a></p>`
+          : ""}
+        <input type="hidden" name="espace" value="${choixEspace === "admin" ? "admin" : "membre"}">
         <label class="champ">Identifiant ou courriel
           <input id="identifiant-connexion" name="identifiant" type="text" autocapitalize="none" spellcheck="false" required ${SANS_GESTIONNAIRE}>
         </label>

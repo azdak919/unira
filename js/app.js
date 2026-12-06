@@ -3409,6 +3409,10 @@ function montrerErreur(form, message, selecteur) {
 }
 
 function basculer(role) {
+  if (role === "admin") {
+    location.assign("/admin");
+    return;
+  }
   const route = lireRoute();
   if (route.role === role && routeValide(route)) return;
   const chemin = vueCorrespondante(role, route);
@@ -6360,12 +6364,17 @@ function onToucheSegment(event) {
 function onToucheSelecteur(event) {
   const touches = ["ArrowRight", "ArrowLeft", "ArrowDown", "ArrowUp"];
   if (!touches.includes(event.key)) return;
-  const boutons = [...document.querySelectorAll(".vue-switch [data-basculer]")];
+  const boutons = [...event.currentTarget.querySelectorAll("[data-basculer]")].filter((bouton) => !bouton.hidden);
   const index = boutons.indexOf(document.activeElement);
   if (index < 0) return;
   event.preventDefault();
   const sens = event.key === "ArrowLeft" || event.key === "ArrowUp" ? -1 : 1;
   const cible = boutons[(index + sens + boutons.length) % boutons.length];
+  // « Administration » ouvre une autre page : les flèches y posent le focus, Entrée l’ouvre.
+  if (cible.dataset.basculer === "admin") {
+    cible.focus();
+    return;
+  }
   garderFocusSelecteur = true;
   basculer(cible.dataset.basculer);
   cible.focus();
@@ -6441,7 +6450,7 @@ function demarrer() {
     event.preventDefault();
     zone.requestSubmit();
   });
-  document.querySelector(".vue-switch").addEventListener("keydown", onToucheSelecteur);
+  for (const selecteur of document.querySelectorAll(".vue-switch")) selecteur.addEventListener("keydown", onToucheSelecteur);
   document.addEventListener("keydown", onToucheSegment);
   document.querySelector(".admin-cadre")?.addEventListener("scroll", () => peindreBoutonClavier(true), { passive: true });
   // Les onglets du Téléphone restent collés sous l’en-tête, dont la hauteur change (sous-titre, zone sûre du haut).

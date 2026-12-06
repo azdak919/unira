@@ -273,6 +273,11 @@ for (const mode of ["memoire", "d1"]) {
     const espace = await a.nav.appel("/admin");
     assert.equal(espace.statut, 200);
     assert.match(espace.texte, /Espace d’administration/);
+    // Sélecteur d’espace : voir l’interface de chaque type de compte depuis l’administration.
+    assert.match(espace.texte, /<nav class="vues" aria-label="Choisir l’espace à afficher">/);
+    assert.match(espace.texte, /href="\/#\/membre\/accueil">Usager<\/a>/);
+    assert.match(espace.texte, /href="\/#\/intervenant\/tableau">Intervenant<\/a>/);
+    assert.match(espace.texte, /href="\/admin" aria-current="page">Administration<\/a>/);
     const hub = await a.nav.appel("/compte");
     assert.match(hub.texte, /Administrateur/);
     assert.match(hub.texte, /href="\/admin"/);
@@ -297,7 +302,10 @@ for (const mode of ["memoire", "d1"]) {
     });
     assert.equal(entree.statut, 303);
     assert.equal(entree.lieu, "/admin");
-    assert.equal((await nav.appel("/admin")).statut, 200);
+    const page = await nav.appel("/admin");
+    assert.equal(page.statut, 200);
+    // Sans compte personnel, pas d’espace usager ni intervenant à montrer : pas de sélecteur.
+    assert.doesNotMatch(page.texte, /class="vues"/);
   });
 
   test(`[${mode}] mot de passe : l’actuel est exigé, les autres sessions tombent, la courante reste`, async () => {

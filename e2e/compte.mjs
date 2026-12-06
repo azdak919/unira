@@ -358,7 +358,6 @@ async function inscriptionUsager(largeur, sombre, nom, envoyer = true) {
 
 async function ouvrirAdmin(page) {
   await page.goto(`${ORIGINE}/connexion?acces=admin`, { waitUntil: "domcontentloaded" });
-  await page.check("input[name=espace][value=admin]");
   await page.fill("#identifiant-connexion", env.ADMIN_USER);
   await page.fill("#mot-connexion", env.ADMIN_PASS);
   await page.click("#formulaire-connexion button[type=submit]");
@@ -368,7 +367,7 @@ async function ouvrirAdmin(page) {
 async function seConnecter(page, identifiant, mot) {
   await page.goto(`${ORIGINE}/connexion`, { waitUntil: "domcontentloaded" });
   await page.waitForSelector("#formulaire-connexion");
-  await page.check("input[name=espace][value=membre]");
+  verifier(await page.locator("input[type=radio][name=espace]").count() === 0, "connexion : pas de choix du type d’accès");
   await page.fill("#identifiant-connexion", identifiant);
   await page.fill("#mot-connexion", mot);
   await page.click("#formulaire-connexion button[type=submit]");
@@ -484,7 +483,7 @@ try {
     verifier(true, `${nom} : connexion en deux étapes jusqu’à l’espace intervenant`);
     await page.waitForFunction(() => document.querySelector("#lien-compte") && !document.querySelector("#lien-compte").hidden, null, { timeout: 10000 }).catch(() => {});
     verifier(await page.locator("#lien-compte").evaluate((e) => !e.hidden), `${nom} : le lien Gérer votre compte est montré`);
-    verifier(await page.locator("#lien-admin, #lien-admin-feuille").evaluateAll((els) => els.every((e) => e.hidden)), `${nom} : pas de lien Administration sans le rôle`);
+    verifier(await page.locator('[data-basculer="admin"]').evaluateAll((els) => els.length === 2 && els.every((e) => e.hidden)), `${nom} : pas de choix Administration sans le rôle`);
     await page.goto(`${ORIGINE}/compte`, { waitUntil: "domcontentloaded" });
     verifier(/Gérer votre compte/.test(await page.locator("h1").innerText()), `${nom} : page Gérer votre compte`);
     verifier(await page.locator("body").innerText().then((t) => /Renseignements personnels/.test(t) && /Sécurité/.test(t) && /Activée/.test(t)), `${nom} : sections Renseignements personnels et Sécurité`);
@@ -526,6 +525,17 @@ try {
     await page.goto(`${ORIGINE}/compte/activite`, { waitUntil: "domcontentloaded" });
     verifier(/Changement de courriel demandé/.test(await page.locator("body").innerText()), `${nom} : le changement est consigné`);
     await creerStockage(env).fixerAdmin(compte.id, true);
+    // Compte administrateur : le sélecteur d’espace gagne « Administration » (feuille « Plus » sur mobile).
+    await page.goto(`${ORIGINE}/#/intervenant/tableau`, { waitUntil: "domcontentloaded" });
+    await page.waitForFunction(() => [...document.querySelectorAll('[data-basculer="admin"]')].every((e) => !e.hidden), null, { timeout: 10000 });
+    verifier(true, `${nom} : le sélecteur montre Usager, Intervenant et Administration`);
+    await page.goto(`${ORIGINE}/admin`, { waitUntil: "domcontentloaded" });
+    verifier(await page.locator("nav.vues a").allInnerTexts().then((t) => t.join() === "Usager,Intervenant,Administration"), `${nom} : l’administration montre le même sélecteur`);
+    verifier(await page.evaluate(() => document.documentElement.scrollWidth) <= 412, `${nom} : administration sans défilement horizontal`);
+    await capture(page, `${nom}-admin-selecteur`);
+    await page.click("nav.vues a[href='/#/membre/accueil']");
+    await page.waitForFunction(() => location.pathname === "/" && location.hash.includes("/membre/"), null, { timeout: 10000 });
+    verifier(true, `${nom} : Usager ramène à l’espace usager`);
     await page.goto(`${ORIGINE}/compte`, { waitUntil: "domcontentloaded" });
     await page.click('a[href="/admin"]');
     await page.waitForURL("**/admin**", { timeout: 10000 });

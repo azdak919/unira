@@ -71,8 +71,7 @@ test("sans cookie, un document redirige vers la connexion et un fichier reste fe
 
   const page = await appel("/connexion");
   assert.equal(page.reponse.status, 200);
-  assert.match(page.texte, /Accès usager/);
-  assert.match(page.texte, /Accès intervenant/);
+  assert.doesNotMatch(page.texte, /Accès usager<\/strong>|Accès intervenant<\/strong>/);
   assert.match(page.texte, />Identifiant ou courriel/);
   assert.doesNotMatch(page.texte, /Un intervenant peut le créer avec vous/);
   assert.doesNotMatch(page.texte, /Protection antirobot : vérifiée/);
@@ -103,8 +102,11 @@ test("sans cookie, un document redirige vers la connexion et un fichier reste fe
   assert.match(autres, /Administration technique Unira/);
   assert.match(autres, /sans aucun accès au contenu des dossiers/);
   assert.match(autres, /On ne peut pas les choisir ici/);
-  assert.equal((carte.match(/name="espace"/g) || []).length, 3);
-  assert.match(carte, /name="espace" value="admin"/);
+  // Plus de « Type d’accès » : le rôle du compte décide de l’espace ; un seul champ caché.
+  assert.doesNotMatch(carte, /Type d’accès<\/legend>/);
+  assert.equal((carte.match(/name="espace"/g) || []).length, 1);
+  assert.match(carte, /<input type="hidden" name="espace" value="membre">/);
+  assert.doesNotMatch(carte, /acces-secours/);
   assert.doesNotMatch(page.texte, /ne touche pas à l’argent/);
   assert.doesNotMatch(page.texte, /vous appartiennent/);
 });
@@ -210,14 +212,14 @@ test("le tiroir des normes est fermé sous la carte et explique chaque repère",
   assert.doesNotMatch(html, /certifié ISO|nous sommes certifiés/i);
 });
 
-test("un mauvais mot de passe refuse l’accès et conserve le choix d’espace", async () => {
+test("un mauvais mot de passe refuse l’accès, sans réafficher de choix d’espace", async () => {
   const refus = await appel("/connexion", {
     method: "POST",
     champs: { identifiant: env.DEMO_USER, mot_de_passe: "mauvais", espace: "intervenant" },
   });
   assert.equal(refus.reponse.status, 401);
   assert.match(refus.texte, /Identifiant ou mot de passe incorrect/);
-  assert.match(refus.texte, /value="intervenant" checked/);
+  assert.match(refus.texte, /<input type="hidden" name="espace" value="membre">/);
   assert.equal(refus.reponse.headers.get("set-cookie"), null);
   assert.equal(refus.aSuivi, false);
 });
@@ -326,4 +328,23 @@ test("les liens en mode sombre atteignent le contraste AA, le mode clair reste p
   assert.equal(primaire, html.match(/--md-sys-color-primary:\s*(#[0-9a-fA-F]{6})/)[1]);
   assert.ok(contraste(primaire, fond) >= 4.5);
   assert.ok(contraste(primaire, carte) >= 4.5);
+});
+
+test("connexion : ?acces=admin garde la porte de secours, sans choix de type d’accès", () => {
+  const html = htmlConnexion({ espace: "admin" });
+  assert.match(html, /<input type="hidden" name="espace" value="admin">/);
+  assert.match(html, /class="aide acces-secours">Accès d’administration de secours/);
+  assert.match(html, /<a href="\/connexion">Connexion ordinaire<\/a>/);
+  assert.doesNotMatch(html, /type="radio" name="espace"/);
+  // Une erreur après un essai intervenant ne recrée pas de choix : le champ caché reste « membre ».
+  assert.match(htmlConnexion({ espace: "intervenant", erreur: "identifiants" }), /<input type="hidden" name="espace" value="membre">/);
+});
+
+test("en-tête : « Administration » est un choix du sélecteur d’espace, caché sauf pour un compte administrateur", () => {
+  const index = readFileSync(new URL("../index.html", import.meta.url), "utf8");
+  const boutons = index.match(/<button type="button" role="radio" data-basculer="admin"[^>]*hidden>/g) || [];
+  assert.equal(boutons.length, 2, "en-tête et feuille mobile");
+  assert.doesNotMatch(index, /id="lien-admin/);
+  const script = readFileSync(new URL("../js/compte-lien.js", import.meta.url), "utf8");
+  assert.match(script, /if \(!etat\.admin\) return;\s*\/\/[^\n]*\n[^\n]*\n\s*for \(const bouton of document\.querySelectorAll\('\.vue-switch \[data-basculer="admin"\]'\)\)/);
 });

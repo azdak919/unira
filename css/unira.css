@@ -406,6 +406,9 @@ a.appli:active .appli-icone { background: var(--muted); }
 .vue-switch button > :first-child { margin-inline-start: var(--compense-pilule); }
 .vue-switch button > :last-child { margin-inline-end: var(--compense-pilule); }
 
+/* Compte administrateur : trois espaces dans la même pilule. */
+.vue-switch.avec-admin button { min-width: 0; padding-inline: 0.625rem; }
+
 .vue-switch button:disabled {
   opacity: 0.45;
   cursor: not-allowed;
@@ -5905,6 +5908,8 @@ html.dark .billet-carte h3 .nom-lien,
   .feuille-reglages > * { grid-area: auto; }
   .feuille-reglages .vue-switch-feuille { display: flex !important; margin: 0.5rem; width: auto; }
   .feuille-reglages .vue-switch-feuille button { flex: 1; }
+  /* Trois espaces (compte administrateur) : empilés, chaque libellé en entier. */
+  .feuille-reglages .vue-switch-feuille.avec-admin { flex-direction: column; border-radius: 1.5rem; }
   .reglages-appli { display: grid; }
   .reglages-appli[hidden] { display: none; }
   .reglage {
