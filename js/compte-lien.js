@@ -1,5 +1,5 @@
 /* Démo Unira — AGPL-3.0-or-later. Copyright (C) 2026 Charles Tison.
-   Liens « Gérer votre compte » et « Administration » : visibles seulement pour une session ouverte
+   Lien « Gérer votre compte » et choix « Administration » du sélecteur d’espace : visibles seulement pour une session ouverte
    avec un vrai compte (pas la démonstration). Le serveur décide, ce script ne fait que montrer. */
 
 async function afficherLiens() {
@@ -17,9 +17,11 @@ async function afficherLiens() {
     if (lien) lien.hidden = false;
   }
   if (!etat.admin) return;
-  for (const id of ["lien-admin", "lien-admin-feuille"]) {
-    const lien = document.getElementById(id);
-    if (lien) lien.hidden = false;
+  // Compte administrateur : le sélecteur d’espace gagne « Administration », pour voir l’interface
+  // de chaque type de compte. /admin vérifie de nouveau le rôle et la double authentification.
+  for (const bouton of document.querySelectorAll('.vue-switch [data-basculer="admin"]')) {
+    bouton.hidden = false;
+    bouton.closest(".vue-switch")?.classList.add("avec-admin");
   }
 }
 

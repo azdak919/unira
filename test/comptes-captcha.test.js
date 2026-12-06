@@ -428,7 +428,7 @@ test("l’approbation refuse l’absence de secret et le mot de passe de démons
   assert.equal(ancien.reponse.status, 303);
   assert.equal(ancien.reponse.headers.get("set-cookie"), null);
   const page = await appel("/connexion?acces=admin", { env });
-  assert.match(page.texte, /value="admin" checked/);
+  assert.match(page.texte, /<input type="hidden" name="espace" value="admin">/);
 
   const demo = await appel("/connexion", {
     env,

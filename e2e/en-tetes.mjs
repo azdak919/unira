@@ -125,7 +125,8 @@ async function parcours(espace) {
   });
   await page.goto(`${ORIGINE}/connexion`, { waitUntil: "domcontentloaded" });
   await page.waitForSelector("#formulaire-connexion");
-  await page.check(`input[name=espace][value=${espace}]`);
+  // Plus de choix à l’écran : le compte de démonstration accepte encore l’espace demandé par le champ caché.
+  await page.locator("input[name=espace]").evaluate((champ, valeur) => { champ.value = valeur; }, espace);
   await page.fill("#identifiant-connexion", env.DEMO_USER);
   await page.fill("#mot-connexion", env.DEMO_PASS);
   await page.click("#formulaire-connexion button[type=submit]");

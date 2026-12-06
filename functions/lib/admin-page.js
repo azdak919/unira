@@ -232,6 +232,10 @@ const STYLE = `
       gap: 0.75rem 1rem;
     }
     .entete-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+    .vues { display: flex; padding: 0.25rem; border: 2px solid var(--prune); border-radius: 999px; background: var(--card); }
+    .vues a { display: inline-flex; align-items: center; min-height: 2.75rem; padding: 0.375rem 1rem; border-radius: 999px; color: var(--foreground); font-weight: 600; text-decoration: none; white-space: nowrap; }
+    .vues a:hover { background: color-mix(in srgb, var(--prune) 8%, var(--card)); }
+    .vues a[aria-current="page"] { background: var(--prune); color: #fff; }
     .entete form { margin: 0; }
     .etat {
       display: grid;
@@ -666,6 +670,15 @@ const STYLE = `
     }
 `;
 
+/* Compte administrateur : passer d’un espace à l’autre pour voir l’interface de chaque type de compte. */
+function selecteurVues() {
+  return `<nav class="vues" aria-label="Choisir l’espace à afficher">
+          <a href="/#/membre/accueil">Usager</a>
+          <a href="/#/intervenant/tableau">Intervenant</a>
+          <a href="/admin" aria-current="page">Administration</a>
+        </nav>`;
+}
+
 function coquille({ titre, corps, porte = false }) {
   return `<!doctype html>
 <html lang="fr-CA">
@@ -1017,6 +1030,7 @@ export function htmlEspaceAdmin({
   liensCourriel = new Map(),
   categorie = "",
   maintenant = Date.now(),
+  vues = false,
 } = {}) {
   if (!session) {
     const texte = messageErreur(erreur);
@@ -1056,6 +1070,7 @@ export function htmlEspaceAdmin({
         <p class="mention">Les mots de passe et les jetons ne sont pas affichés. La révocation d’un lien est immédiate.</p>
       </div>
       <div class="entete-actions">
+        ${vues ? selecteurVues() : ""}
         ${themeBouton()}
         <form method="post" action="/admin" ${SANS_GESTIONNAIRE}>
           ${champsCaches(session.csrf)}

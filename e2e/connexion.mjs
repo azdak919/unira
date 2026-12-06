@@ -124,7 +124,6 @@ async function parcours(nom, options) {
   const nbSeConnecter = await page.locator("main button, main a").evaluateAll((els) => els.filter((e) => e.textContent.trim() === "Se connecter").length);
   verifier(nbSeConnecter === 1, `${nom} : un seul bouton « Se connecter » (${nbSeConnecter})`);
   verifier(await page.locator(".bouton-nip").count() === 0, `${nom} : sans NIP, pas de bouton de déverrouillage`);
-  await page.check('input[name=espace][value=membre]');
   await page.fill("#identifiant-connexion", env.DEMO_USER);
   await page.fill("#mot-connexion", env.DEMO_PASS);
   const etatAvant = await page.evaluate(() => {
@@ -157,7 +156,6 @@ async function parcoursNip() {
   const page = await contexte.newPage();
   await page.goto(`${ORIGINE}/connexion`, { waitUntil: "domcontentloaded" });
   await page.waitForSelector("#formulaire-connexion");
-  await page.check("input[name=espace][value=membre]");
   await page.fill("#identifiant-connexion", env.DEMO_USER);
   await page.fill("#mot-connexion", env.DEMO_PASS);
   await page.click("#formulaire-connexion button[type=submit]");
