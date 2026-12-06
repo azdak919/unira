@@ -97,14 +97,14 @@
            La session se ferme après un temps sans activité ; un avertissement calme arrive 30 secondes avant, et l’écran est masqué pendant ce temps. -->
       <span class="sr-only" id="minuteur-annonce" aria-live="polite"></span>
       <div class="admin-header-actions">
-        <div class="vue-switch" role="radiogroup" aria-label="Démo : choisir l’espace à afficher" title="Démo : passer d’un espace à l’autre">
+        <div class="vue-switch" role="radiogroup" aria-label="Choisir l’espace à afficher" title="Passer d’un espace à l’autre">
           <button type="button" role="radio" data-basculer="membre" aria-checked="true"><span class="pilule-texte">Usager</span></button>
           <button type="button" role="radio" data-basculer="intervenant" aria-checked="false" tabindex="-1"><span class="pilule-texte">Intervenant</span></button>
+          <button type="button" role="radio" data-basculer="admin" aria-checked="false" tabindex="-1" hidden><span class="pilule-texte">Administration</span></button>
         </div>
         <div class="outils">
           <button type="button" class="btn" id="quitter">Cacher l’écran</button>
           <a class="btn" id="lien-compte" href="/compte" hidden>Gérer votre compte</a>
-          <a class="btn" id="lien-admin" href="/admin" hidden>Administration</a>
           <button type="button" class="btn btn-deconnexion" data-deconnecter>Se déconnecter</button>
           <button type="button" class="btn btn-theme" id="theme" aria-pressed="false" aria-label="Activer le thème sombre" title="Activer le thème sombre">
             <svg class="icone-theme icone-lune" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
@@ -155,9 +155,10 @@
     <nav class="grille-applis" id="grille-applis" aria-label="Toutes les applis"></nav>
     <h3 class="feuille-sous-titre">Réglages</h3>
     <div class="feuille-reglages">
-      <div class="vue-switch vue-switch-feuille" role="radiogroup" aria-label="Démo : choisir l’espace à afficher">
+      <div class="vue-switch vue-switch-feuille" role="radiogroup" aria-label="Choisir l’espace à afficher">
         <button type="button" role="radio" data-basculer="membre" aria-checked="true"><span class="pilule-texte">Usager</span></button>
         <button type="button" role="radio" data-basculer="intervenant" aria-checked="false" tabindex="-1"><span class="pilule-texte">Intervenant</span></button>
+        <button type="button" role="radio" data-basculer="admin" aria-checked="false" tabindex="-1" hidden><span class="pilule-texte">Administration</span></button>
       </div>
       <button type="button" class="reglage" data-relais="quitter">Cacher l’écran</button>
       <button type="button" class="reglage" data-relais="theme">Changer de thème (clair ou sombre)</button>
@@ -169,7 +170,6 @@
       <button type="button" class="reglage" data-relais="revenir">Revenir au début de la démo</button>
       <div id="sources-reglage-feuille"></div>
       <a class="reglage" id="lien-compte-feuille" href="/compte" hidden>Gérer votre compte</a>
-      <a class="reglage" id="lien-admin-feuille" href="/admin" hidden>Administration</a>
       <button type="button" class="reglage reglage-sortie" data-deconnecter>Se déconnecter</button>
     </div>
     <p class="pied-licence">Logiciel libre · <a href="/licences/">AGPL-3.0</a> · <span class="symbole-copyleft" aria-label="Copyleft">©</span>&nbsp;2026&nbsp;Charles Tison</p>

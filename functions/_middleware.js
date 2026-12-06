@@ -1256,9 +1256,10 @@ async function traiterAdmin(contexte) {
   const url = new URL(request.url);
   let session = await lireSessionAdmin(request, env);
   // Compte administrateur connecté (double authentification faite à la connexion) : accès sans seconde connexion.
+  const lecture = await sessionActive(request, env);
+  const compteAdmin = Boolean(lecture.session?.compte && lecture.compte?.admin && doubleFacteurActive(lecture.compte));
   if (!session) {
-    const lecture = await sessionActive(request, env);
-    if (lecture.session?.compte && lecture.compte?.admin && doubleFacteurActive(lecture.compte)) {
+    if (compteAdmin) {
       const csrf = versBase64Url(crypto.getRandomValues(new Uint8Array(16)));
       await noterJournal(env, {
         categorie: "connexion",
@@ -1271,7 +1272,9 @@ async function traiterAdmin(contexte) {
   }
   // Sans session, l’administration s’ouvre depuis la page de connexion (identifiant + mot de passe).
   if (!session && (request.method === "GET" || request.method === "HEAD")) return redirection("/connexion?acces=admin", null, 303);
-  if (request.method === "GET" || request.method === "HEAD") return renduAdmin(env, session, url);
+  // Le sélecteur d’espace (Usager, Intervenant, Administration) suit le compte administrateur.
+  const vues = compteAdmin;
+  if (request.method === "GET" || request.method === "HEAD") return renduAdmin(env, session, url, { vues });
   if (request.method !== "POST") {
     return reponseHtml(htmlMessage({ titre: "Méthode refusée", message: "Cette action n’est pas disponible." }), 405);
   }
@@ -1292,7 +1295,7 @@ async function traiterAdmin(contexte) {
   });
   if (resultat.lienCree || resultat.erreur) {
     const statut = resultat.erreur && resultat.erreur !== "indisponible" ? 400 : 200;
-    return renduAdmin(env, session, url, { ...resultat, statut });
+    return renduAdmin(env, session, url, { ...resultat, statut, vues });
   }
   const onglet = ["comptes", "liens", "journal", "reglages", "signalements"].includes(resultat.onglet) ? resultat.onglet : "comptes";
   return redirection(`/admin?onglet=${onglet}`, null, 303);
@@ -1417,6 +1420,7 @@ async function renduAdmin(env, session, url, extra = {}) {
     comptesIndisponibles,
     liensCourriel,
     categorie: onglet === "journal" ? categorie : "",
+    vues: Boolean(extra.vues),
   }), statut);
 }
 

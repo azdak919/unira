@@ -84,7 +84,7 @@ async function preparerConnexion(form) {
     return false;
   }
   // Administration : pas de sel de compte ; le mot de passe part par TLS et le serveur le compare.
-  if (form.querySelector("input[name=espace]:checked")?.value === "admin") {
+  if (form.elements.espace?.value === "admin") {
     zone(form, "");
     form.submit();
     return true;
