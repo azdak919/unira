@@ -8,6 +8,7 @@ import { creerAntiRejeu } from "../functions/lib/limite.js";
 import { forceSuffisante, scellerEmpreinte } from "../functions/lib/mots-de-passe.js";
 import { REQUETE_CREATION } from "../functions/lib/stockage.js";
 import { onRequest } from "../functions/_middleware.js";
+import { codePour } from "../functions/lib/totp.js";
 import { avecCaptcha, solutionCaptcha } from "./aide-captcha.js";
 
 const ORIGINE = "https://unira.exemple";
@@ -127,7 +128,7 @@ async function fauxD1() {
     const compact = sql.replace(/\s+/g, " ").trim();
     return {
       async run() {
-        if (/^CREATE TABLE/i.test(compact)) return { success: true };
+        if (/^CREATE TABLE|^CREATE INDEX|^ALTER TABLE/i.test(compact)) return { success: true };
         if (/^INSERT INTO comptes/i.test(compact)) {
           const [id, nom, identifiant, role, motif, sel, iterations, passe_hmac, statut, cree_le, decide_le] = params;
           if ([...lignes.values()].some((ligne) => ligne.identifiant === identifiant)) {
@@ -156,6 +157,7 @@ async function fauxD1() {
         throw new Error(`SQL first inattendue : ${compact}`);
       },
       async all() {
+        if (/^PRAGMA/i.test(compact)) return { results: [] };
         return { results: [...lignes.values()].sort((a, b) => b.cree_le - a.cree_le) };
       },
     };
@@ -170,10 +172,19 @@ async function fauxD1() {
   };
 }
 
+// Tout type de compte sauf usager configure la double authentification dès la demande.
+async function secondFacteurDemande(env) {
+  const amorce = await appel("/connexion/2fa/amorce", { env, method: "POST" });
+  assert.equal(amorce.reponse.status, 200);
+  const donnees = JSON.parse(amorce.texte);
+  return { cle: donnees.cle, codes: donnees.codes, jeton: donnees.jeton, code: await codePour(donnees.cle) };
+}
+
 async function demander(env, champs, extra = {}) {
   const sel = champs.sel || selAleatoire();
   const empreinte = champs.empreinte || await deriver(champs.mot || MOT, sel);
   const altcha = champs.altcha === undefined ? await defiHttp(env) : champs.altcha;
+  const double = champs.role !== "membre" && champs.sansDoubleFacteur !== true ? await secondFacteurDemande(env) : null;
   const resultat = await appel("/connexion/demande", {
     env,
     method: "POST",
@@ -186,10 +197,11 @@ async function demander(env, champs, extra = {}) {
       empreinte,
       iterations: "100000",
       altcha,
+      ...(double ? { jeton_2fa: double.jeton, code_2fa: double.code, conserve: "oui" } : {}),
     },
     ...extra,
   });
-  return { ...resultat, sel, empreinte };
+  return { ...resultat, sel, empreinte, double };
 }
 
 test("le schéma annoncé et le widget ALTCHA sont dans le dépôt", () => {
@@ -566,10 +578,20 @@ test("le propriétaire approuve, refuse, révoque, et la session du compte suit 
     method: "POST",
     champs: { identifiant: "samir.benali", empreinte: intervenant.empreinte, derivation: "pbkdf2", espace: "membre" },
   });
+  // Intervenant : le mot de passe ne suffit pas, le code de la double authentification suit.
   assert.equal(retour.reponse.status, 303);
-  assert.equal(retour.reponse.headers.get("location"), "/#/intervenant/tableau");
-  assert.equal(decoderCookie(cookieEmis(retour.reponse)).espace, "intervenant");
-  assert.equal(decoderCookie(cookieEmis(retour.reponse)).compte, idSamir);
+  assert.equal(retour.reponse.headers.get("location"), "/connexion/code");
+  assert.equal(cookieEmis(retour.reponse, "unira_session"), "");
+  const code = await appel("/connexion/code", {
+    env,
+    method: "POST",
+    cookie: cookieEmis(retour.reponse, "unira_etape"),
+    champs: { code: await codePour(intervenant.double.cle, Date.now() + 30_000) },
+  });
+  assert.equal(code.reponse.status, 303);
+  assert.equal(code.reponse.headers.get("location"), "/#/intervenant/tableau");
+  assert.equal(decoderCookie(cookieEmis(code.reponse, "unira_session")).espace, "intervenant");
+  assert.equal(decoderCookie(cookieEmis(code.reponse, "unira_session")).compte, idSamir);
 
   const sortie = await appel("/admin", {
     env,
