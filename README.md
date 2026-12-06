@@ -153,7 +153,7 @@ Dans **Settings → Environment variables** du projet Pages :
 | `PASSWORD_PEPPER` | Facultatif. Poivre du HMAC. Sinon, dérivé de `SESSION_SECRET` ou de `DEMO_PASS`. |
 | `ALTCHA_SECRET` | Facultatif. Signature des défis. Sinon, dérivé de `SESSION_SECRET` ou de `DEMO_PASS`. |
 | `ADMIN_WEBHOOK_URL` | Facultatif. Adresse qui reçoit l’avis d’une nouvelle demande. |
-| `ADMIN_COURRIEL`, `CF_EMAIL_API_TOKEN`, `CF_ACCOUNT_ID`, `COURRIEL_EXPEDITEUR`, `RESEND_API_KEY` | Facultatifs. Avis par courriel d’une nouvelle demande de compte et liens de confirmation du courriel ; sans eux, mode démo (lien visible seulement dans l’administration). Voir [docs/compte-2fa-admin.md](docs/compte-2fa-admin.md). |
+| `ADMIN_COURRIEL`, `CF_EMAIL_API_TOKEN`, `CF_ACCOUNT_ID`, `COURRIEL_EXPEDITEUR`, `COURRIEL_REPONSE`, `RESEND_API_KEY` | Facultatifs. Avis par courriel d’une nouvelle demande de compte et liens de confirmation du courriel ; sans eux, mode démo (lien visible seulement dans l’administration). Voir [docs/compte-2fa-admin.md](docs/compte-2fa-admin.md). |
 
 Les tables se créent toutes seules au premier usage. On peut aussi les appliquer explicitement, dans cet ordre :
 

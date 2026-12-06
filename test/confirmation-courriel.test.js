@@ -208,6 +208,18 @@ for (const mode of ["memoire", "d1"]) {
     assert.equal(etatCourriel(await creerStockage(env).parId(compte.id)), "non_confirme");
   });
 
+  test(`[${mode}] envoi refusé par le service (domaine pas encore vérifié) : le lien reste à l’administration`, async () => {
+    const refus = async () => new Response("{\"message\":\"domain not verified\"}", { status: 403 });
+    const { env } = fabrique({ RESEND_API_KEY: "cle-de-test", COURRIEL_EXPEDITEUR: "Unira <avis@unira.exemple>" });
+    const nav = navigateur(env, refus);
+    const { reponse } = await demander(env, nav, { identifiant: "samir@exemple.ca" });
+    assert.equal(reponse.statut, 200);
+    const admin = navigateur(env, refus);
+    await ouvrirAdmin(env, admin);
+    const brut = lienDans((await admin.appel("/admin?onglet=comptes")).texte);
+    assert.ok(brut, "le lien de confirmation est visible dans l’administration");
+  });
+
   test(`[${mode}] compte en attente : renvoi depuis la connexion, limité`, async (t) => {
     t.mock.timers.enable({ apis: ["Date"], now: 1_800_000_000_000 });
     const { envois, effectuer } = boite();

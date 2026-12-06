@@ -59,7 +59,16 @@ export function fournisseurCourriel(env) {
     return { type: "cloudflare", jeton, compte, expediteur };
   }
   const cleResend = reglage(env, "RESEND_API_KEY");
-  if (cleResend) return { type: "resend", jeton: cleResend, expediteur: expediteur || "Unira <onboarding@resend.dev>" };
+  if (cleResend) {
+    // Adresse de réponse (Reply-To) : on peut répondre aux avis, et la réponse arrive à une boîte surveillée.
+    const reponse = reglage(env, "COURRIEL_REPONSE");
+    return {
+      type: "resend",
+      jeton: cleResend,
+      expediteur: expediteur || "Unira <onboarding@resend.dev>",
+      ...(courrielValide(reponse) ? { reponse } : {}),
+    };
+  }
   return null;
 }
 
@@ -73,7 +82,14 @@ export async function envoyerCourriel(env, effectuer, destinataires, message) {
       }
     : {
         url: "https://api.resend.com/emails",
-        corps: { to: destinataires, from: fournisseur.expediteur, subject: message.sujet, text: message.texte, html: message.html },
+        corps: {
+          to: destinataires,
+          from: fournisseur.expediteur,
+          ...(fournisseur.reponse ? { reply_to: fournisseur.reponse } : {}),
+          subject: message.sujet,
+          text: message.texte,
+          html: message.html,
+        },
       };
   try {
     const reponse = await effectuer(requete.url, {

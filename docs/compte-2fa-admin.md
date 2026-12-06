@@ -48,11 +48,18 @@ Pour ces comptes, la nouvelle adresse ne s’applique qu’au clic sur son lien 
 
 ### Envoi des courriels et mode démo
 
-L’envoi passe par le même service que l’avis d’une demande de compte (voir plus bas) : Cloudflare Email Sending ou Resend, gratuits. **Sans fournisseur configuré (cas actuel de la démo), le mécanisme fonctionne en mode démo** : le lien est conservé (`lien_demo`) et affiché seulement dans la liste de l’administration (« Lien de confirmation »), jamais à la personne. Dès qu’un fournisseur est configuré, `lien_demo` reste vide et le lien part par courriel.
+L’envoi passe par le même service que l’avis d’une demande de compte (voir plus bas) : Cloudflare Email Sending ou Resend, gratuits. **Sans fournisseur configuré, le mécanisme fonctionne en mode démo** : le lien est conservé (`lien_demo`) et affiché seulement dans la liste de l’administration (« Lien de confirmation »), jamais à la personne. Dès qu’un fournisseur est configuré, le lien part par courriel et `lien_demo` reste vide ; si le service refuse l’envoi, le lien est gardé dans l’administration.
 
 Pour activer l’envoi réel, au choix :
 
-1. **Resend (gratuit, 3 000 courriels par mois)** : créer un compte gratuit, vérifier un domaine d’expédition (enregistrements DNS chez l’hébergeur du domaine), puis dans Pages ajouter le secret `RESEND_API_KEY` et la variable `COURRIEL_EXPEDITEUR` (adresse du domaine vérifié). Sans domaine vérifié, Resend n’écrit qu’au titulaire du compte.
+1. **Resend (gratuit, 3 000 courriels par mois)**, retenu pour la démo :
+   1. Créer un compte gratuit sur resend.com.
+   2. **Domains → Add Domain** : `unira.le-radar.ca`, région la plus proche. Copier les enregistrements DNS affichés (DKIM `resend._domainkey`, MX et TXT SPF sur `send`) chez l’hébergeur DNS de `le-radar.ca`, puis **Verify**.
+   3. **API Keys → Create API Key**, permission « Sending access », limitée à ce domaine.
+   4. Remplir `~/.config/unira/courriel.env` (privé, `chmod 600`) : `RESEND_API_KEY`, `COURRIEL_EXPEDITEUR` (ex. `Unira <avis@unira.le-radar.ca>`), `COURRIEL_REPONSE` (adresse de réponse, Reply-To : on peut répondre aux courriels, la réponse arrive à une boîte surveillée ; pas de « ne pas répondre »), `ADMIN_COURRIEL` (reçoit l’avis de chaque demande).
+   5. `bash scripts/secrets-courriel.sh`, puis redéployer.
+
+   Sans domaine vérifié, Resend n’écrit qu’au titulaire du compte : un envoi refusé garde le lien de confirmation dans l’administration, comme en mode démo. À la migration vers les serveurs d’Unira, Stalwart remplacera Resend (même interface : un expéditeur et une clé).
 2. **Cloudflare Email Sending** : exige un domaine dont la zone DNS est dans Cloudflare (`le-radar.ca` est servi par d’autres serveurs de noms). Puis `CF_EMAIL_API_TOKEN` (secret, permission Email Sending : Edit), `CF_ACCOUNT_ID` et `COURRIEL_EXPEDITEUR`.
 
 Migration : `schema/004_courriel.sql`, appliquée aussi automatiquement au premier usage.

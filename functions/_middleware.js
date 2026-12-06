@@ -1372,7 +1372,8 @@ async function renduAdmin(env, session, url, extra = {}) {
     lireReglages(env),
     modeStockageAdmin(env),
     lireSignalements(env),
-    fournisseurCourriel(env) ? new Map() : liensDemoParCompte(env),
+    // Liens gardés seulement en mode démo ou quand le service a refusé l’envoi.
+    liensDemoParCompte(env),
   ]);
   const statut = extra.statut || 200;
   return reponseHtml(htmlEspaceAdmin({
