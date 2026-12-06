@@ -28,7 +28,8 @@ export async function avecCaptcha(chemin, options, env) {
 
 // « Prénom Nom de famille » → champs prenom et nom_famille du formulaire de demande,
 // plus une date de naissance d’adulte (exigée de l’usager, ignorée pour les autres).
-export function champsNom(nom, naissance = { jour: "15", mois: "6", annee: "1990" }) {
+// age14 : case « J’ai 14 ans ou plus » de l’intervenant (ignorée pour un usager, qui donne sa date de naissance).
+export function champsNom(nom, naissance = { jour: "15", mois: "6", annee: "1990" }, { age14 = "oui" } = {}) {
   const [prenom = "", ...reste] = String(nom ?? "").trim().split(/\s+/);
   return {
     prenom,
@@ -36,5 +37,6 @@ export function champsNom(nom, naissance = { jour: "15", mois: "6", annee: "1990
     naissance_jour: naissance.jour,
     naissance_mois: naissance.mois,
     naissance_annee: naissance.annee,
+    ...(age14 ? { age14 } : {}),
   };
 }

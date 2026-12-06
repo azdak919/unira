@@ -40,8 +40,8 @@ Pas de témoin autre que fonctionnel (session, appareil, administration : HttpOn
 
 | Étape | Prévu / constaté | À compléter |
 | --- | --- | --- |
-| Collecte | Auprès de la personne ou de l’intervenant, avec consentements séparés (finalités). | Texte d’information à la collecte exigé par l’art. 8 : fins, moyens, droits d’accès et de rectification, droit de retirer le consentement, nom des tiers, possibilité de communication hors Québec **[À COMPLÉTER : contenu validé et emplacement]**. |
-| Âge | Décidé le 6 décembre 2026 : plateforme offerte aux personnes de **14 ans et plus**. L’usager donne sa date de naissance à la demande de compte ; la demande est refusée sous 14 ans (calcul à l’heure de Montréal). | Art. 4.1 : à 14 ans et plus, la personne consent elle-même. [À COMPLÉTER : la date déclarée n’est pas vérifiée ; l’organisme la confirme à l’approbation ?] |
+| Collecte | Auprès de la personne ou de l’intervenant, avec consentements séparés (finalités). | Avis de l’art. 8 en place depuis le 6 décembre 2026 : bloc replié « Vos renseignements » à la première étape de la demande (fins, moyens, hébergement par Cloudflare et Resend, droits d’accès et de rectification, retrait du consentement, contact, lien vers `/confidentialite/`). **[À COMPLÉTER : faire valider le contenu par une personne juriste]**. |
+| Âge | Décidé le 6 décembre 2026 : plateforme offerte aux personnes de **14 ans et plus**. L’usager donne sa date de naissance à la demande de compte ; la demande est refusée sous 14 ans (calcul à l’heure de Montréal). L’intervenant coche « J’ai 14 ans ou plus » ; le serveur refuse la demande sans la case. | Art. 4.1 : à 14 ans et plus, la personne consent elle-même. [À COMPLÉTER : la date déclarée n’est pas vérifiée ; l’organisme la confirme à l’approbation ?] |
 | Utilisation | Prestation du service d’adresse stable et d’accompagnement. | [À COMPLÉTER : finalités exactes] |
 | Communication | Équipe d’accompagnement selon les consentements ; fournisseur de textos s’il y en a un ; hébergeur. | [À COMPLÉTER : liste des tiers, ententes écrites] |
 | Conservation | Cycle de vie des comptes : rappel à 30 jours avant la désactivation, désactivation à 180 jours d’inactivité, archivage 12 mois plus tard (valeurs par défaut, modifiables par organisation). | [À COMPLÉTER : durées pour chaque catégorie, y compris sauvegardes, journaux, signalements] |
@@ -88,7 +88,7 @@ Décidé le 6 décembre 2026 : des intervenants créent un **vrai compte** sur l
 - **Mesures de protection.** Celles du tableau ; double authentification obligatoire pour les intervenants ; antirobot et limites d’essais ; aucun script ni outil d’analyse tiers.
 - **Mesures contractuelles.** Ententes de traitement des données de Cloudflare et de Resend **[À COMPLÉTER : vérifier, accepter et archiver les deux ententes]**.
 - **Régime juridique de l’État de destination.** États-Unis : accès possible des autorités en vertu du droit américain (par exemple le CLOUD Act) **[À COMPLÉTER : analyse]**.
-- **Information des personnes (art. 8).** Avant l’envoi de la demande, dire en clair que les renseignements de compte sont hébergés hors du Québec pendant la phase pilote, par quels fournisseurs, et qu’ils seront déplacés au Québec puis effacés chez ces fournisseurs. **[À COMPLÉTER : texte validé et emplacement dans le formulaire]**
+- **Information des personnes (art. 8).** Fait : l’avis replié de la première étape nomme Cloudflare et Resend et dit « possiblement hors du Québec » ; la politique de confidentialité (`/confidentialite/`) précise le déplacement au Québec puis l’effacement chez les fournisseurs. **[À COMPLÉTER : faire valider le texte, et reconfirmer les emplacements réels de Cloudflare D1 et de Resend]**
 - **Fin du pilote.** À la migration : transfert des comptes vers le serveur au Québec, suppression de la base D1 et des journaux d’envoi Resend, preuve de destruction consignée.
 
 ## 6. Risques (facteur B) — première liste, à évaluer

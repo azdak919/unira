@@ -1,0 +1,101 @@
+# Politique de confidentialité
+
+> **Brouillon à valider.** Version 0.1 du 6 décembre 2026. Cette politique n’a pas été révisée par une personne juriste ni approuvée par le responsable de la protection des renseignements personnels. Elle décrit la phase pilote de la démo, pas la production.
+
+## 1. Qui est responsable
+
+Unira est une démonstration d’un service d’adresse stable (courriel, numéro, textos, courrier, documents) pour des personnes en situation de précarité et leur équipe d’accompagnement.
+
+- Entreprise qui exploite Unira : **[À COMPLÉTER : nom de l’entité juridique]**.
+- Responsable de la protection des renseignements personnels : **[À COMPLÉTER : titre, nom et coordonnées]**. Tant qu’il n’est pas désigné, écrivez à [charles@tison.pro](mailto:charles@tison.pro).
+
+## 2. Ce que la démo recueille
+
+Seuls les renseignements de **compte** sont réels. L’intérieur de l’application (courriels, textos, dossiers, documents) est fictif.
+
+| Renseignement | Pour qui | Pourquoi |
+| --- | --- | --- |
+| Prénom et nom de famille | Tous | Créer le compte et identifier la personne |
+| Identifiant (usager) ou courriel (intervenant) | Tous | Se connecter ; confirmer le courriel de l’intervenant |
+| Date de naissance | Usager | Vérifier l’âge minimal (14 ans) et distinguer deux personnes du même nom |
+| Confirmation d’avoir 14 ans ou plus | Intervenant | Vérifier l’âge minimal |
+| Empreinte du mot de passe | Tous | Se connecter. Le mot de passe lui-même n’est jamais conservé |
+| Secret de double authentification et codes de secours (empreintes) | Tous sauf usager | Sécuriser l’accès |
+| Motif ou organisme (facultatif) | Tous | Aider à approuver la demande |
+| Dates du compte (demande, approbation, dernière connexion) | Tous | Gérer le cycle de vie du compte |
+| Journal d’activité du compte | Tous | Sécurité et traçabilité des accès |
+| Signalement de bogue (texte, capture d’écran masquée, journal technique nettoyé) | Si vous en envoyez un | Corriger le problème. Vous confirmez l’envoi |
+
+Unira ne recueille pas votre position, ne vous profile pas et n’utilise aucun outil d’analyse, de suivi ni d’enregistrement de session. Aucune police ni aucun script ne vient d’un site tiers.
+
+## 3. Pourquoi, et avec votre consentement
+
+Les renseignements servent seulement à créer et gérer votre compte, vérifier votre âge et votre courriel, sécuriser l’accès et, le cas échéant, traiter votre signalement. En envoyant votre demande de compte, vous consentez à leur utilisation et à leur communication à ces fins (Loi sur la protection des renseignements personnels dans le secteur privé, art. 8.3). Vous pouvez retirer votre consentement en tout temps : voir la section 7.
+
+## 4. Qui y a accès
+
+- **Équipe d’administration d’Unira** : pour approuver ou refuser les demandes et assurer la sécurité.
+- **Fournisseurs techniques**, liés par contrat (art. 18.3 de la Loi) : Cloudflare (diffusion du site, base de comptes) et Resend (envoi des courriels de confirmation). Voir la section 5.
+- Aucune autre personne, aucune vente, aucune publicité.
+
+## 5. Où les renseignements sont conservés
+
+Pendant la **phase pilote**, les renseignements de compte sont hébergés par :
+
+- **Cloudflare** : diffusion du site, base des comptes et adresse IP de chaque visite. L’emplacement de la base n’est pas fixé au Canada : les renseignements peuvent se trouver **hors du Québec**. **[À RECONFIRMER avant publication]**
+- **Resend** : envoi du courriel de confirmation des intervenants. L’entreprise et ses serveurs sont aux États-Unis. **[À RECONFIRMER : région d’envoi]**
+
+Avant tout transfert hors du Québec, Unira évalue les facteurs relatifs à la vie privée (art. 17 de la Loi). L’évaluation est en cours (voir l’évaluation des facteurs relatifs à la vie privée, brouillon). La production prévue héberge les données au Québec ; les renseignements de la phase pilote y seront déplacés, puis effacés chez ces fournisseurs.
+
+L’adresse IP n’est pas conservée par Unira : une empreinte tronquée sert seulement à limiter les essais de connexion, pendant 15 à 60 minutes.
+
+## 6. Combien de temps
+
+| Renseignement | Durée |
+| --- | --- |
+| Compte actif | Tant que le compte est utilisé |
+| Compte inactif | Rappel 30 jours avant la désactivation, désactivation après 180 jours d’inactivité, archivage 12 mois plus tard (valeurs par défaut, modifiables par organisation) |
+| Journal d’activité | Les 300 entrées les plus récentes |
+| Signalements | Les 200 plus récents |
+| Autres durées (sauvegardes, journaux de fournisseurs) | **[À COMPLÉTER]** |
+
+Quand les fins sont accomplies, les renseignements sont détruits ou anonymisés (art. 23 de la Loi), sous réserve d’un délai de conservation prévu par une loi.
+
+## 7. Vos droits
+
+Vous pouvez demander, par écrit, au responsable :
+
+- l’**accès** à vos renseignements et une copie, gratuite (des frais raisonnables peuvent s’appliquer à la transcription, la reproduction ou la transmission, et vous en êtes informé avant) ;
+- la **rectification** d’un renseignement inexact, incomplet ou équivoque ;
+- le **retrait de votre consentement** ;
+- la **cessation de la diffusion** d’un renseignement ou la désindexation, dans les cas que la Loi prévoit (art. 28.1).
+
+Une demande d’accès ou de rectification est faite par écrit et exige de justifier son identité. Le responsable répond par écrit, avec diligence et au plus tard dans les **30 jours** de la réception (art. 32). Sans réponse dans ce délai, la demande est réputée refusée.
+
+## 8. Plaintes et recours
+
+Écrivez d’abord au responsable : votre plainte est traitée selon le processus décrit dans la politique de gouvernance. Vous pouvez aussi vous adresser à la **Commission d’accès à l’information du Québec** : demande d’examen de mésentente pour l’accès ou la rectification (art. 42), plainte pour toute question de protection des renseignements personnels (art. 81, y compris sous le couvert de l’anonymat). [cai.gouv.qc.ca](https://www.cai.gouv.qc.ca/)
+
+## 9. Sécurité
+
+Mots de passe conservés sous forme d’empreinte, double authentification obligatoire pour tout compte sauf usager, sessions courtes, limitation des essais, antirobot, politique de sécurité de contenu sans hôte tiers, aucune mise en cache des pages d’un compte. La démo n’a pas encore de chiffrement des dossiers : ils sont fictifs.
+
+Si un incident de confidentialité présente un risque de préjudice sérieux, Unira avise la Commission d’accès à l’information et les personnes concernées avec diligence, et le consigne au registre (art. 3.5 à 3.8).
+
+## 10. Témoins
+
+Seulement des témoins nécessaires au fonctionnement : session, appareil de confiance, administration. Aucun témoin publicitaire ou de mesure.
+
+## 11. Âge minimal
+
+Unira est offerte aux personnes de **14 ans et plus**. Une personne de 14 ans et plus consent elle-même (art. 14 de la Loi).
+
+## 12. Modifications
+
+Toute modification de cette politique est annoncée sur cette page, avec sa date, et par avis aux personnes qui ont un compte (art. 8.2).
+
+## Sources
+
+- [Loi sur la protection des renseignements personnels dans le secteur privé (RLRQ, c. P-39.1)](https://www.legisquebec.gouv.qc.ca/fr/document/lc/P-39.1), art. 3.1, 3.2, 3.5 à 3.8, 8, 8.2, 8.3, 14, 17, 18.3, 23, 27 à 33, 42, 81.
+- [Règlement sur les incidents de confidentialité (A-2.1, r. 3.1)](https://www.legisquebec.gouv.qc.ca/fr/document/rc/A-2.1,%20r.%203.1).
+- [Commission d’accès à l’information du Québec](https://www.cai.gouv.qc.ca/).

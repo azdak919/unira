@@ -128,8 +128,13 @@ function creerAssistant(form) {
   const envoyer = form.querySelector("[data-envoyer]");
   const role = () => form.querySelector("[name=role]:checked")?.value || "";
   const avecDf = () => role() === "intervenant";
-  // Date de naissance : usager seulement ; double authentification : tous sauf usager.
-  const actives = () => sections.filter((section) => (bloc?.contains(section) ? avecDf() : !("usager" in section.dataset) || role() === "membre"));
+  // Date de naissance : usager seulement ; case d’âge : intervenant seulement ; double authentification : tous sauf usager.
+  const actives = () => sections.filter((section) => {
+    if (bloc?.contains(section)) return avecDf();
+    if ("usager" in section.dataset) return role() === "membre";
+    if ("intervenant" in section.dataset) return role() === "intervenant";
+    return true;
+  });
   const etiquette = () => $("#identifiant-demande", form)?.value.trim() || "";
   let courante = form.dataset.etapeInitiale || "nom";
   let captchaLe = 0;
@@ -157,6 +162,10 @@ function creerAssistant(form) {
         : !champ("#naissance-mois").value ? "#naissance-mois"
         : code === "invalide" ? "#naissance-jour" : "#naissance-annee";
       return erreur(MESSAGES_NAISSANCE[code], cible);
+    },
+    age() {
+      if (!champ("#age14-demande").checked) return erreur(MESSAGES_NAISSANCE.age, "#age14-demande");
+      return null;
     },
     identifiant() {
       const valeur = champ("#identifiant-demande").value.trim().toLowerCase();
@@ -217,6 +226,7 @@ function creerAssistant(form) {
     if (entree) entree.type = courriel ? "email" : "text";
     // Intervenant : la date de naissance n’est pas envoyée.
     for (const entreeNaissance of form.querySelectorAll("[data-usager] input, [data-usager] select")) entreeNaissance.disabled = courriel;
+    for (const entreeAge of form.querySelectorAll("[data-intervenant] input")) entreeAge.disabled = !courriel;
     if (bloc) {
       bloc.hidden = !courriel;
       for (const entreeDf of bloc.querySelectorAll("input")) entreeDf.disabled = !courriel;

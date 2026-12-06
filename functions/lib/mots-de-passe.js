@@ -74,10 +74,13 @@ export function validerDemande(champs) {
   const nom = [prenom, nomFamille].filter(Boolean).join(" ");
   const identifiant = normaliserIdentifiant(champs.identifiant);
   const role = champs.role === "intervenant" ? "intervenant" : champs.role === "membre" ? "membre" : "";
-  // Date de naissance : exigée de l’usager (14 ans et plus, homonymes) ; pas demandée aux intervenants.
+  // Âge minimal (14 ans et plus). Usager : date de naissance exigée (aussi pour les homonymes).
+  // Intervenant : pas de date, mais la case « J’ai 14 ans ou plus » est exigée ; le serveur refuse sans elle.
   const naissance = role === "membre"
     ? lireNaissance({ jour: champs.naissance_jour, mois: champs.naissance_mois, annee: champs.naissance_annee }, champs.aujourdhui)
-    : { iso: "", erreur: "" };
+    : role === "intervenant" && champs.age14 !== "oui"
+      ? { iso: "", erreur: "age" }
+      : { iso: "", erreur: "" };
   const motif = String(champs.motif ?? "").trim().replace(/\s+/g, " ");
   const empreinte = String(champs.empreinte ?? "").trim().toLowerCase();
   const sel = String(champs.sel ?? "").trim();
@@ -96,6 +99,6 @@ export function validerDemande(champs) {
     ok,
     nomOk,
     naissanceErreur: naissance.erreur,
-    valeurs: { nom, prenom, nomFamille, dateNaissance: naissance.iso, naissance: { jour: champs.naissance_jour ?? "", mois: champs.naissance_mois ?? "", annee: champs.naissance_annee ?? "" }, identifiant, role, motif, sel, empreinte, iterations: ITERATIONS },
+    valeurs: { nom, prenom, nomFamille, dateNaissance: naissance.iso, naissance: { jour: champs.naissance_jour ?? "", mois: champs.naissance_mois ?? "", annee: champs.naissance_annee ?? "" }, age14: role === "intervenant" && champs.age14 === "oui" ? "oui" : "", identifiant, role, motif, sel, empreinte, iterations: ITERATIONS },
   };
 }

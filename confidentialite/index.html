@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="fr-CA">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="author" content="Charles Tison">
+  <meta name="color-scheme" content="light dark">
+  <title>Politique de confidentialité — Unira</title>
+  <link rel="icon" href="/favicon.ico" sizes="48x48">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <style>
+    @font-face { font-family: "Inter"; src: url("/fonts/inter-latin-400-normal.woff2") format("woff2"); font-weight: 400; font-display: swap; }
+    @font-face { font-family: "Inter"; src: url("/fonts/inter-latin-600-normal.woff2") format("woff2"); font-weight: 600; font-display: swap; }
+    :root { --fond: #fffcfd; --texte: #231a20; --doux: #6b5a66; --bord: #eadfe6; --prune: #6c2163; --md-sys-color-primary: var(--prune); --reserve-quitter: calc(2.75rem + 2.5rem + env(safe-area-inset-bottom, 0px)); }
+    @media (prefers-color-scheme: dark) { :root { --fond: #1a1418; --texte: #f4eef2; --doux: #b9a9b4; --bord: #3a2f36; --prune: #f0c4e4; --md-sys-color-primary: #f0c4e4; } }
+    * { box-sizing: border-box; }
+    html { scroll-padding-bottom: var(--reserve-quitter); }
+    body { margin: 0; background: var(--fond); color: var(--texte); font: 400 1rem/1.5 Inter, system-ui, sans-serif; }
+    main { width: min(100% - 2rem, 48rem); margin: 0 auto; padding: 2.5rem 0 calc(var(--reserve-quitter) + 2rem); overflow-wrap: anywhere; }
+    h1 { margin: 0 0 0.5rem; font-size: 1.75rem; font-weight: 600; }
+    h2 { margin: 2rem 0 0.75rem; font-size: 1.125rem; font-weight: 600; }
+    h3 { margin: 1.25rem 0 0.5rem; font-size: 1rem; font-weight: 600; }
+    p { margin: 0 0 0.75rem; }
+    a { color: var(--md-sys-color-primary); text-underline-offset: 0.15em; }
+    ul, ol { margin: 0 0 0.75rem; padding-left: 1.25rem; }
+    li { margin: 0 0 0.375rem; }
+    code { font-size: 0.9em; }
+    table { width: 100%; margin: 0 0 1rem; border-collapse: collapse; font-size: 0.9375rem; }
+    th, td { padding: 0.5rem 0.625rem; border: 1px solid var(--bord); text-align: left; vertical-align: top; }
+    th { font-weight: 600; }
+    .brouillon { margin: 0 0 1.5rem; padding: 0.75rem 1rem; border: 1px solid var(--bord); border-radius: 0.625rem; color: var(--doux); font-size: 0.9375rem; }
+    .brouillon p:last-child { margin-bottom: 0; }
+    .retour { display: inline-flex; align-items: center; min-height: 2.75rem; }
+  </style>
+</head>
+<body>
+  <main>
+    <a class="retour" href="/">← Retour à Unira</a>
+    <h1>Politique de confidentialité</h1>
+    <aside class="brouillon"><p><strong>Brouillon à valider.</strong> Version 0.1 du 6 décembre 2026. Cette politique n’a pas été révisée par une personne juriste ni approuvée par le responsable de la protection des renseignements personnels. Elle décrit la phase pilote de la démo, pas la production.</p></aside>
+    <h2>1. Qui est responsable</h2>
+    <p>Unira est une démonstration d’un service d’adresse stable (courriel, numéro, textos, courrier, documents) pour des personnes en situation de précarité et leur équipe d’accompagnement.</p>
+    <ul><li>Entreprise qui exploite Unira : <strong>[À COMPLÉTER : nom de l’entité juridique]</strong>.</li><li>Responsable de la protection des renseignements personnels : <strong>[À COMPLÉTER : titre, nom et coordonnées]</strong>. Tant qu’il n’est pas désigné, écrivez à <a href="mailto:charles@tison.pro">charles@tison.pro</a>.</li></ul>
+    <h2>2. Ce que la démo recueille</h2>
+    <p>Seuls les renseignements de <strong>compte</strong> sont réels. L’intérieur de l’application (courriels, textos, dossiers, documents) est fictif.</p>
+    <table><thead><tr><th scope="col">Renseignement</th><th scope="col">Pour qui</th><th scope="col">Pourquoi</th></tr></thead><tbody><tr><td>Prénom et nom de famille</td><td>Tous</td><td>Créer le compte et identifier la personne</td></tr><tr><td>Identifiant (usager) ou courriel (intervenant)</td><td>Tous</td><td>Se connecter ; confirmer le courriel de l’intervenant</td></tr><tr><td>Date de naissance</td><td>Usager</td><td>Vérifier l’âge minimal (14 ans) et distinguer deux personnes du même nom</td></tr><tr><td>Confirmation d’avoir 14 ans ou plus</td><td>Intervenant</td><td>Vérifier l’âge minimal</td></tr><tr><td>Empreinte du mot de passe</td><td>Tous</td><td>Se connecter. Le mot de passe lui-même n’est jamais conservé</td></tr><tr><td>Secret de double authentification et codes de secours (empreintes)</td><td>Tous sauf usager</td><td>Sécuriser l’accès</td></tr><tr><td>Motif ou organisme (facultatif)</td><td>Tous</td><td>Aider à approuver la demande</td></tr><tr><td>Dates du compte (demande, approbation, dernière connexion)</td><td>Tous</td><td>Gérer le cycle de vie du compte</td></tr><tr><td>Journal d’activité du compte</td><td>Tous</td><td>Sécurité et traçabilité des accès</td></tr><tr><td>Signalement de bogue (texte, capture d’écran masquée, journal technique nettoyé)</td><td>Si vous en envoyez un</td><td>Corriger le problème. Vous confirmez l’envoi</td></tr></tbody></table>
+    <p>Unira ne recueille pas votre position, ne vous profile pas et n’utilise aucun outil d’analyse, de suivi ni d’enregistrement de session. Aucune police ni aucun script ne vient d’un site tiers.</p>
+    <h2>3. Pourquoi, et avec votre consentement</h2>
+    <p>Les renseignements servent seulement à créer et gérer votre compte, vérifier votre âge et votre courriel, sécuriser l’accès et, le cas échéant, traiter votre signalement. En envoyant votre demande de compte, vous consentez à leur utilisation et à leur communication à ces fins (Loi sur la protection des renseignements personnels dans le secteur privé, art. 8.3). Vous pouvez retirer votre consentement en tout temps : voir la section 7.</p>
+    <h2>4. Qui y a accès</h2>
+    <ul><li><strong>Équipe d’administration d’Unira</strong> : pour approuver ou refuser les demandes et assurer la sécurité.</li><li><strong>Fournisseurs techniques</strong>, liés par contrat (art. 18.3 de la Loi) : Cloudflare (diffusion du site, base de comptes) et Resend (envoi des courriels de confirmation). Voir la section 5.</li><li>Aucune autre personne, aucune vente, aucune publicité.</li></ul>
+    <h2>5. Où les renseignements sont conservés</h2>
+    <p>Pendant la <strong>phase pilote</strong>, les renseignements de compte sont hébergés par :</p>
+    <ul><li><strong>Cloudflare</strong> : diffusion du site, base des comptes et adresse IP de chaque visite. L’emplacement de la base n’est pas fixé au Canada : les renseignements peuvent se trouver <strong>hors du Québec</strong>. <strong>[À RECONFIRMER avant publication]</strong></li><li><strong>Resend</strong> : envoi du courriel de confirmation des intervenants. L’entreprise et ses serveurs sont aux États-Unis. <strong>[À RECONFIRMER : région d’envoi]</strong></li></ul>
+    <p>Avant tout transfert hors du Québec, Unira évalue les facteurs relatifs à la vie privée (art. 17 de la Loi). L’évaluation est en cours (voir l’évaluation des facteurs relatifs à la vie privée, brouillon). La production prévue héberge les données au Québec ; les renseignements de la phase pilote y seront déplacés, puis effacés chez ces fournisseurs.</p>
+    <p>L’adresse IP n’est pas conservée par Unira : une empreinte tronquée sert seulement à limiter les essais de connexion, pendant 15 à 60 minutes.</p>
+    <h2>6. Combien de temps</h2>
+    <table><thead><tr><th scope="col">Renseignement</th><th scope="col">Durée</th></tr></thead><tbody><tr><td>Compte actif</td><td>Tant que le compte est utilisé</td></tr><tr><td>Compte inactif</td><td>Rappel 30 jours avant la désactivation, désactivation après 180 jours d’inactivité, archivage 12 mois plus tard (valeurs par défaut, modifiables par organisation)</td></tr><tr><td>Journal d’activité</td><td>Les 300 entrées les plus récentes</td></tr><tr><td>Signalements</td><td>Les 200 plus récents</td></tr><tr><td>Autres durées (sauvegardes, journaux de fournisseurs)</td><td><strong>[À COMPLÉTER]</strong></td></tr></tbody></table>
+    <p>Quand les fins sont accomplies, les renseignements sont détruits ou anonymisés (art. 23 de la Loi), sous réserve d’un délai de conservation prévu par une loi.</p>
+    <h2>7. Vos droits</h2>
+    <p>Vous pouvez demander, par écrit, au responsable :</p>
+    <ul><li>l’<strong>accès</strong> à vos renseignements et une copie, gratuite (des frais raisonnables peuvent s’appliquer à la transcription, la reproduction ou la transmission, et vous en êtes informé avant) ;</li><li>la <strong>rectification</strong> d’un renseignement inexact, incomplet ou équivoque ;</li><li>le <strong>retrait de votre consentement</strong> ;</li><li>la <strong>cessation de la diffusion</strong> d’un renseignement ou la désindexation, dans les cas que la Loi prévoit (art. 28.1).</li></ul>
+    <p>Une demande d’accès ou de rectification est faite par écrit et exige de justifier son identité. Le responsable répond par écrit, avec diligence et au plus tard dans les <strong>30 jours</strong> de la réception (art. 32). Sans réponse dans ce délai, la demande est réputée refusée.</p>
+    <h2>8. Plaintes et recours</h2>
+    <p>Écrivez d’abord au responsable : votre plainte est traitée selon le processus décrit dans la politique de gouvernance. Vous pouvez aussi vous adresser à la <strong>Commission d’accès à l’information du Québec</strong> : demande d’examen de mésentente pour l’accès ou la rectification (art. 42), plainte pour toute question de protection des renseignements personnels (art. 81, y compris sous le couvert de l’anonymat). <a href="https://www.cai.gouv.qc.ca/">cai.gouv.qc.ca</a></p>
+    <h2>9. Sécurité</h2>
+    <p>Mots de passe conservés sous forme d’empreinte, double authentification obligatoire pour tout compte sauf usager, sessions courtes, limitation des essais, antirobot, politique de sécurité de contenu sans hôte tiers, aucune mise en cache des pages d’un compte. La démo n’a pas encore de chiffrement des dossiers : ils sont fictifs.</p>
+    <p>Si un incident de confidentialité présente un risque de préjudice sérieux, Unira avise la Commission d’accès à l’information et les personnes concernées avec diligence, et le consigne au registre (art. 3.5 à 3.8).</p>
+    <h2>10. Témoins</h2>
+    <p>Seulement des témoins nécessaires au fonctionnement : session, appareil de confiance, administration. Aucun témoin publicitaire ou de mesure.</p>
+    <h2>11. Âge minimal</h2>
+    <p>Unira est offerte aux personnes de <strong>14 ans et plus</strong>. Une personne de 14 ans et plus consent elle-même (art. 14 de la Loi).</p>
+    <h2>12. Modifications</h2>
+    <p>Toute modification de cette politique est annoncée sur cette page, avec sa date, et par avis aux personnes qui ont un compte (art. 8.2).</p>
+    <h2>Sources</h2>
+    <ul><li><a href="https://www.legisquebec.gouv.qc.ca/fr/document/lc/P-39.1">Loi sur la protection des renseignements personnels dans le secteur privé (RLRQ, c. P-39.1)</a>, art. 3.1, 3.2, 3.5 à 3.8, 8, 8.2, 8.3, 14, 17, 18.3, 23, 27 à 33, 42, 81.</li><li><a href="https://www.legisquebec.gouv.qc.ca/fr/document/rc/A-2.1,%20r.%203.1">Règlement sur les incidents de confidentialité (A-2.1, r. 3.1)</a>.</li><li><a href="https://www.cai.gouv.qc.ca/">Commission d’accès à l’information du Québec</a>.</li></ul>
+  </main>
+</body>
+</html>
