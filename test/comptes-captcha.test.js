@@ -726,7 +726,8 @@ test("la page de connexion lance l’antirobot seule, sans case à cocher", asyn
   const formulaire = page.texte.slice(page.texte.indexOf('id="formulaire-connexion"'), page.texte.indexOf("</form>", page.texte.indexOf('id="formulaire-connexion"')));
   assert.match(formulaire, /id="formulaire-connexion"[^>]*novalidate/);
   assert.match(formulaire, /<altcha-widget id="altcha-connexion" class="altcha-discret" auto="onload" challengeurl="\/captcha"/);
-  assert.match(formulaire, /Protection antirobot : vérifiée/);
+  assert.match(formulaire, /&quot;verified&quot;:&quot;&quot;/);
+  assert.doesNotMatch(formulaire, /Protection antirobot : vérifiée/);
   assert.doesNotMatch(formulaire, /Je ne suis pas un robot/);
   assert.doesNotMatch(formulaire, /Vérification en cours/);
   assert.match(formulaire, /&quot;waitAlert&quot;:&quot;&quot;/);
