@@ -41,7 +41,7 @@ Pas de témoin autre que fonctionnel (session, appareil, administration : HttpOn
 | Étape | Prévu / constaté | À compléter |
 | --- | --- | --- |
 | Collecte | Auprès de la personne ou de l’intervenant, avec consentements séparés (finalités). | Texte d’information à la collecte exigé par l’art. 8 : fins, moyens, droits d’accès et de rectification, droit de retirer le consentement, nom des tiers, possibilité de communication hors Québec **[À COMPLÉTER : contenu validé et emplacement]**. |
-| Âge | Aucun champ d’âge dans la demande de compte. | Art. 4.1 : consentement du titulaire de l’autorité parentale pour un mineur de moins de 14 ans, sauf collecte manifestement à son bénéfice. **[DÉCISION : public visé, 18 ans et plus ou non, et mécanisme.]** |
+| Âge | Décidé le 6 décembre 2026 : plateforme offerte aux personnes de **14 ans et plus**. L’usager donne sa date de naissance à la demande de compte ; la demande est refusée sous 14 ans (calcul à l’heure de Montréal). | Art. 4.1 : à 14 ans et plus, la personne consent elle-même. [À COMPLÉTER : la date déclarée n’est pas vérifiée ; l’organisme la confirme à l’approbation ?] |
 | Utilisation | Prestation du service d’adresse stable et d’accompagnement. | [À COMPLÉTER : finalités exactes] |
 | Communication | Équipe d’accompagnement selon les consentements ; fournisseur de textos s’il y en a un ; hébergeur. | [À COMPLÉTER : liste des tiers, ententes écrites] |
 | Conservation | Cycle de vie des comptes : rappel à 30 jours avant la désactivation, désactivation à 180 jours d’inactivité, archivage 12 mois plus tard (valeurs par défaut, modifiables par organisation). | [À COMPLÉTER : durées pour chaque catégorie, y compris sauvegardes, journaux, signalements] |
@@ -64,10 +64,32 @@ Pas de témoin autre que fonctionnel (session, appareil, administration : HttpOn
 
 ## 5. Communication hors Québec et façade Cloudflare
 
-- **Démo.** Cloudflare Pages, Pages Functions et D1 : les demandes de compte (nom, identifiant) transitent et sont stockées chez Cloudflare. La démo est présentée comme fictive, mais le formulaire de demande de compte est public. **Tant qu’il l’est, un visiteur réel peut y inscrire de vrais renseignements.** Voir l’audit.
+- **Démo.** Cloudflare Pages, Pages Functions et D1 : les demandes de compte transitent et sont stockées chez Cloudflare. Le formulaire de demande de compte est public : un visiteur réel peut y inscrire de vrais renseignements. Voir l’audit et la section 5.1.
 - **Production visée.** Données au Québec (PostgreSQL, Stalwart) ; Cloudflare en façade seulement. Points déjà relevés dans [CHANTIERS.md](../CHANTIERS.md) : le TLS est terminé au relais, donc le contenu transite un instant dans la mémoire de relais qui peuvent se trouver hors du Québec ; Cloudflare voit l’adresse IP, le nom d’hôte, les en-têtes et, selon les journaux activés, des métadonnées ; le cache ne doit contenir que des fichiers publics.
 - **L’art. 17 exige** une évaluation tenant compte de la sensibilité, de la finalité, des mesures de protection (y compris contractuelles) et du régime juridique de l’État de destination, puis une entente écrite. **[À COMPLÉTER : conclusion de l’évaluation pour le transit Cloudflare, le fournisseur d’hébergement, les sauvegardes, le fournisseur de textos.]** Aucune conclusion n’est tirée ici.
 - Mesures techniques déjà en place côté Unira pour limiter ce que la façade voit : CSP stricte sans hôte tiers, `Referrer-Policy: no-referrer`, `Cache-Control: no-store` sur toutes les pages et réponses d’API, aucune page authentifiée en cache, service worker qui ne met rien en cache.
+
+### 5.1 Phase pilote : vrais comptes d’intervenants sur la démo
+
+Décidé le 6 décembre 2026 : des intervenants créent un **vrai compte** sur la démo pour l’explorer, avant la migration vers le serveur au Québec. L’intérieur de l’application (courriel, textos, dossiers) reste **fictif** : seuls les renseignements de compte sont réels.
+
+| Renseignement réel | Où | Hors Québec | Protection |
+| --- | --- | --- | --- |
+| Prénom, nom de famille, courriel, rôle, motif facultatif, dates | Cloudflare D1 (`unira-comptes`) | Oui : emplacement de la base non fixé au Canada ; D1 n’offre pas de juridiction canadienne (UE et FedRAMP seulement) **[À RECONFIRMER]** | Chiffrement au repos par le fournisseur ; accès limité à l’administration (double authentification) |
+| Date de naissance (usager seulement) | Cloudflare D1 | Oui | Idem ; pas demandée aux intervenants |
+| Empreinte du mot de passe, secret de double authentification, empreintes des codes de secours | Cloudflare D1 | Oui | Aucun mot de passe en clair (HMAC poivré) ; secret TOTP chiffré ; codes de secours hachés |
+| Adresse IP, en-têtes | Cloudflare (façade) | Oui | Limitation de débit par empreinte HMAC tronquée, sans IP conservée |
+| Courriel de l’intervenant, lien de confirmation ; nom et rôle dans l’avis à l’administrateur | Resend (envoi des courriels) | Oui : entreprise et serveurs aux États-Unis **[À RECONFIRMER : région d’envoi]** | Le courriel ne contient ni mot de passe ni code ; le lien expire en 24 h et ne sert qu’une fois |
+
+**Évaluation (art. 17)** — éléments, sans conclusion :
+
+- **Sensibilité.** Faible à moyenne : renseignements d’identification et de contact professionnels d’intervenants ; aucun renseignement de santé ni dossier d’usager réel. La date de naissance n’est exigée que des usagers ; **la phase pilote ne vise pas d’usagers réels** **[DÉCISION : bloquer l’inscription d’usagers réels pendant le pilote, ou l’accepter]**.
+- **Finalité.** Permettre aux intervenants d’explorer la démo avec leur propre compte, et préparer la migration des comptes.
+- **Mesures de protection.** Celles du tableau ; double authentification obligatoire pour les intervenants ; antirobot et limites d’essais ; aucun script ni outil d’analyse tiers.
+- **Mesures contractuelles.** Ententes de traitement des données de Cloudflare et de Resend **[À COMPLÉTER : vérifier, accepter et archiver les deux ententes]**.
+- **Régime juridique de l’État de destination.** États-Unis : accès possible des autorités en vertu du droit américain (par exemple le CLOUD Act) **[À COMPLÉTER : analyse]**.
+- **Information des personnes (art. 8).** Avant l’envoi de la demande, dire en clair que les renseignements de compte sont hébergés hors du Québec pendant la phase pilote, par quels fournisseurs, et qu’ils seront déplacés au Québec puis effacés chez ces fournisseurs. **[À COMPLÉTER : texte validé et emplacement dans le formulaire]**
+- **Fin du pilote.** À la migration : transfert des comptes vers le serveur au Québec, suppression de la base D1 et des journaux d’envoi Resend, preuve de destruction consignée.
 
 ## 6. Risques (facteur B) — première liste, à évaluer
 
@@ -78,12 +100,12 @@ Pas de témoin autre que fonctionnel (session, appareil, administration : HttpOn
 | R1 | Accès non autorisé à un dossier (téléphone perdu ou partagé, poste public) | Session courte, NIP, « Quitter rapidement », service worker sans cache | Chiffrement des dossiers (non fait en démo) |
 | R2 | Fuite par un tiers (police, script, journal d’un service) | Aucun tiers côté navigateur ; CSP | Contrôle automatique en CI (ajouté) |
 | R3 | Lien d’accès temporaire intercepté ou conservé dans des journaux de façade | Expiration (2 h à 7 jours), révocation, `no-referrer` | Échange du jeton contre un cookie sans le laisser dans l’adresse ; à étudier |
-| R4 | Compromission d’un compte intervenant | Limitation par compte, antirobot, sessions courtes | Authentification à deux facteurs [À COMPLÉTER : décision] |
+| R4 | Compromission d’un compte intervenant | Limitation par compte, antirobot, sessions courtes, double authentification obligatoire pour tout compte sauf usager (code vérifié avant les codes de secours) | — |
 | R5 | Accès excessif de l’équipe | Consentements séparés, journal des accès | Contrôle d’accès par ligne dans PostgreSQL (équivalent de la RLS) à la bascule |
 | R6 | Incident non détecté ou non déclaré | — | Procédure, registre, surveillance |
 | R7 | Conservation excessive | Cycle de vie des comptes | Durées par catégorie, destruction des sauvegardes |
-| R8 | Collecte auprès d’un mineur sans consentement parental | — | Décision sur le public visé |
-| R9 | Transfert hors Québec sans évaluation | Modèle hybride | Section 5 complétée |
+| R8 | Collecte auprès d’un mineur sans consentement parental | 14 ans et plus, date de naissance exigée de l’usager | Vérification de la date par l’organisme à l’approbation |
+| R9 | Transfert hors Québec sans évaluation | Modèle hybride ; phase pilote documentée (section 5.1) | Ententes Cloudflare et Resend ; information à la collecte ; fin du pilote avec destruction prouvée |
 
 ## 7. Plan de mesures (facteur C) et suivi
 
