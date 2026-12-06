@@ -50,7 +50,8 @@ if (formulaire && champ) {
     }
   });
 
-  // Le champ caché reste la source de vérité (gestionnaire de mots de passe, lecteur d’écran).
+  // Le champ caché reste la source de vérité pour le lecteur d’écran et le clavier physique.
+  // Il n’est plus type=password, pour ne pas ouvrir les gestionnaires de mots de passe.
   champ.addEventListener("input", () => {
     champ.value = champ.value.replace(/\D/g, "").slice(0, 6);
     peindre();

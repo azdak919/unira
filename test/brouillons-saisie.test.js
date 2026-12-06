@@ -71,5 +71,5 @@ test("Quitter rapidement efface aussi ces brouillons ; Revenir au début aussi",
   assert.match(app, /effacerPersonnes\(stockage\);\s*effacerTousBrouillonsSaisie\(stockage\);/);
   // Gardé avant chaque rendu et à la déconnexion (enregistrerBrouillonCourant l’appelle).
   assert.match(app, /function enregistrerBrouillonCourant\(\) \{\s*window\.clearTimeout\(minuterieBrouillon\);\s*garderSaisies\(\);/);
-  assert.match(app, /innerHTML = figerDates\(corpsDe\(route\)\);\s*reprendreSaisies\(\);/);
+  assert.match(app, /innerHTML = figerDates\(corpsDe\(route\)\);\s*appliquerAuxChamps\(document\.getElementById\("admin-main"\)\);\s*reprendreSaisies\(\);/);
 });

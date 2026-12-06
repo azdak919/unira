@@ -23,6 +23,7 @@ import {
   texteDecompte,
   titreElement,
 } from "./boite.js";
+import { SANS_GESTIONNAIRE } from "./gestionnaires.js";
 
 // Icônes de la messagerie (petit écran), au même trait que le reste d’Unira.
 const ICONES_MSG = {
@@ -52,7 +53,7 @@ export function htmlControlesPartage(personne, element, type) {
   const tiers = Boolean(element.partageTiers);
   const options = TIERS.map(([id, libelle]) => `<option value="${echapper(id)}"${element.tiersType === id ? " selected" : ""}>${echapper(libelle)}</option>`).join("");
   const select = tiers
-    ? `<select data-tiers-type data-element-type="${echapper(type)}" data-element-id="${echapper(element.id)}" aria-label="Tiers autorisé">${options}</select>`
+    ? `<select data-tiers-type data-element-type="${echapper(type)}" data-element-id="${echapper(element.id)}" aria-label="Tiers autorisé" ${SANS_GESTIONNAIRE}>${options}</select>`
     : "";
   return `<div class="partage-controles"><label class="ligne-choix"><input type="checkbox" data-partage-cible="equipe" data-element-type="${echapper(type)}" data-element-id="${echapper(element.id)}"${equipe ? " checked" : ""}> Partager avec mon équipe d’accompagnement</label><label class="ligne-choix"><input type="checkbox" data-partage-cible="tiers" data-element-type="${echapper(type)}" data-element-id="${echapper(element.id)}"${tiers ? " checked" : ""}> Tiers autorisé</label>${select}</div>`;
 }
@@ -164,7 +165,7 @@ function formulaireCourriel(personne, composition, courriel) {
   const supprimer = valeurs.brouillonId
     ? `<button class="btn btn-retrait" type="button" data-supprimer-brouillon="${echapper(valeurs.brouillonId)}">Supprimer le brouillon</button>`
     : "";
-  return `<form class="courriel-composer" id="courriel-composer" data-action="courriel" novalidate autocomplete="off">
+  return `<form class="courriel-composer" id="courriel-composer" data-action="courriel" novalidate ${SANS_GESTIONNAIRE}>
     <div class="composer-barre"><h2>${titres[valeurs.mode] || "Nouveau courriel"}</h2><div class="actions">${supprimer}<button class="btn" type="button" data-fermer-courriel>Fermer</button><button class="btn primary" type="submit">Envoyer</button></div></div>
     <p class="meta brouillon-etat" id="brouillon-etat" role="status">${echapper(etat)}</p>
     <input type="hidden" name="fil" value="${echapper(valeurs.fil)}">
@@ -172,9 +173,9 @@ function formulaireCourriel(personne, composition, courriel) {
     <input type="hidden" name="brouillon" value="${echapper(valeurs.brouillonId)}">
     <input type="hidden" name="mode" value="${echapper(valeurs.mode)}">
     <input type="hidden" name="source" value="${echapper(valeurs.source)}">
-    <div class="field field-ligne"><label for="destinataire">À</label><input id="destinataire" name="destinataire" type="text" inputmode="email" value="${echapper(valeurs.destinataire)}" autocomplete="email" placeholder="adresse@exemple"></div>
-    <div class="field field-ligne"><label for="objet">Objet</label><input id="objet" name="objet" value="${echapper(valeurs.objet)}" placeholder="Sujet du courriel"></div>
-    <div class="field field-corps"><label class="sr-only" for="texte-courriel">Message</label><textarea id="texte-courriel" name="texte" maxlength="2000" placeholder="Écrire votre courriel">${echapper(valeurs.texte)}</textarea><span class="field-error" id="erreur-courriel" hidden></span></div>
+    <div class="field field-ligne"><label for="destinataire">À</label><input id="destinataire" name="destinataire" type="text" inputmode="email" value="${echapper(valeurs.destinataire)}" placeholder="adresse@exemple" ${SANS_GESTIONNAIRE}></div>
+    <div class="field field-ligne"><label for="objet">Objet</label><input id="objet" name="objet" value="${echapper(valeurs.objet)}" placeholder="Sujet du courriel" ${SANS_GESTIONNAIRE}></div>
+    <div class="field field-corps"><label class="sr-only" for="texte-courriel">Message</label><textarea id="texte-courriel" name="texte" maxlength="2000" placeholder="Écrire votre courriel" ${SANS_GESTIONNAIRE}>${echapper(valeurs.texte)}</textarea><span class="field-error" id="erreur-courriel" hidden></span></div>
     ${origine}
   </form>`;
 }
@@ -217,7 +218,7 @@ function formulaireDeplacer(personne, choisi) {
   const options = [`<option value=""${choisi.classement ? "" : " selected"}>${origine}</option>`]
     .concat(dossiers.map((dossier) => `<option value="${echapper(dossier.id)}"${choisi.classement === dossier.id ? " selected" : ""}>${echapper(dossier.nom)}</option>`))
     .join("");
-  return `<form class="deplacer-courriel" data-action="deplacer-courriel" novalidate><input type="hidden" name="courriel" value="${echapper(choisi.id)}"><label for="deplacer-cible">Déplacer vers</label><select id="deplacer-cible" name="cible">${options}</select><button class="btn" type="submit">Déplacer</button></form>`;
+  return `<form class="deplacer-courriel" data-action="deplacer-courriel" novalidate ${SANS_GESTIONNAIRE}><input type="hidden" name="courriel" value="${echapper(choisi.id)}"><label for="deplacer-cible">Déplacer vers</label><select id="deplacer-cible" name="cible" ${SANS_GESTIONNAIRE}>${options}</select><button class="btn" type="submit">Déplacer</button></form>`;
 }
 
 const MESSAGES_DOSSIER = {
@@ -232,10 +233,10 @@ export function messageErreurDossier(erreur) {
 }
 
 function formulaireNomDossier({ action, titre, valeur = "", dossierId = "", bouton }) {
-  return `<form class="dossier-form" data-action="${action}" novalidate autocomplete="off">
+  return `<form class="dossier-form" data-action="${action}" novalidate ${SANS_GESTIONNAIRE}>
     <input type="hidden" name="dossier" value="${echapper(dossierId)}">
     <label for="nom-dossier">${titre}</label>
-    <div class="dossier-form-ligne"><input id="nom-dossier" name="nom" maxlength="${LONGUEUR_NOM_DOSSIER}" value="${echapper(valeur)}" required><button class="btn primary" type="submit">${bouton}</button><button class="btn" type="button" data-annuler-dossier>Annuler</button></div>
+    <div class="dossier-form-ligne"><input id="nom-dossier" name="nom" maxlength="${LONGUEUR_NOM_DOSSIER}" value="${echapper(valeur)}" required ${SANS_GESTIONNAIRE}><button class="btn primary" type="submit">${bouton}</button><button class="btn" type="button" data-annuler-dossier>Annuler</button></div>
     <span class="field-error" id="erreur-dossier" hidden></span>
   </form>`;
 }
@@ -304,7 +305,7 @@ export function htmlCourriel(personne, etat) {
   return `<div class="courriel-app${lecture ? " est-lecture" : ""}">
     <div class="courriel-barre"><button type="button" class="btn primary" data-nouveau-courriel>Nouveau courriel</button><div class="courriel-filtres" role="group" aria-label="Dossiers">${boutons}${nouveauDossier}</div><p class="meta courriel-quota">${texteQuota(etat)}</p>${gestionDossier(personne, dossier, etat.gestion)}</div>
     <div class="courriel-corps">
-      <div class="courriel-liste"><label class="sr-only" for="recherche-courriel">Rechercher un courriel</label><input id="recherche-courriel" type="search" value="${echapper(etat.recherche || "")}" placeholder="Rechercher un courriel"><ul aria-label="Courriels">${lignes || `<li><p class="empty-state">${vide}</p></li>`}</ul></div>
+      <div class="courriel-liste"><label class="sr-only" for="recherche-courriel">Rechercher un courriel</label><input id="recherche-courriel" type="search" value="${echapper(etat.recherche || "")}" placeholder="Rechercher un courriel" ${SANS_GESTIONNAIRE}><ul aria-label="Courriels">${lignes || `<li><p class="empty-state">${vide}</p></li>`}</ul></div>
       <div class="courriel-lecture">${panneau}</div>
     </div>
   </div>`;
@@ -425,7 +426,7 @@ function listeCourrielMateriel(personne, etat) {
     <div class="cm-recherche">
       ${boutonIcone("menu", "Ouvrir les dossiers", 'data-ouvrir-tiroir aria-haspopup="dialog"', "cm-icone cm-menu-bouton")}
       <label class="sr-only" for="recherche-courriel">Rechercher un courriel</label>
-      <input id="recherche-courriel" type="search" value="${echapper(etat.recherche || "")}" placeholder="Rechercher un courriel" enterkeyhint="search" autocomplete="off">
+      <input id="recherche-courriel" type="search" value="${echapper(etat.recherche || "")}" placeholder="Rechercher un courriel" enterkeyhint="search" ${SANS_GESTIONNAIRE}>
     </div>
     ${enteteListeMateriel(personne, dossier, etat, libelle)}
     ${lignes ? `<md-list class="cm-liste" aria-label="${echapper(libelle)}">${lignes}</md-list>` : `<p class="empty-state">${vide}</p>`}
@@ -517,7 +518,7 @@ function redactionCourrielMateriel(personne, etat, choisi) {
     : "";
   const statut = valeurs.enregistre ? "Brouillon enregistré" : "";
   return `<div class="courriel-materiel" data-vue="redaction">
-  <form class="courriel-composer courriel-redaction" id="courriel-composer" data-action="courriel" novalidate autocomplete="off">
+  <form class="courriel-composer courriel-redaction" id="courriel-composer" data-action="courriel" novalidate ${SANS_GESTIONNAIRE}>
     <div class="cm-barre cm-barre-redaction">
       <div class="cm-statuts"><p class="cm-statut" id="brouillon-etat" role="status">${statut}</p><p class="cm-quota">${echapper(texteQuota(etat))}</p></div>
       <div class="cm-barre-actions">
@@ -535,10 +536,10 @@ function redactionCourrielMateriel(personne, etat, choisi) {
     <input type="hidden" name="brouillon" value="${echapper(valeurs.brouillonId)}">
     <input type="hidden" name="mode" value="${echapper(valeurs.mode)}">
     <input type="hidden" name="source" value="${echapper(valeurs.source)}">
-    <div class="cm-champ"><label for="destinataire">À</label><input id="destinataire" name="destinataire" type="text" inputmode="email" value="${echapper(valeurs.destinataire)}" autocomplete="email" enterkeyhint="next"></div>
-    <div class="cm-champ"><label class="sr-only" for="objet">Objet</label><input id="objet" name="objet" value="${echapper(valeurs.objet)}" placeholder="Objet" enterkeyhint="next"></div>
+    <div class="cm-champ"><label for="destinataire">À</label><input id="destinataire" name="destinataire" type="text" inputmode="email" value="${echapper(valeurs.destinataire)}" enterkeyhint="next" ${SANS_GESTIONNAIRE}></div>
+    <div class="cm-champ"><label class="sr-only" for="objet">Objet</label><input id="objet" name="objet" value="${echapper(valeurs.objet)}" placeholder="Objet" enterkeyhint="next" ${SANS_GESTIONNAIRE}></div>
     ${origine}
-    <div class="cm-corps"><label class="sr-only" for="texte-courriel">Message</label><textarea id="texte-courriel" name="texte" maxlength="2000" placeholder="Rédiger un courriel">${echapper(valeurs.texte)}</textarea><span class="field-error" id="erreur-courriel" hidden></span></div>
+    <div class="cm-corps"><label class="sr-only" for="texte-courriel">Message</label><textarea id="texte-courriel" name="texte" maxlength="2000" placeholder="Rédiger un courriel" ${SANS_GESTIONNAIRE}>${echapper(valeurs.texte)}</textarea><span class="field-error" id="erreur-courriel" hidden></span></div>
   </form></div>`;
 }
 
@@ -596,19 +597,19 @@ function formulaireNouveauMessageMateriel(contacts, contactId) {
       <div slot="headline" class="tel-nom">${echapper(contact.nom)}</div>
       <div slot="supporting-text">${contact.confiance ? htmlEtiquetteConfiance() : echapper(contact.lien || contact.numero || "")}${contact.confiance && contact.numero ? ` ${echapper(contact.numero)}` : ""}</div>
     </md-list-item>`).join("");
-  return `<form class="nouveau-texte msg-materiel msg-nouveau" data-action="texto-nouveau" novalidate autocomplete="off">
+  return `<form class="nouveau-texte msg-materiel msg-nouveau" data-action="texto-nouveau" novalidate ${SANS_GESTIONNAIRE}>
     <div class="msg-a">
       <label class="msg-a-etiquette" for="dest-texte">À</label>
       <div class="msg-a-champ">
         <md-chip-set class="msg-pastilles" aria-label="Destinataire"${choisi ? "" : " hidden"}>${choisi ? `<md-input-chip class="msg-pastille" label="${echapper(choisi.nom)}" remove-only></md-input-chip>` : ""}</md-chip-set>
-        <input id="dest-texte" name="destinataire" value="${echapper(choisi?.nom || "")}" maxlength="80" autocomplete="off" enterkeyhint="next" placeholder="Nom ou numéro"${choisi ? " hidden" : ""}>
+        <input id="dest-texte" name="destinataire" value="${echapper(choisi?.nom || "")}" maxlength="80" enterkeyhint="next" placeholder="Nom ou numéro"${choisi ? " hidden" : ""} ${SANS_GESTIONNAIRE}>
         <input type="hidden" name="contact" id="contact-choisi" value="${echapper(choisi?.id || "")}">
       </div>
     </div>
     <md-list class="tel-md-liste msg-contacts" aria-label="Contacts"${choisi ? " hidden" : ""}>${lignes}</md-list>
     <div class="msg-saisie">
       <label class="sr-only" for="texte-nouveau">Message</label>
-      <textarea id="texte-nouveau" name="texte" rows="1" maxlength="1000" enterkeyhint="enter" placeholder="Message texte"></textarea>
+      <textarea id="texte-nouveau" name="texte" rows="1" maxlength="1000" enterkeyhint="enter" placeholder="Message texte" ${SANS_GESTIONNAIRE}></textarea>
       ${boutonEnvoi()}
       <span class="field-error" id="erreur-texto-nouveau" hidden></span>
     </div>
@@ -618,11 +619,11 @@ function formulaireNouveauMessageMateriel(contacts, contactId) {
 function formulaireNouveauMessage(contacts, contactId) {
   const choisi = (contacts || []).find((contact) => contact.id === contactId) || null;
   const puces = (contacts || []).map((contact) => `<button type="button" class="puce-contact" data-choisir-contact="${echapper(contact.id)}" data-contact-nom="${echapper(contact.nom)}" aria-pressed="${contact.id === contactId ? "true" : "false"}"><strong>${echapper(contact.nom)}</strong><small>${contact.confiance ? "Personne de confiance" : echapper(contact.lien || contact.numero || "")}</small></button>`).join("");
-  return `<form class="nouveau-texte" data-action="texto-nouveau" novalidate autocomplete="off">
+  return `<form class="nouveau-texte" data-action="texto-nouveau" novalidate ${SANS_GESTIONNAIRE}>
     <div class="composer-barre"><h2>Nouveau message</h2><div class="actions"><button class="btn" type="button" data-fermer-texto>Annuler</button><button class="btn primary" type="submit">Envoyer</button></div></div>
-    <div class="field"><label for="dest-texte">À</label><input id="dest-texte" name="destinataire" value="${echapper(choisi?.nom || "")}" maxlength="80" autocomplete="off" placeholder="Nom, numéro ou contact"><input type="hidden" name="contact" id="contact-choisi" value="${echapper(choisi?.id || "")}"></div>
+    <div class="field"><label for="dest-texte">À</label><input id="dest-texte" name="destinataire" value="${echapper(choisi?.nom || "")}" maxlength="80" placeholder="Nom, numéro ou contact" ${SANS_GESTIONNAIRE}><input type="hidden" name="contact" id="contact-choisi" value="${echapper(choisi?.id || "")}"></div>
     <div class="pastilles-contacts" role="group" aria-label="Contacts">${puces}</div>
-    <div class="field field-corps"><label for="texte-nouveau">Message</label><textarea id="texte-nouveau" name="texte" maxlength="1000" placeholder="Écrire un message"></textarea><span class="field-error" id="erreur-texto-nouveau" hidden></span></div>
+    <div class="field field-corps"><label for="texte-nouveau">Message</label><textarea id="texte-nouveau" name="texte" maxlength="1000" placeholder="Écrire un message" ${SANS_GESTIONNAIRE}></textarea><span class="field-error" id="erreur-texto-nouveau" hidden></span></div>
   </form>`;
 }
 
@@ -645,7 +646,7 @@ function htmlMessagerieMateriel({ conversations, active, nouveau, contacts }) {
     return `<div class="messagerie-cadre messagerie-materiel" data-vue="fil"><div class="fil-texte msg-fil">
       <h2 class="sr-only">${echapper(active.nom)}</h2>
       <div class="bulles">${bullesMateriel(tries)}</div>
-      <form class="msg-materiel msg-saisie" data-action="texto" novalidate><input type="hidden" name="conversation" value="${echapper(active.id)}"><label class="sr-only" for="texte-message">Message</label><textarea id="texte-message" name="texte" rows="1" maxlength="1000" autocomplete="off" enterkeyhint="enter" placeholder="Message texte"></textarea>${boutonEnvoi()}<span class="field-error" id="erreur-texto" hidden></span></form>
+      <form class="msg-materiel msg-saisie" data-action="texto" novalidate ${SANS_GESTIONNAIRE}><input type="hidden" name="conversation" value="${echapper(active.id)}"><label class="sr-only" for="texte-message">Message</label><textarea id="texte-message" name="texte" rows="1" maxlength="1000" enterkeyhint="enter" placeholder="Message texte" ${SANS_GESTIONNAIRE}></textarea>${boutonEnvoi()}<span class="field-error" id="erreur-texto" hidden></span></form>
     </div></div>`;
   }
   const lignes = conversations.map((conversation) => {
@@ -695,7 +696,7 @@ export function htmlMessagerie(personne, etat) {
     const confiance = estConversationConfiance(active, contacts);
     const detail = [confiance ? "Personne de confiance" : active.lien, active.numero].filter(Boolean).join(" · ");
     fil = `<div class="fil-texte"><p class="courriel-retour"><a href="#/membre/messages/textos">Retour aux messages</a></p><header class="fil-entete"><h2>${echapper(active.nom)}</h2>${detail ? `<p class="meta">${confiance ? htmlEtiquetteConfiance() + (active.numero ? ` · ${echapper(active.numero)}` : "") : echapper(detail)}</p>` : ""}</header><div class="bulles">${bulles}</div>
-      <form class="saisie-texte" data-action="texto" novalidate><input type="hidden" name="conversation" value="${echapper(active.id)}"><label class="sr-only" for="texte-message">Message</label><textarea id="texte-message" name="texte" rows="2" maxlength="1000" autocomplete="off" placeholder="Écrire un message"></textarea><button class="btn primary" type="submit">Envoyer</button><span class="field-error" id="erreur-texto" hidden></span></form></div>`;
+      <form class="saisie-texte" data-action="texto" novalidate ${SANS_GESTIONNAIRE}><input type="hidden" name="conversation" value="${echapper(active.id)}"><label class="sr-only" for="texte-message">Message</label><textarea id="texte-message" name="texte" rows="2" maxlength="1000" placeholder="Écrire un message" ${SANS_GESTIONNAIRE}></textarea><button class="btn primary" type="submit">Envoyer</button><span class="field-error" id="erreur-texto" hidden></span></form></div>`;
   }
   const ouvert = Boolean(active || nouveau);
   return `<div class="messagerie-cadre"><div class="messagerie-app${ouvert ? " est-lecture" : ""}"><div class="conversations-colonne"><div class="messagerie-outils"><button type="button" class="btn primary" data-nouveau-texto aria-pressed="${nouveau ? "true" : "false"}">Nouveau message</button></div><ul class="conversations" aria-label="Conversations">${lignes || `<li><p class="empty-state">Aucun message.</p></li>`}</ul></div><div class="fil-zone">${fil}</div></div></div>`;
@@ -734,25 +735,25 @@ export function htmlNotes({ personne, role, notes, privees, recherche, selection
     : `<div class="actions">${note && !brouillon ? `<button type="button" class="btn" data-epingler-note="${echapper(note.id)}" data-epingle="${note.epingle ? "non" : "oui"}">${note.epingle ? "Désépingler" : "Épingler"}</button><button type="button" class="btn" data-supprimer-note="${echapper(note.id)}">Supprimer</button>` : ""}<button class="btn primary" type="submit">Enregistrer</button></div>`;
   const editeur = lectureSeule
     ? `<article class="note-lecture"><h2>${echapper(note.titre || "Sans titre")}</h2>${badge}${contexteNote(note)}<p class="texte-libre">${echapper(note.texte)}</p><p class="meta">${echapper(formaterMoment(note.date, note.heure))}</p></article>`
-    : `<form class="note-editeur" data-action="note" novalidate><input type="hidden" name="id" value="${brouillon ? "" : echapper(note?.id || "")}">${htmlCases({ nom: "categorie", legende: "Catégorie", options: CHOIX.notes })}${contexteNote(note)}<div class="field"><label for="note-titre">Titre <span class="meta">(facultatif)</span></label><input id="note-titre" name="titre" maxlength="120" value="${echapper(titre)}"></div><div class="field"><label for="note-texte">Texte</label><textarea id="note-texte" name="texte" maxlength="4000">${echapper(texte)}</textarea><span class="field-error" id="erreur-note" hidden></span></div>${partage}${actions}</form>`;
-  return `<div class="notes-app"><div class="notes-liste">${choixPersonne || ""}<div class="notes-outils"><label class="sr-only" for="recherche-notes">Rechercher</label><input id="recherche-notes" type="search" value="${echapper(recherche || "")}" placeholder="Rechercher"><button type="button" class="btn primary" data-nouvelle-note>Nouvelle note</button></div><ul>${lignes}${caches || (!lignes ? `<li><p class="empty-state">Aucune note.</p></li>` : "")}</ul></div><div class="notes-detail">${note || brouillon ? editeur : `<p class="empty-state">Choisissez une note.</p>`}</div></div>`;
+    : `<form class="note-editeur" data-action="note" novalidate ${SANS_GESTIONNAIRE}><input type="hidden" name="id" value="${brouillon ? "" : echapper(note?.id || "")}">${htmlCases({ nom: "categorie", legende: "Catégorie", options: CHOIX.notes })}${contexteNote(note)}<div class="field"><label for="note-titre">Titre <span class="meta">(facultatif)</span></label><input id="note-titre" name="titre" maxlength="120" value="${echapper(titre)}" ${SANS_GESTIONNAIRE}></div><div class="field"><label for="note-texte">Texte</label><textarea id="note-texte" name="texte" maxlength="4000" ${SANS_GESTIONNAIRE}>${echapper(texte)}</textarea><span class="field-error" id="erreur-note" hidden></span></div>${partage}${actions}</form>`;
+  return `<div class="notes-app"><div class="notes-liste">${choixPersonne || ""}<div class="notes-outils"><label class="sr-only" for="recherche-notes">Rechercher</label><input id="recherche-notes" type="search" value="${echapper(recherche || "")}" placeholder="Rechercher" ${SANS_GESTIONNAIRE}><button type="button" class="btn primary" data-nouvelle-note>Nouvelle note</button></div><ul>${lignes}${caches || (!lignes ? `<li><p class="empty-state">Aucune note.</p></li>` : "")}</ul></div><div class="notes-detail">${note || brouillon ? editeur : `<p class="empty-state">Choisissez une note.</p>`}</div></div>`;
 }
 
 export function htmlPlanifier(role, personnesHtml) {
   const personne = role === "intervenant"
-    ? `<div class="field"><label for="rdv-personne">Personne</label><select id="rdv-personne" name="personne">${personnesHtml}</select></div>`
+    ? `<div class="field"><label for="rdv-personne">Personne</label><select id="rdv-personne" name="personne" ${SANS_GESTIONNAIRE}>${personnesHtml}</select></div>`
     : "";
-  return `<form class="panel" id="planifier-rencontre" data-action="rendezvous" novalidate>
+  return `<form class="panel" id="planifier-rencontre" data-action="rendezvous" novalidate ${SANS_GESTIONNAIRE}>
     <h2>Planifier une rencontre</h2>
     ${personne}
     ${htmlCases({ nom: "categorie", legende: "Type de rencontre", options: CHOIX.rencontres, obligatoire: false })}
-    <div class="field"><label for="rdv-objet">Titre <span class="meta">(facultatif si un type est coché)</span></label><input id="rdv-objet" name="objet" maxlength="120"></div>
+    <div class="field"><label for="rdv-objet">Titre <span class="meta">(facultatif si un type est coché)</span></label><input id="rdv-objet" name="objet" maxlength="120" ${SANS_GESTIONNAIRE}></div>
     <div class="grille-formulaire">
-      <div class="field"><label for="rdv-date">Date</label><input id="rdv-date" name="date" type="date"></div>
-      <div class="field"><label for="rdv-heure">Heure</label><input id="rdv-heure" name="heure" type="time" value="10:00"></div>
-      <div class="field"><label for="rdv-duree">Durée</label><select id="rdv-duree" name="duree"><option value="30">30 min</option><option value="60" selected>60 min</option><option value="90">90 min</option></select></div>
+      <div class="field"><label for="rdv-date">Date</label><input id="rdv-date" name="date" type="date" ${SANS_GESTIONNAIRE}></div>
+      <div class="field"><label for="rdv-heure">Heure</label><input id="rdv-heure" name="heure" type="time" value="10:00" ${SANS_GESTIONNAIRE}></div>
+      <div class="field"><label for="rdv-duree">Durée</label><select id="rdv-duree" name="duree" ${SANS_GESTIONNAIRE}><option value="30">30 min</option><option value="60" selected>60 min</option><option value="90">90 min</option></select></div>
     </div>
-    <div class="field"><label for="rdv-participant">Participant ou service</label><input id="rdv-participant" name="participant" maxlength="120"></div>
+    <div class="field"><label for="rdv-participant">Participant ou service</label><input id="rdv-participant" name="participant" maxlength="120" ${SANS_GESTIONNAIRE}></div>
     <label class="ligne-choix"><input type="checkbox" name="visio"> Ajouter une rencontre vidéo</label>
     <span class="field-error" id="erreur-rdv" hidden></span>
     <div class="actions"><button class="btn primary" type="submit">Planifier une rencontre</button></div>

@@ -26,7 +26,10 @@ test("l’écran verrouillé demande le mot de passe, fictif et déjà inscrit",
   const html = htmlCoffreVerrouille();
   assert.match(html, /<h2 id="coffre-titre">Coffre-fort verrouillé<\/h2>/);
   assert.match(html, /data-action="coffre"/);
-  assert.match(html, new RegExp(`type="password" value="${MOT_DE_PASSE_DEMO}" autocomplete="off"`));
+  const champ = html.match(/<input[^>]*id="coffre-mot"[^>]*>/)?.[0] || "";
+  assert.match(champ, new RegExp(`type="password" value="${MOT_DE_PASSE_DEMO}"`));
+  assert.match(champ, /autocomplete="off"/);
+  assert.match(champ, /data-bwignore="true"/);
   assert.match(html, /Démo : un mot de passe fictif est déjà inscrit\./);
   assert.match(html, />Ouvrir le coffre</);
 });

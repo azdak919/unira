@@ -3,6 +3,7 @@
 
 import { MODULES_ACCES, libelleEquipe } from "./acces-modules.js";
 import { echapper } from "./texte.js";
+import { SANS_GESTIONNAIRE } from "./gestionnaires.js";
 
 export const ID_ACCES_COMPLET = "complet";
 export const LIBELLE_ACCES_COMPLET = "Accès complet";
@@ -61,14 +62,14 @@ export const CHOIX = {
 
 export function htmlCases({ nom, legende, options, obligatoire = true, type = "checkbox" }) {
   const genre = type === "radio" ? "radio" : "checkbox";
-  const cases = options.map(([id, libelle]) => `<label class="ligne-choix"><input type="${genre}" name="${echapper(nom)}" value="${echapper(id)}"> ${echapper(libelle)}</label>`).join("");
+  const cases = options.map(([id, libelle]) => `<label class="ligne-choix"><input type="${genre}" name="${echapper(nom)}" value="${echapper(id)}" ${SANS_GESTIONNAIRE}> ${echapper(libelle)}</label>`).join("");
   const precisionId = `${nom}-precision`;
   return `<fieldset class="choix-groupe" data-choix="${echapper(nom)}">
     <legend>${echapper(legende)}${obligatoire ? "" : " <span class=\"meta\">(facultatif)</span>"}</legend>
-    <div class="choix-cases">${cases}<label class="ligne-choix"><input type="${genre}" name="${echapper(nom)}" value="autre" data-choix-autre="${echapper(nom)}"> Autre</label></div>
+    <div class="choix-cases">${cases}<label class="ligne-choix"><input type="${genre}" name="${echapper(nom)}" value="autre" data-choix-autre="${echapper(nom)}" ${SANS_GESTIONNAIRE}> Autre</label></div>
     <div class="field choix-precision" data-precision-pour="${echapper(nom)}" hidden>
       <label for="${echapper(precisionId)}">Précision</label>
-      <input id="${echapper(precisionId)}" name="${echapper(nom)}-precision" maxlength="160" autocomplete="off">
+      <input id="${echapper(precisionId)}" name="${echapper(nom)}-precision" maxlength="160" ${SANS_GESTIONNAIRE}>
     </div>
   </fieldset>`;
 }

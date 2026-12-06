@@ -11,6 +11,7 @@ import { echapper, formaterHeure, htmlEtiquetteConfiance, typographierHtml } fro
 import { initialesAppel } from "./appel.js";
 import { segmenteHtml } from "./segments.js";
 import { htmlTranscription, texteTranscription } from "./boite-vocale.js";
+import { SANS_GESTIONNAIRE } from "./gestionnaires.js";
 
 export const ROUTE_TELEPHONE = "#/membre/messages/telephone";
 export const ONGLETS_TELEPHONE = ["recents", "contacts", "messagerie"];
@@ -308,10 +309,10 @@ export function htmlContacts(contacts, { mobile = false } = {}) {
     : `<p class="empty-state">Aucun contact pour le moment.</p>`;
   return `${liste}
     <details class="panel replie tel-gerer"><summary>Ajouter ou retirer un contact</summary><div class="replie-corps">
-      <form class="panel" data-action="contact" novalidate>
-        <div class="field"><label for="contact-nom">Nom</label><input id="contact-nom" name="nom" maxlength="80"></div>
-        <div class="field"><label for="contact-lien">Lien</label><input id="contact-lien" name="lien" maxlength="80" placeholder="Proche, équipe, ressource"></div>
-        <div class="field"><label for="contact-numero">Numéro</label><input id="contact-numero" name="numero" maxlength="20" inputmode="tel"></div>
+      <form class="panel" data-action="contact" novalidate ${SANS_GESTIONNAIRE}>
+        <div class="field"><label for="contact-nom">Nom</label><input id="contact-nom" name="nom" maxlength="80" ${SANS_GESTIONNAIRE}></div>
+        <div class="field"><label for="contact-lien">Lien</label><input id="contact-lien" name="lien" maxlength="80" placeholder="Proche, équipe, ressource" ${SANS_GESTIONNAIRE}></div>
+        <div class="field"><label for="contact-numero">Numéro</label><input id="contact-numero" name="numero" maxlength="20" inputmode="tel" ${SANS_GESTIONNAIRE}></div>
         <span class="field-error" id="erreur-contact" hidden></span>
         <div class="actions"><button class="btn primary" type="submit">Ajouter le contact</button></div>
       </form>
@@ -422,7 +423,7 @@ export function htmlClavierTelephone({ numero = "", suspendu = false, mobile = f
     <div class="tel-pave">
       <div class="tel-affichage">
         <label class="sr-only" for="numero-compose">Numéro à appeler</label>
-        <input id="numero-compose" class="tel-champ" inputmode="none" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="24" value="${echapper(formaterNumeroNA(numero))}"${bloque}>
+        <input id="numero-compose" class="tel-champ" inputmode="none" autocapitalize="off" spellcheck="false" maxlength="24" value="${echapper(formaterNumeroNA(numero))}"${bloque} ${SANS_GESTIONNAIRE}>
         <md-icon-button class="tel-effacer${vide ? " tel-effacer-vide" : ""}" data-effacer-touche aria-label="Effacer le dernier chiffre"${vide ? ' aria-hidden="true"' : ""}${effacerBloque}>${iconeTelephone("effacer")}</md-icon-button>
       </div>
       <p class="sr-only" id="numero-annonce" role="status"></p>
@@ -436,7 +437,7 @@ export function htmlClavierTelephone({ numero = "", suspendu = false, mobile = f
     <div class="tel-affichage">
       <a class="tel-rond tel-rond-discret tel-masquer" href="${ROUTE_TELEPHONE}" aria-label="Masquer le clavier">${iconeTelephone("masquer")}</a>
       <label class="sr-only" for="numero-compose">Numéro à appeler</label>
-      <input id="numero-compose" class="tel-champ" inputmode="none" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="24" placeholder="Entrez un numéro" value="${echapper(formaterNumeroNA(numero))}"${bloque}>
+      <input id="numero-compose" class="tel-champ" inputmode="none" autocapitalize="off" spellcheck="false" maxlength="24" placeholder="Entrez un numéro" value="${echapper(formaterNumeroNA(numero))}"${bloque} ${SANS_GESTIONNAIRE}>
       <button type="button" class="tel-rond tel-rond-discret tel-effacer" data-effacer-touche aria-label="Effacer le dernier chiffre"${bloque}>${iconeTelephone("effacer")}</button>
     </div>
     <p class="sr-only" id="numero-annonce" role="status"></p>

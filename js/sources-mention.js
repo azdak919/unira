@@ -8,6 +8,7 @@ import {
   lignesSourcesDocument,
   lignesSourcesParcours,
 } from "./sources-affichage.js";
+import { SANS_GESTIONNAIRE } from "./gestionnaires.js";
 
 const ICONE = `<svg class="sources-icone" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 11v6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="7.5" r="1.1" fill="currentColor" stroke="none"/></svg>`;
 
@@ -76,12 +77,12 @@ export function htmlReglageSources(prefixe, prefs, aujourdHui) {
     <label class="ligne-choix"><input type="radio" name="${echapper(id("choix"))}" data-sources-choix="masquer"${coche("masquer")}> Les masquer</label>
     <div class="field">
       <label for="${echapper(id("delai"))}">Masquer après, en jours <span class="indice">(si automatique)</span></label>
-      <input id="${echapper(id("delai"))}" data-sources-delai type="number" inputmode="numeric" min="1" max="3650" value="${echapper(String(prefs.delaiJours))}">
+      <input id="${echapper(id("delai"))}" data-sources-delai type="number" inputmode="numeric" min="1" max="3650" value="${echapper(String(prefs.delaiJours))}" ${SANS_GESTIONNAIRE}>
     </div>
     <div class="field">
       <label for="${echapper(id("simuler"))}">Simuler une première visite il y a, en jours</label>
       <div class="sources-simuler-ligne">
-        <input id="${echapper(id("simuler"))}" data-sources-simuler-jours type="number" inputmode="numeric" min="0" max="3650" value="30">
+        <input id="${echapper(id("simuler"))}" data-sources-simuler-jours type="number" inputmode="numeric" min="0" max="3650" value="30" ${SANS_GESTIONNAIRE}>
         <button type="button" class="btn" data-sources-simuler>Appliquer</button>
       </div>
     </div>
