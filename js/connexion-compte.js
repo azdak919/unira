@@ -271,9 +271,48 @@ function creerAssistant(form) {
     return actives().findIndex((section) => section.dataset.etape === courante);
   }
 
-  function avancer() {
+  // Code à 6 chiffres : vérifié par le serveur avant d’afficher les codes de secours.
+  const preuve = () => champ("[data-df-preuve]");
+  let codeVerifie = "";
+  let enVerification = false;
+  async function verifierCodeDf() {
+    const code = String(champ("[data-df-code]")?.value ?? "").replace(/\s+/g, "");
+    if (preuve()?.value && code === codeVerifie) return null;
+    if (preuve()) preuve().value = "";
+    const corps = new FormData();
+    corps.set("jeton_2fa", champ("[data-df-jeton]")?.value || "");
+    corps.set("code_2fa", code);
+    try {
+      const reponse = await fetch("/connexion/2fa/verifier", { method: "POST", body: corps, headers: { Accept: "application/json" }, cache: "no-store" });
+      const donnees = await reponse.json().catch(() => ({}));
+      if (reponse.ok && donnees.preuve) {
+        preuve().value = donnees.preuve;
+        codeVerifie = code;
+        return null;
+      }
+      if (reponse.status === 429) return erreur("Trop d’essais. Attendez quelques minutes, puis réessayez.", "[data-df-code]");
+      return erreur("Ce code n’est pas le bon. Entrez le code affiché maintenant dans l’application.", "[data-df-code]");
+    } catch {
+      return erreur("Impossible de vérifier le code. Vérifiez votre connexion, puis réessayez.", "[data-df-code]");
+    }
+  }
+
+  async function avancer() {
+    if (enVerification) return false;
     nettoyer();
-    const probleme = VALIDER[courante]?.();
+    let probleme = VALIDER[courante]?.();
+    if (!probleme && courante === "code") {
+      enVerification = true;
+      if (suivant) suivant.disabled = true;
+      zone(form, "Vérification du code…");
+      try {
+        probleme = await verifierCodeDf();
+      } finally {
+        enVerification = false;
+        if (suivant) suivant.disabled = false;
+        zone(form, "");
+      }
+    }
     if (probleme) {
       signaler(probleme);
       return false;
@@ -301,6 +340,12 @@ function creerAssistant(form) {
         signaler(probleme);
         return false;
       }
+    }
+    // Les codes de secours ne s’affichent qu’après un code vérifié : sans preuve, on revient au code.
+    if (avecDf() && !preuve()?.value) {
+      montrer("code", { focus: false });
+      signaler(erreur("Entrez de nouveau le code à 6 chiffres.", "[data-df-code]"));
+      return false;
     }
     return true;
   }

@@ -1024,7 +1024,7 @@ export function htmlActionsCodes() {
 
 /** Bloc de configuration de la double authentification (QR, clé à saisir, codes de secours, code de confirmation).
  *  Rempli par js/double-facteur-ui.js. Les champs portent jeton_2fa et code_2fa.
- *  etapes : trois écrans de l’assistant de demande (code QR, codes de secours, code à 6 chiffres). */
+ *  etapes : trois écrans de l’assistant de demande (code QR, code à 6 chiffres vérifié, puis codes de secours). */
 export function htmlBlocDoubleFacteur({ auto = false, etiquette = "", masque = false, etapes = false } = {}) {
   const qr = `<div class="qr" data-df-qr></div>
       ${htmlApplisAuthentification()}
@@ -1044,13 +1044,16 @@ export function htmlBlocDoubleFacteur({ auto = false, etiquette = "", masque = f
         <p class="etape-df">Scannez le code avec votre application</p>
         ${qr}
       </section>
-      <section class="etape" data-etape="codes" aria-labelledby="titre-etape-codes">
-        <h2 id="titre-etape-codes" tabindex="-1">Codes de secours</h2>
-        ${codes}
-      </section>
       <section class="etape" data-etape="code" aria-labelledby="titre-etape-code">
         <h2 id="titre-etape-code" tabindex="-1">Code à 6 chiffres</h2>
+        <p class="aide">Entrez le code affiché par votre application.</p>
         ${champ}
+        <input type="hidden" name="preuve_2fa" data-df-preuve>
+      </section>
+      <section class="etape" data-etape="codes" aria-labelledby="titre-etape-codes">
+        <h2 id="titre-etape-codes" tabindex="-1">Codes de secours</h2>
+        <p class="aide">Votre application fonctionne. Gardez ces codes en lieu sûr : ils servent si vous perdez votre téléphone.</p>
+        ${codes}
       </section>
     </div>`;
   }
