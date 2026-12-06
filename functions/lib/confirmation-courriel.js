@@ -19,7 +19,9 @@ export const DELAI_RENVOI_MS = 60 * 1000;
 export const CHEMIN_CONFIRMATION = "/confirmer-courriel";
 // Réinitialisation de l’accès par l’administration : même jeton, page où choisir un nouveau mot de passe.
 export const CHEMIN_REINITIALISATION = "/reinitialiser-acces";
-const GENRES = new Set(["inscription", "changement", "reinitialisation"]);
+// « oubli » : la personne demande elle-même un nouveau mot de passe ; sa double authentification reste.
+const GENRES = new Set(["inscription", "changement", "reinitialisation", "oubli"]);
+const GENRES_MOT_DE_PASSE = new Set(["reinitialisation", "oubli"]);
 
 export const REQUETE_JETONS = `CREATE TABLE IF NOT EXISTS jetons_courriel (
   empreinte TEXT PRIMARY KEY,
@@ -163,8 +165,15 @@ function depot(env) {
 }
 
 function lienConfirmation(origine, jeton, genre = "inscription") {
-  const chemin = genre === "reinitialisation" ? CHEMIN_REINITIALISATION : CHEMIN_CONFIRMATION;
+  const chemin = GENRES_MOT_DE_PASSE.has(genre) ? CHEMIN_REINITIALISATION : CHEMIN_CONFIRMATION;
   return `${String(origine).replace(/\/$/, "")}${chemin}#${jeton}`;
+}
+
+export function messageOubli({ lien }) {
+  const sujet = "Unira : choisir un nouveau mot de passe";
+  const texte = `Bonjour,\n\nUn nouveau mot de passe a été demandé pour votre compte Unira. Ouvrez ce lien pour le choisir. Il est valable 24 heures et ne sert qu’une fois.\n\n${lien}\n\nVotre double authentification ne change pas : gardez votre application ou vos codes de secours.\n\nSi vous n’avez rien demandé, ignorez ce courriel : votre mot de passe actuel reste valide.\n`;
+  const html = `<p>Bonjour,</p><p>Un nouveau mot de passe a été demandé pour votre compte Unira. Ouvrez ce lien pour le choisir. Il est valable 24 heures et ne sert qu’une fois.</p><p><a href="${lien}">Choisir un nouveau mot de passe</a></p><p>Votre double authentification ne change pas : gardez votre application ou vos codes de secours.</p><p>Si vous n’avez rien demandé, ignorez ce courriel : votre mot de passe actuel reste valide.</p>`;
+  return { sujet, texte, html };
 }
 
 export function messageReinitialisation({ lien }) {
@@ -227,7 +236,9 @@ export async function emettreLien(env, { compte, genre = "inscription", adresse 
   const lien = lienConfirmation(origine, jeton, genreConnu);
   let mode = "demo";
   if (fournisseurCourriel(env)) {
-    const message = genreConnu === "reinitialisation" ? messageReinitialisation({ lien }) : messageConfirmation({ lien, genre: genreConnu });
+    const message = genreConnu === "reinitialisation" ? messageReinitialisation({ lien })
+      : genreConnu === "oubli" ? messageOubli({ lien })
+        : messageConfirmation({ lien, genre: genreConnu });
     const envoye = await envoyerCourriel(env, effectuer, [adresse], message);
     mode = envoye ? "courriel" : "echec";
   }
@@ -329,14 +340,27 @@ export async function reinitialiserParLien(env, jeton, { sel, iterations, passe_
   const jetons = depot(env);
   const empreinte = await empreinteJeton(env, jeton);
   const ligne = await jetons.parEmpreinte(empreinte);
-  if (!ligne || ligne.genre !== "reinitialisation" || ligne.utilise_le != null || ligne.expire_le <= maintenant) return { ok: false, erreur: "invalide" };
+  if (!ligne || !GENRES_MOT_DE_PASSE.has(ligne.genre) || ligne.utilise_le != null || ligne.expire_le <= maintenant) return { ok: false, erreur: "invalide" };
   const stockage = creerStockage(env);
   const compte = await stockage.parId(ligne.compte_id);
   if (!compte || compte.statut !== "approuve" || compte.identifiant !== ligne.adresse) return { ok: false, erreur: "invalide" };
   if (!(await jetons.consommer(empreinte, maintenant))) return { ok: false, erreur: "invalide" };
   await stockage.changerMotDePasse(compte.id, { sel, iterations, passe_hmac });
-  await noterCompte(env, compte.id, "mot_de_passe_modifie", "Par le lien de réinitialisation", maintenant);
+  await noterCompte(env, compte.id, "mot_de_passe_modifie", ligne.genre === "oubli" ? "Par le lien « mot de passe oublié »" : "Par le lien de réinitialisation", maintenant);
   return { ok: true, compte: await stockage.parId(compte.id) };
+}
+
+/**
+ * Mot de passe oublié : la réponse ne dit jamais si le compte existe. Un lien part seulement à un
+ * compte approuvé dont l’identifiant est un courriel (confirmé, sauf usager). Renvois limités.
+ */
+export async function demanderOubli(env, { adresse, origine, effectuer = globalThis.fetch, maintenant = Date.now() }) {
+  if (!courrielValide(adresse)) return { ok: false };
+  const compte = await creerStockage(env).parIdentifiant(adresse);
+  if (!compte || compte.statut !== "approuve") return { ok: false };
+  if (confirmationRequise(compte) && !courrielConfirme(compte)) return { ok: false };
+  const resultat = await emettreLien(env, { compte, genre: "oubli", origine, effectuer, maintenant });
+  return { ok: resultat.ok, mode: resultat.mode };
 }
 
 /** Mode démo : liens actifs par compte, pour la liste admin. */

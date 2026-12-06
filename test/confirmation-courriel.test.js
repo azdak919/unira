@@ -373,3 +373,97 @@ test("l’adresse de l’avis est masquée", () => {
   assert.equal(masquerCourriel("samir.nouveau@exemple.ca"), "s•••@exemple.ca");
   assert.equal(masquerCourriel("pas-un-courriel"), "");
 });
+
+/* Accès perdus : mot de passe oublié, demande d’aide, avis de sécurité, approbation annoncée. */
+for (const mode of ["memoire", "d1"]) {
+  const fabrique = (extra = {}) => {
+    const db = mode === "d1" ? new DatabaseSync(":memory:") : null;
+    return { env: milieu({ ...(db ? { UNIRA_DB: emballerSqlite(db) } : {}), RESEND_API_KEY: "cle-de-test", COURRIEL_EXPEDITEUR: "Unira <avis@unira.exemple>", ADMIN_COURRIEL: "admin@unira.exemple", ...extra }), db };
+  };
+  const lienOubli = (texte) => texte.match(/https:\/\/unira\.exemple\/reinitialiser-acces#([A-Za-z0-9_-]{43})/)?.[1] ?? null;
+
+  test(`[${mode}] approbation annoncée, mot de passe oublié sans dévoiler les comptes, double authentification gardée, avis de sécurité`, async (t) => {
+    t.mock.timers.enable({ apis: ["Date"], now: 1_800_000_000_000 });
+    const { envois, effectuer } = boite();
+    const { env } = fabrique();
+    const nav = navigateur(env, effectuer);
+    const { compte, cle } = await demander(env, nav, { identifiant: "samir@exemple.ca" });
+    const confirmation = envois.find((e) => /confirmez votre courriel/.test(e.corps.subject));
+    await nav.appel("/confirmer-courriel", { method: "POST", champs: { jeton: lienDans(confirmation.corps.text) } });
+    const admin = navigateur(env, effectuer);
+    const jeton = await ouvrirAdmin(env, admin);
+    await admin.appel("/admin", { method: "POST", champs: { jeton, onglet: "comptes", action: "approuver", id: compte.id } });
+    const approuve = envois.find((e) => /votre compte est approuvé/.test(e.corps.subject));
+    assert.ok(approuve, "la personne apprend que son compte est approuvé");
+    assert.deepEqual(approuve.corps.to, ["samir@exemple.ca"]);
+    assert.match(approuve.corps.text, /https:\/\/unira\.exemple\/connexion/);
+
+    // Page et lien sur la connexion.
+    assert.match((await nav.appel("/connexion")).texte, /href="\/connexion\/oubli">Mot de passe oublié \?<\/a>/);
+    assert.match((await nav.appel("/connexion/oubli")).texte, /<h1>Mot de passe oublié<\/h1>/);
+    // Sans antirobot : refusé, rien ne part.
+    const avant = envois.length;
+    assert.equal((await nav.appel("/connexion/oubli", { method: "POST", champs: { courriel: "samir@exemple.ca" } })).statut, 400);
+    assert.equal(envois.length, avant);
+    // Compte inconnu et compte réel : même réponse.
+    const inconnu = await nav.appel("/connexion/oubli", { method: "POST", champs: { courriel: "personne@exemple.ca", altcha: await solutionCaptcha(env) } });
+    const connu = await nav.appel("/connexion/oubli", { method: "POST", champs: { courriel: "Samir@Exemple.ca", altcha: await solutionCaptcha(env) } });
+    assert.equal(inconnu.statut, 200);
+    assert.equal(inconnu.texte, connu.texte);
+    const oubli = envois.filter((e) => /choisir un nouveau mot de passe/.test(e.corps.subject));
+    assert.equal(oubli.length, 1, "un seul lien, au compte réel");
+    assert.deepEqual(oubli[0].corps.to, ["samir@exemple.ca"]);
+    assert.match(oubli[0].corps.text, /double authentification ne change pas/);
+    const brut = lienOubli(oubli[0].corps.text);
+    assert.ok(brut);
+    // L’ancien mot de passe marche encore tant que le lien n’est pas utilisé.
+    assert.equal((await creerStockage(env).parId(compte.id)).totp_actif, 1);
+
+    const NOUVEAU = "nouvelle-phrase-tres-solide";
+    const sel = selAleatoire();
+    const fait = await nav.appel("/reinitialiser-acces", { method: "POST", champs: { jeton: brut, sel_nouveau: sel, empreinte_nouvelle: await deriver(NOUVEAU, sel), iterations: "100000" } });
+    assert.match(fait.texte, /Mot de passe enregistré/);
+    const apres = await creerStockage(env).parId(compte.id);
+    assert.equal(apres.totp_actif, 1, "la double authentification reste");
+    assert.ok((await lireCompte(env, compte.id)).some((e) => /mot de passe oublié/.test(e.detail)));
+    const avis = envois.find((e) => /avis de sécurité/.test(e.corps.subject));
+    assert.ok(avis, "avis de sécurité après le changement");
+    assert.match(avis.corps.text, /mot de passe de votre compte Unira a été changé/);
+    assert.doesNotMatch(avis.corps.text, /https?:\/\//, "jamais de lien dans un avis de sécurité");
+    // Connexion : nouveau mot de passe, puis le code demandé.
+    const selCompte = JSON.parse((await nav.appel(`/connexion/sel?identifiant=samir%40exemple.ca`)).texte).sel;
+    const entree = await nav.appel("/connexion", { method: "POST", champs: { identifiant: "samir@exemple.ca", empreinte: await deriver(NOUVEAU, selCompte), derivation: "pbkdf2", espace: "membre", altcha: await solutionCaptcha(env) } });
+    assert.equal(entree.lieu, "/connexion/code");
+    void cle;
+  });
+
+  test(`[${mode}] demande d’aide pour se connecter : à l’administration, consignée, champs vérifiés`, async () => {
+    const { envois, effectuer } = boite();
+    const { env } = fabrique();
+    const nav = navigateur(env, effectuer);
+    assert.match((await nav.appel("/connexion/aide")).texte, /Je n’ai plus mon téléphone ni mes codes de secours/);
+    const vide = await nav.appel("/connexion/aide", { method: "POST", champs: { nom: "", joindre: "", situation: "courriel", altcha: await solutionCaptcha(env) } });
+    assert.equal(vide.statut, 400);
+    const ok = await nav.appel("/connexion/aide", { method: "POST", champs: { nom: "Louise Martin", joindre: "819 555-0101", situation: "telephone", precision: "Téléphone volé", altcha: await solutionCaptcha(env) } });
+    assert.equal(ok.statut, 200);
+    assert.match(ok.texte, /Demande envoyée/);
+    const message = envois.find((e) => /demande d’aide pour se connecter/.test(e.corps.subject));
+    assert.ok(message);
+    assert.deepEqual(message.corps.to, ["admin@unira.exemple"]);
+    assert.match(message.corps.text, /Louise Martin/);
+    assert.match(message.corps.text, /Vérifiez l’identité avant d’agir/);
+    const admin = navigateur(env, effectuer);
+    await ouvrirAdmin(env, admin);
+    assert.match((await admin.appel("/admin?onglet=journal")).texte, /Demande d’aide pour se connecter/);
+  });
+}
+
+test("favicon et icônes : cache d’un jour ; le reste du site reste en no-store", async () => {
+  const env = milieu();
+  for (const chemin of ["/favicon.ico", "/favicon.svg", "/icones/apple-touch-icon.png"]) {
+    const reponse = await onRequest({ request: new Request(`${ORIGINE}${chemin}`), env, next: async () => new Response("x", { headers: { "Content-Type": "image/x-icon" } }) });
+    assert.equal(reponse.headers.get("Cache-Control"), "public, max-age=86400", chemin);
+  }
+  const page = await onRequest({ request: new Request(`${ORIGINE}/connexion`), env, next: async () => new Response("x") });
+  assert.equal(page.headers.get("Cache-Control"), "no-store");
+});

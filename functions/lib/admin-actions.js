@@ -14,7 +14,7 @@ import { libelleRole, roleAutorise } from "./roles.js";
 import { retirerSignalement } from "./signalements.js";
 import { creerStockage } from "./stockage.js";
 import { confirmationRequise, courrielConfirme, emettreLien } from "./confirmation-courriel.js";
-import { courrielValide } from "./courriel.js";
+import { courrielValide, envoyerCourriel, fournisseurCourriel, messageApprobation } from "./courriel.js";
 import { noterCompte } from "./journal-compte.js";
 
 function identifiantCompte(valeur) {
@@ -45,6 +45,12 @@ async function actionCompte(env, action, formulaire, deps = {}) {
     if (action === "approuver" && compte.statut === "en_attente") {
       await stockage.decider(id, "approuve", maintenant);
       await noterJournal(env, { auteur, categorie: "compte", evenement: "approbation", sujet, detail: nom });
+      // La personne apprend qu’elle peut se connecter (si son identifiant est un courriel).
+      if (courrielValide(compte.identifiant) && fournisseurCourriel(env) && deps.origine) {
+        try {
+          await envoyerCourriel(env, deps.effectuer || globalThis.fetch, [compte.identifiant], messageApprobation({ lien: `${deps.origine}/connexion` }));
+        } catch { /* l’approbation reste faite */ }
+      }
       return {};
     }
     if (action === "refuser" && compte.statut === "en_attente") {

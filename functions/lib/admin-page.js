@@ -27,6 +27,7 @@ const LIBELLES_EVENEMENT = {
   role_admin_retire: "Rôle d’administrateur retiré",
   acces_reinitialise: "Accès réinitialisé",
   compte_supprime: "Compte supprimé",
+  demande_aide_acces: "Demande d’aide pour se connecter",
 };
 
 const LIBELLES_CATEGORIE = {
@@ -756,7 +757,7 @@ function ligneCourriel(compte, liensCourriel) {
   const demo = liensCourriel?.get?.(compte.id);
   const attente = compte.courriel_attente ? ` <span class="identifiant">${echapper(compte.courriel_attente)}</span>` : "";
   return `<span class="meta ligne-courriel">Courriel <span class="etat-courriel" data-etat="${etat}">${echapper(LIBELLES_ETAT_COURRIEL[etat])}</span>${attente}</span>
-      ${demo ? `<a class="lien-demo" href="${echapper(demo.lien)}" data-lien-demo>${demo.genre === "reinitialisation" ? "Lien de réinitialisation" : "Lien de confirmation"}</a>` : ""}`;
+      ${demo ? `<a class="lien-demo" href="${echapper(demo.lien)}" data-lien-demo>${demo.genre === "reinitialisation" || demo.genre === "oubli" ? "Lien de réinitialisation" : "Lien de confirmation"}</a>` : ""}`;
 }
 
 function ficheCompte(compte, jeton, corpsActions, liensCourriel) {

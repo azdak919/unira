@@ -26,6 +26,7 @@ const EVENEMENTS = new Set([
   "role_admin_retire",
   "acces_reinitialise",
   "compte_supprime",
+  "demande_aide_acces",
 ]);
 
 export function assainirTexte(valeur, max) {

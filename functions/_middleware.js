@@ -2,8 +2,8 @@
    Porte d’entrée Cloudflare Pages : compte de démonstration, lien temporaire,
    demandes de compte et approbation. Aucun secret dans le dépôt. */
 
-import { courrielValide, destinatairesAdmin, envoyerCourriel, fournisseurCourriel, messageDemande } from "./lib/courriel.js";
-import { CHEMIN_CONFIRMATION, CHEMIN_REINITIALISATION, reinitialiserParLien, annulerChangement, confirmationRequise, confirmerLien, courrielConfirme, demanderChangement, emettreLien, liensDemoParCompte, renvoyerLien } from "./lib/confirmation-courriel.js";
+import { SITUATIONS_AIDE, avertirCompte, courrielValide, destinatairesAdmin, envoyerCourriel, fournisseurCourriel, messageAideAcces, messageDemande } from "./lib/courriel.js";
+import { CHEMIN_CONFIRMATION, CHEMIN_REINITIALISATION, demanderOubli, reinitialiserParLien, annulerChangement, confirmationRequise, confirmerLien, courrielConfirme, demanderChangement, emettreLien, liensDemoParCompte, renvoyerLien } from "./lib/confirmation-courriel.js";
 import { appliquerActionAdmin } from "./lib/admin-actions.js";
 import { DUREE_APPAREIL_SECONDES, ESSAIS_NIP_MAX, NOM_COOKIE_APPAREIL, essaisRestants, formeNip, raisonNipRefuse } from "./lib/appareil.js";
 import { htmlEspaceAdmin } from "./lib/admin-page.js";
@@ -15,7 +15,7 @@ import { autoriserLien, lireLiens } from "./lib/liens.js";
 import { creerAntiRejeu, creerLimiteur } from "./lib/limite.js";
 import { modeStockageAdmin } from "./lib/migration-admin.js";
 import { comparerHmac, forceSuffisante, identifiantRecevable, normaliserIdentifiant, scellerEmpreinte, selFactice, selValide, validerDemande, ITERATIONS } from "./lib/mots-de-passe.js";
-import { htmlConfirmationCourriel, htmlConnexion, htmlMessage, htmlNip, htmlReinitialisation } from "./lib/pages.js";
+import { htmlConfirmationCourriel, htmlConnexion, htmlMessage, htmlAideAcces, htmlNip, htmlOubli, htmlReinitialisation } from "./lib/pages.js";
 import { htmlCodeVerification, htmlCompteActivite, htmlCompteCourriel, htmlCompteDoubleFacteur, htmlCompteMotDePasse, htmlConfigurationObligatoire, htmlGererCompte } from "./lib/pages-compte.js";
 import { demandesOuvertes, reglagesPublics, lireReglages } from "./lib/reglages.js";
 import { espaceDuRole } from "./lib/roles.js";
@@ -140,7 +140,9 @@ export async function onRequest(contexte) {
   if (chemin === "/connexion/2fa/verifier") return traiterVerificationAmorce(request, env);
   if (chemin === "/connexion/renvoyer-lien") return traiterRenvoiAttente(contexte);
   if (chemin === CHEMIN_CONFIRMATION) return traiterConfirmationCourriel(request, env);
-  if (chemin === CHEMIN_REINITIALISATION) return traiterReinitialisation(request, env);
+  if (chemin === CHEMIN_REINITIALISATION) return traiterReinitialisation(contexte);
+  if (chemin === "/connexion/oubli") return traiterOubli(contexte);
+  if (chemin === "/connexion/aide") return traiterAideAcces(contexte);
   if (chemin === "/connexion/code") return traiterCodeConnexion(request, env);
   if (chemin === "/connexion/2fa") return traiterConfigurationObligatoire(request, env);
 
@@ -154,7 +156,12 @@ export async function onRequest(contexte) {
   if (chemin === "/demo/reglages") return reponseReglagesDemo(request, env);
   if (chemin === "/api/signalements" || chemin === "/api/suggestions") return traiterSignalement(request, env, chemin);
 
-  if (estActifPublic(chemin) || estPageSortie(chemin)) return proteger(await next());
+  if (estActifPublic(chemin) || estPageSortie(chemin)) {
+    const reponse = await proteger(await next());
+    // Icônes : rien de personnel. Un cache d’un jour laisse le navigateur garder le favicon (favoris).
+    if (reponse.ok && estIcone(chemin)) reponse.headers.set("Cache-Control", "public, max-age=86400");
+    return reponse;
+  }
 
   const lecture = await sessionActive(request, env);
   if (lecture.indisponible) {
@@ -197,6 +204,10 @@ function estPageSortie(chemin) {
   return chemin === "/sortie" || chemin === "/sortie/index.html"
     // Les licences sont publiques : l’AGPL veut qu’on puisse les lire sans compte.
     || chemin === "/licences" || chemin === "/licences/" || chemin === "/licences/index.html";
+}
+
+function estIcone(chemin) {
+  return chemin === "/favicon.ico" || chemin === "/favicon.svg" || /^\/icones\/[a-z0-9.-]+\.png$/i.test(chemin);
 }
 
 function estActifPublic(chemin) {
@@ -758,7 +769,65 @@ async function traiterConfirmationCourriel(request, env) {
   return reponseHtml(htmlConfirmationCourriel({ etat: resultat.genre === "changement" ? "change" : "confirme", adresse: resultat.compte?.identifiant || "" }));
 }
 
-async function traiterReinitialisation(request, env) {
+async function lireFormulairePublic(contexte, regle) {
+  const { request, env } = contexte;
+  if (!origineFiable(request)) return { erreur: "origine", statut: 403 };
+  const limiteur = creerLimiteur(env);
+  if (await limiteur.sature(regle, request)) return { erreur: "limite", statut: 429 };
+  let formulaire;
+  try {
+    formulaire = await request.formData();
+  } catch {
+    return { erreur: "champs", statut: 400 };
+  }
+  const captcha = await verifierSolution(env, formulaire.get("altcha"), {
+    antiRejeu: creerAntiRejeu(env, new URL(request.url).origin),
+  });
+  if (!captcha.ok) return { erreur: "captcha", statut: 400, formulaire };
+  await limiteur.noter(regle, request);
+  return { formulaire };
+}
+
+async function traiterOubli(contexte) {
+  const { request, env } = contexte;
+  const origine = new URL(request.url).origin;
+  if (request.method === "GET" || request.method === "HEAD") return reponseHtml(htmlOubli({ origine }));
+  if (request.method !== "POST") return reponseHtml(htmlOubli({ origine }), 405);
+  const lu = await lireFormulairePublic(contexte, "oubli");
+  if (lu.erreur) return reponseHtml(htmlOubli({ origine, erreur: lu.erreur }), lu.statut);
+  const adresse = normaliserIdentifiant(lu.formulaire.get("courriel"));
+  try {
+    await demanderOubli(env, { adresse, origine, effectuer: typeof contexte.fetch === "function" ? contexte.fetch : globalThis.fetch });
+  } catch {
+    // Même réponse dans tous les cas : rien ne dit si le compte existe.
+  }
+  return reponseHtml(htmlOubli({ origine, envoye: true }));
+}
+
+async function traiterAideAcces(contexte) {
+  const { request, env } = contexte;
+  const origine = new URL(request.url).origin;
+  if (request.method === "GET" || request.method === "HEAD") return reponseHtml(htmlAideAcces({ origine }));
+  if (request.method !== "POST") return reponseHtml(htmlAideAcces({ origine }), 405);
+  const lu = await lireFormulairePublic(contexte, "aide");
+  const brut = (nom, max) => String(lu.formulaire?.get(nom) ?? "").replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, max);
+  const valeurs = { nom: brut("nom", 101), joindre: brut("joindre", 120), precision: brut("precision", 120), situation: brut("situation", 20) };
+  if (lu.erreur) return reponseHtml(htmlAideAcces({ origine, erreur: lu.erreur, valeurs }), lu.statut);
+  if (valeurs.nom.length < 2 || valeurs.joindre.length < 3 || !SITUATIONS_AIDE[valeurs.situation]) {
+    return reponseHtml(htmlAideAcces({ origine, erreur: "champs", valeurs }), 400);
+  }
+  try {
+    const destinataires = await destinatairesAdmin(env, creerStockage(env));
+    await envoyerCourriel(env, typeof contexte.fetch === "function" ? contexte.fetch : globalThis.fetch, destinataires, messageAideAcces({ ...valeurs, lien: `${origine}/admin` }));
+  } catch {
+    // Le journal garde la demande même si l’envoi échoue.
+  }
+  await noterJournal(env, { categorie: "connexion", evenement: "demande_aide_acces", sujet: valeurs.nom, detail: `${SITUATIONS_AIDE[valeurs.situation]} · ${valeurs.joindre}` });
+  return reponseHtml(htmlAideAcces({ origine, envoye: true }));
+}
+
+async function traiterReinitialisation(contexte) {
+  const { request, env } = contexte;
   if (request.method === "GET" || request.method === "HEAD") return reponseHtml(htmlReinitialisation({}));
   if (request.method !== "POST") return reponseHtml(htmlReinitialisation({ etat: "invalide" }), 405);
   if (!origineFiable(request)) return reponseHtml(htmlReinitialisation({ etat: "invalide" }), 403);
@@ -785,6 +854,7 @@ async function traiterReinitialisation(request, env) {
     return reponseHtml(htmlReinitialisation({ etat: "indisponible" }), 503);
   }
   if (!resultat.ok) return reponseHtml(htmlReinitialisation({ etat: "invalide" }), 400);
+  await avertirCompte(env, typeof contexte.fetch === "function" ? contexte.fetch : globalThis.fetch, resultat.compte, "mot_de_passe");
   return reponseHtml(htmlReinitialisation({ etat: "fait" }));
 }
 
@@ -1217,6 +1287,7 @@ async function traiterCompte(request, env, chemin, lecture, contexte = {}) {
     if (comparerHmac(passe, compte.passe_hmac)) return reponseHtml(rendre({ erreur: "faible" }), 400);
     await stockage.changerMotDePasse(compte.id, { sel, iterations: ITERATIONS, passe_hmac: passe });
     await noterCompte(env, compte.id, "mot_de_passe_modifie", "Les autres sessions sont fermées");
+    await avertirCompte(env, effectuer, compte, "mot_de_passe");
     const apres = await stockage.parId(compte.id);
     return reponseHtml(htmlCompteMotDePasse({ compte: apres, doubleFacteur: active, succes: "mot_de_passe" }), 200, await cookieSessionCompte(env, session, apres));
   }
@@ -1232,6 +1303,7 @@ async function traiterCompte(request, env, chemin, lecture, contexte = {}) {
     if (exige) return reponseHtml(rendre({ erreur: "obligatoire" }), 403);
     await stockage.desactiverTotp(compte.id);
     await noterCompte(env, compte.id, "double_facteur_desactivee", "Gérer votre compte");
+    await avertirCompte(env, effectuer, compte, "double_facteur");
     const apres = await stockage.parId(compte.id);
     return reponseHtml(htmlCompteDoubleFacteur({ compte: apres, active: false, obligatoire: exige, succes: "desactivee" }));
   }

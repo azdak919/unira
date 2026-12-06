@@ -637,6 +637,9 @@ export const STYLE_DF = `
     .liens-appli { display: flex; flex-wrap: wrap; column-gap: 1.25rem; }
     .liens-appli a { display: inline-flex; align-items: center; min-height: 2.75rem; font-weight: 600; }
     .renvoi-lien { margin: 0 0 1rem; }
+    .liens-aide { display: flex; flex-direction: column; gap: 0.25rem; margin: 1rem 0 0; text-align: center; }
+    .liens-aide a { display: inline-block; padding: 0.5rem; color: var(--prune, #6c2163); font-weight: 600; }
+    .aide-carte { margin: 0 0 1rem; }
     .etat-ligne { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.25rem 0.75rem; margin: 0 0 0.25rem; font-weight: 600; }
     .pastille-etat { display: inline-block; padding: 0.125rem 0.5rem; border-radius: 999px; font-size: 0.8125rem; font-weight: 600; border: 1px solid var(--border); background: var(--muted); color: var(--foreground); }
     .pastille-etat[data-etat="confirme"] { background: var(--succes-fond); color: var(--succes-texte); border-color: transparent; }
@@ -930,6 +933,7 @@ export function htmlConnexion({
         <p data-retour role="status"></p>
         <button type="submit">Se connecter</button>
       </form>
+      ${choixEspace === "admin" ? "" : `<p class="liens-aide"><a href="/connexion/oubli">Mot de passe oublié ?</a><a href="/connexion/aide">Courriel oublié ou plus de téléphone ?</a></p>`}
       <noscript><p class="note">La connexion et la demande de compte ont besoin de JavaScript : la vérification antirobot se fait dans le navigateur.</p></noscript>
     </div>
     <div id="panneau-demande" role="tabpanel" aria-labelledby="onglet-demande"${vueDemande ? "" : " hidden"}>
@@ -1123,6 +1127,79 @@ export function htmlReinitialisation({ etat = "", erreur = "" } = {}) {
     corps: `<main class="carte carte-confirmation">${htmlEnteteCarte()}${corps}</main>`,
     scripts: etat ? "" : `<script type="module" src="/js/confirmer-courriel.js"></script><script type="module" src="/js/compte.js"></script>`,
   });
+}
+
+function pageAide({ titre, corps, origine }) {
+  const worker = echapper(`${origine}/vendor/altcha/worker.js`);
+  const chaines = echapper(JSON.stringify(CHAINES_ALTCHA_CONNEXION));
+  return coquille({
+    titre: `${titre} — Unira`,
+    corps: `<main class="carte">${htmlEnteteCarte()}${corps.replace("<!--antirobot-->", `<altcha-widget class="altcha-discret" auto="onload" challengeurl="/captcha" workerurl="${worker}" workers="1" hidefooter hidelogo name="altcha" strings="${chaines}"></altcha-widget>`)}
+      <p class="liens-aide"><a href="/connexion">Retour à la connexion</a></p></main>`,
+    feuilles: `<link rel="stylesheet" href="/vendor/altcha/altcha.css">`,
+    scripts: `<script type="module" src="/vendor/altcha/altcha.js"></script>`,
+  });
+}
+
+const ERREURS_AIDE = {
+  captcha: "La vérification antirobot n’était pas terminée. Patientez un instant, puis réessayez.",
+  limite: "Trop de demandes. Réessayez dans une heure.",
+  champs: "Remplissez les champs demandés.",
+  origine: "La demande n’a pas pu être envoyée depuis cette page. Rechargez-la, puis réessayez.",
+};
+
+/* Mot de passe oublié : la réponse est la même, que le compte existe ou non. */
+export function htmlOubli({ envoye = false, erreur = "", origine = "" } = {}) {
+  if (envoye) {
+    return pageAide({ origine, titre: "Mot de passe oublié", corps: `<h1>Vérifiez vos courriels</h1>
+      <p class="succes" role="status">Si un compte Unira utilise cette adresse, un lien pour choisir un nouveau mot de passe vient d’y partir. Il est valable 24 heures.</p>
+      <p>Rien reçu après quelques minutes ? Regardez dans les indésirables, ou <a href="/connexion/aide">demandez de l’aide</a>.</p>` });
+  }
+  const alerte = ERREURS_AIDE[erreur] ? `<p class="erreur" role="alert">${ERREURS_AIDE[erreur]}</p>` : "";
+  return pageAide({ origine, titre: "Mot de passe oublié", corps: `<h1>Mot de passe oublié</h1>${alerte}
+    <p class="aide-carte">Entrez le courriel de votre compte. Vous recevrez un lien pour choisir un nouveau mot de passe. Votre double authentification ne change pas.</p>
+    <form method="post" action="/connexion/oubli" novalidate ${SANS_GESTIONNAIRE}>
+      <label class="champ">Courriel
+        <input name="courriel" type="email" inputmode="email" autocapitalize="none" spellcheck="false" required maxlength="254" ${SANS_GESTIONNAIRE}>
+      </label>
+      <!--antirobot-->
+      <button type="submit">Recevoir le lien</button>
+    </form>
+    <p class="aide">Votre compte n’a pas de courriel ? Votre intervenant ou le comptoir peuvent faire réinitialiser votre accès.</p>` });
+}
+
+/* Courriel oublié, téléphone perdu : une demande à l’administration, qui vérifie l’identité avant d’agir. */
+export function htmlAideAcces({ envoye = false, erreur = "", origine = "", valeurs = {} } = {}) {
+  if (envoye) {
+    return pageAide({ origine, titre: "Aide pour se connecter", corps: `<h1>Demande envoyée</h1>
+      <p class="succes" role="status">L’administration vous joindra par le moyen indiqué. Pour protéger votre compte, elle vérifiera votre identité avant de réinitialiser l’accès.</p>` });
+  }
+  const alerte = ERREURS_AIDE[erreur] ? `<p class="erreur" role="alert">${ERREURS_AIDE[erreur]}</p>` : "";
+  const v = (nom) => echapper(String(valeurs[nom] ?? ""));
+  const situation = ["courriel", "telephone", "autre"].includes(valeurs.situation) ? valeurs.situation : "";
+  const choix = (valeur, libelle) => `<label class="choix"><input type="radio" name="situation" value="${valeur}"${situation === valeur ? " checked" : ""} required><span>${libelle}</span></label>`;
+  return pageAide({ origine, titre: "Aide pour se connecter", corps: `<h1>Aide pour se connecter</h1>${alerte}
+    <p class="aide-carte">Vous avez encore votre mot de passe mais pas votre application ? Utilisez un <strong>code de secours</strong> à l’étape du code. Sinon, décrivez la situation : l’administration vous recontacte.</p>
+    <form method="post" action="/connexion/aide" novalidate ${SANS_GESTIONNAIRE}>
+      <fieldset>
+        <legend>Ce qui se passe</legend>
+        ${choix("courriel", "Je ne me souviens plus de mon courriel ou de mon identifiant")}
+        ${choix("telephone", "Je n’ai plus mon téléphone ni mes codes de secours")}
+        ${choix("autre", "Autre problème pour me connecter")}
+      </fieldset>
+      <label class="champ">Prénom et nom
+        <input name="nom" type="text" required maxlength="101" value="${v("nom")}" ${SANS_GESTIONNAIRE}>
+      </label>
+      <label class="champ">Comment vous joindre
+        <input name="joindre" type="text" required maxlength="120" value="${v("joindre")}" ${SANS_GESTIONNAIRE}>
+        <span class="aide">Un courriel ou un numéro de téléphone où on peut vous joindre.</span>
+      </label>
+      <label class="champ">Précision (facultatif)
+        <input name="precision" type="text" maxlength="120" value="${v("precision")}" ${SANS_GESTIONNAIRE}>
+      </label>
+      <!--antirobot-->
+      <button type="submit">Envoyer la demande</button>
+    </form>` });
 }
 
 export function htmlMessage({ titre, message, lien, libelleLien }) {
