@@ -13,6 +13,7 @@ import { codePour } from "../functions/lib/totp.js";
 import { creerStockage } from "../functions/lib/stockage.js";
 import { ENONCES_ADMIN, appliquerEnonces } from "../functions/lib/migration-admin.js";
 import { decompteFacturationDemo, ORGANISME_DEMO } from "../functions/lib/reglages-cycle.js";
+import scenario from "../data/scenario.json" with { type: "json" };
 
 const ORIGINE = "https://unira.exemple";
 const MOT = "phrase-de-compte-solide";
@@ -203,6 +204,7 @@ async function creerEtConnecter(env, { identifiant, role, admin = false, nom = "
 test("le jeu de démonstration facture 4 comptes sur 5 après application du cycle", () => {
   const decompte = decompteFacturationDemo(ORGANISME_DEMO);
   assert.deepEqual(decompte, { facturables: 4, total: 5 });
+  assert.deepEqual(decompte, decompteFacturationDemo(ORGANISME_DEMO, {}, scenario.aujourdhui, scenario));
 });
 
 test("un admin d’organisme reçoit 403 à la lecture et à l’écriture des délais d’inactivité", async () => {

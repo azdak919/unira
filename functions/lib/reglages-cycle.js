@@ -2,7 +2,7 @@
    Délais d’inactivité et décompte des comptes facturés, par organisme.
    Lecture et écriture réservées à l’administration Unira. */
 
-import scenario from "../../data/scenario.json" with { type: "json" };
+import { SCENARIO_CYCLE } from "./jeu-cycle-demo.js";
 import {
   REGLAGES_CYCLE_DEFAUT,
   appliquerTransition,
@@ -105,16 +105,17 @@ export async function enregistrerReglagesCycle(env, organisme, reglages) {
 }
 
 /** Décompte du jeu de démonstration, après application du cycle à la date du scénario. */
-export function decompteFacturationDemo(organisme, reglagesParOrganisme = {}, aujourdhui = scenario.aujourdhui) {
+export function decompteFacturationDemo(organisme, reglagesParOrganisme = {}, aujourdhui, jeu = SCENARIO_CYCLE) {
   const nom = nomOrganisme(organisme) || ORGANISME_DEMO;
-  const defaut = scenario?.organisme?.nom || ORGANISME_DEMO;
-  const personnes = structuredClone(scenario.personnes || []);
+  const defaut = jeu?.organisme?.nom || ORGANISME_DEMO;
+  const quand = aujourdhui || jeu?.aujourdhui;
+  const personnes = structuredClone(jeu.personnes || []);
   for (const personne of personnes) {
     if (!personne.organismeCreateur) personne.organismeCreateur = defaut;
-    assurerCycle(personne, aujourdhui);
+    assurerCycle(personne, quand);
     const r = normaliserReglages(reglagesParOrganisme[personne.organismeCreateur] || REGLAGES_CYCLE_DEFAUT);
-    for (const transition of transitionsAFaire(personne, aujourdhui, r)) {
-      appliquerTransition(personne, transition, { date: aujourdhui, heure: "12:00" }, "Unira");
+    for (const transition of transitionsAFaire(personne, quand, r)) {
+      appliquerTransition(personne, transition, { date: quand, heure: "12:00" }, "Unira");
     }
   }
   const liste = personnes.filter((personne) => (personne.organismeCreateur || defaut) === nom);
