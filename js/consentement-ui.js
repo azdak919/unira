@@ -2,7 +2,7 @@
    Formulaires de consentement : dépôt d’un document déjà signé,
    envoi d’un formulaire à signer, écran de signature. */
 
-import { htmlAccesCouverts, htmlCases } from "./choix.js";
+import { htmlAccesCouverts, htmlCases, htmlEquipeOrganisme } from "./choix.js";
 import { texteConsentement } from "./pdf-consentement.js";
 import { echapper, formaterDateLongue } from "./texte.js";
 
@@ -20,7 +20,7 @@ export const BOUTONS_CONSENTEMENT = {
   deja: "Enregistrer le consentement",
 };
 
-export function htmlRecueilConsentement({ personneId, date, heure = "", durees, motifs }) {
+export function htmlRecueilConsentement({ personneId, date, heure = "", durees, motifs, organisme = "", icone = null }) {
   const dureeOptions = durees.map(([id, libelle]) => (
     `<option value="${echapper(id)}"${id === "retrait" ? " selected" : ""}>${echapper(libelle)}</option>`
   )).join("");
@@ -32,7 +32,8 @@ export function htmlRecueilConsentement({ personneId, date, heure = "", durees, 
     <form class="recueil-carte" id="form-consentement" data-action="consentement" novalidate>
       <h2 id="recueil-titre">Demander un consentement</h2>
       <input type="hidden" name="personne" value="${echapper(personneId)}">
-      ${htmlAccesCouverts({ nom: "acces", legende: "Accès couverts par ce consentement" })}
+      ${htmlAccesCouverts({ nom: "acces", legende: "Modules", icone })}
+      ${organisme ? htmlEquipeOrganisme({ organisme }) : ""}
       <div class="field">
         <label for="consentement-duree">Durée</label>
         <select id="consentement-duree" name="duree">${dureeOptions}</select>
@@ -113,6 +114,7 @@ export function htmlEcranSignature({ acces, personneNom, personneId = "", surPla
     precision: acces.precision || "",
     duree: acces.duree,
     motif: acces.motifDemande,
+    equipe: acces.parEquipe === true,
   });
   return `<article class="panel ecran-signature" id="ecran-signature" aria-label="Lire et signer">
     ${surPlace

@@ -451,3 +451,46 @@ test("l’écran de récupération n’affiche jamais le nom de la personne de c
   const page = htmlMonNumero({ numero: "418 555-0142", recuperation: html });
   assert.doesNotMatch(page, /Sophie Tremblay/);
 });
+
+test("clavier mobile : ligne de composition toujours visible, suggestions sur une ligne, pas de numéro en double", () => {
+  const contacts = [
+    { id: "ct-louise", nom: "Sophie Tremblay", lien: "", numero: "418 555-0190", confiance: true },
+    { id: "ct-samira", nom: "Samira Nguyen", lien: "Intervenante, Maison des Berges", numero: "418 555-0108" },
+  ];
+  const recents = [
+    { id: "r-inconnu", nom: "581 849-5026", numero: "581 849-5026" },
+    { id: "appel-louise", nom: "Sophie Tremblay", numero: "418 555-0190", confiance: true },
+  ];
+  const liste = suggeresTelephone({ contacts, recents, intervenants: [] });
+  const inconnu = liste.find((s) => s.numero.includes("849"));
+  assert.equal(inconnu.nom, "581 849-5026");
+  assert.equal(inconnu.recent, true);
+  assert.equal(liste.find((s) => s.numero.includes("0190")).recent, true);
+
+  const vide = htmlClavierTelephone({ numero: "", mobile: true, suggeres: liste });
+  assert.match(vide, /class="tel-affichage"/);
+  assert.doesNotMatch(vide, /class="tel-affichage"[^>]*hidden/);
+  assert.match(vide, /class="tel-effacer tel-effacer-vide"/);
+  assert.match(vide, /data-effacer-touche[^>]* disabled/);
+  assert.match(vide, /Appel récent/);
+  assert.doesNotMatch(vide, /tel-numero-ligne">581 849-5026/);
+  assert.match(vide, /Sophie Tremblay/);
+  assert.match(vide, /etiquette-confiance/);
+  assert.match(vide, /tel-numero-ligne">418 555-0190/);
+
+  const rempli = htmlClavierTelephone({ numero: "6", mobile: true, suggeres: liste });
+  assert.match(rempli, /class="tel-affichage"/);
+  assert.doesNotMatch(rempli, /tel-effacer-vide/);
+  assert.doesNotMatch(rempli, /data-effacer-touche[^>]* disabled/);
+  assert.match(rempli, /value="6"/);
+
+  assert.match(css, /\.tel-clavier-materiel \.tel-affichage \{[^}]*height: 3\.5rem;[^}]*min-height: 3\.5rem;/s);
+  assert.match(css, /\.tel-clavier-materiel \.tel-effacer\.tel-effacer-vide \{[^}]*visibility: hidden/s);
+  assert.doesNotMatch(css, /\.tel-clavier-materiel \.tel-affichage\[hidden\]/);
+  assert.doesNotMatch(css, /\.tel-suggere-confiance \.tel-suggere-detail \{ flex-wrap: wrap/);
+  assert.match(css, /\.tel-suggere-detail \{[^}]*flex-wrap: nowrap/s);
+  assert.match(css, /\.tel-suggere-detail \.tel-numero-ligne \{[^}]*font-variant-numeric: tabular-nums/s);
+  assert.doesNotMatch(app, /affichage\.hidden = !numeroCompose/);
+  assert.match(app, /ignorerClicApresEffacerLong/);
+  assert.match(app, /\[data-effacer-touche\]/);
+});

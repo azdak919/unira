@@ -1897,14 +1897,17 @@
           "dateFin": null,
           "dateDemande": "2026-11-27",
           "motif": null,
-          "motifDetail": null
+          "motifDetail": null,
+          "intervenantId": "col-samira",
+          "intervenantRole": "Intervenante communautaire",
+          "parEquipe": true
         },
         {
           "id": "acces-clsc",
           "organisme": "CLSC de la Haute-Ville",
           "equipe": "Clinique de proximité",
-          "contact": "",
-          "portee": "Rappels du rendez-vous en clinique.",
+          "contact": "Mélanie Côté",
+          "portee": "Agenda",
           "duree": "Tant que le suivi dure",
           "statut": "actif",
           "equipeSoins": false,
@@ -1912,14 +1915,20 @@
           "dateFin": null,
           "dateDemande": "2026-11-18",
           "motif": null,
-          "motifDetail": null
+          "motifDetail": null,
+          "intervenantId": "ext-clsc-cote",
+          "intervenantRole": "Travailleuse sociale",
+          "elements": [
+            "agenda"
+          ],
+          "parEquipe": true
         },
         {
           "id": "acces-quai",
           "organisme": "Clinique du Quai",
           "equipe": "Santé Québec",
-          "contact": "",
-          "portee": "Voir la convocation du rendez-vous.",
+          "contact": "Élise Gagnon",
+          "portee": "Agenda, Courrier",
           "duree": "30 jours",
           "statut": "en-attente",
           "equipeSoins": false,
@@ -1927,42 +1936,63 @@
           "dateFin": null,
           "dateDemande": "2026-12-02",
           "motif": null,
-          "motifDetail": null
+          "motifDetail": null,
+          "intervenantId": "ext-quai-gagnon",
+          "intervenantRole": "Infirmière de liaison",
+          "elements": [
+            "courrier",
+            "agenda"
+          ],
+          "parEquipe": true,
+          "dureeJours": 30
         },
         {
           "id": "acces-impot",
           "organisme": "Clinique d’impôt communautaire",
           "equipe": "",
-          "contact": "",
-          "portee": "Pièces d’impôt pour la déclaration.",
+          "contact": "Nadia Ouellet",
+          "portee": "Coffre-fort",
           "statut": "inactif",
           "equipeSoins": false,
           "dateActivation": "2026-04-02",
           "dateFin": "2026-05-01",
           "dateDemande": "2026-04-01",
           "motif": "retire",
-          "motifDetail": "Retiré par Mathieu"
+          "motifDetail": "Retiré par Mathieu",
+          "intervenantId": "ext-impot-ouellet",
+          "intervenantRole": "Bénévole en impôt",
+          "elements": [
+            "coffre"
+          ],
+          "parEquipe": true
         },
         {
           "id": "acces-logement",
           "organisme": "Aide au logement de Québec",
           "equipe": "",
-          "contact": "",
-          "portee": "Dossier de logement et pièces demandées par l’aide.",
+          "contact": "Jacques St-Pierre",
+          "portee": "Coffre-fort, Courrier",
           "statut": "inactif",
           "equipeSoins": false,
           "dateActivation": "2026-07-10",
           "dateFin": "2026-09-15",
           "dateDemande": "2026-07-08",
           "motif": "expire",
-          "motifDetail": "Expiré"
+          "motifDetail": "Expiré",
+          "intervenantId": "ext-logement-st-pierre",
+          "intervenantRole": "Conseiller",
+          "elements": [
+            "coffre",
+            "courrier"
+          ],
+          "parEquipe": true
         },
         {
           "id": "acces-omh",
           "organisme": "Office municipal d’habitation de Québec",
           "equipe": "",
-          "contact": "",
-          "portee": "Voir l’avis de logement.",
+          "contact": "Patrick Dubé",
+          "portee": "Courrier, Coffre-fort",
           "duree": "90 jours",
           "statut": "en-attente",
           "equipeSoins": false,
@@ -1970,7 +2000,15 @@
           "dateFin": null,
           "dateDemande": "2026-12-01",
           "motif": null,
-          "motifDetail": null
+          "motifDetail": null,
+          "intervenantId": "ext-omh-dube",
+          "intervenantRole": "Conseiller en logement",
+          "elements": [
+            "coffre",
+            "courrier"
+          ],
+          "parEquipe": true,
+          "dureeJours": 90
         }
       ],
       "notes": [
@@ -2023,7 +2061,13 @@
           "tiersType": "",
           "statut": "en-attente",
           "date": "2026-11-30",
-          "heure": "09:40"
+          "heure": "09:40",
+          "intervenant": {
+            "id": "col-samira",
+            "nom": "Samira Nguyen",
+            "organisme": "Maison des Berges",
+            "role": "Intervenante communautaire"
+          }
         },
         {
           "id": "demande-tiers",
@@ -2033,7 +2077,13 @@
           "tiersType": "aide-juridique",
           "statut": "en-attente",
           "date": "2026-11-30",
-          "heure": "10:05"
+          "heure": "10:05",
+          "intervenant": {
+            "id": "ext-juridique-tardif",
+            "nom": "Isabelle Tardif",
+            "organisme": "Aide juridique de Québec",
+            "role": "Avocate"
+          }
         }
       ],
       "notificationsPartage": [
@@ -2234,7 +2284,617 @@
         "derniereConnexion": "2026-12-03",
         "derniereActionEquipe": "2026-11-29",
         "debutFacturation": "2026-03-02"
-      }
+      },
+      "journalAcces": [
+        {
+          "date": "2026-04-01",
+          "heure": "10:30",
+          "qui": {
+            "id": "ext-impot-ouellet",
+            "nom": "Nadia Ouellet",
+            "organisme": "Clinique d’impôt communautaire",
+            "role": "Bénévole en impôt"
+          },
+          "action": "demande",
+          "module": "coffre",
+          "accesId": "acces-impot",
+          "par": "intervenant",
+          "motif": "Pièces d’impôt pour la déclaration"
+        },
+        {
+          "date": "2026-04-02",
+          "heure": "09:10",
+          "qui": {
+            "id": "ext-impot-ouellet",
+            "nom": "Nadia Ouellet",
+            "organisme": "Clinique d’impôt communautaire",
+            "role": "Bénévole en impôt"
+          },
+          "action": "acceptation",
+          "module": "coffre",
+          "accesId": "acces-impot",
+          "par": "usager"
+        },
+        {
+          "date": "2026-04-08",
+          "heure": "11:00",
+          "qui": {
+            "id": "ext-impot-ouellet",
+            "nom": "Nadia Ouellet",
+            "organisme": "Clinique d’impôt communautaire",
+            "role": "Bénévole en impôt"
+          },
+          "action": "consultation",
+          "module": "coffre",
+          "accesId": "acces-impot",
+          "par": "intervenant",
+          "nominatif": true,
+          "objet": "Avis de cotisation"
+        },
+        {
+          "date": "2026-05-01",
+          "heure": "16:00",
+          "qui": {
+            "id": "ext-impot-ouellet",
+            "nom": "Nadia Ouellet",
+            "organisme": "Clinique d’impôt communautaire",
+            "role": "Bénévole en impôt"
+          },
+          "action": "retrait",
+          "module": "coffre",
+          "accesId": "acces-impot",
+          "par": "usager"
+        },
+        {
+          "date": "2026-07-08",
+          "heure": "13:15",
+          "qui": {
+            "id": "ext-logement-st-pierre",
+            "nom": "Jacques St-Pierre",
+            "organisme": "Aide au logement de Québec",
+            "role": "Conseiller"
+          },
+          "action": "demande",
+          "module": "coffre",
+          "accesId": "acces-logement",
+          "par": "intervenant",
+          "motif": "Dossier de logement"
+        },
+        {
+          "date": "2026-07-08",
+          "heure": "13:15",
+          "qui": {
+            "id": "ext-logement-st-pierre",
+            "nom": "Jacques St-Pierre",
+            "organisme": "Aide au logement de Québec",
+            "role": "Conseiller"
+          },
+          "action": "demande",
+          "module": "courrier",
+          "accesId": "acces-logement",
+          "par": "intervenant",
+          "motif": "Dossier de logement"
+        },
+        {
+          "date": "2026-07-10",
+          "heure": "09:40",
+          "qui": {
+            "id": "ext-logement-st-pierre",
+            "nom": "Jacques St-Pierre",
+            "organisme": "Aide au logement de Québec",
+            "role": "Conseiller"
+          },
+          "action": "acceptation",
+          "module": "coffre",
+          "accesId": "acces-logement",
+          "par": "usager"
+        },
+        {
+          "date": "2026-07-10",
+          "heure": "09:40",
+          "qui": {
+            "id": "ext-logement-st-pierre",
+            "nom": "Jacques St-Pierre",
+            "organisme": "Aide au logement de Québec",
+            "role": "Conseiller"
+          },
+          "action": "acceptation",
+          "module": "courrier",
+          "accesId": "acces-logement",
+          "par": "usager"
+        },
+        {
+          "date": "2026-07-14",
+          "heure": "10:20",
+          "qui": {
+            "id": "ext-logement-st-pierre",
+            "nom": "Jacques St-Pierre",
+            "organisme": "Aide au logement de Québec",
+            "role": "Conseiller"
+          },
+          "action": "consultation",
+          "module": "coffre",
+          "accesId": "acces-logement",
+          "par": "intervenant",
+          "nominatif": true
+        },
+        {
+          "date": "2026-09-15",
+          "heure": "00:05",
+          "qui": {
+            "id": "ext-logement-st-pierre",
+            "nom": "Jacques St-Pierre",
+            "organisme": "Aide au logement de Québec",
+            "role": "Conseiller"
+          },
+          "action": "retrait",
+          "module": "coffre",
+          "accesId": "acces-logement",
+          "par": "usager",
+          "objet": "Expiré"
+        },
+        {
+          "date": "2026-09-15",
+          "heure": "00:05",
+          "qui": {
+            "id": "ext-logement-st-pierre",
+            "nom": "Jacques St-Pierre",
+            "organisme": "Aide au logement de Québec",
+            "role": "Conseiller"
+          },
+          "action": "retrait",
+          "module": "courrier",
+          "accesId": "acces-logement",
+          "par": "usager",
+          "objet": "Expiré"
+        },
+        {
+          "date": "2026-11-18",
+          "heure": "14:05",
+          "qui": {
+            "id": "ext-clsc-cote",
+            "nom": "Mélanie Côté",
+            "organisme": "CLSC de la Haute-Ville",
+            "role": "Travailleuse sociale"
+          },
+          "action": "demande",
+          "module": "agenda",
+          "accesId": "acces-clsc",
+          "par": "intervenant",
+          "motif": "Rappels du rendez-vous en clinique"
+        },
+        {
+          "date": "2026-11-20",
+          "heure": "10:12",
+          "qui": {
+            "id": "ext-clsc-cote",
+            "nom": "Mélanie Côté",
+            "organisme": "CLSC de la Haute-Ville",
+            "role": "Travailleuse sociale"
+          },
+          "action": "acceptation",
+          "module": "agenda",
+          "accesId": "acces-clsc",
+          "par": "usager"
+        },
+        {
+          "date": "2026-11-23",
+          "heure": "15:30",
+          "qui": {
+            "id": "ext-clsc-cote",
+            "nom": "Mélanie Côté",
+            "organisme": "CLSC de la Haute-Ville",
+            "role": "Travailleuse sociale"
+          },
+          "action": "consultation",
+          "module": "agenda",
+          "accesId": "acces-clsc",
+          "par": "intervenant",
+          "nominatif": true
+        },
+        {
+          "date": "2026-11-27",
+          "heure": "09:00",
+          "qui": {
+            "id": "col-samira",
+            "nom": "Samira Nguyen",
+            "organisme": "Maison des Berges",
+            "role": "Intervenante communautaire"
+          },
+          "action": "demande",
+          "module": "courrier",
+          "accesId": "acces-berges",
+          "par": "intervenant",
+          "motif": "Suivi administratif"
+        },
+        {
+          "date": "2026-11-27",
+          "heure": "09:00",
+          "qui": {
+            "id": "col-samira",
+            "nom": "Samira Nguyen",
+            "organisme": "Maison des Berges",
+            "role": "Intervenante communautaire"
+          },
+          "action": "demande",
+          "module": "coffre",
+          "accesId": "acces-berges",
+          "par": "intervenant",
+          "motif": "Suivi administratif"
+        },
+        {
+          "date": "2026-11-27",
+          "heure": "09:00",
+          "qui": {
+            "id": "col-samira",
+            "nom": "Samira Nguyen",
+            "organisme": "Maison des Berges",
+            "role": "Intervenante communautaire"
+          },
+          "action": "demande",
+          "module": "agenda",
+          "accesId": "acces-berges",
+          "par": "intervenant",
+          "motif": "Suivi administratif"
+        },
+        {
+          "date": "2026-11-27",
+          "heure": "09:00",
+          "qui": {
+            "id": "col-samira",
+            "nom": "Samira Nguyen",
+            "organisme": "Maison des Berges",
+            "role": "Intervenante communautaire"
+          },
+          "action": "demande",
+          "module": "demarches",
+          "accesId": "acces-berges",
+          "par": "intervenant",
+          "motif": "Suivi administratif"
+        },
+        {
+          "date": "2026-11-27",
+          "heure": "09:00",
+          "qui": {
+            "id": "col-samira",
+            "nom": "Samira Nguyen",
+            "organisme": "Maison des Berges",
+            "role": "Intervenante communautaire"
+          },
+          "action": "demande",
+          "module": "notes",
+          "accesId": "acces-berges",
+          "par": "intervenant",
+          "motif": "Suivi administratif"
+        },
+        {
+          "date": "2026-11-27",
+          "heure": "09:02",
+          "qui": {
+            "id": "col-samira",
+            "nom": "Samira Nguyen",
+            "organisme": "Maison des Berges",
+            "role": "Intervenante communautaire"
+          },
+          "action": "acceptation",
+          "module": "courrier",
+          "accesId": "acces-berges",
+          "par": "usager"
+        },
+        {
+          "date": "2026-11-27",
+          "heure": "09:02",
+          "qui": {
+            "id": "col-samira",
+            "nom": "Samira Nguyen",
+            "organisme": "Maison des Berges",
+            "role": "Intervenante communautaire"
+          },
+          "action": "acceptation",
+          "module": "coffre",
+          "accesId": "acces-berges",
+          "par": "usager"
+        },
+        {
+          "date": "2026-11-27",
+          "heure": "09:02",
+          "qui": {
+            "id": "col-samira",
+            "nom": "Samira Nguyen",
+            "organisme": "Maison des Berges",
+            "role": "Intervenante communautaire"
+          },
+          "action": "acceptation",
+          "module": "agenda",
+          "accesId": "acces-berges",
+          "par": "usager"
+        },
+        {
+          "date": "2026-11-27",
+          "heure": "09:02",
+          "qui": {
+            "id": "col-samira",
+            "nom": "Samira Nguyen",
+            "organisme": "Maison des Berges",
+            "role": "Intervenante communautaire"
+          },
+          "action": "acceptation",
+          "module": "demarches",
+          "accesId": "acces-berges",
+          "par": "usager"
+        },
+        {
+          "date": "2026-11-27",
+          "heure": "09:02",
+          "qui": {
+            "id": "col-samira",
+            "nom": "Samira Nguyen",
+            "organisme": "Maison des Berges",
+            "role": "Intervenante communautaire"
+          },
+          "action": "acceptation",
+          "module": "notes",
+          "accesId": "acces-berges",
+          "par": "usager"
+        },
+        {
+          "date": "2026-11-27",
+          "heure": "09:20",
+          "qui": {
+            "id": "col-samira",
+            "nom": "Samira Nguyen",
+            "organisme": "Maison des Berges",
+            "role": "Intervenante communautaire"
+          },
+          "action": "consultation",
+          "module": "agenda",
+          "accesId": "acces-berges",
+          "par": "intervenant",
+          "nominatif": true
+        },
+        {
+          "date": "2026-11-27",
+          "heure": "09:24",
+          "qui": {
+            "id": "col-samira",
+            "nom": "Samira Nguyen",
+            "organisme": "Maison des Berges",
+            "role": "Intervenante communautaire"
+          },
+          "action": "consultation",
+          "module": "coffre",
+          "accesId": "acces-berges",
+          "par": "intervenant",
+          "nominatif": true,
+          "objet": "Convocation clinique"
+        },
+        {
+          "date": "2026-11-30",
+          "heure": "10:05",
+          "qui": {
+            "id": "col-marc",
+            "nom": "Marc-André Lavoie",
+            "organisme": "Maison des Berges",
+            "role": "Intervenant"
+          },
+          "action": "consultation",
+          "module": "agenda",
+          "accesId": "acces-berges",
+          "par": "intervenant",
+          "nominatif": false
+        },
+        {
+          "date": "2026-11-30",
+          "heure": "10:07",
+          "qui": {
+            "id": "col-marc",
+            "nom": "Marc-André Lavoie",
+            "organisme": "Maison des Berges",
+            "role": "Intervenant"
+          },
+          "action": "consultation",
+          "module": "coffre",
+          "accesId": "acces-berges",
+          "par": "intervenant",
+          "nominatif": false,
+          "objet": "Attestation de suivi"
+        },
+        {
+          "date": "2026-12-01",
+          "heure": "08:30",
+          "qui": {
+            "id": "col-samira",
+            "nom": "Samira Nguyen",
+            "organisme": "Maison des Berges",
+            "role": "Intervenante communautaire"
+          },
+          "action": "consultation",
+          "module": "courrier",
+          "accesId": "acces-berges",
+          "par": "intervenant",
+          "nominatif": true
+        },
+        {
+          "date": "2026-12-01",
+          "heure": "14:15",
+          "qui": {
+            "id": "col-camille",
+            "nom": "Camille Bouchard",
+            "organisme": "Maison des Berges",
+            "role": "Intervenante"
+          },
+          "action": "consultation",
+          "module": "demarches",
+          "accesId": "acces-berges",
+          "par": "intervenant",
+          "nominatif": false
+        },
+        {
+          "date": "2026-12-01",
+          "heure": "16:02",
+          "qui": {
+            "id": "ext-clsc-cote",
+            "nom": "Mélanie Côté",
+            "organisme": "CLSC de la Haute-Ville",
+            "role": "Travailleuse sociale"
+          },
+          "action": "consultation",
+          "module": "agenda",
+          "accesId": "acces-clsc",
+          "par": "intervenant",
+          "nominatif": true
+        },
+        {
+          "date": "2026-12-01",
+          "heure": "09:30",
+          "qui": {
+            "id": "ext-omh-dube",
+            "nom": "Patrick Dubé",
+            "organisme": "Office municipal d’habitation de Québec",
+            "role": "Conseiller en logement"
+          },
+          "action": "demande",
+          "module": "courrier",
+          "accesId": "acces-omh",
+          "par": "intervenant",
+          "motif": "Avis de logement"
+        },
+        {
+          "date": "2026-12-01",
+          "heure": "09:30",
+          "qui": {
+            "id": "ext-omh-dube",
+            "nom": "Patrick Dubé",
+            "organisme": "Office municipal d’habitation de Québec",
+            "role": "Conseiller en logement"
+          },
+          "action": "demande",
+          "module": "coffre",
+          "accesId": "acces-omh",
+          "par": "intervenant",
+          "motif": "Avis de logement"
+        },
+        {
+          "date": "2026-12-02",
+          "heure": "11:10",
+          "qui": {
+            "id": "col-samira",
+            "nom": "Samira Nguyen",
+            "organisme": "Maison des Berges",
+            "role": "Intervenante communautaire"
+          },
+          "action": "consultation",
+          "module": "notes",
+          "accesId": "acces-berges",
+          "par": "intervenant",
+          "nominatif": true
+        },
+        {
+          "date": "2026-12-02",
+          "heure": "13:50",
+          "qui": {
+            "id": "ext-quai-gagnon",
+            "nom": "Élise Gagnon",
+            "organisme": "Clinique du Quai",
+            "role": "Infirmière de liaison"
+          },
+          "action": "demande",
+          "module": "agenda",
+          "accesId": "acces-quai",
+          "par": "intervenant",
+          "motif": "Convocation du rendez-vous"
+        },
+        {
+          "date": "2026-12-02",
+          "heure": "13:50",
+          "qui": {
+            "id": "ext-quai-gagnon",
+            "nom": "Élise Gagnon",
+            "organisme": "Clinique du Quai",
+            "role": "Infirmière de liaison"
+          },
+          "action": "demande",
+          "module": "courrier",
+          "accesId": "acces-quai",
+          "par": "intervenant",
+          "motif": "Convocation du rendez-vous"
+        },
+        {
+          "date": "2026-12-02",
+          "heure": "22:41",
+          "qui": {
+            "id": "col-marc",
+            "nom": "Marc-André Lavoie",
+            "organisme": "Maison des Berges",
+            "role": "Intervenant"
+          },
+          "action": "consultation",
+          "module": "coffre",
+          "accesId": "acces-berges",
+          "par": "intervenant",
+          "nominatif": false,
+          "objet": "Constat d’infraction municipal"
+        },
+        {
+          "date": "2026-12-03",
+          "heure": "09:02",
+          "qui": {
+            "id": "col-samira",
+            "nom": "Samira Nguyen",
+            "organisme": "Maison des Berges",
+            "role": "Intervenante communautaire"
+          },
+          "action": "consultation",
+          "module": "agenda",
+          "accesId": "acces-berges",
+          "par": "intervenant",
+          "nominatif": true
+        },
+        {
+          "date": "2026-12-03",
+          "heure": "09:05",
+          "qui": {
+            "id": "col-samira",
+            "nom": "Samira Nguyen",
+            "organisme": "Maison des Berges",
+            "role": "Intervenante communautaire"
+          },
+          "action": "consultation",
+          "module": "demarches",
+          "accesId": "acces-berges",
+          "par": "intervenant",
+          "nominatif": true
+        },
+        {
+          "date": "2026-11-18",
+          "heure": "14:05",
+          "qui": {
+            "id": "ext-clsc-cote",
+            "nom": "Mélanie Côté",
+            "organisme": "CLSC de la Haute-Ville",
+            "role": "Travailleuse sociale"
+          },
+          "action": "demande",
+          "module": "notes",
+          "accesId": "acces-clsc",
+          "par": "intervenant",
+          "motif": "Rappels du rendez-vous en clinique"
+        },
+        {
+          "date": "2026-11-20",
+          "heure": "10:12",
+          "qui": {
+            "id": "ext-clsc-cote",
+            "nom": "Mélanie Côté",
+            "organisme": "CLSC de la Haute-Ville",
+            "role": "Travailleuse sociale"
+          },
+          "action": "refus",
+          "module": "notes",
+          "accesId": "acces-clsc",
+          "par": "usager"
+        }
+      ]
     },
     {
       "id": "alexis",
@@ -2357,7 +3017,10 @@
           "dateFin": "2026-11-15",
           "dateDemande": "2026-09-28",
           "motif": "retire",
-          "motifDetail": "Retiré par la personne"
+          "motifDetail": "Retiré par la personne",
+          "intervenantId": "col-samira",
+          "intervenantRole": "Intervenante communautaire",
+          "parEquipe": true
         }
       ],
       "organismeCreateur": "Maison des Berges",

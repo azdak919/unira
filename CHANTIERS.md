@@ -7,6 +7,7 @@ Fichier de passation entre IA (Claude Code, Codex, Cursor, OpenCode…). Détail
 - [Cycle de vie des comptes usagers](#cycle-de-vie-des-comptes-usagers) (PR #83)
 - [Brouillons de courriel : du stockage de démo à l’API du serveur au Québec](#brouillons-de-courriel--du-stockage-de-démo-à-lapi-du-serveur-au-québec)
 - [Conformité Loi 25 et sécurité](#conformité-loi-25-et-sécurité) ([#89](https://github.com/azdak919/unira/issues/89))
+- [Accès par module et journal des accès](#accès-par-module-et-journal-des-accès)
 - [Téléphone de la démo (Web/PWA) et future appli officielle](docs/telephone-demo.md)
 
 ## Règles de travail (obligatoires pour toute IA)
@@ -20,7 +21,7 @@ Fichier de passation entre IA (Claude Code, Codex, Cursor, OpenCode…). Détail
 - Ne rien présenter comme déjà en place s’il s’agit d’une cible (libellés « Cadre visé », « Horizon », « Cible de production »).
 - Contenu juridique : sources officielles uniquement, jamais inventé.
 - Secrets uniquement dans les secrets GitHub ou du serveur, jamais dans le code.
-- Le courriel `tison.pro` ne doit pas apparaître dans le site, le code exécuté ou les pages servies.
+- Unira fait exception : le nom et le courriel de Charles Tison (`charles@tison.pro`) peuvent y figurer (licences, pied de page, métadonnées, commits). Dans tout autre projet, le courriel `tison.pro` ne doit pas apparaître dans le site, le code exécuté ou les pages servies.
 - Aucun dépôt rendu public sans l’accord du propriétaire.
 - Ne pas toucher aux branches ou PR d’un autre agent en cours de travail.
 
@@ -257,3 +258,21 @@ Issue : [#89](https://github.com/azdak919/unira/issues/89). Audit du 5 décembre
 - Aucun hôte tiers dans la CSP : tout composant s’auto-héberge dans `vendor/` ou `fonts/`.
 - Toute nouvelle page HTML avec un script en ligne reste couverte par l’empreinte calculée ; ne pas ajouter `unsafe-inline` aux scripts.
 - Ne jamais ajouter d’analytique, d’enregistrement de session ni de service tiers sans EFVP préalable (art. 3.3 et 17).
+
+## Accès par module et journal des accès
+
+Détails et références : [docs/journal-acces.md](docs/journal-acces.md).
+
+### Fait (démo)
+
+- Un accès vient d’un intervenant nommé (nom, rôle, organisme) et couvre un ou plusieurs des huit modules de la navigation : Courriel, Messagerie texte, Téléphone et boîte vocale, Coffre-fort, Courrier, Agenda, Démarches, Notes. L’intervenant choisit les modules en faisant la demande.
+- L’option « Équipe de [organisme] » est cochée par défaut ; l’usager la change à l’acceptation et peut la retirer plus tard. Le demandeur reste le responsable nommé.
+- Le moteur (`js/acces-modules.js`) ne laisse voir à un intervenant que les modules accordés ; les écrans de l’intervenant passent par lui.
+- Journal des accès de l’usager (`js/journal-acces.js`) : chronologique inverse, filtrable, chaîné par empreintes SHA-256, entrées figées, accès inhabituels marqués. Test de détection d’altération : `test/journal-acces.test.js`.
+- Stockage de démo en version 16, avec migration depuis 14 et 15.
+
+### Cible de production (pas encore en place)
+
+- Le journal de la démo s’écrit dans le navigateur. En production, l’écriture se fait côté serveur, au Québec, à chaque lecture, dans une table où l’application ne peut qu’ajouter (aucun `UPDATE` ni `DELETE` pour le rôle applicatif), et l’empreinte de la dernière entrée est ancrée hors de la base (la chaîne seule ne révèle pas le retrait des dernières entrées).
+- Heures : la démo inscrit l’heure locale ; la production inscrira aussi l’heure UTC.
+- Exportation du journal pour l’usager, durée de conservation à fixer et à faire valider.

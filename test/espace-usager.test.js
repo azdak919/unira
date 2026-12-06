@@ -55,7 +55,7 @@ test("l’accueil usager garde 4 actions et une seule bannière à décider", ()
   const accueil = app.slice(debut, app.indexOf("function vueCourrielMembre"));
   assert.equal((accueil.match(/class="carte-action"/g) || []).length, 4);
   assert.doesNotMatch(accueil, /apercuDemandesQuebec|Partage à confirmer|Donner un accès complet/);
-  assert.match(app, /Rien ne change sans votre accord/);
+  assert.doesNotMatch(app, /Rien ne change sans votre accord/);
 });
 
 test("côté usager, on pose une question en trois étapes, sans parler de billet", () => {

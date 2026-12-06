@@ -28,6 +28,17 @@ test("une ligne de document : un seul état, un bouton Voir, le partage replié"
   assert.doesNotMatch(app, /<span class="pill pill-recue">Échéance<\/span>/);
 });
 
-test("une demande de partage se lit en une phrase", () => {
-  assert.match(ecrans, /<strong>\$\{echapper\(qui\)\}<\/strong> demande à voir : <strong>\$\{echapper\(pour\)\}<\/strong>/);
+test("une demande de partage nomme l’intervenant et le module, sans phrase explicative", async () => {
+  const { htmlCarteDemandeElement } = await import("../js/acces-ui.js");
+  const html = htmlCarteDemandeElement({
+    id: "demande-essai",
+    elementType: "document",
+    intervenant: { nom: "Isabelle Tardif", organisme: "Aide juridique de Québec", role: "Avocate" },
+  }, { icone: (nom) => `<svg data-icone="${nom}"></svg>` });
+  assert.match(html, /<h3>Isabelle Tardif<\/h3>/);
+  assert.match(html, /Avocate, Aide juridique de Québec/);
+  assert.match(html, /Coffre-fort/);
+  assert.match(html, /data-reponse-demande="demande-essai" data-decision="accepter"/);
+  assert.doesNotMatch(html, /Si vous acceptez|demande à voir/);
+  assert.match(ecrans, /htmlCarteDemandeElement/);
 });
