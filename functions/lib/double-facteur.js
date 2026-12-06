@@ -107,6 +107,27 @@ export async function confirmerAmorce(env, jeton, code, maintenant = Date.now())
   return { cle: donnees.c, empreintes: donnees.h.map(String), compteur };
 }
 
+/** Code vérifié pendant l’assistant de demande : rend une preuve scellée (clé, empreintes, compteur)
+ *  qui remplace le code à l’envoi. Les codes de secours ne s’affichent qu’après cette vérification. */
+export async function verifierAmorce(env, jeton, code, maintenant = Date.now()) {
+  const confirme = await confirmerAmorce(env, jeton, code, maintenant);
+  if (!confirme) return null;
+  return chiffrer(env, JSON.stringify({ c: confirme.cle, h: confirme.empreintes, k: confirme.compteur, e: maintenant + DUREE_AMORCE_MS }), "amorce-verifiee");
+}
+
+/** Ouvre la preuve de verifierAmorce. Rend { cle, empreintes, compteur } ou null. */
+export async function ouvrirPreuveAmorce(env, preuve, maintenant = Date.now()) {
+  const brut = await dechiffrer(env, String(preuve ?? ""), "amorce-verifiee");
+  if (!brut) return null;
+  try {
+    const donnees = JSON.parse(brut);
+    if (typeof donnees?.c !== "string" || !Array.isArray(donnees.h) || !Number.isInteger(donnees.k) || !(donnees.e > maintenant)) return null;
+    return { cle: donnees.c, empreintes: donnees.h.map(String), compteur: donnees.k };
+  } catch {
+    return null;
+  }
+}
+
 export async function enregistrementTotp(env, cle, empreintes) {
   return { totp_secret: await chiffrer(env, cle, "totp"), codes_secours: JSON.stringify(empreintes) };
 }

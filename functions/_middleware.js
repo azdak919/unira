@@ -8,7 +8,7 @@ import { appliquerActionAdmin } from "./lib/admin-actions.js";
 import { DUREE_APPAREIL_SECONDES, ESSAIS_NIP_MAX, NOM_COOKIE_APPAREIL, essaisRestants, formeNip, raisonNipRefuse } from "./lib/appareil.js";
 import { htmlEspaceAdmin } from "./lib/admin-page.js";
 import { creerDefi, verifierSolution } from "./lib/altcha.js";
-import { amorcer, confirmerAmorce, doubleFacteurActive, doubleFacteurExigee, empreinteCodeSecours, enregistrementTotp, genererCodesSecours, verifierSecondFacteur } from "./lib/double-facteur.js";
+import { amorcer, confirmerAmorce, ouvrirPreuveAmorce, verifierAmorce, doubleFacteurActive, doubleFacteurExigee, empreinteCodeSecours, enregistrementTotp, genererCodesSecours, verifierSecondFacteur } from "./lib/double-facteur.js";
 import { lireJournal, noterJournal, sujetIdentifiable } from "./lib/journal.js";
 import { lireCompte, noterCompte } from "./lib/journal-compte.js";
 import { autoriserLien, lireLiens } from "./lib/liens.js";
@@ -137,6 +137,7 @@ export async function onRequest(contexte) {
   }
 
   if (chemin === "/connexion/2fa/amorce") return traiterAmorce(request, env);
+  if (chemin === "/connexion/2fa/verifier") return traiterVerificationAmorce(request, env);
   if (chemin === "/connexion/renvoyer-lien") return traiterRenvoiAttente(contexte);
   if (chemin === CHEMIN_CONFIRMATION) return traiterConfirmationCourriel(request, env);
   if (chemin === "/connexion/code") return traiterCodeConnexion(request, env);
@@ -609,9 +610,11 @@ async function traiterDemande(contexte) {
   // Tout type de compte sauf usager : la double authentification fait partie de la création.
   let secondFacteur = null;
   if (valeurs.role !== "membre") {
-    secondFacteur = formulaire.get("conserve") === "oui"
-      ? await confirmerAmorce(env, String(formulaire.get("jeton_2fa") ?? ""), String(formulaire.get("code_2fa") ?? ""))
-      : null;
+    // Preuve du code déjà vérifié par l’assistant ; sinon (sans JavaScript), jeton et code.
+    const preuve = String(formulaire.get("preuve_2fa") ?? "");
+    secondFacteur = formulaire.get("conserve") !== "oui" ? null
+      : preuve ? await ouvrirPreuveAmorce(env, preuve)
+      : await confirmerAmorce(env, String(formulaire.get("jeton_2fa") ?? ""), String(formulaire.get("code_2fa") ?? ""));
     if (!secondFacteur) return page({ statut: 400, erreur: "2fa", valeurs });
   }
   const activerSecondFacteur = async (id) => {
@@ -904,6 +907,26 @@ async function traiterAmorce(request, env) {
   await limiteur.noter("amorce", request);
   const { cle, codes, jeton } = await amorcer(env, "Unira");
   return reponseJson({ cle, codes, jeton });
+}
+
+// Demande de compte : le code à 6 chiffres est vérifié avant d’afficher les codes de secours.
+async function traiterVerificationAmorce(request, env) {
+  if (request.method !== "POST") return reponseJson({ erreur: "Méthode refusée." }, 405);
+  if (!origineFiable(request)) return reponseJson({ erreur: "Origine refusée." }, 403);
+  const limiteur = creerLimiteur(env);
+  if (await limiteur.sature("verification", request)) return reponseJson({ erreur: "limite" }, 429);
+  let formulaire;
+  try {
+    formulaire = await request.formData();
+  } catch {
+    return reponseJson({ erreur: "champs" }, 400);
+  }
+  const preuve = await verifierAmorce(env, String(formulaire.get("jeton_2fa") ?? ""), String(formulaire.get("code_2fa") ?? ""));
+  if (!preuve) {
+    await limiteur.noter("verification", request);
+    return reponseJson({ erreur: "code" }, 400);
+  }
+  return reponseJson({ preuve });
 }
 
 async function traiterCodeConnexion(request, env) {

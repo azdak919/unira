@@ -862,3 +862,47 @@ test("la demande d’un usager exige la date de naissance et la garde ; pas cell
   assert.equal(intervenant.reponse.status, 200);
   assert.equal((await creerStockage(env).parIdentifiant("samir.dn@exemple.ca")).date_naissance, "");
 });
+
+test("double authentification de la demande : code vérifié d’abord, codes de secours ensuite", async () => {
+  const env = milieu();
+  const page = await appel("/connexion?vue=demande", { env });
+  const rangCode = page.texte.indexOf('data-etape="code"');
+  const rangCodes = page.texte.indexOf('data-etape="codes"');
+  assert.ok(rangCode > 0 && rangCodes > rangCode, "l’étape du code précède celle des codes de secours");
+  assert.match(page.texte, /name="preuve_2fa"/);
+
+  const double = await secondFacteurDemande(env);
+  const mauvais = await appel("/connexion/2fa/verifier", { env, method: "POST", champs: { jeton_2fa: double.jeton, code_2fa: "000000" } });
+  assert.equal(mauvais.reponse.status, 400);
+  assert.equal(JSON.parse(mauvais.texte).preuve, undefined);
+
+  const bon = await appel("/connexion/2fa/verifier", { env, method: "POST", champs: { jeton_2fa: double.jeton, code_2fa: double.code } });
+  assert.equal(bon.reponse.status, 200);
+  const { preuve } = JSON.parse(bon.texte);
+  assert.ok(preuve);
+  assert.ok(!preuve.includes(double.cle), "la clé reste scellée dans la preuve");
+
+  const base = async (identifiant) => {
+    const sel = selAleatoire();
+    return { ...champsNom("Samir Benali"), identifiant, role: "intervenant", motif: "", sel, empreinte: await deriver(MOT, sel), iterations: "100000", altcha: await defiHttp(env), conserve: "oui" };
+  };
+  const falsifiee = await appel("/connexion/demande", { env, method: "POST", champs: { ...(await base("faux@exemple.ca")), preuve_2fa: `${preuve.slice(0, -4)}AAAA` } });
+  assert.equal(falsifiee.reponse.status, 400);
+  assert.match(falsifiee.texte, /double authentification est incorrect/);
+
+  const reussie = await appel("/connexion/demande", { env, method: "POST", champs: { ...(await base("samir.preuve@exemple.ca")), preuve_2fa: preuve } });
+  assert.equal(reussie.reponse.status, 200);
+  assert.match(reussie.texte, /Demande enregistrée/);
+});
+
+test("la vérification du code est limitée et refuse une autre origine", async () => {
+  const env = milieu();
+  const double = await secondFacteurDemande(env);
+  const loin = await appel("/connexion/2fa/verifier", { env, method: "POST", origine: false, headers: { Origin: "https://ailleurs.exemple" }, champs: { jeton_2fa: double.jeton, code_2fa: double.code } });
+  assert.equal(loin.reponse.status, 403);
+  let derniere;
+  for (let i = 0; i < 11; i += 1) {
+    derniere = await appel("/connexion/2fa/verifier", { env, method: "POST", champs: { jeton_2fa: double.jeton, code_2fa: "000000" } });
+  }
+  assert.equal(derniere.reponse.status, 429);
+});

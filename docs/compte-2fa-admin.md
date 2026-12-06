@@ -13,8 +13,8 @@ La demande suit le modèle de l’inscription Google : un écran par action, bou
 | 5. Mot de passe | mot de passe et confirmation |
 | 6. Motif ou organisme | facultatif ; dernière étape pour l’usager |
 | 7. Double authentification | code QR, **Pas d’application ?**, clé à saisir et **Copier la clé** |
-| 8. Codes de secours | Copier, Télécharger, Imprimer, case « J’ai conservé mes codes de secours » |
-| 9. Code à 6 chiffres | code de vérification, puis **Envoyer la demande** |
+| 8. Code à 6 chiffres | code de l’application, vérifié par le serveur (`/connexion/2fa/verifier`) avant de continuer |
+| 9. Codes de secours | affichés seulement après un code valide : Copier, Télécharger, Imprimer, case « J’ai conservé mes codes de secours », puis **Envoyer la demande** |
 
 La double authentification vient en dernier ; l’usager s’arrête à l’étape 5 (elle reste facultative pour lui, avec la récupération habituelle). L’antirobot (ALTCHA) est discret : il se résout en arrière-plan à l’arrivée sur la dernière étape. Sans JavaScript, le formulaire reste un seul formulaire classique.
 
