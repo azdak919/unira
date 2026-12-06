@@ -13,7 +13,7 @@ import { DUREE_LIEN_MS, confirmationRequise, demanderChangement, emettreLien, et
 import { lireCompte } from "../functions/lib/journal-compte.js";
 import { creerStockage } from "../functions/lib/stockage.js";
 import { codePour } from "../functions/lib/totp.js";
-import { solutionCaptcha } from "./aide-captcha.js";
+import { champsNom, solutionCaptcha } from "./aide-captcha.js";
 
 const ORIGINE = "https://unira.exemple";
 const MOT = "phrase-de-compte-solide";
@@ -91,7 +91,7 @@ function navigateur(env, effectuer) {
 
 async function demander(env, nav, { identifiant, role = "intervenant", mot = MOT }) {
   const sel = selAleatoire();
-  const champs = { nom: "Samir Benali", identifiant, role, motif: "", sel, empreinte: await deriver(mot, sel), iterations: "100000", altcha: await solutionCaptcha(env) };
+  const champs = { ...champsNom("Samir Benali"), identifiant, role, motif: "", sel, empreinte: await deriver(mot, sel), iterations: "100000", altcha: await solutionCaptcha(env) };
   let cle = null;
   if (role !== "membre") {
     const amorce = JSON.parse((await nav.appel("/connexion/2fa/amorce", { method: "POST" })).texte);

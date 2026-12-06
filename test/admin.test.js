@@ -5,7 +5,7 @@ import { DatabaseSync } from "node:sqlite";
 import test from "node:test";
 
 import { onRequest, genererJetonAcces, verifierJetonAcces } from "../functions/_middleware.js";
-import { avecCaptcha } from "./aide-captcha.js";
+import { avecCaptcha, champsNom } from "./aide-captcha.js";
 import { codePour } from "../functions/lib/totp.js";
 import { etatLocal } from "../functions/lib/etat.js";
 import { ENONCES_ADMIN, appliquerEnonces } from "../functions/lib/migration-admin.js";
@@ -136,7 +136,7 @@ async function demander(env, champs) {
     env,
     method: "POST",
     champs: {
-      nom: champs.nom,
+      ...champsNom(champs.nom),
       identifiant: champs.identifiant,
       role: champs.role,
       motif: champs.motif ?? "",

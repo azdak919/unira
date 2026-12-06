@@ -5,11 +5,11 @@ import test from "node:test";
 
 import { creerDefi, MAX_NUMBER, MAX_NUMBER_PLAFOND, verifierSolution } from "../functions/lib/altcha.js";
 import { creerAntiRejeu } from "../functions/lib/limite.js";
-import { forceSuffisante, scellerEmpreinte } from "../functions/lib/mots-de-passe.js";
-import { REQUETE_CREATION } from "../functions/lib/stockage.js";
+import { forceSuffisante, partieNomValide, scellerEmpreinte, validerDemande } from "../functions/lib/mots-de-passe.js";
+import { creerStockage, REQUETE_CREATION } from "../functions/lib/stockage.js";
 import { onRequest } from "../functions/_middleware.js";
 import { codePour } from "../functions/lib/totp.js";
-import { avecCaptcha, solutionCaptcha } from "./aide-captcha.js";
+import { avecCaptcha, champsNom, solutionCaptcha } from "./aide-captcha.js";
 
 const ORIGINE = "https://unira.exemple";
 const MOT = "phrase-de-compte-solide";
@@ -189,7 +189,7 @@ async function demander(env, champs, extra = {}) {
     env,
     method: "POST",
     champs: {
-      nom: champs.nom,
+      ...champsNom(champs.nom),
       identifiant: champs.identifiant,
       role: champs.role,
       motif: champs.motif ?? "",
@@ -336,7 +336,7 @@ test("une demande sans captcha ou avec un captcha invalide est refusée, et le d
     method: "POST",
     origine: false,
     headers: { Origin: "https://autre.exemple" },
-    champs: { nom: "Camille Roy", identifiant: "camille.roy", role: "membre" },
+    champs: { ...champsNom("Camille Roy"), identifiant: "camille.roy", role: "membre" },
   });
   assert.equal(loin.reponse.status, 403);
 
@@ -346,7 +346,7 @@ test("une demande sans captcha ou avec un captcha invalide est refusée, et le d
   assert.match(sansCourriel.texte, /Entrez un courriel valide/);
 
   const bon = await demander(env, {
-    nom: "Camille <b>Roy</b>",
+    nom: "Camille Roy",
     identifiant: "camille.roy@exemple.ca",
     role: "intervenant",
     motif: "Organisme du quartier",
@@ -357,7 +357,7 @@ test("une demande sans captcha ou avec un captcha invalide est refusée, et le d
   assert.doesNotMatch(bon.texte, /existe déjà|déjà utilisé/i);
 
   const doublon = await demander(env, {
-    nom: "Autre nom",
+    nom: "Autre Personne",
     identifiant: "camille.roy@exemple.ca",
     role: "membre",
     mot: "une-autre-phrase-solide",
@@ -472,7 +472,7 @@ test("le propriétaire approuve, refuse, révoque, et la session du compte suit 
     motif: "Comité logement",
   });
   const intervenant = await demander(env, {
-    nom: "Samir <script>",
+    nom: "Samir Benali",
     identifiant: "samir.benali@exemple.ca",
     role: "intervenant",
     motif: "Organisme d’accueil",
@@ -499,7 +499,7 @@ test("le propriétaire approuve, refuse, révoque, et la session du compte suit 
   assert.match(consoleVide.texte, /Demandes en attente/);
   assert.match(consoleVide.texte, /Louise Martin/);
   assert.match(consoleVide.texte, /samir\.benali/);
-  assert.match(consoleVide.texte, /&lt;script&gt;/);
+  assert.match(consoleVide.texte, /Samir Benali/);
   assert.match(consoleVide.texte, /Comptes approuvés/);
   assert.match(consoleVide.texte, /Refusés ou révoqués/);
   assert.doesNotMatch(consoleVide.texte, new RegExp(MOT));
@@ -779,7 +779,7 @@ test("le défi est assez coûteux pour un robot, sans dépasser le plafond", asy
 });
 
 test("un formulaire de la même origine passe même avec « Origin: null », une page étrangère non", async () => {
-  const champs = { nom: "Personne", identifiant: "origine-test", role: "membre", altcha: "" };
+  const champs = { ...champsNom("Personne Test"), identifiant: "origine-test", role: "membre", altcha: "" };
   const meme = await appel("/connexion/demande", { method: "POST", origine: false, headers: { Origin: "null", "Sec-Fetch-Site": "same-origin" }, champs });
   assert.equal(meme.reponse.status, 400); // l’origine passe ; l’antirobot manque
   assert.doesNotMatch(meme.texte, /n’a pas pu être envoyée depuis cette page/);
@@ -789,4 +789,76 @@ test("un formulaire de la même origine passe même avec « Origin: null », une
   assert.equal(nulle.reponse.status, 403);
   const autre = await appel("/connexion/demande", { method: "POST", origine: false, headers: { Origin: "https://ailleurs.exemple", "Sec-Fetch-Site": "same-origin" }, champs });
   assert.equal(autre.reponse.status, 403);
+});
+
+test("la demande exige un prénom et un nom de famille en lettres, gardés séparément", async () => {
+  for (const bon of ["Marie-Ève", "O’Neil", "D'Amours", "Nguyen Van", "Ψάπφω", "Lévesque-Côté"]) {
+    assert.equal(partieNomValide(bon), true, bon);
+  }
+  for (const mauvais of ["", "  ", "Lou2", "<b>Roy</b>", "Jean--Marc", "-Roy", "Roy.", "x".repeat(51), "@lou"]) {
+    assert.equal(partieNomValide(mauvais), false, mauvais);
+  }
+  const seul = validerDemande({ prenom: "Lou", nom_famille: "", identifiant: "lou", role: "membre" });
+  assert.equal(seul.ok, false);
+  assert.equal(seul.nomOk, false);
+
+  const env = milieu();
+  const refusee = await demander(env, { nom: "Samir <script>", identifiant: "samir.refus", role: "membre" });
+  assert.equal(refusee.reponse.status, 400);
+  assert.match(refusee.texte, /Entrez votre prénom et votre nom de famille, en lettres/);
+  assert.match(refusee.texte, /value="&lt;script&gt;"/);
+  assert.doesNotMatch(refusee.texte, /value="<script>"/);
+  assert.equal(await creerStockage(env).parIdentifiant("samir.refus"), null);
+
+  const acceptee = await demander(env, { nom: "  Marie-Ève   O’Neil-Tremblay ", identifiant: "marie.eve", role: "membre" });
+  assert.equal(acceptee.reponse.status, 200);
+  const compte = await creerStockage(env).parIdentifiant("marie.eve");
+  assert.equal(compte.prenom, "Marie-Ève");
+  assert.equal(compte.nom_famille, "O’Neil-Tremblay");
+  assert.equal(compte.nom, "Marie-Ève O’Neil-Tremblay");
+});
+
+test("le formulaire de demande a deux champs, Prénom et Nom de famille, sans nom d’affichage", async () => {
+  const page = await appel("/connexion?vue=demande", { env: milieu() });
+  assert.match(page.texte, /name="prenom"/);
+  assert.match(page.texte, /name="nom_famille"/);
+  assert.match(page.texte, /name="naissance_jour"/);
+  assert.doesNotMatch(page.texte, /Nom d’affichage/);
+});
+
+test("date de naissance : date réelle, 14 ans et plus, à l’heure de Montréal", async () => {
+  const { lireNaissance, aujourdhuiMontreal } = await import("../js/identite-demande.js");
+  const jour = "2026-12-06";
+  assert.deepEqual(lireNaissance({ jour: "6", mois: "12", annee: "2012" }, jour), { iso: "2012-12-06", erreur: "" });
+  assert.equal(lireNaissance({ jour: "7", mois: "12", annee: "2012" }, jour).erreur, "age");
+  assert.equal(lireNaissance({ jour: "31", mois: "2", annee: "1990" }, jour).erreur, "invalide");
+  assert.equal(lireNaissance({ jour: "29", mois: "2", annee: "2000" }, jour).erreur, "");
+  assert.equal(lireNaissance({ jour: "1", mois: "1", annee: "2030" }, jour).erreur, "futur");
+  assert.equal(lireNaissance({ jour: "1", mois: "1", annee: "1890" }, jour).erreur, "invalide");
+  assert.equal(lireNaissance({ jour: "", mois: "", annee: "" }, jour).erreur, "vide");
+  assert.equal(lireNaissance({ jour: "1", mois: "1", annee: "90" }, jour).erreur, "invalide");
+  // 5 h UTC le 7 décembre = minuit le 7 à Montréal ; 4 h UTC = encore le 6.
+  assert.equal(aujourdhuiMontreal(new Date("2026-12-07T04:00:00Z")), "2026-12-06");
+  assert.equal(aujourdhuiMontreal(new Date("2026-12-07T05:00:00Z")), "2026-12-07");
+});
+
+test("la demande d’un usager exige la date de naissance et la garde ; pas celle d’un intervenant", async () => {
+  const env = milieu();
+  const jeune = await appel("/connexion/demande", {
+    env,
+    method: "POST",
+    champs: { ...champsNom("Léa Roy", { jour: "1", mois: "1", annee: String(new Date().getFullYear() - 10) }), identifiant: "lea.roy", role: "membre", motif: "", sel: "AAAAAAAAAAAAAAAAAAAAAA", empreinte: "a".repeat(64), iterations: "100000", altcha: await solutionCaptcha(env) },
+  });
+  assert.equal(jeune.reponse.status, 400);
+  assert.match(jeune.texte, /offerte aux personnes de 14 ans et plus/);
+  assert.match(jeune.texte, /data-etape-initiale="naissance"/);
+  assert.equal(await creerStockage(env).parIdentifiant("lea.roy"), null);
+
+  const usager = await demander(env, { nom: "Léa Roy", identifiant: "lea.roy2", role: "membre" });
+  assert.equal(usager.reponse.status, 200);
+  assert.equal((await creerStockage(env).parIdentifiant("lea.roy2")).date_naissance, "1990-06-15");
+
+  const intervenant = await demander(env, { nom: "Samir Benali", identifiant: "samir.dn@exemple.ca", role: "intervenant" });
+  assert.equal(intervenant.reponse.status, 200);
+  assert.equal((await creerStockage(env).parIdentifiant("samir.dn@exemple.ca")).date_naissance, "");
 });

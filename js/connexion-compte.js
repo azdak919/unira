@@ -3,6 +3,7 @@
    Le PBKDF2-SHA256 est calculé ici, pour laisser le serveur sous la limite de temps du forfait gratuit. */
 
 import { ITERATIONS, deriver, selAleatoire } from "./derivation.js";
+import { MESSAGES_NAISSANCE, lireNaissance, partieNomValide as partieNom } from "./identite-demande.js";
 import { blocComplet, preparerBloc, redessiner } from "./double-facteur-ui.js";
 
 function $(selecteur, racine = document) {
@@ -127,7 +128,8 @@ function creerAssistant(form) {
   const envoyer = form.querySelector("[data-envoyer]");
   const role = () => form.querySelector("[name=role]:checked")?.value || "";
   const avecDf = () => role() === "intervenant";
-  const actives = () => sections.filter((section) => !bloc?.contains(section) || avecDf());
+  // Date de naissance : usager seulement ; double authentification : tous sauf usager.
+  const actives = () => sections.filter((section) => (bloc?.contains(section) ? avecDf() : !("usager" in section.dataset) || role() === "membre"));
   const etiquette = () => $("#identifiant-demande", form)?.value.trim() || "";
   let courante = form.dataset.etapeInitiale || "nom";
   let captchaLe = 0;
@@ -136,13 +138,25 @@ function creerAssistant(form) {
   const erreur = (texte, cible) => ({ texte, cible });
   const VALIDER = {
     nom() {
-      const nom = champ("#nom-demande").value.trim();
-      if (![...nom].length) return erreur("Entrez votre nom.", "#nom-demande");
+      if (!partieNom(champ("#prenom-demande").value)) return erreur("Entrez votre prénom, en lettres.", "#prenom-demande");
+      if (!partieNom(champ("#nom-famille-demande").value)) return erreur("Entrez votre nom de famille, en lettres.", "#nom-famille-demande");
       return null;
     },
     type() {
       if (role() !== "membre" && role() !== "intervenant") return erreur("Choisissez le type d’accès.", "[name=role]");
       return null;
+    },
+    naissance() {
+      const { erreur: code } = lireNaissance({
+        jour: champ("#naissance-jour").value,
+        mois: champ("#naissance-mois").value,
+        annee: champ("#naissance-annee").value,
+      });
+      if (!code) return null;
+      const cible = !champ("#naissance-jour").value.trim() ? "#naissance-jour"
+        : !champ("#naissance-mois").value ? "#naissance-mois"
+        : code === "invalide" ? "#naissance-jour" : "#naissance-annee";
+      return erreur(MESSAGES_NAISSANCE[code], cible);
     },
     identifiant() {
       const valeur = champ("#identifiant-demande").value.trim().toLowerCase();
@@ -201,6 +215,8 @@ function creerAssistant(form) {
     if (titre) titre.textContent = courriel ? "Votre courriel" : "Votre identifiant";
     if (libelle) libelle.textContent = courriel ? "Courriel" : "Identifiant ou courriel";
     if (entree) entree.type = courriel ? "email" : "text";
+    // Intervenant : la date de naissance n’est pas envoyée.
+    for (const entreeNaissance of form.querySelectorAll("[data-usager] input, [data-usager] select")) entreeNaissance.disabled = courriel;
     if (bloc) {
       bloc.hidden = !courriel;
       for (const entreeDf of bloc.querySelectorAll("input")) entreeDf.disabled = !courriel;

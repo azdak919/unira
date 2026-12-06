@@ -12,7 +12,7 @@ import { chiffrer, dechiffrer, doubleFacteurExigee, empreinteCodeSecours } from 
 import { lireCompte } from "../functions/lib/journal-compte.js";
 import { creerStockage } from "../functions/lib/stockage.js";
 import { codePour, compteurPour, depuisBase32, verifierCode, versBase32 } from "../functions/lib/totp.js";
-import { solutionCaptcha } from "./aide-captcha.js";
+import { champsNom, solutionCaptcha } from "./aide-captcha.js";
 
 const ORIGINE = "https://unira.exemple";
 const MOT = "phrase-de-compte-solide";
@@ -96,7 +96,7 @@ async function creerCompte(env, { identifiant, role = "membre", mot = MOT, admin
   const sel = selAleatoire();
   const empreinte = await deriver(mot, sel);
   const champs = {
-    nom, identifiant, role: role === "visiteur" ? "membre" : role, motif: "", sel, empreinte, iterations: "100000",
+    ...champsNom(nom), identifiant, role: role === "visiteur" ? "membre" : role, motif: "", sel, empreinte, iterations: "100000",
     altcha: await solutionCaptcha(env),
   };
   let cle = null;
@@ -141,7 +141,7 @@ for (const mode of ["memoire", "d1"]) {
     const env = fabrique();
     const nav = navigateur(env);
     const sel = selAleatoire();
-    const base = { nom: "Samir", identifiant: "samir@exemple.ca", role: "intervenant", motif: "", sel, empreinte: await deriver(MOT, sel), iterations: "100000" };
+    const base = { ...champsNom("Samir Benali"), identifiant: "samir@exemple.ca", role: "intervenant", motif: "", sel, empreinte: await deriver(MOT, sel), iterations: "100000" };
     const sans = await nav.appel("/connexion/demande", { method: "POST", champs: { ...base, altcha: await solutionCaptcha(env) } });
     assert.equal(sans.statut, 400);
     assert.match(sans.texte, /double authentification/i);
@@ -553,7 +553,7 @@ test("la double authentification : usager facultative, tout le reste obligatoire
 async function demanderAvecContexte(env, { nom, identifiant, role = "membre" }, extras) {
   const nav = navigateur(env);
   const sel = selAleatoire();
-  const champs = { nom, identifiant, role, motif: "", sel, empreinte: await deriver(MOT, sel), iterations: "100000", altcha: await solutionCaptcha(env) };
+  const champs = { ...champsNom(nom), identifiant, role, motif: "", sel, empreinte: await deriver(MOT, sel), iterations: "100000", altcha: await solutionCaptcha(env) };
   const corps = new URLSearchParams(champs);
   const request = new Request(`${ORIGINE}/connexion/demande`, {
     method: "POST",
@@ -572,7 +572,7 @@ for (const mode of ["memoire", "d1"]) {
     await creerCompte(env, { identifiant: "proprio@exemple.ca", role: "intervenant", admin: true });
     const appels = [];
     const attentes = [];
-    const reponse = await demanderAvecContexte(env, { nom: "Noémie <b>Gagnon</b>", identifiant: "noemie@exemple.ca" }, {
+    const reponse = await demanderAvecContexte(env, { nom: "Noémie Gagnon", identifiant: "noemie@exemple.ca" }, {
       fetch: async (url, init) => { appels.push({ url, init }); return new Response("{}", { status: 200 }); },
       waitUntil: (t) => attentes.push(t),
     });
@@ -596,7 +596,7 @@ for (const mode of ["memoire", "d1"]) {
     const env = fabrique({ CF_EMAIL_API_TOKEN: "jeton-de-test", CF_ACCOUNT_ID: "abc123", COURRIEL_EXPEDITEUR: "avis@exemple.ca", ADMIN_COURRIEL: "repli@exemple.ca" });
     const appels = [];
     const attentes = [];
-    await demanderAvecContexte(env, { nom: "Lou", identifiant: "lou@exemple.ca" }, {
+    await demanderAvecContexte(env, { nom: "Lou Tremblay", identifiant: "lou@exemple.ca" }, {
       fetch: async (url, init) => { appels.push({ url, init }); return new Response("{}", { status: 500 }); },
       waitUntil: (t) => attentes.push(t),
     });
@@ -605,7 +605,7 @@ for (const mode of ["memoire", "d1"]) {
     const sans = fabrique({ ADMIN_COURRIEL: "repli@exemple.ca" });
     const autres = [];
     const attendues = [];
-    const rep = await demanderAvecContexte(sans, { nom: "Lou", identifiant: "lou2@exemple.ca" }, {
+    const rep = await demanderAvecContexte(sans, { nom: "Lou Tremblay", identifiant: "lou2@exemple.ca" }, {
       fetch: async (url) => { autres.push(url); return new Response("{}"); },
       waitUntil: (t) => attendues.push(t),
     });

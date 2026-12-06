@@ -2,7 +2,11 @@
    Poivre serveur, sel factice et comparaison en temps constant.
    Le PBKDF2 reste dans le navigateur : le serveur ne voit jamais le mot de passe. */
 
+import { lireNaissance, nettoyerPartieNom, partieNomValide } from "../../js/identite-demande.js";
 import { depuisHex, hmacHex, hmacOctets, identique, versBase64, versHex } from "./codec.js";
+
+// Règles d’identité partagées avec le navigateur.
+export { LONGUEUR_PARTIE_NOM, nettoyerPartieNom, partieNomValide } from "../../js/identite-demande.js";
 
 export const ITERATIONS = 100_000;
 export const LONGUEUR_MIN = 10;
@@ -65,16 +69,23 @@ function depuisBase64Longueur(texte) {
 }
 
 export function validerDemande(champs) {
-  const nom = String(champs.nom ?? "").trim().replace(/\s+/g, " ");
+  const prenom = nettoyerPartieNom(champs.prenom);
+  const nomFamille = nettoyerPartieNom(champs.nom_famille);
+  const nom = [prenom, nomFamille].filter(Boolean).join(" ");
   const identifiant = normaliserIdentifiant(champs.identifiant);
   const role = champs.role === "intervenant" ? "intervenant" : champs.role === "membre" ? "membre" : "";
+  // Date de naissance : exigée de l’usager (14 ans et plus, homonymes) ; pas demandée aux intervenants.
+  const naissance = role === "membre"
+    ? lireNaissance({ jour: champs.naissance_jour, mois: champs.naissance_mois, annee: champs.naissance_annee }, champs.aujourdhui)
+    : { iso: "", erreur: "" };
   const motif = String(champs.motif ?? "").trim().replace(/\s+/g, " ");
   const empreinte = String(champs.empreinte ?? "").trim().toLowerCase();
   const sel = String(champs.sel ?? "").trim();
   const iterations = Number(champs.iterations);
-  const nomOk = [...nom].length >= 1 && [...nom].length <= 80 && !/[\u0000-\u001f]/.test(nom);
+  const nomOk = partieNomValide(prenom) && partieNomValide(nomFamille);
   const motifOk = [...motif].length <= 400 && !/[\u0000-\u001f]/.test(motif);
   const ok = nomOk
+    && !naissance.erreur
     && identifiantRecevable(identifiant)
     && (role === "membre" || role === "intervenant")
     && motifOk
@@ -83,6 +94,8 @@ export function validerDemande(champs) {
     && /^[0-9a-f]{64}$/.test(empreinte);
   return {
     ok,
-    valeurs: { nom, identifiant, role, motif, sel, empreinte, iterations: ITERATIONS },
+    nomOk,
+    naissanceErreur: naissance.erreur,
+    valeurs: { nom, prenom, nomFamille, dateNaissance: naissance.iso, naissance: { jour: champs.naissance_jour ?? "", mois: champs.naissance_mois ?? "", annee: champs.naissance_annee ?? "" }, identifiant, role, motif, sel, empreinte, iterations: ITERATIONS },
   };
 }

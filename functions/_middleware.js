@@ -201,7 +201,7 @@ function estActifPublic(chemin) {
   if (chemin.includes("..") || chemin.includes("%") || chemin.includes("\\")) return false;
   if (chemin === "/js/connexion-compte.js" || chemin === "/js/confirmer-courriel.js" || chemin === "/js/theme-connexion.js" || chemin === "/js/admin.js" || chemin === "/favicon.svg" || chemin === "/favicon.ico") return true;
   // Double authentification et réglages du compte : scripts de la page de connexion et de /compte.
-  if (chemin === "/js/derivation.js" || chemin === "/js/double-facteur-ui.js" || chemin === "/js/codes-secours.js" || chemin === "/js/compte.js" || chemin === "/vendor/qrcode/qrcode.js") return true;
+  if (chemin === "/js/derivation.js" || chemin === "/js/identite-demande.js" || chemin === "/js/double-facteur-ui.js" || chemin === "/js/codes-secours.js" || chemin === "/js/compte.js" || chemin === "/vendor/qrcode/qrcode.js") return true;
   // Application installée : le navigateur lit le manifeste et les icônes sans cookie ;
   // le service worker et la page du NIP doivent se charger avant toute session.
   if (chemin === "/manifest.webmanifest" || chemin === "/sw.js" || chemin === "/js/nip.js") return true;
@@ -586,7 +586,11 @@ async function traiterDemande(contexte) {
     antiRejeu: creerAntiRejeu(env, new URL(request.url).origin),
   });
   const valeursSaisies = {
-    nom: formulaire.get("nom"),
+    prenom: formulaire.get("prenom"),
+    nom_famille: formulaire.get("nom_famille"),
+    naissance_jour: formulaire.get("naissance_jour"),
+    naissance_mois: formulaire.get("naissance_mois"),
+    naissance_annee: formulaire.get("naissance_annee"),
     identifiant: formulaire.get("identifiant"),
     role: formulaire.get("role"),
     motif: formulaire.get("motif"),
@@ -598,7 +602,7 @@ async function traiterDemande(contexte) {
     empreinte: formulaire.get("empreinte"),
     iterations: formulaire.get("iterations"),
   });
-  if (!validation.ok) return page({ statut: 400, erreur: "champs", valeurs: validation.valeurs });
+  if (!validation.ok) return page({ statut: 400, erreur: !validation.nomOk ? "nom" : validation.naissanceErreur ? `naissance-${validation.naissanceErreur}` : "champs", valeurs: validation.valeurs });
   const { valeurs } = validation;
   // Tout type de compte sauf usager : l’identifiant est un courriel, à confirmer par un lien.
   if (valeurs.role !== "membre" && !courrielValide(valeurs.identifiant)) return page({ statut: 400, erreur: "courriel", valeurs });
@@ -633,6 +637,9 @@ async function traiterDemande(contexte) {
     await stockage.rouvrir({
       id: existant.id,
       nom: valeurs.nom,
+      prenom: valeurs.prenom,
+      nom_famille: valeurs.nomFamille,
+      date_naissance: valeurs.dateNaissance,
       role: valeurs.role,
       motif: valeurs.motif,
       sel: valeurs.sel,
@@ -656,6 +663,9 @@ async function traiterDemande(contexte) {
     await stockage.inserer({
       id: idNeuf,
       nom: valeurs.nom,
+      prenom: valeurs.prenom,
+      nom_famille: valeurs.nomFamille,
+      date_naissance: valeurs.dateNaissance,
       identifiant: valeurs.identifiant,
       role: valeurs.role,
       motif: valeurs.motif,
