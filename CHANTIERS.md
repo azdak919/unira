@@ -136,7 +136,7 @@ La version Web et PWA mobile actuelle est la démo, pas la future appli officiel
 
 1. Choisir le fournisseur et l’offre, en confirmant le centre de données au Québec.
 2. Provisionner le serveur, le durcir, installer PostgreSQL, Stalwart et l’application.
-3. Décrire le schéma PostgreSQL et le plan de passage depuis D1 (comptes, réglages, journaux, signalements, liens temporaires, pièces).
+3. Décrire le schéma PostgreSQL et le plan de passage depuis D1 (comptes, réglages, journaux, signalements, liens temporaires, pièces). L’espace d’administration est suivi dans [docs/migration-administration.md](docs/migration-administration.md).
 4. Mettre en place le chiffrement, les sauvegardes et un test de restauration.
 5. Brancher Cloudflare devant (cache public, pare-feu, protection contre les attaques), sans y laisser tourner l’application ni la base de production.
 6. Faire une période de double marche, limitée et contrôlée, puis basculer le nom de production vers cette origine.

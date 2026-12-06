@@ -50,7 +50,9 @@ export function dureeSession(espace, appli = false) {
 export function plafondSession(espace) {
   return espace === "intervenant" ? PLAFOND_INTERVENANT_SECONDES : PLAFOND_SECONDES;
 }
+// Administration : 15 minutes sans activité (comme l’espace intervenant), 8 heures au plus.
 const DUREE_ADMIN = 8 * 60 * 60;
+const INACTIVITE_ADMIN = 15 * 60;
 const CSP = [
   "default-src 'none'",
   "script-src 'self'",
@@ -1403,10 +1405,19 @@ async function traiterAdmin(contexte) {
     }), 503);
   }
   const url = new URL(request.url);
-  let session = await lireSessionAdmin(request, env);
+  const etatAdmin = await etatSessionAdmin(request, env);
+  let session = etatAdmin.session;
   // Compte administrateur connecté (double authentification faite à la connexion) : accès sans seconde connexion.
   const lecture = await sessionActive(request, env);
   const compteAdmin = Boolean(lecture.session?.compte && lecture.compte?.admin && doubleFacteurActive(lecture.compte));
+  // Ouverte par un compte : elle se ferme avec la session de ce compte (déconnexion, inactivité).
+  const compteFerme = Boolean(session?.compte && lecture.compte?.id !== session.compte);
+  if ((etatAdmin.expiree || compteFerme) && !compteAdmin) {
+    const reponse = redirection(session?.compte || compteFerme ? "/connexion?session=expiree" : "/connexion?acces=admin&session=expiree", null, 303);
+    reponse.headers.append("Set-Cookie", enteteCookieAdmin("", 0));
+    return reponse;
+  }
+  if (compteFerme) session = null;
   if (!session) {
     if (compteAdmin) {
       const csrf = versBase64Url(crypto.getRandomValues(new Uint8Array(16)));
@@ -1439,7 +1450,12 @@ async function traiterAdmin(contexte) {
   }
   // Le sélecteur d’espace (Usager, Intervenant, Administration) suit le compte administrateur.
   const vues = compteAdmin;
-  if (request.method === "GET" || request.method === "HEAD") return renduAdmin(env, session, url, { vues });
+  // Chaque requête prolonge la session de 15 minutes, sans dépasser 8 heures depuis l’ouverture.
+  const prolonger = async (reponse) => {
+    reponse.headers.append("Set-Cookie", await emettreCookieAdmin(env, session.csrf, session.compte ?? null, session.debut));
+    return reponse;
+  };
+  if (request.method === "GET" || request.method === "HEAD") return prolonger(await renduAdmin(env, session, url, { vues }));
   if (request.method !== "POST") {
     return reponseHtml(htmlMessage({ titre: "Méthode refusée", message: "Cette action n’est pas disponible." }), 405);
   }
@@ -1462,10 +1478,10 @@ async function traiterAdmin(contexte) {
   });
   if (resultat.lienCree || resultat.erreur || resultat.reinitialise || resultat.supprime) {
     const statut = resultat.erreur && resultat.erreur !== "indisponible" ? 400 : 200;
-    return renduAdmin(env, session, url, { ...resultat, statut, vues });
+    return prolonger(await renduAdmin(env, session, url, { ...resultat, statut, vues }));
   }
   const onglet = ["comptes", "liens", "journal", "reglages", "signalements"].includes(resultat.onglet) ? resultat.onglet : "comptes";
-  return redirection(`/admin?onglet=${onglet}`, null, 303);
+  return prolonger(redirection(`/admin?onglet=${onglet}`, null, 303));
 }
 
 async function reponseReglagesDemo(request, env) {
@@ -1946,15 +1962,28 @@ function enteteCookieAdmin(valeur, maxAge) {
   return `${NOM_COOKIE_ADMIN}=${valeur}; HttpOnly; Secure; SameSite=Lax; Path=/admin; Max-Age=${maxAge}`;
 }
 
-async function emettreCookieAdmin(env, csrf, compte = null) {
-  const exp = Date.now() + DUREE_ADMIN * 1000;
+async function emettreCookieAdmin(env, csrf, compte = null, debut = Date.now()) {
+  const exp = Math.min(debut + DUREE_ADMIN * 1000, Date.now() + INACTIVITE_ADMIN * 1000);
   // compte : l’administrateur connecté par son propre compte, pour attribuer ses actions au journal.
-  const charge = versBase64Url(new TextEncoder().encode(JSON.stringify(compte ? { exp, csrf, compte } : { exp, csrf })));
+  const charge = versBase64Url(new TextEncoder().encode(JSON.stringify(compte ? { exp, debut, csrf, compte } : { exp, debut, csrf })));
   const signature = versBase64Url(await signer(await cleAdmin(env), charge));
   return enteteCookieAdmin(`${charge}.${signature}`, DUREE_ADMIN);
 }
 
 async function lireSessionAdmin(request, env) {
+  return (await etatSessionAdmin(request, env)).session;
+}
+
+/* Session d’administration : { session } valide, ou { expiree: true } si le cookie est authentique mais échu. */
+async function etatSessionAdmin(request, env) {
+  const brute = await lireChargeAdmin(request, env);
+  if (!brute) return { session: null, expiree: false };
+  if (!Number.isFinite(brute.exp) || brute.exp <= Date.now()) return { session: null, expiree: true };
+  if (!Number.isFinite(brute.debut)) brute.debut = brute.exp - DUREE_ADMIN * 1000;
+  return { session: brute, expiree: false };
+}
+
+async function lireChargeAdmin(request, env) {
   const valeur = lireCookie(request, NOM_COOKIE_ADMIN);
   if (!valeur || !valeur.includes(".")) return null;
   const point = valeur.lastIndexOf(".");
@@ -1974,7 +2003,6 @@ async function lireSessionAdmin(request, env) {
     return null;
   }
   if (!donnees || typeof donnees.csrf !== "string" || donnees.csrf.length < 8) return null;
-  if (!Number.isFinite(donnees.exp) || donnees.exp <= Date.now()) return null;
   return donnees;
 }
 
