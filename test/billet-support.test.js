@@ -83,11 +83,13 @@ async function ouvrirAdmin(env, nav) {
 }
 
 const champsBillet = (env, extra = {}) => ({
-  nom: "Louise Martin",
+  prenom: "Louise",
+  nom_famille: "Martin",
   naissance_jour: "15",
   naissance_mois: "6",
   naissance_annee: "1990",
   joindre: "",
+  moyen: "",
   message: "Je n’arrive plus à ouvrir mon compte.",
   altcha: undefined,
   ...extra,
@@ -106,6 +108,13 @@ for (const mode of ["memoire", "d1"]) {
     assert.match(page.texte, /Ouvrir un billet de support/);
     assert.match(page.texte, /Dernier recours si vous n’avez pas de code ni de courriel/);
     assert.equal((page.texte.match(/class="notice"/g) || []).length, 1);
+    assert.match(page.texte, /name="prenom"/);
+    assert.match(page.texte, /name="nom_famille"/);
+    assert.match(page.texte, /autocomplete="given-name"/);
+    assert.match(page.texte, /autocomplete="family-name"/);
+    assert.doesNotMatch(page.texte, /<label class="champ">Prénom et nom/);
+    assert.match(page.texte, /name="moyen"/);
+    assert.match(page.texte, />Autre</);
 
     const sansCompte = await navigateur(env).appel("/connexion/support", {
       method: "POST",
@@ -129,7 +138,7 @@ for (const mode of ["memoire", "d1"]) {
 
     const avecCompte = await navigateur(env).appel("/connexion/support", {
       method: "POST",
-      champs: { ...champsBillet(), joindre: "555-1234", altcha: await solutionCaptcha(env) },
+      champs: { ...champsBillet(), moyen: "telephone", joindre: "555-1234", altcha: await solutionCaptcha(env) },
     });
     assert.equal(avecCompte.statut, 200);
     assert.equal(avecCompte.texte.replace(/\s+/g, " ").includes("Votre message a été reçu"), true);
@@ -143,6 +152,9 @@ for (const mode of ["memoire", "d1"]) {
     assert.ok(libre, "sans compte : pas de rattachement");
     assert.equal(rattache.compte_id, compte.id);
     assert.equal(rattache.joindre, "555-1234");
+    assert.equal(rattache.moyen, "telephone");
+    assert.equal(rattache.prenom, "Louise");
+    assert.equal(rattache.nom_famille, "Martin");
 
     const journal = await admin.appel("/admin?onglet=journal");
     assert.match(journal.texte, /Billet de support ouvert/);
@@ -155,7 +167,7 @@ for (const mode of ["memoire", "d1"]) {
     const { env } = fabrique();
     const incomplet = await navigateur(env).appel("/connexion/support", {
       method: "POST",
-      champs: { nom: "A", naissance_jour: "15", naissance_mois: "6", naissance_annee: "1990", message: "abc", altcha: await solutionCaptcha(env) },
+      champs: { prenom: "A", nom_famille: "", naissance_jour: "15", naissance_mois: "6", naissance_annee: "1990", message: "abc", altcha: await solutionCaptcha(env) },
     });
     assert.equal(incomplet.statut, 400);
 

@@ -51,7 +51,7 @@ function typeDuChamp(nom, attributs) {
 }
 
 function aLesAttributs(attributs) {
-  if (attributs.includes("SANS_GESTIONNAIRE")) return true;
+  if (attributs.includes("SANS_GESTIONNAIRE") || attributs.includes("CHAMP_PRENOM") || attributs.includes("CHAMP_NOM_FAMILLE")) return true;
   for (const [nom, valeur] of ATTRIBUTS_EXIGES) {
     if (valeur == null) {
       if (!new RegExp(`(?:^|\\s)${nom}(?:\\s|=|>|$)`).test(attributs)) return false;
@@ -179,6 +179,9 @@ test("la connexion et la demande de compte n’invitent plus le remplissage des 
     assert.ok(champ, id);
     assert.match(champ, /autocomplete="off"/);
   }
+  assert.match(balise(demande, "prenom-demande"), /autocomplete="given-name"/);
+  assert.match(balise(demande, "nom-famille-demande"), /autocomplete="family-name"/);
+  assert.doesNotMatch(demande, /autocomplete="name"/);
 
   const admin = htmlEspaceAdmin({});
   assert.match(admin, /data-lpignore="true"/);

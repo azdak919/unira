@@ -1334,7 +1334,7 @@ export function enregistrerFiche(personnes, personneId, champs) {
   if (!personne.ficheVolontaire) personne.ficheVolontaire = { partagee: false, langue: "", joindre: "", accessibilite: "", demarches: "" };
   const fiche = personne.ficheVolontaire;
   if ("partagee" in champs) fiche.partagee = Boolean(champs.partagee);
-  for (const cle of ["langue", "joindre", "accessibilite", "demarches"]) {
+  for (const cle of ["langue", "joindre", "moment", "canal", "accessibilite", "demarches"]) {
     if (cle in champs) fiche[cle] = String(champs[cle] ?? "").trim().slice(0, 280);
   }
   return { ok: true, personne, fiche };
@@ -1502,7 +1502,9 @@ export function reglerProcuration(personnes, personneId, champs) {
   if (!personne) return { ok: false, erreur: "personne" };
   if (!personne.domiciliation) personne.domiciliation = {};
   const active = Boolean(champs.active);
-  const nom = String(champs.nom ?? personne.domiciliation.procuration?.nom ?? "").trim();
+  const prenom = String(champs.prenom ?? "").trim().slice(0, 50);
+  const nomFamille = String(champs.nomFamille ?? "").trim().slice(0, 50);
+  const nom = (prenom && nomFamille ? `${prenom} ${nomFamille}` : String(champs.nom ?? personne.domiciliation.procuration?.nom ?? "")).trim();
   if (active && !nom) return { ok: false, erreur: "vide" };
   const jusqua = String(champs.jusqua ?? personne.domiciliation.procuration?.jusqua ?? "").trim();
   if (active && !/^\d{4}-\d{2}-\d{2}$/.test(jusqua)) return { ok: false, erreur: "date" };
@@ -1730,16 +1732,36 @@ export function synchroniserContactConfiance(personne, champs) {
   return contact;
 }
 
+function identiteConfiance(champs) {
+  const prenom = String(champs?.prenom ?? "").trim().slice(0, 50);
+  const nomFamille = String(champs?.nomFamille ?? "").trim().slice(0, 50);
+  const telephone = String(champs?.telephone ?? "").trim().slice(0, 20);
+  const courriel = String(champs?.courriel ?? "").trim().slice(0, 120);
+  const joindre = telephone || courriel || String(champs?.joindre ?? "").trim().slice(0, 120);
+  if (prenom && nomFamille) {
+    return { prenom, nomFamille, nom: `${prenom} ${nomFamille}`.trim(), telephone, courriel, joindre };
+  }
+  const nom = String(champs?.nom ?? "").trim().slice(0, 80);
+  return { prenom: "", nomFamille: "", nom, telephone, courriel, joindre };
+}
+
 export function reglerPersonneConfiance(personnes, personneId, champs) {
   const personne = trouverPersonne(personnes, personneId);
   if (!personne) return { ok: false, erreur: "personne" };
-  const nom = String(champs?.nom ?? "").trim().slice(0, 80);
-  const joindre = String(champs?.joindre ?? "").trim().slice(0, 120);
-  if (!nom || !joindre) return { ok: false, erreur: "vide" };
+  const identite = identiteConfiance(champs);
+  if (!identite.nom || !identite.joindre) return { ok: false, erreur: "vide" };
   if (!personne.relais) personne.relais = { organisme: personne.organismeCreateur || organismeRelais(personne), confiance: "" };
-  const contact = synchroniserContactConfiance(personne, { nom, joindre });
-  personne.relais.confiance = nom;
-  personne.relais.confianceJoindre = joindre;
+  const contact = synchroniserContactConfiance(personne, { nom: identite.nom, joindre: identite.joindre });
+  if (identite.telephone && identite.courriel && contact) {
+    contact.numero = identite.telephone;
+    contact.courriel = identite.courriel;
+  }
+  personne.relais.confiance = identite.nom;
+  personne.relais.confiancePrenom = identite.prenom;
+  personne.relais.confianceNom = identite.nomFamille;
+  personne.relais.confianceTelephone = identite.telephone;
+  personne.relais.confianceCourriel = identite.courriel;
+  personne.relais.confianceJoindre = identite.joindre;
   return { ok: true, personne, contact };
 }
 
@@ -2321,14 +2343,13 @@ export function ajouterUsager(personnes, champs) {
   const prenom = String(champs.prenom ?? "").trim().slice(0, 80);
   const nom = String(champs.nom ?? "").trim().slice(0, 80);
   if (!prenom || !nom) return { ok: false, erreur: "vide" };
-  const contact = repartirContact(champs.contact ?? champs.telephone ?? champs.courriel);
   const note = String(champs.note ?? "").trim().slice(0, 400);
   const personne = squeletteUsager({
     id: identifiantUsager(prenom, nom, personnes),
     prenom,
     nom,
-    telephone: contact.telephone,
-    courriel: contact.courriel,
+    telephone: "",
+    courriel: "",
     note,
   });
   const date = /^\d{4}-\d{2}-\d{2}$/.test(String(champs.date || "")) ? champs.date : null;
