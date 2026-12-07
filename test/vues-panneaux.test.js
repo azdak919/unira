@@ -20,6 +20,7 @@ test("sur ordinateur, les vues à panneaux remplissent la hauteur sous l’en-t�
   assert.match(messages, /:is\(\.courriel-app, \.messagerie-cadre, \.telephone-app\) \{/);
   assert.match(messages, /min-height: 0;/);
   assert.match(messages, /height: 100%;/);
+  assert.match(messages, /:is\(\.conversations, \.courriel-liste, \.cm-liste\) \{\s*contain: paint;/);
 
   const agenda = css.slice(css.indexOf("@media (min-width: 64rem) {\n  html:has(body[data-ecran=\"agenda\"])"));
   assert.match(agenda, /body\[data-ecran="agenda"\] \.admin-cadre \{ overflow: hidden; \}/);

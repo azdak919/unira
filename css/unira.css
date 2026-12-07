@@ -5534,6 +5534,9 @@ html.dark .coffre-cadenas { color: #f0c4e4; }
     overflow: hidden;
     overscroll-behavior: contain;
   }
+  body[data-ecran="messages"] :is(.conversations, .courriel-liste, .cm-liste) {
+    contain: paint;
+  }
   body[data-ecran="messages"] .courriel-composer { min-height: 0; }
   body[data-ecran="messages"] .courriel-composer textarea { min-height: 8rem; }
 
