@@ -530,7 +530,7 @@ test("la mini-liste reste discrète et donne le téléphone, et l’écran se ca
   assert.match(page, /Imprimer/);
   assert.match(app, /event\.key !== "Escape"/);
   assert.match(app, /dialog\[open\]/);
-  assert.match(app, /Partager avec mon équipe d’accompagnement/);
+  assert.match(app, /Ton équipe peut voir ce document/);
   assert.doesNotMatch(app, /Si la personne a ouvert le partage/);
   assert.doesNotMatch(app, /Déposez une pièce dans la banque de documents/);
   assert.doesNotMatch(app, /carte prépayée/);

@@ -1212,7 +1212,7 @@ function formulaireDepot(role) {
     ? ""
     : `<input type="hidden" name="personne" value="${echapper(usagerActif()?.id || "")}">`;
   const partage = membre
-    ? `<label class="ligne-choix"><input type="checkbox" name="partage"> Partager avec mon équipe d’accompagnement</label>`
+    ? `<label class="ligne-choix"><input type="checkbox" name="partage"> Ton équipe peut voir ce document</label>`
     : "";
   return `<form class="panel" id="depot-document" data-action="${action}" novalidate ${SANS_GESTIONNAIRE}>
       <h2>${membre ? "Déposer un document" : "Déposer dans sa banque de documents"}</h2>
@@ -5413,7 +5413,7 @@ function onClic(event) {
     }
     sauvegarder();
     afficher({ focus: `document-${resultat.document.id}` });
-    toast(resultat.document.partage ? "Votre équipe d’accompagnement peut voir ce document." : "Partage retiré.");
+    toast(resultat.document.partage ? "Ton équipe peut voir ce document." : "Partage retiré.");
     return;
   }
   const recuperation = event.target.closest("[data-recuperation]");
@@ -5733,7 +5733,7 @@ function onChangement(event) {
     afficher();
     // Le message suit la dernière action : il remplace « Document déposé… ».
     const equipe = partage.dataset.partageCible === "equipe";
-    toast(event.target.checked ? (equipe ? "Partagé avec votre équipe." : "Partagé avec le tiers autorisé.") : "Partage retiré.");
+    toast(event.target.checked ? (equipe ? "Ton équipe peut le voir." : "Une personne de confiance peut le voir.") : "Partage retiré.");
     return;
   }
   if (event.target.matches("[data-tiers-type]")) {

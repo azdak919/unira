@@ -29,7 +29,7 @@ test("une ligne de document : un seul état, une seule action pour ouvrir, le pa
   assert.match(ligne, /\$\{controlePartage\(personne, document\)\}\n\s*<details class="doc-details">/);
   const vignette = app.slice(app.indexOf("function vignetteDocument"), app.indexOf("function controlePartage"));
   assert.doesNotMatch(vignette, /<button|data-voir/);
-  assert.match(app, /toast\(event\.target\.checked \? \(equipe \? "Partagé avec votre équipe\." : "Partagé avec le tiers autorisé\."\) : "Partage retiré\."\);/);
+  assert.match(app, /toast\(event\.target\.checked \? \(equipe \? "Ton équipe peut le voir\." : "Une personne de confiance peut le voir\."\) : "Partage retiré\."\);/);
   assert.doesNotMatch(app, /<span class="pill pill-recue">Échéance<\/span>/);
 });
 

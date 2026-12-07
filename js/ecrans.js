@@ -55,9 +55,9 @@ export function htmlControlesPartage(personne, element, type) {
   const tiers = Boolean(element.partageTiers);
   const options = TIERS.map(([id, libelle]) => `<option value="${echapper(id)}"${element.tiersType === id ? " selected" : ""}>${echapper(libelle)}</option>`).join("");
   const select = tiers
-    ? `<select data-tiers-type data-element-type="${echapper(type)}" data-element-id="${echapper(element.id)}" aria-label="Tiers autorisé" ${SANS_GESTIONNAIRE}>${options}</select>`
+    ? `<select data-tiers-type data-element-type="${echapper(type)}" data-element-id="${echapper(element.id)}" aria-label="Qui peut voir ceci" ${SANS_GESTIONNAIRE}>${options}</select>`
     : "";
-  return `<div class="partage-controles"><label class="ligne-choix"><input type="checkbox" data-partage-cible="equipe" data-element-type="${echapper(type)}" data-element-id="${echapper(element.id)}"${equipe ? " checked" : ""}> Partager avec mon équipe d’accompagnement</label><label class="ligne-choix"><input type="checkbox" data-partage-cible="tiers" data-element-type="${echapper(type)}" data-element-id="${echapper(element.id)}"${tiers ? " checked" : ""}> Tiers autorisé</label>${select}</div>`;
+  return `<div class="partage-controles"><label class="ligne-choix"><input type="checkbox" data-partage-cible="equipe" data-element-type="${echapper(type)}" data-element-id="${echapper(element.id)}"${equipe ? " checked" : ""}> Ton équipe peut voir ceci</label><label class="ligne-choix"><input type="checkbox" data-partage-cible="tiers" data-element-type="${echapper(type)}" data-element-id="${echapper(element.id)}"${tiers ? " checked" : ""}> Une personne de confiance peut voir ceci</label>${select}</div>`;
 }
 
 export function htmlDemandes(personne, type, icone) {
