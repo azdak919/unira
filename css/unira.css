@@ -81,6 +81,9 @@
   --hauteur-flotants: 2.75rem;
   --marge-flotants: 2.5rem;
   --reserve-quitter: calc(var(--hauteur-flotants) + var(--marge-flotants) + env(safe-area-inset-bottom, 0px));
+  /* Dégagement de fin de défilement : juste de quoi remonter le dernier contenu
+     au-dessus des boutons flottants, sans bande permanente. */
+  --degagement-flotants: calc(var(--hauteur-flotants) + 0.75rem + env(safe-area-inset-bottom, 0px));
   --piste: #ebe4e9;
   --font-sans: Inter, "Segoe UI", sans-serif;
   --font-serif: Fraunces, Georgia, "Times New Roman", serif;
@@ -206,7 +209,7 @@ a.appli:active .appli-icone { background: var(--muted); }
   height: 100dvh;
   overflow-x: clip;
   overflow-y: auto;
-  scroll-padding-bottom: var(--reserve-quitter);
+  scroll-padding-bottom: var(--degagement-flotants);
 }
 
 .admin-app {
@@ -1504,7 +1507,7 @@ dialog p { margin: 0; }
   .cartes-action { grid-template-columns: 1fr 1fr; }
   .accueil-haut { grid-template-columns: minmax(0, 1.15fr) minmax(16rem, 0.85fr); }
   .panel { --remplissage-carte: 1.35rem; padding: var(--remplissage-carte) 1.5rem; }
-  #admin-main { padding: 1.75rem clamp(1rem, 4vw, 2rem) calc(var(--reserve-quitter) + 0.75rem); }
+  #admin-main { padding: 1.75rem clamp(1rem, 4vw, 2rem) var(--degagement-flotants); }
   .admin-header { padding-inline: clamp(1rem, 4vw, 2rem); }
 }
 
@@ -3244,7 +3247,7 @@ html.dark .acces-attente { background: #4a3410; color: #fde68a; }
     flex: 1 1 auto;
   }
   .courriel-liste,
-  .courriel-lecture { overflow: auto; min-height: 0; max-height: none; scroll-padding-bottom: var(--reserve-quitter); }
+  .courriel-lecture { overflow: auto; min-height: 0; max-height: none; scroll-padding-bottom: var(--degagement-flotants); padding-bottom: var(--degagement-flotants); }
   .courriel-app.est-lecture .courriel-barre { display: flex; }
   .courriel-app.est-lecture .courriel-liste { display: block; }
   .courriel-app:not(.est-lecture) .courriel-lecture { display: flex; flex-direction: column; }
@@ -3258,7 +3261,7 @@ html.dark .acces-attente { background: #4a3410; color: #fde68a; }
   .conversations-colonne { overflow: hidden; scroll-padding-bottom: var(--reserve-quitter); }
   .fil-zone { display: flex; flex-direction: column; overflow: hidden; }
   .fil-texte { flex: 1; min-height: 0; overflow: hidden; }
-  .bulles { overflow: auto; scroll-padding-bottom: var(--reserve-quitter); padding-bottom: 0.25rem; }
+  .bulles { overflow: auto; scroll-padding-bottom: var(--degagement-flotants); padding-bottom: var(--degagement-flotants); }
   .saisie-texte { flex: none; }
   .messagerie-app.est-lecture .conversations-colonne,
   .messagerie-app:not(.est-lecture) .fil-zone { display: flex; flex-direction: column; }
@@ -5619,7 +5622,13 @@ html.dark .coffre-cadenas { color: #f0c4e4; }
     min-height: 0;
     overflow: hidden;
     padding-top: 1rem;
-    padding-bottom: var(--reserve-quitter);
+    padding-bottom: 0.75rem;
+  }
+  body[data-ecran="messages"] :is(.courriel-liste, .courriel-lecture) {
+    padding-bottom: var(--degagement-flotants);
+  }
+  body[data-ecran="messages"] .fil-zone {
+    padding-bottom: var(--degagement-flotants);
   }
   body[data-ecran="messages"] :is(.courriel-app, .messagerie-cadre, .telephone-app) {
     flex: 1 1 auto;
@@ -5686,7 +5695,7 @@ html.dark .coffre-cadenas { color: #f0c4e4; }
     height: 100%;
     overflow: auto;
     padding-top: 1rem;
-    padding-bottom: var(--reserve-quitter);
+    padding-bottom: var(--degagement-flotants);
   }
   body[data-ecran="agenda"] .agenda-colonnes {
     flex: 1 1 auto;

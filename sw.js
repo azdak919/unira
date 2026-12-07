@@ -4,7 +4,7 @@
    volé ou partagé, rien de personnel ne reste lisible hors ligne. Sans réseau, une page neutre
    l’explique, au lieu de l’erreur du navigateur. */
 
-const VERSION = "unira-sw-1";
+const VERSION = "unira-sw-2";
 
 const HORS_LIGNE = `<!doctype html>
 <html lang="fr-CA"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
