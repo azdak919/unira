@@ -14,6 +14,8 @@ function creer() {
     reglages: new Map(),
     reglagesCycle: new Map(),
     signalements: [],
+    liensDossier: new Map(),
+    billetsSupport: [],
   };
 }
 

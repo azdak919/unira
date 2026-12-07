@@ -46,5 +46,6 @@ export const MESSAGES_NAISSANCE = Object.freeze({
   vide: "Entrez votre date de naissance.",
   invalide: "Cette date n’existe pas. Vérifiez le jour, le mois et l’année.",
   futur: "La date de naissance ne peut pas être dans le futur.",
-  age: `Unira est offerte aux personnes de ${AGE_MINIMUM} ans et plus.`,
+  age: `Cette date correspond à moins de ${AGE_MINIMUM} ans.`,
+  case: "Confirmez que vous avez 14 ans ou plus.",
 });

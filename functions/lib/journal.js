@@ -31,6 +31,7 @@ const EVENEMENTS = new Set([
   "rappel_inactivite",
   "desactivation_inactivite",
   "code_comptoir",
+  "demande_billet_support",
 ]);
 
 export function assainirTexte(valeur, max) {

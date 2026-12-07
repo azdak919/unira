@@ -1776,7 +1776,76 @@ function zoneConformite(personne) {
       ${lignesJournal ? `<ul class="journal">${lignesJournal}</ul>` : `<p class="meta">Aucune entrée pour le moment.</p>`}
     </div></details>
     <details class="replie"${recEnCours ? " open" : ""}><summary>Récupération à double clé${recEnCours ? " · en cours" : ""}</summary><div class="replie-corps">${panneauRecuperation(personne, "intervenant", { sansTitre: true })}</div></details>
+    ${panneauCodeReinitialisation(personne)}
   </section>`;
+}
+
+function panneauCodeReinitialisation(personne) {
+  const membre = membreConnecte();
+  if (!membre || !peutAgirSurCompte(personne, membre.id, momentCycle().date)) return "";
+  const identifiant = echapper(personne.identifiant || personne.courriel || "");
+  return `<details class="replie" id="code-reinitialisation">
+    <summary>Générer un code de réinitialisation</summary>
+    <div class="replie-corps">
+      <p class="notice" role="note">Remettez ce code en personne. Valable 24 h, une seule fois. Le mot de passe actuel cessera de fonctionner.</p>
+      <div class="actions">
+        <button type="button" class="btn primary" data-generer-code-reinit data-personne="${echapper(personne.id)}" data-identifiant="${identifiant}" data-prenom="${echapper(personne.prenom || "")}" data-nom="${echapper(personne.nom || "")}" data-naissance="${echapper(personne.naissance || "")}">Générer un code</button>
+      </div>
+      <p class="code-remis" data-code-remis hidden></p>
+      <p class="erreur" data-code-reinit-erreur hidden></p>
+    </div>
+  </details>`;
+}
+
+
+async function genererCodeReinitialisation(bouton) {
+  const panneau = bouton.closest("#code-reinitialisation") || bouton.closest("details");
+  const affiche = panneau?.querySelector("[data-code-remis]");
+  const erreur = panneau?.querySelector("[data-code-reinit-erreur]");
+  if (affiche) {
+    affiche.hidden = true;
+    affiche.textContent = "";
+  }
+  if (erreur) {
+    erreur.hidden = true;
+    erreur.textContent = "";
+  }
+  bouton.disabled = true;
+  try {
+    const reponse = await fetch("/api/code-reinitialisation", {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      body: JSON.stringify({
+        identifiant: bouton.dataset.identifiant || "",
+        prenom: bouton.dataset.prenom || "",
+        nom: bouton.dataset.nom || "",
+        naissance: bouton.dataset.naissance || "",
+      }),
+    });
+    const corps = await reponse.json().catch(() => ({}));
+    if (reponse.ok && corps.code) {
+      if (affiche) {
+        affiche.hidden = false;
+        affiche.innerHTML = `<strong>${echapper(corps.code)}</strong>`;
+      }
+      bouton.hidden = true;
+      return;
+    }
+    if (erreur) {
+      erreur.hidden = false;
+      erreur.textContent = reponse.status === 429
+        ? "Trop de demandes. Réessayez plus tard."
+        : "Le code n’a pas pu être généré.";
+    }
+  } catch {
+    if (erreur) {
+      erreur.hidden = false;
+      erreur.textContent = "Le code n’a pas pu être généré.";
+    }
+  } finally {
+    bouton.disabled = false;
+  }
 }
 
 function membreConnecte() {
@@ -2419,7 +2488,7 @@ function formulaireBillet(role) {
   const personne = `<div class="field"><label for="billet-personne">Personne</label><select id="billet-personne" name="personne" ${SANS_GESTIONNAIRE}>${personnes.map((item) => `<option value="${echapper(item.id)}">${echapper(nomComplet(item))}</option>`).join("")}</select></div>`;
   return `<form class="panel" id="ouvrir-billet" data-action="billet" novalidate ${SANS_GESTIONNAIRE}>
     <h2>Nouveau billet</h2>
-    <p class="meta">Pour une personne au comptoir. Le billet vous est attitré, à vous et à ${echapper(scenario.organisme.nom)}.</p>
+    <p class="meta">Pour une personne que vous accompagnez. Le billet vous est attitré, à vous et à ${echapper(scenario.organisme.nom)}.</p>
     ${personne}
     ${htmlCases({ nom: "sujet", legende: "Sujet", options: CHOIX.billets })}
     <div class="field"><label for="billet-texte">Votre message</label><textarea id="billet-texte" name="texte" maxlength="2000" ${SANS_GESTIONNAIRE}></textarea><span class="field-error" id="erreur-billet" hidden></span></div>
@@ -2535,7 +2604,7 @@ function vueSupport(role) {
         <a class="btn primary btn-question" href="#/membre/support/nouvelle">Poser une question</a>
       </section>
       <h2 class="titre-liste-billets">Mes questions</h2>`
-    : `<p class="lede">Les billets attitrés à ${echapper(scenario.organisme.nom)}, ouverts par les personnes ou au comptoir. Un appareil perdu se suit dans Perte ou vol.</p>`;
+    : `<p class="lede">Les billets attitrés à ${echapper(scenario.organisme.nom)}, ouverts par les personnes ou par un intervenant. Un appareil perdu se suit dans Perte ou vol.</p>`;
   const corps = role === "membre"
     ? `${lede}${listeBillets(role, source)}`
     : `${lede}${formulaireBillet(role)}${listeBillets(role, source)}`;
@@ -4964,6 +5033,12 @@ function onClic(event) {
     else toast("Copie impossible : sélectionnez l’adresse à la main.");
     return;
   }
+  const codeReinitBtn = event.target.closest("[data-generer-code-reinit]");
+  if (codeReinitBtn) {
+    event.preventDefault();
+    genererCodeReinitialisation(codeReinitBtn).catch(() => {});
+    return;
+  }
   const attestationBtn = event.target.closest("[data-attestation], [data-attestation-residence]");
   if (attestationBtn) {
     const genre = attestationBtn.hasAttribute("data-attestation-residence") ? "residence" : "domiciliation";
@@ -6255,7 +6330,7 @@ function onToucheSelecteur(event) {
 function afficherErreurLecture() {
   document.getElementById("titre").textContent = "Démo Unira";
   document.title = "Démo Unira";
-  document.getElementById("admin-main").innerHTML = `<div class="panel lecture-impossible" role="alert"><h2>Votre espace n’a pas pu s’afficher.</h2><p>Rechargez la page. Si ça continue, demandez de l’aide au comptoir.</p><div class="actions"><a class="btn primary" href="${echapper(location.pathname + location.search)}">Recharger</a></div><details class="replie"><summary>Détail technique</summary><p class="meta">Les données de démonstration n’ont pas pu être lues. Ouvrez la démo avec un petit serveur, par exemple <code>python3 -m http.server 8765</code>.</p></details></div>`;
+  document.getElementById("admin-main").innerHTML = `<div class="panel lecture-impossible" role="alert"><h2>Votre espace n’a pas pu s’afficher.</h2><p>Rechargez la page. Si ça continue, demandez de l’aide à un intervenant.</p><div class="actions"><a class="btn primary" href="${echapper(location.pathname + location.search)}">Recharger</a></div><details class="replie"><summary>Détail technique</summary><p class="meta">Les données de démonstration n’ont pas pu être lues. Ouvrez la démo avec un petit serveur, par exemple <code>python3 -m http.server 8765</code>.</p></details></div>`;
 }
 
 function appliquerBandeauReglage() {

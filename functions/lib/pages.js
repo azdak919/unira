@@ -611,10 +611,12 @@ export const STYLE_DF = `
     .qr svg { width: min(12rem, 60vw); height: auto; border-radius: 0.5rem; }
     .cle-df { display: grid; gap: 0.25rem; justify-items: center; margin: 0.75rem 0 0; }
     .cle-df code { font: 600 1rem/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: 0.06em; overflow-wrap: anywhere; text-align: center; }
-    .date-naissance { display: grid; grid-template-columns: minmax(0, 5rem) minmax(0, 1fr) minmax(0, 6rem); gap: 0.5rem; margin: 0; padding: 0; border: 0; min-width: 0; }
+    .date-naissance { margin: 0 0 0.75rem; padding: 0; border: 0; min-width: 0; }
     .date-naissance legend { padding: 0; margin: 0 0 0.25rem; font-weight: 600; }
+    .date-naissance-champs { display: grid; grid-template-columns: minmax(0, 5rem) minmax(0, 1fr) minmax(0, 6rem); gap: 0.5rem; }
     .date-naissance .champ { margin: 0; font-weight: 400; }
     .date-naissance select { width: 100%; min-height: 2.75rem; }
+    .intitule { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.5rem; }
     .codes-df { list-style: none; margin: 0 0 0.5rem; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 0.25rem 0.75rem; }
     .codes-df code { font: 400 0.9375rem/1.6 ui-monospace, SFMono-Regular, Menlo, monospace; }
     .choix-df { margin-top: 0.5rem; }
@@ -729,6 +731,7 @@ function texteAlerte(erreur, vue) {
   if (erreur === "nip-bloque") return "Trop d’essais : par sécurité, le NIP de ce téléphone est effacé. Connectez-vous avec votre mot de passe, puis choisissez un nouveau NIP.";
   if (erreur === "courriel") return "Entrez un courriel valide.";
   if (String(erreur).startsWith("naissance-")) return MESSAGES_NAISSANCE[String(erreur).slice(10)] ?? MESSAGES_NAISSANCE.invalide;
+  if (erreur === "age") return MESSAGES_NAISSANCE.case;
   if (erreur === "nom") return "Entrez votre prénom et votre nom de famille, en lettres (traits d’union et apostrophes permis).";
   if (erreur === "lien-session") return "Reconnectez-vous pour renvoyer le lien.";
   if (erreur === "nip-efface") return "Le NIP de ce téléphone n’est plus valide. Connectez-vous avec votre mot de passe, puis choisissez un nouveau NIP.";
@@ -883,9 +886,10 @@ export function htmlConnexion({
         </section>
         <section class="etape" data-etape="naissance" data-usager aria-labelledby="titre-etape-naissance">
           <h2 id="titre-etape-naissance" tabindex="-1">Date de naissance</h2>
-          <p class="notice" role="note">Unira est offerte aux personnes de 14 ans et plus. La date distingue aussi deux personnes du même nom.</p>
+          <p class="notice" role="note">Sous 14 ans, la loi exige l’accord d’un parent.</p>
           <fieldset class="date-naissance">
             <legend class="sr-only">Date de naissance</legend>
+            <div class="date-naissance-champs">
             <label class="champ">Jour
               <input id="naissance-jour" name="naissance_jour" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="2" value="${echapper(naissance.jour)}" ${SANS_GESTIONNAIRE}>
             </label>
@@ -898,6 +902,7 @@ export function htmlConnexion({
             <label class="champ">Année
               <input id="naissance-annee" name="naissance_annee" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="4" value="${echapper(naissance.annee)}" ${SANS_GESTIONNAIRE}>
             </label>
+            </div>
           </fieldset>
         </section>
         <section class="etape" data-etape="age" data-intervenant aria-labelledby="titre-etape-age">
@@ -1163,28 +1168,14 @@ export function htmlReinitialisation({ etat = "", erreur = "" } = {}) {
   });
 }
 
-/* Code de comptoir : la personne sans courriel entre son identifiant, le code remis et son nouveau mot de passe. */
-export function htmlCodeComptoir({ etat = "", erreur = "", identifiant = "" } = {}) {
-  const seConnecter = `<a class="lien-bouton" href="/connexion">Se connecter</a>`;
-  const resultats = {
-    fait: ["Mot de passe enregistré", "Connectez-vous avec ce mot de passe.", seConnecter],
-    limite: ["Trop de tentatives", "Réessayez dans quelques minutes.", ""],
-    indisponible: ["Service momentanément indisponible", "Réessayez dans un instant.", ""],
-  };
-  let corps;
-  if (resultats[etat]) {
-    const [titre, texte, action] = resultats[etat];
-    corps = `<h1>${echapper(titre)}</h1><p>${echapper(texte)}</p>${action}`;
-  } else {
-    const alerte = erreur === "faible" ? `<p class="erreur" role="alert">Choisissez un autre mot de passe, d’au moins 10 caractères.</p>`
-      : erreur === "invalide" ? `<p class="erreur" role="alert">Identifiant ou code incorrect, expiré ou déjà utilisé. Vérifiez-les, ou demandez un nouveau code au comptoir.</p>` : "";
-    corps = `<h1>Code du comptoir</h1>${alerte}
-    <p class="notice" role="note">Entrez l’identifiant de votre compte et le code de 8 caractères remis par l’équipe, puis choisissez un nouveau mot de passe.</p>
-    <form method="post" action="/connexion/code-comptoir" data-derivation novalidate ${SANS_GESTIONNAIRE}>
+/* Code de réinitialisation : identifiant, code remis par un intervenant, nouveau mot de passe. */
+function formulaireCodeReinitialisation(identifiant, alerte = "") {
+  return `${alerte}
+    <form method="post" action="/connexion/code-reinitialisation" data-derivation novalidate ${SANS_GESTIONNAIRE}>
       <label class="champ">Identifiant ou courriel
         <input name="identifiant" type="text" autocapitalize="none" spellcheck="false" required maxlength="254" value="${echapper(identifiant)}" ${SANS_GESTIONNAIRE}>
       </label>
-      <label class="champ">Code du comptoir
+      <label class="champ">Code de réinitialisation
         <input name="code" type="text" inputmode="text" autocapitalize="characters" spellcheck="false" required maxlength="12" placeholder="ABCD-2345" ${SANS_GESTIONNAIRE}>
       </label>
       <label class="champ">Nouveau mot de passe
@@ -1197,15 +1188,17 @@ export function htmlCodeComptoir({ etat = "", erreur = "", identifiant = "" } = 
       <p data-retour role="status"></p>
       <button type="submit">Enregistrer</button>
     </form>`;
-  }
-  return coquille({
-    titre: "Code du comptoir — Unira",
-    corps: `<main class="carte carte-confirmation">${htmlEnteteCarte()}${corps}<p class="liens-aide"><a href="/connexion">Retour à la connexion</a></p></main>`,
-    scripts: etat ? "" : `<script type="module" src="/js/compte.js"></script>`,
-  });
 }
 
-function pageAide({ titre, corps, origine }) {
+function liensRecoursOubli() {
+  return `<p class="liens-aide"><a href="/connexion/oubli/courriel">Recevoir un lien par courriel</a><a href="/connexion/support">Ouvrir un billet de support</a></p>`;
+}
+
+export function htmlCodeComptoir(opts = {}) {
+  return htmlOubli(opts);
+}
+
+function pageAide({ titre, corps, origine, scripts = "" }) {
   const worker = echapper(`${origine}/vendor/altcha/worker.js`);
   const chaines = echapper(JSON.stringify(CHAINES_ALTCHA_CONNEXION));
   return coquille({
@@ -1213,7 +1206,7 @@ function pageAide({ titre, corps, origine }) {
     corps: `<main class="carte">${htmlEnteteCarte()}${corps.replace("<!--antirobot-->", `<altcha-widget class="altcha-discret" auto="onload" challengeurl="/captcha" workerurl="${worker}" workers="1" hidefooter hidelogo name="altcha" strings="${chaines}"></altcha-widget>`)}
       <p class="liens-aide"><a href="/connexion">Retour à la connexion</a></p></main>`,
     feuilles: `<link rel="stylesheet" href="/vendor/altcha/altcha.css">`,
-    scripts: `<script type="module" src="/vendor/altcha/altcha.js"></script>`,
+    scripts: `<script type="module" src="/vendor/altcha/altcha.js"></script>${scripts}`,
   });
 }
 
@@ -1222,27 +1215,54 @@ const ERREURS_AIDE = {
   limite: "Trop de demandes. Réessayez dans une heure.",
   champs: "Remplissez les champs demandés.",
   origine: "La demande n’a pas pu être envoyée depuis cette page. Rechargez-la, puis réessayez.",
+  faible: "Choisissez un autre mot de passe, d’au moins 10 caractères.",
+  invalide: "Identifiant ou code incorrect, expiré ou déjà utilisé. Vérifiez-les, ou demandez un nouveau code à un intervenant.",
 };
 
-/* Mot de passe oublié : la réponse est la même, que le compte existe ou non. */
-export function htmlOubli({ envoye = false, erreur = "", origine = "" } = {}) {
-  if (envoye) {
-    return pageAide({ origine, titre: "Mot de passe oublié", corps: `<h1>Vérifiez vos courriels</h1>
-      <p class="succes" role="status">Si un compte Unira utilise cette adresse, un lien pour choisir un nouveau mot de passe vient d’y partir. Il est valable 24 heures.</p>
-      <p>Rien reçu après quelques minutes ? Regardez dans les indésirables, ou <a href="/connexion/aide">demandez de l’aide</a>.</p>` });
+/* Mot de passe oublié : le code remis par un intervenant est l’action principale.
+   Le lien par courriel et le billet de support restent des recours discrets.
+   La réponse du courriel est la même, que le compte existe ou non. */
+export function htmlOubli({ envoye = false, erreur = "", origine = "", identifiant = "", etat = "", volet = "" } = {}) {
+  const seConnecter = `<a class="lien-bouton" href="/connexion">Se connecter</a>`;
+  const resultats = {
+    fait: ["Mot de passe enregistré", "Connectez-vous avec ce mot de passe.", seConnecter],
+    limite: ["Trop de tentatives", "Réessayez dans quelques minutes.", ""],
+    indisponible: ["Service momentanément indisponible", "Réessayez dans un instant.", ""],
+  };
+  if (resultats[etat]) {
+    const [titre, texte, action] = resultats[etat];
+    return coquille({
+      titre: "Mot de passe oublié — Unira",
+      corps: `<main class="carte carte-confirmation">${htmlEnteteCarte()}<h1>${echapper(titre)}</h1><p>${echapper(texte)}</p>${action}<p class="liens-aide"><a href="/connexion">Retour à la connexion</a></p></main>`,
+    });
+  }
+  if (volet === "courriel") {
+    if (envoye) {
+      return pageAide({ origine, titre: "Mot de passe oublié", corps: `<h1>Lien demandé</h1>
+        <p class="succes" role="status">Si un compte Unira utilise cette adresse, un lien pour choisir un nouveau mot de passe vient d’y partir. Il est valable 24 heures.</p>` });
+    }
+    const alerte = ERREURS_AIDE[erreur] ? `<p class="erreur" role="alert">${ERREURS_AIDE[erreur]}</p>` : "";
+    return pageAide({ origine, titre: "Mot de passe oublié", corps: `<h1>Recevoir un lien par courriel</h1>${alerte}
+      <form method="post" action="/connexion/oubli/courriel" novalidate ${SANS_GESTIONNAIRE}>
+        <label class="champ">Courriel
+          <input name="courriel" type="email" inputmode="email" autocapitalize="none" spellcheck="false" required maxlength="254" ${SANS_GESTIONNAIRE}>
+        </label>
+        <!--antirobot-->
+        <button type="submit">Recevoir le lien</button>
+      </form>
+      <p class="liens-aide"><a href="/connexion/oubli">J’ai un code de réinitialisation</a><a href="/connexion/support">Ouvrir un billet de support</a></p>` });
   }
   const alerte = ERREURS_AIDE[erreur] ? `<p class="erreur" role="alert">${ERREURS_AIDE[erreur]}</p>` : "";
-  return pageAide({ origine, titre: "Mot de passe oublié", corps: `<h1>Mot de passe oublié</h1>${alerte}
-    <p class="notice" role="note">Entrez le courriel de votre compte. Vous recevrez un lien pour choisir un nouveau mot de passe. Votre double authentification ne change pas.</p>
-    <form method="post" action="/connexion/oubli" novalidate ${SANS_GESTIONNAIRE}>
-      <label class="champ">Courriel
-        <input name="courriel" type="email" inputmode="email" autocapitalize="none" spellcheck="false" required maxlength="254" ${SANS_GESTIONNAIRE}>
-      </label>
-      <!--antirobot-->
-      <button type="submit">Recevoir le lien</button>
-    </form>
-    <p class="notice" role="note">Votre compte n’a pas de courriel ? Demandez un code au comptoir ou à votre intervenant.</p>
-    <p class="liens-aide"><a href="/connexion/code-comptoir">J’ai un code du comptoir</a></p>` });
+  const corps = `<h1>Mot de passe oublié</h1>
+    <p class="notice" role="note">Demandez un code de réinitialisation à un intervenant qui vous accompagne.</p>
+    ${formulaireCodeReinitialisation(identifiant, alerte)}
+    ${liensRecoursOubli()}`;
+  return pageAide({
+    origine,
+    titre: "Mot de passe oublié",
+    corps,
+    scripts: `<script type="module" src="/js/compte.js"></script>`,
+  });
 }
 
 /* Courriel oublié, téléphone perdu : une demande à l’administration, qui vérifie l’identité avant d’agir. */
@@ -1276,7 +1296,53 @@ export function htmlAideAcces({ envoye = false, erreur = "", origine = "", valeu
       </label>
       <!--antirobot-->
       <button type="submit">Envoyer la demande</button>
-    </form>` });
+    </form>
+    <p class="liens-aide"><a href="/connexion/oubli">J’ai un code de réinitialisation</a><a href="/connexion/support">Ouvrir un billet de support</a></p>` });
+}
+
+/* Dernier recours, sans session : nom tel qu’au compte, date de naissance, contact facultatif, message. */
+export function htmlBilletSupport({ envoye = false, erreur = "", origine = "", valeurs = {} } = {}) {
+  if (envoye) {
+    return pageAide({ origine, titre: "Billet de support", corps: `<h1>Billet reçu</h1>
+      <p class="succes" role="status">Votre message a été reçu.</p>` });
+  }
+  const alerte = ERREURS_AIDE[erreur] ? `<p class="erreur" role="alert">${ERREURS_AIDE[erreur]}</p>` : "";
+  const v = (nom) => echapper(String(valeurs[nom] ?? ""));
+  const naissance = valeurs.naissance || {};
+  return pageAide({ origine, titre: "Billet de support", corps: `<h1>Ouvrir un billet de support</h1>
+    <p class="notice" role="note">Dernier recours si vous n’avez pas de code ni de courriel.</p>${alerte}
+    <form method="post" action="/connexion/support" novalidate ${SANS_GESTIONNAIRE}>
+      <label class="champ">Prénom et nom
+        <input name="nom" type="text" required maxlength="101" value="${v("nom")}" ${SANS_GESTIONNAIRE}>
+        <span class="aide">Tels qu’ils figurent sur le compte.</span>
+      </label>
+      <fieldset class="date-naissance">
+        <legend>Date de naissance</legend>
+        <div class="date-naissance-champs">
+        <label class="champ">Jour
+          <input name="naissance_jour" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="2" value="${echapper(naissance.jour ?? "")}" required ${SANS_GESTIONNAIRE}>
+        </label>
+        <label class="champ">Mois
+          <select name="naissance_mois" required ${SANS_GESTIONNAIRE}>
+            <option value="">—</option>
+            ${MOIS_NAISSANCE.map((libelle, rang) => `<option value="${rang + 1}"${String(naissance.mois) === String(rang + 1) ? " selected" : ""}>${libelle}</option>`).join("")}
+          </select>
+        </label>
+        <label class="champ">Année
+          <input name="naissance_annee" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="4" value="${echapper(naissance.annee ?? "")}" required ${SANS_GESTIONNAIRE}>
+        </label>
+        </div>
+      </fieldset>
+      <label class="champ"><span class="intitule">Comment vous joindre <span class="aide">Facultatif</span></span>
+        <input name="joindre" type="text" maxlength="120" value="${v("joindre")}" ${SANS_GESTIONNAIRE}>
+      </label>
+      <label class="champ">Message
+        <textarea name="message" required maxlength="1000" rows="5" ${SANS_GESTIONNAIRE}>${v("message")}</textarea>
+      </label>
+      <!--antirobot-->
+      <button type="submit">Envoyer le billet</button>
+    </form>
+    <p class="liens-aide"><a href="/connexion/oubli">J’ai un code de réinitialisation</a><a href="/connexion/oubli/courriel">Recevoir un lien par courriel</a></p>` });
 }
 
 export function htmlMessage({ titre, message, lien, libelleLien }) {

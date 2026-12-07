@@ -14,7 +14,7 @@ test("un état de chargement s’affiche avant le premier rendu", () => {
 test("sans JavaScript, les boutons inertes sont cachés et aucun nom n’est affiché", () => {
   assert.match(page, /<noscript><style>[\s\S]*#quitter-rapidement, #signaler-bogue \{ display: none !important; \}/);
   assert.doesNotMatch(page, /Mathieu Bérubé/);
-  assert.match(page, /demandez de l’aide au comptoir/);
+  assert.match(page, /demandez de l’aide à un intervenant/);
 });
 
 test("l’erreur de lecture parle en mots simples, sans gestionnaire en ligne", () => {
