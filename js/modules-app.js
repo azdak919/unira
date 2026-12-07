@@ -146,6 +146,7 @@ export const MODULES_APP = [
     id: "demarches",
     libelle: "Démarches",
     symbole: "demarches",
+    menus: { membre: 65 },
     desactivable: true,
     ordreAdmin: 120,
   },

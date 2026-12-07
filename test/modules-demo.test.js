@@ -59,7 +59,7 @@ test("le registre alimente les menus et les cases d’administration", () => {
     assert.ok(exclus.motif, `${exclus.id} exclu sans motif`);
   }
   assert.deepEqual(NAV.membre.map(([id]) => id), [
-    "accueil", "agenda", "courriel", "textos", "telephone", "papiers", "parcours", "acces", "pres", "support",
+    "accueil", "agenda", "courriel", "textos", "telephone", "papiers", "demarches", "parcours", "acces", "pres", "support",
   ]);
   assert.deepEqual(NAV.intervenant.map(([id]) => id), [
     "tableau", "formulaires", "support",
@@ -104,7 +104,7 @@ test("décocher un module le masque dans les menus, les onglets, l’accueil et 
   const sansMessagerie = { ...reglagesDemoParDefaut(), messagerie: false };
   assert.deepEqual(
     navigationVisible(NAV.membre, sansMessagerie).map(([vue]) => vue),
-    ["accueil", "agenda", "papiers", "parcours", "acces", "pres", "support"],
+    ["accueil", "agenda", "papiers", "demarches", "parcours", "acces", "pres", "support"],
   );
 
   const sansPapiers = { ...reglagesDemoParDefaut(), documents: false, courrier: false, formulaires: false };
