@@ -13,6 +13,7 @@ import "@material/web/button/text-button.js";
 import "@material/web/progress/linear-progress.js";
 import "@material/web/chips/chip-set.js";
 import "@material/web/chips/input-chip.js";
+import "@material/web/chips/filter-chip.js";
 import "@material/web/ripple/ripple.js";
 import "@material/web/menu/menu.js";
 import "@material/web/menu/menu-item.js";
