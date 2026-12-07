@@ -1678,9 +1678,9 @@ function vueParcoursMembre(personne) {
   return `<div class="parcours-page">
     <section class="section parcours-section" aria-labelledby="parcours-domaines-titre">
       <h2 id="parcours-domaines-titre">Mes domaines</h2>
+      ${htmlLegende()}
       ${htmlPrincipes("#/membre/parcours/echelle")}
       ${htmlCartes(personne, { role: "membre", personneId: personne.id, prenom: personne.prenom, mentionsSources: mentionsSourcesActuelles() })}
-      ${htmlLegende()}
     </section>
     <section class="section parcours-section" aria-labelledby="parcours-frise-titre">
       <h2 id="parcours-frise-titre">Ce qui a changé</h2>
@@ -1708,9 +1708,9 @@ function vueParcoursIntervenant(personne) {
     ${retour}
     <section class="section parcours-section" aria-labelledby="parcours-domaines-titre">
       <h2 id="parcours-domaines-titre">Domaines</h2>
+      ${htmlLegende("intervenant")}
       ${htmlPrincipes("#/intervenant/parcours/echelle")}
       ${htmlCartes(personne, { role: "intervenant", personneId: personne.id, prenom: personne.prenom, mentionsSources: mentionsSourcesActuelles() })}
-      ${htmlLegende("intervenant")}
     </section>
     <div class="zone-equipe" role="region" aria-labelledby="zone-equipe-mention">
       <p class="zone-equipe-mention" id="zone-equipe-mention">${icone("visibilite-off")}<span>L’usager ne voit pas cette page</span></p>
