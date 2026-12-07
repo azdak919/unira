@@ -206,7 +206,7 @@ test("un consentement déjà donné en accès complet s’active, se voit et se 
 
   const attente = enregistrerDemandeAcces(personnes, "mathieu", {
     elements: ["complet"],
-    duree: "retrait",
+    duree: "365",
     motif: "Accompagner l’ensemble du suivi",
     organisme: "Maison des Berges",
     contact: "Samira Nguyen",
@@ -280,7 +280,7 @@ test("le dépôt d’un document signé en accès complet ouvre les accès, puis
     fichier: "consentement.pdf",
     contenu: pdfMinimal,
     elements: standards,
-    duree: "retrait",
+    duree: "365",
     lieu: "Comptoir",
     date: "2026-12-04",
     organisme: "Maison des Berges",
@@ -307,7 +307,7 @@ test("le formulaire à signer et le PDF nomment l’accès complet sans répéte
   const envoi = envoyerFormulaireConsentement(personnes, "mathieu", {
     elements: ["complet", "autre"],
     precision: "Boîte vocale",
-    duree: "retrait",
+    duree: "365",
     motif: "Suivi administratif",
     organisme: "Maison des Berges",
     contact: "Samira Nguyen",
@@ -345,7 +345,7 @@ test("le formulaire à signer et le PDF nomment l’accès complet sans répéte
     organisme: "Maison des Berges",
     acces: "Accès complet",
     complet: true,
-    duree: "Jusqu’au retrait",
+    duree: "1 an",
   }), /n’est pas une procuration/);
 
   const retire = changerAcces(personnes, "mathieu", signe.acces.id, "retirer", moment, "Retiré par la personne");

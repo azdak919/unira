@@ -105,6 +105,24 @@ export function accesExpire(acces, aujourdhui) {
   return Boolean(acces?.dateFin && aujourdhui && String(acces.dateFin) < String(aujourdhui));
 }
 
+// Un accès expire bientôt dans ce délai (en jours) avant sa date de fin.
+export const DELAI_EXPIRE_BIENTOT = 30;
+
+function ecartEnJours(depuis, vers) {
+  const a = Date.parse(`${depuis}T00:00:00Z`);
+  const b = Date.parse(`${vers}T00:00:00Z`);
+  return Number.isNaN(a) || Number.isNaN(b) ? Infinity : Math.round((b - a) / 86400000);
+}
+
+/** « bientot », « expire » ou « » : l’état de l’échéance d’un accès, à la date donnée. */
+export function etatEcheance(acces, aujourdhui, delai = DELAI_EXPIRE_BIENTOT) {
+  if (!acces || !aujourdhui) return "";
+  if (acces.statut === "inactif" && acces.motif === "expire") return acces.renouvelePar ? "" : "expire";
+  if (acces.statut !== "actif" || !acces.dateFin) return "";
+  if (accesExpire(acces, aujourdhui)) return "expire";
+  return ecartEnJours(aujourdhui, acces.dateFin) <= delai ? "bientot" : "";
+}
+
 /** La demande porte-t-elle le nom de cet intervenant ? */
 export function accesNominatif(acces, intervenant) {
   if (!acces || !intervenant) return false;

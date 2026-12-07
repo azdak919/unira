@@ -9,6 +9,8 @@ import {
   PERSONNEL_PARTENAIRES,
   accesNominatif,
   depuisAnciensElements,
+  etatEcheance,
+  libelleEquipe,
   modulesDeAcces,
   moduleAutorise,
   accesPourModule,
@@ -17,6 +19,7 @@ import {
   trouverIntervenant,
 } from "./acces-modules.js";
 import { ajouterEntree, sceller } from "./journal-acces.js";
+import { formaterDateLongue } from "./texte.js";
 import { genererPdfConsentement } from "./pdf-consentement.js";
 import {
   REGLAGES_CYCLE_DEFAUT,
@@ -55,7 +58,36 @@ export function nouvelId(prefixe) {
 }
 
 export function personnesInitiales(scenario) {
-  return migrerV15versV16(migrerV14versV15(structuredClone(scenario.personnes), scenario), scenario, { depuisStockage: false });
+  return normaliserDureesAcces(migrerV15versV16(migrerV14versV15(structuredClone(scenario.personnes), scenario), scenario, { depuisStockage: false }));
+}
+
+/**
+ * Aucun accès n’est illimité : un an au plus. Rattrape les données gardées avant cette règle
+ * (accès actifs sans fin ou au-delà d’un an, demandes « jusqu’au retrait ») sans rien effacer.
+ * Idempotent : à chaque lecture du stockage, et aussi sur le scénario.
+ */
+export function normaliserDureesAcces(personnes) {
+  for (const personne of personnes) {
+    for (const acces of listeAcces(personne)) {
+      const encours = acces.statut === "actif" || acces.statut === "en-attente" || acces.statut === "a-signer";
+      const trop = Number(acces.dureeJours) > DUREE_MAX_JOURS;
+      if (!encours && !trop) continue;
+      if (!acces.dureeJours && acces.dateFin && acces.dateActivation) {
+        const ecart = ecartJoursIso(acces.dateActivation, acces.dateFin);
+        if (ecart > 0) acces.dureeJours = ecart;
+      }
+      const jours = joursPlafonnes(acces.dureeJours);
+      const libelleOk = DUREES_ACCES.some(([, libelle]) => libelle === acces.duree) && !trop && acces.dureeJours;
+      acces.dureeJours = jours;
+      if (!libelleOk) acces.duree = libelleDuree(jours);
+      if (acces.statut !== "actif") continue;
+      const depuis = acces.dateActivation || acces.dateDemande || dateIsoLocale();
+      if (!acces.dateActivation) acces.dateActivation = depuis;
+      const limite = ajouterJoursIso(depuis, jours);
+      if (!acces.dateFin || String(acces.dateFin) > limite) acces.dateFin = limite;
+    }
+  }
+  return personnes;
 }
 
 // Version 15 : organisme créateur, moyen de joindre la personne de confiance, cycle de vie du compte.
@@ -154,7 +186,7 @@ export function lirePersonnes(scenario, stockage) {
           let personnes = lu.personnes;
           if (lu.version === 14) personnes = migrerV14versV15(personnes, scenario);
           if (lu.version < 16) personnes = migrerV15versV16(personnes, scenario);
-          return personnes;
+          return normaliserDureesAcces(personnes);
         }
       }
     } catch {
@@ -445,7 +477,7 @@ export function reglerPartageDocument(personnes, documentId, partage) {
   return { ok: false, erreur: "introuvable" };
 }
 
-export function reglerConsentement(personnes, personneId, cle, valeur) {
+export function reglerConsentement(personnes, personneId, cle, valeur, moment = null) {
   if (!CLES_CONSENTEMENT.includes(cle)) return { ok: false, erreur: "cle" };
   const personne = trouverPersonne(personnes, personneId);
   if (!personne) return { ok: false, erreur: "personne" };
@@ -453,8 +485,10 @@ export function reglerConsentement(personnes, personneId, cle, valeur) {
   if (cle === "partage") {
     if (valeur) {
       const equipe = assurerAccesEquipe(personne);
+      const depuis = moment?.date || dateIsoLocale();
       equipe.statut = "actif";
-      equipe.dateFin = null;
+      equipe.dateActivation = depuis;
+      fixerEcheance(equipe, depuis);
       equipe.motif = null;
       equipe.motifDetail = null;
     } else {
@@ -488,11 +522,13 @@ export function classerAcces(personne) {
   const liste = listeAcces(personne);
   const rang = (acces) => acces.dateFin || acces.dateActivation || acces.dateDemande || "";
   const tri = (a, b) => rang(b).localeCompare(rang(a));
+  const expire = (acces) => acces.statut === "inactif" && acces.motif === "expire" && !acces.renouvelePar;
   return {
     actifs: liste.filter((acces) => acces.statut === "actif").sort(tri),
     attente: liste.filter((acces) => acces.statut === "en-attente").sort(tri),
     aSigner: liste.filter((acces) => acces.statut === "a-signer").sort(tri),
-    inactifs: liste.filter((acces) => acces.statut === "inactif" && (acces.dateActivation || acces.motif)).sort(tri),
+    expires: liste.filter(expire).sort(tri),
+    inactifs: liste.filter((acces) => acces.statut === "inactif" && !expire(acces) && (acces.dateActivation || acces.motif)).sort(tri),
   };
 }
 
@@ -589,7 +625,7 @@ export function changerAcces(personnes, personneId, accesId, action, moment, det
     }
     acces.statut = "actif";
     acces.dateActivation = quand;
-    acces.dateFin = acces.dureeJours && quand ? ajouterJoursIso(quand, acces.dureeJours) : null;
+    fixerEcheance(acces, quand);
     acces.motif = null;
     acces.motifDetail = null;
     acces.motifAvant = null;
@@ -609,14 +645,17 @@ export function changerAcces(personnes, personneId, accesId, action, moment, det
     acces.dateFin = quand;
   } else if (action === "reactiver") {
     if (acces.statut !== "inactif") return { ok: false, erreur: "etat", personne };
+    // Un accès expiré ne se rouvre jamais d’un clic : il faut une nouvelle signature.
+    if (acces.motif === "expire") return { ok: false, erreur: "expire", personne };
     acces.statut = "actif";
     acces.dateActivation = quand;
-    acces.dateFin = acces.dureeJours && quand ? ajouterJoursIso(quand, acces.dureeJours) : null;
+    fixerEcheance(acces, quand);
     acces.motif = null;
     acces.motifDetail = null;
   } else if (action === "demander") {
     if (acces.statut === "actif") return { ok: false, erreur: "deja", personne };
     if (acces.statut === "en-attente") return { ok: false, erreur: "attente", personne };
+    if (acces.motif === "expire") return { ok: false, erreur: "expire", personne };
     acces.motifAvant = acces.motif;
     acces.detailAvant = acces.motifDetail;
     acces.finAvant = acces.dateFin;
@@ -1271,7 +1310,9 @@ export function lierOrganisme(personnes, personneId, champs, moment) {
     statut: "actif",
     equipeSoins: false,
     dateActivation: moment.date,
-    dateFin: null,
+    dureeJours: DUREE_MAX_JOURS,
+    duree: libelleDuree(DUREE_MAX_JOURS),
+    dateFin: ajouterJoursIso(moment.date, DUREE_MAX_JOURS),
     dateDemande: moment.date,
     motif: null,
     motifDetail: null,
@@ -2079,8 +2120,6 @@ export function accesEquipeActif(personne) {
   return etatAccesEquipe(personne) === "active";
 }
 
-const DUREE_AIDE = "Jusqu’à ce que vous le retiriez";
-
 export function aideGeneraliseeActive(personne) {
   return Boolean(personne?.aideGeneralisee?.actif);
 }
@@ -2106,7 +2145,8 @@ export function donnerAideGeneralisee(personnes, personneId, moment) {
     actif: true,
     depuis: moment?.date || "",
     heure: moment?.heure || "",
-    duree: DUREE_AIDE,
+    duree: equipe.duree || libelleDuree(DUREE_MAX_JOURS),
+    dateFin: equipe.dateFin || null,
   };
   personne.voirDemarches = true;
   memoriserEtatEquipe(personne);
@@ -2248,12 +2288,38 @@ function rappelsAutorises(personne) {
     || listeAcces(personne).some((acces) => acces.statut === "actif" && acces.rappels === true);
 }
 
+// Aucun accès n’est illimité : un an au maximum, renouvelé par une nouvelle signature.
+export const DUREE_MAX_JOURS = 365;
 export const DUREES_ACCES = [
   ["7", "7 jours"],
   ["30", "30 jours"],
   ["90", "90 jours"],
-  ["retrait", "Jusqu’au retrait"],
+  ["180", "6 mois"],
+  ["365", "1 an"],
 ];
+export const DUREE_ACCES_DEFAUT = "90";
+// Rappels avant l’échéance, en jours. Un rappel n’est envoyé que si la durée l’excède.
+export const RAPPELS_ECHEANCE_JOURS = [30, 7];
+export const DELAI_EXPIRE_BIENTOT_JOURS = 30;
+
+export function libelleDuree(jours) {
+  const nombre = joursPlafonnes(jours);
+  if (nombre === 365) return "1 an";
+  if (nombre === 180) return "6 mois";
+  return nombre === 1 ? "1 jour" : `${nombre} jours`;
+}
+
+export function joursPlafonnes(jours) {
+  const nombre = Math.round(Number(jours));
+  return Number.isFinite(nombre) && nombre > 0 ? Math.min(nombre, DUREE_MAX_JOURS) : DUREE_MAX_JOURS;
+}
+
+/** Fixe la durée (un an au plus) et la date de fin d’un accès qui commence à `depuis`. */
+function fixerEcheance(acces, depuis) {
+  acces.dureeJours = joursPlafonnes(acces.dureeJours);
+  acces.duree = libelleDuree(acces.dureeJours);
+  acces.dateFin = depuis ? ajouterJoursIso(depuis, acces.dureeJours) : null;
+}
 
 function dateIsoValide(valeur) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(valeur)) return false;
@@ -2406,6 +2472,8 @@ export function enregistrerDemandeAcces(personnes, personneId, champs, moment) {
   const motif = String(champs.motif ?? "").trim().slice(0, 240);
   if (!motif) return { ok: false, erreur: "motif" };
   const deja = consentementDejaDonne(champs.consentementDejaDonne);
+  // Un renouvellement exige une nouvelle signature : jamais « déjà donné de vive voix ».
+  if (String(champs.renouvelle ?? "").trim()) return { ok: false, erreur: "signature" };
   let consentement = null;
   if (deja) {
     const lieu = String(champs.lieu ?? "").trim().slice(0, 160);
@@ -2428,11 +2496,11 @@ export function enregistrerDemandeAcces(personnes, personneId, champs, moment) {
     precision: couverture.precision,
     motifDemande: motif,
     duree: duree[1],
-    dureeJours: duree[0] === "retrait" ? null : Number(duree[0]),
+    dureeJours: Number(duree[0]),
     statut: consentement ? "actif" : "en-attente",
     equipeSoins: false,
     dateActivation: consentement ? consentement.date : null,
-    dateFin: consentement && duree[0] !== "retrait" ? ajouterJoursIso(consentement.date, Number(duree[0])) : null,
+    dateFin: consentement ? ajouterJoursIso(consentement.date, Number(duree[0])) : null,
     dateDemande: quand,
     motif: null,
     motifDetail: null,
@@ -2520,11 +2588,11 @@ function accesConsentement({
     precision: precision || "",
     motifDemande: motif,
     duree: duree[1],
-    dureeJours: duree[0] === "retrait" ? null : Number(duree[0]),
+    dureeJours: Number(duree[0]),
     statut,
     equipeSoins: false,
     dateActivation: statut === "actif" ? (consentement?.date || quand) : null,
-    dateFin: statut === "actif" && duree[0] !== "retrait" && consentement?.date
+    dateFin: statut === "actif" && consentement?.date
       ? ajouterJoursIso(consentement.date, Number(duree[0]))
       : null,
     dateDemande: quand,
@@ -2548,7 +2616,7 @@ export function deposerConsentementSigne(personnes, personneId, champs, moment) 
   if (contenu.length > 1600000) return { ok: false, erreur: "taille" };
   const portee = lirePortee(champs);
   if (!portee.ok) return portee;
-  const duree = lireDureeAcces(champs.duree || "retrait");
+  const duree = lireDureeAcces(champs.duree);
   if (!duree) return { ok: false, erreur: "duree" };
   const lieu = String(champs.lieu ?? "").trim().slice(0, 160);
   const date = String(champs.date ?? "").trim();
@@ -2556,6 +2624,8 @@ export function deposerConsentementSigne(personnes, personneId, champs, moment) 
   const note = String(champs.note ?? "").trim().slice(0, 400);
   if (!lieu || !dateIsoValide(date) || !heureIsoValide(heure)) return { ok: false, erreur: "consentement" };
   const demandeur = lireOrganismeAcces(champs);
+  const relance = lireRelance(personne, champs, { date: moment?.date || date }, demandeur);
+  if (!relance.ok) return relance;
   const documentId = nouvelId("document");
   const accesId = nouvelId("acces");
   const mime = mimeContenu(contenu);
@@ -2592,8 +2662,9 @@ export function deposerConsentementSigne(personnes, personneId, champs, moment) 
   if (!Array.isArray(personne.documents)) personne.documents = [];
   personne.documents.unshift(document);
   listeAcces(personne).unshift(acces);
-  journaliserAcces(personne, acces, "demande", { date, heure }, { par: "intervenant" });
+  journaliserAcces(personne, acces, "demande", { date, heure }, { par: "intervenant", objet: relance.ancien ? "Renouvellement" : null });
   journaliserAcces(personne, acces, "acceptation", { date, heure }, { par: "usager" });
+  if (relance.ancien) lierRenouvellement(personne, relance.ancien, acces, { date, heure }, "intervenant");
   return { ok: true, personne, acces, document };
 }
 
@@ -2609,6 +2680,8 @@ export function envoyerFormulaireConsentement(personnes, personneId, champs, mom
   const quand = moment?.date || "";
   if (!dateIsoValide(quand)) return { ok: false, erreur: "moment" };
   const demandeur = lireOrganismeAcces(champs);
+  const relance = lireRelance(personne, champs, moment, demandeur);
+  if (!relance.ok) return relance;
   const acces = accesConsentement({
     id: nouvelId("acces"),
     ...demandeur,
@@ -2623,9 +2696,175 @@ export function envoyerFormulaireConsentement(personnes, personneId, champs, mom
     consentement: null,
   });
   acces.formulaire = true;
+  if (relance.ancien) acces.renouvelle = relance.ancien.id;
   listeAcces(personne).unshift(acces);
-  journaliserAcces(personne, acces, "demande", { date: quand, heure: moment?.heure || "00:00" }, { par: "intervenant" });
+  journaliserAcces(personne, acces, "demande", { date: quand, heure: moment?.heure || "00:00" }, { par: "intervenant", objet: relance.ancien ? "Renouvellement" : null });
   return { ok: true, personne, acces };
+}
+
+/**
+ * Relance d’un accès expiré par l’équipe : seul un intervenant en emploi, lié au dossier, le fait,
+ * pour l’organisme de l’accès expiré. Toujours une nouvelle signature (jamais « de vive voix »).
+ */
+function lireRelance(personne, champs, moment, demandeur) {
+  const id = String(champs.renouvelle ?? "").trim();
+  if (!id) return { ok: true, ancien: null };
+  const ancien = listeAcces(personne).find((item) => item.id === id);
+  if (!ancien || ancien.renouvelePar || etatEcheance(ancien, moment?.date) !== "expire") return { ok: false, erreur: "relance" };
+  if (consentementDejaDonne(champs.consentementDejaDonne)) return { ok: false, erreur: "signature" };
+  const membre = trouverIntervenant(PERSONNEL_DEMO(), { id: String(champs.intervenantId ?? "") });
+  const lie = emploiActif(membre)
+    && (peutAgirSurCompte(personne, membre.id, moment?.date || "", PERSONNEL_DEMO()) || membre.organisme === ancien.organisme);
+  if (!lie || demandeur?.organisme !== ancien.organisme || membre.organisme !== ancien.organisme) return { ok: false, erreur: "inactif" };
+  return { ok: true, ancien };
+}
+
+/** Le nouveau consentement signé remplace l’ancien, qui reste dans l’historique. */
+function lierRenouvellement(personne, ancien, nouveau, moment, par) {
+  nouveau.renouvelle = ancien.id;
+  ancien.renouvelePar = nouveau.id;
+  if (ancien.statut === "actif") {
+    ancien.statut = "inactif";
+    ancien.motif = "renouvele";
+    ancien.motifDetail = "Renouvelé";
+    if (!ancien.dateFin || String(ancien.dateFin) > moment.date) ancien.dateFin = moment.date;
+  }
+  if (ancien.equipeSoins) {
+    ancien.equipeSoins = false;
+    nouveau.equipeSoins = true;
+    nouveau.intervenants = structuredClone(ancien.intervenants || []);
+    personne.consentements.partage = true;
+    memoriserEtatEquipe(personne);
+    noterAcces(personne, moment, "Accès donné à l’équipe d’accompagnement");
+  }
+  journaliserAcces(personne, nouveau, "renouvellement", moment, { par });
+}
+
+/**
+ * L’usager renouvelle par le lien du rappel, avant l’échéance : il choisit la durée (un an au plus)
+ * et arrive à l’écran de signature, le même que pour le premier consentement.
+ * Rien n’est prolongé tant qu’il n’a pas signé.
+ */
+export function preparerRenouvellementUsager(personnes, personneId, accesId, champs, moment) {
+  const personne = trouverPersonne(personnes, personneId);
+  if (!personne) return { ok: false, erreur: "personne" };
+  const ancien = listeAcces(personne).find((item) => item.id === accesId);
+  if (!ancien) return { ok: false, erreur: "introuvable" };
+  if (ancien.statut !== "actif" || ancien.renouvelePar || etatEcheance(ancien, moment?.date) === "expire") return { ok: false, erreur: "expire" };
+  const duree = lireDureeAcces(champs?.duree);
+  if (!duree) return { ok: false, erreur: "duree" };
+  const quand = moment?.date || "";
+  if (!dateIsoValide(quand)) return { ok: false, erreur: "moment" };
+  let acces = listeAcces(personne).find((item) => item.statut === "a-signer" && item.renouvelle === ancien.id);
+  if (acces) {
+    acces.duree = duree[1];
+    acces.dureeJours = Number(duree[0]);
+    return { ok: true, personne, acces, reprise: true };
+  }
+  const elements = [...modulesDeAcces(ancien)];
+  acces = accesConsentement({
+    id: nouvelId("acces"),
+    organisme: ancien.organisme,
+    contact: ancien.contact,
+    intervenantId: ancien.intervenantId,
+    intervenantRole: ancien.intervenantRole,
+    parEquipe: ancien.parEquipe,
+    portee: ancien.equipeSoins ? phraseModules(elements) : ancien.portee,
+    elements,
+    complet: ancien.equipeSoins ? false : ancien.complet,
+    precision: ancien.precision,
+    motif: ancien.motifDemande || "Accompagnement",
+    duree,
+    quand,
+    statut: "a-signer",
+    consentement: null,
+  });
+  acces.formulaire = true;
+  acces.renouvelle = ancien.id;
+  acces.renouvelleParUsager = true;
+  listeAcces(personne).unshift(acces);
+  return { ok: true, personne, acces, reprise: false };
+}
+
+function phraseDelai(restants) {
+  if (restants <= 0) return "aujourd’hui";
+  if (restants === 1) return "demain";
+  return `dans ${restants} jours`;
+}
+
+/**
+ * Évaluation des échéances d’accès, au chargement, au retour sur l’onglet et toutes les heures
+ * (comme le cycle de vie des comptes). Sans serveur ni coût :
+ * - un accès dont la date de fin est passée devient « expiré » ;
+ * - 30 jours puis 7 jours avant la fin, un message d’Unira arrive dans le Courriel de l’usager,
+ *   avec le lien de renouvellement. Un rappel n’est envoyé que si la durée l’excède.
+ * Idempotent : chaque rappel n’est envoyé qu’une fois.
+ */
+export function evaluerEcheancesAcces(personnes, moment) {
+  const faites = [];
+  const aujourdhui = moment?.date || "";
+  if (!dateIsoValide(aujourdhui)) return faites;
+  for (const personne of personnes) {
+    for (const acces of [...listeAcces(personne)]) {
+      if (acces.statut !== "actif" || !acces.dateFin) continue;
+      if (etatEcheance(acces, aujourdhui) === "expire") {
+        acces.statut = "inactif";
+        acces.motif = "expire";
+        acces.motifDetail = "Expiré";
+        if (acces.equipeSoins) {
+          personne.consentements.partage = false;
+          for (const document of personne.documents || []) document.partage = false;
+          if (personne.aideGeneralisee) personne.aideGeneralisee.actif = false;
+          memoriserEtatEquipe(personne);
+          noterAcces(personne, moment, "Accès de l’équipe d’accompagnement expiré");
+        }
+        faites.push({ personne: personne.id, acces: acces.id, type: "expiration" });
+        continue;
+      }
+      const restants = ecartJoursIso(aujourdhui, acces.dateFin);
+      const duree = acces.dureeJours || ecartJoursIso(acces.dateActivation || aujourdhui, acces.dateFin);
+      const dus = RAPPELS_ECHEANCE_JOURS.filter((palier) => restants <= palier && duree > palier);
+      if (!dus.length) continue;
+      const envoyes = acces.rappelsEcheance && typeof acces.rappelsEcheance === "object" ? acces.rappelsEcheance : {};
+      const palier = Math.min(...dus);
+      const aEnvoyer = !envoyes[palier];
+      acces.rappelsEcheance = { ...envoyes, ...Object.fromEntries(dus.map((jours) => [jours, envoyes[jours] || aujourdhui])) };
+      if (!aEnvoyer) continue;
+      deposerRappelEcheance(personne, acces, restants, moment);
+      faites.push({ personne: personne.id, acces: acces.id, type: "rappel", palier });
+    }
+  }
+  return faites;
+}
+
+function deposerRappelEcheance(personne, acces, restants, moment) {
+  const qui = acces.equipeSoins ? libelleEquipe(acces.organisme) : (acces.contact ? `${acces.contact} (${acces.organisme})` : acces.organisme);
+  const modules = phraseModules(modulesDeAcces(acces));
+  const texte = [
+    `Bonjour ${personne.prenom},`,
+    `L’accès de ${qui} se termine le ${formaterDateLongue(acces.dateFin)}.`,
+    `Modules : ${modules}.`,
+  ].join("\n\n");
+  const courriel = {
+    id: nouvelId("courriel"),
+    dossier: "recus",
+    auteurNom: "Unira",
+    expediteur: "avis@unira.exemple",
+    destinataire: personne.courriel || "",
+    objet: `Un accès se termine ${phraseDelai(restants)}`,
+    texte,
+    apercu: texte.replace(/\s+/g, " ").slice(0, 140),
+    date: moment.date,
+    heure: moment.heure || "00:00",
+    lu: false,
+    fil: nouvelId("fil"),
+    enReponseA: null,
+    pieces: [],
+    lien: { libelle: "Renouveler l’accès", href: `#/membre/acces/renouveler/${acces.id}` },
+  };
+  if (!Array.isArray(personne.courriels)) personne.courriels = [];
+  personne.courriels.unshift(courriel);
+  return courriel;
 }
 
 function normaliserTraits(valeur) {
@@ -2663,6 +2902,13 @@ export async function signerConsentement(personnes, personneId, accesId, champs,
   if (!personne) return { ok: false, erreur: "personne" };
   const acces = listeAcces(personne).find((item) => item.id === accesId);
   if (!acces || acces.statut !== "a-signer") return { ok: false, erreur: "etat" };
+  if (acces.renouvelle && acces.renouvelleParUsager === true) {
+    // Par le lien du rappel, seulement avant l’échéance : passé ce jour, c’est l’équipe qui relance.
+    const ancien = listeAcces(personne).find((item) => item.id === acces.renouvelle);
+    if (!ancien || ancien.statut !== "actif" || etatEcheance(ancien, moment?.date) === "expire" || ancien.renouvelePar) {
+      return { ok: false, erreur: "expire" };
+    }
+  }
   const signature = signatureValide(champs || {});
   if (!signature.ok) return signature;
   const date = String(moment?.date ?? "").trim();
@@ -2712,7 +2958,7 @@ export async function signerConsentement(personnes, personneId, accesId, champs,
   personne.documents.unshift(document);
   acces.statut = "actif";
   acces.dateActivation = date;
-  acces.dateFin = acces.dureeJours ? ajouterJoursIso(date, acces.dureeJours) : null;
+  fixerEcheance(acces, date);
   acces.motif = null;
   acces.motifDetail = null;
   acces.documentId = documentId;
@@ -2726,5 +2972,9 @@ export async function signerConsentement(personnes, personneId, accesId, champs,
     mode: champs.surPlace ? "signature-sur-place" : "signature",
   };
   journaliserAcces(personne, acces, "acceptation", { date, heure }, { par: "usager" });
+  if (acces.renouvelle) {
+    const ancien = listeAcces(personne).find((item) => item.id === acces.renouvelle);
+    if (ancien) lierRenouvellement(personne, ancien, acces, { date, heure }, "usager");
+  }
   return { ok: true, personne, acces, document, empreinte: pdf.empreinte };
 }

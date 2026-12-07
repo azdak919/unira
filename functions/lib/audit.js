@@ -30,6 +30,10 @@ export const ACTIONS_AUDIT = {
   enregistrer_reglages: "Réglages modifiés",
   reinitialiser_reglages: "Réglages rétablis",
   supprimer_signalement: "Signalement supprimé",
+  traiter_signalement: "Signalement marqué traité",
+  rouvrir_signalement: "Signalement remis à traiter",
+  purger_liens: "Liens anciens purgés",
+  enregistrer_cycle: "Délais d’inactivité modifiés",
   desactivation_inactivite: "Désactivé faute d’utilisation",
   suppression_automatique: "Supprimé par le cycle de vie",
 };
@@ -58,6 +62,10 @@ export const CHAMPS_AUDIT = {
   module_documents: "Module Documents",
   module_demandes: "Module Demandes",
   module_formulaires: "Module Formulaires",
+  supprimes: "Éléments supprimés",
+  rappel_jours: "Rappel (jours)",
+  desactivation_jours: "Désactivation (jours)",
+  archivage_mois: "Suppression (mois)",
 };
 
 export const REQUETE_AUDIT = `CREATE TABLE IF NOT EXISTS audit_admin (

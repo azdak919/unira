@@ -281,6 +281,9 @@ Détails et références : [docs/journal-acces.md](docs/journal-acces.md).
 - Le moteur (`js/acces-modules.js`) ne laisse voir à un intervenant que les modules accordés ; les écrans de l’intervenant passent par lui.
 - Journal des accès de l’usager (`js/journal-acces.js`) : chronologique inverse, filtrable, chaîné par empreintes SHA-256, entrées figées, accès inhabituels marqués. Test de détection d’altération : `test/journal-acces.test.js`.
 - Stockage de démo en version 16, avec migration depuis 14 et 15.
+- Durée des accès (décision de Charles, 6 décembre 2026) : aucun accès n’est illimité. Durées : 7 jours, 30 jours, 90 jours, 6 mois, 1 an (maximum, vérifié par le magasin de données de la démo, comme la signature). `normaliserDureesAcces` ramène à un an au plus les accès existants, à chaque lecture du stockage, sans toucher à l’historique.
+- Renouvellement par étapes : 30 jours puis 7 jours avant la fin, un message d’Unira arrive dans le Courriel de l’usager (jamais dans un courriel externe), avec le lien `#/membre/acces/renouveler/…`. L’usager choisit la durée (un an au plus) puis signe à nouveau, par l’écran de signature du premier consentement : nouvelle entrée signée, datée, journalisée ; l’ancienne reste dans l’historique. Passé la date de fin, le lien ne renouvelle plus : seul un intervenant en emploi, lié au dossier, relance par « Demander un consentement » (jamais « déjà donné de vive voix »). Aucun renouvellement d’un clic.
+- Tâche planifiée gratuite : `evaluerEcheancesAcces` (expiration et rappels, idempotente) tourne au chargement, au retour sur l’onglet et toutes les heures, comme le cycle de vie des comptes, et dans `scripts/cycle-vie-quotidien.mjs` (flux de travail GitHub gratuit). En production : la même fonction dans la tâche planifiée du serveur au Québec. Aucun Cron Trigger Cloudflare, aucun coût.
 
 ### Cible de production (pas encore en place)
 

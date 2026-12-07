@@ -12,6 +12,7 @@ export const ACTIONS_JOURNAL = {
   acceptation: "Acceptation",
   refus: "Refus",
   retrait: "Retrait",
+  renouvellement: "Renouvellement",
   equipe: "Équipe",
 };
 

@@ -9,7 +9,7 @@
 
 import { readFileSync } from "node:fs";
 
-import { ancrerScenario, dateIsoLocale, evaluerCycleVie, personnesInitiales } from "../js/store.js";
+import { ancrerScenario, dateIsoLocale, evaluerCycleVie, evaluerEcheancesAcces, personnesInitiales } from "../js/store.js";
 
 const brut = JSON.parse(readFileSync(new URL("../data/scenario.json", import.meta.url), "utf8"));
 const jour = /^\d{4}-\d{2}-\d{2}$/.test(process.argv[2] || "") ? process.argv[2] : dateIsoLocale();
@@ -17,7 +17,10 @@ const scenario = ancrerScenario(brut, dateIsoLocale());
 const personnes = personnesInitiales(scenario);
 const faites = evaluerCycleVie(personnes, { date: jour, heure: "04:00" });
 
+const echeances = evaluerEcheancesAcces(personnes, { date: jour, heure: "04:00" });
+
 console.log(`Cycle de vie — ${jour} — ${personnes.length} comptes, ${faites.length} transition(s)`);
+for (const echeance of echeances) console.log(`- ${echeance.personne} : accès ${echeance.acces}, ${echeance.type === "rappel" ? `rappel (${echeance.palier} jours)` : "expiré"}`);
 for (const entree of faites) console.log(`- ${entree.personne} : ${entree.type} (${entree.date})`);
 for (const personne of personnes) {
   for (const avis of personne.cycleVie.avis.filter((item) => item.date === jour)) {

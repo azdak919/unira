@@ -21,11 +21,18 @@ export const BOUTONS_CONSENTEMENT = {
   deja: "Enregistrer le consentement",
 };
 
-export function htmlRecueilConsentement({ personneId, date, heure = "", durees, motifs, organisme = "", icone = null, reglages = null }) {
-  const dureeOptions = durees.map(([id, libelle]) => (
-    `<option value="${echapper(id)}"${id === "retrait" ? " selected" : ""}>${echapper(libelle)}</option>`
+/** Menu Durée : composant Material Web. Les valeurs sont des nombres de jours, un an au plus. */
+export function htmlSelectDuree({ id = "consentement-duree", durees, defaut }) {
+  const options = durees.map(([valeur, libelle]) => (
+    `<md-select-option value="${echapper(valeur)}"${valeur === defaut ? " selected" : ""}><div slot="headline">${echapper(libelle)}</div></md-select-option>`
   )).join("");
-  const modes = MODES_CONSENTEMENT.map(([id, libelle, aide], indice) => `<label class="ligne-choix mode-consentement" for="mode-${id}">
+  return `<md-outlined-select id="${echapper(id)}" name="duree" label="Durée" class="select-duree" value="${echapper(defaut)}" data-select-duree>${options}</md-outlined-select>`;
+}
+
+export function htmlRecueilConsentement({ personneId, date, heure = "", durees, dureeDefaut = "90", motifs, organisme = "", icone = null, reglages = null, renouvelle = null }) {
+  // Un renouvellement exige une nouvelle signature : pas de « déjà donné de vive voix ».
+  const permis = MODES_CONSENTEMENT.filter(([id]) => !(renouvelle && id === "deja"));
+  const modes = permis.map(([id, libelle, aide], indice) => `<label class="ligne-choix mode-consentement" for="mode-${id}">
           <input type="radio" name="mode" id="mode-${id}" value="${id}"${indice === 0 ? " checked" : ""} data-mode-consentement>
           <span><strong>${echapper(libelle)}</strong><br><span class="meta">${echapper(aide)}</span></span>
         </label>`).join("");
@@ -33,11 +40,11 @@ export function htmlRecueilConsentement({ personneId, date, heure = "", durees, 
     <form class="recueil-carte" id="form-consentement" data-action="consentement" novalidate ${SANS_GESTIONNAIRE}>
       <h2 id="recueil-titre">Demander un consentement</h2>
       <input type="hidden" name="personne" value="${echapper(personneId)}">
+      ${renouvelle ? `<input type="hidden" name="renouvelle" value="${echapper(renouvelle.accesId)}">` : ""}
       ${htmlAccesCouverts({ nom: "acces", legende: "Modules", icone, reglages })}
       ${organisme ? htmlEquipeOrganisme({ organisme }) : ""}
-      <div class="field">
-        <label for="consentement-duree">Durée</label>
-        <select id="consentement-duree" name="duree" ${SANS_GESTIONNAIRE}>${dureeOptions}</select>
+      <div class="field field-duree">
+        ${htmlSelectDuree({ durees, defaut: dureeDefaut })}
       </div>
       ${htmlCases({ nom: "motif", legende: "Motif", options: motifs })}
       <fieldset class="choix-groupe modes-consentement">
@@ -105,7 +112,7 @@ function paragraphes(texte) {
     .join("");
 }
 
-export function htmlEcranSignature({ acces, personneNom, personneId = "", surPlace = false, titreDansEntete = false }) {
+export function htmlEcranSignature({ acces, personneNom, personneId = "", surPlace = false, titreDansEntete = false, renouvellement = false }) {
   const texte = texteConsentement({
     personne: personneNom,
     organisme: acces.organisme,
@@ -147,7 +154,7 @@ export function htmlEcranSignature({ acces, personneNom, personneId = "", surPla
       </fieldset>
       <p class="meta" id="signature-aide">Tracez votre signature, ou confirmez votre nom, pour continuer.</p>
       <span class="field-error" id="erreur-signature" hidden></span>
-      <div class="actions"><button class="btn primary" type="submit" id="signer-accorder" disabled>Signer et accorder l’accès</button>${surPlace ? `<button type="button" class="btn" data-annuler-sur-place="${echapper(acces.id)}" data-personne="${echapper(personneId)}">Annuler, la personne ne signe pas</button>` : ""}</div>
+      <div class="actions"><button class="btn primary" type="submit" id="signer-accorder" disabled>${renouvellement ? "Signer et renouveler l’accès" : "Signer et accorder l’accès"}</button>${surPlace ? `<button type="button" class="btn" data-annuler-sur-place="${echapper(acces.id)}" data-personne="${echapper(personneId)}">Annuler, la personne ne signe pas</button>` : ""}</div>
     </form>
   </article>`;
 }

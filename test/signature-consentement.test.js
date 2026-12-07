@@ -49,7 +49,7 @@ test("le dépôt d’un document de consentement signé active l’accès et le 
     fichier: "consentement.pdf",
     contenu: pdfMinimal,
     elements: ["courrier"],
-    duree: "retrait",
+    duree: "365",
     lieu: "Comptoir",
     date: "2026-12-03",
   }, moment);
@@ -60,7 +60,7 @@ test("le dépôt d’un document de consentement signé active l’accès et le 
     fichier: "",
     contenu: "",
     elements: ["courrier"],
-    duree: "retrait",
+    duree: "365",
     lieu: "Comptoir",
     date: "2026-12-03",
   }, moment);
@@ -72,7 +72,7 @@ test("le dépôt d’un document de consentement signé active l’accès et le 
     contenu: pdfMinimal,
     elements: ["autre"],
     precision: "",
-    duree: "retrait",
+    duree: "365",
     lieu: "Comptoir",
     date: "2026-12-03",
   }, moment);
@@ -95,7 +95,7 @@ test("le dépôt d’un document de consentement signé active l’accès et le 
     contenu: pdfMinimal,
     elements: ["courrier", "autre"],
     precision: "Rappels choisis",
-    duree: "retrait",
+    duree: "365",
     lieu: "Maison des Berges — accueil",
     date: "2026-12-03",
     heure: "14:30",
@@ -105,7 +105,7 @@ test("le dépôt d’un document de consentement signé active l’accès et le 
   }, moment);
   assert.equal(resultat.ok, true);
   assert.equal(resultat.acces.statut, "actif");
-  assert.equal(resultat.acces.duree, "Jusqu’au retrait");
+  assert.equal(resultat.acces.duree, "1 an");
   assert.equal(resultat.acces.documentId, resultat.document.id);
   assert.equal(resultat.document.consentementAcces, true);
   assert.equal(resultat.document.contenuLocal, pdfMinimal);
@@ -162,7 +162,7 @@ test("la signature manuscrite produit un PDF horodaté et une empreinte SHA-256"
   const personnes = personneMathieu();
   const envoi = envoyerFormulaireConsentement(personnes, "mathieu", {
     elements: ["courrier", "papiers"],
-    duree: "retrait",
+    duree: "365",
     motif: "Suivi administratif",
     organisme: "Maison des Berges",
     contact: "Samira Nguyen",
@@ -211,7 +211,7 @@ test("la signature manuscrite produit un PDF horodaté et une empreinte SHA-256"
     organisme: "Maison des Berges",
     intervenant: "Samira Nguyen",
     acces: "Courrier et papiers",
-    duree: "Jusqu’au retrait",
+    duree: "1 an",
     motif: "Suivi administratif",
     date: "2026-12-03",
     heure: "14:30",
@@ -224,13 +224,13 @@ test("la signature manuscrite produit un PDF horodaté et une empreinte SHA-256"
     personne: "Mathieu Bérubé",
     organisme: "Maison des Berges",
     acces: "Courrier et papiers",
-    duree: "Jusqu’au retrait",
+    duree: "1 an",
   }), /n’est pas une procuration/);
   assert.match(texteConsentement({
     personne: "Mathieu Bérubé",
     organisme: "Maison des Berges",
     acces: "Courrier et papiers",
-    duree: "Jusqu’au retrait",
+    duree: "1 an",
   }), /en tout temps/);
 });
 
@@ -293,7 +293,7 @@ test("le retrait d’un accès signé garde le PDF et l’empreinte", async () =
   const personnesEquipe = personneMathieu();
   const envoiEquipe = envoyerFormulaireConsentement(personnesEquipe, "mathieu", {
     elements: ["courrier"],
-    duree: "retrait",
+    duree: "365",
     motif: "Courrier",
     organisme: "Maison des Berges",
     contact: "Samira Nguyen",
@@ -343,7 +343,7 @@ test("l’interface nomme le dépôt, l’envoi et la signature sans anglicisme"
       organisme: "Maison des Berges",
       contact: "Samira Nguyen",
       portee: "Courrier et papiers",
-      duree: "Jusqu’au retrait",
+      duree: "1 an",
       motifDemande: "Suivi administratif",
     },
   });
@@ -357,7 +357,7 @@ test("l’interface nomme le dépôt, l’envoi et la signature sans anglicisme"
       organisme: "Maison des Berges",
       contact: "Samira Nguyen",
       portee: "Courrier et papiers",
-      duree: "Jusqu’au retrait",
+      duree: "1 an",
       motifDemande: "Suivi administratif",
     },
     titreDansEntete: true,

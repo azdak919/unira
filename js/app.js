@@ -62,6 +62,9 @@ import {
   dateIsoLocale,
   heureIsoLocale,
   DUREES_ACCES,
+  DUREE_ACCES_DEFAUT,
+  evaluerEcheancesAcces,
+  preparerRenouvellementUsager,
   ajouterUsager,
   enregistrerDemandeAcces,
   deposerConsentementSigne,
@@ -230,7 +233,7 @@ import {
   lireEquipe,
 } from "./choix.js";
 import { htmlCarteAccesIntervenant, htmlCarteAccesMembre, htmlJournal } from "./acces-ui.js";
-import { IDS_MODULES, modulesDeAcces, phraseModules } from "./acces-modules.js";
+import { IDS_MODULES, etatEcheance, modulesDeAcces, phraseModules } from "./acces-modules.js";
 import {
   PARTIES_DOSSIER,
   VUES_SANS_USAGER,
@@ -292,7 +295,7 @@ import {
 } from "./brouillons-saisie.js";
 import { coffreResteOuvert, htmlCoffreVerrouille, motFourni } from "./coffre.js";
 import { brancherCanevas, remplacerApercuFichier } from "./canevas-signature.js";
-import { basculerModeConsentement, htmlEcranSignature, htmlPieceSignee, htmlRecueilConsentement } from "./consentement-ui.js";
+import { basculerModeConsentement, htmlEcranSignature, htmlPieceSignee, htmlRecueilConsentement, htmlSelectDuree } from "./consentement-ui.js";
 import {
   assurerParcours,
   declinerQuestion,
@@ -541,6 +544,7 @@ function normaliserRoute(role, vue, reste) {
       return { vue, sous, id: null };
     }
     if (vue === "acces" && reste[0] === "signer") return { vue, sous: "signer", id: reste[1] || null };
+    if (vue === "acces" && reste[0] === "renouveler") return { vue, sous: "renouveler", id: reste[1] || null };
     if (vue === "acces" && reste[0] === "journal") return { vue, sous: "journal", id: reste[1] || null };
     if (vue === "parcours") return { vue, sous: reste[0] === "echelle" ? "echelle" : null, id: null };
     if (vue === "support") return { vue, sous: reste[0] || null, id: null };
@@ -638,19 +642,6 @@ function phrasePour(acces, personne) {
     .replace("Documents que la personne choisit, un à un, et le suivi administratif", "Les documents que vous choisissez");
 }
 
-function phraseDuree(acces, role) {
-  if (acces.statut === "actif" || acces.statut === "en-attente") {
-    const depuis = acces.dateActivation ? `Depuis ${formaterAvecArticle(acces.dateActivation)}` : "";
-    const suite = role === "intervenant" ? "Jusqu’à un retrait." : "Jusqu’à ce que vous le retiriez";
-    return depuis ? `${depuis} · ${suite}` : suite;
-  }
-  if (acces.dateActivation && acces.dateFin) {
-    return `Du ${formaterMoment(acces.dateActivation)} au ${formaterMoment(acces.dateFin)}`;
-  }
-  if (acces.dateFin) return `Terminé ${formaterAvecArticle(acces.dateFin)}`;
-  return role === "intervenant" ? "Jusqu’à un retrait." : "Jusqu’à ce que vous le retiriez";
-}
-
 function boutonsAcces(acces, personneId, role) {
   const base = `data-personne="${echapper(personneId)}" data-acces-id="${echapper(acces.id)}"`;
   if (acces.statut === "a-signer") {
@@ -666,6 +657,7 @@ function boutonsAcces(acces, personneId, role) {
     if (acces.statut === "en-attente") {
       return `<button type="button" class="btn primary acces-bouton" data-acces-action="autoriser" ${base}>Accepter</button><button type="button" class="btn acces-bouton" data-acces-action="refuser" ${base}>Refuser</button>`;
     }
+    if (etatEcheance(acces, scenario.aujourdhui) === "expire") return "";
     return `<button type="button" class="btn primary acces-bouton" data-acces-action="reactiver" ${base}>Redonner l’accès</button>`;
   }
   if (acces.statut === "actif" && (acces.equipeSoins || acces.elements || acces.consentement)) {
@@ -673,6 +665,9 @@ function boutonsAcces(acces, personneId, role) {
   }
   if (acces.statut === "en-attente") {
     return `<button type="button" class="btn acces-bouton" data-acces-action="annuler" ${base}>Annuler la demande</button>`;
+  }
+  if (etatEcheance(acces, scenario.aujourdhui) === "expire") {
+    return `<button type="button" class="btn primary acces-bouton" data-relancer-acces="${echapper(acces.id)}" data-personne="${echapper(personneId)}">Relancer</button>`;
   }
   if (acces.statut === "inactif") {
     return `<button type="button" class="btn primary acces-bouton" data-acces-action="demander" ${base}>Demander l’accès</button>`;
@@ -708,8 +703,8 @@ function pieceAcces(acces, personne) {
 }
 
 function carteAcces(acces, personne, role) {
-  if (role === "membre") return htmlCarteAccesMembre(acces, personne, { icone, piece: pieceAcces(acces, personne) });
-  return htmlCarteAccesIntervenant(acces, { icone, actions: boutonsAcces(acces, personne.id, role) });
+  if (role === "membre") return htmlCarteAccesMembre(acces, personne, { icone, piece: pieceAcces(acces, personne), aujourdhui: scenario.aujourdhui });
+  return htmlCarteAccesIntervenant(acces, { icone, actions: boutonsAcces(acces, personne.id, role), aujourdhui: scenario.aujourdhui });
 }
 
 function apercuDemandesQuebec(personne) {
@@ -804,12 +799,29 @@ function vueSignatureMembre(personne, accesId) {
   if (!acces) {
     return `<p class="notice">Aucun formulaire à signer.</p><p class="fil"><a href="#/membre/acces">Retour aux accès</a></p>`;
   }
-  return htmlEcranSignature({ acces, personneNom: nomComplet(personne), titreDansEntete: true });
+  return htmlEcranSignature({ acces, personneNom: nomComplet(personne), titreDansEntete: true, renouvellement: Boolean(acces.renouvelle) });
+}
+
+// Lien du rappel : l’usager choisit la durée (un an au plus), puis signe à nouveau. Seulement avant l’échéance.
+function vueRenouvellementMembre(personne, accesId) {
+  const acces = listeAcces(personne).find((item) => item.id === accesId);
+  const retour = `<p class="fil"><a href="#/membre/acces">Retour aux accès</a></p>`;
+  if (!acces || acces.statut !== "actif" || acces.renouvelePar) {
+    return `<p class="notice">Aucun accès à renouveler.</p>${retour}`;
+  }
+  if (etatEcheance(acces, scenario.aujourdhui) === "expire") return `<div class="pile">${carteAcces(acces, personne, "membre")}</div>${retour}`;
+  return `${retour}<form class="panel renouvellement-acces" id="form-renouvellement" data-action="renouveler-acces" novalidate ${SANS_GESTIONNAIRE}>
+    <input type="hidden" name="acces" value="${echapper(acces.id)}">
+    ${htmlCarteAccesIntervenant(acces, { icone, aujourdhui: scenario.aujourdhui })}
+    <div class="field field-duree">${htmlSelectDuree({ id: "renouvellement-duree", durees: DUREES_ACCES, defaut: "365" })}</div>
+    <div class="actions"><button class="btn primary" type="submit">Lire et signer</button></div>
+  </form>`;
 }
 
 function vueAccesMembre(personne) {
   const route = lireRoute();
   if (route.sous === "signer") return vueSignatureMembre(personne, route.id);
+  if (route.sous === "renouveler") return vueRenouvellementMembre(personne, route.id);
   if (route.sous === "journal") return vueJournalMembre(personne, route.id ? decodeURIComponent(route.id) : "");
   const comptes = classerAcces(personne);
   const aDecider = [
@@ -819,7 +831,7 @@ function vueAccesMembre(personne) {
   const blocDecider = aDecider
     ? `<section class="section acces-section" id="a-decider"><h2>À décider</h2><div class="pile">${aDecider}</div></section>`
     : "";
-  const actifs = comptes.actifs.map((acces) => carteAcces(acces, personne, "membre")).join("");
+  const actifs = [...comptes.actifs, ...(comptes.expires || [])].map((acces) => carteAcces(acces, personne, "membre")).join("");
   const quiVoit = `<section class="section acces-section" id="qui-voit-quoi-resume"><h2>Qui voit quoi</h2><div class="pile">${actifs || `<p class="empty-state">Aucun accès en cours.</p>`}</div>${actifs ? barreRetrait() : ""}</section>`;
   const passes = comptes.inactifs.map((acces) => carteAcces(acces, personne, "membre")).join("");
   return `<nav class="acces-haut" aria-label="Accès"><a class="btn lien-journal" href="#/membre/acces/journal">${icone("journal")}<span>Journal</span></a></nav>
@@ -858,11 +870,13 @@ function vueAccesIntervenant(personne) {
   const cartes = (liste) => visibles(liste).map((acces) => carteAcces(acces, personne, "intervenant")).join("");
   const enAttente = `${cartes(comptes.aSigner || [])}${cartes(comptes.attente)}`;
   const actifs = cartes(comptes.actifs);
+  const expires = cartes(comptes.expires || []);
   const passes = cartes(comptes.inactifs);
-  const corps = !enAttente && !actifs && !passes
+  const corps = !enAttente && !actifs && !expires && !passes
     ? `<p class="empty-state">Aucun accès pour le moment.</p>`
     : `${enAttente ? `<h2>En attente</h2><div class="pile">${enAttente}</div>` : ""}
       ${actifs ? `<h2>En cours</h2><div class="pile">${actifs}</div>` : ""}
+      ${expires ? `<h2>Expirés</h2><div class="pile">${expires}</div>` : ""}
       ${passes ? `<details class="replie"><summary>Accès passés</summary><div class="replie-corps"><div class="pile">${passes}</div></div></details>` : ""}`;
   return `<section class="panel acces-usager">${corps}</section>`;
 }
@@ -1202,8 +1216,8 @@ function telephoneMateriel() {
   return window.matchMedia(MEDIA_PETIT_ECRAN).matches && Boolean(customElements.get("md-primary-tab"));
 }
 let promesseMateriel = null;
-function chargerMateriel() {
-  if (!window.matchMedia(MEDIA_PETIT_ECRAN).matches) return Promise.resolve(false);
+function chargerMateriel(surDemande = false) {
+  if (!surDemande && !window.matchMedia(MEDIA_PETIT_ECRAN).matches) return Promise.resolve(false);
   promesseMateriel ??= import("../vendor/material-web/material-web.js").then(() => true, () => false);
   return promesseMateriel;
 }
@@ -1747,6 +1761,19 @@ function zoneBillets(personne) {
   </section>`;
 }
 
+// Relance d’un accès expiré : le formulaire « Demander un consentement », prérempli, sans nouveau parcours.
+let relanceAcces = null;
+
+function relanceDe(personne) {
+  if (relanceAcces?.personneId !== personne.id) return null;
+  const ancien = listeAcces(personne).find((item) => item.id === relanceAcces.accesId);
+  if (!ancien || ancien.renouvelePar || etatEcheance(ancien, scenario.aujourdhui) !== "expire") {
+    relanceAcces = null;
+    return null;
+  }
+  return { accesId: ancien.id, modules: modulesDeAcces(ancien) };
+}
+
 function zoneAcces(personne) {
   const recents = listeAcces(personne).filter((acces) => acces.organisme === scenario.organisme.nom && (acces.elements || acces.consentement || acces.formulaire));
   const cartes = recents.map((acces) => carteAcces(acces, personne, "intervenant", { compact: true })).join("");
@@ -1756,16 +1783,18 @@ function zoneAcces(personne) {
   if (!enCours) signatureSurPlace = null;
   const maintenant = new Date();
   const formulaire = enCours
-    ? htmlEcranSignature({ acces: enCours, personneNom: nomComplet(personne), personneId: personne.id, surPlace: true })
+    ? htmlEcranSignature({ acces: enCours, personneNom: nomComplet(personne), personneId: personne.id, surPlace: true, renouvellement: Boolean(enCours.renouvelle) })
     : htmlRecueilConsentement({
       personneId: personne.id,
       date: dateIsoLocale(maintenant),
       heure: heureIsoLocale(maintenant),
       durees: DUREES_ACCES,
+      dureeDefaut: relanceDe(personne) ? "365" : DUREE_ACCES_DEFAUT,
       motifs: CHOIX["motifs-acces"],
       organisme: scenario.organisme.nom,
       icone,
       reglages: reglagesDemo,
+      renouvelle: relanceDe(personne),
     });
   return `<section class="zone-usager zone-acces" aria-labelledby="${enCours ? "ecran-signature-titre" : "recueil-titre"}">
     ${formulaire}
@@ -1942,8 +1971,9 @@ function evaluerCycle(force = false) {
   if (!force && moment.date === dernierJourCycle) return false;
   dernierJourCycle = moment.date;
   const faites = evaluerCycleVie(personnes, moment, reglagesCycle);
-  if (faites.length) sauvegarder();
-  return faites.length > 0;
+  const echeances = evaluerEcheancesAcces(personnes, moment);
+  if (faites.length || echeances.length) sauvegarder();
+  return faites.length > 0 || echeances.length > 0;
 }
 
 // Une connexion de l’usager compte comme activité, une fois par jour ; elle lève une pause.
@@ -2724,7 +2754,7 @@ function titreDe(route) {
       papiers: "Courrier et documents",
       agenda: "Agenda",
       parcours: route.sous === "echelle" ? "Sur quoi repose cette échelle" : "Mon parcours",
-      acces: route.sous === "signer" ? "Lire et signer" : route.sous === "journal" ? "Journal" : "Accès",
+      acces: route.sous === "signer" ? "Lire et signer" : route.sous === "renouveler" ? "Renouveler" : route.sous === "journal" ? "Journal" : "Accès",
       pres: "Près d’ici",
       support: route.sous === "nouvelle" ? "Poser une question" : route.sous && billetVisiblePour(personnes, route.sous, "membre", membreDemo().id) ? `Demande ${route.sous}` : "Support",
     }[route.vue];
@@ -3212,6 +3242,46 @@ function validerDestinataire(form) {
   brouillonDiffere();
 }
 
+// Menus Material Web (Durée) : le module se charge à la demande, sur tout écran.
+// S’il ne se charge pas, un menu natif prend la place, avec les mêmes options.
+function preparerSelectsMateriel() {
+  const menus = [...document.querySelectorAll("md-outlined-select")];
+  if (!menus.length || customElements.get("md-outlined-select")) return;
+  chargerMateriel(true).then((charge) => {
+    if (charge) return;
+    for (const menu of menus) {
+      const natif = document.createElement("select");
+      natif.id = menu.id;
+      natif.name = menu.getAttribute("name") || "";
+      natif.setAttribute("aria-label", menu.getAttribute("label") || "");
+      for (const option of menu.querySelectorAll("md-select-option")) {
+        const item = document.createElement("option");
+        item.value = option.getAttribute("value") || "";
+        item.textContent = option.textContent.trim();
+        item.selected = option.hasAttribute("selected");
+        natif.append(item);
+      }
+      menu.replaceWith(natif);
+    }
+  });
+}
+
+// Relance d’un accès expiré : les modules de l’ancien accès sont déjà cochés.
+function precocherRelance() {
+  const form = document.getElementById("form-consentement");
+  const ancienId = form?.elements?.renouvelle?.value;
+  if (!ancienId) return;
+  const personne = trouverPersonne(personnes, form.elements.personne?.value || "");
+  const ancien = listeAcces(personne || {}).find((item) => item.id === ancienId);
+  if (!ancien) return;
+  let derniere = null;
+  for (const id of modulesDeAcces(ancien)) {
+    const caseModule = form.querySelector(`input[data-acces-standard][value="${CSS.escape(id)}"]`);
+    if (caseModule) { caseModule.checked = true; derniere = caseModule; }
+  }
+  if (derniere) appliquerAccesComplet(derniere);
+}
+
 function preparerMessagerieMateriel() {
   for (const form of document.querySelectorAll(".msg-materiel")) {
     ajusterSaisie(form.elements.texte);
@@ -3329,6 +3399,8 @@ function afficher(options = {}) {
   majSousTitre(route);
   peindreBoutonClavier();
   preparerMessagerieMateriel();
+  preparerSelectsMateriel();
+  precocherRelance();
   if (route.sous === "telephone" && route.vocal) {
     const ligne = document.querySelector(`[data-vocal="${CSS.escape(route.vocal)}"]`);
     if (ligne) {
@@ -4822,6 +4894,16 @@ function onClic(event) {
     toast("Signature annulée. Aucun accès n’a été donné.");
     return;
   }
+  const relancer = event.target.closest("[data-relancer-acces]");
+  if (relancer) {
+    relanceAcces = { personneId: relancer.dataset.personne, accesId: relancer.dataset.relancerAcces };
+    // Le formulaire est dans le dossier de l’usager : on y va, sans quitter cet usager.
+    const cible = `#/intervenant/personnes/${relancer.dataset.personne}`;
+    focusDiffere = "recueil-titre";
+    if (location.hash === cible) afficher({ focus: "recueil-titre" });
+    else location.hash = cible;
+    return;
+  }
   const retraitModule = event.target.closest("[data-retirer-module]");
   if (retraitModule) {
     const resultat = retirerModuleAcces(personnes, retraitModule.dataset.personne || scenario.membreDemo, retraitModule.dataset.accesId, retraitModule.dataset.retirerModule, momentDemo(scenario));
@@ -5297,7 +5379,7 @@ function onChangement(event) {
   }
   const caseConsentement = event.target.closest("[data-consentement]");
   if (caseConsentement) {
-    reglerConsentement(personnes, scenario.membreDemo, caseConsentement.dataset.consentement, caseConsentement.checked);
+    reglerConsentement(personnes, scenario.membreDemo, caseConsentement.dataset.consentement, caseConsentement.checked, momentDemo(scenario));
     sauvegarder();
     afficher();
     toast("Consentement mis à jour.");
@@ -5433,6 +5515,9 @@ function messageConsentement(erreur) {
     precision: "Précisez l’autre accès.",
     "motif-precision": "Précisez l’autre motif.",
     duree: "Choisissez une durée.",
+    relance: "Cet accès ne peut pas être relancé.",
+    inactif: "Seule l’équipe active au dossier peut relancer.",
+    signature: "Une nouvelle signature est nécessaire.",
     motif: "Cochez un motif, ou précisez Autre.",
     consentement: "Indiquez le lieu, une date (aaaa-mm-jj) et une heure (hh:mm).",
     personne: "Choisissez un usager.",
@@ -5484,6 +5569,7 @@ async function recueillirConsentement(form, donnees, moment) {
     intervenantId: intervenantCourant().id,
     intervenantRole: intervenantCourant().role,
     parEquipe: lireEquipe(donnees),
+    renouvelle: String(donnees.get("renouvelle") || ""),
   };
   let resultat;
   let contenu = "";
@@ -5515,6 +5601,7 @@ async function recueillirConsentement(form, donnees, moment) {
   if (!resultat.ok) return erreur(contenu === "trop-gros" ? "taille" : resultat.erreur);
   if (acces.suggestion) noterSuggestion(acces.suggestion, "Usagers");
   if (motif.suggestion) noterSuggestion(motif.suggestion, "Accès");
+  relanceAcces = null;
   sauvegarder();
   if (mode === "personne") {
     signatureSurPlace = { personneId, accesId: resultat.acces.id };
@@ -5544,7 +5631,7 @@ async function signerDepuisFormulaire(form, donnees, moment) {
     surPlace,
   }, moment);
   if (!resultat.ok) {
-    montrerErreur(form, "Tracez une signature, ou confirmez votre nom.", "#signature-nom");
+    montrerErreur(form, resultat.erreur === "expire" ? "Cet accès est expiré." : "Tracez une signature, ou confirmez votre nom.", "#signature-nom");
     return;
   }
   sauvegarder();
@@ -5881,6 +5968,17 @@ function onEnvoyer(event) {
   }
   if (form.dataset.action === "signer-consentement") {
     signerDepuisFormulaire(form, donnees, moment);
+    return;
+  }
+  if (form.dataset.action === "renouveler-acces") {
+    const resultat = preparerRenouvellementUsager(personnes, scenario.membreDemo, String(donnees.get("acces") || ""), { duree: donnees.get("duree") }, moment);
+    if (!resultat.ok) {
+      toast(resultat.erreur === "expire" ? "Cet accès est expiré." : "Choisissez une durée.");
+      afficher();
+      return;
+    }
+    sauvegarder();
+    location.hash = `#/membre/acces/signer/${resultat.acces.id}`;
     return;
   }
   if (form.dataset.action === "demande-acces") {

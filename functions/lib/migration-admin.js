@@ -50,6 +50,8 @@ export const ENONCES_ADMIN = [
 )`,
   // Qui a fait l’action d’administration : nom du compte administrateur, ou « Accès de secours ».
   `ALTER TABLE journal_activite ADD COLUMN auteur TEXT`,
+  // Suivi d’un signalement : null = à traiter ; date = traité (schema/011_signalements_statut.sql).
+  `ALTER TABLE signalements ADD COLUMN traite_le INTEGER`,
   `CREATE TABLE IF NOT EXISTS reglages_cycle (
   organisme TEXT PRIMARY KEY,
   rappel_jours INTEGER NOT NULL,
