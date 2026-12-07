@@ -8,10 +8,10 @@
    (sortie-211/), puis le SQL est envoyé dans D1 par le flux GitHub « Répertoire du 211 ».
 
      node scripts/ressources-211/importer.mjs
-     node scripts/ressources-211/importer.mjs --categories BD,BH --rayon 10 --max 20 --sortie /tmp/211
+     node scripts/ressources-211/importer.mjs --categories BD-5000,BH-1800 --rayon 10 --max 20 --sortie /tmp/211
 
    Options :
-     --categories  codes de la taxonomie du 211 (défaut : BD,BH,BM)
+     --categories  codes de la taxonomie du 211 (défaut : tous ceux de CATEGORIES_211 dans analyse.js)
      --rayon       rayon en km autour du centre-ville de Québec (défaut : 12)
      --max         nombre maximal de fiches détaillées lues (défaut : aucun)
      --delai       secondes entre deux requêtes, 5 au minimum (défaut : 5)
@@ -85,16 +85,18 @@ for (const code of categories) {
   const proches = liste.filter((dossier) => estPresDeQuebec(dossier, rayon));
   console.log(`  ${liste.length} dossiers, ${proches.length} à ${rayon} km ou moins`);
   for (const dossier of proches) {
-    if (!aLire.has(dossier.num)) aLire.set(dossier.num, { categorie: CATEGORIES_211[code], nom: dossier.nom });
+    const deja = aLire.get(dossier.num);
+    if (!deja) aLire.set(dossier.num, { categories: [CATEGORIES_211[code]], nom: dossier.nom });
+    else if (!deja.categories.includes(CATEGORIES_211[code])) deja.categories.push(CATEGORIES_211[code]);
   }
 }
 
 const ressources = [];
 let lues = 0;
-for (const [num, { categorie, nom }] of aLire) {
+for (const [num, { categories: lesCategories, nom }] of aLire) {
   if (lues >= max) break;
   lues += 1;
-  const fiche = lireFiche(await lire(`/record/${num}`), num, categorie, nom);
+  const fiche = lireFiche(await lire(`/record/${num}`), num, lesCategories[0], nom, lesCategories);
   if (ficheUtile(fiche)) ressources.push(fiche);
   if (lues % 25 === 0) console.log(`  ${lues} / ${Math.min(aLire.size, max)} fiches`);
 }
@@ -110,7 +112,7 @@ const repertoire = {
   attribution: ATTRIBUTION_211,
   genere_le: new Date().toISOString(),
   rayon_km: rayon,
-  categories: categories.map((code) => CATEGORIES_211[code]),
+  categories: [...new Set(categories.map((code) => CATEGORIES_211[code]))],
   ressources,
 };
 
