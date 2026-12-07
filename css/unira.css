@@ -7782,6 +7782,9 @@ md-dialog.feuille-materiel .feuille-formulaire .ligne-stade { align-items: flex-
 .plus-reglages,
 .notice,
 form:has(> .pres-liste) > .panel { max-width: var(--largeur-lecture); }
+.bandeaux-ressources { display: grid; gap: 0.75rem; margin-bottom: 0.75rem; }
+.bandeaux-ressources > .notice { margin: 0; }
+@container contenu (min-width: 46rem) { .bandeaux-ressources { grid-template-columns: repeat(2, minmax(0, 1fr)); } .bandeaux-ressources > :only-child { grid-column: 1 / -1; } }
 /* Pages en grille de cartes : elles s’adaptent à la fenêtre, jusqu’à une largeur maximale. */
 .espace-usager,
 .accueil-grille,

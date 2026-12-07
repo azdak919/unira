@@ -2490,17 +2490,17 @@ function carteRessource(ressource, choix) {
 function vuePres(role, cible = null) {
   const ressources = scenario.ressources || [];
   const cartes = ressources.map((ressource) => carteRessource(ressource, role === "intervenant" && Boolean(cible))).join("");
-  const lien = `<p class="notice">Pour toute autre ressource dans la région, composez le <a href="tel:211">211</a> (<a href="https://www.211quebecregions.ca/" rel="noopener noreferrer">211 Capitale-Nationale</a>).</p>`;
+  const lien = `<p class="notice">Autres ressources : <a href="tel:211">211</a> (<a href="https://www.211quebecregions.ca/" rel="noopener noreferrer">Capitale-Nationale</a>)</p>`;
   if (role === "membre") {
-    return `${lien}<div class="pile pres-liste">${cartes}</div>${sectionRepertoire211()}`;
+    return `<div class="bandeaux-ressources">${lien}</div><div class="pile pres-liste">${cartes}</div>${sectionRepertoire211()}`;
   }
   // Outil de l’intervenant, sans usager choisi : consulter seulement. La mini-liste part du dossier.
   if (!cible) {
-    const versDossier = `<p class="notice">Pour envoyer une mini-liste par texto, ouvrez Ressources dans le <a href="#/intervenant/tableau">dossier d’un usager</a>.</p>`;
-    return `${lien}${versDossier}<div class="pile pres-liste">${cartes}</div>${sectionRepertoire211()}`;
+    const versDossier = `<p class="notice">Mini-liste par texto : depuis le <a href="#/intervenant/tableau">dossier d’un usager</a></p>`;
+    return `<div class="bandeaux-ressources">${lien}${versDossier}</div><div class="pile pres-liste">${cartes}</div>${sectionRepertoire211()}`;
   }
   return `<form data-action="mini-liste" novalidate ${SANS_GESTIONNAIRE}>
-    ${lien}
+    <div class="bandeaux-ressources">${lien}</div>
     <div class="panel">
       <input type="hidden" name="personne" value="${echapper(cible?.id || "")}">
       <span class="field-error" id="erreur-liste" hidden></span>
