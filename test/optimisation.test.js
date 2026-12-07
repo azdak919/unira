@@ -4,7 +4,7 @@ import test from "node:test";
 
 import { htmlEspaceAdmin } from "../functions/lib/admin-page.js";
 import { onRequest } from "../functions/_middleware.js";
-import { enregistrerSignalement, lireSignalements } from "../functions/lib/signalements.js";
+import { chercherSignalements, criteresSignalements, enregistrerSignalement, lireSignalements } from "../functions/lib/signalements.js";
 import {
   ancrerAffichage,
   formaterAvecArticle,
@@ -141,10 +141,10 @@ test("un signalement et une suggestion Autre s’affichent dans l’espace d’a
   const page = htmlEspaceAdmin({
     session: { csrf: "jeton-admin" },
     onglet: "signalements",
-    signalements: liste,
+    tableauSignalements: await chercherSignalements(env, criteresSignalements(new URLSearchParams())),
   });
-  assert.match(page, /Signalements de problème/);
-  assert.match(page, /Suggestions « Autre »/);
+  assert.match(page, /À traiter \(2\)/);
+  assert.match(page, /Suggestion « Autre »/);
   assert.match(page, /Affichage/);
   assert.match(page, /Boîte vocale/);
   assert.match(page, /href="\/admin\?onglet=signalements"/);
@@ -169,14 +169,15 @@ test("un signalement et une suggestion Autre s’affichent dans l’espace d’a
   assert.match(page, /\.confirmer summary \{[^}]*min-width: var\(--hauteur-pilule\)/);
   assert.match(page, /--hauteur-pilule: 2\.75rem/);
   const tic = "2026-12-05T10:00:00.000Z";
+  const tab = (signalements) => ({ signalements, total: signalements.length, aTraiter: signalements.length, pages: 1, criteres: criteresSignalements(new URLSearchParams()) });
   const journaux = htmlEspaceAdmin({
     session: { csrf: "jeton-admin" },
     onglet: "signalements",
-    signalements: [
+    tableauSignalements: tab([
       { id: "00000000-0000-4000-8000-000000000000", genre: "bogue", types: "Zero", cree_le: 1, journal: { app: { version: "demo-2026.12" }, contexte: { ecran: "Accueil" }, entrees: [] } },
       { id: "00000000-0000-4000-8000-000000000001", genre: "bogue", types: "Une", cree_le: 2, journal: { entrees: [{ type: "erreur", message: "x", t: tic }] } },
       { id: "00000000-0000-4000-8000-000000000002", genre: "bogue", types: "Deux", cree_le: 3, journal: { entrees: [{ type: "erreur", message: "x", t: tic }, { type: "erreur", message: "y", t: tic }] } },
-    ],
+    ]),
   });
   assert.match(journaux, /<h3>Journal technique<\/h3>/);
   assert.doesNotMatch(journaux, /Journal technique \(/);
@@ -187,7 +188,7 @@ test("un signalement et une suggestion Autre s’affichent dans l’espace d’a
   const sansJournal = htmlEspaceAdmin({
     session: { csrf: "jeton-admin" },
     onglet: "signalements",
-    signalements: [{ id: "00000000-0000-4000-8000-000000000003", genre: "bogue", types: "Vide", cree_le: 4 }],
+    tableauSignalements: tab([{ id: "00000000-0000-4000-8000-000000000003", genre: "bogue", types: "Vide", cree_le: 4 }]),
   });
   assert.match(sansJournal, /Aucun journal joint\./);
   assert.doesNotMatch(sansJournal, /Entrées :/);

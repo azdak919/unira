@@ -337,7 +337,8 @@ test("un lien temporaire se crée, se révoque, et les anciens jetons restent va
   assert.equal(cree.reponse.status, 200);
   assert.match(cree.texte, /Copier le lien/);
   assert.match(cree.texte, /Organisme X/);
-  assert.match(cree.texte, /Liens actifs/);
+  assert.match(cree.texte, /<h2>Liens<\/h2>/);
+  assert.match(cree.texte, /<td data-libelle="État"><span class="pastille-statut" data-statut="approuve">Actif<\/span>/);
   const url = cree.texte.match(/id="lien-cree">([^<]+)</)[1];
   const jetonLien = new URL(url).searchParams.get("jeton");
   assert.ok(jetonLien);
@@ -357,8 +358,8 @@ test("un lien temporaire se crée, se révoque, et les anciens jetons restent va
 
   const encore = await appel("/admin?onglet=liens", { env, cookie });
   assert.doesNotMatch(encore.texte, new RegExp(jetonLien.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
-  assert.match(encore.texte, /1 utilisation/);
-  const idLien = decoderCompte(encore.texte, "Organisme X");
+  assert.match(encore.texte, /<td data-libelle="Utilisations"><span>1<br><span class="meta">Dernière :/);
+  const idLien = /name="ids" value="([^"]+)" form="groupe-liens" aria-label="Sélectionner Organisme X"/.exec(encore.texte)[1];
   const revoque = await appel("/admin", {
     env, method: "POST", cookie, champs: { jeton, id: idLien, action: "revoquer_lien", onglet: "liens" },
   });
@@ -383,9 +384,9 @@ test("un lien temporaire se crée, se révoque, et les anciens jetons restent va
     expire_le: Date.now() - 1000,
   });
   const classes = await appel("/admin?onglet=liens", { env, cookie });
-  assert.match(classes.texte, /Liens expirés/);
-  assert.match(classes.texte, /Déjà fini/);
-  assert.match(classes.texte, /Liens révoqués/);
+  assert.match(classes.texte, /Déjà fini<\/strong><\/td>\s*<td data-libelle="État"><span class="pastille-statut" data-statut="refuse">Expiré/);
+  assert.match(classes.texte, /Organisme X<\/strong><\/td>\s*<td data-libelle="État"><span class="pastille-statut" data-statut="revoque">Révoqué/);
+  assert.match((await appel("/admin?onglet=liens&etat=expire", { env, cookie })).texte, /1 à 1 sur 1/);
 });
 
 test("le journal masque les secrets et reste borné", async () => {

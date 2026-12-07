@@ -893,3 +893,119 @@ for (const mode of ["memoire", "d1"]) {
     void autre;
   });
 }
+
+/* Module 4 : liens et signalements en tableau serveur, actions groupées, purge, suivi ; audit des délais. */
+import { DELAI_PURGE_LIENS, stockLiens } from "../functions/lib/liens.js";
+import { enregistrerSignalement, lireSignalement } from "../functions/lib/signalements.js";
+import { modeStockageAdmin } from "../functions/lib/migration-admin.js";
+
+for (const mode of ["memoire", "d1"]) {
+  const preparer = async () => {
+    const env = milieu(mode === "d1" ? { UNIRA_DB: emballerSqlite(new DatabaseSync(":memory:")) } : {});
+    await creerStockage(env).lister();
+    assert.equal(await modeStockageAdmin(env), mode);
+    const admin = navigateur(env);
+    const jeton = await ouvrirAdmin(env, admin);
+    const groupe = (cible, operation, ids, retour) => {
+      const corps = new URLSearchParams({ jeton, action: "groupe", cible, operation, retour });
+      for (const id of ids) corps.append("ids", id);
+      return admin.appel("/admin", { method: "POST", champs: corps });
+    };
+    return { env, admin, jeton, groupe };
+  };
+
+  test(`[${mode}] liens : filtres, pages, révocation groupée, purge des anciens, audit`, async () => {
+    const { env, admin, jeton, groupe } = await preparer();
+    const { stock } = await stockLiens(env);
+    const now = Date.now();
+    const jour = 24 * 60 * 60 * 1000;
+    const ids = [];
+    for (let i = 0; i < 28; i += 1) {
+      const id = crypto.randomUUID();
+      ids.push(id);
+      await stock.inserer({ id, libelle: i === 3 ? "Organisme 100%_vrai" : `Organisme ${i}`, cree_le: now - i * 1000, expire_le: now + jour });
+    }
+    const vieux = crypto.randomUUID();
+    await stock.inserer({ id: vieux, libelle: "Très ancien", cree_le: now - 90 * jour, expire_le: now - DELAI_PURGE_LIENS - jour });
+    const recent = crypto.randomUUID();
+    await stock.inserer({ id: recent, libelle: "Expiré hier", cree_le: now - 3 * jour, expire_le: now - jour });
+
+    const page1 = (await admin.appel("/admin?onglet=liens")).texte;
+    assert.match(page1, /1 à 25 sur 30/);
+    assert.match(page1, /Page 1 sur 2/);
+    assert.match((await admin.appel("/admin?onglet=liens&etat=expire")).texte, /1 à 2 sur 2/);
+    // Les jokers de LIKE sont des caractères ordinaires.
+    assert.match((await admin.appel("/admin?onglet=liens&q=%25_")).texte, /1 à 1 sur 1/);
+    assert.match((await admin.appel("/admin?onglet=liens&q=introuvable")).texte, /Aucun lien ne correspond/);
+    // Un lien expiré ne peut pas être coché.
+    assert.match((await admin.appel("/admin?onglet=liens&etat=expire")).texte, new RegExp(`value="${recent}" form="groupe-liens" aria-label="Sélectionner Expiré hier" disabled`));
+
+    const r = await groupe("liens", "revoquer_lien", [ids[0], ids[1], recent], "/admin?onglet=liens&etat=actif");
+    assert.equal(r.lieu, "/admin?onglet=liens&etat=actif&avis=groupe&op=revoquer_lien&faits=2&ignores=1&echecs=0");
+    assert.ok((await stock.parId(ids[0])).revoque_le);
+    assert.match((await admin.appel(r.lieu)).texte, /2 liens révoqués · 1 ignoré \(déjà expiré ou révoqué\)/);
+
+    const purge = await admin.appel("/admin", { method: "POST", champs: { jeton, onglet: "liens", action: "purger_liens", retour: "/admin?onglet=liens" } });
+    assert.equal(purge.lieu, "/admin?onglet=liens&avis=purge&faits=1");
+    assert.equal(await stock.parId(vieux), null);
+    assert.ok(await stock.parId(recent), "un lien expiré récemment reste");
+    assert.ok(await stock.parId(ids[0]), "une révocation récente reste");
+    assert.match((await admin.appel(purge.lieu)).texte, /1 lien ancien effacé\./);
+    const rien = await admin.appel("/admin", { method: "POST", champs: { jeton, onglet: "liens", action: "purger_liens", retour: "/admin?onglet=liens" } });
+    assert.match((await admin.appel(rien.lieu)).texte, /Aucun lien à purger/);
+
+    const audit = (await admin.appel("/admin?onglet=audit&entite=lien")).texte;
+    assert.match(audit, /3 modifications pour ces filtres/, "deux révocations et une purge ; la purge vide n’est pas notée");
+    assert.match(audit, /Liens anciens purgés/);
+  });
+
+  test(`[${mode}] signalements : à traiter par défaut, suivi, filtres, lot, audit`, async () => {
+    const { env, admin, jeton, groupe } = await preparer();
+    const ids = [];
+    for (let i = 0; i < 23; i += 1) {
+      const r = await enregistrerSignalement(env, { genre: "bogue", types: i === 0 ? "Affichage 50%" : "Affichage", ecran: `Écran ${i}`, description: `Problème ${i}` }, Date.now() - i * 1000);
+      ids.push(r.entree.id);
+    }
+    const autre = (await enregistrerSignalement(env, { genre: "autre", famille: "acces", precision: "Boîte vocale" })).entree.id;
+
+    const page = (await admin.appel("/admin?onglet=signalements")).texte;
+    assert.match(page, /À traiter \(24\)/);
+    assert.match(page, /1 à 20 sur 24/);
+    assert.match(page, /Page 1 sur 2/);
+    assert.match((await admin.appel("/admin?onglet=signalements&genre=autre")).texte, /1 à 1 sur 1/);
+    assert.match((await admin.appel("/admin?onglet=signalements&q=50%25")).texte, /1 à 1 sur 1/);
+
+    const un = await admin.appel("/admin", { method: "POST", champs: { jeton, onglet: "signalements", action: "traiter_signalement", id: autre, retour: "/admin?onglet=signalements" } });
+    assert.equal(un.statut, 303);
+    assert.ok((await lireSignalement(env, autre)).traite_le);
+    assert.match((await admin.appel("/admin?onglet=signalements")).texte, /À traiter \(23\)/);
+    assert.match((await admin.appel("/admin?onglet=signalements&etat=traite")).texte, /Boîte vocale/);
+
+    const lot = await groupe("signalements", "traiter_signalement", [ids[0], ids[1], autre], "/admin?onglet=signalements");
+    assert.match(lot.lieu, /faits=2&ignores=1&echecs=0$/);
+    assert.match((await admin.appel(lot.lieu)).texte, /2 signalements marqués traité · 1 ignoré \(déjà dans cet état\)/);
+    const rouvre = await groupe("signalements", "rouvrir_signalement", [ids[0]], "/admin?onglet=signalements&etat=traite");
+    assert.match(rouvre.lieu, /faits=1&ignores=0/);
+    assert.equal((await lireSignalement(env, ids[0])).traite_le, null);
+    const retire = await groupe("signalements", "supprimer_signalement", [ids[2], ids[3]], "/admin?onglet=signalements");
+    assert.match(retire.lieu, /faits=2/);
+    assert.equal(await lireSignalement(env, ids[2]), null);
+    // Cible ou opération inconnue : refus net, rien n’est touché.
+    assert.equal((await groupe("signalements", "supprimer_compte", [ids[4]], "/admin?onglet=signalements")).statut, 400);
+    assert.ok(await lireSignalement(env, ids[4]));
+
+    const audit = (await admin.appel("/admin?onglet=audit&entite=signalement")).texte;
+    assert.match(audit, /6 modifications pour ces filtres/);
+    assert.match(audit, /<dt>État<\/dt><dd><span class="avant">À traiter<\/span> → <span class="apres">Traité<\/span><\/dd>/);
+  });
+
+  test(`[${mode}] réglages : les délais d’inactivité entrent dans l’audit avec l’avant et l’après`, async () => {
+    const { admin, jeton } = await preparer();
+    const r = await admin.appel("/admin", { method: "POST", champs: { jeton, onglet: "reglages", action: "enregistrer_cycle", organisme: "Maison des Berges", rappelJours: "45", desactivationJours: "180", archivageMois: "12" } });
+    assert.equal(r.statut, 303);
+    const audit = (await admin.appel("/admin?onglet=audit&action=enregistrer_cycle")).texte;
+    assert.match(audit, /Délais d’inactivité modifiés/);
+    assert.match(audit, /<dt>Rappel \(jours\)<\/dt><dd><span class="avant">30<\/span> → <span class="apres">45<\/span><\/dd>/);
+    assert.doesNotMatch(audit, /Désactivation \(jours\)/, "seuls les champs modifiés");
+  });
+}

@@ -63,6 +63,10 @@ CREATE TABLE IF NOT EXISTS signalements_pieces (
 -- Le Worker vérifie la colonne avant de l’ajouter ; à la main, ne l’exécuter qu’une fois.
 ALTER TABLE journal_activite ADD COLUMN auteur TEXT;
 
+-- Suivi des signalements : NULL = à traiter ; date = traité (voir aussi 011_signalements_statut.sql).
+-- Le Worker vérifie la colonne avant de l’ajouter ; à la main, ne l’exécuter qu’une fois.
+ALTER TABLE signalements ADD COLUMN traite_le INTEGER;
+
 -- Délais d’inactivité et facturation, par organisme. Réservés à l’administration Unira.
 CREATE TABLE IF NOT EXISTS reglages_cycle (
   organisme TEXT PRIMARY KEY,
