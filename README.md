@@ -67,9 +67,9 @@ Sous 48 rem de large, Unira se navigue comme une application :
 
 Les courriels et les messages vocaux restent à la personne : l’intervenante voit qu’ils existent, pas leur contenu. Une pièce officielle ne montre que son type et sa date d’expiration. Le numéro d’une pièce n’est pas enregistré.
 
-## Près d’ici et le répertoire du 211
+## Ressources et le répertoire du 211
 
-Près d’ici montre une courte sélection, puis le répertoire du 211 Québec et régions (aide alimentaire, logement, biens matériels autour de Québec), importé chaque semaine avec l’autorisation du Centre d’information et de référence (CIR). On y cherche par nom, quartier ou service, et par catégorie. Le navigateur ne contacte jamais le 211 : les fiches passent par D1, derrière la connexion. Fonctionnement, secrets et limites : [docs/repertoire-211.md](docs/repertoire-211.md).
+Ressources montre une courte sélection, puis le répertoire du 211 Québec et régions (aide alimentaire, logement, biens matériels autour de Québec), importé chaque semaine avec l’autorisation du Centre d’information et de référence (CIR). On y cherche par nom, quartier ou service, et par catégorie. Le navigateur ne contacte jamais le 211 : les fiches passent par D1, derrière la connexion. Fonctionnement, secrets et limites : [docs/repertoire-211.md](docs/repertoire-211.md).
 
 ## Courriel : dossiers, limite d’envois et serveur retenu
 

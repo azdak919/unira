@@ -135,9 +135,9 @@ export const MODULES_APP = [
     aliasCle: "module_demandes",
   },
   {
-    id: "pres",
-    libelle: "Près d’ici",
-    symbole: "pres",
+    id: "ressources",
+    libelle: "Ressources",
+    symbole: "ressources",
     menus: { membre: 100, intervenant: 50 },
     desactivable: true,
     ordreAdmin: 100,

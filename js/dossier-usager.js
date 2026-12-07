@@ -14,7 +14,7 @@ export const PARTIES_DOSSIER = [
   ["demarches", "Démarches", "demarches", "demarches", ["demarches"]],
   ["parcours", "Parcours", "parcours", "parcours", []],
   ["acces", "Accès", "acces", "acces", []],
-  ["pres", "Près d’ici", "pres", "pres", ["*"]],
+  ["ressources", "Ressources", "ressources", "ressources", ["*"]],
   ["perte", "Perte ou vol", "perte", "perte", ["*"]],
 ];
 

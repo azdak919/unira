@@ -297,7 +297,7 @@ async function mathieu(largeur, hauteur, tactile, appareil) {
   await tache("Revenir au début", async ({ touche, page, constat }) => {
     if (await page.locator("#revenir").isVisible()) await touche("#revenir");
     else if (await page.locator(".barre-onglets").isVisible()) { await touche(".barre-onglets button", { texte: "Plus" }); await touche("[data-relais='revenir']"); }
-    else { constat("« Revenir au début » est replié dans « Affichage et démo »"); await touche("summary", { texte: "Affichage et démo" }); await touche("#revenir"); }
+    else { constat("« Revenir au début » est dans la fenêtre « Affichage et démo »"); await touche("#outils-demo-fenetre-ouvrir"); await touche("#revenir"); }
     await touche("#boite-revenir button[value=ok]");
   });
   await tache("Quitter rapidement", async ({ touche, page, constat }) => {

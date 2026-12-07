@@ -77,7 +77,7 @@ console.log("Navigateur : chromium");
 
 // 2. Ressources : une action principale par zone, « Voir sur la carte » ouvre la fenêtre.
 for (const [largeur, hauteur] of [[1280, 900], [412, 915]]) {
-  const { contexte, page, requetes } = await ouvrir("#/membre/pres", { largeur, hauteur });
+  const { contexte, page, requetes } = await ouvrir("#/membre/ressources", { largeur, hauteur });
   const fiche = page.locator(".ressource-carte", { hasText: "Café Rencontre du Centre-ville" }).first();
   verifier(await fiche.count() === 1, `${largeur} px : la fiche du Café Rencontre est là`);
   verifier(await fiche.locator(".btn-copier").count() === 2 && await fiche.locator("[data-lieu-carte]").count() === 1, `${largeur} px : « Voir sur la carte » et deux « Copier » discrets`);
@@ -118,7 +118,7 @@ for (const [largeur, hauteur] of [[1280, 900], [412, 915]]) {
 
 // 3. Repli : MapLibre ne se charge pas, ou le lieu est introuvable. L’adresse et l’itinéraire restent.
 for (const [nom, options] of [["module en panne", { carte: "panne" }], ["recherche en panne", { lieux: "panne" }]]) {
-  const { contexte, page } = await ouvrir("#/membre/pres", options);
+  const { contexte, page } = await ouvrir("#/membre/ressources", options);
   await page.locator("[data-lieu-carte]").first().click();
   await page.waitForSelector("#lieu-fenetre[open]");
   verifier(await etatCarte(page) === "repli", `repli (${nom}) : la carte cède la place au texte`);

@@ -1,5 +1,5 @@
 /* Démo Unira — AGPL-3.0-or-later. Copyright (C) 2026 Charles Tison.
-   Répertoire du 211 dans Près d’ici. Les fiches viennent de /api/ressources-211 (même domaine) :
+   Répertoire du 211 dans Ressources. Les fiches viennent de /api/ressources-211 (même domaine) :
    le navigateur ne contacte jamais le 211, qui ne voit donc pas qui cherche quoi. */
 
 import { SANS_GESTIONNAIRE } from "./gestionnaires.js";
