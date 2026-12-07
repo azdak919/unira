@@ -732,7 +732,7 @@ function barreRetrait() {
 }
 
 function sectionAcces(titre, cartes, vide, compact = false) {
-  return `<section class="section acces-section${compact ? " acces-compact" : ""}"><h2>${titre}</h2><div class="pile">${cartes || `<p class="empty-state">${vide}</p>`}</div></section>`;
+  return `<section class="section acces-section${compact ? " acces-compact" : ""}"><h2>${titre}</h2><div class="pile acces-liste">${cartes || `<p class="empty-state">${vide}</p>`}</div></section>`;
 }
 
 function resumeAccesMembre(personne) {
@@ -829,10 +829,10 @@ function vueAccesMembre(personne) {
     ...comptes.attente.map((acces) => carteAcces(acces, personne, "membre")),
   ].join("") + htmlDemandes(personne, "", icone) + questionsEnAttente(personne).map((question) => htmlQuestionMembre(question, personne)).join("");
   const blocDecider = aDecider
-    ? `<section class="section acces-section" id="a-decider"><h2>À décider</h2><div class="pile">${aDecider}</div></section>`
+    ? `<section class="section acces-section" id="a-decider"><h2>À décider</h2><div class="pile acces-liste">${aDecider}</div></section>`
     : "";
   const actifs = [...comptes.actifs, ...(comptes.expires || [])].map((acces) => carteAcces(acces, personne, "membre")).join("");
-  const quiVoit = `<section class="section acces-section" id="qui-voit-quoi-resume"><h2>Qui voit quoi</h2><div class="pile">${actifs || `<p class="empty-state">Aucun accès en cours.</p>`}</div>${actifs ? barreRetrait() : ""}</section>`;
+  const quiVoit = `<section class="section acces-section" id="qui-voit-quoi-resume"><h2>Qui voit quoi</h2><div class="pile acces-liste">${actifs || `<p class="empty-state">Aucun accès en cours.</p>`}</div>${actifs ? barreRetrait() : ""}</section>`;
   const passes = comptes.inactifs.map((acces) => carteAcces(acces, personne, "membre")).join("");
   return `<nav class="acces-haut" aria-label="Accès"><a class="btn lien-journal" href="#/membre/acces/journal">${icone("journal")}<span>Journal</span></a></nav>
     ${blocDecider}
@@ -874,10 +874,10 @@ function vueAccesIntervenant(personne) {
   const passes = cartes(comptes.inactifs);
   const corps = !enAttente && !actifs && !expires && !passes
     ? `<p class="empty-state">Aucun accès pour le moment.</p>`
-    : `${enAttente ? `<h2>En attente</h2><div class="pile">${enAttente}</div>` : ""}
-      ${actifs ? `<h2>En cours</h2><div class="pile">${actifs}</div>` : ""}
-      ${expires ? `<h2>Expirés</h2><div class="pile">${expires}</div>` : ""}
-      ${passes ? `<details class="replie"><summary>Accès passés</summary><div class="replie-corps"><div class="pile">${passes}</div></div></details>` : ""}`;
+    : `${enAttente ? `<h2>En attente</h2><div class="pile acces-liste">${enAttente}</div>` : ""}
+      ${actifs ? `<h2>En cours</h2><div class="pile acces-liste">${actifs}</div>` : ""}
+      ${expires ? `<h2>Expirés</h2><div class="pile acces-liste">${expires}</div>` : ""}
+      ${passes ? `<details class="replie"><summary>Accès passés</summary><div class="replie-corps"><div class="pile acces-liste">${passes}</div></div></details>` : ""}`;
   return `<section class="panel acces-usager">${corps}</section>`;
 }
 

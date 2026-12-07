@@ -1905,7 +1905,14 @@ html.dark .segmente-piste [role="tab"][aria-selected="true"] {
 
 .acces-resume p { margin: 0; }
 
-.acces-section h2 { margin-bottom: 0.75rem; }
+.acces-section h2 { margin-bottom: 0.5rem; }
+
+@container contenu (min-width: 46rem) {
+  .acces-liste {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+  }
+}
 
 .acces-carte { scroll-margin-top: 6.5rem; }
 
@@ -7302,7 +7309,7 @@ html.dark .source a { color: var(--md-sys-color-primary); }
 .tel-vocal-cible { scroll-margin-block-start: 0.75rem; }
 
 /* Accès par module : carte d’un intervenant, liste des modules, journal des accès. */
-.acces-haut { display: flex; justify-content: flex-end; margin: 0 0 0.75rem; }
+.acces-haut { display: flex; justify-content: flex-end; margin: 0 0 0.5rem; }
 
 .acces-haut .lien-journal,
 .lien-journal-acces { gap: 0.5rem; }

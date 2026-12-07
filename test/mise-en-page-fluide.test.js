@@ -48,3 +48,9 @@ test("la fiche usager place le consentement à côté du compte quand le contenu
   assert.match(css, /@container contenu \(max-width: 45\.999rem\) \{\s*\.zone-acces \{ grid-column: 1 \/ -1; \}/);
   assert.doesNotMatch(css, /@media \(min-width: 48rem\) \{\s*\.zones-usager \{[^}]+\}\s*\.zone-acces \{ grid-column: 1 \/ -1; \}/);
 });
+
+test("Accès : deux colonnes de cartes quand le contenu est assez large", () => {
+  assert.match(app, /class="pile acces-liste"/);
+  assert.match(css, /@container contenu \(min-width: 46rem\) \{\s*\.acces-liste \{/);
+  assert.match(css, /\.acces-liste \{[^}]*grid-template-columns:\s*repeat\(2, minmax\(0, 1fr\)\)/);
+});
