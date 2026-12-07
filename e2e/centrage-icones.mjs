@@ -91,7 +91,8 @@ function executableChrome() {
 
 // Accès est rangé sous « Plus » dans la barre de gauche : on ouvre ce menu avant de mesurer son icône.
 async function ouvrirPlus(page) {
-  const plus = page.locator("aside.admin-sidebar .nav-plus").first();
+  // Ordinateur : tous les modules sont visibles, « Plus » n’existe que si la hauteur manque.
+  const plus = page.locator("aside.admin-sidebar .nav-plus:visible").first();
   if (await plus.count()) {
     await plus.click();
     await page.waitForTimeout(500);
