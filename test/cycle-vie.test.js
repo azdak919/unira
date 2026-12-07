@@ -351,3 +351,13 @@ test("un contact déjà présent au même courriel n’est pas doublé", () => {
   assert.equal(personne.contacts[0].id, "ct-deja");
   assert.equal(personne.contacts[0].confiance, true);
 });
+
+test("le jeu de démonstration compte 4 comptes facturés sur 5, l’archive n’étant plus facturée", () => {
+  const personnes = personnesInitiales(scenario);
+  evaluerCycleVie(personnes, { date: scenario.aujourdhui, heure: "12:00" });
+  assert.equal(personnes.length, 5);
+  assert.equal(comptesFacturables(personnes), 4);
+  const jeanMarc = personnes.find((personne) => personne.nom === "Pelletier" || /Pelletier/.test(`${personne.prenom} ${personne.nom}`));
+  assert.equal(jeanMarc?.cycleVie?.etat, "archive");
+  assert.equal(jeanMarc?.cycleVie?.facturable, false);
+});

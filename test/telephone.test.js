@@ -284,7 +284,7 @@ test("style : cibles de 44 px, appel vert, une seule colonne puis deux, hover r�
   assert.match(css, /@media \(prefers-reduced-motion: reduce\) \{\s*\.tel-chip-numero, \.tel-rond, \.tel-touche, \.tel-appeler, \.tel-fab \{ transition: none; \}/);
   // Aucun :hover du bloc Téléphone hors d’un @media (hover: hover).
   const debut = css.indexOf("Téléphone : une application de téléphone");
-  const fin = css.indexOf(".notes-outils input");
+  const fin = css.indexOf(".partage-controles { margin-top: 0.5rem;");
   const bloc = css.slice(debut, fin);
   const sansHover = bloc.replace(/@media \(hover: hover\) \{[\s\S]*?\n\}\n/g, "");
   assert.doesNotMatch(sansHover, /:hover/);
@@ -293,7 +293,7 @@ test("style : cibles de 44 px, appel vert, une seule colonne puis deux, hover r�
 });
 
 test("identité d’Unira : ni marque ni icône d’un tiers dans la page Téléphone", () => {
-  const tout = `${module}\n${css.slice(css.indexOf("Téléphone : une application de téléphone"), css.indexOf(".notes-outils input"))}`;
+  const tout = `${module}\n${css.slice(css.indexOf("Téléphone : une application de téléphone"), css.indexOf(".partage-controles { margin-top: 0.5rem;"))}`;
   assert.doesNotMatch(tout, /google|material icons|gstatic|googleapis/i);
   assert.doesNotMatch(module, /<img|<link|https?:\/\//);
 });

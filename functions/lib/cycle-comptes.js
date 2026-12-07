@@ -11,6 +11,7 @@ import { courrielValide, envoyerCourriel, fournisseurCourriel, messageRappelInac
 import { noterCompte } from "./journal-compte.js";
 import { effacerMentionsJournal, noterJournal } from "./journal.js";
 import { libelleRole } from "./roles.js";
+import { effacerCompteAudit, noterAudit } from "./audit.js";
 import { creerStockage } from "./stockage.js";
 
 const JOUR = 24 * 60 * 60 * 1000;
@@ -29,6 +30,7 @@ export async function supprimerCompte(env, compte, { auteur = "", motif = "" } =
   const stockage = creerStockage(env);
   await stockage.supprimer(compte.id);
   await effacerMentionsJournal(env, [compte.identifiant, compte.courriel_attente, compte.nom]);
+  await effacerCompteAudit(env, compte);
   await noterJournal(env, {
     auteur,
     categorie: "compte",
@@ -54,6 +56,7 @@ export async function balayerComptes(env, { origine = "", effectuer = globalThis
           await stockage.decider(compte.id, "revoque", maintenant);
           await noterCompte(env, compte.id, "desactivation_inactivite", `${inactiviteJours} jours sans connexion`, maintenant);
           await noterJournal(env, { auteur: AUTEUR_CYCLE, categorie: "compte", evenement: "desactivation_inactivite", sujet: compte.identifiant, detail: `${inactiviteJours} jours sans connexion` });
+          await noterAudit(env, { auteur: AUTEUR_CYCLE, action: "desactivation_inactivite", entite: "compte", entiteId: compte.id, libelle: `${compte.nom} (${compte.identifiant})`, avant: { statut: "Approuvé" }, apres: { statut: "Révoqué" } }, maintenant);
           bilan.desactives += 1;
         } else if (ecoule >= (inactiviteJours - rappelJours) * JOUR && !(compte.rappel_inactivite_le > depuis)) {
           let envoye = false;
@@ -71,10 +74,12 @@ export async function balayerComptes(env, { origine = "", effectuer = globalThis
         const depuis = Number(compte.decide_le) || Number(compte.cree_le) || 0;
         if (maintenant - depuis >= conservationJours * JOUR) {
           await supprimerCompte(env, compte, { auteur: AUTEUR_CYCLE, motif: compte.statut === "refuse" ? "refusé depuis 12 mois" : "révoqué depuis 12 mois" });
+          await noterAudit(env, { auteur: AUTEUR_CYCLE, action: "suppression_automatique", entite: "compte", entiteId: compte.id, libelle: libelleRole(compte.role), avant: { statut: compte.statut === "refuse" ? "Refusé" : "Révoqué" }, apres: null }, maintenant);
           bilan.supprimes += 1;
         }
       } else if (compte.statut === "en_attente" && maintenant - (Number(compte.cree_le) || 0) >= attenteJours * JOUR) {
         await supprimerCompte(env, compte, { auteur: AUTEUR_CYCLE, motif: `demande non traitée depuis ${attenteJours} jours` });
+        await noterAudit(env, { auteur: AUTEUR_CYCLE, action: "suppression_automatique", entite: "compte", entiteId: compte.id, libelle: libelleRole(compte.role), avant: { statut: "En attente" }, apres: null }, maintenant);
         bilan.supprimes += 1;
       }
     } catch {

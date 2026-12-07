@@ -3,6 +3,7 @@
    demandes de compte et approbation. Aucun secret dans le dépôt. */
 
 import { SITUATIONS_AIDE, avertirCompte, courrielValide, destinatairesAdmin, envoyerCourriel, fournisseurCourriel, messageAideAcces, messageDemande } from "./lib/courriel.js";
+import { auditEnCsv, lireAudit } from "./lib/audit.js";
 import { balayerComptes } from "./lib/cycle-comptes.js";
 import { CHEMIN_CODE_COMPTOIR, CHEMIN_CODE_REINITIALISATION, CHEMIN_CONFIRMATION, CHEMIN_REINITIALISATION, demanderOubli, reinitialiserParCode, reinitialiserParLien, annulerChangement, confirmationRequise, confirmerLien, courrielConfirme, demanderChangement, emettreLien, liensDemoParCompte, renvoyerLien } from "./lib/confirmation-courriel.js";
 import { appliquerActionAdmin } from "./lib/admin-actions.js";
@@ -19,6 +20,7 @@ import { comparerHmac, forceSuffisante, identifiantRecevable, normaliserIdentifi
 import { htmlConfirmationCourriel, htmlConnexion, htmlMessage, htmlAideAcces, htmlBilletSupport, htmlNip, htmlOubli, htmlReinitialisation } from "./lib/pages.js";
 import { htmlCodeVerification, htmlCompteActivite, htmlCompteCourriel, htmlCompteDoubleFacteur, htmlCompteMotDePasse, htmlConfigurationObligatoire, htmlGererCompte } from "./lib/pages-compte.js";
 import { demandesOuvertes, reglagesPublics, lireReglages } from "./lib/reglages.js";
+import { enrichirDecompte, lireReglagesCycle, saisieReglagesCycle, enregistrerReglagesCycle, decrireReglagesCycle } from "./lib/reglages-cycle.js";
 import { espaceDuRole } from "./lib/roles.js";
 import { CORPS_OCTETS_MAX, traiterBillet } from "./lib/billets.js";
 import { deposerBilletSupport, lireDateCalendrier, listerBilletsPourIntervenant, listerBilletsSupport } from "./lib/billets-support.js";
@@ -167,6 +169,7 @@ export async function onRequest(contexte) {
     return redirection(`/admin${url.search}`, null, 302);
   }
   if (chemin === "/admin") return traiterAdmin(contexte);
+  if (chemin === "/admin/cycle") return traiterCycleAdmin(contexte);
   if (chemin === "/admin/capture") return traiterCaptureAdmin(contexte);
   if (chemin === "/demo/reglages") return reponseReglagesDemo(request, env);
   if (chemin === "/api/signalements" || chemin === "/api/suggestions") return traiterSignalement(request, env, chemin);
@@ -1514,6 +1517,76 @@ async function sessionActive(request, env) {
   return { session, compte };
 }
 
+
+async function sessionAdminUnira(request, env) {
+  const session = await lireSessionAdmin(request, env);
+  if (session?.compte) {
+    let titulaire = null;
+    try {
+      titulaire = await creerStockage(env).parId(session.compte);
+    } catch {
+      return { interdit: true };
+    }
+    if (!titulaire || !titulaire.admin || titulaire.statut !== "approuve" || !doubleFacteurActive(titulaire)) {
+      return { interdit: true };
+    }
+    return { session, auteur: titulaire.nom };
+  }
+  if (session) return { session, auteur: "Accès de secours" };
+  const lecture = await sessionActive(request, env);
+  if (lecture.session?.compte && lecture.compte?.admin && lecture.compte.statut === "approuve" && doubleFacteurActive(lecture.compte)) {
+    return { session: { csrf: "", compte: lecture.compte.id }, auteur: lecture.compte.nom, viaCompte: true };
+  }
+  return { interdit: true };
+}
+
+function reponseCycleInterdite() {
+  return reponseJson({ erreur: "interdit" }, 403);
+}
+
+async function traiterCycleAdmin(contexte) {
+  const { request, env } = contexte;
+  if (!adminActif(env)) return reponseCycleInterdite();
+  const acces = await sessionAdminUnira(request, env);
+  if (acces.interdit) return reponseCycleInterdite();
+  const prolonger = async (reponse) => {
+    if (acces.session?.csrf) {
+      reponse.headers.append("Set-Cookie", await emettreCookieAdmin(env, acces.session.csrf, acces.session.compte ?? null, acces.session.debut));
+    }
+    return reponse;
+  };
+  if (request.method === "GET" || request.method === "HEAD") {
+    const liste = enrichirDecompte(await lireReglagesCycle(env));
+    return prolonger(reponseJson({ organismes: liste }));
+  }
+  if (request.method !== "POST") {
+    return reponseJson({ erreur: "methode" }, 405);
+  }
+  if (acces.viaCompte || !acces.session?.csrf) return reponseCycleInterdite();
+  if (!origineFiable(request)) return reponseCycleInterdite();
+  let formulaire;
+  try {
+    formulaire = await request.formData();
+  } catch {
+    return reponseCycleInterdite();
+  }
+  const jetonOk = await empreintesEgales(String(formulaire.get("jeton") ?? ""), acces.session.csrf);
+  if (!jetonOk) return reponseCycleInterdite();
+  const { organisme, reglages } = saisieReglagesCycle(formulaire);
+  if (!organisme) return reponseJson({ erreur: "organisme" }, 400);
+  const resultat = await enregistrerReglagesCycle(env, organisme, reglages);
+  if (!resultat.ok) return reponseJson({ erreur: resultat.erreur || "indisponible" }, 400);
+  await noterJournal(env, {
+    auteur: acces.auteur,
+    categorie: "reglages",
+    evenement: "reglages_cycle_modifies",
+    sujet: resultat.organisme,
+    detail: decrireReglagesCycle(resultat.reglages),
+  });
+  const [item] = enrichirDecompte([{ organisme: resultat.organisme, ...resultat.reglages }]);
+  return prolonger(reponseJson({ ok: true, ...item }));
+}
+
 async function traiterAdmin(contexte) {
   const { request, env } = contexte;
   if (!adminActif(env)) {
@@ -1575,6 +1648,9 @@ async function traiterAdmin(contexte) {
     reponse.headers.append("Set-Cookie", await emettreCookieAdmin(env, session.csrf, session.compte ?? null, session.debut));
     return reponse;
   };
+  if ((request.method === "GET" || request.method === "HEAD") && url.searchParams.get("onglet") === "audit" && url.searchParams.get("format") === "csv") {
+    return prolonger(await exporterAudit(env, url));
+  }
   if (request.method === "GET" || request.method === "HEAD") return prolonger(await renduAdmin(env, session, url, { vues }));
   if (request.method !== "POST") {
     return reponseHtml(htmlMessage({ titre: "Méthode refusée", message: "Cette action n’est pas disponible." }), 405);
@@ -1600,7 +1676,7 @@ async function traiterAdmin(contexte) {
     const statut = resultat.erreur && resultat.erreur !== "indisponible" ? 400 : 200;
     return prolonger(await renduAdmin(env, session, url, { ...resultat, statut, vues }));
   }
-  const onglet = ["comptes", "liens", "journal", "reglages", "signalements"].includes(resultat.onglet) ? resultat.onglet : "comptes";
+  const onglet = ["comptes", "liens", "journal", "audit", "reglages", "signalements"].includes(resultat.onglet) ? resultat.onglet : "comptes";
   return prolonger(redirection(`/admin?onglet=${onglet}`, null, 303));
 }
 
@@ -1675,7 +1751,21 @@ function pageAdminRefusee() {
 
 function ongletDemande(url, impose) {
   const valeur = impose || url.searchParams.get("onglet") || "comptes";
-  return ["comptes", "liens", "journal", "reglages", "signalements"].includes(valeur) ? valeur : "comptes";
+  return ["comptes", "liens", "journal", "audit", "reglages", "signalements"].includes(valeur) ? valeur : "comptes";
+}
+
+/* Export CSV de l’audit, avec les filtres de la page. Ouvrable dans un tableur, sans formule exécutée. */
+async function exporterAudit(env, url) {
+  const resultat = await lireAudit(env, url.searchParams, { tout: true });
+  if (resultat.erreur) return reponseHtml(htmlMessage({ titre: "Audit indisponible", message: "Le journal d’audit ne peut pas être lu pour le moment. Réessayez dans un instant.", lien: "/admin?onglet=audit", libelleLien: "Réessayer" }), 503);
+  const jour = new Date().toISOString().slice(0, 10);
+  return new Response(auditEnCsv(resultat.lignes), {
+    status: 200,
+    headers: entetes({
+      "Content-Type": "text/csv; charset=utf-8",
+      "Content-Disposition": `attachment; filename="audit-unira-${jour}.csv"`,
+    }),
+  });
 }
 
 // En production (Pages), le cycle de vie passe au plus une fois l’heure par isolat, après la réponse.
@@ -1709,7 +1799,8 @@ async function renduAdmin(env, session, url, extra = {}) {
   } catch {
     comptesIndisponibles = true;
   }
-  const [liens, journal, reglages, mode, signalements, liensCourriel, billets] = await Promise.all([
+  const audit = onglet === "audit" ? await lireAudit(env, url.searchParams) : null;
+  const [liens, journal, reglages, mode, signalements, liensCourriel, cycleBrut, billets] = await Promise.all([
     lireLiens(env),
     lireJournal(env, onglet === "journal" ? categorie : ""),
     lireReglages(env),
@@ -1717,8 +1808,10 @@ async function renduAdmin(env, session, url, extra = {}) {
     lireSignalements(env),
     // Liens gardés seulement en mode démo ou quand le service a refusé l’envoi.
     liensDemoParCompte(env),
+    lireReglagesCycle(env),
     onglet === "journal" ? listerBilletsSupport(env) : Promise.resolve([]),
   ]);
+  const cycle = enrichirDecompte(cycleBrut);
   const statut = extra.statut || 200;
   return reponseHtml(htmlEspaceAdmin({
     session,
@@ -1737,11 +1830,13 @@ async function renduAdmin(env, session, url, extra = {}) {
     lienCree: extra.lienCree || null,
     succes: extra.reinitialise || (extra.supprime ? "supprime" : ""),
     codeComptoir: extra.codeComptoir || "",
+    audit,
     mode,
     comptesIndisponibles,
     liensCourriel,
     categorie: onglet === "journal" ? categorie : "",
     vues: Boolean(extra.vues),
+    cycle,
   }), statut);
 }
 

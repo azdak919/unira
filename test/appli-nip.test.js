@@ -209,10 +209,10 @@ test("manifeste, icônes et service worker sont publics ; le service worker ne m
 
 test("téléphone : 4 onglets + Plus, Retour seulement hors d’une racine", () => {
   const el = (vue, chemin = vue) => ({ role: "membre", vue, chemin, libelle: vue });
-  const elements = [el("accueil"), el("courriel", "messages/courriel"), el("textos", "messages/textos"), el("telephone", "messages/telephone"), el("papiers"), el("agenda"), el("notes")];
+  const elements = [el("accueil"), el("courriel", "messages/courriel"), el("textos", "messages/textos"), el("telephone", "messages/telephone"), el("papiers"), el("agenda"), el("acces")];
   const { principaux, reste } = repartirOnglets("membre", elements);
   assert.deepEqual(principaux.map((e) => e.vue), ["accueil", "courriel", "textos", "telephone"]);
-  assert.deepEqual(reste.map((e) => e.vue), ["papiers", "agenda", "notes"]);
+  assert.deepEqual(reste.map((e) => e.vue), ["papiers", "agenda", "acces"]);
   assert.equal(estRacine("#/membre/papiers", elements), true);
   assert.equal(estRacine("#/membre/papiers/courrier", elements), false);
   assert.equal(parentDe("#/membre/papiers/courrier", elements), "#/membre/papiers");

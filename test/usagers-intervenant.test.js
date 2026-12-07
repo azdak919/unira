@@ -123,7 +123,7 @@ test("un consentement déjà donné exige le lieu, la date et l’heure, puis se
   assert.equal(classerAcces(trouverPersonne(personnes, "mathieu")).actifs.some((acces) => acces.consentement), false);
 
   const resultat = enregistrerDemandeAcces(personnes, "mathieu", {
-    elements: ["courrier", "notes"],
+    elements: ["courrier", "agenda"],
     duree: "retrait",
     motif: "Accompagner le dépôt du courrier",
     consentementDejaDonne: true,
