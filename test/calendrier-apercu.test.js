@@ -107,7 +107,7 @@ test("l’accueil montre les deux prochains rendez-vous, et le jour se filtre au
   assert.match(html, /Maison des Berges/);
   assert.match(html, /CLSC de la Haute-Ville/);
   assert.doesNotMatch(html, /Suivi pour le renouvellement de la carte d’assurance maladie/);
-  assert.doesNotMatch(html, /Récupération du courrier au comptoir/);
+  assert.doesNotMatch(html, /Récupération du courrier à la Maison des Berges/);
   assert.doesNotMatch(html, /Appel de suivi/);
   assert.equal(lieuCourt("CLSC de la Haute-Ville, local 2, Québec"), "CLSC de la Haute-Ville");
 
@@ -125,8 +125,8 @@ test("l’accueil montre les deux prochains rendez-vous, et le jour se filtre au
 
   etat = appliquerFiltreCalendrier(etatCalendrierInitial(), { type: "jour", jour: "2026-12-05" });
   const samedi = apercu(etat);
-  assert.match(samedi, /Récupération du courrier au comptoir/);
-  assert.match(samedi, /Comptoir postal/);
+  assert.match(samedi, /Récupération du courrier à la Maison des Berges/);
+  assert.match(samedi, /Maison des Berges/);
   assert.equal(samedi.match(/data-cal-detail="/g).length, 1);
 
   const passe = apercu(appliquerFiltreCalendrier(etatCalendrierInitial(), { type: "jour", jour: "2026-11-30" }));
