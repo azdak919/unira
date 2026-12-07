@@ -107,8 +107,8 @@ export function htmlCarteDemandeElement(demande, { icone }) {
 }
 
 /** Accès passé ou expiré : une ligne d’historique, sans la liste des modules. */
-export function htmlCartePassee(acces, actions = "") {
-  const modules = modulesDeAcces(acces).map((id) => libelleModule(id)).join(", ");
+export function htmlCartePassee(acces, actions = "", modulesMontres = null) {
+  const modules = (modulesMontres || modulesDeAcces(acces)).map((id) => libelleModule(id)).join(", ");
   const ligne = [modules, dureeAcces(acces)].filter(Boolean).join(" · ");
   return `<article class="panel acces-carte acces-carte-passee" id="acces-${echapper(acces.id)}" data-statut="${echapper(acces.statut)}">
     <div class="acces-passee-texte"><h3>${echapper(qui(acces))}</h3><p class="meta acces-duree">${echapper(ligne)}</p></div>
@@ -170,3 +170,14 @@ export function htmlJournal(personne, { icone, intervenant = "", module = "" }) 
 }
 
 export { IDS_MODULES };
+
+/** Historique des accès expirés déjà couverts par un accès actif : replié, discret, sans action. */
+export function htmlHistoriqueAcces(entrees) {
+  if (!entrees.length) return "";
+  const lignes = entrees.map(({ acces }) => {
+    const modules = modulesDeAcces(acces).map((id) => libelleModule(id)).join(", ");
+    const ligne = [modules, dureeAcces(acces)].filter(Boolean).join(" · ");
+    return `<li><strong>${echapper(qui(acces))}</strong> <span class="meta">${echapper(ligne)}</span></li>`;
+  }).join("");
+  return `<details class="replie historique-acces"><summary>Historique</summary><div class="replie-corps"><ul class="historique-acces-liste">${lignes}</ul></div></details>`;
+}

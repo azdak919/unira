@@ -6,6 +6,9 @@
 import { SANS_GESTIONNAIRE } from "./gestionnaires.js";
 import { htmlBoutonCarte, htmlBoutonCopier } from "./lieu.js";
 import { echapper, formaterDateLongue } from "./texte.js";
+import { placerMaconnerie } from "./maconnerie.js";
+import { ouvrirFeuille } from "./feuille.js";
+
 
 const PAR_PAGE = 12;
 const LARGE = "(min-width: 48rem) and (min-height: 32rem)";
@@ -40,7 +43,7 @@ function phraseHoraires(role) {
 }
 
 function boutonAppel211() {
-  return `<a class="btn btn-discret btn-avec-icone ressources-211" href="tel:211"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6.6 3.5 9 3l1.7 4.2-1.9 1.4a11 11 0 0 0 5.6 5.6l1.4-1.9L20 13.9l-.5 2.4a2.5 2.5 0 0 1-2.5 2c-7.2 0-13-5.8-13-13a2.5 2.5 0 0 1 2.6-1.8Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg><span>Appeler le 211</span></a>`;
+  return `<button type="button" class="btn btn-discret btn-avec-icone ressources-211" data-composer-numero="211" data-appel-nom="211"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6.6 3.5 9 3l1.7 4.2-1.9 1.4a11 11 0 0 0 5.6 5.6l1.4-1.9L20 13.9l-.5 2.4a2.5 2.5 0 0 1-2.5 2c-7.2 0-13-5.8-13-13a2.5 2.5 0 0 1 2.6-1.8Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg><span>Appeler le 211</span></button>`;
 }
 
 /** La page : l’emplacement où le répertoire se peint. `mini` : cases de mini-liste (intervenant, avec un usager choisi). */
@@ -63,7 +66,7 @@ function contenu(role) {
   </div>
   <div class="ressources-ligne"><p class="meta ressources-compte" role="status" aria-live="polite" data-compte-211></p>${boutonAppel211()}</div>
   <p class="meta">${phraseHoraires(role)}</p>
-  <div class="pile pres-liste" data-liste-211></div>
+  <div class="pile pres-liste cartes-maconnerie" data-liste-211></div>
   <div class="actions"><button type="button" class="btn" data-plus-211 hidden>Voir plus</button></div>
   <p class="meta ressources-credit">${echapper(phraseCredit())}</p>`;
 }
@@ -90,25 +93,102 @@ function rubrique(titre, valeur) {
   return valeur ? `<div><dt>${titre}</dt><dd>${echapper(valeur)}</dd></div>` : "";
 }
 
-export function carte211(r, { choix = false } = {}) {
+/* Ponctuation propre, sans rien inventer : espaces en double, espaces avant « . , ; : », « . ; » ou « ; . »,
+   points-virgules ou virgules en fin de texte ou juste avant des points de suspension. */
+export function ponctuationPropre(texte) {
+  let t = String(texte || "").replace(/\s+/g, " ").trim();
+  t = t.replace(/\s+([.,;:!?])/g, "$1");
+  t = t.replace(/([.;])\s*[;,]\s*/g, "$1 ").replace(/,\s*;\s*/g, "; ");
+  t = t.replace(/[;,]\s*(?=…|\.\.\.)/g, " ");
+  t = t.replace(/[;,:]+$/, "");
+  return t.trim();
+}
+
+/* Adresse sur une ligne, sans « Canada », sans la province répétée et sans le nom du lieu ou de l’organisme en tête. */
+export function adresseCourte(lieu, nom = "") {
+  let parties = String(lieu || "").split(",").map((p) => p.trim()).filter(Boolean);
+  parties = parties.map((p) => p.replace(/\bcanada\b,?\s*/i, "").trim()).filter(Boolean);
+  const mots = (t) => String(t).toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").replace(/[^a-z0-9]+/g, " ").trim();
+  const nomMots = mots(nom);
+  while (parties.length > 1 && nomMots && (nomMots.includes(mots(parties[0])) || mots(parties[0]).includes(nomMots)) && !/\d/.test(parties[0])) parties.shift();
+  // « 305, rue Racine » → « 305, rue Racine » gardé ; province QC retirée si la ville est là.
+  parties = parties.map((p) => p.replace(/\bQC\b\s*/g, "").trim()).filter(Boolean);
+  return ponctuationPropre(parties.join(", ")).replace(/,\s*,/g, ",");
+}
+
+function lignesTexte(texte) {
+  return ponctuationPropre(texte).split(/\s*;\s*|\.\s+(?=[A-ZÀ-Ý])/).map((l) => l.replace(/\.$/, "").trim()).filter(Boolean);
+}
+
+const ICONES_211 = {
+  heures: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
+  adresse: '<path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11Z"/><circle cx="12" cy="10" r="2.25"/>',
+  autobus: '<rect x="5" y="3.5" width="14" height="14" rx="2.5"/><path d="M5 11h14M8.5 21l1.5-3.5M15.5 21 14 17.5"/><circle cx="8.5" cy="14.2" r="0.8"/><circle cx="15.5" cy="14.2" r="0.8"/>',
+  pourqui: '<circle cx="9" cy="8.5" r="3"/><path d="M3.5 19a5.5 5.5 0 0 1 11 0"/><path d="M15.5 5.8a3 3 0 0 1 0 5.4M17 13.8a5.5 5.5 0 0 1 3.5 5.2"/>',
+  apporter: '<path d="M6 8h12l-1 12H7L6 8Z"/><path d="M9 8V6.5a3 3 0 0 1 6 0V8"/>',
+  cout: '<circle cx="12" cy="12" r="8.5"/><path d="M14.5 9.5c-.5-.8-1.4-1.2-2.5-1.2-1.4 0-2.5.7-2.5 1.8 0 2.6 5 1.3 5 3.9 0 1.1-1.1 1.8-2.5 1.8-1.1 0-2-.4-2.5-1.2M12 6.8v1.5M12 15.8v1.5"/>',
+};
+
+function icone211(nom) {
+  return `<svg class="detail-211-icone" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${ICONES_211[nom]}</svg>`;
+}
+
+function sectionDetail(icone, titre, contenu) {
+  if (!contenu) return "";
+  return `<section class="detail-211-section"><h3>${icone211(icone)}<span>${titre}</span></h3><ul class="detail-211-liste">${contenu}</ul></section>`;
+}
+
+function listeLignes(texte) {
+  return lignesTexte(texte).map((l) => `<li>${echapper(l)}</li>`).join("");
+}
+
+function boutonAppelerInterne(r, tel, classe = "btn primary") {
+  if (!tel.numero) return "";
+  return `<button type="button" class="${classe} btn-avec-icone btn-appeler" data-composer-numero="${echapper(tel.numero)}" data-appel-nom="${echapper(r.nom)}">${ICONE_TEL}<span>Appeler</span></button>`;
+}
+
+const ICONE_TEL = '<svg class="icone" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6.6 3.5 9 3l1.7 4.2-1.9 1.4a11 11 0 0 0 5.6 5.6l1.4-1.9L20 13.9l-.5 2.4a2.5 2.5 0 0 1-2.5 2c-7.2 0-13-5.8-13-13a2.5 2.5 0 0 1 2.6-1.8Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>';
+
+export function detailsRessource211(r) {
   const tel = decouperTelephone(r.telephone);
   const horaire = HORAIRE_ABSENT.test(String(r.horaire || "").trim()) ? "" : r.horaire;
-  const note = [tel.libelle, tel.poste].filter(Boolean).join(", ");
-  const appel = tel.numero
-    ? `<a class="btn primary btn-avec-icone btn-appeler" href="${echapper(tel.href)}"${note ? ` aria-label="Appeler ${echapper(r.nom)} au ${echapper(tel.numero)}, ${echapper(note)}"` : ""}><svg class="icone" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6.6 3.5 9 3l1.7 4.2-1.9 1.4a11 11 0 0 0 5.6 5.6l1.4-1.9L20 13.9l-.5 2.4a2.5 2.5 0 0 1-2.5 2c-7.2 0-13-5.8-13-13a2.5 2.5 0 0 1 2.6-1.8Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg><span>Appeler le ${echapper(tel.numero)}</span></a>`
+  const adresse = adresseCourte(r.lieu, r.nom);
+  const copie = adresse
+    ? `<button type="button" class="btn btn-discret detail-211-copier" data-copier="${echapper(adresse)}">Copier l’adresse</button>`
     : "";
-  const autreContact = tel.numero ? "" : rubrique("Téléphone", tel.libelle);
-  const carte = htmlBoutonCarte({ nom: r.nom, adresse: r.lieu });
-  const copie = tel.numero ? htmlBoutonCopier(tel.numero, "le numéro") : "";
-  const actions = appel || carte || copie ? `<div class="ressource-actions">${appel}${carte}${copie}</div>` : "";
-  const detail = [rubrique("S’y rendre", r.acces), rubrique("Public", r.public), rubrique("Apporter", r.apporter), rubrique("À savoir", r.avis), rubrique("Frais", r.frais)].join("");
-  const resume = [rubrique("Heures", horaire), autreContact, r.lieu ? `<div><dt>Adresse</dt><dd data-prive>${echapper(r.lieu)}</dd></div>` : ""].join("");
-  const plus = detail ? `<details class="ressource-details"><summary>S’y rendre, public, quoi apporter</summary><dl class="ressource-faits">${detail}</dl></details>` : "";
-  const noteTel = note ? `<p class="meta ressource-note">${echapper(note)}</p>` : "";
+  const adresseContenu = adresse ? `<li data-prive>${echapper(adresse)}</li><li class="detail-211-copier-ligne">${copie}</li>` : "";
+  const telNote = [tel.libelle, tel.poste].filter(Boolean).map(ponctuationPropre).filter(Boolean).join(", ");
+  const maj = /^\d{4}-\d{2}-\d{2}/.exec(r.maj || "")?.[0];
+  return `<div class="detail-211-tete">
+      <h2 id="details-211-titre">${echapper(r.nom)}</h2>
+      <span class="pill pill-cours">${echapper(r.categorie)}</span>
+      <div class="detail-211-actions">${boutonAppelerInterne(r, tel)}${htmlBoutonCarte({ nom: r.nom, adresse: r.lieu })}</div>
+      ${telNote ? `<p class="meta">${echapper(telNote)}</p>` : ""}
+    </div>
+    ${sectionDetail("heures", "Heures", listeLignes(horaire))}
+    ${sectionDetail("adresse", "Adresse", adresseContenu)}
+    ${sectionDetail("autobus", "Autobus", listeLignes(r.acces))}
+    ${sectionDetail("pourqui", "Pour qui", listeLignes(r.public))}
+    ${sectionDetail("apporter", "À apporter", listeLignes(r.apporter))}
+    ${sectionDetail("cout", "Coût", listeLignes(r.frais))}
+    <p class="meta detail-211-credit">Fiche : Centre d’information et de référence (CIR) Québec et régions, 211${maj ? `. Mise à jour le ${echapper(formaterDateLongue(maj))}` : ""}.</p>`;
+}
+
+export function carte211(r, { choix = false } = {}) {
+  const tel = decouperTelephone(r.telephone);
+  const horaire = HORAIRE_ABSENT.test(String(r.horaire || "").trim()) ? "" : ponctuationPropre(r.horaire);
+  const adresse = adresseCourte(r.lieu, r.nom);
   const caseChoix = choix
     ? `<label class="ligne-choix"><input type="checkbox" name="ressource" value="${echapper(r.id)}" form="mini-liste"> Inclure dans la mini-liste</label>`
     : "";
-  return `<article class="panel ressource-carte"><div class="ressource-entete"><h3>${echapper(r.nom)}</h3><span class="pill pill-cours">${echapper(r.categorie)}</span></div><dl class="ressource-faits">${resume}</dl>${actions}${noteTel}${plus}${caseChoix}</article>`;
+  return `<article class="panel ressource-carte ressource-compacte">
+    <div class="ressource-entete"><h3>${echapper(r.nom)}</h3><span class="pill pill-cours">${echapper(r.categorie)}</span></div>
+    ${adresse ? `<p class="ressource-adresse" data-prive>${echapper(adresse)}</p>` : ""}
+    ${horaire ? `<p class="ressource-heures">${echapper(horaire)}</p>` : ""}
+    <div class="ressource-actions">${boutonAppelerInterne(r, tel)}${htmlBoutonCarte({ nom: r.nom, adresse: r.lieu })}</div>
+    <button type="button" class="ressource-details-lien" data-details-211="${echapper(r.id ?? r.num ?? r.nom)}" aria-haspopup="dialog">Voir les détails</button>
+    ${caseChoix}
+  </article>`;
 }
 
 function sansAccents(texte) {
@@ -138,6 +218,7 @@ function peindreListe(section) {
   if (compte) compte.textContent = `${trouvees.length} ressource${trouvees.length > 1 ? "s" : ""}${categorie ? ` : ${categorie}` : ""}`;
   const plus = section.querySelector("[data-plus-211]");
   if (plus) plus.hidden = trouvees.length <= affichees;
+  placerMaconnerie(liste.parentElement || document);
 }
 
 function peindre() {
@@ -173,6 +254,16 @@ function brancherEcouteurs() {
       section.querySelectorAll("md-filter-chip[data-categorie]").forEach((p) => { p.selected = p.dataset.categorie === categorie; });
       affichees = PAR_PAGE;
       peindreListe(section);
+      return;
+    }
+    const details = event.target.closest?.("[data-details-211]");
+    if (details && repertoire) {
+      const r = repertoire.ressources.find((item) => String(item.id ?? item.num ?? item.nom) === details.getAttribute("data-details-211"));
+      const zone = document.getElementById("details-211-corps");
+      if (r && zone) {
+        zone.innerHTML = detailsRessource211(r);
+        ouvrirFeuille(document, "details-211", chargerPuces);
+      }
       return;
     }
     const bouton = event.target.closest?.("[data-plus-211]");

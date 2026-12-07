@@ -180,37 +180,48 @@ test("/api/ressources-211 demande une connexion, puis sert le répertoire en JSO
   assert.equal(ecriture.status, 405);
 });
 
-test("la fiche du 211 échappe tout, appelle en action principale et n’invente aucune rubrique", () => {
-  const html = carte211({
-    nom: "<img src=x onerror=alert(1)>", categorie: "Logement", horaire: "Lun 9 h", telephone: "418-555-0100 poste 2",
+test("la fiche compacte du 211 échappe tout, appelle dans le Téléphone d’Unira et garde les détails pour la fenêtre", async () => {
+  const r = {
+    id: "211-X", nom: "<img src=x onerror=alert(1)>", categorie: "Logement", horaire: "Lun 9 h", telephone: "418-555-0100 poste 2",
     lieu: "1, rue Fictive, Québec", acces: "Autobus 800", avis: "Fermé le 25 décembre", public: "Adultes", apporter: "", frais: "", maj: "2026-12-03",
     url: "https://www.211quebecregions.ca/record/QBC0001",
-  });
+  };
+  const html = carte211(r);
   assert.doesNotMatch(html, /<img/);
-  // Le numéro qui appelle est l’action principale.
-  assert.match(html, /class="btn primary btn-avec-icone btn-appeler" href="tel:\+14185550100"/);
-  assert.match(html, /Appeler le 418 555-0100/);
-  assert.match(html, /data-copier="418 555-0100"/);
+  // Fiche compacte : nom, étiquette, adresse, heures courtes, « Appeler » (module Téléphone), « Voir sur la carte », « Voir les détails ».
+  assert.match(html, /class="btn primary btn-avec-icone btn-appeler" data-composer-numero="418 555-0100"/);
+  assert.match(html, /<span>Appeler<\/span>/);
   assert.match(html, /data-lieu-carte/);
-  assert.match(html, /Voir sur la carte/);
-  // Rubriques claires, seulement avec une donnée du 211.
-  assert.match(html, /<dt>Heures<\/dt><dd>Lun 9 h<\/dd>/);
-  assert.match(html, /<dt>S’y rendre<\/dt><dd>Autobus 800<\/dd>/);
-  assert.match(html, /<dt>Public<\/dt><dd>Adultes<\/dd>/);
-  assert.doesNotMatch(html, /<dt>Apporter<\/dt>/, "rubrique absente sans donnée");
-  assert.doesNotMatch(html, /<dt>Frais<\/dt>/);
-  assert.match(html, /<dt>À savoir<\/dt><dd>Fermé le 25 décembre<\/dd>/);
-  // Aucune mention de source par fiche.
-  assert.doesNotMatch(html, /Fiche du 211|à jour le|211quebecregions|Voir la fiche complète/);
-  assert.match(html, /<details class="ressource-details">/);
+  assert.match(html, /data-details-211="211-X"/);
+  assert.doesNotMatch(html, /href="tel:/);
+  assert.doesNotMatch(html, /data-copier=/, "pas de « Copier » sur la fiche");
+  assert.match(html, /class="ressource-heures">Lun 9 h</);
+  // Les rubriques sont dans la fenêtre de détails, seulement avec une donnée du 211.
+  const { detailsRessource211 } = await import("../js/repertoire-211.js");
+  const details = detailsRessource211(r);
+  assert.doesNotMatch(details, /<img/);
+  assert.match(details, /<span>Heures<\/span>/);
+  assert.match(details, /<li>Autobus 800<\/li>/);
+  assert.match(details, /<span>Pour qui<\/span>/);
+  assert.match(details, /<li>Adultes<\/li>/);
+  assert.doesNotMatch(details, /<span>À apporter<\/span>/, "rubrique absente sans donnée");
+  assert.doesNotMatch(details, /<span>Coût<\/span>/);
+  assert.match(details, /Copier l’adresse/);
+  assert.match(details, /Centre d’information et de référence \(CIR\)/);
+  assert.doesNotMatch(details, /href="tel:/);
 });
 
 test("la fiche sans numéro, sans heures utiles ni adresse reste honnête", () => {
   const html = carte211({ nom: "X", categorie: "Logement", horaire: "Voir la fiche du 211", telephone: "Par courriel seulement", lieu: "", url: "https://www.211quebecregions.ca/record/QBC0001" });
-  assert.match(html, /<dt>Téléphone<\/dt><dd>Par courriel seulement<\/dd>/);
-  assert.doesNotMatch(html, /<dt>Heures<\/dt>|btn-appeler|data-lieu-carte|<details/);
+  assert.doesNotMatch(html, /ressource-heures|btn-appeler|data-lieu-carte|ressource-adresse/);
   const mini = carte211({ id: "211-A", nom: "Y", categorie: "Logement", telephone: "418-555-0100" }, { choix: true });
   assert.match(mini, /name="ressource" value="211-A" form="mini-liste"/);
+});
+
+test("adresse courte et ponctuation propre, sans rien inventer", async () => {
+  const { adresseCourte, ponctuationPropre } = await import("../js/repertoire-211.js");
+  assert.equal(adresseCourte("277, rue Racine, Québec, QC, Canada G2B 1E7", "X"), "277, rue Racine, Québec, G2B 1E7");
+  assert.equal(ponctuationPropre("Paniers de Noël. ; inscription 8 h ;"), "Paniers de Noël. inscription 8 h");
 });
 
 test("les catégories des puces viennent des fiches, sans liste écrite à la main", () => {
@@ -227,7 +238,9 @@ test("Ressources n’a plus de fiche écrite à la main et appelle le 211 par un
   const app = readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
   assert.doesNotMatch(app, /TELEPHONES_RESSOURCE|carteRessource|scenario\.ressources/);
   const src = readFileSync(new URL("../js/repertoire-211.js", import.meta.url), "utf8");
-  assert.match(src, /href="tel:211"[^>]*>.*Appeler le 211/s);
+  // « Appeler le 211 » ouvre le Téléphone d’Unira, jamais un lien tel:.
+  assert.match(src, /data-composer-numero="211"[^>]*>.*Appeler le 211/s);
+  assert.doesNotMatch(src, /href="tel:/);
   assert.match(src, /appelle avant d’y aller/);
   assert.match(src, /formaterDateLongue/);
 });
