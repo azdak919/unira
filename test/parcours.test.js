@@ -316,3 +316,10 @@ test("Actions à prendre : une page du menu avec compteur, un rappel compact sur
   const accueil = app.slice(app.indexOf("function banniereADecider"), app.indexOf("function vueAccueil"));
   assert.doesNotMatch(accueil, /htmlQuestionMembre/);
 });
+
+test("grand texte (200 %) : le titre passe à la ligne et la barre du bas garde ses libellés entiers", () => {
+  const css = readFileSync(new URL("../css/unira.css", import.meta.url), "utf8");
+  assert.match(css, /html\.texte-agrandi #titre, html\.texte-agrandi #titre\.titre-comme-menu \{[^}]*white-space: normal;[^}]*text-overflow: clip;/);
+  assert.match(css, /html\.texte-agrandi \.barre-onglets \{ grid-auto-flow: row; grid-template-columns: repeat\(3, minmax\(0, 1fr\)\)/);
+  assert.match(css, /html\.texte-agrandi \.onglet-libelle \{ overflow: visible; text-overflow: clip; white-space: normal;/);
+});
