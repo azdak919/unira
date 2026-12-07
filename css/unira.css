@@ -521,7 +521,7 @@ form.panel .actions { margin-top: 0; }
   grid-template-areas:
     "secondaire"
     "calendrier"
-    "faits"
+    "actions"
     "note";
   gap: 0.75rem;
   align-items: start;
@@ -565,7 +565,7 @@ form.panel .actions { margin-top: 0; }
 .accueil-grille:not(:has(.accueil-col-secondaire)) {
   grid-template-areas:
     "calendrier"
-    "faits"
+    "actions"
     "note";
 }
 
@@ -1456,25 +1456,19 @@ dialog p { margin: 0; }
     grid-template-columns: minmax(0, 1.25fr) minmax(18rem, 1fr);
     grid-template-areas:
       "calendrier secondaire"
-      "faits faits"
+      "actions secondaire"
       "note note";
     gap: 1rem 1.25rem;
   }
-  .accueil-calendrier {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: 1rem;
-    align-content: start;
-  }
-  .accueil-calendrier .accueil-actions { grid-area: auto; }
   .accueil-actions .cartes-action { grid-template-columns: 1fr 1fr; }
   .faits { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .accueil-col-secondaire .faits { grid-template-columns: minmax(0, 1fr); }
   .acces-apercu ul { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .accueil-grille:not(:has(.accueil-col-secondaire)) {
     grid-template-columns: minmax(0, 1fr);
     grid-template-areas:
       "calendrier"
-      "faits"
+      "actions"
       "note";
   }
 }
@@ -6157,19 +6151,20 @@ html.dark .billet-carte h3 .nom-lien,
 
 /* Accueil : deux colonnes seulement s’il y a la place, sinon une. */
 @media (min-width: 60rem) {
-  .accueil-grille { grid-template-columns: minmax(0, 1fr); grid-template-areas: "secondaire" "calendrier" "faits" "note"; }
+  .accueil-grille { grid-template-columns: minmax(0, 1fr); grid-template-areas: "secondaire" "calendrier" "actions" "note"; }
 }
 @container contenu (min-width: 46rem) {
   .accueil-grille {
     grid-template-columns: minmax(0, 1.25fr) minmax(17rem, 1fr);
     grid-template-areas:
       "calendrier secondaire"
-      "faits faits"
+      "actions secondaire"
       "note note";
   }
+  .accueil-col-secondaire .faits { grid-template-columns: minmax(0, 1fr); }
   .accueil-grille:not(:has(.accueil-col-secondaire)) {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-areas: "calendrier" "faits" "note";
+    grid-template-areas: "calendrier" "actions" "note";
   }
 }
 /* Les cartes d’action : deux par ligne seulement si chacune garde ~15 rem. */
@@ -6212,11 +6207,12 @@ html.dark .billet-carte h3 .nom-lien,
    les cartes, puis l’aide. La colonne de droite s’efface (display: contents) pour que ses deux
    panneaux se placent chacun à leur rang. */
 @container contenu (max-width: 45.999rem) {
-  .accueil-grille { grid-template-areas: "banniere" "calendrier" "aide" "faits" "note"; }
-  .accueil-grille:not(:has(.a-decider)) { grid-template-areas: "calendrier" "aide" "faits" "note"; }
+  .accueil-grille { grid-template-areas: "banniere" "calendrier" "actions" "aide" "faits" "note"; }
+  .accueil-grille:not(:has(.a-decider)) { grid-template-areas: "calendrier" "actions" "aide" "faits" "note"; }
   .accueil-grille > .accueil-col-secondaire { display: contents; }
   .accueil-grille > .accueil-col-secondaire > .a-decider { grid-area: banniere; }
   .accueil-grille > .accueil-col-secondaire > .accueil-aide { grid-area: aide; }
+  .accueil-grille > .accueil-col-secondaire > .faits { grid-area: faits; }
 }
 
 /* Boîte vocale : carte sur le Téléphone, messages avec leur transcription. */

@@ -961,13 +961,17 @@ function vueAccueil(personne) {
     ? `<a class="carte-action" href="#/membre/papiers/courrier"><strong>Mon courrier</strong><small>${phraseEnveloppes(enveloppes)}</small></a>`
     : "";
   const banniere = banniereADecider(personne);
-  // Colonne de droite : les choix à faire, puis l’aide, bien visible (sous la bannière sur un téléphone).
+  // Colonne de droite : les choix à faire, l’aide, puis le numéro et le courriel
+  // (sous les cartes d’action sur un téléphone).
   const aide = moduleActif("support", reglagesDemo) ? `<section class="panel accueil-aide" aria-labelledby="accueil-aide-titre">
       <h2 id="accueil-aide-titre">Besoin d’aide&nbsp;?</h2>
-      <p>Une personne de l’équipe vous répond. Quelques mots suffisent.</p>
       <a class="btn primary btn-aide" href="#/membre/support/nouvelle">${icone("support")}<span>Poser une question</span></a>
     </section>` : "";
-  const secondaire = `<div class="accueil-col accueil-col-secondaire">${banniere}${aide}</div>`;
+  const faits = `<div class="faits accueil-largeur">
+      <article class="panel fait"><p class="etiquette">Mon numéro</p><p class="fait-valeur">${echapper(personne.numero)}</p></article>
+      <article class="panel fait fait-courriel"><p class="etiquette">Courriel</p><p class="fait-valeur">${formaterAdresse(personne.courriel)}</p></article>
+    </div>`;
+  const secondaire = `<div class="accueil-col accueil-col-secondaire">${banniere}${aide}${faits}</div>`;
   const calendrier = moduleActif("agenda", reglagesDemo)
     ? htmlCalendrierApercu({
         rendezvous: personne.rendezvous,
@@ -976,22 +980,16 @@ function vueAccueil(personne) {
       })
     : "";
   return `<div class="accueil-grille">
-    <div class="accueil-calendrier">
-      ${calendrier}
-      <div class="accueil-actions">
-        <div class="cartes-action">
-          ${carteAgenda}
-          ${carteMessages}
-          ${carteCourrier}
-          ${carteDocuments}
-        </div>
+    <div class="accueil-calendrier">${calendrier}</div>
+    <div class="accueil-actions">
+      <div class="cartes-action">
+        ${carteAgenda}
+        ${carteMessages}
+        ${carteCourrier}
+        ${carteDocuments}
       </div>
     </div>
     ${secondaire}
-    <div class="faits accueil-largeur">
-      <article class="panel fait"><p class="etiquette">Mon numéro</p><p class="fait-valeur">${echapper(personne.numero)}</p></article>
-      <article class="panel fait fait-courriel"><p class="etiquette">Courriel</p><p class="fait-valeur">${formaterAdresse(personne.courriel)}</p></article>
-    </div>
     ${avisVerrou(personne)}
   </div>`;
 }
