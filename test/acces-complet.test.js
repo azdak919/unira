@@ -149,7 +149,7 @@ test("chaque formulaire d’accès couvert place Accès complet en tête", () =>
   assert.equal(page.match(/data-acces-complet/g).length, 1);
   assert.match(page, /data-acces-equipe[^>]*>/);
   assert.match(page, /<input type="checkbox" name="equipe" value="1" checked data-acces-equipe>/);
-  assert.match(page, /Équipe de Maison des Berges/);
+  assert.match(page, /Équipe de la Maison des Berges/);
   assert.equal(page.match(/<form/g).length, 1);
   assert.match(page, /En personne, maintenant/);
   assert.match(page, /En ligne, dans son espace/);

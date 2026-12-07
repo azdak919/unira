@@ -21,7 +21,7 @@ const HORS_LIGNE = `<!doctype html>
 </style></head>
 <body><main>
   <h1>Pas de connexion</h1>
-  <p>Unira a besoin d’Internet. Par sécurité, rien n’est gardé sur ce téléphone.</p>
+  <p>Unira a besoin d’Internet.</p>
   <button type="button" onclick="location.reload()">Réessayer</button>
 </main></body></html>`;
 

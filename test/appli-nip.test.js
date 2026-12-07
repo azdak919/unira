@@ -221,3 +221,10 @@ test("téléphone : 4 onglets + Plus, Retour seulement hors d’une racine", () 
   assert.match(html, /<dialog id="feuille-plus"/);
   assert.match(html, /<link rel="manifest" href="\/manifest.webmanifest">/);
 });
+
+test("hors ligne : « Pas de connexion » sans phrase rassurante, version du service worker relevée", () => {
+  const sw = readFileSync(new URL("../sw.js", import.meta.url), "utf8");
+  assert.match(sw, /<p>Unira a besoin d’Internet\.<\/p>/);
+  assert.doesNotMatch(sw, /Par sécurité|rien n’est gardé/);
+  assert.match(sw, /const VERSION = "unira-sw-2";/);
+});

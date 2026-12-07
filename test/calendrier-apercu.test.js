@@ -182,7 +182,7 @@ test("un rappel ajouté dans la démo reste dans l’état local et réapparaît
   const etat = appliquerFiltreCalendrier(etatCalendrierInitial(), { type: "jour", jour: "2026-12-06" });
   const html = apercu(etat, resultat.personne.rendezvous);
   assert.match(html, /Rappel : passer au comptoir/);
-  assert.match(html, /11\u00a0h\u00a000/);
+  assert.match(html, />11\u00a0h</);
   assert.match(html, /Comptoir postal/);
   const ajout = appliquerFiltreCalendrier(etatCalendrierInitial(), { type: "ajout" });
   assert.equal(ajout.ajout, true);

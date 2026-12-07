@@ -178,7 +178,7 @@ Aucun montant n’est inscrit ici : les tarifs changent, et ils doivent être lu
   Bornes : rappel de 7 à 90 jours, désactivation de 60 à 730 jours, archivage de 3 à 60 mois.
 - **Pause** (hospitalisation, thérapie, détention ou autre, motif et fin prévue facultatifs) : posée par un intervenant actif au dossier ou le personnel actif de l’organisme. Elle gèle le décompte et ne suspend pas le numéro. Elle se lève d’un geste, à la date prévue ou à la première connexion de l’usager. Le décompte repart de la date de reprise.
 - **Désactivation** : sessions révoquées, numéro, textos et courriel suspendus, messages entrants gardés en file, données conservées chiffrées, connexion bloquée. L’espace usager n’offre plus que « Retrouver mon accès ».
-- **Restauration** tant que le compte n’est pas archivé : en un geste par un intervenant actif au dossier ou le personnel actif de l’organisme, ou par l’usager avec la récupération à deux clés existante (aucun raccourci à une seule clé). Depuis l’archive, une personne de la coordination de l’organisme confirme avec son code.
+- **Restauration** tant que le compte n’est pas archivé : en un geste par un intervenant actif au dossier ou le personnel actif de l’organisme, ou quand un intervenant actif au dossier rétablit l’accès après avoir vérifié l’identité en personne (inscrit au journal, visible par l’usager). Depuis l’archive, une personne de la coordination de l’organisme confirme avec son code.
 - **Archivage** : dossier en lecture seule, `facturable=false` et `finFacturation` dans le modèle, compteur « Comptes facturés » des réglages. Une restauration depuis l’archive remet `facturable=true` et une nouvelle `debutFacturation`.
 - **Numéro à l’archivage : en réserve, jamais réattribué.** C’est le choix prudent : des organismes, des proches ou des services publics peuvent encore écrire ou appeler ce numéro, et un nouveau titulaire recevrait leurs messages. Une restauration rend le même numéro. La réserve est portée par la coopérative et n’est pas facturée à l’organisme.
 - **Journal d’audit** : chaque transition (rappel, pause, reprise, désactivation, archivage, restauration) est notée dans `cycleVie.journal`, avec la date, l’auteur et le détail. Les gestes de l’équipe vont aussi au journal des accès du dossier.
@@ -192,7 +192,7 @@ Aucun montant n’est inscrit ici : les tarifs changent, et ils doivent être lu
 
 - **Tâche planifiée** : une minuterie quotidienne sur le serveur au Québec (cron ou minuterie systemd) appelle `evaluerCycleVie` sur les comptes dans PostgreSQL et écrit le résultat dans la même transaction que le journal d’audit. Tant que la démo reste sur Cloudflare Pages, qui n’a pas de déclencheur cron, le workflow GitHub Actions quotidien et l’évaluation au chargement en tiennent lieu. Un Worker cron gratuit serait possible, mais il ferait passer des données de dossier par Cloudflare, ce que la décision d’hébergement écarte.
 - **Envoi des avis** : remplacer l’envoyeur de démo par un envoyeur SMTP vers Stalwart, sur le serveur. Les avis restent en file dans PostgreSQL tant que l’envoi échoue. Aucun service payant, aucune donnée personnelle stockée chez Cloudflare.
-- **Révocation des sessions** : supprimer les sessions du compte et refuser la connexion tant que `cycleVie.etat` vaut `desactive` ou `archive`, sauf par la récupération à deux clés.
+- **Révocation des sessions** : supprimer les sessions du compte et refuser la connexion tant que `cycleVie.etat` vaut `desactive` ou `archive`, sauf par la récupération d’accès.
 - **Chiffrement** : dans la démo, les données restent dans le navigateur, et « chiffrées » n’est qu’un état du modèle. En production : chiffrement au repos du serveur et des sauvegardes, plus une clé par compte, mise de côté à la désactivation et réactivée à la restauration.
 - **Numéro et textos** : suspendre la ligne chez le fournisseur et mettre les textos entrants en file, puis mettre la ligne en réserve à l’archivage.
 - **Facturation** : le calcul de facturation n’existe pas encore. Il devra lire `facturable` et `finFacturation`.
@@ -216,6 +216,8 @@ Tout le code passe par une interface, `js/brouillons-store.js` (`creerBrouillons
 | `effacerLocal()` | efface la copie locale (déconnexion) |
 
 En démo, le stockage est celui des données de la démo (`personne.brouillons`, `sessionStorage` dans un navigateur, `localStorage` dans l’application installée). Le journal local est sous la clé `unira-brouillons-courriel`, effacée avec les autres clés personnelles (`CLES_PERSONNELLES`, sortie rapide, page de connexion). `synchroniser(null)` ne fait rien : il n’y a pas de serveur.
+
+**« Toujours là ? » (décision du 6 décembre 2026)** : la boîte dit seulement « Votre session va bientôt se fermer. », avec un seul bouton « Je suis là » ; ni secondes, ni décompte, ni mention du texte effacé. Délai de réponse : 30 s (WCAG 2.2.1 en exige au moins 20). Le délai d’inactivité avant l’avertissement ne change pas. Le texte en cours passe par les brouillons existants (`test/session-brouillons-reprise.test.js`) : repris après la fermeture dans l’application installée, effacé dans un navigateur. À couvrir plus tard, sans stockage improvisé : les réponses du parcours, les contacts, les rappels et les formulaires de consentement n’ont pas de brouillon.
 
 **Cible de production**
 

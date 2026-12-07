@@ -18,8 +18,12 @@ test("le coffre ne reste ouvert que dans Courrier et documents › Coffre-fort, 
   assert.equal(coffreResteOuvert(null), false);
 });
 
-test("côté intervenant, le coffre parle des documents partagés", () => {
-  assert.match(htmlCoffreVerrouille("intervenant"), /documents que les personnes vous ont partagés/);
+test("le coffre verrouillé dit seulement quoi faire, des deux côtés", () => {
+  for (const role of ["membre", "intervenant"]) {
+    const html = htmlCoffreVerrouille(role);
+    assert.match(html, /Entrez votre mot de passe pour ouvrir le coffre\./);
+    assert.doesNotMatch(html, /protégé/);
+  }
 });
 
 test("l’écran verrouillé demande le mot de passe, fictif et déjà inscrit", () => {

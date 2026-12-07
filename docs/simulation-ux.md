@@ -85,6 +85,24 @@ Points vérifiés et conformes :
 - axe : aucune erreur de contraste, en clair comme en sombre. Aucune erreur de console ni requête en échec sur les 3 672 combinaisons, sauf l’avertissement WebKit du #33.
 - Aucune action du bas n’est couverte par Quitter rapidement une fois la page défilée jusqu’au bout. Le « Journal » signalé plus tôt était un artefact du harnais.
 
+## Suivi (6 décembre 2026, décision de Charles à 20 h 41)
+
+Corrigés et fusionnés (PR #148 puis #151), vérifiés par `e2e/simulation-ux.mjs` (job `simulation-ux` de la CI) :
+
+- **1** page blanche au bout du contenu ;
+- **2, 3, 6** écran bas : vue téléphone en paysage, en-tête du dossier compact, plus rien hors de l’écran à 915×412 ;
+- **4** Boîte vocale qui défile dans sa colonne ;
+- **7, 9, 10, 11, 13, 14** cibles de 44 px au toucher (téléphone, 320 et tablette), Téléphone sans débordement à 320 ;
+- **17** grands écrans : le contenu grandit au-delà de 90 rem ;
+- **19** Usagers : « À traiter » d’abord ;
+- **20, 21** Documents : partage visible, une seule action pour ouvrir, message remplacé à chaque action ;
+- **22** rendez-vous en double retiré de l’accueil ;
+- **23** phrases explicatives retirées ;
+- **27** « Toujours là ? » : une phrase, « Je suis là », ni secondes ni décompte ;
+- **28** grand texte à 200 % : rien de coupé (le titre d’en-tête reste tronqué, voir plus bas).
+
+Pas dans ce lot : **12** et **18** (Démarches et mise en page du dossier côté intervenant, autres chantiers), **24** et **25** (gardés tels quels), **32** (chargement différé, refusé pour l’instant). Restent ouverts : **8**, **15**, **16**, **26**, **29**, **30**, **31**, le titre d’en-tête tronqué à 200 % et le bouton flottant du Téléphone à 320.
+
 ## Les simplifications qui auraient le plus d’effet
 
 **Mathieu**

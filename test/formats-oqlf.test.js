@@ -1,0 +1,31 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+
+import { aLOrganisme, formaterAvecArticle, formaterHeure, formaterMoment } from "../js/texte.js";
+
+test("OQLF : « 9 h » quand les minutes sont nulles, « 9 h 30 » sinon", () => {
+  assert.equal(formaterHeure("09:00"), "9\u00a0h");
+  assert.equal(formaterHeure("14:00"), "14\u00a0h");
+  assert.equal(formaterHeure("09:30"), "9\u00a0h\u00a030");
+  assert.equal(formaterHeure("10:05"), "10\u00a0h\u00a005");
+  assert.match(formaterAvecArticle("2026-11-30", "09:00"), /à 9\u00a0h$/);
+});
+
+test("aucune heure « h 00 » écrite en dur", () => {
+  for (const fichier of ["js/app.js", "js/store.js", "js/parcours-ui.js", "js/telephone.js", "data/scenario.json"]) {
+    const texte = readFileSync(new URL(`../${fichier}`, import.meta.url), "utf8");
+    assert.doesNotMatch(texte, /\d\s?h\s00\b|\d\\u00a0h\\u00a000/, fichier);
+  }
+});
+
+test("le nom de l’organisme prend son article", () => {
+  assert.equal(aLOrganisme("Maison des Berges"), "à la Maison des Berges");
+  assert.equal(aLOrganisme("Maison des Berges", { capitale: true }), "À la Maison des Berges");
+});
+
+test("un seul format de date : l’année seulement si elle diffère de celle de référence", () => {
+  const reference = "2026-12-06";
+  assert.doesNotMatch(formaterMoment("2026-11-30", null, reference), /2026/);
+  assert.match(formaterMoment("2027-11-30", null, reference), /2027/);
+});

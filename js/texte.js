@@ -36,8 +36,9 @@ export function formaterAdresse(adresse) {
 }
 
 export function formaterHeure(heure) {
-  const [heures, minutes] = String(heure).split(":");
-  return `${Number(heures)}\u00a0h\u00a0${minutes}`;
+  const [heures, minutes = "00"] = String(heure).split(":");
+  // OQLF : « 9 h » quand les minutes sont nulles, « 9 h 30 » sinon.
+  return minutes === "00" ? `${Number(heures)}\u00a0h` : `${Number(heures)}\u00a0h\u00a0${minutes}`;
 }
 
 const MOIS_COURT = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juill.", "août", "sept.", "oct.", "nov.", "déc."];
@@ -159,7 +160,9 @@ export function htmlEtiquetteConfiance() {
 
 /** Accord de l’article devant le nom d’un organisme, pour dire « à la Maison des Berges ». */
 const ORGANISMES_FEMININS = /^(maison|clinique|halte|table|résidence|auberge|fondation|équipe)\b/i;
-const ORGANISMES_MASCULINS = /^(centre|office|organisme|service|comité|secours|bureau|conseil|foyer|refuge)\b/i;
+const ORGANISMES_MASCULINS = /^(centre|office|organisme|service|comité|secours|bureau|conseil|foyer|refuge|clsc|cisss|ciusss|chsld|cab)\b/i;
+// Noms propres qui se disent sans article : « à Lauberivière ».
+const ORGANISMES_SANS_ARTICLE = /^(lauberivière)\b/i;
 
 export function articleOrganisme(nom, article) {
   if (article) {
@@ -178,24 +181,46 @@ export function articleOrganisme(nom, article) {
     if (mot.startsWith("l'")) return "l";
     return "le";
   }
+  if (ORGANISMES_SANS_ARTICLE.test(n)) return "";
   if (ORGANISMES_MASCULINS.test(n)) return "le";
   if (ORGANISMES_FEMININS.test(n)) return "la";
   return "la";
+}
+
+// Élision devant une voyelle : « l’Office », « l’Aide juridique ».
+function articleElide(nom, article) {
+  const art = articleOrganisme(nom, article);
+  const appellation = nomSansArticle(nom) || nom;
+  return (art === "le" || art === "la") && /^[aeiouyàâäéèêëîïôöùûü]/i.test(appellation) ? "l" : art;
 }
 
 function nomSansArticle(nom) {
   return String(nom || "").trim().replace(/^(les|la|le)\s+/i, "").replace(/^(l['’])/i, "");
 }
 
+/** « de la Maison des Berges », « du Centre … », « de l’Office … », « des … ». */
+export function deLOrganisme(nom, options = {}) {
+  const brut = String(nom || "").trim();
+  if (!brut) return "de l’organisme";
+  const art = articleElide(brut, options.article);
+  const appellation = nomSansArticle(brut) || brut;
+  if (art === "") return `de ${appellation}`;
+  if (art === "le") return `du ${appellation}`;
+  if (art === "les") return `des ${appellation}`;
+  if (art === "l") return `de l’${appellation}`;
+  return `de la ${appellation}`;
+}
+
 /** « à la Maison des Berges », « au Centre … », « vers la Maison des Berges ». */
 export function aLOrganisme(nom, options = {}) {
   const brut = String(nom || "").trim();
   if (!brut) return options.capitale ? "À l’organisme" : "à l’organisme";
-  const art = articleOrganisme(brut, options.article);
+  const art = articleElide(brut, options.article);
   const appellation = nomSansArticle(brut) || brut;
   const vers = options.preposition === "vers";
   let phrase;
-  if (vers) {
+  if (art === "") phrase = `${vers ? "vers" : "à"} ${appellation}`;
+  else if (vers) {
     if (art === "le") phrase = `vers le ${appellation}`;
     else if (art === "les") phrase = `vers les ${appellation}`;
     else if (art === "l") phrase = `vers l’${appellation}`;

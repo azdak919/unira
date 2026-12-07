@@ -35,7 +35,7 @@ La liste croise les dix domaines de l’Outcomes Star pour l’itinérance et le
 
 ## Choix tracés
 
-L’intervenant ou l’intervenante compose une question (cases à cocher avec « Autre » et un champ, choix unique, échelle, texte court) ou part d’un modèle. Elle arrive dans les choix à faire de la personne, avec le nom de l’auteur, l’organisme et le motif. La réponse est gardée avec sa date ; « Je préfère ne pas répondre » est aussi gardé, sans reproche. Pour un choix unique lié à un domaine (ex. « Où dormez-vous ces temps-ci ? »), la personne peut cocher « Mettre aussi à jour mon parcours ».
+L’intervenant ou l’intervenante compose une question (cases à cocher avec « Autre » et un champ, choix unique, échelle, texte court) ou part d’un modèle. Elle arrive dans les choix à faire de la personne, sur son accueil, où elle répond directement ; la carte porte le nom de l’auteur, l’organisme et le motif. Un modèle remplit tout le formulaire ; « Modifier » ouvre le détail. Dans « Questions et réponses », chaque entrée tient en trois lignes : la question, la réponse, l’auteur et la date. La réponse est gardée avec sa date ; « Je préfère ne pas répondre » est aussi gardé, sans reproche. Pour un choix unique lié à un domaine (ex. « Où dormez-vous ces temps-ci ? »), la personne peut cocher « Mettre aussi à jour mon parcours ».
 
 ## Sources
 

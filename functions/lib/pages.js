@@ -798,7 +798,7 @@ function normes() {
         </li>
         <li>
           <p class="ligne"><a href="https://owasp.org/www-project-application-security-verification-standard/" target="_blank" rel="noopener noreferrer">OWASP ASVS</a> <span class="pastille vise">Cadre visé</span></p>
-          <p>Standard international pour vérifier la sécurité d’une application Web. Pour Unira, il oriente le chiffrement des données en transit (TLS) et au repos, le moindre privilège, et une récupération d’accès à double clé : deux personnes de l’équipe devraient la co-valider, afin qu’aucune personne, seule, ne puisse récupérer ni déverrouiller un dossier. Déjà, Unira ne gère pas d’argent et ne tient pas de dossier clinique.</p>
+          <p>Standard international pour vérifier la sécurité d’une application Web. Pour Unira, il oriente le chiffrement des données en transit (TLS) et au repos, le moindre privilège et la récupération d’accès : un intervenant actif au dossier vérifie l’identité en personne, et chaque récupération est inscrite au journal que la personne consulte. Unira ne gère pas d’argent et ne tient pas de dossier clinique.</p>
         </li>
         <li>
           <p class="ligne"><a href="https://www.w3.org/TR/WCAG21/" target="_blank" rel="noopener noreferrer">WCAG 2.1 AA</a> <span class="pastille vise">Cadre visé</span></p>
@@ -1020,7 +1020,7 @@ export function htmlConnexion({
         <p class="autres-note">Prévus hors de cette démonstration. On ne peut pas les choisir ici.</p>
         <ul>
           <li><strong>Tiers autorisé</strong> Proche aidant, comptable, avocat ou mandataire invité par l’usager, limité aux seuls documents partagés avec lui.</li>
-          <li><strong>Direction d’organisme</strong> Gestion des comptes intervenants, consultation des journaux d’accès et co-validation de la récupération à double clé.</li>
+          <li><strong>Direction d’organisme</strong> Gestion des comptes intervenants et consultation des journaux d’accès.</li>
           <li><strong>Administration technique Unira</strong> Portail séparé pour la disponibilité des services et le soutien aux organismes, sans aucun accès au contenu des dossiers.</li>
         </ul>
       </div>

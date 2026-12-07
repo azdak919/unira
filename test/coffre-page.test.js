@@ -19,12 +19,17 @@ test("le coffre montre À faire, puis Mes documents groupés par sorte", () => {
   assert.doesNotMatch(vue, /barreFiltresDocuments/);
 });
 
-test("une ligne de document : un seul état, un bouton Voir, le partage replié", () => {
+test("une ligne de document : un seul état, une seule action pour ouvrir, le partage visible", () => {
   const ligne = app.slice(app.indexOf("function etatDocument"), app.indexOf("function ligneARenouveler"));
   assert.match(ligne, /Expiré \$\{quand\}/);
   assert.match(ligne, /Expire \$\{quand\}/);
   assert.match(ligne, /data-voir="\$\{echapper\(document\.id\)\}">Voir</);
-  assert.match(ligne, /<summary>Partage et historique<\/summary>/);
+  assert.match(ligne, /<summary>Historique<\/summary>/);
+  // Partager se voit sans ouvrir de repli ; la vignette n’est plus un deuxième bouton.
+  assert.match(ligne, /\$\{controlePartage\(personne, document\)\}\n\s*<details class="doc-details">/);
+  const vignette = app.slice(app.indexOf("function vignetteDocument"), app.indexOf("function controlePartage"));
+  assert.doesNotMatch(vignette, /<button|data-voir/);
+  assert.match(app, /toast\(event\.target\.checked \? \(equipe \? "Partagé avec votre équipe\." : "Partagé avec le tiers autorisé\."\) : "Partage retiré\."\);/);
   assert.doesNotMatch(app, /<span class="pill pill-recue">Échéance<\/span>/);
 });
 

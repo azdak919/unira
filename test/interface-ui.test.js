@@ -317,7 +317,7 @@ test("l’écran Accès explique la demande et confirme le retrait deux fois", (
   assert.match(app, /Aide généralisée/);
   assert.match(app, /data-ouvrir-retrait>Retirer les accès/);
   assert.doesNotMatch(app, /Ce qui attend votre accord, et qui voit quoi|Oui ou non\. Vous pouvez changer d’avis plus tard/);
-  assert.match(app, />À décider</);
+  assert.match(app, />Choix à faire</);
   assert.match(app, />Qui voit quoi</);
   assert.match(app, /Plus de réglages/);
   assert.match(app, />Accepter</);
@@ -330,4 +330,10 @@ test("l’écran Accès explique la demande et confirme le retrait deux fois", (
   assert.match(cartes, /Accepter/);
   assert.match(cartes, /Refuser/);
   assert.match(app, /if \(!caseCompris\.checked\) return/);
+});
+
+test("Usagers : « À traiter » d’abord, puis l’ordre alphabétique", () => {
+  const bloc = app.slice(app.indexOf("function usagersFiltres"), app.indexOf("function htmlListeUsagers"));
+  assert.match(bloc, /aTraiter: elementsAFaire\(personne\)\.length > 0/);
+  assert.match(bloc, /Number\(b\.aTraiter\) - Number\(a\.aTraiter\) \|\| nomComplet\(a\.personne\)\.localeCompare/);
 });

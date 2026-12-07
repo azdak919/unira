@@ -216,20 +216,21 @@ test("avertissement calme 30 secondes avant (WCAG 2.2.1 : au moins 20 s), écran
   const boite = html.slice(html.indexOf('<dialog id="prolonger-dialogue"'), html.indexOf("</dialog>", html.indexOf('<dialog id="prolonger-dialogue"')));
   assert.match(boite, /role="alertdialog"/);
   assert.match(boite, /<h2 id="prolonger-titre">Toujours là&nbsp;\?<\/h2>/);
-  assert.match(boite, /Pour protéger vos informations, l’écran est masqué\. La session se fermera dans/);
-  // Navigateur : les brouillons partent ; l’application remplace par « gardé dans vos brouillons ».
-  assert.match(boite, /id="prolonger-brouillons">Si la session se ferme, ce que vous écriviez sera effacé de cet appareil\./);
-  assert.match(module, /Ce que vous écriviez est gardé dans vos brouillons\./);
-  assert.match(boite, /id="prolonger-confirmer">Rester connecté</);
-  assert.match(boite, /id="prolonger-deconnecter">Se déconnecter</);
+  // Décision du 6 décembre 2026 : une phrase, un seul bouton, ni secondes ni décompte, rien sur les brouillons.
+  assert.match(boite, /<p id="prolonger-texte">Votre session va bientôt se fermer\.<\/p>/);
+  assert.match(boite, /<button type="submit" class="btn primary" id="prolonger-confirmer">Je suis là<\/button>/);
+  assert.equal((boite.match(/<button/g) || []).length, 1);
+  assert.doesNotMatch(boite, /<time|prolonger-restant|effacé|brouillon|Se déconnecter|Rester connecté/);
+  assert.doesNotMatch(module, /prolonger-restant|prolonger-brouillons|prolonger-deconnecter/);
   assert.doesNotMatch(boite, /type="password"|décompte|secondes avant/);
   // Calme : ni rouge ni clignotement dans la boîte.
   assert.doesNotMatch(css, /\.prolonger-dialogue[^{]*\{[^}]*(#dc2626|animation)/);
   // Échap garde la session ouverte ; l’avertissement enregistre les brouillons à l’ouverture.
   assert.match(module, /addEventListener\("cancel", \(evenement\) => \{\s*evenement\.preventDefault\(\);\s*rester\(\);/);
   assert.match(module, /garder\(\);\s*dialogue\.showModal\(\);/);
-  assert.match(annoncePalier(31_000, 30_000), /Toujours là \?.*30 secondes/);
-  assert.match(annoncePalier(11_000, 10_000), /10 secondes/);
+  assert.equal(annoncePalier(31_000, 30_000), "Toujours là ? Votre session va bientôt se fermer. Choisissez Je suis là pour continuer.");
+  assert.equal(annoncePalier(11_000, 10_000), "", "pas de deuxième annonce à 10 secondes");
+  assert.doesNotMatch(annoncePalier(31_000, 30_000), /seconde/);
   assert.equal(annoncePalier(25_000, 24_000), "");
 });
 

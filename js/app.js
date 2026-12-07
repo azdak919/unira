@@ -65,8 +65,6 @@ import {
   COLLEGUES_DEMO,
   personnelActif,
   intervenantsActifs,
-  poserDeuxiemeCle,
-  poserPremiereCle,
   contactsPourRole,
   dateIsoLocale,
   heureIsoLocale,
@@ -143,6 +141,7 @@ import {
   retirerPersonneConfiance,
   reprendreCompte,
   restaurerCompte,
+  retablirAcces,
 } from "./store.js";
 import {
   REGLAGES_CYCLE_DEFAUT,
@@ -327,6 +326,7 @@ import {
 import {
   appliquerModele,
   basculerTypeComposer,
+  montrerDetailComposer,
   htmlAttenteIntervenant,
   htmlCartes,
   htmlComposer,
@@ -377,6 +377,7 @@ const ICONES = {
   alerte: '<path d="M12 4 3 19h18z"/><path d="M12 10v4M12 16h.01"/>',
   organisme: '<path d="M5 21V4h9v17"/><path d="M14 9h5v12"/><path d="M3 21h18"/><path d="M8 8h3M8 12h3M8 16h3"/>',
   fermer: '<path d="M6 6l12 12M18 6 6 18"/>',
+  "visibilite-off": '<path d="M3 3l18 18"/><path d="M10.6 6.1A9.8 9.8 0 0 1 12 6c5 0 8.5 4 9.5 6a12 12 0 0 1-2.6 3.4M6.4 7.6A12.6 12.6 0 0 0 2.5 12c1 2 4.5 6 9.5 6a9.6 9.6 0 0 0 4.2-1"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/>',
   ajouter: '<path d="M12 6v12M6 12h12"/>',
   precedent: '<path d="M15 5l-7 7 7 7"/>',
   suivant: '<path d="M9 5l7 7-7 7"/>',
@@ -688,19 +689,19 @@ function boutonsAcces(acces, personneId, role) {
       return `<button type="button" class="btn primary acces-bouton" data-acces-action="autoriser" ${base}>Accepter</button><button type="button" class="btn acces-bouton" data-acces-action="refuser" ${base}>Refuser</button>`;
     }
     if (etatEcheance(acces, scenario.aujourdhui) === "expire") return "";
-    return `<button type="button" class="btn primary acces-bouton" data-acces-action="reactiver" ${base}>Redonner l’accès</button>`;
+    return `<button type="button" class="btn btn-discret acces-bouton" data-acces-action="reactiver" ${base}>Redonner l’accès</button>`;
   }
   if (acces.statut === "actif" && (acces.equipeSoins || acces.elements || acces.consentement)) {
-    return `<button type="button" class="btn acces-bouton" data-acces-action="retirer-equipe" ${base}>Me retirer cet accès</button>`;
+    return `<button type="button" class="btn btn-discret acces-bouton" data-acces-action="retirer-equipe" ${base}>Me retirer cet accès</button>`;
   }
   if (acces.statut === "en-attente") {
     return `<button type="button" class="btn acces-bouton" data-acces-action="annuler" ${base}>Annuler la demande</button>`;
   }
   if (etatEcheance(acces, scenario.aujourdhui) === "expire") {
-    return `<button type="button" class="btn primary acces-bouton" data-relancer-acces="${echapper(acces.id)}" data-personne="${echapper(personneId)}">Relancer</button>`;
+    return `<button type="button" class="btn btn-discret acces-bouton" data-relancer-acces="${echapper(acces.id)}" data-personne="${echapper(personneId)}">Demander l’accès</button>`;
   }
   if (acces.statut === "inactif") {
-    return `<button type="button" class="btn primary acces-bouton" data-acces-action="demander" ${base}>Demander l’accès</button>`;
+    return `<button type="button" class="btn btn-discret acces-bouton" data-acces-action="demander" ${base}>Demander l’accès</button>`;
   }
   return "";
 }
@@ -859,7 +860,7 @@ function vueAccesMembre(personne) {
     ...comptes.attente.map((acces) => carteAcces(acces, personne, "membre")),
   ].join("") + htmlDemandes(personne, "", icone) + questionsEnAttente(personne).map((question) => htmlQuestionMembre(question, personne)).join("");
   const blocDecider = aDecider
-    ? `<section class="section acces-section" id="a-decider"><h2>À décider</h2><div class="pile acces-liste cartes-maconnerie">${aDecider}</div></section>`
+    ? `<section class="section acces-section" id="a-decider"><h2>Choix à faire</h2><div class="pile acces-liste cartes-maconnerie">${aDecider}</div></section>`
     : "";
   const actifs = [...comptes.actifs, ...(comptes.expires || [])].map((acces) => carteAcces(acces, personne, "membre")).join("");
   const quiVoit = `<section class="section acces-section" id="qui-voit-quoi-resume"><h2>Qui voit quoi</h2><div class="pile acces-liste cartes-maconnerie">${actifs || `<p class="empty-state">Aucun accès en cours.</p>`}</div>${actifs ? barreRetrait() : ""}</section>`;
@@ -904,9 +905,9 @@ function vueAccesIntervenant(personne) {
   const passes = cartes(comptes.inactifs);
   const corps = !enAttente && !actifs && !expires && !passes
     ? `<p class="empty-state">Aucun accès pour le moment.</p>`
-    : `${enAttente ? `<h2>En attente</h2><div class="pile acces-liste cartes-maconnerie">${enAttente}</div>` : ""}
-      ${actifs ? `<h2>En cours</h2><div class="pile acces-liste cartes-maconnerie">${actifs}</div>` : ""}
-      ${expires ? `<h2>Expirés</h2><div class="pile acces-liste cartes-maconnerie">${expires}</div>` : ""}
+    : `${enAttente ? sectionAcces("En attente", enAttente, "") : ""}
+      ${actifs ? sectionAcces("En cours", actifs, "") : ""}
+      ${expires ? sectionAcces("Expirés", expires, "", true) : ""}
       ${passes ? `<details class="replie"><summary>Accès passés</summary><div class="replie-corps"><div class="pile acces-liste cartes-maconnerie">${passes}</div></div></details>` : ""}`;
   return `<section class="panel acces-usager">${corps}</section>`;
 }
@@ -958,18 +959,20 @@ function banniereADecider(personne) {
   const total = nombreADecider(personne);
   if (!total) return "";
   const aSigner = classerAcces(personne).aSigner || [];
-  const questions = questionsEnAttente(personne).length;
-  // Seulement des questions du parcours : on va droit au parcours, où elles sont en tête.
+  // Les questions de l’équipe se répondent ici même ; le reste (accès, signatures) s’ouvre dans Accès.
+  const questions = questionsEnAttente(personne);
+  const autres = total - questions.length;
   const cibleAcces = moduleActif("acces", reglagesDemo);
-  const cibleParcours = moduleActif("parcours", reglagesDemo);
-  const cible = total === 1 && aSigner.length === 1 && cibleAcces ? `#/membre/acces/signer/${echapper(aSigner[0].id)}`
-    : questions === total && cibleParcours ? "#/membre/parcours"
+  const cible = autres === 1 && aSigner.length === 1 && cibleAcces ? `#/membre/acces/signer/${echapper(aSigner[0].id)}`
     : cibleAcces ? "#/membre/acces"
-    : cibleParcours ? "#/membre/parcours"
     : "#/membre/accueil";
+  // Un seul bouton plein par zone : avec des questions à répondre ici, « Voir et décider » passe en second.
+  const lien = autres ? `<div class="actions"><a class="btn${questions.length ? "" : " primary"}" href="${cible}">Voir et décider</a></div>` : "";
+  const cartes = questions.length ? `<div class="pile a-decider-questions">${questions.map((question) => htmlQuestionMembre(question, personne)).join("")}</div>` : "";
   return `<section class="panel a-decider" aria-labelledby="a-decider-titre">
     <h2 id="a-decider-titre">${total === 1 ? "1 choix à faire" : `${total} choix à faire`}</h2>
-    <div class="actions"><a class="btn primary" href="${cible}">Voir et décider</a></div>
+    ${cartes}
+    ${lien}
   </section>`;
 }
 
@@ -1076,11 +1079,12 @@ function libelleVignette(document) {
   }[document.specimen] || document.nom;
 }
 
+// La vignette est une image : la carte n’a qu’une action pour ouvrir (« Voir » ou « Ouvrir »).
 function vignetteDocument(personne, document) {
   const categorie = document.categorie || "identite";
-  return `<button type="button" class="vignette vignette-${echapper(categorie)}" data-voir="${echapper(document.id)}" aria-label="Voir le spécimen : ${echapper(document.nom)}">
+  return `<span class="vignette vignette-${echapper(categorie)}" aria-hidden="true">
     <span class="vignette-cadre">${renduSpecimen(document, personne)}</span>
-  </button>`;
+  </span>`;
 }
 
 function controlePartage(personne, document) {
@@ -1102,7 +1106,12 @@ function boutonRenouvellement(personne, document) {
 function boutonDocumentLocal(personne, document) {
   const image = String(document.mime || "").startsWith("image/");
   const attribut = image ? "data-image-document" : "data-pdf-document";
-  return `<button type="button" class="btn" ${attribut}="${echapper(document.id)}" data-personne="${echapper(personne.id)}" data-pdf-titre="${echapper(document.nom)}">Ouvrir</button><button type="button" class="btn" data-telecharger-document="${echapper(document.id)}" data-personne="${echapper(personne.id)}">Télécharger</button>`;
+  return `<button type="button" class="btn" ${attribut}="${echapper(document.id)}" data-personne="${echapper(personne.id)}" data-pdf-titre="${echapper(document.nom)}">Ouvrir</button>`;
+}
+
+function boutonTelechargerDocument(personne, document) {
+  if (!document.contenuLocal) return "";
+  return `<p><button type="button" class="btn btn-discret" data-telecharger-document="${echapper(document.id)}" data-personne="${echapper(personne.id)}">Télécharger</button></p>`;
 }
 
 // Une seule phrase d’état : on ne répète pas « Échéance », « Expire bientôt » et la date.
@@ -1136,7 +1145,8 @@ function carteDocument(personne, document) {
       <h4>${echapper(document.nom)}</h4>
       <p class="meta">${echapper(document.organisme || "")}${parEquipe}</p>
       <p class="doc-etat">${etat.classe ? `<span class="${etat.classe}">${echapper(etat.texte)}</span>` : `<span>${echapper(etat.texte)}</span>`}${original ? `<span class="meta"> · ${echapper(original.replace(/\.$/, ""))}</span>` : ""}</p>
-      <details class="doc-details"><summary>Partage et historique</summary>${controlePartage(personne, document)}${journalDocument(document)}${empreinte}</details>
+      ${controlePartage(personne, document)}
+      <details class="doc-details"><summary>Historique</summary>${journalDocument(document)}${empreinte}${boutonTelechargerDocument(personne, document)}</details>
       ${htmlSourcesDocument(document, { visible: mentionsSourcesActuelles() })}
     </div>
     <div class="doc-actions">${verrouille ? `<p class="meta">Dépôt verrouillé</p>` : boutonVoirDocument(personne, document)}</div>
@@ -1309,9 +1319,7 @@ function panneauRecuperation(personne, role, options = {}) {
   if (role === "membre") {
     const etat = rec?.etat === "confirmee"
       ? `C’est fait. Votre accès est rétabli ${formaterAvecArticle(rec.date, rec.heure)}.`
-      : rec?.etat === "premiere-cle"
-        ? "Votre identité est vérifiée. Une deuxième personne de l’équipe confirme, puis c’est fait."
-        : rec?.voie === "intervenant" || rec?.voie === "relais"
+      : rec?.voie === "intervenant" || rec?.voie === "relais"
           ? "C’est prêt. Vous pouvez aller voir un·e intervenant·e."
           : rec?.voie === "confiance"
             ? "C’est prêt. Vous pouvez aller voir votre personne de confiance."
@@ -1320,36 +1328,19 @@ function panneauRecuperation(personne, role, options = {}) {
     if (options.sansTitre) return `<div id="recuperation">${etat ? `<p>${echapper(etat)}</p>` : ""}${rec?.etat === "confirmee" ? "" : actions}</div>`;
     return `<section class="section" id="recuperation"><h2>Retrouver mon accès</h2>${etat ? `<p>${echapper(etat)}</p>` : ""}${rec?.etat === "confirmee" ? "" : actions}</section>`;
   }
-  const regle = `<p class="meta">Double clé : deux personnes de ${echapper(scenario.organisme.nom)} confirment. Vous, avec la personne devant vous, puis un collègue avec son propre code. Personne, seul, ne peut redonner un accès.</p>`;
   let corps;
   if (!rec) {
-    corps = `<p>Aucune récupération en cours. Elle se prépare quand la personne signale un appareil perdu.</p>`;
+    corps = `<p>Aucune demande en cours.</p>`;
   } else if (rec.etat === "confirmee") {
-    const cles = rec.premiereCle && rec.deuxiemeCle ? ` Clés : ${rec.premiereCle.nom} et ${rec.deuxiemeCle.nom}.` : "";
-    corps = `<p><span class="pill pill-repondue">Confirmée</span> ${echapper(formaterAvecArticle(rec.date, rec.heure))}.${echapper(cles)}</p>`;
-  } else if (rec.etat === "premiere-cle") {
-    const collegues = personnelActifDossier(personne).filter((item) => item.nom !== rec.premiereCle?.nom);
-    const options = collegues
-      .map((item) => `<option value="${echapper(item.id)}">${echapper(item.nom)} · ${echapper(item.role)}</option>`).join("");
-    corps = `<ol class="cles">
-        <li><span class="pill pill-repondue">Clé 1</span> ${echapper(rec.premiereCle?.nom || "")}, ${echapper(formaterAvecArticle(rec.premiereCle?.date, rec.premiereCle?.heure))}</li>
-        <li><span class="pill pill-recue">Clé 2</span> En attente d’un collègue</li>
-      </ol>
-      <form class="panel" data-action="deuxieme-cle" novalidate ${SANS_GESTIONNAIRE}>
-        <input type="hidden" name="personne" value="${echapper(personne.id)}">
-        <div class="field"><label for="cle-collegue-${echapper(personne.id)}">Collègue qui confirme</label><select id="cle-collegue-${echapper(personne.id)}" name="collegue" ${SANS_GESTIONNAIRE}>${options}</select></div>
-        <div class="field"><label for="cle-code-${echapper(personne.id)}">Son code d’accès</label><input id="cle-code-${echapper(personne.id)}" name="code" type="password" inputmode="numeric" maxlength="12" ${SANS_GESTIONNAIRE}></div>
-        <p class="meta demo-note">Démo : ${collegues.map((item) => `code de ${echapper(item.nom)} ${echapper(item.code)}`).join(", ")}.</p>
-        <span class="field-error" id="erreur-cle-${echapper(personne.id)}" hidden></span>
-        <div class="actions"><button class="btn primary" type="submit">Confirmer la deuxième clé</button></div>
-      </form>`;
+    const par = rec.par?.nom ? `, par ${rec.par.nom}` : "";
+    corps = `<p><span class="pill pill-repondue">Rétabli</span> ${echapper(formaterAvecArticle(rec.date, rec.heure))}${echapper(par)}.</p>`;
   } else {
-    corps = `<p>Préparée ${echapper(formaterAvecArticle(rec.date, rec.heure))}.</p>
-      <div class="actions"><button type="button" class="btn primary" data-premiere-cle="${echapper(personne.id)}">Clé 1 : j’ai vérifié l’identité avec la personne</button></div>`;
+    corps = `<p>Demande ${echapper(formaterAvecArticle(rec.date, rec.heure))} · identité à vérifier en personne.</p>
+      <div class="actions"><button type="button" class="btn primary" data-retablir-acces="${echapper(personne.id)}">Rétablir l’accès</button></div>`;
   }
   return options.sansTitre
-    ? `<section class="recuperation-corps" id="recuperation" aria-label="Récupération à double clé">${regle}${corps}</section>`
-    : `<section class="section" id="recuperation"><h2>Récupération à double clé</h2>${regle}${corps}</section>`;
+    ? `<section class="recuperation-corps" id="recuperation" aria-label="Récupération d’accès">${corps}</section>`
+    : `<section class="section" id="recuperation"><h2>Récupération d’accès</h2>${corps}</section>`;
 }
 
 function blocProcuration(personne) {
@@ -1509,7 +1500,10 @@ function usagersFiltres() {
   const recherche = normaliserSaisie(rechercheUsager);
   return [...personnes]
     .filter((personne) => !recherche || normaliserSaisie(nomComplet(personne)).includes(recherche))
-    .sort((a, b) => nomComplet(a).localeCompare(nomComplet(b), "fr"));
+    // « À traiter » d’abord : les personnes qui ont quelque chose à faire au dossier, puis l’ordre alphabétique.
+    .map((personne) => ({ personne, aTraiter: elementsAFaire(personne).length > 0 }))
+    .sort((a, b) => Number(b.aTraiter) - Number(a.aTraiter) || nomComplet(a.personne).localeCompare(nomComplet(b.personne), "fr"))
+    .map(({ personne }) => personne);
 }
 
 function htmlListeUsagers() {
@@ -1726,16 +1720,19 @@ function vueParcoursIntervenant(personne) {
       ${htmlCartes(personne, { role: "intervenant", personneId: personne.id, prenom: personne.prenom, mentionsSources: mentionsSourcesActuelles() })}
       ${htmlLegende("intervenant")}
     </section>
-    <div class="parcours-duo">
-      <section class="section parcours-section" aria-labelledby="parcours-questions-titre">
-        <h2 id="parcours-questions-titre">Poser une question à ${echapper(personne.prenom)}</h2>
-        ${htmlComposer(personne)}
-        ${attente ? `<div class="panel parcours-envoyees"><h3>En attente de réponse</h3>${attente}</div>` : ""}
-      </section>
-      <section class="section parcours-section" aria-labelledby="parcours-qr-titre">
-        <h2 id="parcours-qr-titre">Questions et réponses</h2>
-        <div class="panel">${htmlHistoriqueQuestions(personne, { role: "intervenant" })}</div>
-      </section>
+    <div class="zone-equipe" role="region" aria-labelledby="zone-equipe-mention">
+      <p class="zone-equipe-mention" id="zone-equipe-mention">${icone("visibilite-off")}<span>L’usager ne voit pas cette page</span></p>
+      <div class="parcours-duo">
+        <section class="section parcours-section" aria-labelledby="parcours-questions-titre">
+          <h2 id="parcours-questions-titre">Poser une question à ${echapper(personne.prenom)}</h2>
+          ${htmlComposer(personne)}
+          ${attente ? `<div class="panel parcours-envoyees"><h3>En attente de réponse</h3>${attente}</div>` : ""}
+        </section>
+        <section class="section parcours-section" aria-labelledby="parcours-qr-titre">
+          <h2 id="parcours-qr-titre">Questions et réponses</h2>
+          <div class="panel">${htmlHistoriqueQuestions(personne, { role: "intervenant", organisme: scenario.organisme.nom })}</div>
+        </section>
+      </div>
     </div>
     <section class="section parcours-section" aria-labelledby="parcours-frise-titre">
       <h2 id="parcours-frise-titre">Ce qui a changé</h2>
@@ -1790,7 +1787,7 @@ function elementsAFaire(personne) {
     items.push({ texte: "Un formulaire de consentement attend une signature.", recueil: true });
   }
   if (personne.recuperation && personne.recuperation.etat !== "confirmee") {
-    items.push({ texte: "Récupération à double clé en cours", href: "#zone-conformite" });
+    items.push({ texte: "Récupération d’accès en cours", href: "#zone-conformite" });
   }
   const etat = etatCompte(personne);
   if (etat.rappel && etat.dateDesactivation) {
@@ -1953,7 +1950,7 @@ function zoneConformite(personne) {
     <details class="replie"><summary>Journal des accès (${journal.length})</summary><div class="replie-corps">
       ${lignesJournal ? `<ul class="journal">${lignesJournal}</ul>` : `<p class="meta">Aucune entrée pour le moment.</p>`}
     </div></details>
-    <details class="replie"${recEnCours ? " open" : ""}><summary>Récupération à double clé${recEnCours ? " · en cours" : ""}</summary><div class="replie-corps">${panneauRecuperation(personne, "intervenant", { sansTitre: true })}</div></details>
+    <details class="replie"${recEnCours ? " open" : ""}><summary>Récupération d’accès${recEnCours ? " · en cours" : ""}</summary><div class="replie-corps">${panneauRecuperation(personne, "intervenant", { sansTitre: true })}</div></details>
     ${panneauCodeReinitialisation(personne)}
   </section>`;
 }
@@ -3876,8 +3873,8 @@ async function demanderVerificationEnvoi(form) {
   bloc.className = "verif-envoi";
   bloc.setAttribute("role", "group");
   bloc.setAttribute("aria-labelledby", "verif-envoi-titre");
-  bloc.innerHTML = `<p id="verif-envoi-titre"><strong>Pour protéger votre adresse, confirmez cet envoi.</strong></p>
-    <p class="meta">Vous avez écrit à plus de ${QUOTA_ENVOIS} destinataires aujourd’hui. Au-delà, chaque envoi est confirmé : c’est ce qui empêche un robot de se servir de votre courriel. Les messages à votre intervenante ne comptent pas.</p>
+  bloc.innerHTML = `<p id="verif-envoi-titre"><strong>Confirmez cet envoi.</strong></p>
+    <p class="meta">Plus de ${QUOTA_ENVOIS} destinataires aujourd’hui.</p>
     <p class="meta" data-verif-etat tabindex="-1" role="status">Préparation de la vérification…</p>
     <div data-verif-zone></div>`;
   const barre = form.querySelector(".brouillon-etat") || form.firstElementChild;
@@ -5073,13 +5070,20 @@ function onClic(event) {
     return;
   }
   if (event.target.closest("#admin-main") && clicDemarche(event)) return;
+  const modifierQuestion = event.target.closest("[data-parcours-modifier]");
+  if (modifierQuestion) {
+    const form = modifierQuestion.closest("form");
+    montrerDetailComposer(form, true);
+    form?.elements.namedItem("titre")?.focus();
+    return;
+  }
   const decliner = event.target.closest("[data-parcours-decliner]");
   if (decliner) {
     const resultat = declinerQuestion(personnes, scenario.membreDemo, decliner.dataset.parcoursDecliner, momentDemo(scenario));
     if (resultat.ok) {
       sauvegarder();
       afficher({ focus: "titre" });
-      toast("C’est noté. Personne ne vous le redemandera sans raison.");
+      toast("C’est noté.");
     }
     return;
   }
@@ -5448,17 +5452,16 @@ function onClic(event) {
     toast("Pause levée.");
     return;
   }
-  const premiereCle = event.target.closest("[data-premiere-cle]");
-  if (premiereCle) {
-    const resultat = poserPremiereCle(personnes, premiereCle.dataset.premiereCle, nomIntervenant(), momentDemo(scenario));
+  const retablir = event.target.closest("[data-retablir-acces]");
+  if (retablir) {
+    const resultat = retablirAcces(personnes, retablir.dataset.retablirAcces, nomIntervenant(), momentDemo(scenario));
+    sauvegarder();
     if (!resultat.ok) {
-      sauvegarder();
-      toast(resultat.erreur === "inactif" ? "Cette personne ne peut pas poser la première clé." : "Préparez d’abord la récupération avec la personne.");
+      toast(resultat.erreur === "inactif" ? "Seul un intervenant actif au dossier peut rétablir l’accès." : "Aucune demande en cours.");
       return;
     }
-    sauvegarder();
     afficher({ focus: "recuperation" });
-    toast("Clé 1 posée. Un collègue confirme maintenant avec son code.");
+    toast("Accès rétabli.");
     return;
   }
   const appel = event.target.closest("[data-appel]");
@@ -5697,6 +5700,9 @@ function onChangement(event) {
     }
     sauvegarder();
     afficher();
+    // Le message suit la dernière action : il remplace « Document déposé… ».
+    const equipe = partage.dataset.partageCible === "equipe";
+    toast(event.target.checked ? (equipe ? "Partagé avec votre équipe." : "Partagé avec le tiers autorisé.") : "Partage retiré.");
     return;
   }
   if (event.target.matches("[data-tiers-type]")) {
@@ -6056,13 +6062,14 @@ function envoyerParcours(form, donnees, moment) {
       contexte: donnees.get("contexte"),
     }, moment, auteurIntervenant());
     if (!resultat.ok) {
+      montrerDetailComposer(form, true);
       erreur(resultat.erreur, resultat.erreur === "options" ? "#parcours-options" : "#parcours-titre");
       return;
     }
     sauvegarder();
     const personne = trouverPersonne(personnes, personneId);
     afficher({ focus: "parcours-questions-titre" });
-    toast(`Question envoyée à ${personne?.prenom || "la personne"}. Elle est dans ses choix à faire.`);
+    toast(`Question envoyée à ${personne?.prenom || "la personne"}, dans ses choix à faire.`);
     return;
   }
   if (action === "parcours-proposer") {
@@ -6099,7 +6106,7 @@ function envoyerParcours(form, donnees, moment) {
     }
     sauvegarder();
     afficher({ focus: "titre" });
-    toast(resultat.repere ? `Réponse envoyée. Votre parcours est à jour : « ${stadeParcours(resultat.repere.stade).nom} ».` : "Réponse envoyée. Elle est gardée dans votre dossier.");
+    toast(resultat.repere ? `Réponse envoyée. Parcours à jour : « ${stadeParcours(resultat.repere.stade).nom} ».` : "Réponse envoyée.");
     return;
   }
   if (action === "parcours-placer") {
@@ -6337,30 +6344,6 @@ function onEnvoyer(event) {
     sauvegarder();
     afficher({ focus: "zone-compte-titre" });
     toast("Compte restauré.");
-    return;
-  }
-  if (form.dataset.action === "deuxieme-cle") {
-    const personneId = String(donnees.get("personne") || "");
-    const resultat = poserDeuxiemeCle(personnes, personneId, {
-      collegue: donnees.get("collegue"),
-      code: donnees.get("code"),
-      organisme: scenario.organisme.nom,
-    }, moment);
-    if (!resultat.ok) {
-      const messages = {
-        code: "Ce code ne correspond pas. Le collègue entre son propre code.",
-        "meme-personne": "La deuxième clé doit venir d’une autre personne.",
-        collegue: "Choisissez le collègue qui confirme.",
-        organisme: "Le collègue doit être du même organisme.",
-        inactif: "Seul le personnel actif de l’organisme peut poser une clé.",
-      };
-      montrerErreur(form, messages[resultat.erreur] || "La deuxième clé n’a pas pu être posée.", `#cle-code-${personneId}`);
-      sauvegarder();
-      return;
-    }
-    sauvegarder();
-    afficher({ focus: "recuperation" });
-    toast("Récupération confirmée à deux clés. L’accès est rétabli.");
     return;
   }
   if (form.dataset.action === "signer-consentement") {

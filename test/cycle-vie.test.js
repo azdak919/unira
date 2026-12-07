@@ -31,9 +31,8 @@ import {
   mettreEnPause,
   ordreRepliRecuperation,
   personnesInitiales,
-  peutPoserPremiereCle,
-  poserDeuxiemeCle,
-  poserPremiereCle,
+  peutRetablirAcces,
+  retablirAcces,
   preparerRecuperation,
   ajouterContact,
   reglerPersonneConfiance,
@@ -227,23 +226,21 @@ test("restauration en un geste par l’équipe active ; l’archive demande l’
   assert.equal(personne.cycleVie.debutFacturation, fin);
 });
 
-test("l’usager restaure un compte désactivé avec la récupération à deux clés, jamais une archive", () => {
+test("l’usager retrouve un compte désactivé quand un intervenant rétablit l’accès, jamais une archive", () => {
   const { personnes, personne } = nouvelUsager();
   evaluerCycleVie(personnes, moment(plusJours(J0, 181)));
   const jour = moment(plusJours(J0, 200));
   preparerRecuperation(personnes, personne.id, "intervenant", jour);
-  assert.equal(poserPremiereCle(personnes, personne.id, "Samira Nguyen", jour).ok, true);
-  assert.equal(personne.cycleVie.etat, "desactive", "une seule clé ne restaure rien");
-  assert.equal(poserDeuxiemeCle(personnes, personne.id, { collegue: "col-julie", code: "482913" }, jour).ok, true);
+  assert.equal(personne.cycleVie.etat, "desactive", "préparer ne restaure rien");
+  assert.equal(retablirAcces(personnes, personne.id, "Samira Nguyen", jour).ok, true);
   assert.equal(personne.cycleVie.etat, "actif");
-  assert.equal(personne.cycleVie.journal[0].detail, "Récupération à deux clés");
+  assert.equal(personne.cycleVie.journal[0].detail, "Identité vérifiée en personne");
 
   const archive = nouvelUsager().personne;
   const liste = [archive];
   evaluerCycleVie(liste, moment("2028-06-01"));
   preparerRecuperation(liste, archive.id, "intervenant", moment("2028-06-01"));
-  poserPremiereCle(liste, archive.id, "Samira Nguyen", moment("2028-06-01"));
-  poserDeuxiemeCle(liste, archive.id, { collegue: "col-julie", code: "482913" }, moment("2028-06-01"));
+  retablirAcces(liste, archive.id, "Samira Nguyen", moment("2028-06-01"));
   assert.equal(archive.cycleVie.etat, "archive");
 });
 
@@ -257,11 +254,11 @@ test("repli de récupération : confiance, intervenants actifs, organisme créat
   assert.deepEqual(ordre.map((e) => e.voie), ["confiance", "organisme-createur", "organisme-relais"]);
   const mathieu = trouverPersonne(personnes, "mathieu");
   assert.deepEqual(ordreRepliRecuperation(mathieu, scenario.aujourdhui).map((e) => e.voie), ["confiance", "intervenants", "organisme-createur"]);
-  // Sans intervenant actif, le personnel actif de l’organisme créateur pose la première clé.
-  assert.equal(peutPoserPremiereCle(personne, "Julie Tremblay", J0), true);
-  assert.equal(peutPoserPremiereCle(personne, "Étienne Roy", J0), false);
+  // Sans intervenant actif, le personnel actif de l’organisme créateur rétablit l’accès.
+  assert.equal(peutRetablirAcces(personne, "Julie Tremblay", J0), true);
+  assert.equal(peutRetablirAcces(personne, "Étienne Roy", J0), false);
   accesEquipeSoins(mathieu).statut = "inactif";
-  assert.equal(peutPoserPremiereCle(mathieu, "Julie Tremblay", scenario.aujourdhui), true);
+  assert.equal(peutRetablirAcces(mathieu, "Julie Tremblay", scenario.aujourdhui), true);
 });
 
 test("inscription : organisme créateur, cycle actif, étape « Personne de confiance » avec « Plus tard »", () => {

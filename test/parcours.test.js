@@ -276,3 +276,30 @@ test("l’écran du parcours va droit aux questions, sans phrase d’accompagnem
   assert.match(app, /<h2 id="parcours-domaines-titre">Mes domaines</);
 });
 
+
+test("questions : formulaire épuré, historique en trois lignes, zone réservée à l’équipe, réponse depuis l’accueil", async () => {
+  const { readFileSync } = await import("node:fs");
+  const ui = readFileSync(new URL("../js/parcours-ui.js", import.meta.url), "utf8");
+  const app = readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
+  assert.doesNotMatch(ui, /Elle arrive dans ses choix à faire/);
+  assert.doesNotMatch(ui, /Contexte : /);
+  assert.match(ui, /data-zone-apercu hidden/);
+  assert.match(ui, /data-parcours-modifier>Modifier</);
+  assert.match(app, /<span>L’usager ne voit pas cette page<\/span>/);
+  assert.match(app, /class="pile a-decider-questions">\$\{questions\.map\(\(question\) => htmlQuestionMembre\(question, personne\)\)/);
+  const historique = ui.slice(ui.indexOf("export function htmlHistoriqueQuestions"), ui.indexOf("export function htmlAttenteIntervenant"));
+  assert.doesNotMatch(historique, /libelleType|Posée par|d\.nom\)\}<\/p>/);
+  assert.match(historique, /deLOrganisme/);
+  const attente = ui.slice(ui.indexOf("export function htmlAttenteIntervenant"), ui.indexOf("export function htmlComposer"));
+  assert.doesNotMatch(attente, /libelleType/);
+});
+
+test("barre du parcours : seul le segment en cours a un reflet animé, coupé si l’on réduit les animations", () => {
+  const css = readFileSync(new URL("../css/unira.css", import.meta.url), "utf8");
+  assert.match(css, /\.parcours-segment\.actuel::after \{[^}]*animation: parcours-balayage [^}]*infinite/);
+  assert.match(css, /@keyframes parcours-balayage \{\s*0% \{ transform: translateX\(-100%\); \}/);
+  assert.match(css, /@media \(prefers-reduced-motion: reduce\) \{\s*\.parcours-segment\.actuel::after \{ animation: none; display: none; \}/);
+  const bloc = css.slice(css.indexOf("@keyframes parcours-balayage"), css.indexOf("@media (prefers-reduced-motion: reduce) {\n  .parcours-segment.actuel"));
+  assert.doesNotMatch(bloc, /width|left|margin|background-position/, "transform seulement");
+  assert.doesNotMatch(css, /\.parcours-segment\.atteint[^{]*\{[^}]*animation/);
+});
