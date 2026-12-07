@@ -1,7 +1,7 @@
 /* Démo Unira — AGPL-3.0-or-later. Copyright (C) 2026 Charles Tison.
    Pages de connexion et de demande de compte. */
 
-import { SANS_GESTIONNAIRE } from "../../js/gestionnaires.js";
+import { CHAMP_NOM_FAMILLE, CHAMP_PRENOM, SANS_GESTIONNAIRE } from "../../js/gestionnaires.js";
 import { MESSAGES_NAISSANCE } from "../../js/identite-demande.js";
 
 const MOIS_NAISSANCE = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
@@ -864,10 +864,10 @@ export function htmlConnexion({
           <h2 id="titre-etape-nom" tabindex="-1">Prénom et nom</h2>
           <p class="aide">Tels qu’ils figurent sur vos pièces d’identité.</p>
           <label class="champ">Prénom
-            <input id="prenom-demande" name="prenom" type="text" autocapitalize="words" spellcheck="false" maxlength="50" value="${echapper(valeurs.prenom ?? "")}" required ${SANS_GESTIONNAIRE}>
+            <input id="prenom-demande" name="prenom" type="text" autocapitalize="words" spellcheck="false" maxlength="50" value="${echapper(valeurs.prenom ?? "")}" required ${CHAMP_PRENOM}>
           </label>
           <label class="champ">Nom de famille
-            <input id="nom-famille-demande" name="nom_famille" type="text" autocapitalize="words" spellcheck="false" maxlength="50" value="${echapper(valeurs.nomFamille ?? valeurs.nom_famille ?? "")}" required ${SANS_GESTIONNAIRE}>
+            <input id="nom-famille-demande" name="nom_famille" type="text" autocapitalize="words" spellcheck="false" maxlength="50" value="${echapper(valeurs.nomFamille ?? valeurs.nom_famille ?? "")}" required ${CHAMP_NOM_FAMILLE}>
           </label>
         </section>
         <section class="etape" data-etape="type" aria-labelledby="titre-etape-type">
@@ -1265,6 +1265,39 @@ export function htmlOubli({ envoye = false, erreur = "", origine = "", identifia
   });
 }
 
+
+const MOYENS_JOINDRE = [
+  ["telephone", "Téléphone"],
+  ["courriel", "Courriel"],
+  ["autre", "Autre"],
+];
+
+function htmlChampsIdentite(valeurs = {}) {
+  const v = (nom) => echapper(String(valeurs[nom] ?? ""));
+  return `<label class="champ">Prénom
+        <input name="prenom" type="text" autocapitalize="words" spellcheck="false" maxlength="50" value="${v("prenom")}" required ${CHAMP_PRENOM}>
+      </label>
+      <label class="champ">Nom de famille
+        <input name="nom_famille" type="text" autocapitalize="words" spellcheck="false" maxlength="50" value="${v("nom_famille")}" required ${CHAMP_NOM_FAMILLE}>
+      </label>`;
+}
+
+function htmlChampsJoindre(valeurs = {}, { facultatif = false } = {}) {
+  const v = (nom) => echapper(String(valeurs[nom] ?? ""));
+  const moyen = MOYENS_JOINDRE.some(([id]) => id === valeurs.moyen) ? valeurs.moyen : "";
+  const choix = (id, libelle) => `<label class="choix"><input type="radio" name="moyen" value="${id}"${facultatif ? "" : " required"}${moyen === id ? " checked" : ""}><span>${libelle}</span></label>`;
+  const legend = facultatif
+    ? `<legend><span class="intitule">Comment vous joindre <span class="aide">Facultatif</span></span></legend>`
+    : `<legend>Comment vous joindre</legend>`;
+  return `<fieldset>
+      ${legend}
+      ${MOYENS_JOINDRE.map(([id, libelle]) => choix(id, libelle)).join("")}
+      <label class="champ">Coordonnées
+        <input name="joindre" type="text" maxlength="120" value="${v("joindre")}"${facultatif ? "" : " required"} ${SANS_GESTIONNAIRE}>
+      </label>
+    </fieldset>`;
+}
+
 /* Courriel oublié, téléphone perdu : une demande à l’administration, qui vérifie l’identité avant d’agir. */
 export function htmlAideAcces({ envoye = false, erreur = "", origine = "", valeurs = {} } = {}) {
   if (envoye) {
@@ -1284,13 +1317,8 @@ export function htmlAideAcces({ envoye = false, erreur = "", origine = "", valeu
         ${choix("telephone", "Je n’ai plus mon téléphone ni mes codes de secours")}
         ${choix("autre", "Autre problème pour me connecter")}
       </fieldset>
-      <label class="champ">Prénom et nom
-        <input name="nom" type="text" required maxlength="101" value="${v("nom")}" ${SANS_GESTIONNAIRE}>
-      </label>
-      <label class="champ">Comment vous joindre
-        <input name="joindre" type="text" required maxlength="120" value="${v("joindre")}" ${SANS_GESTIONNAIRE}>
-        <span class="aide">Un courriel ou un numéro de téléphone où on peut vous joindre.</span>
-      </label>
+      ${htmlChampsIdentite(valeurs)}
+      ${htmlChampsJoindre(valeurs)}
       <label class="champ">Précision (facultatif)
         <input name="precision" type="text" maxlength="120" value="${v("precision")}" ${SANS_GESTIONNAIRE}>
       </label>
@@ -1312,10 +1340,7 @@ export function htmlBilletSupport({ envoye = false, erreur = "", origine = "", v
   return pageAide({ origine, titre: "Billet de support", corps: `<h1>Ouvrir un billet de support</h1>
     <p class="notice" role="note">Dernier recours si vous n’avez pas de code ni de courriel.</p>${alerte}
     <form method="post" action="/connexion/support" novalidate ${SANS_GESTIONNAIRE}>
-      <label class="champ">Prénom et nom
-        <input name="nom" type="text" required maxlength="101" value="${v("nom")}" ${SANS_GESTIONNAIRE}>
-        <span class="aide">Tels qu’ils figurent sur le compte.</span>
-      </label>
+      ${htmlChampsIdentite(valeurs)}
       <fieldset class="date-naissance">
         <legend>Date de naissance</legend>
         <div class="date-naissance-champs">
@@ -1333,9 +1358,7 @@ export function htmlBilletSupport({ envoye = false, erreur = "", origine = "", v
         </label>
         </div>
       </fieldset>
-      <label class="champ"><span class="intitule">Comment vous joindre <span class="aide">Facultatif</span></span>
-        <input name="joindre" type="text" maxlength="120" value="${v("joindre")}" ${SANS_GESTIONNAIRE}>
-      </label>
+      ${htmlChampsJoindre(valeurs, { facultatif: true })}
       <label class="champ">Message
         <textarea name="message" required maxlength="1000" rows="5" ${SANS_GESTIONNAIRE}>${v("message")}</textarea>
       </label>
