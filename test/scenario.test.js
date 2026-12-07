@@ -264,7 +264,7 @@ test("les accès actifs, en attente et inactifs se déplacent des deux côtés",
   assert.equal(depart.actifs.some((acces) => acces.organisme === "Maison des Berges" && acces.contact === "Samira Nguyen"), true);
   assert.equal(depart.attente.some((acces) => acces.organisme === "Clinique du Quai"), true);
   const impot = depart.inactifs.find((acces) => acces.id === "acces-impot");
-  const logement = depart.inactifs.find((acces) => acces.id === "acces-logement");
+  const logement = depart.expires.find((acces) => acces.id === "acces-logement");
   assert.equal(impot.dateActivation, "2026-04-02");
   assert.equal(impot.dateFin, "2026-05-01");
   assert.equal(impot.motifDetail, "Retiré par Mathieu");
@@ -280,10 +280,11 @@ test("les accès actifs, en attente et inactifs se déplacent des deux côtés",
   assert.equal(changerAcces(personnes, "mathieu", "acces-quai", "autoriser", moment).ok, true);
   assert.equal(classerAcces(mathieu).actifs.some((acces) => acces.id === "acces-quai"), true);
 
-  assert.equal(changerAcces(personnes, "mathieu", "acces-logement", "demander", moment).ok, true);
-  assert.equal(classerAcces(mathieu).attente.some((acces) => acces.id === "acces-logement"), true);
-  assert.equal(changerAcces(personnes, "mathieu", "acces-logement", "annuler", moment).ok, true);
-  assert.equal(classerAcces(mathieu).inactifs.find((acces) => acces.id === "acces-logement").motif, "expire");
+  // Un accès expiré ne se rouvre pas d’un clic : ni demande, ni réactivation. Il faut une nouvelle signature.
+  assert.equal(changerAcces(personnes, "mathieu", "acces-logement", "demander", moment).erreur, "expire");
+  assert.equal(changerAcces(personnes, "mathieu", "acces-logement", "reactiver", moment).erreur, "expire");
+  assert.equal(classerAcces(mathieu).attente.some((acces) => acces.id === "acces-logement"), false);
+  assert.equal(classerAcces(mathieu).expires.find((acces) => acces.id === "acces-logement").motif, "expire");
 
   assert.equal(changerAcces(personnes, "mathieu", "acces-impot", "reactiver", moment).ok, true);
   assert.equal(classerAcces(mathieu).actifs.some((acces) => acces.id === "acces-impot"), true);

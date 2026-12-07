@@ -200,7 +200,7 @@ test("migration v15 → v16 : accès, demandes, journal, sans rien perdre", () =
   delete vieux.journalAcces;
   vieux.acces = [
     { id: "acces-ancien", organisme: "Clinique du Quai", contact: "Élise Gagnon", portee: "Courrier, rappels", elements: ["courrier", "papiers", "textos"], complet: false, statut: "actif", duree: "30 jours", dateFin: "2027-01-02", motifDemande: "Suivi" },
-    { id: "acces-total", organisme: "Maison des Berges", contact: "Samira Nguyen", portee: "Accès complet", elements: ["courrier", "papiers", "agenda", "demarches", "messages", "notes", "textos"], complet: true, statut: "actif", duree: "Jusqu’au retrait" },
+    { id: "acces-total", organisme: "Maison des Berges", contact: "Samira Nguyen", portee: "Accès complet", elements: ["courrier", "papiers", "agenda", "demarches", "messages", "notes", "textos"], complet: true, statut: "actif", duree: "1 an" },
     ...vieux.acces.filter((a) => a.equipeSoins),
   ];
   vieux.notes.push({ id: "note-gardee", date: scenario.aujourdhui, texte: "gardée" });

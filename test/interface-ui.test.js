@@ -282,7 +282,8 @@ test("l’aide généralisée ouvre tout, et le retrait garde les rendez-vous", 
   const donne = donnerAideGeneralisee(personnes, "mathieu", moment);
   assert.equal(donne.ok, true);
   assert.equal(donne.personne.aideGeneralisee.actif, true);
-  assert.equal(donne.personne.aideGeneralisee.duree, "Jusqu’à ce que vous le retiriez");
+  assert.equal(donne.personne.aideGeneralisee.duree, "1 an");
+  assert.ok(donne.personne.aideGeneralisee.dateFin, "l’aide généralisée a une fin, comme tout accès");
   assert.equal(donne.personne.consentements.partage, true);
   assert.equal(donne.personne.documents.every((document) => document.partage), true);
   assert.equal(donne.personne.rendezvous.every((rdv) => rdv.partageEquipe), true);
