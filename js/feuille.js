@@ -68,6 +68,8 @@ export function brancherFeuilles(doc, { charger, echec } = {}) {
       ouvrirFeuille(doc, ouvrir.dataset.feuilleOuvrir, charger).then((ok) => { if (!ok) echec?.(); });
       return;
     }
+    // Un clic sur le fond (le voile) ferme la fenêtre : la cible est alors la fenêtre elle-même.
+    if (event.target?.matches?.("md-dialog.feuille-materiel")) { fermerFeuille(event.target); return; }
     const fermer = event.target.closest?.("[data-feuille-fermer]");
     if (fermer) fermerFeuille(fermer.closest("md-dialog"));
   });

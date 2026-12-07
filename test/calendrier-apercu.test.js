@@ -6,6 +6,7 @@ import scenario from "../data/scenario.json" with { type: "json" };
 import {
   appliquerFiltreCalendrier,
   destinationRendezVous,
+  elementsApercu,
   etatCalendrierInitial,
   heureActuelle,
   htmlCalendrierApercu,
@@ -14,7 +15,7 @@ import {
   selectionRendezVous,
   semaineCivile,
 } from "../js/calendrier-apercu.js";
-import { ajouterRendezVous, personnesInitiales, trouverPersonne } from "../js/store.js";
+import { ajouterRendezVous, evenementsAgenda, personnesInitiales, trouverPersonne } from "../js/store.js";
 
 const css = readFileSync(new URL("../css/unira.css", import.meta.url), "utf8");
 const app = readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
@@ -95,21 +96,31 @@ test("le ruban montre les sept jours, teinte les jours occupés et la date du jo
   assert.doesNotMatch(html, /aria-pressed="true"/);
 });
 
-test("l’accueil montre les deux prochains rendez-vous, et le jour se filtre au clic", () => {
+test("l’accueil montre tout ce qui vient d’ici dimanche, groupé par jour, et le jour se filtre au clic", () => {
   const personne = mathieu();
   const prochains = selectionRendezVous(personne.rendezvous, scenario.aujourdhui, etatCalendrierInitial());
-  assert.deepEqual(prochains.map((rdv) => rdv.id), ["rdv-samira", "rdv-clsc"]);
+  assert.deepEqual(prochains.map((rdv) => rdv.id), ["rdv-samira", "rdv-clsc", "rdv-identite", "rdv-comptoir"]);
   const html = apercu(etatCalendrierInitial());
-  assert.equal(html.match(/data-cal-detail="/g).length, 2);
+  assert.equal(html.match(/data-cal-detail="/g).length, 4);
+  assert.deepEqual([...html.matchAll(/data-cal-groupe="([^"]+)"/g)].map((m) => m[1]), ["2026-12-03", "2026-12-04", "2026-12-05"]);
+  assert.match(html, /<h3 class="calendrier-groupe-titre">Aujourd’hui <span>jeudi 3 décembre<\/span><\/h3>/);
+  assert.match(html, /<h3 class="calendrier-groupe-titre">Demain <span>vendredi 4 décembre<\/span><\/h3>/);
+  assert.match(html, /<h3 class="calendrier-groupe-titre">Samedi 5 décembre<\/h3>/);
   assert.match(html, /Rencontre avec Samira Nguyen/);
   assert.match(html, /Rendez-vous en clinique de proximité/);
+  assert.match(html, /Suivi pour le renouvellement de la carte d’assurance maladie/);
+  assert.match(html, /Récupération du courrier à la Maison des Berges/);
   assert.match(html, /10\u00a0h\u00a030/);
   assert.match(html, /9\u00a0h\u00a015/);
-  assert.match(html, /Maison des Berges/);
-  assert.match(html, /CLSC de la Haute-Ville/);
-  assert.doesNotMatch(html, /Suivi pour le renouvellement de la carte d’assurance maladie/);
-  assert.doesNotMatch(html, /Récupération du courrier à la Maison des Berges/);
+  assert.doesNotMatch(html, /Dépôt de pièces à Services Québec/, "rien après dimanche");
   assert.doesNotMatch(html, /Appel de suivi/);
+  // « Voir plus » existe, caché jusqu’à la mesure (ordinateur et tablette).
+  assert.match(html, /<button type="button" class="btn calendrier-plus" id="cal-plus" data-cal-plus aria-expanded="false" hidden>Voir plus<\/button>/);
+  assert.match(apercu({ ...etatCalendrierInitial(), tout: true }), /aria-expanded="true" hidden>Voir moins</);
+  assert.deepEqual(selectionRendezVous(personne.rendezvous, "2026-12-07", etatCalendrierInitial()).map((rdv) => rdv.id), ["rdv-sq", "rdv-impot", "rdv-omh-maj"]);
+  // Semaine vide : les deux suivants, échéances comprises.
+  const elements = elementsApercu(evenementsAgenda(personne));
+  assert.deepEqual(selectionRendezVous(elements, "2026-12-17", etatCalendrierInitial()).map((rdv) => rdv.id), ["pli-pli-rigide", "exp-doc-piece"]);
   assert.equal(lieuCourt("CLSC de la Haute-Ville, local 2, Québec"), "CLSC de la Haute-Ville");
 
   let etat = appliquerFiltreCalendrier(etatCalendrierInitial(), { type: "jour", jour: "2026-12-04" });
@@ -282,4 +293,25 @@ test("téléphone : l’aide passe sous les cartes, les actions à prendre reste
   assert.match(regle, /\.accueil-col-secondaire \{ display: contents; \}/);
   assert.match(regle, /\.accueil-aide \{ grid-area: aide; \}/);
   assert.match(regle, /\.faits \{ grid-area: faits; \}/);
+});
+
+test("rendez-vous et échéances : la bande marque les jours occupés par une forme, la ligne dit « Échéance »", () => {
+  const evenements = [
+    { id: "r1", type: "rendez-vous", date: "2026-12-04", heure: "09:15", titre: "Clinique", lieu: "CLSC, local 2", statut: "confirme" },
+    { id: "e1", type: "echeance", date: "2026-12-05", heure: "", titre: "Limite du casier", lieu: "" },
+  ];
+  const html = htmlCalendrierApercu({ evenements, aujourdhui: scenario.aujourdhui, etat: etatCalendrierInitial() });
+  const vendredi = boutonJour(html, "2026-12-04");
+  assert.match(vendredi, /calendrier-marque-rdv/);
+  assert.match(vendredi, /1 rendez-vous/);
+  const samedi = boutonJour(html, "2026-12-05");
+  assert.match(samedi, /calendrier-marque-echeance/);
+  assert.match(samedi, /1 échéance/);
+  assert.match(boutonJour(html, "2026-12-01"), /rien de prévu/);
+  assert.match(html, /<span class="calendrier-genre"><span class="calendrier-marque calendrier-marque-echeance" aria-hidden="true"><\/span>Échéance<\/span>/);
+  assert.match(css, /\.calendrier-marque-rdv \{[^}]*border-radius: 50%/);
+  assert.match(css, /\.calendrier-marque-echeance \{[^}]*border: /);
+  assert.match(css, /\.calendrier-apercu \{[^}]*max-width: 44rem/);
+  assert.match(app, /evenements: evenementsAgenda\(personne\)/);
+  assert.match(app, /ajusterApercu\(document, \{ actif: !window\.matchMedia\(MEDIA_PETIT_ECRAN\)\.matches \}\)/);
 });

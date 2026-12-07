@@ -56,6 +56,16 @@ import {
   trouverPersonne,
 } from "../js/store.js";
 
+// Fiches fictives au format du 211 : la démo n’a plus de ressources écrites à la main.
+const CATALOGUE_211 = [
+  { id: "211-T0001", nom: "Cuisine fictive du Centre", categorie: "Aide alimentaire", telephone: "418-555-0100", lieu: "1, rue Fictive, Québec" },
+  { id: "211-T0002", nom: "Clinique fictive de proximité", categorie: "Logement", telephone: "(418) 555-0101", lieu: "2, rue Fictive, Québec" },
+  { id: "211-T0003", nom: "Garde-manger fictif", categorie: "Aide alimentaire", telephone: "418 555-0102", lieu: "3, rue Fictive, Québec" },
+  { id: "211-T0004", nom: "Café fictif", categorie: "Aide alimentaire", telephone: "418-555-0103", lieu: "4, rue Fictive, Québec" },
+  { id: "211-T0005", nom: "SOS violence conjugale fictif", categorie: "Logement", telephone: "1 800 555-0104", lieu: "Ligne téléphonique" },
+  { id: "211-T0006", nom: "Logement social fictif", categorie: "Logement", telephone: "Par courriel seulement", lieu: "5, rue Fictive, Québec" },
+];
+
 const moment = { date: "2026-11-29", heure: "09:15" };
 
 test("le courriel de Mathieu reste illisible pour l’intervenante, le document partagé non", () => {
@@ -339,8 +349,7 @@ test("les cinq ajouts restent portables, privés et synchronisés", () => {
   const personnes = personnesInitiales(scenario);
   const mathieu = trouverPersonne(personnes, "mathieu");
   const alexis = trouverPersonne(personnes, "alexis");
-  assert.equal(scenario.ressources.length >= 8 && scenario.ressources.length <= 10, true);
-  assert.match(JSON.stringify(scenario.ressources), /fin de semaine/i);
+  assert.equal("ressources" in scenario, false, "les ressources viennent du 211, pas du scénario");
   assert.equal(JSON.stringify(scenario).includes("tison.pro"), false);
 
   const lie = lierOrganisme(personnes, "mathieu", { organisme: "Clinique communautaire du Littoral", equipe: "Santé communautaire" }, moment);
@@ -382,11 +391,11 @@ test("les cinq ajouts restent portables, privés et synchronisés", () => {
 
   assert.equal(preparerRecuperation(personnes, "mathieu", "confiance", moment).personne.recuperation.voie, "confiance");
 
-  const liste = envoyerMiniListe(personnes, "mathieu", ["res-soupe", "res-spot"], scenario.ressources, moment);
+  const liste = envoyerMiniListe(personnes, "mathieu", ["211-T0001", "211-T0002"], CATALOGUE_211, moment);
   assert.equal(liste.ok, true);
-  assert.match(mathieu.alertes[0].texte, /Soupe populaire Lauberivière/);
-  assert.match(mathieu.alertes[0].texte, /Clinique SPOT/);
-  assert.equal(envoyerMiniListe(personnes, "mathieu", ["res-soupe", "res-spot", "res-cafe", "res-halte"], scenario.ressources, moment).ok, false);
+  assert.match(mathieu.alertes[0].texte, /Cuisine fictive du Centre/);
+  assert.match(mathieu.alertes[0].texte, /Clinique fictive de proximité/);
+  assert.equal(envoyerMiniListe(personnes, "mathieu", ["211-T0001", "211-T0002", "211-T0003", "211-T0004"], CATALOGUE_211, moment).ok, false);
 
   const attestation = renduAttestation(mathieu, scenario.aujourdhui);
   assert.match(attestation, /SPÉCIMEN — DONNÉES FICTIVES/);
@@ -441,7 +450,6 @@ test("le scénario ne contient pas de solde ni de carte de paiement", () => {
   assert.equal(brut.includes("Cap-aux-Bouleaux"), false);
   assert.equal(brut.includes("équipe de soins"), false);
   assert.equal(brut.includes("Répi et"), false);
-  assert.match(brut, /Répit et douche/);
   assert.equal(scenario.aujourdhui, "2026-12-03");
   const impot = scenario.personnes.find((personne) => personne.id === "mathieu").rendezvous.find((rdv) => rdv.id === "rdv-impot");
   assert.equal(impot.organisme, "Clinique d’impôt communautaire");
@@ -516,12 +524,12 @@ test("le report décale les textos et le renouvellement ne se prépare qu’une 
 test("la mini-liste reste discrète et donne le téléphone, et l’écran se cache sans perdre la vue", () => {
   const personnes = personnesInitiales(scenario);
   const mathieu = trouverPersonne(personnes, "mathieu");
-  const liste = envoyerMiniListe(personnes, "mathieu", ["res-sos", "res-omh"], scenario.ressources, moment);
+  const liste = envoyerMiniListe(personnes, "mathieu", ["211-T0005", "211-T0006"], CATALOGUE_211, moment);
   assert.equal(liste.ok, true);
   assert.match(mathieu.alertes[0].texte, /Ligne d’écoute confidentielle/);
-  assert.match(mathieu.alertes[0].texte, /1 800 363-9010/);
-  assert.match(mathieu.alertes[0].texte, /211/);
-  assert.doesNotMatch(mathieu.alertes[0].texte, /violence conjugale/i);
+  assert.match(mathieu.alertes[0].texte, /1 800 555-0104/);
+  assert.match(mathieu.alertes[0].texte, /Le 211 confirme les horaires/);
+  assert.doesNotMatch(mathieu.alertes[0].texte, /violence conjugale|Ligne téléphonique/i);
   const page = readFileSync(new URL("../index.html", import.meta.url), "utf8");
   const app = readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
   const texte = readFileSync(new URL("../js/texte.js", import.meta.url), "utf8");

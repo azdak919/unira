@@ -23,7 +23,7 @@ export const SELECTEURS_PRIVES = [
   // Personnes, numéros, adresses, rendez-vous.
   ".nom-lien", ".zone-usager", ".zones-usager", ".grille-usagers", ".puce-contact", ".pastilles-contacts",
   ".destinataire-billet", ".telephone-principal", ".champ-valeur", ".fait-valeur", ".demande-faits",
-  ".ressource-faits", ".agenda-ligne", ".agenda-detail-entete", ".agenda-col-detail", ".visio-ligne",
+  ".ressource-faits", ".agenda-rangee", ".agenda-detail", ".agenda-col-detail", ".agenda-fenetre-entete", ".agenda-fenetre-corps", ".visio-ligne",
 ].join(", ");
 
 // Toujours masqués, où qu’ils soient.

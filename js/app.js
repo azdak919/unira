@@ -4,9 +4,26 @@
 
 import "./journal-bogue-demarrage.js";
 import { ameliorerSelects } from "./select-materiel.js";
-import { brancherFeuilles, htmlFeuille } from "./feuille.js";
+import { brancherFeuilles, fermerFeuille, htmlFeuille } from "./feuille.js";
 import { brancherAssistants, htmlQuestions } from "./assistant.js";
+import { ouEvenement } from "./lieu-texte.js";
+import { brancherLieux, composerLieu, htmlBoutonCarte, lieuCartographiable } from "./lieu.js";
 import { placerMaconnerie, surveillerMaconnerie } from "./maconnerie.js";
+import {
+  MODES_AGENDA,
+  dateLongue,
+  decalerJours,
+  htmlListeAgenda,
+  htmlModesAgenda,
+  htmlNavAgenda,
+  htmlProchainsAgenda,
+  htmlSemaineAgenda,
+  htmlGenre,
+  idRangee,
+  libelleSemaine,
+  titreJour,
+  trierEvenements,
+} from "./agenda-vues.js";
 import {
   ancrerAffichage,
   echapper,
@@ -17,7 +34,6 @@ import {
   formaterHeure,
   formaterJusqua,
   formaterMoment,
-  formaterTitreJour,
   retirerPrefixe, lignesAdresse, aLOrganisme } from "./texte.js";
 import {
   PLAFOND_ENVOIS,
@@ -153,7 +169,7 @@ import {
   noterActionEquipe,
   noterConnexion,
 } from "./cycle-vie.js";
-import { preparerRepertoire211, sectionRepertoire211 } from "./repertoire-211.js";
+import { catalogue211, preparerRepertoire211, sectionRepertoire211 } from "./repertoire-211.js";
 import { htmlAvis, htmlCompteSuspendu, htmlEtapeConfiance, htmlZoneCompte, pastilleCycle } from "./cycle-vie-ui.js";
 import { htmlAttestation, htmlAttestationResidence, renduAttestation, renduAttestationResidence, renduSpecimen } from "./specimens.js";
 import * as pdfjs from "../vendor/pdfjs/pdf.min.js";
@@ -227,6 +243,8 @@ import {
 } from "./sources-affichage.js";
 import { htmlReglageSources, htmlSourcesDocument } from "./sources-mention.js";
 import {
+  ajusterApercu,
+  ajusterDebordement,
   appliquerFiltreCalendrier,
   etatCalendrierInitial,
   heureActuelle,
@@ -351,8 +369,8 @@ import { SANS_GESTIONNAIRE, appliquerAuxChamps, appliquerAuDocument } from "./ge
 pdfjs.GlobalWorkerOptions.workerSrc = new URL("../vendor/pdfjs/pdf.worker.min.js", import.meta.url).href;
 const POLICE_PDF = new URL("../vendor/pdfjs/standard_fonts/", import.meta.url).href;
 
-const VUES_MEMBRE = ["accueil", "messages", "papiers", "agenda", "parcours", "acces", "pres", "support", "demarches", "actions"];
-const VUES_INTERVENANT = ["tableau", "personnes", "formulaires", "support", "parcours", "pres"];
+const VUES_MEMBRE = ["accueil", "messages", "papiers", "agenda", "parcours", "acces", "ressources", "support", "demarches", "actions"];
+const VUES_INTERVENANT = ["tableau", "personnes", "formulaires", "support", "parcours", "ressources"];
 
 // Données personnelles : localStorage dans l’application installée, sessionStorage dans un
 // navigateur (ordinateur public possible). Voir stockage-poste.js.
@@ -361,6 +379,7 @@ const stockage = stockageDonnees();
 let posteOublie = false;
 
 const ICONES = {
+  plus: '<circle cx="6" cy="6" r="1.6"/><circle cx="12" cy="6" r="1.6"/><circle cx="18" cy="6" r="1.6"/><circle cx="6" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="18" cy="12" r="1.6"/><circle cx="6" cy="18" r="1.6"/><circle cx="12" cy="18" r="1.6"/><circle cx="18" cy="18" r="1.6"/>',
   accueil: '<path d="M4 10.5 12 4l8 6.5V20a1 1 0 0 1-1 1h-5v-6H10v6H5a1 1 0 0 1-1-1z"/>',
   courriel: '<path d="M4 6h16v12H4z"/><path d="m4 7 8 6 8-6"/>',
   documents: '<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v5h5"/>',
@@ -373,9 +392,11 @@ const ICONES = {
   actions: '<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4h6v3H9z"/><path d="m9 14 2 2 4-4"/>',
   demarches: '<path d="M8 6h12M8 12h12M8 18h12"/><path d="m4 6 .8.8L6.5 5M4 12l.8.8L6.5 11M4 18l.8.8L6.5 17"/>',
   agenda: '<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M8 3v4M16 3v4M4 10h16"/>',
+  rendezvous: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
+  echeance: '<path d="M6 21V4"/><path d="M6 4h11l-2 4 2 4H6"/>',
   acces: '<g transform="translate(12,12) rotate(-45) scale(0.84) translate(-12,-12)"><path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z"/><circle cx="16.5" cy="7.5" r=".5" fill="currentColor"/></g>',
   perte: '<path d="M12 4 3 19h18z"/><path d="M12 10v4M12 16h.01"/>',
-  pres: '<path d="M12 21s7-6.2 7-11a7 7 0 1 0-14 0c0 4.8 7 11 7 11z"/><circle cx="12" cy="10" r="2.2"/>',
+  ressources: '<path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H11v15H5.5A1.5 1.5 0 0 0 4 20.5z"/><path d="M20 5.5A1.5 1.5 0 0 0 18.5 4H13v15h5.5a1.5 1.5 0 0 1 1.5 1.5z"/>',
   messages: '<path d="M5 6h14v9H8l-3 3z"/>',
   papiers: '<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v5h5"/>',
   parcours: '<circle cx="6" cy="18" r="2"/><circle cx="18" cy="6" r="2"/><path d="M8 18h5a3 3 0 0 0 0-6h-2a3 3 0 0 1 0-6h5"/>',
@@ -428,7 +449,8 @@ let signatureSurPlace = null;
 let perteAConfirmer = null;
 let filtreBillet = "tous";
 let filtreDocument = "tous";
-let agenda = { mois: "", jour: "", evenement: "", personne: "" };
+let agenda = { mois: "", jour: "", evenement: "", personne: "", mode: "liste", fenetre: null };
+let ficheAOuvrir = "";
 let dossierPrecedent = "";
 let apercuCal = etatCalendrierInitial();
 let courrielUi = { dossier: "reception", recherche: "", composition: null, gestion: null };
@@ -605,6 +627,12 @@ function normaliserRoute(role, vue, reste) {
 
 function lireRoute() {
   const morceaux = location.hash.replace(/^#\/?/, "").split("/").filter(Boolean);
+  // Ancienne adresse « pres » : on garde le lien et on le renvoie vers Ressources.
+  const ancienne = morceaux.findIndex((morceau, i) => morceau === "pres" && (i === 1 || i === 3));
+  if (ancienne > 0) {
+    morceaux[ancienne] = "ressources";
+    history.replaceState(null, "", `#/${morceaux.join("/")}`);
+  }
   const role = morceaux[0] === "intervenant" ? "intervenant" : "membre";
   const vueBrute = morceaux[1] || (role === "membre" ? "accueil" : "tableau");
   return { role, ...normaliserRoute(role, vueBrute, morceaux.slice(2)) };
@@ -620,14 +648,14 @@ function vueCorrespondante(roleCible, route) {
   if (route.vue === "parcours" && roleCible === "intervenant") return "tableau";
   if (route.vue === "personnes" && roleCible === "membre") {
     if (route.sous === "parcours") return "parcours";
-    if (["agenda", "acces", "pres"].includes(route.sous)) return route.sous;
+    if (["agenda", "acces", "ressources"].includes(route.sous)) return route.sous;
     if (route.sous === "papiers") return `papiers/${route.suite === "courrier" ? "courrier" : "documents"}`;
     return "accueil";
   }
   if (route.vue === "formulaires") return "papiers/formulaires";
   if (route.vue === "papiers" && route.sous === "formulaires" && roleCible === "intervenant") return "formulaires";
-  if (roleCible === "intervenant" && !["support", "formulaires", "pres"].includes(route.vue)) return "tableau";
-  if (route.vue === "agenda" || route.vue === "acces" || route.vue === "pres") return route.vue;
+  if (roleCible === "intervenant" && !["support", "formulaires", "ressources"].includes(route.vue)) return "tableau";
+  if (route.vue === "agenda" || route.vue === "acces" || route.vue === "ressources") return route.vue;
   if (route.vue === "support") {
     if (roleCible === "membre") {
       const visible = route.sous && billetVisiblePour(personnes, route.sous, "membre", scenario.membreDemo);
@@ -1025,7 +1053,7 @@ function vueAccueil(personne) {
   const secondaire = `<div class="accueil-col accueil-col-secondaire">${banniere}${aide}${faits}</div>`;
   const calendrier = moduleActif("agenda", reglagesDemo)
     ? htmlCalendrierApercu({
-        rendezvous: personne.rendezvous,
+        evenements: evenementsAgenda(personne),
         aujourdhui: scenario.aujourdhui,
         etat: apercuCal,
         organisme: scenario.organisme,
@@ -1073,16 +1101,6 @@ function vueCourrielMembre(personne, id) {
     gestion: courrielUi.gestion,
     mobile: telephoneMateriel(),
   });
-}
-
-function periodeRendezVous(rdv, aujourdhui) {
-  if (rdv.date < aujourdhui) return "passes";
-  if (rdv.date === aujourdhui) return "aujourdhui";
-  const limite = new Date(`${aujourdhui}T00:00:00Z`);
-  limite.setUTCDate(limite.getUTCDate() + 7);
-  const iso = limite.toISOString().slice(0, 10);
-  if (rdv.date <= iso) return "semaine";
-  return "avenir";
 }
 
 function badgeValidite(document) {
@@ -1586,8 +1604,8 @@ function optionsDossier(personne) {
     aujourdhui: scenario?.aujourdhui || "",
     personnel: intervenantsDemo(),
     parcoursVisible: peutVoirParcours(personne, "intervenant", scenario.organisme.nom),
-    partieActive: (id) => ({ agenda: "agenda", papiers: "papiers", demarches: "demarches", acces: "acces", pres: "pres" }[id]
-      ? moduleActif({ agenda: "agenda", papiers: "papiers", demarches: "demarches", acces: "acces", pres: "pres" }[id], reglagesDemo)
+    partieActive: (id) => ({ agenda: "agenda", papiers: "papiers", demarches: "demarches", acces: "acces", ressources: "ressources" }[id]
+      ? moduleActif({ agenda: "agenda", papiers: "papiers", demarches: "demarches", acces: "acces", ressources: "ressources" }[id], reglagesDemo)
       : true),
   };
 }
@@ -1645,7 +1663,7 @@ function vueDossier(route) {
   if (route.sous === "papiers") return vuePapiers("intervenant", route.suite, personne);
   if (route.sous === "demarches") return vueDemarches(personne);
   if (route.sous === "acces") return vueAccesIntervenant(personne);
-  if (route.sous === "pres") return vuePres("intervenant", personne);
+  if (route.sous === "ressources") return vuePres("intervenant", personne);
   if (route.sous === "perte") return colonneLecture(vuePerte(personne));
   return vueFiche(personne);
 }
@@ -1834,19 +1852,42 @@ function zoneAFaire(personne) {
   </section>`;
 }
 
+// « Prochains rendez-vous » du dossier : même liste que l’agenda (groupes par jour ; heure, titre, lieu).
+const prochainsTout = new Set();
+
 function zoneRendezVous(personne) {
   if (!autorise(personne, "agenda")) return "";
-  const prochains = (personne.rendezvous || [])
-    .filter((rdv) => rdv.date >= scenario.aujourdhui && rendezVousVisible(personne, rdv))
-    .sort((a, b) => `${a.date}T${a.heure}`.localeCompare(`${b.date}T${b.heure}`));
-  const liste = prochains.length
-    ? `<ul class="liste-claire">${prochains.map((rdv) => `<li>${echapper(rdv.objet)} <span class="meta">${echapper(formaterAvecArticle(rdv.date, rdv.heure))}</span></li>`).join("")}</ul>`
-    : "<p>Aucun rendez-vous partagé à venir.</p>";
+  const prochains = evenementsAgenda(personne).filter((evenement) => {
+    if (evenement.type !== "rendez-vous" || evenement.date < scenario.aujourdhui) return false;
+    return rendezVousVisible(personne, personne.rendezvous?.find((rdv) => rdv.id === evenement.id));
+  });
+  const liste = htmlProchainsAgenda({
+    evenements: prochains,
+    reference: scenario.aujourdhui,
+    icone,
+    id: "prochains-rdv",
+    tout: prochainsTout.has(personne.id),
+    href: () => lienDossier(personne, "agenda"),
+    vide: "Aucun rendez-vous partagé à venir.",
+  }).replace(/<a class="agenda-rangee([^"]*)" id="agenda-ev-([\w-]+)-apercu"/g, (tout, classes, id) => `${tout} data-agenda-suivre="${id}"`);
   return `<section class="zone-usager zone-rendez-vous" aria-labelledby="zone-rendez-vous">
     <h2 id="zone-rendez-vous">Prochains rendez-vous</h2>
     ${liste}
     <div class="actions"><a class="btn primary" href="${lienDossier(personne, "agenda")}">Voir l’agenda</a></div>
   </section>`;
+}
+
+function ajusterProchainsDossier() {
+  const liste = document.getElementById("prochains-rdv");
+  if (!liste) return;
+  ajusterDebordement(document, {
+    carte: liste.closest(".zone-rendez-vous"),
+    lignes: [...liste.querySelectorAll(".agenda-rangees > li")],
+    groupes: [...liste.querySelectorAll("[data-apercu-groupe]")],
+    bouton: document.getElementById("prochains-rdv-plus"),
+    tout: liste.dataset.tout === "1",
+    minimum: 3,
+  });
 }
 
 // Relance d’un accès expiré : le formulaire « Demander un consentement », prérempli, sans nouveau parcours.
@@ -2175,7 +2216,7 @@ function resumeCoupOeil(personne) {
   const prochain = prochainRendezVous(personne);
   const piece = (personne.documents || []).find((document) => document.validite === "bientot" || document.validite === "expire");
   const rdv = prochain
-    ? `${prochain.objet}, ${formaterAvecArticle(prochain.date, prochain.heure)}`
+    ? [`${prochain.objet}, ${formaterAvecArticle(prochain.date, prochain.heure)}`, ouEvenement(prochain, { court: true })].filter(Boolean).join(" · ")
     : "Aucun rendez-vous à venir";
   return `<section class="panel coup-oeil" aria-label="Résumé"><h2>En un coup d’œil</h2><ul class="coup-oeil-liste"><li>Prochain rendez-vous : ${echapper(rdv)}</li><li>${phraseEnveloppes(enveloppesARetirer(personne).length)}</li><li>Pièce qui expire bientôt : ${piece ? echapper(piece.nom) : "Aucune"}</li><li>Accès actif</li></ul></section>`;
 }
@@ -2401,14 +2442,11 @@ function vueDemarchesMembre(personne) {
     <div class="demarches-grille cartes-maconnerie">${cartes.join("") || `<p class="empty-state">Pas encore de démarche.</p>`}</div>`;
 }
 
-function carteRendezVous(personne, rdv) {
-  const lie = personne.documents.find((document) => document.id === rdv.documentId);
-  const ouvert = Boolean(lie && contenuDocumentVisible(personne, lie, "intervenant"));
-  const lien = ouvert
-    ? `<button type="button" class="btn" data-voir="${echapper(rdv.documentId)}" data-personne="${echapper(personne.id)}">Voir la convocation</button>`
-    : rdv.documentId ? `<p class="meta">La convocation reste privée.</p>` : "";
+// Côté intervenant : rappel texto, confirmation et report, dans la fiche du rendez-vous.
+function actionsRendezVousIntervenant(personne, rdv) {
+  if (!rdv) return "";
   const texto = rdv.rappelTexto?.envoye
-    ? `<p class="meta">${echapper(rdv.rappelTexto.libelle)}</p>`
+    ? ""
     : `<button type="button" class="btn" data-texto-rdv="${echapper(rdv.id)}">Envoyer le rappel texto</button>`;
   const confirmation = peutConfirmerRendezVous(rdv)
     ? `<button type="button" class="btn" data-confirmer-rdv="${echapper(rdv.id)}">Marquer confirmé</button>`
@@ -2416,32 +2454,7 @@ function carteRendezVous(personne, rdv) {
   const reporter = rdv.date >= scenario.aujourdhui
     ? `<button type="button" class="btn" data-reporter-rdv="${echapper(rdv.id)}">Reporter d’une semaine</button>`
     : "";
-  const pastille = `<span class="pill ${rdv.statut === "confirme" ? "pill-repondue" : "pill-recue"}">${echapper(STATUTS_RDV[rdv.statut] || rdv.statut)}</span>`;
-  return `<article class="panel"><p class="agenda-detail-entete"><span class="etiquette">Rendez-vous</span>${pastille}</p><h3>${echapper(rdv.objet)}</h3><p>${echapper(rdv.organisme)}${rdv.service ? ` · ${echapper(rdv.service)}` : ""}</p><p class="meta" data-prive>${echapper(formaterMoment(rdv.date, rdv.heure))} · ${echapper(rdv.lieu)}</p>${rdv.rappelVocal?.libelle ? `<p class="meta">${echapper(rdv.rappelVocal.libelle)}</p>` : ""}<div class="actions">${texto}${confirmation}${reporter}${lien}</div></article>`;
-}
-
-function vueRendezVous(cible) {
-  const groupes = [
-    ["aujourdhui", "Aujourd’hui"],
-    ["semaine", "Cette semaine"],
-    ["avenir", "À venir"],
-    ["passes", "Passés"],
-  ];
-  const tous = [];
-  for (const personne of personnesAgenda()) {
-    for (const rdv of personne.rendezvous || []) {
-      if (!rendezVousVisible(personne, rdv)) continue;
-      tous.push({ personne, rdv, periode: periodeRendezVous(rdv, scenario.aujourdhui) });
-    }
-  }
-  const sections = groupes.map(([cle, titre]) => {
-    const cartes = tous.filter((item) => item.periode === cle).sort((a, b) => `${a.rdv.date}T${a.rdv.heure}`.localeCompare(`${b.rdv.date}T${b.rdv.heure}`));
-    if (!cartes.length) return "";
-    return `<section class="rdv-groupe"><h3>${titre}</h3><div class="pile">${cartes.map(({ personne, rdv }) => carteRendezVous(personne, rdv)).join("")}</div></section>`;
-  }).join("");
-  return `<section class="section"><h2>Rendez-vous partagés</h2>
-    ${sections || `<p class="empty-state">Aucun rendez-vous partagé.</p>`}</section>
-    <details class="panel replie section" id="planifier-replie"><summary>Planifier une rencontre</summary><div class="replie-corps">${htmlPlanifier("intervenant", cible.id)}</div></details>`;
+  return [texto, confirmation, reporter].join("");
 }
 
 function vueCourrierIntervenant(cible) {
@@ -2474,56 +2487,21 @@ function vuePerte(cible) {
   return `<div class="pile">${cartes}</div>`;
 }
 
-const TELEPHONES_RESSOURCE = {
-  "res-soupe": "418 555-0174",
-  "res-halte": "418 555-0174",
-  "res-cafe": "418 555-0162",
-  "res-friperie": "418 266-0261",
-  "res-spot": "418 781-2668",
-  "res-justice": "418 614-2470",
-  "res-dauphine": "418 694-9616",
-  "res-omh": "211",
-  "res-sos": "1 800 363-9010",
-};
-
-function hrefTel(numero) {
-  const chiffres = String(numero || "").replace(/[^\d]/g, "");
-  return chiffres ? `tel:+${chiffres.length === 10 ? `1${chiffres}` : chiffres}` : "";
-}
-
-function carteRessource(ressource, choix) {
-  const caseChoix = choix
-    ? `<label class="ligne-choix"><input type="checkbox" name="ressource" value="${echapper(ressource.id)}"> Inclure dans la mini-liste</label>`
-    : "";
-  const numero = TELEPHONES_RESSOURCE[ressource.id] || "";
-  const tel = hrefTel(numero);
-  const telephone = numero
-    ? `<a href="${echapper(tel)}">${echapper(numero)}</a> <button type="button" class="btn" data-copier="${echapper(numero)}">Copier le numéro</button>`
-    : "Aucun numéro public";
-  return `<article class="panel ressource-carte"><div class="ressource-entete"><h3>${echapper(ressource.nom)}</h3><span class="pill pill-cours">${echapper(ressource.categorie)}</span></div><dl class="ressource-faits"><div><dt>Heures</dt><dd>${echapper(ressource.horaire)}</dd></div><div><dt>Téléphone</dt><dd class="actions">${telephone}</dd></div><div><dt>Adresse</dt><dd class="actions">${echapper(ressource.lieu)} <button type="button" class="btn" data-copier="${echapper(ressource.lieu)}">Copier l’adresse</button></dd></div><div><dt>S’y rendre</dt><dd>${echapper(ressource.acces)}</dd></div><div><dt>Public</dt><dd>${echapper(ressource.public)}</dd></div><div><dt>Apporter</dt><dd>${echapper(ressource.apporter)}</dd></div></dl>${caseChoix}</article>`;
-}
-
 function vuePres(role, cible = null) {
-  const ressources = scenario.ressources || [];
-  const cartes = ressources.map((ressource) => carteRessource(ressource, role === "intervenant" && Boolean(cible))).join("");
-  const lien = `<p class="notice">Pour toute autre ressource dans la région, composez le <a href="tel:211">211</a> (<a href="https://www.211quebecregions.ca/" rel="noopener noreferrer">211 Capitale-Nationale</a>).</p>`;
-  if (role === "membre") {
-    return `${lien}<div class="pile pres-liste">${cartes}</div>${sectionRepertoire211()}`;
-  }
+  // Une seule liste, tirée du répertoire du 211 (voir repertoire-211.js).
+  if (role === "membre") return sectionRepertoire211({ role });
   // Outil de l’intervenant, sans usager choisi : consulter seulement. La mini-liste part du dossier.
   if (!cible) {
-    const versDossier = `<p class="notice">Pour envoyer une mini-liste par texto, ouvrez Près d’ici dans le <a href="#/intervenant/tableau">dossier d’un usager</a>.</p>`;
-    return `${lien}${versDossier}<div class="pile pres-liste">${cartes}</div>${sectionRepertoire211()}`;
+    const versDossier = `<p class="notice">Mini-liste par texto : depuis le <a href="#/intervenant/tableau">dossier d’un usager</a></p>`;
+    return `${sectionRepertoire211({ role })}${versDossier}`;
   }
-  return `<form data-action="mini-liste" novalidate ${SANS_GESTIONNAIRE}>
-    ${lien}
-    <div class="panel">
-      <input type="hidden" name="personne" value="${echapper(cible?.id || "")}">
-      <span class="field-error" id="erreur-liste" hidden></span>
-      <div class="actions"><button class="btn primary" type="submit">Envoyer la mini-liste par texto</button></div>
-    </div>
-    <div class="pile pres-liste">${cartes}</div>
-  </form>${sectionRepertoire211()}`;
+  // Les cases des fiches se rattachent au formulaire par son identifiant : la recherche reste hors du formulaire.
+  return `<form id="mini-liste" data-action="mini-liste" class="panel mini-liste-barre" novalidate ${SANS_GESTIONNAIRE}>
+    <input type="hidden" name="personne" value="${echapper(cible?.id || "")}">
+    <span class="field-error" id="erreur-liste" hidden></span>
+    <p class="meta">Cochez jusqu’à trois ressources, puis envoyez-les par texto.</p>
+    <div class="actions"><button class="btn primary" type="submit">Envoyer la mini-liste par texto</button></div>
+  </form>${sectionRepertoire211({ role, mini: true })}`;
 }
 
 function vueInconnue(role) {
@@ -2580,17 +2558,14 @@ function evenementsCourants(role) {
   return source.flatMap((personne) => evenementsAgenda(personne).map((evenement) => ({ ...evenement, personne })));
 }
 
-function carteEvenement(evenement, role) {
-  if (!evenement) return `<article class="panel" id="agenda-detail"><p class="empty-state">Choisissez une date dans le calendrier.</p></article>`;
+function carteEvenement(evenement, role, { fenetre = false } = {}) {
+  if (!evenement) return "";
   const personne = evenement.personne;
   const statut = evenement.type === "rendez-vous"
     ? `<span class="pill ${evenement.statut === "confirme" ? "pill-repondue" : "pill-recue"}">${echapper(STATUTS_RDV[evenement.statut] || evenement.statut)}</span>`
-    : `<span class="pill pill-cours">Échéance</span>`;
+    : "";
   const quand = evenement.heure ? formaterMoment(evenement.date, evenement.heure) : formaterMoment(evenement.date);
   const service = evenement.service ? ` · ${echapper(evenement.service)}` : "";
-  const lieu = evenement.lieu ? `<p>${echapper(evenement.lieu)}</p>` : "";
-  const texto = evenement.rappelTexto ? `<p class="meta">Texto : ${echapper(retirerPrefixe("Texto", evenement.rappelTexto))}</p>` : "";
-  const vocal = evenement.rappelVocal ? `<p class="meta">Boîte vocale : ${echapper(retirerPrefixe("Boîte vocale", evenement.rappelVocal))}</p>` : "";
   let voir = "";
   if (evenement.documentId && role === "membre" && !depotVerrouille(personne)) {
     voir = `<button type="button" class="btn" data-voir="${echapper(evenement.documentId)}">Voir le spécimen</button>`;
@@ -2600,7 +2575,6 @@ function carteEvenement(evenement, role) {
       ? `<button type="button" class="btn" data-voir="${echapper(evenement.documentId)}" data-personne="${echapper(personne.id)}">Voir le spécimen</button>`
       : `<p class="meta">Le spécimen reste privé.</p>`;
   }
-  const duree = evenement.duree ? `<p class="meta">${evenement.duree} min</p>` : "";
   const source = evenement.type === "rendez-vous"
     ? (personne.rendezvous || []).find((rdv) => rdv.id === evenement.id) || evenement
     : null;
@@ -2609,23 +2583,27 @@ function carteEvenement(evenement, role) {
     : source && role === "intervenant"
       ? htmlBadgesPartage(personne, source)
       : "";
-  const genre = evenement.type === "rendez-vous" ? "Rendez-vous" : "Échéance";
+  const actionsEquipe = role === "intervenant" && evenement.type === "rendez-vous"
+    ? actionsRendezVousIntervenant(personne, (personne.rendezvous || []).find((rdv) => rdv.id === evenement.id))
+    : "";
   const rappels = [
     evenement.rappelTexto ? `Texto ${retirerPrefixe("Texto", evenement.rappelTexto)}` : "",
     evenement.rappelVocal ? `boîte vocale ${retirerPrefixe("Boîte vocale", evenement.rappelVocal)}` : "",
   ].filter(Boolean).join(" · ");
   const ligne = (terme, valeur) => (valeur ? `<div><dt>${terme}</dt><dd>${valeur}</dd></div>` : "");
-  return `<article class="panel agenda-detail">
-    <p class="agenda-detail-entete"><span class="etiquette">${genre}</span>${statut}</p>
-    <h3>${echapper(evenement.titre)}</h3>
-    <dl class="agenda-faits">
+  const boutons = [voir, actionsEquipe].filter(Boolean).join("");
+  const titre = fenetre ? "" : `<h3>${echapper(evenement.titre)}</h3>`;
+  return `<article class="${fenetre ? "agenda-detail agenda-detail-fenetre" : "panel agenda-detail"}" data-agenda-fiche="${echapper(evenement.id)}">
+    <p class="agenda-detail-entete">${htmlGenre(evenement.type, icone)}${statut}</p>
+    ${titre}
+    <dl class="agenda-faits" data-prive>
       ${ligne("Quand", `${echapper(quand)}${evenement.duree ? ` · ${evenement.duree} min` : ""}`)}
       ${ligne("Avec", `${echapper(evenement.organisme)}${service}`)}
-      ${ligne("Où", evenement.lieu ? echapper(evenement.lieu) : "")}
+      ${ligne("Où", ouEvenement(evenement) ? `<span class="zone-valeur">${echapper(ouEvenement(evenement))}</span>${lieuCartographiable(evenement.lieu) ? `<span class="zone-actions">${htmlBoutonCarte({ nom: evenement.organisme || evenement.titre, adresse: evenement.lieu })}</span>` : ""}` : "")}
       ${ligne("Rappels", echapper(rappels))}
     </dl>
     ${htmlVisio(evenement)}
-    ${voir ? `<div class="actions">${voir}</div>` : ""}
+    ${boutons ? `<div class="actions">${boutons}</div>` : ""}
     ${partage ? `<div class="agenda-partage">${partage}</div>` : ""}
   </article>`;
 }
@@ -2639,32 +2617,30 @@ function grilleAgenda(evenements) {
     if (!parJour.has(evenement.date)) parJour.set(evenement.date, []);
     parJour.get(evenement.date).push(evenement);
   }
-  const entetes = JOURS_FR.map((jour) => `<span class="agenda-entete">${jour}</span>`).join("");
+  const entetes = JOURS_FR.map((jour) => `<span class="agenda-entete" aria-hidden="true">${jour}</span>`).join("");
   const cellules = cellulesMois(agenda.mois).map((cellule) => {
     const liste = parJour.get(cellule.iso) || [];
-    const points = liste.slice(0, 3).map((evenement) => `<span class="agenda-point${evenement.type === "echeance" ? " echeance" : ""}"></span>`).join("");
-    const nombre = liste.length ? `, ${liste.length} élément${liste.length > 1 ? "s" : ""}` : "";
+    const rdv = liste.filter((evenement) => evenement.type !== "echeance").length;
+    const echeances = liste.length - rdv;
+    // Rendez-vous : un rond plein. Échéance : un carré vide. La forme compte, pas seulement la couleur.
+    const marques = `${rdv ? `<span class="agenda-marque agenda-marque-rdv"></span>` : ""}${echeances ? `<span class="agenda-marque agenda-marque-echeance"></span>` : ""}`;
+    const morceaux = [
+      rdv ? `${rdv} rendez-vous` : "",
+      echeances ? `${echeances} échéance${echeances > 1 ? "s" : ""}` : "",
+    ].filter(Boolean).join(", ");
     const classes = ["agenda-jour"];
     if (cellule.hors) classes.push("hors");
     if (cellule.iso === scenario.aujourdhui) classes.push("aujourdhui");
     if (cellule.iso === agenda.jour) classes.push("choisi");
-    const [anneeJour, moisJour, jourJour] = cellule.iso.split("-");
-    const libelleJour = `${Number(jourJour)} ${MOIS_FR[Number(moisJour) - 1]} ${anneeJour}`;
-    return `<button type="button" class="${classes.join(" ")}" data-agenda-jour="${cellule.iso}" aria-pressed="${cellule.iso === agenda.jour ? "true" : "false"}" aria-label="${libelleJour}${nombre}"><span>${Number(cellule.iso.slice(-2))}</span><span class="agenda-points">${points}</span></button>`;
+    const libelleJour = dateLongue(cellule.iso, scenario.aujourdhui);
+    const courant = cellule.iso === scenario.aujourdhui ? ` aria-current="date"` : "";
+    return `<button type="button" class="${classes.join(" ")}" data-agenda-jour="${cellule.iso}" aria-pressed="${cellule.iso === agenda.jour ? "true" : "false"}"${courant} aria-label="${libelleJour}${morceaux ? `, ${morceaux}` : ""}"><span>${Number(cellule.iso.slice(-2))}</span><span class="agenda-marques">${marques}</span></button>`;
   }).join("");
-  return `<div class="agenda-barre"><p class="agenda-mois">${libelle}</p><div class="agenda-nav"><button type="button" class="btn btn-avec-icone" data-agenda-mois="${decalerMois(agenda.mois, -1)}">${icone("precedent")}<span class="sr-only">Mois </span>Précédent</button><button type="button" class="btn" data-agenda-aujourdhui="1">Aujourd’hui</button><button type="button" class="btn btn-avec-icone" data-agenda-mois="${decalerMois(agenda.mois, 1)}"><span class="sr-only">Mois </span>Suivant${icone("suivant")}</button></div></div>
-    <div class="agenda-grille" role="group" aria-label="Calendrier de ${libelle}">${entetes}${cellules}</div>
-    <p class="meta agenda-legende"><span class="agenda-point"></span> Rendez-vous <span class="agenda-point echeance"></span> Échéance</p>`;
-}
-
-function listeChrono(evenements, role) {
-  const aVenir = evenements.filter((evenement) => evenement.date >= scenario.aujourdhui);
-  const lignes = aVenir.map((evenement) => {
-    const heure = evenement.heure ? ` · ${formaterMoment(evenement.date, evenement.heure)}` : ` · ${formaterMoment(evenement.date)}`;
-    const qui = "";
-    return `<li><button type="button" class="agenda-ligne" data-agenda-event="${echapper(evenement.id)}" data-agenda-jour="${echapper(evenement.date)}"><strong class="nom-lien">${echapper(evenement.titre)}</strong><small data-prive>${echapper(qui)}${echapper(evenement.organisme)}${heure}</small></button></li>`;
-  }).join("");
-  return `<section class="section"><h2>À venir</h2><ul class="entity-list">${lignes || `<li><p class="empty-state">Rien à venir.</p></li>`}</ul></section>`;
+  const precedent = `${decalerMois(agenda.mois, -1)}-01`;
+  const suivant = `${decalerMois(agenda.mois, 1)}-01`;
+  return `${htmlNavAgenda({ libelle: libelle.charAt(0).toLocaleUpperCase("fr-CA") + libelle.slice(1), precedent, suivant, unite: "Mois", icone })}
+    <div class="agenda-grille" role="group" aria-label="${libelle}">${entetes}${cellules}</div>
+    <p class="meta agenda-legende"><span class="agenda-marque agenda-marque-rdv"></span> Rendez-vous <span class="agenda-marque agenda-marque-echeance"></span> Échéance</p>`;
 }
 
 function evenementsVisibles(role) {
@@ -2678,38 +2654,116 @@ function evenementsVisibles(role) {
   });
 }
 
-function vueAgendaMembre() {
+/** Une seule vue pour les deux côtés : seuls les mots changent (tu côté usager, vous côté intervenant). */
+function vueAgenda(role, cible) {
   assurerAgenda();
-  const evenements = evenementsVisibles("membre");
-  const duJour = evenements.filter((evenement) => evenement.date === agenda.jour);
-  const details = duJour.map((evenement) => carteEvenement(evenement, "membre")).join("");
-  return `${htmlDemandes(membreDemo(), "rendez-vous", icone)}
-    <div class="agenda-colonnes">
+  const reference = scenario.aujourdhui;
+  const evenements = evenementsVisibles(role);
+  const mode = MODES_AGENDA.some(([id]) => id === agenda.mode) ? agenda.mode : "liste";
+  const outils = `<div class="agenda-outils">${htmlModesAgenda(mode)}<button type="button" class="btn btn-avec-icone agenda-planifier" data-agenda-planifier${cible ? ` data-personne="${echapper(cible.id)}"` : ""}>${icone("ajouter")}Planifier une rencontre</button></div>`;
+  let corps = "";
+  if (mode === "semaine") {
+    corps = `${htmlNavAgenda({ libelle: libelleSemaine(agenda.jour, reference), precedent: decalerJours(agenda.jour, -7), suivant: decalerJours(agenda.jour, 7), unite: "Semaine", icone })}
+      ${htmlSemaineAgenda({ evenements, jour: agenda.jour, reference, icone, choisi: agenda.evenement })}`;
+  } else if (mode === "mois") {
+    const duJour = trierEvenements(evenements.filter((evenement) => evenement.date === agenda.jour));
+    const titre = titreJour(agenda.jour, reference);
+    corps = `<div class="agenda-colonnes">
       <div class="agenda-col">${grilleAgenda(evenements)}</div>
       <div class="agenda-col agenda-col-detail">
-        <section class="section" id="agenda-detail"><h2>${echapper(formaterTitreJour(agenda.jour))}</h2><div class="pile">${details || `<p class="empty-state">Rien à cette date.</p>`}</div></section>
-        <details class="panel replie" id="planifier-replie"><summary>Planifier une rencontre</summary><div class="replie-corps">${htmlPlanifier("membre", "")}</div></details>
+        <section class="section" id="agenda-detail"><h2>${echapper(titre.principal)}${titre.date ? ` <span class="agenda-jour-date">${echapper(titre.date)}</span>` : ""}</h2><div class="pile">${duJour.map((evenement) => carteEvenement(evenement, role)).join("") || `<p class="empty-state">Rien ce jour-là.</p>`}</div></section>
       </div>
-      <div class="agenda-col agenda-col-avenir">${listeChrono(evenements, "membre")}</div>
     </div>`;
+  } else {
+    corps = htmlListeAgenda({
+      evenements,
+      reference,
+      carte: (evenement) => carteEvenement(evenement, role),
+      icone,
+      choisi: agenda.evenement,
+      vide: { aujourdhui: "Rien aujourd’hui.", avenir: "Rien à venir." },
+      avecPasses: role === "intervenant",
+    });
+  }
+  return `<div class="agenda-vue" data-mode="${mode}">${outils}${corps}</div>`;
+}
+
+function vueAgendaMembre() {
+  return `${htmlDemandes(membreDemo(), "rendez-vous", icone)}${vueAgenda("membre", null)}`;
 }
 
 function vueAgendaIntervenant(cible) {
-  assurerAgenda();
-  const evenements = evenementsVisibles("intervenant");
-  const duJour = evenements.filter((evenement) => evenement.date === agenda.jour);
-  const details = duJour.map((evenement) => carteEvenement(evenement, "intervenant")).join("");
   return `${htmlNotifications(notificationsEquipe([cible]), (id) => {
     const personne = trouverPersonne(personnes, id);
     return personne ? nomComplet(personne) : "";
-  })}
-    <div class="agenda-colonnes">
-      <div class="agenda-col">${grilleAgenda(evenements)}</div>
-      <div class="agenda-col agenda-col-detail">
-        <section class="section" id="agenda-detail"><h2>${echapper(formaterTitreJour(agenda.jour))}</h2><div class="pile">${details || `<p class="empty-state">Rien à cette date.</p>`}</div></section>
-      </div>
-    </div>
-    ${vueRendezVous(cible)}`;
+  })}${vueAgenda("intervenant", cible)}`;
+}
+
+/* Fenêtre par-dessus la page : la fiche d’un élément ou « Planifier une rencontre ».
+   Sur téléphone, elle s’ouvre en feuille du bas. */
+/** Accueil : la carte Calendrier ne fait pas défiler la page sur ordinateur et tablette. */
+function ajusterCalendrierAccueil() {
+  ajusterApercu(document, { actif: !window.matchMedia(MEDIA_PETIT_ECRAN).matches });
+  ajusterProchainsDossier();
+}
+
+function routeAgenda(route = lireRoute()) {
+  if (route.role === "membre" && route.vue === "agenda") return "membre";
+  if (route.role === "intervenant" && route.vue === "personnes" && route.sous === "agenda") return "intervenant";
+  return "";
+}
+
+function ouvrirFenetreAgenda(fenetre) {
+  agenda.fenetre = fenetre;
+  peindreFenetreAgenda({ ouvrir: true });
+}
+
+function peindreFenetreAgenda({ ouvrir = false } = {}) {
+  const boite = document.getElementById("agenda-fenetre");
+  if (!boite) return;
+  const role = routeAgenda();
+  if (!agenda.fenetre || !role) {
+    if (boite.open) boite.close();
+    return;
+  }
+  if (!ouvrir && !boite.open) return;
+  const titre = document.getElementById("agenda-fenetre-titre");
+  const corps = document.getElementById("agenda-fenetre-corps");
+  if (agenda.fenetre.type === "planifier") {
+    // Déjà ouverte : on ne touche pas à ce qui est tapé.
+    if (!ouvrir) return;
+    boite.dataset.type = "planifier";
+    titre.textContent = "Planifier une rencontre";
+    corps.innerHTML = htmlPlanifier(role, agenda.fenetre.personne || "", { fenetre: true });
+    appliquerAuxChamps(corps);
+    ameliorerSelects(corps);
+  } else {
+    const evenement = evenementsVisibles(role).find((item) => item.id === agenda.fenetre.id);
+    if (!evenement) {
+      if (boite.open) boite.close();
+      return;
+    }
+    // Le contenu est redessiné : le contrôle qui avait le focus le retrouve.
+    const actif = document.activeElement;
+    const attributs = ["data-partage-cible", "data-tiers-type", "data-texto-rdv", "data-confirmer-rdv", "data-reporter-rdv", "data-rejoindre", "data-voir"];
+    const attribut = actif && corps.contains(actif) ? attributs.find((nom) => actif.hasAttribute(nom)) : "";
+    const selecteur = attribut ? `[${attribut}="${CSS.escape(actif.getAttribute(attribut) || "")}"]` : "";
+    boite.dataset.type = "evenement";
+    titre.textContent = evenement.titre;
+    corps.innerHTML = figerDates(carteEvenement(evenement, role, { fenetre: true }));
+    if (!ouvrir && attribut) (corps.querySelector(selecteur) || boite.querySelector("[data-fermer-agenda]"))?.focus({ preventScroll: true });
+  }
+  if (!boite.open) {
+    boite.showModal();
+    const premier = agenda.fenetre.type === "planifier" ? corps.querySelector("input:not([type=hidden]), select") : boite.querySelector("[data-fermer-agenda]");
+    premier?.focus({ preventScroll: true });
+  }
+}
+
+/** Après une action dans l’agenda, le focus revient sur la ligne de l’élément, sa fiche ou le jour choisi. */
+function cibleFocusAgenda(id) {
+  if (agenda.mode === "mois") return "agenda-detail";
+  return id ? idRangee({ id }) : "agenda-detail";
 }
 
 const STATUTS_BILLET = { ouvert: "Ouvert", "en-cours": "En cours", regle: "Réglé" };
@@ -2981,7 +3035,7 @@ function titreDe(route) {
       actions: "Actions à prendre",
       parcours: route.sous === "echelle" ? "Sur quoi repose cette échelle" : "Mon parcours",
       acces: route.sous === "signer" ? "Lire et signer" : route.sous === "renouveler" ? "Renouveler" : route.sous === "journal" ? "Journal" : "Accès",
-      pres: "Près d’ici",
+      ressources: "Ressources",
       support: route.sous === "nouvelle" ? "Poser une question" : route.sous && billetVisiblePour(personnes, route.sous, "membre", membreDemo().id) ? `Demande ${route.sous}` : "Support",
     }[route.vue];
   }
@@ -2994,7 +3048,7 @@ function titreDe(route) {
   return {
     tableau: "Usagers",
     formulaires: "Formulaires",
-    pres: "Près d’ici",
+    ressources: "Ressources",
     parcours: "Sur quoi repose cette échelle",
     support: route.sous && trouverBillet(personnes, route.sous) ? `Billet ${route.sous}` : "Support",
   }[route.vue];
@@ -3018,14 +3072,14 @@ function corpsDe(route) {
     if (route.vue === "actions") return vueActionsMembre(personne);
     if (route.vue === "parcours") return route.sous === "echelle" ? htmlEchelle("#/membre/parcours") : vueParcoursMembre(personne);
     if (route.vue === "acces") return vueAccesMembre(personne);
-    if (route.vue === "pres") return vuePres("membre");
+    if (route.vue === "ressources") return vuePres("membre");
     if (route.vue === "support") return colonneLecture(vueSupport("membre"));
     return vueInconnue("membre");
   }
   if (route.vue === "tableau") return vueTableau();
   if (route.vue === "personnes") return vueDossier(route);
   if (route.vue === "formulaires") return vueFormulaires();
-  if (route.vue === "pres") return vuePres("intervenant");
+  if (route.vue === "ressources") return vuePres("intervenant");
   if (route.vue === "support") return colonneLecture(vueSupport("intervenant"));
   if (route.vue === "parcours") return htmlEchelle("#/intervenant/tableau", "intervenant");
   return vueInconnue("intervenant");
@@ -3161,6 +3215,38 @@ function groupesNavigationIntervenant(route) {
   return groupes;
 }
 
+// Barre de gauche : seulement les modules principaux, le reste sous « Plus ».
+// Ordre de priorité pour l’usager : ce qui demande une réponse (Actions à prendre), ses messages
+// (courriel, textos, téléphone), ses papiers, puis ses rendez-vous. Démarches, Parcours, Accès,
+// Ressources et Support passent sous Plus. Côté équipe : le dossier, ses papiers et ses démarches (l’agenda
+// est en tête de la page Dossier) ; le reste du dossier sous Plus ; Usagers, Formulaires et Support restent.
+const MENU_PRINCIPAUX = {
+  membre: ["accueil", "actions", "agenda", "courriel", "textos", "telephone", "papiers"],
+  dossier: ["dossier", "papiers", "demarches"],
+};
+
+function separerMenu(cle, entrees) {
+  const ordre = MENU_PRINCIPAUX[cle];
+  if (!ordre) return { principaux: entrees, reste: [] };
+  return {
+    principaux: entrees.filter((entree) => ordre.includes(entree.vue)),
+    reste: entrees.filter((entree) => !ordre.includes(entree.vue)),
+  };
+}
+
+function htmlMenuPlus(role, identifiant, reste) {
+  if (!reste.length) return "";
+  const total = reste.reduce((somme, entree) => somme + (entree.attente || 0), 0);
+  const actif = reste.some((entree) => entree.actuel);
+  const badge = total ? `<span class="nav-badge">${total}<span class="sr-only"> en attente dans Plus</span></span>` : "";
+  const lignes = reste.map((entree) => {
+    const compteur = entree.attente ? `<span slot="end" class="nav-badge">${entree.attente}<span class="sr-only">${echapper(entree.etiquette || "")}</span></span>` : "";
+    return `<md-menu-item href="#/${role}/${echapper(entree.chemin)}"${entree.actuel ? ' selected aria-current="page"' : ""}><span slot="start" class="nav-plus-icone">${icone(entree.symbole)}</span><div slot="headline">${echapper(entree.libelle)}</div>${compteur}</md-menu-item>`;
+  }).join("");
+  return `<button type="button" class="nav-plus${actif ? " nav-plus-actif" : ""}" id="${identifiant}" data-menu-ouvrir="${identifiant}-menu" aria-haspopup="menu" aria-expanded="false" title="Plus">${icone("plus")}<span class="nav-libelle">Plus</span><span class="nav-court">Plus</span>${badge}</button>
+    <md-menu class="nav-plus-menu" id="${identifiant}-menu" anchor="${identifiant}" positioning="popover" anchor-corner="end-end" menu-corner="end-start" aria-label="Autres modules">${lignes}</md-menu>`;
+}
+
 function lienNavigation(role, entree) {
   const actuel = entree.actuel ? ' aria-current="page"' : "";
   const badge = entree.attente
@@ -3170,6 +3256,42 @@ function lienNavigation(role, entree) {
   const court = libelleCourt(entree.vue, libelle);
   return `<a href="#/${role}/${entree.chemin}"${actuel} title="${echapper(libelle)}">${icone(entree.symbole)}<span class="nav-libelle">${echapper(libelle)}</span><span class="nav-court">${echapper(court)}</span>${badge}</a>`;
 }
+
+let menuPlusBranche = false;
+const etatMenuPlus = new WeakMap();
+// « Plus » : un menu Material ancré au bouton. Le clic sur le bouton ferme le menu s’il était ouvert.
+function preparerMenuPlus() {
+  if (document.querySelector("md-menu") && !customElements.get("md-menu")) chargerMateriel(true);
+  if (menuPlusBranche) return;
+  menuPlusBranche = true;
+  document.addEventListener("pointerdown", (event) => {
+    const bouton = event.target.closest?.("[data-menu-ouvrir]");
+    if (bouton) etatMenuPlus.set(bouton, Boolean(document.getElementById(bouton.dataset.menuOuvrir)?.open));
+  }, true);
+  document.addEventListener("click", async (event) => {
+    const bouton = event.target.closest?.("[data-menu-ouvrir]");
+    if (!bouton) return;
+    await customElements.whenDefined("md-menu");
+    const menu = document.getElementById(bouton.dataset.menuOuvrir);
+    if (!menu) return;
+    const etaitOuvert = etatMenuPlus.has(bouton) ? etatMenuPlus.get(bouton) : menu.open;
+    etatMenuPlus.delete(bouton);
+    menu.open = !etaitOuvert;
+    bouton.setAttribute("aria-expanded", String(menu.open));
+  });
+  document.addEventListener("closed", (event) => {
+    const menu = event.target;
+    if (menu?.matches?.("md-menu[anchor]")) document.getElementById(menu.getAttribute("anchor"))?.setAttribute("aria-expanded", "false");
+  }, true);
+}
+
+// Menu du compte (largeur moyenne) : chaque ligne déclenche le bouton de l’en-tête qu’elle remplace.
+document.addEventListener("click", (event) => {
+  const ligne = event.target.closest?.("[data-compte-relais]");
+  if (!ligne) return;
+  const cible = document.querySelector(ligne.dataset.compteRelais);
+  cible?.click();
+});
 
 function remplirNavigation(route) {
   let courant = route.role === "intervenant" && (route.vue === "tableau" || route.vue === "personnes")
@@ -3183,7 +3305,8 @@ function remplirNavigation(route) {
     const groupes = groupesNavigationIntervenant(route);
     navigation.innerHTML = groupes.map((groupe, index) => {
       const titreId = `nav-groupe-${index}`;
-      const liens = groupe.entrees.map((entree) => lienNavigation("intervenant", entree)).join("");
+      const { principaux, reste } = separerMenu(groupe.dossier ? "dossier" : "equipe", groupe.entrees);
+      const liens = principaux.map((entree) => lienNavigation("intervenant", entree)).join("") + htmlMenuPlus("intervenant", `nav-plus-${index}`, reste);
       for (const entree of groupe.entrees) {
         elementsMobile.push({ role: "intervenant", vue: entree.vue, libelle: entree.libelle, symbole: entree.symbole, chemin: entree.chemin, attente: entree.attente, etiquette: entree.etiquette.trim(), actuel: entree.actuel, groupe: groupe.titre, dossier: groupe.dossier });
       }
@@ -3193,7 +3316,7 @@ function remplirNavigation(route) {
       </div>`;
     }).join("");
   } else {
-    navigation.innerHTML = navigationVisible(NAV[route.role], reglagesDemo).map(([vue, libelle, symbole, chemin]) => {
+    const entreesMembre = navigationVisible(NAV[route.role], reglagesDemo).map(([vue, libelle, symbole, chemin]) => {
       const canal = CANAUX_NAV[vue];
       const attente = canal ? (nonLus[vue] || 0) : vue === "actions" ? nombreADecider(membreDemo()) : vue === "support" ? nombreBilletsOuverts(route.role) : 0;
       const etiquette = canal
@@ -3203,9 +3326,12 @@ function remplirNavigation(route) {
         : ` action${attente > 1 ? "s" : ""} à prendre`;
       const entree = { vue, libelle, symbole, chemin: chemin || vue, attente, etiquette, actuel: vue === courant };
       elementsMobile.push({ role: route.role, ...entree, etiquette: etiquette.trim() });
-      return lienNavigation(route.role, entree);
-    }).join("");
+      return entree;
+    });
+    const { principaux, reste } = separerMenu(route.role, entreesMembre);
+    navigation.innerHTML = principaux.map((entree) => lienNavigation(route.role, entree)).join("") + htmlMenuPlus(route.role, "nav-plus-0", reste);
   }
+  preparerMenuPlus();
   // Téléphone : la même liste, en barre d’onglets et en grille « Plus ».
   rendreBarreMobile(route.role, elementsMobile, icone, { retourForce: redactionMobileOuverte(route) });
   const etatContact = route.role === "membre" && route.vue === "messages" && route.sous === "telephone"
@@ -3612,7 +3738,7 @@ function afficher(options = {}) {
   const idDossier = route.role === "intervenant" && route.vue === "personnes" ? route.id : "";
   if (idDossier !== dossierPrecedent) {
     dossierPrecedent = idDossier;
-    agenda = { mois: "", jour: "", evenement: "", personne: "" };
+    agenda = { mois: "", jour: "", evenement: "", personne: "", mode: "liste", fenetre: null };
   }
   // Le contenu d’abord (il marque ce qui est lu), puis le menu et ses compteurs.
   arreterLectureVocale();
@@ -3621,6 +3747,15 @@ function afficher(options = {}) {
   reprendreSaisies();
   ameliorerSelects(document.getElementById("admin-main"));
   placerMaconnerie(document.getElementById("admin-main"));
+  if (ficheAOuvrir && routeAgenda()) {
+    const id = ficheAOuvrir;
+    ficheAOuvrir = "";
+    ouvrirFenetreAgenda({ type: "evenement", id });
+  } else {
+    ficheAOuvrir = "";
+    peindreFenetreAgenda();
+  }
+  ajusterCalendrierAccueil();
   journaliserLectures(route);
   document.body.dataset.canal = route.role === "membre" && route.vue === "messages" ? (route.sous || "courriel") : "";
   remplirNavigation(route);
@@ -4327,6 +4462,32 @@ function gererCalendrier(event) {
     const idDetail = detail.dataset.calDetail;
     apercuCal = appliquerFiltreCalendrier(apercuCal, { type: "detail", id: idDetail });
     afficher({ focus: apercuCal.detail ? `cal-detail-${idDetail}` : `cal-rdv-${idDetail}` });
+    return true;
+  }
+  const plusApercu = event.target.closest("[data-apercu-plus]");
+  if (plusApercu) {
+    const id = lireRoute().id;
+    if (prochainsTout.has(id)) prochainsTout.delete(id);
+    else prochainsTout.add(id);
+    afficher({ focus: plusApercu.id });
+    return true;
+  }
+  const suivre = event.target.closest("[data-agenda-suivre]");
+  if (suivre) {
+    // La ligne mène à l’agenda et y ouvre la fiche du rendez-vous.
+    const evenement = evenementsAgenda(trouverPersonne(personnes, lireRoute().id) || {}).find((item) => idRangee(item) === `agenda-ev-${suivre.dataset.agendaSuivre}`);
+    if (evenement) {
+      agenda.mode = "liste";
+      agenda.jour = evenement.date;
+      agenda.mois = evenement.date.slice(0, 7);
+      agenda.evenement = evenement.id;
+      ficheAOuvrir = evenement.id;
+    }
+    return true;
+  }
+  if (event.target.closest("[data-cal-plus]")) {
+    apercuCal = appliquerFiltreCalendrier(apercuCal, { type: "tout" });
+    afficher({ focus: "cal-plus" });
     return true;
   }
   if (event.target.closest("[data-cal-ajout]")) {
@@ -5253,6 +5414,7 @@ function onClic(event) {
     return;
   }
   if (event.target.closest("#revenir")) {
+    fermerFeuille(document.getElementById("outils-demo-fenetre"));
     document.getElementById("boite-revenir").showModal();
     return;
   }
@@ -5334,9 +5496,17 @@ function onClic(event) {
     }
     return;
   }
-  const moisAgenda = event.target.closest("[data-agenda-mois]");
-  if (moisAgenda) {
-    agenda.mois = moisAgenda.dataset.agendaMois;
+  const modeAgenda = event.target.closest("[data-agenda-mode]");
+  if (modeAgenda) {
+    agenda.mode = modeAgenda.dataset.agendaMode;
+    afficher({ focus: `agenda-mode-${agenda.mode}` });
+    return;
+  }
+  const allerAgenda = event.target.closest("[data-agenda-aller]");
+  if (allerAgenda) {
+    agenda.jour = allerAgenda.dataset.agendaAller;
+    agenda.mois = agenda.jour.slice(0, 7);
+    agenda.evenement = "";
     afficher();
     return;
   }
@@ -5344,15 +5514,22 @@ function onClic(event) {
     agenda.mois = scenario.aujourdhui.slice(0, 7);
     agenda.jour = scenario.aujourdhui;
     agenda.evenement = "";
-    afficher({ focus: "agenda-detail" });
+    afficher();
     return;
   }
-  const evenementAgenda = event.target.closest("[data-agenda-event]");
-  if (evenementAgenda) {
-    agenda.evenement = evenementAgenda.dataset.agendaEvent;
-    agenda.jour = evenementAgenda.dataset.agendaJour || agenda.jour;
-    agenda.mois = agenda.jour.slice(0, 7);
-    afficher({ focus: "agenda-detail" });
+  const planifierAgenda = event.target.closest("[data-agenda-planifier]");
+  if (planifierAgenda) {
+    ouvrirFenetreAgenda({ type: "planifier", personne: planifierAgenda.dataset.personne || "" });
+    return;
+  }
+  const ouvrirAgenda = event.target.closest("[data-agenda-ouvrir]");
+  if (ouvrirAgenda) {
+    agenda.evenement = ouvrirAgenda.dataset.agendaOuvrir;
+    ouvrirFenetreAgenda({ type: "evenement", id: agenda.evenement });
+    return;
+  }
+  if (event.target.closest("[data-fermer-agenda]")) {
+    document.getElementById("agenda-fenetre")?.close();
     return;
   }
   const jourAgenda = event.target.closest("[data-agenda-jour]");
@@ -5388,7 +5565,7 @@ function onClic(event) {
     agenda.mois = resultat.rdv.date.slice(0, 7);
     agenda.evenement = resultat.rdv.id;
     sauvegarder();
-    afficher({ focus: "agenda-detail" });
+    afficher(document.getElementById("agenda-fenetre")?.open ? {} : { focus: cibleFocusAgenda(resultat.rdv.id) });
     toast("Rendez-vous reporté d’une semaine.");
     return;
   }
@@ -6471,7 +6648,7 @@ function onEnvoyer(event) {
       date: donnees.get("date"),
       heure: donnees.get("heure"),
       duree: donnees.get("duree"),
-      lieu: donnees.get("lieu"),
+      lieu: composerLieu(donnees, "rdv-lieu"),
       visio: donnees.get("visio") === "on",
     });
     if (!resultat.ok) {
@@ -6481,8 +6658,10 @@ function onEnvoyer(event) {
     agenda.jour = resultat.rdv.date;
     agenda.mois = resultat.rdv.date.slice(0, 7);
     agenda.evenement = resultat.rdv.id;
+    agenda.fenetre = null;
+    document.getElementById("agenda-fenetre")?.close();
     sauvegarder();
-    afficher({ focus: "agenda-detail" });
+    afficher({ focus: resultat.rdv.date === scenario.aujourdhui && agenda.mode === "liste" ? "agenda-jour-" + resultat.rdv.date : cibleFocusAgenda(resultat.rdv.id) });
     toast("Rencontre ajoutée.");
     return;
   }
@@ -6730,7 +6909,7 @@ function onEnvoyer(event) {
   }
   if (form.dataset.action === "mini-liste") {
     const ids = donnees.getAll("ressource");
-    const resultat = envoyerMiniListe(personnes, String(donnees.get("personne") || ""), ids, scenario.ressources || [], momentDemo(scenario));
+    const resultat = envoyerMiniListe(personnes, String(donnees.get("personne") || ""), ids, catalogue211(), momentDemo(scenario));
     if (!resultat.ok && resultat.erreur === "nombre") {
       montrerErreur(form, "Cochez une, deux ou trois ressources.");
       return;
@@ -6930,6 +7109,21 @@ function demarrer() {
     document.getElementById("retirer-confirmer").disabled = !event.target.checked;
   });
   document.body.addEventListener("click", onClic);
+  let minuterieAjustement = 0;
+  window.addEventListener("resize", () => {
+    window.clearTimeout(minuterieAjustement);
+    minuterieAjustement = window.setTimeout(ajusterCalendrierAccueil, 150);
+  });
+  document.fonts?.ready?.then(ajusterCalendrierAccueil);
+  document.getElementById("agenda-fenetre")?.addEventListener("close", () => {
+    const fenetre = agenda.fenetre;
+    agenda.fenetre = null;
+    // Fermée après un envoi : afficher() a déjà placé le focus.
+    if (!fenetre) return;
+    // La ligne d’où l’on venait a pu être redessinée : le focus y revient quand même.
+    const retour = fenetre?.type === "evenement" ? document.getElementById(idRangee({ id: fenetre.id })) : document.querySelector("#admin-main [data-agenda-planifier]");
+    if (retour && !retour.contains(document.activeElement)) retour.focus({ preventScroll: true });
+  });
   document.body.addEventListener("change", onChangement);
   // Envoi d’une note, d’un texto ou d’un message au Support : le brouillon part avant le
   // traitement (sinon il reviendrait dans le champ au rendu suivant) ; s’il y a une erreur,
@@ -6937,7 +7131,7 @@ function demarrer() {
   // Intervenant, tiers, organisme : aucune action ne vise un autre usager que celui du dossier ouvert.
   const gardeDossier = (event) => {
     const cible = event.target instanceof Element ? event.target : null;
-    if (!cible || !cible.closest("#admin-main")) return;
+    if (!cible || !cible.closest("#admin-main, #agenda-fenetre")) return;
     const porteur = cible.closest("[data-personne], [data-perte], [data-remise], [data-lettre]");
     const visee = porteur
       ? (porteur.dataset.personne ?? porteur.dataset.perte ?? porteur.dataset.remise ?? porteur.dataset.lettre)
@@ -7017,7 +7211,7 @@ function demarrer() {
     effacerPersonnes(stockage);
     effacerTousBrouillonsSaisie(stockage);
     personnes = personnesInitiales(scenario);
-    agenda = { mois: "", jour: "", evenement: "", personne: "" };
+    agenda = { mois: "", jour: "", evenement: "", personne: "", mode: "liste", fenetre: null };
     apercuCal = etatCalendrierInitial();
     courrielUi = { dossier: "reception", recherche: "", composition: null, gestion: null };
     texteUi = { contactId: "" };
@@ -7211,6 +7405,7 @@ try {
   appliquerBandeauReglage();
   await chargerMateriel();
   brancherAssistants(document);
+  brancherLieux(document);
   brancherFeuilles(document, {
     charger: () => chargerMateriel(true),
     echec: () => toast("La fenêtre n’a pas pu s’ouvrir. Recharge la page."),

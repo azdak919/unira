@@ -16,7 +16,7 @@ test("de 48 à 75 rem, la barre latérale devient un rail d’icônes à libell�
   assert.match(rail, /\.admin-nav \.nav-court \{ display: block;/);
   assert.match(app, /<span class="nav-libelle">\$\{echapper\(libelle\)\}<\/span><span class="nav-court">\$\{echapper\(court\)\}<\/span>/);
   assert.match(app, /title="\$\{echapper\(libelle\)\}"/);
-  assert.match(index, /<span class="nav-court">Démo<\/span>/);
+  assert.match(index, /id="outils-demo-fenetre-ouvrir"[^>]*aria-label="Affichage et démo"/);
   assert.match(index, /<p class="pied-licence"><span class="nav-libelle">Logiciel libre · <\/span><a href="\/licences\/">AGPL-3\.0<\/a>/);
 });
 
@@ -32,8 +32,8 @@ test("l’accueil et le calendrier se règlent sur la largeur du contenu (requê
   assert.match(css, /@container \(max-width: 28rem\) \{\s*\.calendrier-apercu \.calendrier-entete \{ flex-wrap: wrap; \}/);
 });
 
-test("Près d’ici : deux colonnes de ressources quand le contenu est assez large", () => {
-  assert.match(app, /class="pile pres-liste"/);
+test("Ressources : deux colonnes de ressources quand le contenu est assez large", () => {
+  assert.match(readFileSync(new URL("../js/repertoire-211.js", import.meta.url), "utf8"), /class="pile pres-liste"/);
   assert.match(css, /@container contenu \(min-width: 46rem\) \{\s*\.pres-liste \{/);
   assert.match(css, /\.pres-liste \{[^}]*grid-template-columns:\s*repeat\(2, minmax\(0, 1fr\)\)/);
 });

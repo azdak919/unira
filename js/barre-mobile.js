@@ -23,13 +23,14 @@ const LIBELLES_COURTS = {
   telephone: "Téléphone",
   papiers: "Documents",
   tableau: "Usagers",
+  parcours: "Parcours",
   agenda: "Agenda",
   demarches: "Démarches",
   actions: "Actions",
   perte: "Perte ou vol",
   formulaires: "Formulaires",
   acces: "Accès",
-  pres: "Près d’ici",
+  ressources: "Ressources",
   support: "Support",
 };
 
