@@ -62,7 +62,7 @@ test("le registre alimente les menus et les cases d’administration", () => {
     "accueil", "agenda", "courriel", "textos", "telephone", "papiers", "demarches", "actions", "parcours", "acces", "pres", "support",
   ]);
   assert.deepEqual(NAV.intervenant.map(([id]) => id), [
-    "tableau", "formulaires", "support",
+    "tableau", "formulaires", "pres", "support",
   ]);
 });
 

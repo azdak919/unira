@@ -351,7 +351,7 @@ pdfjs.GlobalWorkerOptions.workerSrc = new URL("../vendor/pdfjs/pdf.worker.min.js
 const POLICE_PDF = new URL("../vendor/pdfjs/standard_fonts/", import.meta.url).href;
 
 const VUES_MEMBRE = ["accueil", "messages", "papiers", "agenda", "parcours", "acces", "pres", "support", "demarches", "actions"];
-const VUES_INTERVENANT = ["tableau", "personnes", "formulaires", "support", "parcours"];
+const VUES_INTERVENANT = ["tableau", "personnes", "formulaires", "support", "parcours", "pres"];
 
 // Données personnelles : localStorage dans l’application installée, sessionStorage dans un
 // navigateur (ordinateur public possible). Voir stockage-poste.js.
@@ -625,7 +625,7 @@ function vueCorrespondante(roleCible, route) {
   }
   if (route.vue === "formulaires") return "papiers/formulaires";
   if (route.vue === "papiers" && route.sous === "formulaires" && roleCible === "intervenant") return "formulaires";
-  if (roleCible === "intervenant" && !["support", "formulaires"].includes(route.vue)) return "tableau";
+  if (roleCible === "intervenant" && !["support", "formulaires", "pres"].includes(route.vue)) return "tableau";
   if (route.vue === "agenda" || route.vue === "acces" || route.vue === "pres") return route.vue;
   if (route.vue === "support") {
     if (roleCible === "membre") {
@@ -2478,10 +2478,15 @@ function carteRessource(ressource, choix) {
 
 function vuePres(role, cible = null) {
   const ressources = scenario.ressources || [];
-  const cartes = ressources.map((ressource) => carteRessource(ressource, role === "intervenant")).join("");
+  const cartes = ressources.map((ressource) => carteRessource(ressource, role === "intervenant" && Boolean(cible))).join("");
   const lien = `<p class="notice">Pour toute autre ressource dans la région, composez le <a href="tel:211">211</a> (<a href="https://www.211quebecregions.ca/" rel="noopener noreferrer">211 Capitale-Nationale</a>).</p>`;
   if (role === "membre") {
     return `${lien}<div class="pile pres-liste">${cartes}</div>${sectionRepertoire211()}`;
+  }
+  // Outil de l’intervenant, sans usager choisi : consulter seulement. La mini-liste part du dossier.
+  if (!cible) {
+    const versDossier = `<p class="notice">Pour envoyer une mini-liste par texto, ouvrez Près d’ici dans le <a href="#/intervenant/tableau">dossier d’un usager</a>.</p>`;
+    return `${lien}${versDossier}<div class="pile pres-liste">${cartes}</div>${sectionRepertoire211()}`;
   }
   return `<form data-action="mini-liste" novalidate ${SANS_GESTIONNAIRE}>
     ${lien}
@@ -2972,6 +2977,7 @@ function titreDe(route) {
   return {
     tableau: "Usagers",
     formulaires: "Formulaires",
+    pres: "Près d’ici",
     parcours: "Sur quoi repose cette échelle",
     support: route.sous && trouverBillet(personnes, route.sous) ? `Billet ${route.sous}` : "Support",
   }[route.vue];
@@ -3002,6 +3008,7 @@ function corpsDe(route) {
   if (route.vue === "tableau") return vueTableau();
   if (route.vue === "personnes") return vueDossier(route);
   if (route.vue === "formulaires") return vueFormulaires();
+  if (route.vue === "pres") return vuePres("intervenant");
   if (route.vue === "support") return vueSupport("intervenant");
   if (route.vue === "parcours") return htmlEchelle("#/intervenant/tableau", "intervenant");
   return vueInconnue("intervenant");

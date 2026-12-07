@@ -2,6 +2,11 @@
 
 Près d’ici garde sa courte sélection, puis montre le **répertoire du 211 Québec et régions** : aide alimentaire, logement et biens matériels à 12 km ou moins du centre-ville de Québec. Les fiches viennent du Centre d’information et de référence (CIR) Québec et régions, **avec son autorisation**. Chaque carte cite la source, la date de mise à jour de la fiche et renvoie à la fiche complète du 211.
 
+## Où on le trouve
+
+- **Usager** : menu Près d’ici.
+- **Intervenant** : menu Près d’ici, sans choisir d’usager, pour consulter. La mini-liste par texto part toujours du dossier d’un usager (Dossier → Près d’ici), parce qu’elle s’envoie à quelqu’un.
+
 ## Comment les fiches arrivent
 
 1. Chaque lundi, le flux GitHub **Répertoire du 211** (`.github/workflows/repertoire-211.yml`) lance `scripts/ressources-211/importer.mjs`.

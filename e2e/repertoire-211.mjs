@@ -121,6 +121,23 @@ for (const [largeur, hauteur, theme] of [[1440, 900, "light"], [390, 844, "dark"
   await contexte.close();
 }
 
+for (const [largeur, hauteur] of [[1280, 800], [390, 844]]) {
+  const { page, contexte } = await ouvrir(largeur, hauteur, "light", { route: "#/intervenant/pres" });
+  const etiquette = `intervenant ${largeur}px`;
+  await page.waitForSelector("[data-liste-211] .ressource-carte");
+  verifier(page.url().endsWith("#/intervenant/pres"), `${etiquette} : Près d’ici s’ouvre sans choisir d’usager`);
+  verifier(await page.locator("#titre").textContent().then((t) => /Près d’ici/.test(t)), `${etiquette} : le titre est Près d’ici`);
+  verifier(await page.locator("input[name='ressource']").count() === 0, `${etiquette} : pas de cases de mini-liste sans usager`);
+  verifier(await page.locator("a[href='#/intervenant/tableau']", { hasText: "dossier d’un usager" }).count() === 1, `${etiquette} : renvoi vers le dossier pour la mini-liste`);
+  const deborde = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth + 1);
+  verifier(!deborde, `${etiquette} : aucun débordement horizontal`);
+  if (largeur > 600) {
+    verifier(await page.locator("nav a[href='#/intervenant/pres']").count() > 0, `${etiquette} : Près d’ici est dans le menu de l’intervenant`);
+  }
+  if (CAPTURES) await page.screenshot({ path: join(CAPTURES, `intervenant-pres-${largeur}.png`) });
+  await contexte.close();
+}
+
 {
   const { page, contexte } = await ouvrir(1280, 800, "light", { api: false });
   await page.waitForSelector(".ressource-carte");
