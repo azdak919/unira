@@ -384,7 +384,7 @@ export function htmlDomainesSuivis(personne) {
 }
 
 export function htmlCartes(personne, options) {
-  return `<div class="parcours-grille">${domainesSuivis(personne).map((d) => htmlCarteDomaine(personne, d, options)).join("")}</div>`;
+  return `<div class="parcours-grille cartes-maconnerie">${domainesSuivis(personne).map((d) => htmlCarteDomaine(personne, d, options)).join("")}</div>`;
 }
 
 export function htmlPrincipes(lienEchelle) {

@@ -7716,7 +7716,7 @@ html.dark .select-duree { --md-outlined-select-text-field-focus-outline-color: #
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  min-height: 2.5rem;
+  min-height: 2.75rem;
   font-weight: 400;
   cursor: pointer;
 }
@@ -7767,3 +7767,14 @@ html.dark .demarche-etape-lecture[data-fait="oui"] svg { color: #f0c4e4; }
 }
 .demarche-carte .piece-privee { margin: 0; }
 .demarche-etape-edition textarea { min-height: 2.75rem; resize: none; field-sizing: content; overflow-wrap: anywhere; }
+.demarche-echeance-affiche { margin: 0; }
+.demarche-echeance-affiche:empty, .demarche-echeance-affiche[hidden] { display: none; }
+
+/* Maçonnerie partagée : les cartes s’emboîtent sans trou ; l’ordre du DOM reste celui de la lecture. */
+.cartes-maconnerie {
+  --maconnerie-min: 22rem;
+  position: relative;
+}
+.parcours-grille { --maconnerie-min: 17rem; }
+.cartes-maconnerie.maconnerie-placee { display: block; }
+.cartes-maconnerie.maconnerie-placee > * { box-sizing: border-box; max-width: 100%; }
