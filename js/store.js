@@ -2277,13 +2277,15 @@ function prochainNumeroBillet(personnes) {
   return max + 1;
 }
 
+// Une ligne de la mini-liste : nom, adresse, numéro. Les lignes d’écoute sur la violence restent discrètes (sans adresse).
 function ligneRessourceTexto(ressource) {
-  const discret = ressource.id === "res-sos";
+  const discret = /violence/i.test(`${ressource.nom} ${ressource.categorie}`);
   const nom = discret ? "Ligne d’écoute confidentielle" : ressource.nom;
-  const acces = String(ressource.acces || "");
-  const telephone = /\d{3}/.test(acces) ? acces : "";
+  const numero = /(?:1[-.\s])?\(?\d{3}\)?[-.\s]?\d{3}[-.\s]?\d{4}/.exec(String(ressource.telephone || ""))?.[0] || "";
+  const telephone = numero ? numero.replace(/^\(?(\d{3})\)?[-.\s]?(\d{3})[-.\s]?(\d{4})$/, "$1 $2-$3").replace(/^1[-.\s]/, "1 ") : "";
   if (discret) return telephone ? `${nom} — ${telephone}` : nom;
-  return telephone ? `${nom} — ${ressource.lieu} — ${telephone}` : `${nom} — ${ressource.lieu}`;
+  const adresse = ressource.lieu ? ` — ${ressource.lieu}` : "";
+  return telephone ? `${nom}${adresse} — ${telephone}` : `${nom}${adresse}`;
 }
 
 export function passeFiltreDocument(document, filtre) {

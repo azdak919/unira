@@ -1,7 +1,7 @@
 name: Répertoire du 211
 
 # Chaque lundi, importe le répertoire du 211 Québec et régions (avec l’autorisation du CIR)
-# et le remplace dans D1, d’où Près d’ici le lit. Les fiches ne vont ni dans le dépôt
+# et le remplace dans D1, d’où Ressources le lit. Les fiches ne vont ni dans le dépôt
 # ni dans les artefacts : le journal public du flux ne montre que des nombres.
 # Secrets requis : CLOUDFLARE_API_TOKEN (D1 : modification), CLOUDFLARE_ACCOUNT_ID, UNIRA_D1_NOM.
 on:
