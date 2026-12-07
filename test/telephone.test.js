@@ -280,7 +280,7 @@ test("style : cibles de 44 px, appel vert, une seule colonne puis deux, hover r�
   assert.match(css, /\.tel-touche \{[^}]*min-height: clamp\(3\.75rem/);
   assert.match(css, /.tel-fab-zone \{[^}]*position: sticky;[^}]*bottom: var\(--tel-bas\);[^}]*min-height: var\(--tel-bande\);[^}]*background: var\(--background\)/);
   assert.match(css, /\.telephone-app\[data-clavier="ouvert"\] \.telephone-principal,[\s\S]*display: none;/);
-  assert.match(css, /@media \(min-width: 48rem\) and \(min-height: 32rem\) \{[^}]*\.telephone-corps \{[^}]*grid-template-columns: minmax\(0, 1fr\) minmax\(16rem, 22rem\)/);
+  assert.match(css, /@media \(min-width: 48rem\) and \(min-height: 32rem\) \{[^}]*\.telephone-corps \{[^}]*grid-template-columns: minmax\(0, var\(--largeur-lecture\)\) minmax\(16rem, 22rem\)/);
   assert.match(css, /@media \(prefers-reduced-motion: reduce\) \{\s*\.tel-chip-numero, \.tel-rond, \.tel-touche, \.tel-appeler, \.tel-fab \{ transition: none; \}/);
   // Aucun :hover du bloc Téléphone hors d’un @media (hover: hover).
   const debut = css.indexOf("Téléphone : une application de téléphone");

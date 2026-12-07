@@ -27,6 +27,8 @@ import { deposerBilletSupport, lireDateCalendrier, lireIdentitePublique, listerB
 import { emettreCodeParIntervenant } from "./lib/code-reinitialisation.js";
 import { chercherSignalements, criteresSignalements, lireCapture, lireSignalements } from "./lib/signalements.js";
 import { COMPTES_PAR_PAGE, baseReliee, creerStockage, criteresComptes } from "./lib/stockage.js";
+import { traiterRessources211 } from "./lib/ressources-211.js";
+import { traiterLieux } from "./lib/lieux.js";
 
 const NOM_COOKIE = "unira_session";
 const NOM_COOKIE_ADMIN = "unira_admin";
@@ -212,6 +214,18 @@ export async function onRequest(contexte) {
     if (!lecture.session) return reponseJson({ erreur: "Connexion requise." }, 401);
     if (chemin === "/api/code-reinitialisation") return traiterCodeReinitIntervenant(request, env, lecture);
     return traiterListeBilletsIntervenant(request, env, lecture);
+  }
+  if (chemin === "/api/ressources-211") {
+    if (!lecture.session) return reponseJson({ erreur: "Connexion requise." }, 401);
+    return proteger(await traiterRessources211(request, env));
+  }
+  // Lieux et carte : le navigateur ne parle qu’à Unira (voir functions/lib/lieux.js).
+  if (chemin === "/api/lieux" || chemin.startsWith("/api/carte/")) {
+    if (!lecture.session) return reponseJson({ erreur: "Connexion requise." }, 401);
+    const reponse = await proteger(await traiterLieux(request, chemin, { limiteur: creerLimiteur(env) }));
+    // Les tuiles ne disent rien de l’usager : le navigateur peut les garder un jour.
+    if (chemin.startsWith("/api/carte/") && reponse.status === 200) reponse.headers.set("Cache-Control", "private, max-age=86400");
+    return reponse;
   }
   if (lecture.session) return proteger(await next());
 

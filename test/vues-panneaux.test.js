@@ -22,15 +22,9 @@ test("sur ordinateur, les vues à panneaux remplissent la hauteur sous l’en-t�
   assert.match(messages, /height: 100%;/);
   assert.match(messages, /:is\(\.conversations, \.courriel-liste, \.cm-liste\) \{\s*contain: paint;/);
 
-  const agenda = css.slice(css.indexOf("@media (min-width: 64rem) and (min-height: 32rem) {\n  html:has(body[data-ecran=\"agenda\"])"));
-  assert.match(agenda, /body\[data-ecran="agenda"\] \.admin-cadre \{ overflow: hidden; \}/);
-  assert.match(agenda, /grid-template-rows: auto auto minmax\(0, 1fr\);/);
-  assert.match(agenda, /\.agenda-colonnes \{/);
-  assert.match(agenda, /height: 100%;/);
-  assert.match(agenda, /\.agenda-col-avenir \.entity-list \{/);
-  assert.match(agenda, /overflow: auto;/);
-  assert.match(agenda, /\.agenda-col-detail \{/);
-  assert.match(agenda, /position: static;/);
+  // L’agenda est une liste par jour : la page défile normalement, sans colonnes figées.
+  assert.doesNotMatch(css, /html:has\(body\[data-ecran="agenda"\]\)/);
+  assert.doesNotMatch(css, /body\[data-ecran="agenda"\] \.admin-cadre \{ overflow: hidden; \}/);
 });
 
 test("téléphone : Récents, Contacts et Boîte vocale défilent dans leur colonne, sans page qui défile", () => {

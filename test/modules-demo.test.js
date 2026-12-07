@@ -2,6 +2,7 @@
    Modules de démonstration : registre unique, cases d’administration et masquage. */
 
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test from "node:test";
 
 import { htmlEspaceAdmin } from "../functions/lib/admin-page.js";
@@ -14,6 +15,7 @@ import {
   MODULES_EXCLUS,
   NAV,
   cleReglage,
+  trouverModule,
 } from "../js/modules-app.js";
 import {
   avisModule,
@@ -32,7 +34,7 @@ test("le registre alimente les menus et les cases d’administration", () => {
   assert.ok(idsAdmin.includes("telephone"));
   assert.ok(idsAdmin.includes("agenda"));
   assert.ok(idsAdmin.includes("courrier"));
-  assert.ok(idsAdmin.includes("pres"));
+  assert.ok(idsAdmin.includes("ressources"));
   assert.ok(idsAdmin.includes("support"));
   assert.ok(idsAdmin.includes("demarches"));
   assert.ok(idsAdmin.includes("parcours"));
@@ -59,10 +61,10 @@ test("le registre alimente les menus et les cases d’administration", () => {
     assert.ok(exclus.motif, `${exclus.id} exclu sans motif`);
   }
   assert.deepEqual(NAV.membre.map(([id]) => id), [
-    "accueil", "agenda", "courriel", "textos", "telephone", "papiers", "demarches", "actions", "parcours", "acces", "pres", "support",
+    "accueil", "agenda", "courriel", "textos", "telephone", "papiers", "demarches", "actions", "parcours", "acces", "ressources", "support",
   ]);
   assert.deepEqual(NAV.intervenant.map(([id]) => id), [
-    "tableau", "formulaires", "support",
+    "tableau", "formulaires", "ressources", "support",
   ]);
 });
 
@@ -78,7 +80,7 @@ test("la page d’administration construit les cases depuis le registre, sans te
   assert.match(html, /<md-switch name="module_telephone" value="1" touch-target="wrapper"/);
   assert.match(html, />Téléphone</);
   assert.match(html, />Coffre-fort</);
-  assert.match(html, />Près d’ici</);
+  assert.match(html, />Ressources</);
   assert.match(html, /class="grille-reglages"/);
   assert.doesNotMatch(html, /<label class="choix"/);
   assert.doesNotMatch(html, /name="module_notes"/);
@@ -104,7 +106,7 @@ test("décocher un module le masque dans les menus, les onglets, l’accueil et 
   const sansMessagerie = { ...reglagesDemoParDefaut(), messagerie: false };
   assert.deepEqual(
     navigationVisible(NAV.membre, sansMessagerie).map(([vue]) => vue),
-    ["accueil", "agenda", "papiers", "demarches", "actions", "parcours", "acces", "pres", "support"],
+    ["accueil", "agenda", "papiers", "demarches", "actions", "parcours", "acces", "ressources", "support"],
   );
 
   const sansPapiers = { ...reglagesDemoParDefaut(), documents: false, courrier: false, formulaires: false };
@@ -114,7 +116,7 @@ test("décocher un module le masque dans les menus, les onglets, l’accueil et 
     ["courriel"],
   );
 
-  assert.ok(!vueVisible("pres", { ...reglagesDemoParDefaut(), pres: false }));
+  assert.ok(!vueVisible("ressources", { ...reglagesDemoParDefaut(), ressources: false }));
   assert.ok(!vueVisible("support", { ...reglagesDemoParDefaut(), support: false }));
   assert.ok(!vueVisible("agenda", { ...reglagesDemoParDefaut(), agenda: false }));
   assert.ok(!vueVisible("personnes", { ...reglagesDemoParDefaut(), demarches: false }, "demarches"));
@@ -188,4 +190,11 @@ test("les modules exclus ne sont pas désactivables, avec un motif", () => {
   assert.ok(ids.includes("papiers"));
   assert.match(MODULES_EXCLUS.find((module) => module.id === "accueil").motif, /point d’entrée/);
   assert.match(MODULES_EXCLUS.find((module) => module.id === "notes").motif, /retiré de l’interface/);
+});
+
+test("Ressources : le module garde son ancienne adresse « pres » en redirection", () => {
+  const app = readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
+  assert.match(app, /morceau === "pres"[^\n]*\n[^\n]*\n[^\n]*"ressources"/);
+  assert.doesNotMatch(app, /Près d’ici/, "plus aucun libellé « Près d’ici » dans l’application");
+  assert.equal(trouverModule("ressources")?.libelle, "Ressources");
 });

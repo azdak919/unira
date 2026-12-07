@@ -35,6 +35,8 @@ Quand un chantier avance ou se termine : cocher la liste de l’issue, fermer l�
 
 ## Hébergement de production hybride
 
+> **Décision du 7 décembre 2026 :** tant qu’Unira reste une démo, le choix d’un hébergement réel n’est pas pertinent. Ce chantier reste ouvert comme cible, sans échéance ni travail prévu.
+
 Issue : [#81](https://github.com/azdak919/unira/issues/81). Décision de Charles, 5 décembre 2026.
 
 ### Décision
@@ -316,7 +318,7 @@ Voir [docs/compte-2fa-admin.md](docs/compte-2fa-admin.md).
 
 Décision de Charles, 6 décembre 2026 : pour les rôles intervenant, tiers et organisme (même espace), rien d’un dossier ne s’affiche sans usager choisi, pour ne pas se perdre ni mélanger les dossiers.
 
-- L’usager actif est dans l’adresse : `#/intervenant/personnes/<id>[/agenda|/papiers/<onglet>|/demarches|/parcours|/acces|/pres|/perte]`.
+- L’usager actif est dans l’adresse : `#/intervenant/personnes/<id>[/agenda|/papiers/<onglet>|/demarches|/parcours|/acces|/ressources|/perte]`.
 - Sans usager : la liste des usagers, Formulaires et Support (menu de l’organisme). Les anciennes adresses d’un module (`#/intervenant/agenda`, `/acces`, `/papiers`…) ramènent à la liste.
 - Avec un usager : le nom reste dans l’en-tête (bandeau avec « Changer d’usager »), le menu du dossier forme un groupe à son nom et n’affiche que les modules que cet usager a partagés.
 - Règle d’accès : `js/dossier-usager.js` (`lectureDossier`, `entreesDossier`, `actionDansLeDossier`), sur le moteur `js/acces-modules.js`. Tout appel serveur futur qui lit un dossier doit passer par `lectureDossier` et refuser une action visant un autre usager que celui de la requête.

@@ -55,8 +55,8 @@ test("le titre d’écran envoyé et l’en-tête n’ont aucun nom de personne"
 });
 
 test("les zones sensibles de l’interface portent data-prive", () => {
-  assert.match(app, /<small data-prive>/);
-  assert.match(app, /<p class="meta" data-prive>/);
+  assert.match(lire("js/agenda-vues.js"), /<span class="meta agenda-ou" data-prive>/);
+  assert.match(app, /<dl class="agenda-faits" data-prive>/);
 });
 
 test("sous l’aperçu, seul l’état de l’image est répété, pas la phrase de masquage", () => {

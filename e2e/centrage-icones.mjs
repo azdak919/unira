@@ -89,6 +89,15 @@ function executableChrome() {
   return undefined;
 }
 
+// Accès est rangé sous « Plus » dans la barre de gauche : on ouvre ce menu avant de mesurer son icône.
+async function ouvrirPlus(page) {
+  const plus = page.locator("aside.admin-sidebar .nav-plus").first();
+  if (await plus.count()) {
+    await plus.click();
+    await page.waitForTimeout(500);
+  }
+}
+
 const MESURER = () => {
   const TOLERANCE = 0.5;
   const paires = [];
@@ -315,7 +324,8 @@ try {
     }
 
     if (vp.width === 1280) {
-      const encreNav = await mesurerEncreCible(page, "clair", 'aside.admin-sidebar a[title="Accès"] svg, aside.admin-sidebar a[href*="/acces"] svg');
+      await ouvrirPlus(page);
+      const encreNav = await mesurerEncreCible(page, "clair", 'aside.admin-sidebar a[title="Accès"] svg, aside.admin-sidebar a[href*="/acces"] svg, .nav-plus-menu [href*="/acces"] svg');
       ecarts.push({ vue: vp.nom, etape: "menu-lateral", etiquette: "encre:Accès", boite: { w: 24, h: 24 }, ...encreNav });
     }
 
@@ -340,7 +350,8 @@ try {
       ecarts.push({ vue: `${vp.nom}-sombre`, etape: "feuille-applis", etiquette: "encre:Accès", boite: { w: 56, h: 56 }, ...encreAcces });
     }
     if (vp.menu) {
-      const encreNav = await mesurerEncreCible(page, "sombre", 'aside.admin-sidebar a[title="Accès"] svg, aside.admin-sidebar a[href*="/acces"] svg');
+      await ouvrirPlus(page);
+      const encreNav = await mesurerEncreCible(page, "sombre", 'aside.admin-sidebar a[title="Accès"] svg, aside.admin-sidebar a[href*="/acces"] svg, .nav-plus-menu [href*="/acces"] svg');
       ecarts.push({ vue: `${vp.nom}-sombre`, etape: "menu-lateral", etiquette: "encre:Accès", boite: { w: 24, h: 24 }, ...encreNav });
     }
     await page.close();

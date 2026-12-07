@@ -39,9 +39,9 @@ const personnes = [lea, omar, iris, autreOrganisme];
 
 test("le menu du dossier ne montre que les modules que cet usager a partagés", () => {
   const ids = (personne, extra = {}) => entreesDossier(personne, moi, { ...options, ...extra }).map((entree) => entree.id);
-  assert.deepEqual(ids(lea), ["dossier", "agenda", "papiers", "acces", "pres", "perte"]);
+  assert.deepEqual(ids(lea), ["dossier", "agenda", "papiers", "acces", "ressources", "perte"]);
   assert.deepEqual(ids(omar), ["dossier", "acces"]);
-  assert.deepEqual(ids(iris), ["dossier", "courriel", "papiers", "acces", "pres", "perte"]);
+  assert.deepEqual(ids(iris), ["dossier", "courriel", "papiers", "acces", "ressources", "perte"]);
   assert.deepEqual(ids(autreOrganisme), ["dossier", "acces"]);
   assert.ok(ids(lea, { parcoursVisible: true }).includes("parcours"));
   assert.ok(!ids(lea).includes("demarches"));
@@ -108,7 +108,7 @@ function corps(nom) {
 
 test("aucune vue d’un dossier ne lit la liste complète des usagers", () => {
   for (const nom of [
-    "vueAgendaIntervenant", "vueRendezVous", "vueDocumentsIntervenant", "vueCourrierIntervenant", "vueCourrielIntervenant",
+    "vueAgendaIntervenant", "vueAgenda", "actionsRendezVousIntervenant", "vueDocumentsIntervenant", "vueCourrierIntervenant", "vueCourrielIntervenant",
     "vueDemarches", "vuePerte", "vueAccesIntervenant", "vuePres", "vuePapiers", "personnesAgenda", "evenementsVisibles",
   ]) {
     const source = corps(nom);
@@ -117,7 +117,7 @@ test("aucune vue d’un dossier ne lit la liste complète des usagers", () => {
 });
 
 test("aucun sélecteur de personne ne mélange les usagers dans un module", () => {
-  for (const nom of ["vueAgendaIntervenant", "vueRendezVous", "vueDocumentsIntervenant", "vueDemarches", "vuePres", "formulaireDepot"]) {
+  for (const nom of ["vueAgendaIntervenant", "vueAgenda", "vueDocumentsIntervenant", "vueDemarches", "vuePres", "formulaireDepot"]) {
     const source = corps(nom);
     assert.doesNotMatch(source, /<select[^>]*name="personne"/, `${nom} sans choix de personne`);
     assert.doesNotMatch(source, /Toutes les personnes/, `${nom} sans « Toutes les personnes »`);
@@ -127,8 +127,9 @@ test("aucun sélecteur de personne ne mélange les usagers dans un module", () =
 
 test("l’espace intervenant n’a plus de menu qui mélange des dossiers", () => {
   const ids = NAV.intervenant.map(([id]) => id);
-  assert.deepEqual(ids, ["tableau", "formulaires", "support"]);
-  for (const vue of ["agenda", "acces", "papiers", "pres"]) {
+  // Ressources ne lit aucun dossier : ressources publiques et répertoire du 211, consultables sans usager.
+  assert.deepEqual(ids, ["tableau", "formulaires", "ressources", "support"]);
+  for (const vue of ["agenda", "acces", "papiers"]) {
     assert.equal(ids.includes(vue), false, `${vue} n’est plus dans le menu de l’organisme`);
   }
 });
@@ -167,7 +168,7 @@ test("un module masqué par l’administration disparaît aussi du dossier", () 
 
 import { IDS_MODULES, modulesDeAcces } from "../js/acces-modules.js";
 
-const ORDRE_MENU = ["dossier", "agenda", "courriel", "textos", "telephone", "papiers", "demarches", "parcours", "acces", "pres", "perte"];
+const ORDRE_MENU = ["dossier", "agenda", "courriel", "textos", "telephone", "papiers", "demarches", "parcours", "acces", "ressources", "perte"];
 const MODULE_DE_PARTIE = { agenda: "agenda", courriel: "courriel", textos: "textos", telephone: "telephone", demarches: "demarches" };
 
 test("le menu du dossier suit l’ordre de l’app de l’usager et offre une entrée pour chaque module d’accès", () => {

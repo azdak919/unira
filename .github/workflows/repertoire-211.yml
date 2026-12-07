@@ -1,0 +1,54 @@
+name: Répertoire du 211
+
+# Chaque lundi, importe le répertoire du 211 Québec et régions (avec l’autorisation du CIR)
+# et le remplace dans D1, d’où Ressources le lit. Les fiches ne vont ni dans le dépôt
+# ni dans les artefacts : le journal public du flux ne montre que des nombres.
+# Secrets requis : CLOUDFLARE_API_TOKEN (D1 : modification), CLOUDFLARE_ACCOUNT_ID, UNIRA_D1_NOM.
+on:
+  schedule:
+    - cron: "23 7 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: repertoire-211
+  cancel-in-progress: false
+
+jobs:
+  importer:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      UNIRA_D1_NOM: ${{ secrets.UNIRA_D1_NOM }}
+    steps:
+      - name: Vérifier les secrets
+        id: secrets
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ] || [ -z "$UNIRA_D1_NOM" ]; then
+            echo "Secrets Cloudflare absents : import sauté (voir docs/repertoire-211.md)."
+            echo "pret=non" >> "$GITHUB_OUTPUT"
+          else
+            echo "pret=oui" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Récupérer le code
+        if: steps.secrets.outputs.pret == 'oui'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Installer Node
+        if: steps.secrets.outputs.pret == 'oui'
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+
+      - name: Lire le répertoire du 211 (une requête toutes les 5 secondes)
+        if: steps.secrets.outputs.pret == 'oui'
+        run: node scripts/ressources-211/importer.mjs --sortie "$RUNNER_TEMP/211"
+
+      - name: Remplacer le répertoire dans D1
+        if: steps.secrets.outputs.pret == 'oui'
+        run: npx --yes wrangler@4 d1 execute "$UNIRA_D1_NOM" --remote --file "$RUNNER_TEMP/211/ressources-211.sql"
