@@ -783,7 +783,8 @@ function formulaireFiche(personne) {
     <p class="meta">Note volontaire : langue, moment pour vous joindre, accessibilité, démarches déjà en cours. Ce n’est pas un dossier clinique.</p>
     <label class="ligne-choix"><input type="checkbox" name="partagee"${fiche.partagee ? " checked" : ""}> Partager cette note avec mon équipe</label>
     <div class="field"><label for="fiche-langue">Langue préférée</label><input id="fiche-langue" name="langue" maxlength="80" value="${echapper(fiche.langue || "")}" ${SANS_GESTIONNAIRE}></div>
-    <div class="field"><label for="fiche-joindre">Meilleur moment ou canal</label><input id="fiche-joindre" name="joindre" maxlength="160" value="${echapper(fiche.joindre || "")}" ${SANS_GESTIONNAIRE}></div>
+    <div class="field"><label for="fiche-moment">Meilleur moment</label><input id="fiche-moment" name="moment" maxlength="160" value="${echapper(fiche.moment || (!fiche.canal ? fiche.joindre : "") || "")}" ${SANS_GESTIONNAIRE}></div>
+    <div class="field"><label for="fiche-canal">Canal</label><input id="fiche-canal" name="canal" maxlength="160" value="${echapper(fiche.canal || "")}" ${SANS_GESTIONNAIRE}></div>
     <div class="field"><label for="fiche-acces">Accessibilité</label><textarea id="fiche-acces" name="accessibilite" maxlength="280" ${SANS_GESTIONNAIRE}>${echapper(fiche.accessibilite || "")}</textarea></div>
     <div class="field"><label for="fiche-demarches">Démarches déjà en cours</label><textarea id="fiche-demarches" name="demarches" maxlength="280" ${SANS_GESTIONNAIRE}>${echapper(fiche.demarches || "")}</textarea></div>
     <div class="actions"><button class="btn primary" type="submit">Enregistrer la note</button></div>
@@ -1322,7 +1323,8 @@ function blocProcuration(personne) {
   return `<form class="panel" data-action="procuration" novalidate ${SANS_GESTIONNAIRE}>
     <h3>Procuration temporaire</h3>
     <p class="meta">Une personne proche, ou une personne de votre équipe, peut récupérer le courrier jusqu’à une date que vous choisissez.</p>
-    <div class="field"><label for="procuration-nom">Nom</label><input id="procuration-nom" name="nom" maxlength="80" ${SANS_GESTIONNAIRE}></div>
+    <div class="field"><label for="procuration-prenom">Prénom</label><input id="procuration-prenom" name="prenom" maxlength="50" ${SANS_GESTIONNAIRE}></div>
+    <div class="field"><label for="procuration-nom">Nom</label><input id="procuration-nom" name="nomFamille" maxlength="50" ${SANS_GESTIONNAIRE}></div>
     <div class="field"><label for="procuration-lien">Lien</label><input id="procuration-lien" name="lien" maxlength="80" value="Proche" ${SANS_GESTIONNAIRE}></div>
     <div class="field"><label for="procuration-date">Jusqu’au</label><input id="procuration-date" name="jusqua" type="date" ${SANS_GESTIONNAIRE}></div>
     <span class="field-error" id="erreur-procuration" hidden></span>
@@ -1491,7 +1493,6 @@ function formulaireAjoutUsager() {
     <div class="grille-identite">
       <div class="field"><label for="usager-prenom">Prénom</label><input id="usager-prenom" name="prenom" maxlength="80" ${SANS_GESTIONNAIRE}></div>
       <div class="field"><label for="usager-nom">Nom</label><input id="usager-nom" name="nom" maxlength="80" ${SANS_GESTIONNAIRE}></div>
-      <div class="field pleine"><label for="usager-contact">Téléphone ou courriel <span class="meta">(facultatif)</span></label><input id="usager-contact" name="contact" maxlength="120" ${SANS_GESTIONNAIRE}></div>
       <div class="field pleine"><label for="usager-note">Note d’accueil <span class="meta">(facultatif)</span></label><textarea id="usager-note" name="note" maxlength="400" rows="3" ${SANS_GESTIONNAIRE}></textarea></div>
     </div>
     <span class="field-error" id="erreur-usager" hidden></span>
@@ -1516,19 +1517,11 @@ function vueTableau() {
   return vueEntreeUsagers();
 }
 
-function ligneContactAjout(personne) {
-  if (!personne.ajoutDemo) return "";
-  if (personne.courriel) return `<p class="meta">Courriel : ${formaterAdresse(personne.courriel)}</p>`;
-  if (personne.telephone) return `<p class="meta">Téléphone : ${echapper(personne.telephone)}</p>`;
-  return "";
-}
-
 function htmlEnteteUsager(personne) {
   const note = personne.noteAccueil ? `<p>${echapper(personne.noteAccueil)}</p>` : "";
   return `<header class="entete-usager">
     <div class="entete-identite">
       <p class="kicker">${echapper(scenario.organisme.nom)}</p>
-      ${ligneContactAjout(personne)}
       ${note}
     </div>
     <p class="compte-acces resume-acces">${echapper(resumeCompteAcces(personne))}</p>
@@ -5789,7 +5782,6 @@ function onEnvoyer(event) {
     const resultat = ajouterUsager(personnes, {
       prenom: donnees.get("prenom"),
       nom: donnees.get("nom"),
-      contact: donnees.get("contact"),
       note: donnees.get("note"),
       organisme: scenario.organisme.nom,
       creePar: membreConnecte()?.id || "",
@@ -5805,8 +5797,8 @@ function onEnvoyer(event) {
     toast("Usager ajouté.");
     inscriptionConfiance = resultat.personne.id;
     const cible = `#/intervenant/personnes/${resultat.personne.id}`;
-    focusDiffere = "confiance-nom";
-    if (location.hash === cible) afficher({ focus: "confiance-nom" });
+    focusDiffere = "confiance-prenom";
+    if (location.hash === cible) afficher({ focus: "confiance-prenom" });
     else location.hash = cible;
     return;
   }
@@ -5816,9 +5808,14 @@ function onEnvoyer(event) {
   }
   if (form.dataset.action === "personne-confiance") {
     const personneId = String(donnees.get("personne") || "");
-    const resultat = reglerPersonneConfiance(personnes, personneId, { nom: donnees.get("nom"), joindre: donnees.get("joindre") });
+    const resultat = reglerPersonneConfiance(personnes, personneId, {
+      prenom: donnees.get("prenom"),
+      nomFamille: donnees.get("nomFamille"),
+      telephone: donnees.get("telephone"),
+      courriel: donnees.get("courriel"),
+    });
     if (!resultat.ok) {
-      montrerErreur(form, "Indiquez le nom et un moyen de la joindre.", form.dataset.inscription ? "#confiance-nom" : `#confiance-${personneId}-nom`);
+      montrerErreur(form, "Indiquez le prénom, le nom et un moyen de la joindre.", form.dataset.inscription ? "#confiance-prenom" : `#confiance-${personneId}-prenom`);
       return;
     }
     noterActionDossier(personneId);
@@ -6054,7 +6051,8 @@ function onEnvoyer(event) {
     const resultat = enregistrerFiche(personnes, scenario.membreDemo, {
       partagee: donnees.get("partagee") === "on",
       langue: donnees.get("langue"),
-      joindre: donnees.get("joindre"),
+      moment: donnees.get("moment"),
+      canal: donnees.get("canal"),
       accessibilite: donnees.get("accessibilite"),
       demarches: donnees.get("demarches"),
     });
@@ -6098,12 +6096,13 @@ function onEnvoyer(event) {
   if (form.dataset.action === "procuration") {
     const resultat = reglerProcuration(personnes, scenario.membreDemo, {
       active: true,
-      nom: donnees.get("nom"),
+      prenom: donnees.get("prenom"),
+      nomFamille: donnees.get("nomFamille"),
       lien: donnees.get("lien"),
       jusqua: donnees.get("jusqua"),
     });
     if (!resultat.ok) {
-      montrerErreur(form, "Indiquez le nom et la date de fin.");
+      montrerErreur(form, "Indiquez le prénom, le nom et la date de fin.");
       return;
     }
     sauvegarder();

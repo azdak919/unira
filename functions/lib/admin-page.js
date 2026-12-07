@@ -1403,8 +1403,8 @@ function panneauJournal({ journal, categorie, billets = [] }) {
   const listeBillets = !categorie && billets.length
     ? `<h2>Billets de support</h2>
       <ol class="journal">${billets.map((billet) => `<li>
-        <span><strong>${echapper(billet.nom)}</strong></span>
-        <span>${echapper(billet.naissance)}${billet.joindre ? ` · ${echapper(billet.joindre)}` : ""}${billet.compte_id ? " · dossier rattaché" : ""} · ${echapper(billet.message)}</span>
+        <span><strong>${echapper((billet.prenom && billet.nom_famille) ? `${billet.prenom} ${billet.nom_famille}` : billet.nom)}</strong></span>
+        <span>${echapper(billet.naissance)}${billet.moyen || billet.joindre ? ` · ${echapper([{"telephone":"Téléphone","courriel":"Courriel","autre":"Autre"}[billet.moyen] || "", billet.joindre].filter(Boolean).join(" · "))}` : ""}${billet.compte_id ? " · dossier rattaché" : ""} · ${echapper(billet.message)}</span>
         <time class="meta" datetime="${Number.isFinite(billet.cree_le) ? new Date(billet.cree_le).toISOString() : ""}">${echapper(formaterDate(billet.cree_le))}</time>
       </li>`).join("")}</ol>`
     : "";
