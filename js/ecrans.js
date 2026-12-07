@@ -297,7 +297,7 @@ export function htmlCourriel(personne, etat) {
     ? filtreBrouillons(personne.brouillons, etat.recherche).map((item) => ligneBrouillon(item, item.id === etat.composition?.brouillonId)).join("")
     : filtrerCourriels(courriels, dossier, etat.recherche).map((courriel) => ligneCourriel(courriel, courriel.id === choisi?.id && !etat.composition)).join("");
   const vide = { brouillons: "Aucun brouillon.", corbeille: "La corbeille est vide.", envoyes: "Aucun courriel envoyé." }[dossier]
-    || (estDossierPerso(dossier) ? "Ce dossier est vide. Ouvrez un courriel, puis choisissez « Déplacer vers »." : "Aucun courriel.");
+    || (estDossierPerso(dossier) ? "Ce dossier est vide." : "Aucun courriel.");
   let panneau = `<p class="empty-state">Choisissez un courriel.</p>`;
   if (etat.composition) panneau = formulaireCourriel(personne, etat.composition, choisi);
   else if (etat.id && !choisi) panneau = `<p class="notice">Ce courriel n’est pas dans la démo.</p>`;

@@ -16,9 +16,7 @@ export function coffreResteOuvert(route, roleOuvert = route?.role) {
 }
 
 export function htmlCoffreVerrouille(role = "membre") {
-  const texte = role === "intervenant"
-    ? "Les documents que les personnes vous ont partagés sont protégés. Entrez votre mot de passe pour ouvrir le coffre."
-    : "Vos pièces d’identité et vos lettres sont protégées. Entrez votre mot de passe pour ouvrir le coffre.";
+  const texte = "Entrez votre mot de passe pour ouvrir le coffre.";
   return `<section class="panel coffre-verrou" aria-labelledby="coffre-titre">
     <div class="coffre-cadenas" aria-hidden="true">
       <svg viewBox="0 0 24 24" focusable="false"><rect x="4.5" y="10.5" width="15" height="10" rx="2.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="15.5" r="1.4" fill="currentColor"/></svg>

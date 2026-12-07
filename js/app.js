@@ -1079,11 +1079,12 @@ function libelleVignette(document) {
   }[document.specimen] || document.nom;
 }
 
+// La vignette est une image : la carte n’a qu’une action pour ouvrir (« Voir » ou « Ouvrir »).
 function vignetteDocument(personne, document) {
   const categorie = document.categorie || "identite";
-  return `<button type="button" class="vignette vignette-${echapper(categorie)}" data-voir="${echapper(document.id)}" aria-label="Voir le spécimen : ${echapper(document.nom)}">
+  return `<span class="vignette vignette-${echapper(categorie)}" aria-hidden="true">
     <span class="vignette-cadre">${renduSpecimen(document, personne)}</span>
-  </button>`;
+  </span>`;
 }
 
 function controlePartage(personne, document) {
@@ -1105,7 +1106,12 @@ function boutonRenouvellement(personne, document) {
 function boutonDocumentLocal(personne, document) {
   const image = String(document.mime || "").startsWith("image/");
   const attribut = image ? "data-image-document" : "data-pdf-document";
-  return `<button type="button" class="btn" ${attribut}="${echapper(document.id)}" data-personne="${echapper(personne.id)}" data-pdf-titre="${echapper(document.nom)}">Ouvrir</button><button type="button" class="btn" data-telecharger-document="${echapper(document.id)}" data-personne="${echapper(personne.id)}">Télécharger</button>`;
+  return `<button type="button" class="btn" ${attribut}="${echapper(document.id)}" data-personne="${echapper(personne.id)}" data-pdf-titre="${echapper(document.nom)}">Ouvrir</button>`;
+}
+
+function boutonTelechargerDocument(personne, document) {
+  if (!document.contenuLocal) return "";
+  return `<p><button type="button" class="btn btn-discret" data-telecharger-document="${echapper(document.id)}" data-personne="${echapper(personne.id)}">Télécharger</button></p>`;
 }
 
 // Une seule phrase d’état : on ne répète pas « Échéance », « Expire bientôt » et la date.
@@ -1139,7 +1145,8 @@ function carteDocument(personne, document) {
       <h4>${echapper(document.nom)}</h4>
       <p class="meta">${echapper(document.organisme || "")}${parEquipe}</p>
       <p class="doc-etat">${etat.classe ? `<span class="${etat.classe}">${echapper(etat.texte)}</span>` : `<span>${echapper(etat.texte)}</span>`}${original ? `<span class="meta"> · ${echapper(original.replace(/\.$/, ""))}</span>` : ""}</p>
-      <details class="doc-details"><summary>Partage et historique</summary>${controlePartage(personne, document)}${journalDocument(document)}${empreinte}</details>
+      ${controlePartage(personne, document)}
+      <details class="doc-details"><summary>Historique</summary>${journalDocument(document)}${empreinte}${boutonTelechargerDocument(personne, document)}</details>
       ${htmlSourcesDocument(document, { visible: mentionsSourcesActuelles() })}
     </div>
     <div class="doc-actions">${verrouille ? `<p class="meta">Dépôt verrouillé</p>` : boutonVoirDocument(personne, document)}</div>
@@ -1493,7 +1500,10 @@ function usagersFiltres() {
   const recherche = normaliserSaisie(rechercheUsager);
   return [...personnes]
     .filter((personne) => !recherche || normaliserSaisie(nomComplet(personne)).includes(recherche))
-    .sort((a, b) => nomComplet(a).localeCompare(nomComplet(b), "fr"));
+    // « À traiter » d’abord : les personnes qui ont quelque chose à faire au dossier, puis l’ordre alphabétique.
+    .map((personne) => ({ personne, aTraiter: elementsAFaire(personne).length > 0 }))
+    .sort((a, b) => Number(b.aTraiter) - Number(a.aTraiter) || nomComplet(a.personne).localeCompare(nomComplet(b.personne), "fr"))
+    .map(({ personne }) => personne);
 }
 
 function htmlListeUsagers() {
@@ -3863,8 +3873,8 @@ async function demanderVerificationEnvoi(form) {
   bloc.className = "verif-envoi";
   bloc.setAttribute("role", "group");
   bloc.setAttribute("aria-labelledby", "verif-envoi-titre");
-  bloc.innerHTML = `<p id="verif-envoi-titre"><strong>Pour protéger votre adresse, confirmez cet envoi.</strong></p>
-    <p class="meta">Vous avez écrit à plus de ${QUOTA_ENVOIS} destinataires aujourd’hui. Au-delà, chaque envoi est confirmé : c’est ce qui empêche un robot de se servir de votre courriel. Les messages à votre intervenante ne comptent pas.</p>
+  bloc.innerHTML = `<p id="verif-envoi-titre"><strong>Confirmez cet envoi.</strong></p>
+    <p class="meta">Plus de ${QUOTA_ENVOIS} destinataires aujourd’hui.</p>
     <p class="meta" data-verif-etat tabindex="-1" role="status">Préparation de la vérification…</p>
     <div data-verif-zone></div>`;
   const barre = form.querySelector(".brouillon-etat") || form.firstElementChild;
@@ -5690,6 +5700,9 @@ function onChangement(event) {
     }
     sauvegarder();
     afficher();
+    // Le message suit la dernière action : il remplace « Document déposé… ».
+    const equipe = partage.dataset.partageCible === "equipe";
+    toast(event.target.checked ? (equipe ? "Partagé avec votre équipe." : "Partagé avec le tiers autorisé.") : "Partage retiré.");
     return;
   }
   if (event.target.matches("[data-tiers-type]")) {
