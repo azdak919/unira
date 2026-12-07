@@ -549,7 +549,8 @@ test("D1 conserve les métadonnées sans le jeton, et un repli reste lisible", a
   const page = await appel("/admin", { env: casse, cookie: secours.cookie });
   assert.equal(page.reponse.status, 200);
   assert.match(page.texte, /Repli mémoire/);
-  assert.match(page.texte, /n’est pas encore appliquée/);
+  assert.doesNotMatch(page.texte, /n’est pas encore appliquée/);
+  assert.doesNotMatch(page.texte, /Aucune base D1 n’est reliée/);
   const lienMemoire = await appel("/admin", {
     env: casse,
     method: "POST",
