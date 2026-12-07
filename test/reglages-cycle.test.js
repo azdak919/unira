@@ -272,7 +272,10 @@ test("l’admin Unira lit et enregistre les délais d’inactivité, et le volet
   assert.equal(page.reponse.status, 200);
   assert.match(page.texte, /Inactivité des comptes · Maison des Berges/);
   assert.match(page.texte, /Comptes facturés : <strong>4<\/strong> sur 5/);
-  assert.match(page.texte, /name="action" value="enregistrer_cycle"/);
+  assert.match(page.texte, /name="action" value="enregistrer_reglages"/);
+  assert.match(page.texte, /class="champ-saisie"/);
+  assert.match(page.texte, /<span class="suffixe">jours<\/span>/);
+  assert.match(page.texte, /<span class="suffixe">mois<\/span>/);
   assert.doesNotMatch(page.texte, /charles@tison\.pro/);
 
   const ecriture = await appel("/admin/cycle", {
@@ -315,7 +318,7 @@ test("l’admin Unira lit et enregistre les délais d’inactivité, et le volet
     },
   });
   assert.equal(formulaire.reponse.status, 303);
-  assert.equal(formulaire.reponse.headers.get("location"), "/admin?onglet=reglages");
+  assert.equal(formulaire.reponse.headers.get("location"), "/admin?onglet=reglages&organisme=Maison%20des%20Berges");
   const vu = await appel("/admin?onglet=reglages", { env, cookie });
   const champ = vu.texte.match(/<input id="cycle-desactivationJours-[^"]+"[^>]*>/);
   assert.ok(champ, "champ de désactivation absent du volet Réglages");
@@ -371,4 +374,79 @@ test("l’espace organisme de la démo ne rend plus le bloc d’inactivité", ()
   const app = readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
   assert.doesNotMatch(app, /htmlReglagesCycle/);
   assert.doesNotMatch(app, /reglages-cycle/);
+});
+
+test("le volet Réglages n’a qu’un Enregistrer, des champs à suffixe, et retire les textes d’aide", async () => {
+  const env = milieu();
+  const { cookie } = await ouvrirAdmin(env);
+  const page = await appel("/admin?onglet=reglages", { env, cookie });
+  assert.equal(page.reponse.status, 200);
+  const enregistrer = [...page.texte.matchAll(/>(Enregistrer)</g)];
+  assert.equal(enregistrer.length, 1, "un seul bouton Enregistrer sur le volet");
+  assert.match(page.texte, /Rétablir les valeurs par défaut/);
+  assert.doesNotMatch(page.texte, /Les mots de passe et les jetons ne sont pas affichés/);
+  assert.doesNotMatch(page.texte, /Aucune base D1 n’est reliée/);
+  assert.doesNotMatch(page.texte, /Les données restent dans cette instance/);
+  assert.doesNotMatch(page.texte, /Si la case est vide/);
+  assert.doesNotMatch(page.texte, /Texte court, en plus du rappel/);
+  assert.doesNotMatch(page.texte, /jours sans activité/);
+  assert.match(page.texte, /input\[type="number"\]/);
+  assert.match(page.texte, /data-onglets-cadre/);
+  assert.match(page.texte, /<span class="onglet-court">Liens<\/span>/);
+  assert.doesNotMatch(page.texte, /name="action" value="enregistrer_cycle"/);
+});
+
+test("enregistrer les réglages enregistre aussi les délais d’inactivité", async () => {
+  const env = milieu();
+  const { cookie, jeton } = await ouvrirAdmin(env);
+  const formulaire = await appel("/admin", {
+    env,
+    method: "POST",
+    cookie,
+    champs: {
+      jeton,
+      action: "enregistrer_reglages",
+      onglet: "reglages",
+      organisme: ORGANISME_DEMO,
+      rappelJours: "11",
+      desactivationJours: "95",
+      archivageMois: "4",
+      inscriptions_ouvertes: "1",
+    },
+  });
+  assert.equal(formulaire.reponse.status, 303);
+  assert.equal(formulaire.reponse.headers.get("location"), "/admin?onglet=reglages&organisme=Maison%20des%20Berges");
+  const api = JSON.parse((await appel("/admin/cycle", { env, cookie })).texte);
+  const maison = api.organismes.find((item) => item.organisme === ORGANISME_DEMO);
+  assert.equal(maison.desactivationJours, 95);
+  assert.equal(maison.rappelJours, 11);
+  assert.equal(maison.archivageMois, 4);
+});
+
+test("plusieurs organismes : un sélecteur choisit lequel afficher", async () => {
+  const env = milieu();
+  const { cookie, jeton } = await ouvrirAdmin(env);
+  const autre = "Centre du Havre";
+  const ecriture = await appel("/admin/cycle", {
+    env,
+    method: "POST",
+    cookie,
+    champs: {
+      jeton,
+      organisme: autre,
+      rappelJours: "7",
+      desactivationJours: "60",
+      archivageMois: "3",
+    },
+  });
+  assert.equal(ecriture.reponse.status, 200);
+  const page = await appel("/admin?onglet=reglages", { env, cookie });
+  assert.match(page.texte, /<legend>Inactivité des comptes<\/legend>/);
+  assert.match(page.texte, /<select id="cycle-organisme" name="organisme" data-cycle-organisme/);
+  assert.match(page.texte, new RegExp(`<option value="${autre}"`));
+  const choisie = await appel(`/admin?onglet=reglages&organisme=${encodeURIComponent(autre)}`, { env, cookie });
+  assert.match(choisie.texte, new RegExp(`<option value="${autre}" selected>`));
+  const champ = choisie.texte.match(/<input id="cycle-desactivationJours-[^"]+"[^>]*>/);
+  assert.ok(champ);
+  assert.match(champ[0], /value="60"/);
 });

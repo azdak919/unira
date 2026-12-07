@@ -1677,7 +1677,10 @@ async function traiterAdmin(contexte) {
     return prolonger(await renduAdmin(env, session, url, { ...resultat, statut, vues }));
   }
   const onglet = ["comptes", "liens", "journal", "audit", "reglages", "signalements"].includes(resultat.onglet) ? resultat.onglet : "comptes";
-  return prolonger(redirection(`/admin?onglet=${onglet}`, null, 303));
+  const organisme = onglet === "reglages" && resultat.organisme
+    ? `&organisme=${encodeURIComponent(resultat.organisme)}`
+    : "";
+  return prolonger(redirection(`/admin?onglet=${onglet}${organisme}`, null, 303));
 }
 
 async function reponseReglagesDemo(request, env) {
@@ -1837,6 +1840,7 @@ async function renduAdmin(env, session, url, extra = {}) {
     categorie: onglet === "journal" ? categorie : "",
     vues: Boolean(extra.vues),
     cycle,
+    organismeCourant: url.searchParams.get("organisme") || "",
   }), statut);
 }
 
