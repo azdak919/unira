@@ -368,8 +368,8 @@ import { SANS_GESTIONNAIRE, appliquerAuxChamps, appliquerAuDocument } from "./ge
 pdfjs.GlobalWorkerOptions.workerSrc = new URL("../vendor/pdfjs/pdf.worker.min.js", import.meta.url).href;
 const POLICE_PDF = new URL("../vendor/pdfjs/standard_fonts/", import.meta.url).href;
 
-const VUES_MEMBRE = ["accueil", "messages", "papiers", "agenda", "parcours", "acces", "pres", "support", "demarches", "actions"];
-const VUES_INTERVENANT = ["tableau", "personnes", "formulaires", "support", "parcours", "pres"];
+const VUES_MEMBRE = ["accueil", "messages", "papiers", "agenda", "parcours", "acces", "ressources", "support", "demarches", "actions"];
+const VUES_INTERVENANT = ["tableau", "personnes", "formulaires", "support", "parcours", "ressources"];
 
 // Données personnelles : localStorage dans l’application installée, sessionStorage dans un
 // navigateur (ordinateur public possible). Voir stockage-poste.js.
@@ -394,7 +394,7 @@ const ICONES = {
   echeance: '<path d="M6 21V4"/><path d="M6 4h11l-2 4 2 4H6"/>',
   acces: '<g transform="translate(12,12) rotate(-45) scale(0.84) translate(-12,-12)"><path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z"/><circle cx="16.5" cy="7.5" r=".5" fill="currentColor"/></g>',
   perte: '<path d="M12 4 3 19h18z"/><path d="M12 10v4M12 16h.01"/>',
-  pres: '<path d="M12 21s7-6.2 7-11a7 7 0 1 0-14 0c0 4.8 7 11 7 11z"/><circle cx="12" cy="10" r="2.2"/>',
+  ressources: '<path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H11v15H5.5A1.5 1.5 0 0 0 4 20.5z"/><path d="M20 5.5A1.5 1.5 0 0 0 18.5 4H13v15h5.5a1.5 1.5 0 0 1 1.5 1.5z"/>',
   messages: '<path d="M5 6h14v9H8l-3 3z"/>',
   papiers: '<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v5h5"/>',
   parcours: '<circle cx="6" cy="18" r="2"/><circle cx="18" cy="6" r="2"/><path d="M8 18h5a3 3 0 0 0 0-6h-2a3 3 0 0 1 0-6h5"/>',
@@ -625,6 +625,12 @@ function normaliserRoute(role, vue, reste) {
 
 function lireRoute() {
   const morceaux = location.hash.replace(/^#\/?/, "").split("/").filter(Boolean);
+  // Ancienne adresse « pres » : on garde le lien et on le renvoie vers Ressources.
+  const ancienne = morceaux.findIndex((morceau, i) => morceau === "pres" && (i === 1 || i === 3));
+  if (ancienne > 0) {
+    morceaux[ancienne] = "ressources";
+    history.replaceState(null, "", `#/${morceaux.join("/")}`);
+  }
   const role = morceaux[0] === "intervenant" ? "intervenant" : "membre";
   const vueBrute = morceaux[1] || (role === "membre" ? "accueil" : "tableau");
   return { role, ...normaliserRoute(role, vueBrute, morceaux.slice(2)) };
@@ -640,14 +646,14 @@ function vueCorrespondante(roleCible, route) {
   if (route.vue === "parcours" && roleCible === "intervenant") return "tableau";
   if (route.vue === "personnes" && roleCible === "membre") {
     if (route.sous === "parcours") return "parcours";
-    if (["agenda", "acces", "pres"].includes(route.sous)) return route.sous;
+    if (["agenda", "acces", "ressources"].includes(route.sous)) return route.sous;
     if (route.sous === "papiers") return `papiers/${route.suite === "courrier" ? "courrier" : "documents"}`;
     return "accueil";
   }
   if (route.vue === "formulaires") return "papiers/formulaires";
   if (route.vue === "papiers" && route.sous === "formulaires" && roleCible === "intervenant") return "formulaires";
-  if (roleCible === "intervenant" && !["support", "formulaires", "pres"].includes(route.vue)) return "tableau";
-  if (route.vue === "agenda" || route.vue === "acces" || route.vue === "pres") return route.vue;
+  if (roleCible === "intervenant" && !["support", "formulaires", "ressources"].includes(route.vue)) return "tableau";
+  if (route.vue === "agenda" || route.vue === "acces" || route.vue === "ressources") return route.vue;
   if (route.vue === "support") {
     if (roleCible === "membre") {
       const visible = route.sous && billetVisiblePour(personnes, route.sous, "membre", scenario.membreDemo);
@@ -1570,8 +1576,8 @@ function optionsDossier(personne) {
     aujourdhui: scenario?.aujourdhui || "",
     personnel: intervenantsDemo(),
     parcoursVisible: peutVoirParcours(personne, "intervenant", scenario.organisme.nom),
-    partieActive: (id) => ({ agenda: "agenda", papiers: "papiers", demarches: "demarches", acces: "acces", pres: "pres" }[id]
-      ? moduleActif({ agenda: "agenda", papiers: "papiers", demarches: "demarches", acces: "acces", pres: "pres" }[id], reglagesDemo)
+    partieActive: (id) => ({ agenda: "agenda", papiers: "papiers", demarches: "demarches", acces: "acces", ressources: "ressources" }[id]
+      ? moduleActif({ agenda: "agenda", papiers: "papiers", demarches: "demarches", acces: "acces", ressources: "ressources" }[id], reglagesDemo)
       : true),
   };
 }
@@ -1629,7 +1635,7 @@ function vueDossier(route) {
   if (route.sous === "papiers") return vuePapiers("intervenant", route.suite, personne);
   if (route.sous === "demarches") return vueDemarches(personne);
   if (route.sous === "acces") return vueAccesIntervenant(personne);
-  if (route.sous === "pres") return vuePres("intervenant", personne);
+  if (route.sous === "ressources") return vuePres("intervenant", personne);
   if (route.sous === "perte") return colonneLecture(vuePerte(personne));
   return vueFiche(personne);
 }
@@ -2485,17 +2491,17 @@ function carteRessource(ressource, choix) {
 function vuePres(role, cible = null) {
   const ressources = scenario.ressources || [];
   const cartes = ressources.map((ressource) => carteRessource(ressource, role === "intervenant" && Boolean(cible))).join("");
-  const lien = `<p class="notice">Pour toute autre ressource dans la région, composez le <a href="tel:211">211</a> (<a href="https://www.211quebecregions.ca/" rel="noopener noreferrer">211 Capitale-Nationale</a>).</p>`;
+  const lien = `<p class="notice">Autres ressources : <a href="tel:211">211</a> (<a href="https://www.211quebecregions.ca/" rel="noopener noreferrer">Capitale-Nationale</a>)</p>`;
   if (role === "membre") {
-    return `${lien}<div class="pile pres-liste">${cartes}</div>${sectionRepertoire211()}`;
+    return `<div class="bandeaux-ressources">${lien}</div><div class="pile pres-liste">${cartes}</div>${sectionRepertoire211()}`;
   }
   // Outil de l’intervenant, sans usager choisi : consulter seulement. La mini-liste part du dossier.
   if (!cible) {
-    const versDossier = `<p class="notice">Pour envoyer une mini-liste par texto, ouvrez Près d’ici dans le <a href="#/intervenant/tableau">dossier d’un usager</a>.</p>`;
-    return `${lien}${versDossier}<div class="pile pres-liste">${cartes}</div>${sectionRepertoire211()}`;
+    const versDossier = `<p class="notice">Mini-liste par texto : depuis le <a href="#/intervenant/tableau">dossier d’un usager</a></p>`;
+    return `<div class="bandeaux-ressources">${lien}${versDossier}</div><div class="pile pres-liste">${cartes}</div>${sectionRepertoire211()}`;
   }
   return `<form data-action="mini-liste" novalidate ${SANS_GESTIONNAIRE}>
-    ${lien}
+    <div class="bandeaux-ressources">${lien}</div>
     <div class="panel">
       <input type="hidden" name="personne" value="${echapper(cible?.id || "")}">
       <span class="field-error" id="erreur-liste" hidden></span>
@@ -3054,7 +3060,7 @@ function titreDe(route) {
       actions: "Actions à prendre",
       parcours: route.sous === "echelle" ? "Sur quoi repose cette échelle" : "Mon parcours",
       acces: route.sous === "signer" ? "Lire et signer" : route.sous === "renouveler" ? "Renouveler" : route.sous === "journal" ? "Journal" : "Accès",
-      pres: "Près d’ici",
+      ressources: "Ressources",
       support: route.sous === "nouvelle" ? "Poser une question" : route.sous && billetVisiblePour(personnes, route.sous, "membre", membreDemo().id) ? `Demande ${route.sous}` : "Support",
     }[route.vue];
   }
@@ -3067,7 +3073,7 @@ function titreDe(route) {
   return {
     tableau: "Usagers",
     formulaires: "Formulaires",
-    pres: "Près d’ici",
+    ressources: "Ressources",
     parcours: "Sur quoi repose cette échelle",
     support: route.sous && trouverBillet(personnes, route.sous) ? `Billet ${route.sous}` : "Support",
   }[route.vue];
@@ -3091,14 +3097,14 @@ function corpsDe(route) {
     if (route.vue === "actions") return vueActionsMembre(personne);
     if (route.vue === "parcours") return route.sous === "echelle" ? htmlEchelle("#/membre/parcours") : vueParcoursMembre(personne);
     if (route.vue === "acces") return vueAccesMembre(personne);
-    if (route.vue === "pres") return vuePres("membre");
+    if (route.vue === "ressources") return vuePres("membre");
     if (route.vue === "support") return colonneLecture(vueSupport("membre"));
     return vueInconnue("membre");
   }
   if (route.vue === "tableau") return vueTableau();
   if (route.vue === "personnes") return vueDossier(route);
   if (route.vue === "formulaires") return vueFormulaires();
-  if (route.vue === "pres") return vuePres("intervenant");
+  if (route.vue === "ressources") return vuePres("intervenant");
   if (route.vue === "support") return colonneLecture(vueSupport("intervenant"));
   if (route.vue === "parcours") return htmlEchelle("#/intervenant/tableau", "intervenant");
   return vueInconnue("intervenant");

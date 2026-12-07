@@ -74,7 +74,7 @@ for (const [largeur, theme] of [[1280, "light"], [1280, "dark"], [412, "light"],
     const { contexte, page } = await ouvrir(largeur, theme, "intervenant/tableau");
     verifier((await menuDossier(page)).length === 0, `${etiquette} sans usager : aucun menu de dossier`);
     verifier(await page.locator("#bandeau-usager").isHidden(), `${etiquette} sans usager : pas de bandeau`);
-    verifier((await menuOrganisme(page)).join() === "Usagers,Formulaires,Près d’ici,Support", `${etiquette} sans usager : menu de l’organisme seulement (${await menuOrganisme(page)})`);
+    verifier((await menuOrganisme(page)).join() === "Usagers,Formulaires,Ressources,Support", `${etiquette} sans usager : menu de l’organisme seulement (${await menuOrganisme(page)})`);
     verifier(await page.locator(".carte-usager").count() === 5, `${etiquette} sans usager : la liste des usagers`);
     verifier(!(await debordement(page)), `${etiquette} sans usager : pas de débordement`);
     await capture(page, `intervenant-sans-usager-${etiquette}`);
@@ -98,13 +98,13 @@ for (const [largeur, theme] of [[1280, "light"], [1280, "dark"], [412, "light"],
     verifier(await page.locator("#bandeau-usager").isVisible(), `${etiquette} avec usager : bandeau visible`);
     const menu = await menuDossier(page);
     verifier(["Dossier", "Agenda", "Courrier et documents", "Démarches", "Accès"].every((x) => menu.includes(x)), `${etiquette} avec usager : modules partagés (${menu})`);
-    verifier((await menuOrganisme(page)).join() === "Usagers,Formulaires,Près d’ici,Support", `${etiquette} avec usager : l’organisme reste à part`);
+    verifier((await menuOrganisme(page)).join() === "Usagers,Formulaires,Ressources,Support", `${etiquette} avec usager : l’organisme reste à part`);
     if (desktop) verifier(/Mathieu Bérubé/.test(await page.locator(".nav-groupe-dossier .nav-groupe-titre").innerText()), `${etiquette} avec usager : le groupe du dossier porte son nom`);
     verifier(!(await debordement(page)), `${etiquette} avec usager : pas de débordement`);
     await capture(page, `intervenant-avec-usager-${etiquette}`);
 
     // chaque partie du dossier : jamais un autre usager
-    for (const partie of ["", "/agenda", "/papiers/courrier", "/papiers/documents", "/demarches", "/acces", "/pres", "/perte", "/parcours"]) {
+    for (const partie of ["", "/agenda", "/papiers/courrier", "/papiers/documents", "/demarches", "/acces", "/ressources", "/perte", "/parcours"]) {
       await page.goto(`${ORIGINE}/index.html#/intervenant/personnes/mathieu${partie}`);
       await page.waitForTimeout(350);
       if (partie === "/papiers/documents") {

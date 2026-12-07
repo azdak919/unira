@@ -7782,6 +7782,9 @@ md-dialog.feuille-materiel .feuille-formulaire .ligne-stade { align-items: flex-
 .plus-reglages,
 .notice,
 form:has(> .pres-liste) > .panel { max-width: var(--largeur-lecture); }
+.bandeaux-ressources { display: grid; gap: 0.75rem; margin-bottom: 0.75rem; }
+.bandeaux-ressources > .notice { margin: 0; }
+@container contenu (min-width: 46rem) { .bandeaux-ressources { grid-template-columns: repeat(2, minmax(0, 1fr)); } .bandeaux-ressources > :only-child { grid-column: 1 / -1; } }
 /* Pages en grille de cartes : elles s’adaptent à la fenêtre, jusqu’à une largeur maximale. */
 .espace-usager,
 .accueil-grille,
@@ -8182,7 +8185,7 @@ html.dark .demarche-etape-lecture[data-fait="oui"] svg { color: #f0c4e4; }
 .cartes-maconnerie.maconnerie-placee { display: block; }
 .cartes-maconnerie.maconnerie-placee > * { box-sizing: border-box; max-width: 100%; }
 
-/* Répertoire du 211 dans Près d’ici */
+/* Répertoire du 211 dans Ressources */
 .repertoire-211 { display: grid; gap: 0.75rem; margin-top: 2rem; }
 .repertoire-211 h2 { margin: 0; }
 .repertoire-211-filtres { display: flex; flex-wrap: wrap; gap: 0.75rem 1rem; align-items: end; }

@@ -1,11 +1,11 @@
-# Répertoire du 211 dans Près d’ici
+# Répertoire du 211 dans Ressources
 
-Près d’ici garde sa courte sélection, puis montre le **répertoire du 211 Québec et régions** : aide alimentaire, logement et biens matériels à 12 km ou moins du centre-ville de Québec. Les fiches viennent du Centre d’information et de référence (CIR) Québec et régions, **avec son autorisation**. Chaque carte cite la source, la date de mise à jour de la fiche et renvoie à la fiche complète du 211.
+Ressources garde sa courte sélection, puis montre le **répertoire du 211 Québec et régions** : aide alimentaire, logement et biens matériels à 12 km ou moins du centre-ville de Québec. Les fiches viennent du Centre d’information et de référence (CIR) Québec et régions, **avec son autorisation**. Chaque carte cite la source, la date de mise à jour de la fiche et renvoie à la fiche complète du 211.
 
 ## Où on le trouve
 
-- **Usager** : menu Près d’ici.
-- **Intervenant** : menu Près d’ici, sans choisir d’usager, pour consulter. La mini-liste par texto part toujours du dossier d’un usager (Dossier → Près d’ici), parce qu’elle s’envoie à quelqu’un.
+- **Usager** : menu Ressources.
+- **Intervenant** : menu Ressources, sans choisir d’usager, pour consulter. La mini-liste par texto part toujours du dossier d’un usager (Dossier → Ressources), parce qu’elle s’envoie à quelqu’un.
 
 ## Comment les fiches arrivent
 
@@ -30,7 +30,7 @@ Dans les secrets du dépôt GitHub (Settings → Secrets and variables → Actio
 | `CLOUDFLARE_ACCOUNT_ID` | Identifiant du compte Cloudflare |
 | `UNIRA_D1_NOM` | Nom de la base D1 reliée à Pages sous `UNIRA_DB` |
 
-Sans ces secrets, le flux s’arrête proprement et Près d’ici montre seulement la sélection. Lancer un premier import : onglet Actions → Répertoire du 211 → Run workflow.
+Sans ces secrets, le flux s’arrête proprement et Ressources montre seulement la sélection. Lancer un premier import : onglet Actions → Répertoire du 211 → Run workflow.
 
 ## Essayer en local
 

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /* Démo Unira — AGPL-3.0-or-later. Copyright (C) 2026 Charles Tison.
-   Importe le répertoire du 211 Québec et régions pour le module Près d’ici,
+   Importe le répertoire du 211 Québec et régions pour le module Ressources,
    avec l’autorisation du Centre d’information et de référence (CIR).
 
    Lent exprès : une requête toutes les 5 secondes (Crawl-delay du site), une seule à la fois.
