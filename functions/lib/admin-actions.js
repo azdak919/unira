@@ -2,7 +2,7 @@
    Actions de l’espace d’administration. Le jeton signé n’est pas journalisé. */
 
 import { noterJournal } from "./journal.js";
-import { dureeAutorisee, libelleRecevable, stockLiens } from "./liens.js";
+import { DELAI_PURGE_LIENS, dureeAutorisee, etatLien, libelleRecevable, stockLiens } from "./liens.js";
 import {
   decrireChangements,
   enregistrerReglages,
@@ -13,10 +13,11 @@ import {
 import {
   decrireReglagesCycle,
   enregistrerReglagesCycle,
+  lireReglagesCycle,
   saisieReglagesCycle,
 } from "./reglages-cycle.js";
 import { libelleRole, roleAutorise } from "./roles.js";
-import { lireSignalements, retirerSignalement } from "./signalements.js";
+import { lireSignalement, lireSignalements, marquerSignalement, retirerSignalement } from "./signalements.js";
 import { noterAudit } from "./audit.js";
 import { creerStockage } from "./stockage.js";
 import { confirmationRequise, courrielConfirme, demanderChangement, emettreCodeComptoir, emettreLien } from "./confirmation-courriel.js";
@@ -210,6 +211,34 @@ async function actionRevoquerLien(env, formulaire, auteur = "") {
 }
 
 
+async function actionMarquerSignalement(env, formulaire, traite, auteur = "") {
+  const entree = await lireSignalement(env, formulaire.get("id"));
+  if (!entree) return { onglet: "signalements", erreur: "introuvable" };
+  const resultat = await marquerSignalement(env, entree.id, traite);
+  if (!resultat.ok) return { onglet: "signalements", erreur: resultat.erreur };
+  await noterJournal(env, {
+    auteur,
+    categorie: "signalement",
+    evenement: traite ? "signalement_traite" : "signalement_rouvert",
+    sujet: libelleSignalement(entree),
+    detail: entree.ecran || "",
+  });
+  return { onglet: "signalements" };
+}
+
+/* Efface les liens expirés ou révoqués depuis plus de 30 jours. */
+async function actionPurgerLiens(env, auteur = "") {
+  try {
+    const n = await (await stockLiens(env)).stock.purger(Date.now() - DELAI_PURGE_LIENS);
+    if (n) {
+      await noterJournal(env, { auteur, categorie: "lien", evenement: "liens_purges", sujet: `${n} lien${n > 1 ? "s" : ""}`, detail: "Expirés ou révoqués depuis plus de 30 jours" });
+    }
+    return { onglet: "liens", purge: n };
+  } catch {
+    return { onglet: "liens", erreur: "indisponible" };
+  }
+}
+
 async function actionReglagesCycle(env, formulaire, auteur = "") {
   const { organisme, reglages } = saisieReglagesCycle(formulaire);
   if (!organisme) return { onglet: "reglages", erreur: "organisme" };
@@ -313,6 +342,22 @@ export const OPERATIONS_GROUPE = {
   reactiver: "Réactiver",
   supprimer_compte: "Supprimer définitivement",
 };
+// Lots sur les autres volets : opération → garde. Chaque élément repasse par appliquerActionAdmin.
+const GROUPES = {
+  comptes: { operations: OPERATIONS_GROUPE },
+  liens: {
+    operations: { revoquer_lien: "Révoquer" },
+    lire: async (env, id) => (await stockLiens(env)).stock.parId(id),
+    applicable: (operation, lien) => Boolean(lien) && etatLien(lien, Date.now()) === "actif",
+    valide: (id) => identifiantCompte(id),
+  },
+  signalements: {
+    operations: { traiter_signalement: "Marquer traité", rouvrir_signalement: "Remettre à traiter", supprimer_signalement: "Retirer définitivement" },
+    lire: (env, id) => lireSignalement(env, id),
+    applicable: (operation, e) => Boolean(e) && (operation === "supprimer_signalement" || (operation === "traiter_signalement") === !e.traite_le),
+    valide: (id) => /^[0-9a-f-]{36}$/i.test(id),
+  },
+};
 export const MAX_GROUPE = 100;
 
 function applicable(operation, compte) {
@@ -327,17 +372,22 @@ function applicable(operation, compte) {
 }
 
 async function actionGroupe(env, formulaire, deps) {
+  const cible = Object.hasOwn(GROUPES, String(formulaire.get("cible") ?? "")) ? String(formulaire.get("cible")) : "comptes";
+  const groupe = GROUPES[cible];
   const operation = String(formulaire.get("operation") ?? "");
-  if (!OPERATIONS_GROUPE[operation]) return { onglet: "comptes", erreur: "operation" };
-  const ids = [...new Set(formulaire.getAll("ids").map(String).filter((id) => identifiantCompte(id)))];
-  if (!ids.length) return { onglet: "comptes", erreur: "selection" };
-  if (ids.length > MAX_GROUPE) return { onglet: "comptes", erreur: "selection_trop" };
+  if (!Object.hasOwn(groupe.operations, operation)) return { onglet: cible, erreur: "operation" };
+  const valide = groupe.valide || identifiantCompte;
+  const ids = [...new Set(formulaire.getAll("ids").map(String).filter((id) => valide(id)))];
+  if (!ids.length) return { onglet: cible, erreur: "selection" };
+  if (ids.length > MAX_GROUPE) return { onglet: cible, erreur: "selection_trop" };
   const bilan = { operation, faits: 0, ignores: 0, echecs: 0 };
   const stockage = creerStockage(env);
+  const lire = groupe.lire || ((_env, id) => stockage.parId(id));
+  const garde = groupe.applicable || applicable;
   for (const id of ids) {
-    let compte = null;
-    try { compte = await stockage.parId(id); } catch { bilan.echecs += 1; continue; }
-    if (!applicable(operation, compte)) { bilan.ignores += 1; continue; }
+    let element = null;
+    try { element = await lire(env, id); } catch { bilan.echecs += 1; continue; }
+    if (!garde(operation, element)) { bilan.ignores += 1; continue; }
     const un = new FormData();
     un.set("action", operation);
     un.set("id", id);
@@ -345,7 +395,7 @@ async function actionGroupe(env, formulaire, deps) {
     if (resultat.erreur) bilan.echecs += 1;
     else bilan.faits += 1;
   }
-  return { onglet: "comptes", groupe: bilan };
+  return { onglet: cible, groupe: bilan };
 }
 
 /* Modifier le nom et l’identifiant. Un courriel requis (tous sauf usager) passe par un lien de confirmation. */
@@ -398,6 +448,10 @@ async function actionModifierCompte(env, formulaire, deps) {
 const LIBELLES_STATUT = { en_attente: "En attente", approuve: "Approuvé", refuse: "Refusé", revoque: "Révoqué" };
 const ACTIONS_COMPTE = ["modifier_compte", "approuver", "refuser", "revoquer", "reapprouver", "reactiver", "role", "donner_admin", "retirer_admin", "reinitialiser_acces", "reinitialiser_comptoir", "supprimer_compte"];
 
+function instantaneCycle(r) {
+  return { rappel_jours: r.rappelJours, desactivation_jours: r.desactivationJours, archivage_mois: r.archivageMois };
+}
+
 function instantaneReglages(reglages) {
   return Object.fromEntries(Object.entries(reglages || {}).map(([cle, valeur]) => [cle, valeur === "1" ? true : valeur === "0" ? false : valeur]));
 }
@@ -421,8 +475,16 @@ export async function appliquerActionAdmin(env, formulaire, deps) {
       avant = instantaneReglages(await lireReglages(env));
       libelle = "Démonstration";
     } else if (action === "supprimer_signalement") {
-      const entree = (await lireSignalements(env)).find((e) => e.id === id);
+      const entree = (await lireSignalement(env, id)) || (await lireSignalements(env)).find((e) => e.id === id);
       if (entree) { avant = { description: libelleSignalement(entree) }; libelle = entree.ecran || "Signalement"; }
+    } else if (action === "traiter_signalement" || action === "rouvrir_signalement") {
+      const entree = await lireSignalement(env, id);
+      if (entree) { avant = { etat: entree.traite_le ? "Traité" : "À traiter" }; libelle = libelleSignalement(entree); }
+    } else if (action === "enregistrer_cycle") {
+      const organisme = saisieReglagesCycle(formulaire).organisme;
+      const ligne = (await lireReglagesCycle(env)).find((r) => r.organisme === organisme);
+      avant = ligne ? instantaneCycle(ligne) : null;
+      libelle = organisme;
     }
   } catch { /* l’audit suit l’action ; il ne la bloque pas */ }
   const resultat = await executerAction(env, action, formulaire, deps, auteur);
@@ -449,6 +511,20 @@ export async function appliquerActionAdmin(env, formulaire, deps) {
       apres = instantaneReglages(await lireReglages(env));
     } else if (action === "supprimer_signalement") {
       entite = "signalement";
+    } else if (action === "traiter_signalement" || action === "rouvrir_signalement") {
+      entite = "signalement";
+      apres = { etat: action === "traiter_signalement" ? "Traité" : "À traiter" };
+    } else if (action === "purger_liens") {
+      if (!resultat.purge) return resultat;
+      entite = "lien";
+      entiteId = "";
+      libelle = `${resultat.purge} lien${resultat.purge > 1 ? "s" : ""} expiré${resultat.purge > 1 ? "s" : ""} ou révoqué${resultat.purge > 1 ? "s" : ""}`;
+      apres = { supprimes: resultat.purge };
+    } else if (action === "enregistrer_cycle") {
+      entite = "reglages";
+      entiteId = resultat.organisme || "";
+      libelle = resultat.organisme || libelle;
+      apres = instantaneCycle((await lireReglagesCycle(env)).find((r) => r.organisme === resultat.organisme) || {});
     } else {
       return resultat;
     }
@@ -470,5 +546,8 @@ async function executerAction(env, action, formulaire, deps, auteur) {
   if (action === "enregistrer_cycle") return actionReglagesCycle(env, formulaire, auteur);
   if (action === "reinitialiser_reglages") return actionReinitialiser(env, auteur);
   if (action === "supprimer_signalement") return actionSupprimerSignalement(env, formulaire, auteur);
+  if (action === "traiter_signalement") return actionMarquerSignalement(env, formulaire, true, auteur);
+  if (action === "rouvrir_signalement") return actionMarquerSignalement(env, formulaire, false, auteur);
+  if (action === "purger_liens") return actionPurgerLiens(env, auteur);
   return { onglet: "comptes" };
 }

@@ -2,7 +2,8 @@
    Espace d’administration : comptes, liens, journal et réglages. */
 
 import { journalAUnContexte, texteContexteJournal, texteEntreesJournal } from "../../js/nettoyage-journal.js";
-import { DUREES_LIEN } from "./liens.js";
+import { DUREES_LIEN, LIENS_PAR_PAGE } from "./liens.js";
+import { SIGNALEMENTS_PAR_PAGE } from "./signalements.js";
 import { libelleMode } from "./migration-admin.js";
 import { MODULES_DESACTIVABLES, cleReglage } from "../../js/modules-app.js";
 import { REGLAGES_DEFAUT } from "./reglages.js";
@@ -31,6 +32,9 @@ const LIBELLES_EVENEMENT = {
   reglages_cycle_modifies: "Délais d’inactivité modifiés",
   reglages_reinitialises: "Réglages rétablis",
   signalement_retire: "Signalement retiré",
+  signalement_traite: "Signalement marqué traité",
+  signalement_rouvert: "Signalement remis à traiter",
+  liens_purges: "Liens anciens purgés",
   role_admin_accorde: "Rôle d’administrateur accordé",
   role_admin_retire: "Rôle d’administrateur retiré",
   acces_reinitialise: "Accès réinitialisé",
@@ -303,6 +307,15 @@ const STYLE = `
     .barre-groupe .confirmer { flex: 1 1 16rem; }
     .col-case { width: 2.75rem; }
     .tableau-comptes td[data-libelle="2FA"], .tableau-comptes td[data-libelle="Statut"] { white-space: nowrap; }
+    .case-fiche { width: 1.25rem; height: 1.25rem; margin-top: 0.25rem; flex: none; accent-color: var(--prune); }
+    .fiche-signalement .fiche-entete { display: flex; gap: 0.75rem; align-items: flex-start; }
+    .fiche-signalement .fiche-texte { flex: 1 1 12rem; min-width: 0; }
+    .purge { margin: 0.5rem 0; }
+    button.petit { min-height: 2.25rem; padding: 0.25rem 0.75rem; font-size: 0.875rem; }
+    .tableau-liens td[data-libelle="État"] { white-space: nowrap; }
+    @media (min-width: 40.0625rem) {
+      .tableau-liens td[data-libelle="Créé"], .tableau-liens td[data-libelle="Expire"], .tableau-liens td[data-libelle="Révoqué"] { white-space: nowrap; }
+    }
     .case-tout { display: inline-flex; align-items: center; gap: 0.5rem; min-height: 2.75rem; font-weight: 600; }
     .case-tout[hidden] { display: none; }
     .case-tout input { width: 1.25rem; height: 1.25rem; accent-color: var(--prune); }
@@ -333,6 +346,7 @@ const STYLE = `
       .tableau td::before { content: attr(data-libelle); color: var(--muted-foreground); }
       .tableau td.col-case { display: block; width: auto; }
       .tableau td.col-case::before { content: none; }
+      .tableau td > .pastille-statut { justify-self: start; }
       .filtre-comptes .champ-large { grid-column: auto; }
       .changements { grid-template-columns: minmax(0, 1fr); }
       .changements dt { margin-top: 0.25rem; }
@@ -903,7 +917,7 @@ function messageErreur(code) {
   if (code === "limite") return "Trop de tentatives. Réessayez dans quelques minutes.";
   if (code === "identifiants") return "Mot de passe incorrect.";
   if (code === "indisponible") return "L’action n’a pas pu être enregistrée. Réessayez dans un instant.";
-  if (code === "introuvable") return "Ce compte ou ce lien est introuvable.";
+  if (code === "introuvable") return "Cet élément est introuvable : il a peut-être déjà été retiré.";
   if (code === "role") return "Ce rôle ne peut pas être attribué.";
   if (code === "duree") return "Choisissez une durée parmi celles proposées.";
   if (code === "libelle") return "Le libellé doit rester court, sans caractère de contrôle.";
@@ -914,6 +928,11 @@ function messageErreur(code) {
   if (code === "reinit_courriel") return "Ce compte n’a pas de courriel : la réinitialisation se fait avec un code remis en personne.";
   if (code === "organisme") return "Indiquez l’organisme.";
   if (code === "admin_suppression") return "Retirez d’abord le rôle d’administrateur.";
+  if (code === "selection") return "Cochez au moins un élément avant d’appliquer l’action.";
+  if (code === "selection_trop") return "Au plus 100 éléments à la fois. Réduisez la sélection.";
+  if (code === "operation") return "Cette action groupée n’existe pas. Choisissez-en une dans la liste.";
+  if (code === "liens") return "Les liens ne peuvent pas être lus pour le moment.";
+  if (code === "signalements") return "Les signalements ne peuvent pas être lus pour le moment.";
   return "";
 }
 
@@ -1095,11 +1114,53 @@ function avisComptes(avis) {
   if (!avis) return "";
   if (avis.code === "modifie") return `<p class="succes" role="status">Compte modifié.</p>`;
   if (avis.code === "courriel") return `<p class="succes" role="status">Un lien de confirmation est parti à la nouvelle adresse. Le courriel changera quand la personne l’aura confirmé ; l’ancien reste actif d’ici là.</p>`;
-  const verbe = { approuver: "approuvé", refuser: "refusé", revoquer: "révoqué", reactiver: "réactivé", supprimer_compte: "supprimé" }[avis.operation] || "traité";
-  const morceaux = [`${avis.faits} compte${avis.faits > 1 ? "s" : ""} ${verbe}${avis.faits > 1 ? "s" : ""}`];
-  if (avis.ignores) morceaux.push(`${avis.ignores} ignoré${avis.ignores > 1 ? "s" : ""} (statut qui ne s’y prête pas, ou administrateur)`);
+  return avisGroupe(avis, "compte", "statut qui ne s’y prête pas, ou administrateur");
+}
+
+const VERBES_GROUPE = {
+  approuver: "approuvé", refuser: "refusé", revoquer: "révoqué", reactiver: "réactivé", supprimer_compte: "supprimé",
+  revoquer_lien: "révoqué", traiter_signalement: "marqué traité", rouvrir_signalement: "remis à traiter", supprimer_signalement: "retiré",
+};
+
+/* Bilan d’une action groupée, lu dans l’adresse après la redirection. */
+function avisGroupe(avis, unite, raisonIgnore) {
+  if (!avis || avis.code !== "groupe") return "";
+  const pluriel = (n, mot) => `${mot}${n > 1 ? "s" : ""}`;
+  const verbe = VERBES_GROUPE[avis.operation] || "traité";
+  const accord = verbe.split(" ").map((mot, i) => (i === 0 ? pluriel(avis.faits, mot) : mot)).join(" ");
+  const morceaux = [`${avis.faits} ${pluriel(avis.faits, unite)} ${accord}`];
+  if (avis.ignores) morceaux.push(`${avis.ignores} ${pluriel(avis.ignores, "ignoré")} (${raisonIgnore})`);
   if (avis.echecs) morceaux.push(`${avis.echecs} en échec : réessayez`);
   return `<p class="${avis.echecs ? "erreur" : "succes"}" role="${avis.echecs ? "alert" : "status"}">${echapper(morceaux.join(" · "))}.</p>`;
+}
+
+/* Barre d’actions groupées : les cases cochées s’y rattachent par l’attribut form. */
+function barreGroupe({ id, cible, jeton, retour, operations, resume, explication, singulier, pluriel }) {
+  return `<form class="barre-groupe" id="${id}" method="post" action="/admin" data-groupe data-singulier="${echapper(singulier)}" data-pluriel="${echapper(pluriel)}" ${SANS_GESTIONNAIRE}>
+      ${champsCaches(jeton, `<input type="hidden" name="action" value="groupe"><input type="hidden" name="cible" value="${cible}">${champRetour(retour)}`)}
+      <p class="mention" role="status"><span data-selection>Cochez des ${echapper(pluriel)}</span> · ${resume}</p>
+      <label class="case-tout" hidden><input type="checkbox" data-tout ${SANS_GESTIONNAIRE}> Tout sélectionner sur cette page</label>
+      <label class="champ">Pour la sélection
+        <select name="operation" ${SANS_GESTIONNAIRE}>${operations.map(([v, l]) => `<option value="${v}">${l}</option>`).join("")}</select>
+      </label>
+      <details class="confirmer">
+        <summary>Appliquer</summary>
+        <p>L’action choisie s’applique <strong data-nombre>aux ${echapper(pluriel)} cochés</strong>. ${explication}</p>
+        <div class="confirmer-actions">
+          <button class="danger" type="submit">Confirmer</button>
+          <button class="secondaire" type="button" data-annuler>Annuler</button>
+        </div>
+      </details>
+    </form>`;
+}
+
+function navPages(page, pages, url, libelle) {
+  if (pages <= 1) return "";
+  return `<nav class="pagination" aria-label="${libelle}">
+      ${page > 1 ? `<a href="${echapper(url(page - 1))}" rel="prev">Précédent</a>` : `<span aria-disabled="true">Précédent</span>`}
+      <span>Page ${page} sur ${pages}</span>
+      ${page < pages ? `<a href="${echapper(url(page + 1))}" rel="next">Suivant</a>` : `<span aria-disabled="true">Suivant</span>`}
+    </nav>`;
 }
 
 function filtresComptes(c) {
@@ -1175,22 +1236,11 @@ function tableauComptes({ tableau, jeton, retour }) {
       ${c.page < tableau.pages ? `<a href="${echapper(urlComptes(c, { page: c.page + 1 }))}" rel="next">Suivant</a>` : `<span aria-disabled="true">Suivant</span>`}
     </nav>` : "";
   return `<h2>${titre}</h2>
-    <form class="barre-groupe" id="groupe-comptes" method="post" action="/admin" data-groupe ${SANS_GESTIONNAIRE}>
-      ${champsCaches(jeton, `<input type="hidden" name="action" value="groupe">${champRetour(retour)}`)}
-      <p class="mention" role="status"><span data-selection>Cochez des comptes</span> · ${debut} à ${fin} sur ${formaterNombre(tableau.total)}</p>
-      <label class="case-tout" hidden><input type="checkbox" data-tout ${SANS_GESTIONNAIRE}> Tout sélectionner sur cette page</label>
-      <label class="champ">Pour la sélection
-        <select name="operation" ${SANS_GESTIONNAIRE}>${operations.map(([v, l]) => `<option value="${v}">${l}</option>`).join("")}</select>
-      </label>
-      <details class="confirmer">
-        <summary>Appliquer</summary>
-        <p>L’action choisie s’applique <strong data-nombre>aux comptes cochés</strong>. Ceux dont le statut ne s’y prête pas, et les administrateurs pour une révocation ou une suppression, sont ignorés. Une suppression est définitive.</p>
-        <div class="confirmer-actions">
-          <button class="danger" type="submit">Confirmer</button>
-          <button class="secondaire" type="button" data-annuler>Annuler</button>
-        </div>
-      </details>
-    </form>
+    ${barreGroupe({
+      id: "groupe-comptes", cible: "comptes", jeton, retour, operations, singulier: "compte", pluriel: "comptes",
+      resume: `${debut} à ${fin} sur ${formaterNombre(tableau.total)}`,
+      explication: "Ceux dont le statut ne s’y prête pas, et les administrateurs pour une révocation ou une suppression, sont ignorés. Une suppression est définitive.",
+    })}
     <div class="tableau-defilant">
       <table class="tableau tableau-comptes">
         <caption class="sr-only">${titre}, ${formaterNombre(tableau.total)} au total, triés : ${LIBELLES_TRI[c.tri]}</caption>
@@ -1268,37 +1318,22 @@ function panneauFiche({ fiche, jeton, liensCourriel, avis, erreursChamps, saisie
     </section>`;
 }
 
-function ficheLien(lien, jeton, maintenant) {
-  const actif = !lien.revoque_le && lien.expire_le > maintenant;
-  const etat = lien.revoque_le ? "Révoqué" : lien.expire_le <= maintenant ? "Expiré" : "Actif";
-  const action = actif
-    ? `<button class="danger" type="submit" name="action" value="revoquer_lien">Révoquer</button>`
-    : "";
-  return `<article class="fiche">
-    <div class="fiche-texte">
-      <strong>${echapper(lien.libelle || "Sans libellé")}</strong>
-      <span class="meta">${etat} · ${lien.utilisations === 0 ? "Aucune utilisation" : `${echapper(formaterNombre(lien.utilisations))} utilisation${lien.utilisations > 1 ? "s" : ""}`}</span>
-      <time class="meta">Créé le ${echapper(formaterDate(lien.cree_le))}</time>
-      <time class="meta">${lien.revoque_le ? `Révoqué le ${echapper(formaterDate(lien.revoque_le))}` : `Expire le ${echapper(formaterDate(lien.expire_le))}`}</time>
-      ${lien.derniere_utilisation_le ? `<span class="meta">Dernière utilisation : ${echapper(formaterDate(lien.derniere_utilisation_le))}</span>` : ""}
-    </div>
-    ${action ? `<form class="actions" method="post" action="/admin" ${SANS_GESTIONNAIRE}>
-      ${champsCaches(jeton, `<input type="hidden" name="onglet" value="liens"><input type="hidden" name="id" value="${echapper(lien.id)}">`)}
-      ${action}
-    </form>` : ""}
-  </article>`;
+const LIBELLES_ETAT_LIEN = { actif: "Actif", expire: "Expiré", revoque: "Révoqué" };
+
+function urlLiens(c, change = {}) {
+  const x = { ...c, ...change };
+  const p = new URLSearchParams({ onglet: "liens" });
+  if (x.etat) p.set("etat", x.etat);
+  if (x.q) p.set("q", x.q);
+  if (x.page > 1) p.set("page", String(x.page));
+  return `/admin?${p}`;
 }
 
-function panneauLiens({ liens, jeton, lienCree, maintenant }) {
-  const actifs = [];
-  const expires = [];
-  const revoques = [];
-  for (const lien of liens) {
-    if (lien.revoque_le) revoques.push(lien);
-    else if (lien.expire_le <= maintenant) expires.push(lien);
-    else actifs.push(lien);
-  }
-  const bloc = (titre, liste) => `<h2>${titre}</h2>${liste.length ? liste.map((lien) => ficheLien(lien, jeton, maintenant)).join("") : `<p class="vide">Aucun lien dans cette liste.</p>`}`;
+function etatDuLien(lien, maintenant) {
+  return lien.revoque_le ? "revoque" : lien.expire_le <= maintenant ? "expire" : "actif";
+}
+
+function panneauLiens({ tableau, jeton, lienCree, maintenant, avis }) {
   const cree = lienCree ? `<div class="succes" role="status">
       <p><strong>Lien créé.</strong> Il n’est affiché qu’une fois. Copiez-le maintenant.</p>
       <p class="lien-brut" id="lien-cree">${echapper(lienCree.url)}</p>
@@ -1306,8 +1341,7 @@ function panneauLiens({ liens, jeton, lienCree, maintenant }) {
       <p id="retour-copie" role="status"></p>
     </div>` : "";
   const durees = DUREES_LIEN.map((duree, index) => `<label><input type="radio" name="duree" value="${duree.heures}"${index === 0 ? " checked" : ""} required><span>${duree.libelle}</span></label>`).join("");
-  return `${cree}
-    <form method="post" action="/admin" ${SANS_GESTIONNAIRE}>
+  const creation = `<form method="post" action="/admin" ${SANS_GESTIONNAIRE}>
       ${champsCaches(jeton, `<input type="hidden" name="onglet" value="liens"><input type="hidden" name="action" value="creer_lien">`)}
       <fieldset>
         <legend>Durée</legend>
@@ -1322,10 +1356,82 @@ function panneauLiens({ liens, jeton, lienCree, maintenant }) {
         <label class="choix"><input type="radio" name="espace" value="intervenant"><span>Accès intervenant</span></label>
       </fieldset>
       <button type="submit">Créer le lien</button>
-    </form>
-    ${bloc("Liens actifs", actifs)}
-    ${bloc("Liens expirés", expires)}
-    ${bloc("Liens révoqués", revoques)}`;
+    </form>`;
+  const avisPurge = avis?.code === "purge"
+    ? `<p class="succes" role="status">${avis.faits ? `${avis.faits} lien${avis.faits > 1 ? "s" : ""} ancien${avis.faits > 1 ? "s" : ""} effacé${avis.faits > 1 ? "s" : ""}.` : "Aucun lien à purger : rien n’a expiré ni n’a été révoqué depuis plus de 30 jours."}</p>`
+    : "";
+  if (!tableau) return `${cree}${creation}`;
+  if (tableau.erreur) {
+    return `${cree}${creation}<h2>Liens</h2><p class="erreur" role="alert">${messageErreur("liens")}</p><p><a class="lien-bouton secondaire" href="/admin?onglet=liens">Réessayer</a></p>`;
+  }
+  const c = tableau.criteres;
+  const retour = urlLiens(c);
+  const option = (v, l) => `<option value="${v}"${v === c.etat ? " selected" : ""}>${l}</option>`;
+  const filtres = `<form class="filtre filtre-comptes" method="get" action="/admin" ${SANS_GESTIONNAIRE}>
+      <input type="hidden" name="onglet" value="liens">
+      <label class="champ champ-large">Recherche
+        <input name="q" type="search" value="${echapper(c.q)}" maxlength="80" placeholder="Libellé du destinataire" ${SANS_GESTIONNAIRE}>
+      </label>
+      <label class="champ">État
+        <select name="etat" ${SANS_GESTIONNAIRE}>${option("", "Tous")}${Object.entries(LIBELLES_ETAT_LIEN).map(([v, l]) => option(v, `${l}s`)).join("")}</select>
+      </label>
+      <div class="filtre-actions">
+        <button class="secondaire" type="submit">Filtrer</button>
+        ${c.q || c.etat ? `<a class="lien-discret" href="/admin?onglet=liens">Effacer les filtres</a>` : ""}
+      </div>
+    </form>`;
+  const purge = `<form class="purge" method="post" action="/admin" ${SANS_GESTIONNAIRE}>
+      ${champsCaches(jeton, `<input type="hidden" name="onglet" value="liens"><input type="hidden" name="action" value="purger_liens">${champRetour(retour)}`)}
+      <details class="confirmer">
+        <summary>Purger les liens anciens</summary>
+        <p>Efface les liens expirés ou révoqués depuis plus de 30 jours. Ils ne peuvent déjà plus servir ; leur trace reste dans l’audit et le journal.</p>
+        <div class="confirmer-actions">
+          <button class="danger" type="submit">Confirmer la purge</button>
+          <button class="secondaire" type="button" data-annuler>Annuler</button>
+        </div>
+      </details>
+    </form>`;
+  let corps;
+  if (!tableau.liens.length) {
+    corps = `<p class="vide">${c.q || c.etat ? `Aucun lien ne correspond. <a href="/admin?onglet=liens">Effacer les filtres</a>` : "Aucun lien temporaire pour l’instant. Créez-en un avec le formulaire ci-dessus."}</p>`;
+  } else {
+    const debut = (c.page - 1) * LIENS_PAR_PAGE + 1;
+    const fin = debut + tableau.liens.length - 1;
+    const rangees = tableau.liens.map((lien) => {
+      const etat = etatDuLien(lien, maintenant);
+      const libelle = lien.libelle || "Sans libellé";
+      return `<tr>
+        <td class="col-case"><input type="checkbox" name="ids" value="${echapper(lien.id)}" form="groupe-liens" aria-label="Sélectionner ${echapper(libelle)}"${etat === "actif" ? "" : " disabled"} ${SANS_GESTIONNAIRE}></td>
+        <td data-libelle="Libellé"><strong>${echapper(libelle)}</strong></td>
+        <td data-libelle="État"><span class="pastille-statut" data-statut="${{ actif: "approuve", expire: "refuse", revoque: "revoque" }[etat]}">${LIBELLES_ETAT_LIEN[etat]}</span></td>
+        <td data-libelle="Utilisations"><span>${formaterNombre(lien.utilisations)}${lien.derniere_utilisation_le ? `<br><span class="meta">Dernière : ${echapper(formaterDate(lien.derniere_utilisation_le))}</span>` : ""}</span></td>
+        <td data-libelle="Créé">${echapper(formaterDate(lien.cree_le))}</td>
+        <td data-libelle="${lien.revoque_le ? "Révoqué" : "Expire"}">${echapper(formaterDate(lien.revoque_le || lien.expire_le))}</td>
+        <td data-libelle="Action">${etat === "actif" ? `<form method="post" action="/admin" ${SANS_GESTIONNAIRE}>
+          ${champsCaches(jeton, `<input type="hidden" name="onglet" value="liens"><input type="hidden" name="action" value="revoquer_lien"><input type="hidden" name="id" value="${echapper(lien.id)}">${champRetour(retour)}`)}
+          <button class="danger petit" type="submit">Révoquer</button>
+        </form>` : `<span class="meta">—</span>`}</td>
+      </tr>`;
+    }).join("");
+    corps = `${barreGroupe({
+      id: "groupe-liens", cible: "liens", jeton, retour, operations: [["revoquer_lien", "Révoquer"]], singulier: "lien", pluriel: "liens",
+      resume: `${debut} à ${fin} sur ${formaterNombre(tableau.total)}`,
+      explication: "La révocation est immédiate : le lien ne s’ouvre plus. Seuls les liens actifs peuvent être cochés.",
+    })}
+    <div class="tableau-defilant">
+      <table class="tableau tableau-liens">
+        <caption class="sr-only">Liens temporaires, ${formaterNombre(tableau.total)} au total, du plus récent au plus ancien</caption>
+        <thead><tr><th scope="col" class="col-case"><span class="sr-only">Sélection</span></th><th scope="col">Libellé</th><th scope="col">État</th><th scope="col">Utilisations</th><th scope="col">Créé</th><th scope="col">Expire ou révoqué</th><th scope="col"><span class="sr-only">Action</span></th></tr></thead>
+        <tbody>${rangees}</tbody>
+      </table>
+    </div>
+    ${navPages(c.page, tableau.pages, (page) => urlLiens(c, { page }), "Pages des liens")}`;
+  }
+  return `${cree}${avisGroupe(avis, "lien", "déjà expiré ou révoqué")}${avisPurge}${creation}
+    <h2>Liens</h2>
+    ${filtres}
+    ${purge}
+    ${corps}`;
 }
 
 const NOMS_FOURNISSEUR = { freescout: "FreeScout", courriel: "FreeScout par courriel" };
@@ -1340,11 +1446,23 @@ function blocJournalTechnique(journal) {
   return `<div class="fiche-journal"><h3>Journal technique</h3><pre>${echapper(texte)}</pre></div>`;
 }
 
-function panneauSignalements(signalements, jeton) {
+function urlSignalements(c, change = {}) {
+  const x = { ...c, ...change };
+  const p = new URLSearchParams({ onglet: "signalements" });
+  if (x.etat && x.etat !== "a_traiter") p.set("etat", x.etat);
+  if (x.genre) p.set("genre", x.genre);
+  if (x.q) p.set("q", x.q);
+  if (x.page > 1) p.set("page", String(x.page));
+  return `/admin?${p}`;
+}
 
-  const liste = Array.isArray(signalements) ? signalements : [];
-  const bogues = liste.filter((entree) => entree.genre === "bogue");
-  const autres = liste.filter((entree) => entree.genre === "autre");
+function panneauSignalements({ tableau, jeton, avis }) {
+  if (!tableau) return "";
+  if (tableau.erreur) {
+    return `<p class="erreur" role="alert">${messageErreur("signalements")}</p><p><a class="lien-bouton secondaire" href="/admin?onglet=signalements">Réessayer</a></p>`;
+  }
+  const c = tableau.criteres;
+  const retour = urlSignalements(c);
   const externe = (entree) => {
     if (!entree.fournisseur) return "";
     const nom = echapper(NOMS_FOURNISSEUR[entree.fournisseur] || entree.fournisseur);
@@ -1356,20 +1474,25 @@ function panneauSignalements(signalements, jeton) {
     const capture = entree.a_capture
       ? `<a class="fiche-capture" href="/admin/capture?id=${encodeURIComponent(entree.id)}" target="_blank" rel="noopener"><img src="/admin/capture?id=${encodeURIComponent(entree.id)}" alt="Capture de l’écran jointe au signalement, contenus privés brouillés" loading="lazy"></a>`
       : "";
-    const journal = blocJournalTechnique(entree.journal);
-    return `<div class="fiche-pieces">${capture}${journal}</div>`;
+    return `<div class="fiche-pieces">${capture}${blocJournalTechnique(entree.journal)}</div>`;
   };
-  const carte = (entree) => `<article class="fiche">
+  const carte = (entree) => {
+    const titre = entree.types || entree.famille || "Précision";
+    return `<article class="fiche fiche-signalement">
     <div class="fiche-entete">
+      <input class="case-fiche" type="checkbox" name="ids" value="${echapper(entree.id)}" form="groupe-signalements" aria-label="Sélectionner : ${echapper(titre)}" ${SANS_GESTIONNAIRE}>
       <div class="fiche-texte">
-        <strong>${echapper(entree.types || entree.famille || "Précision")}</strong>
-        <span class="meta">${entree.ecran ? `${echapper(entree.ecran)} · ` : ""}${echapper(formaterDate(entree.cree_le))}</span>
+        <strong>${echapper(titre)}</strong>
+        <span class="meta"><span class="pastille-statut" data-statut="${entree.traite_le ? "approuve" : "en_attente"}">${entree.traite_le ? "Traité" : "À traiter"}</span> ${entree.genre === "autre" ? "Suggestion « Autre »" : "Problème"} · ${entree.ecran ? `${echapper(entree.ecran)} · ` : ""}${echapper(formaterDate(entree.cree_le))}</span>
         ${externe(entree)}
         ${entree.precision ? `<p>${echapper(entree.precision)}</p>` : ""}
         ${entree.description ? `<p>${echapper(entree.description)}</p>` : ""}
       </div>
       <form class="actions" method="post" action="/admin" ${SANS_GESTIONNAIRE}>
-        ${champsCaches(jeton, `<input type="hidden" name="onglet" value="signalements"><input type="hidden" name="id" value="${echapper(entree.id)}">`)}
+        ${champsCaches(jeton, `<input type="hidden" name="onglet" value="signalements"><input type="hidden" name="id" value="${echapper(entree.id)}">${champRetour(retour)}`)}
+        ${entree.traite_le
+          ? `<button class="secondaire" type="submit" name="action" value="rouvrir_signalement">Remettre à traiter</button>`
+          : `<button type="submit" name="action" value="traiter_signalement">Marquer traité</button>`}
         <details class="confirmer">
           <summary>Retirer</summary>
           <p>Ce signalement, sa capture et son journal technique seront effacés. Cette action est définitive.</p>
@@ -1382,10 +1505,47 @@ function panneauSignalements(signalements, jeton) {
     </div>
     ${pieces(entree)}
   </article>`;
-  const bloc = (titre, items, vide) => `<h2>${titre}</h2>${items.length ? items.map(carte).join("") : `<p class="vide">${vide}</p>`}`;
-  return `<p class="mention">Les signalements et les précisions « Autre » servent à ajuster les choix de la plateforme. Aucun mot de passe n’y figure. Une capture d’écran jointe a ses contenus privés brouillés avant l’envoi, et le journal technique ne contient rien de personnel.</p>
-    ${bloc("Signalements de problème", bogues, "Aucun signalement pour le moment.")}
-    ${bloc("Suggestions « Autre »", autres, "Aucune suggestion « Autre » pour le moment.")}`;
+  };
+  const pistes = [["a_traiter", `À traiter (${formaterNombre(tableau.aTraiter)})`], ["traite", "Traités"], ["tous", "Tous"]]
+    .map(([etat, libelle]) => `<a href="${echapper(urlSignalements(c, { etat, page: 1 }))}"${c.etat === etat ? ` aria-current="page"` : ""}>${libelle}</a>`).join("");
+  const option = (v, l) => `<option value="${v}"${v === c.genre ? " selected" : ""}>${l}</option>`;
+  const filtres = `<form class="filtre filtre-comptes" method="get" action="/admin" ${SANS_GESTIONNAIRE}>
+      <input type="hidden" name="onglet" value="signalements">
+      <input type="hidden" name="etat" value="${c.etat}">
+      <label class="champ champ-large">Recherche
+        <input name="q" type="search" value="${echapper(c.q)}" maxlength="80" placeholder="Écran, type ou description" ${SANS_GESTIONNAIRE}>
+      </label>
+      <label class="champ">Genre
+        <select name="genre" ${SANS_GESTIONNAIRE}>${option("", "Tous")}${option("bogue", "Problèmes")}${option("autre", "Suggestions « Autre »")}</select>
+      </label>
+      <div class="filtre-actions">
+        <button class="secondaire" type="submit">Filtrer</button>
+        ${c.q || c.genre ? `<a class="lien-discret" href="${echapper(urlSignalements({ etat: c.etat, page: 1 }))}">Effacer les filtres</a>` : ""}
+      </div>
+    </form>`;
+  let corps;
+  if (!tableau.signalements.length) {
+    const vide = c.q || c.genre
+      ? `Aucun signalement ne correspond. <a href="${echapper(urlSignalements({ etat: c.etat, page: 1 }))}">Effacer les filtres</a>`
+      : c.etat === "a_traiter" ? "Rien à traiter pour le moment." : c.etat === "traite" ? "Aucun signalement traité." : "Aucun signalement pour le moment.";
+    corps = `<p class="vide">${vide}</p>`;
+  } else {
+    const debut = (c.page - 1) * SIGNALEMENTS_PAR_PAGE + 1;
+    const fin = debut + tableau.signalements.length - 1;
+    corps = `${barreGroupe({
+      id: "groupe-signalements", cible: "signalements", jeton, retour, singulier: "signalement", pluriel: "signalements",
+      operations: [["traiter_signalement", "Marquer traité"], ["rouvrir_signalement", "Remettre à traiter"], ["supprimer_signalement", "Retirer définitivement"]],
+      resume: `${debut} à ${fin} sur ${formaterNombre(tableau.total)}`,
+      explication: "Ceux déjà dans l’état demandé sont ignorés. Un retrait efface aussi la capture et le journal technique : il est définitif.",
+    })}
+    ${tableau.signalements.map(carte).join("")}
+    ${navPages(c.page, tableau.pages, (page) => urlSignalements(c, { page }), "Pages des signalements")}`;
+  }
+  return `${avisGroupe(avis, "signalement", "déjà dans cet état")}
+    <p class="mention">Les signalements et les précisions « Autre » servent à ajuster les choix de la plateforme. Aucun mot de passe n’y figure. Une capture d’écran jointe a ses contenus privés brouillés avant l’envoi, et le journal technique ne contient rien de personnel.</p>
+    <nav class="pistes" aria-label="Suivi des signalements">${pistes}</nav>
+    ${filtres}
+    ${corps}`;
 }
 
 function panneauJournal({ journal, categorie, billets = [] }) {
@@ -1583,6 +1743,8 @@ export function htmlEspaceAdmin({
   codeComptoir = "",
   audit = null,
   tableau = null,
+  tableauLiens = null,
+  tableauSignalements = null,
   fiche = null,
   avis = null,
   erreursChamps = null,
@@ -1631,10 +1793,10 @@ export function htmlEspaceAdmin({
     : "";
   const alerte = texte ? `<p class="erreur" role="alert">${texte}</p>` : blocCode || (reussite ? `<p class="succes" role="status">${reussite}</p>` : "");
   let panneau = "";
-  if (courant === "liens") panneau = panneauLiens({ liens, jeton: session.csrf, lienCree, maintenant });
+  if (courant === "liens") panneau = panneauLiens({ tableau: tableauLiens, jeton: session.csrf, lienCree, maintenant, avis });
   else if (courant === "journal") panneau = panneauJournal({ journal, categorie, billets });
   else if (courant === "audit") panneau = panneauAudit(audit);
-  else if (courant === "signalements") panneau = panneauSignalements(signalements, session.csrf);
+  else if (courant === "signalements") panneau = panneauSignalements({ tableau: tableauSignalements, jeton: session.csrf, avis });
   else if (courant === "reglages") panneau = panneauReglages({ reglages, jeton: session.csrf, cycle, organismeCourant });
   else panneau = panneauComptes({ comptes, tableau, fiche, jeton: session.csrf, comptesIndisponibles, liensCourriel, avis, erreursChamps, saisie });
   const corps = `<div class="cadre avec-menu">

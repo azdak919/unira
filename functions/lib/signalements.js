@@ -40,7 +40,32 @@ function normaliser(ligne) {
     journal: analyserJournal(ligne.journal),
     fournisseur: ligne.fournisseur == null ? "" : String(ligne.fournisseur),
     reference: ligne.reference == null ? "" : String(ligne.reference),
+    traite_le: ligne.traite_le == null || ligne.traite_le === "" ? null : Number(ligne.traite_le),
   };
+}
+
+export const SIGNALEMENTS_PAR_PAGE = 20;
+const ETATS_SIGNALEMENT = ["a_traiter", "traite", "tous"];
+
+/* Filtres de l’adresse. Par défaut : les signalements à traiter. */
+export function criteresSignalements(params) {
+  const lu = (cle) => String(params?.get?.(cle) ?? "").trim();
+  const page = Number.parseInt(lu("page"), 10);
+  return {
+    genre: GENRES.has(lu("genre")) ? lu("genre") : "",
+    etat: ETATS_SIGNALEMENT.includes(lu("etat")) ? lu("etat") : "a_traiter",
+    q: lu("q").replace(/\s+/g, " ").slice(0, 80),
+    page: Number.isFinite(page) && page > 0 && page < 10_000 ? page : 1,
+  };
+}
+
+function correspond(entree, c) {
+  if (c.genre && entree.genre !== c.genre) return false;
+  if (c.etat === "a_traiter" && entree.traite_le) return false;
+  if (c.etat === "traite" && !entree.traite_le) return false;
+  if (!c.q) return true;
+  const texte = [entree.ecran, entree.famille, entree.types, entree.precision, entree.description].join(" ").toLocaleLowerCase("fr-CA");
+  return texte.includes(c.q.toLocaleLowerCase("fr-CA"));
 }
 
 function purger(liste) {
@@ -70,6 +95,20 @@ function memoire(liste) {
     },
     async lister() {
       return [...liste].sort((a, b) => b.cree_le - a.cree_le).slice(0, 80).map(normaliser);
+    },
+    async chercher(c, parPage) {
+      const tous = [...liste].sort((a, b) => b.cree_le - a.cree_le).map(normaliser).filter((e) => correspond(e, c));
+      const aTraiter = liste.filter((e) => !e.traite_le).length;
+      return { signalements: tous.slice((c.page - 1) * parPage, c.page * parPage), total: tous.length, aTraiter };
+    },
+    async parId(id) {
+      return normaliser(liste.find((e) => e.id === id));
+    },
+    async marquer(id, quand) {
+      const ligne = liste.find((e) => e.id === id);
+      if (!ligne) return false;
+      ligne.traite_le = quand;
+      return true;
     },
     async capture(id) {
       const ligne = liste.find((entree) => entree.id === id);
@@ -128,12 +167,41 @@ function d1(db) {
     },
     async lister() {
       const resultat = await db.prepare(
-        `SELECT s.id, s.cree_le, s.genre, s.ecran, s.famille, s.types, s.precision, s.description,
+        `SELECT s.id, s.cree_le, s.genre, s.ecran, s.famille, s.types, s.precision, s.description, s.traite_le,
                 (p.capture IS NOT NULL) AS a_capture, p.journal, p.fournisseur, p.reference
          FROM signalements s LEFT JOIN signalements_pieces p ON p.id = s.id
          ORDER BY s.cree_le DESC LIMIT 80`,
       ).all();
       return (resultat?.results ?? []).map(normaliser);
+    },
+    async chercher(c, parPage) {
+      const where = [];
+      const params = [];
+      if (c.genre) { where.push("s.genre = ?"); params.push(c.genre); }
+      if (c.etat === "a_traiter") where.push("s.traite_le IS NULL");
+      if (c.etat === "traite") where.push("s.traite_le IS NOT NULL");
+      if (c.q) {
+        where.push("LOWER(COALESCE(s.ecran, '') || ' ' || COALESCE(s.famille, '') || ' ' || COALESCE(s.types, '') || ' ' || COALESCE(s.precision, '') || ' ' || COALESCE(s.description, '')) LIKE ? ESCAPE '\\'");
+        params.push(`%${c.q.toLowerCase().replace(/[\\%_]/g, (x) => `\\${x}`)}%`);
+      }
+      const clause = where.length ? `WHERE ${where.join(" AND ")}` : "";
+      const total = await db.prepare(`SELECT COUNT(*) AS n FROM signalements s ${clause}`).bind(...params).first();
+      const attente = await db.prepare("SELECT COUNT(*) AS n FROM signalements WHERE traite_le IS NULL").first();
+      const r = await db.prepare(
+        `SELECT s.id, s.cree_le, s.genre, s.ecran, s.famille, s.types, s.precision, s.description, s.traite_le,
+                (p.capture IS NOT NULL) AS a_capture, p.journal, p.fournisseur, p.reference
+         FROM signalements s LEFT JOIN signalements_pieces p ON p.id = s.id
+         ${clause} ORDER BY s.cree_le DESC, s.id DESC LIMIT ? OFFSET ?`,
+      ).bind(...params, parPage, (c.page - 1) * parPage).all();
+      return { signalements: (r?.results ?? []).map(normaliser), total: Number(total?.n) || 0, aTraiter: Number(attente?.n) || 0 };
+    },
+    async parId(id) {
+      return normaliser(await db.prepare("SELECT id, cree_le, genre, ecran, famille, types, precision, description, traite_le FROM signalements WHERE id = ?").bind(id).first());
+    },
+    async marquer(id, quand) {
+      const r = await db.prepare("UPDATE signalements SET traite_le = ? WHERE id = ?").bind(quand, id).run();
+      const n = r?.meta?.changes ?? r?.changes;
+      return Number.isFinite(n) ? n > 0 : true;
     },
     async capture(id) {
       const ligne = await db.prepare("SELECT capture, capture_type FROM signalements_pieces WHERE id = ?").bind(id).first();
@@ -141,7 +209,7 @@ function d1(db) {
     },
     async retirer(id) {
       const ligne = await db.prepare(
-        `SELECT s.id, s.cree_le, s.genre, s.ecran, s.famille, s.types, s.precision, s.description,
+        `SELECT s.id, s.cree_le, s.genre, s.ecran, s.famille, s.types, s.precision, s.description, s.traite_le,
                 (p.capture IS NOT NULL) AS a_capture, p.journal, p.fournisseur, p.reference
          FROM signalements s LEFT JOIN signalements_pieces p ON p.id = s.id
          WHERE s.id = ?`,
@@ -221,6 +289,42 @@ export async function retirerSignalement(env, id) {
     const entree = await (await stock(env)).retirer(String(id));
     if (!entree) return { ok: false, erreur: "introuvable" };
     return { ok: true, entree };
+  } catch {
+    return { ok: false, erreur: "indisponible" };
+  }
+}
+
+/* Filtrée et paginée côté serveur ; une page hors limite ramène à la dernière. */
+export async function chercherSignalements(env, criteres) {
+  try {
+    const st = await stock(env);
+    let r = await st.chercher(criteres, SIGNALEMENTS_PAR_PAGE);
+    const pages = Math.max(1, Math.ceil(r.total / SIGNALEMENTS_PAR_PAGE));
+    if (criteres.page > pages) {
+      criteres = { ...criteres, page: pages };
+      r = await st.chercher(criteres, SIGNALEMENTS_PAR_PAGE);
+    }
+    return { ...r, criteres, pages };
+  } catch {
+    return { erreur: true, signalements: [], total: 0, aTraiter: 0, criteres, pages: 1 };
+  }
+}
+
+export async function lireSignalement(env, id) {
+  if (!/^[0-9a-f-]{36}$/i.test(String(id ?? ""))) return null;
+  try {
+    return await (await stock(env)).parId(String(id));
+  } catch {
+    return null;
+  }
+}
+
+// traite = true : marqué traité maintenant ; false : remis « à traiter ».
+export async function marquerSignalement(env, id, traite, maintenant = Date.now()) {
+  if (!/^[0-9a-f-]{36}$/i.test(String(id ?? ""))) return { ok: false, erreur: "introuvable" };
+  try {
+    const ok = await (await stock(env)).marquer(String(id), traite ? maintenant : null);
+    return ok ? { ok: true } : { ok: false, erreur: "introuvable" };
   } catch {
     return { ok: false, erreur: "indisponible" };
   }

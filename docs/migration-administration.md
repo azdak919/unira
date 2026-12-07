@@ -47,6 +47,12 @@ vers le serveur au Québec (PostgreSQL, application Unira ; voir CHANTIERS.md, �
 - **Fiche** (`?compte=<id>`) : toutes les actions du compte, modification du prénom, du nom de famille et de l’identifiant, journal du compte. Règles partagées navigateur/serveur dans `js/regles-compte-admin.js` ; le serveur revalide et renvoie les erreurs champ par champ (400, saisie conservée). Un courriel requis (intervenant, organisme) change seulement après confirmation par lien à la nouvelle adresse ; l’ancien reste actif d’ici là.
   - *Migration :* verrou optimiste (`modifie_le` en champ caché) pour deux admins qui modifient la même fiche ; aviser l’ancienne adresse du changement.
 
-## Modules à venir
+## Module 4 — Liens, signalements, réglages (PR « Administration : liens et signalements en tableau »)
 
-4. **Liens, signalements, réglages** : mêmes composants de tableau.
+- **Liens temporaires** : `criteresLiens()` puis `chercherLiens()` (`functions/lib/liens.js`). État (actif, expiré, révoqué), recherche dans le libellé (`LIKE` échappé), 25 par page. Plus de plafond de 100 lignes. Révocation unitaire ou en lot (liens actifs seulement).
+  - **Purge** (`purger_liens`, avec confirmation) : efface les liens expirés ou révoqués depuis plus de 30 jours (`DELAI_PURGE_LIENS`). La trace reste dans l’audit et le journal d’activité. Une purge vide n’est pas notée.
+  - *Migration :* purge par tâche planifiée quotidienne ; index `(revoque_le, expire_le)`.
+- **Signalements** : colonne `traite_le` (`schema/011_signalements_statut.sql`, ajoutée à la volée). `NULL` veut dire à traiter. Vue par défaut : « À traiter », avec un compteur. Filtres : genre et recherche. 20 par page. Actions unitaires et en lot : marquer traité, remettre à traiter, retirer. Chaque changement est audité (état avant → après).
+  - *Migration :* remplacer `traite_le` par un vrai suivi (assigné à, statut, commentaire) ou par la file du service de billets (FreeScout) ; garder les captures hors base (stockage objet chiffré).
+- **Réglages** : l’enregistrement des délais d’inactivité (`enregistrer_cycle`) entre dans l’audit, avec seulement les champs modifiés.
+- **Actions groupées** : `action=groupe&cible=comptes|liens|signalements`. Chaque cible a sa liste blanche d’opérations et sa garde (`GROUPES` dans `admin-actions.js`). Chaque élément repasse par `appliquerActionAdmin`, avec une ligne d’audit par élément.

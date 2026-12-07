@@ -81,6 +81,21 @@ function liensMemoire(map) {
     async lister() {
       return [...map.values()].map(normaliser).sort((a, b) => b.cree_le - a.cree_le).slice(0, 100);
     },
+    async chercher(c, maintenant, parPage) {
+      const q = c.q.toLocaleLowerCase("fr-CA");
+      const tous = [...map.values()].map(normaliser)
+        .filter((l) => !c.etat || etatLien(l, maintenant) === c.etat)
+        .filter((l) => !q || l.libelle.toLocaleLowerCase("fr-CA").includes(q))
+        .sort((a, b) => b.cree_le - a.cree_le || b.id.localeCompare(a.id));
+      return { liens: tous.slice((c.page - 1) * parPage, c.page * parPage), total: tous.length };
+    },
+    async purger(seuil) {
+      let n = 0;
+      for (const [id, l] of map) {
+        if ((l.revoque_le && l.revoque_le < seuil) || (!l.revoque_le && l.expire_le < seuil)) { map.delete(id); n += 1; }
+      }
+      return n;
+    },
   };
 }
 
@@ -118,7 +133,65 @@ function liensD1(db) {
       ).all();
       return (resultat?.results ?? []).map(normaliser);
     },
+    async chercher(c, maintenant, parPage) {
+      const where = [];
+      const params = [];
+      if (c.etat === "actif") { where.push("revoque_le IS NULL AND expire_le > ?"); params.push(maintenant); }
+      if (c.etat === "expire") { where.push("revoque_le IS NULL AND expire_le <= ?"); params.push(maintenant); }
+      if (c.etat === "revoque") where.push("revoque_le IS NOT NULL");
+      if (c.q) {
+        where.push("LOWER(COALESCE(libelle, '')) LIKE ? ESCAPE '\\'");
+        params.push(`%${c.q.toLowerCase().replace(/[\\%_]/g, (x) => `\\${x}`)}%`);
+      }
+      const clause = where.length ? `WHERE ${where.join(" AND ")}` : "";
+      const total = await db.prepare(`SELECT COUNT(*) AS n FROM liens_temporaires ${clause}`).bind(...params).first();
+      const r = await db.prepare(`SELECT ${COLONNES} FROM liens_temporaires ${clause} ORDER BY cree_le DESC, id DESC LIMIT ? OFFSET ?`)
+        .bind(...params, parPage, (c.page - 1) * parPage).all();
+      return { liens: (r?.results ?? []).map(normaliser), total: Number(total?.n) || 0 };
+    },
+    async purger(seuil) {
+      const r = await db.prepare(
+        "DELETE FROM liens_temporaires WHERE (revoque_le IS NOT NULL AND revoque_le < ?) OR (revoque_le IS NULL AND expire_le < ?)",
+      ).bind(seuil, seuil).run();
+      return changements(r) ?? 0;
+    },
   };
+}
+
+export const LIENS_PAR_PAGE = 25;
+// Un lien expiré ou révoqué depuis plus de 30 jours n’a plus d’usage : la purge l’efface.
+export const DELAI_PURGE_LIENS = 30 * 24 * 60 * 60 * 1000;
+const ETATS_LIEN = ["actif", "expire", "revoque"];
+
+export function etatLien(lien, maintenant) {
+  if (lien.revoque_le) return "revoque";
+  return lien.expire_le <= maintenant ? "expire" : "actif";
+}
+
+export function criteresLiens(params) {
+  const lu = (cle) => String(params?.get?.(cle) ?? "").trim();
+  const page = Number.parseInt(lu("page"), 10);
+  return {
+    etat: ETATS_LIEN.includes(lu("etat")) ? lu("etat") : "",
+    q: lu("q").replace(/\s+/g, " ").slice(0, 80),
+    page: Number.isFinite(page) && page > 0 && page < 10_000 ? page : 1,
+  };
+}
+
+/* Liste filtrée et paginée côté serveur ; une page hors limite ramène à la dernière. */
+export async function chercherLiens(env, criteres, maintenant = Date.now()) {
+  try {
+    const { stock } = await stockLiens(env);
+    let r = await stock.chercher(criteres, maintenant, LIENS_PAR_PAGE);
+    const pages = Math.max(1, Math.ceil(r.total / LIENS_PAR_PAGE));
+    if (criteres.page > pages) {
+      criteres = { ...criteres, page: pages };
+      r = await stock.chercher(criteres, maintenant, LIENS_PAR_PAGE);
+    }
+    return { ...r, criteres, pages };
+  } catch {
+    return { erreur: true, liens: [], total: 0, criteres, pages: 1 };
+  }
 }
 
 export async function stockLiens(env) {

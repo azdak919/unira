@@ -13,7 +13,7 @@ import { creerDefi, verifierSolution } from "./lib/altcha.js";
 import { amorcer, confirmerAmorce, ouvrirPreuveAmorce, verifierAmorce, doubleFacteurActive, doubleFacteurExigee, empreinteCodeSecours, enregistrementTotp, genererCodesSecours, verifierSecondFacteur } from "./lib/double-facteur.js";
 import { lireJournal, noterJournal, sujetIdentifiable } from "./lib/journal.js";
 import { lireCompte, noterCompte } from "./lib/journal-compte.js";
-import { autoriserLien, lireLiens } from "./lib/liens.js";
+import { autoriserLien, chercherLiens, criteresLiens, lireLiens } from "./lib/liens.js";
 import { creerAntiRejeu, creerLimiteur } from "./lib/limite.js";
 import { modeStockageAdmin } from "./lib/migration-admin.js";
 import { comparerHmac, forceSuffisante, identifiantRecevable, normaliserIdentifiant, scellerEmpreinte, selFactice, selValide, validerDemande, ITERATIONS } from "./lib/mots-de-passe.js";
@@ -25,7 +25,7 @@ import { espaceDuRole } from "./lib/roles.js";
 import { CORPS_OCTETS_MAX, traiterBillet } from "./lib/billets.js";
 import { deposerBilletSupport, lireDateCalendrier, listerBilletsPourIntervenant, listerBilletsSupport } from "./lib/billets-support.js";
 import { emettreCodeParIntervenant } from "./lib/code-reinitialisation.js";
-import { lireCapture, lireSignalements } from "./lib/signalements.js";
+import { chercherSignalements, criteresSignalements, lireCapture, lireSignalements } from "./lib/signalements.js";
 import { COMPTES_PAR_PAGE, baseReliee, creerStockage, criteresComptes } from "./lib/stockage.js";
 
 const NOM_COOKIE = "unira_session";
@@ -1689,6 +1689,9 @@ async function traiterAdmin(contexte) {
     const g = resultat.groupe;
     for (const [cle, valeur] of [["avis", "groupe"], ["op", g.operation], ["faits", g.faits], ["ignores", g.ignores], ["echecs", g.echecs]]) retour.searchParams.set(cle, String(valeur));
     // Supprimés : la page courante peut ne plus exister ; le rendu ramène à la dernière.
+  } else if (Number.isInteger(resultat.purge)) {
+    retour.searchParams.set("avis", "purge");
+    retour.searchParams.set("faits", String(resultat.purge));
   } else if (resultat.modifie === "fait" || resultat.modifie === "courriel") {
     retour.searchParams.set("avis", resultat.modifie === "courriel" ? "courriel" : "modifie");
   }
@@ -1844,7 +1847,9 @@ async function renduAdmin(env, session, url, extra = {}) {
     }
   }
   const p = url.searchParams;
-  const avis = ["groupe", "modifie", "courriel"].includes(p.get("avis"))
+  const tableauLiens = onglet === "liens" ? await chercherLiens(env, criteresLiens(p)) : null;
+  const tableauSignalements = onglet === "signalements" ? await chercherSignalements(env, criteresSignalements(p)) : null;
+  const avis = ["groupe", "modifie", "courriel", "purge"].includes(p.get("avis"))
     ? { code: p.get("avis"), operation: p.get("op") || "", faits: Number(p.get("faits")) || 0, ignores: Number(p.get("ignores")) || 0, echecs: Number(p.get("echecs")) || 0 }
     : null;
   const [liens, journal, reglages, mode, signalements, liensCourriel, cycleBrut, billets] = await Promise.all([
@@ -1875,6 +1880,8 @@ async function renduAdmin(env, session, url, extra = {}) {
       statut: url.searchParams.get("statut") || "",
     },
     lienCree: extra.lienCree || null,
+    tableauLiens,
+    tableauSignalements,
     succes: extra.reinitialise || (extra.supprime ? "supprime" : ""),
     codeComptoir: extra.codeComptoir || "",
     audit,

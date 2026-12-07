@@ -224,6 +224,8 @@
   function brancherGroupe() {
     var form = document.querySelector("[data-groupe]");
     if (!form || form.dataset.branche) return;
+    var un = form.dataset.singulier || "élément";
+    var des = form.dataset.pluriel || "éléments";
     form.dataset.branche = "1";
     var cases = Array.prototype.slice.call(document.querySelectorAll('input[name="ids"][form="' + form.id + '"]'));
     var tout = document.querySelector("[data-tout]");
@@ -232,8 +234,8 @@
     var confirmer = form.querySelector(".confirmer-actions button.danger");
     function maj() {
       var n = cases.filter(function (c) { return c.checked; }).length;
-      if (annonce) annonce.textContent = n ? n + (n > 1 ? " comptes sélectionnés" : " compte sélectionné") : "Aucun compte sélectionné";
-      if (nombre) nombre.textContent = n ? "à " + n + (n > 1 ? " comptes" : " compte") : "à aucun compte : cochez-en d’abord";
+      if (annonce) annonce.textContent = n ? n + " " + (n > 1 ? des + " sélectionnés" : un + " sélectionné") : "Aucun " + un + " sélectionné";
+      if (nombre) nombre.textContent = n ? "à " + n + " " + (n > 1 ? des : un) : "à aucun " + un + " : cochez-en d’abord";
       if (confirmer) confirmer.disabled = n === 0;
       if (tout) {
         tout.checked = n > 0 && n === cases.length;
