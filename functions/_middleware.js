@@ -1692,7 +1692,10 @@ async function traiterAdmin(contexte) {
   } else if (resultat.modifie === "fait" || resultat.modifie === "courriel") {
     retour.searchParams.set("avis", resultat.modifie === "courriel" ? "courriel" : "modifie");
   }
-  return prolonger(redirection(`${retour.pathname}${retour.search}`, null, 303));
+  // Réglages : on revient sur l’organisme qu’on venait d’enregistrer.
+  retour.searchParams.delete("organisme");
+  const organisme = onglet === "reglages" && resultat.organisme ? `${retour.search ? "&" : "?"}organisme=${encodeURIComponent(resultat.organisme)}` : "";
+  return prolonger(redirection(`${retour.pathname}${retour.search}${organisme}`, null, 303));
 }
 
 async function reponseReglagesDemo(request, env) {
@@ -1886,6 +1889,7 @@ async function renduAdmin(env, session, url, extra = {}) {
     categorie: onglet === "journal" ? categorie : "",
     vues: Boolean(extra.vues),
     cycle,
+    organismeCourant: url.searchParams.get("organisme") || "",
   }), statut);
 }
 
