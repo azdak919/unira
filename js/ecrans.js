@@ -696,7 +696,7 @@ export function htmlMessagerie(personne, etat) {
     return `<li><a class="conversation-ligne${conversation.id === active?.id ? " active" : ""}" href="#/membre/messages/textos/${echapper(conversation.id)}"${conversation.id === active?.id ? ` aria-current="true"` : ""}><span class="avatar" aria-hidden="true">${echapper(initiales(conversation.nom))}</span><span class="conversation-nom"><strong>${echapper(conversation.nom)}</strong>${confiance ? htmlEtiquetteConfiance() : ""}<time>${dernier ? echapper(formaterDateCourte(dernier.date)) : ""}</time></span><span class="conversation-bas"><small class="conversation-apercu">${apercu}</small>${badge}</span></a></li>`;
   }).join("");
   if (typeof etat === "object" && etat?.mobile) return htmlMessagerieMateriel({ conversations, active, nouveau, contacts });
-  let fil = `<p class="empty-state">Choisissez une conversation, ou écrivez un nouveau message.</p>`;
+  let fil = `<p class="empty-state">Choisissez une conversation.</p>`;
   if (nouveau) fil = formulaireNouveauMessage(contacts, nouveau.contactId || "");
   else if (active) {
     const tries = [...active.messages].sort((a, b) => `${a.date}T${a.heure}`.localeCompare(`${b.date}T${b.heure}`));

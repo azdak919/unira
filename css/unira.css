@@ -451,15 +451,10 @@ a.appli:active .appli-icone { background: var(--muted); }
   padding: 1.5rem clamp(0.75rem, 4vw, 2rem) calc(var(--reserve-quitter) + 0.75rem);
 }
 
-body[data-ecran="messages"] #admin-main {
+body[data-ecran="messages"] #admin-main,
+body[data-ecran="agenda"] #admin-main {
   display: flex;
   flex-direction: column;
-}
-
-body[data-ecran="messages"] .courriel-app,
-body[data-ecran="messages"] .messagerie-cadre {
-  flex: 1 1 auto;
-  min-height: min(34rem, calc(100dvh - 14rem - var(--reserve-quitter)));
 }
 
 #admin-main:focus { outline: none; }
@@ -2879,7 +2874,7 @@ html.dark .acces-attente { background: #4a3410; color: #fde68a; }
   flex-direction: column;
   gap: 0.75rem;
   min-width: 0;
-  min-height: 24rem;
+  min-height: 0;
 }
 
 .courriel-barre,
@@ -3014,14 +3009,16 @@ html.dark .acces-attente { background: #4a3410; color: #fde68a; }
   display: flex;
   flex-direction: column;
   min-width: 0;
-  min-height: 24rem;
+  min-height: 0;
+  flex: 1 1 auto;
 }
 .messagerie-app {
   display: grid;
   gap: 0.75rem;
   align-items: stretch;
   min-width: 0;
-  min-height: 24rem;
+  min-height: 0;
+  flex: 1 1 auto;
 }
 .conversations-colonne { display: flex; flex-direction: column; min-height: 0; }
 .messagerie-outils { padding: 0.75rem 0.75rem 0.125rem; }
@@ -3182,10 +3179,11 @@ html.dark .acces-attente { background: #4a3410; color: #fde68a; }
   .courriel-corps {
     grid-template-columns: minmax(20rem, 34%) minmax(0, 1fr);
     align-items: stretch;
-    min-height: 28rem;
+    min-height: 0;
+    flex: 1 1 auto;
   }
   .courriel-liste,
-  .courriel-lecture { overflow: auto; max-height: calc(100dvh - 19rem - var(--reserve-quitter)); scroll-padding-bottom: var(--reserve-quitter); }
+  .courriel-lecture { overflow: auto; min-height: 0; max-height: none; scroll-padding-bottom: var(--reserve-quitter); }
   .courriel-app.est-lecture .courriel-barre { display: flex; }
   .courriel-app.est-lecture .courriel-liste { display: block; }
   .courriel-app:not(.est-lecture) .courriel-lecture { display: flex; flex-direction: column; }
@@ -3193,10 +3191,10 @@ html.dark .acces-attente { background: #4a3410; color: #fde68a; }
 }
 
 @container messagerie (min-width: 42rem) {
-  .messagerie-app { grid-template-columns: minmax(18rem, 26rem) minmax(0, 1fr); min-height: 32rem; }
+  .messagerie-app { grid-template-columns: minmax(18rem, 26rem) minmax(0, 1fr); min-height: 0; height: 100%; }
   .conversations-colonne,
-  .fil-zone { max-height: calc(100dvh - 18.5rem - var(--reserve-quitter)); }
-  .conversations-colonne { overflow: auto; scroll-padding-bottom: var(--reserve-quitter); }
+  .fil-zone { max-height: none; min-height: 0; height: auto; }
+  .conversations-colonne { overflow: hidden; scroll-padding-bottom: var(--reserve-quitter); }
   .fil-zone { display: flex; flex-direction: column; overflow: hidden; }
   .fil-texte { flex: 1; min-height: 0; overflow: hidden; }
   .bulles { overflow: auto; scroll-padding-bottom: var(--reserve-quitter); padding-bottom: 0.25rem; }
@@ -5487,23 +5485,124 @@ html.dark .coffre-cadenas { color: #f0c4e4; }
   .calendrier-apercu .calendrier-actions { margin-left: auto; }
 }
 
-/* Courriel : l’interface tient dans l’écran disponible. La page ne défile pas ;
-   la liste et le message défilent chacun dans leur colonne. */
+/* Vues à panneaux (courriel, textos, téléphone, agenda) : toute la hauteur
+   sous l’en-tête et le bandeau, sans défilement de page. Seules la liste,
+   la lecture et « À venir » défilent. On évite les hauteurs magiques
+   (100dvh moins un nombre de rem) : flex ou grille, min-height: 0, dvh. */
 @media (min-width: 48rem) {
-  body[data-canal="courriel"] .admin-cadre { overflow-y: hidden; }
-  body[data-canal="courriel"] .admin-app { height: 100%; min-height: 0; grid-template-rows: auto auto minmax(0, 1fr); }
-  body[data-canal="courriel"] #admin-main {
+  body[data-ecran="messages"] .admin-cadre { overflow: hidden; }
+  body[data-ecran="messages"] .admin-app {
+    height: 100%;
+    min-height: 0;
+    align-content: stretch;
+    grid-template-rows: auto auto minmax(0, 1fr);
+  }
+  body[data-ecran="messages"] #admin-main {
+    display: flex;
+    flex-direction: column;
     min-height: 0;
     overflow: hidden;
     padding-top: 1rem;
     padding-bottom: var(--reserve-quitter);
   }
-  body[data-canal="courriel"] .courriel-app { flex: 1 1 auto; min-height: 0; }
-  body[data-canal="courriel"] .courriel-corps { flex: 1 1 auto; min-height: 0; grid-template-rows: minmax(0, 1fr); }
-  body[data-canal="courriel"] .courriel-liste,
-  body[data-canal="courriel"] .courriel-lecture { min-height: 0; max-height: none; overflow: auto; overscroll-behavior: contain; }
-  body[data-canal="courriel"] .courriel-composer { min-height: 0; }
-  body[data-canal="courriel"] .courriel-composer textarea { min-height: 8rem; }
+  body[data-ecran="messages"] :is(.courriel-app, .messagerie-cadre, .telephone-app) {
+    flex: 1 1 auto;
+    min-height: 0;
+    height: 100%;
+  }
+  body[data-ecran="messages"] :is(.courriel-corps, .messagerie-app, .telephone-corps) {
+    flex: 1 1 auto;
+    min-height: 0;
+    height: 100%;
+  }
+  body[data-ecran="messages"] .courriel-corps { grid-template-rows: minmax(0, 1fr); }
+  body[data-ecran="messages"] :is(.courriel-liste, .courriel-lecture) {
+    min-height: 0;
+    max-height: none;
+    overflow: auto;
+    overscroll-behavior: contain;
+  }
+  body[data-ecran="messages"] :is(.conversations-colonne, .fil-zone) {
+    min-height: 0;
+    max-height: none;
+    overflow: hidden;
+    overscroll-behavior: contain;
+  }
+  body[data-ecran="messages"] .courriel-composer { min-height: 0; }
+  body[data-ecran="messages"] .courriel-composer textarea { min-height: 8rem; }
+
+  /* Panneau vide : message centré optiquement, pas une petite boîte pointillée. */
+  body[data-ecran="messages"] :is(.courriel-lecture, .fil-zone):has(> .empty-state:only-child) {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding-block: 0 1.25rem;
+    overflow: hidden;
+  }
+  body[data-ecran="messages"] :is(.courriel-lecture, .fil-zone) > .empty-state:only-child {
+    border: 0;
+    background: transparent;
+    margin: 0;
+    padding: 0.5rem 1rem;
+    max-width: 22rem;
+  }
+}
+
+@media (min-width: 64rem) {
+  body[data-ecran="agenda"] .admin-cadre { overflow: hidden; }
+  body[data-ecran="agenda"] .admin-app {
+    height: 100%;
+    min-height: 0;
+    align-content: stretch;
+    grid-template-rows: auto auto minmax(0, 1fr);
+  }
+  body[data-ecran="agenda"] #admin-main {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    height: 100%;
+    overflow: auto;
+    padding-top: 1rem;
+    padding-bottom: var(--reserve-quitter);
+  }
+  body[data-ecran="agenda"] .agenda-colonnes {
+    flex: 1 1 auto;
+    min-height: 0;
+    height: 100%;
+    align-items: stretch;
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  body[data-ecran="agenda"] .agenda-col-detail {
+    position: static;
+    min-height: 0;
+    overflow: auto;
+    overscroll-behavior: contain;
+    scroll-padding-bottom: var(--reserve-quitter);
+    align-content: start;
+  }
+  body[data-ecran="agenda"] .agenda-col-avenir {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    overflow: hidden;
+    align-content: start;
+  }
+  body[data-ecran="agenda"] .agenda-col-avenir > .section {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    min-height: 0;
+    margin: 0;
+    overflow: hidden;
+  }
+  body[data-ecran="agenda"] .agenda-col-avenir .entity-list {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: auto;
+    overscroll-behavior: contain;
+    scroll-padding-bottom: var(--reserve-quitter);
+  }
 }
 
 /* Lecture : les actions restent en haut du message, visibles pendant qu’on lit. */
@@ -6175,6 +6274,8 @@ html.dark .billet-carte h3 .nom-lien,
     grid-template-rows: minmax(0, 1fr);
     gap: 0.75rem;
     align-items: stretch;
+    min-height: 0;
+    height: 100%;
   }
   .courriel-app .courriel-barre,
   .courriel-app.est-lecture .courriel-barre {
