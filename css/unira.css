@@ -7637,6 +7637,37 @@ html.dark .select-duree { --md-outlined-select-text-field-focus-outline-color: #
 .corps-courriel-action { margin: 1rem 0 0; }
 .corps-courriel-action .btn { display: inline-flex; }
 
+/* Cibles au toucher : 44 px au moins (doigt, gants, écran fissuré).
+   La taille visible du texte ne change pas ; seule la zone qui réagit grandit. */
+@media (pointer: coarse) {
+  .titre-sous { padding-block: 0.875rem; margin-block: -0.875rem; }
+  .bulle a,
+  .courriel-retour a,
+  .ressource-faits .actions a,
+  .parcours-attente a {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 2.75rem;
+    min-width: 2.75rem;
+  }
+  .btn.btn-petit { min-height: 2.75rem; }
+  .outils-demo > summary { min-width: 2.75rem; }
+}
+/* Très petit téléphone : les sept jours de l’agenda gardent 44 px chacun. */
+@media (max-width: 22.49rem) {
+  .agenda-grille { gap: 1px; margin-inline: -0.625rem; }
+}
+
+/* Grand texte (200 %, réglage du téléphone) : rien n’est coupé à droite.
+   Les blocs de contenu peuvent rétrécir sous la largeur de leur plus long mot
+   (spécificité nulle : une règle d’auteur l’emporte toujours). */
+:where(#admin-main) :where(div, section, article, aside, header, footer, nav, ul, ol, li, dl, dt, dd, form, fieldset, details, p, label) { min-width: 0; }
+.adr { overflow-wrap: anywhere; }
+.bandeau-usager { flex-wrap: wrap; }
+.bandeau-changer { max-width: 100%; white-space: normal; }
+.replie-corps:has(> table) { overflow-x: auto; }
+
 /* Démarches : barre d’outils, cartes en grille sur toute la largeur, mode modification. */
 .demarches-barre {
   display: flex;
@@ -7736,33 +7767,3 @@ html.dark .demarche-etape-lecture[data-fait="oui"] svg { color: #f0c4e4; }
 }
 .demarche-carte .piece-privee { margin: 0; }
 .demarche-etape-edition textarea { min-height: 2.75rem; resize: none; field-sizing: content; overflow-wrap: anywhere; }
-/* Cibles au toucher : 44 px au moins (doigt, gants, écran fissuré).
-   La taille visible du texte ne change pas ; seule la zone qui réagit grandit. */
-@media (pointer: coarse) {
-  .titre-sous { padding-block: 0.875rem; margin-block: -0.875rem; }
-  .bulle a,
-  .courriel-retour a,
-  .ressource-faits .actions a,
-  .parcours-attente a {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    min-height: 2.75rem;
-    min-width: 2.75rem;
-  }
-  .btn.btn-petit { min-height: 2.75rem; }
-  .outils-demo > summary { min-width: 2.75rem; }
-}
-/* Très petit téléphone : les sept jours de l’agenda gardent 44 px chacun. */
-@media (max-width: 22.49rem) {
-  .agenda-grille { gap: 1px; margin-inline: -0.625rem; }
-}
-
-/* Grand texte (200 %, réglage du téléphone) : rien n’est coupé à droite.
-   Les blocs de contenu peuvent rétrécir sous la largeur de leur plus long mot
-   (spécificité nulle : une règle d’auteur l’emporte toujours). */
-:where(#admin-main) :where(div, section, article, aside, header, footer, nav, ul, ol, li, dl, dt, dd, form, fieldset, details, p, label) { min-width: 0; }
-.adr { overflow-wrap: anywhere; }
-.bandeau-usager { flex-wrap: wrap; }
-.bandeau-changer { max-width: 100%; white-space: normal; }
-.replie-corps:has(> table) { overflow-x: auto; }
