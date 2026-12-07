@@ -75,7 +75,7 @@ test("domaines : dix domaines, justice et consommation facultatifs, logement san
   assert.ok(!nouvelle.parcours.domainesSuivis.includes("consommation"));
   assert.ok(nouvelle.parcours.domainesSuivis.includes("logement"));
   const logement = DOMAINES.find((item) => item.id === "logement");
-  assert.match(logement.note, /ne dépend d’aucun autre domaine/);
+  assert.equal(logement.note, undefined);
   // Les étapes suggérées ne posent jamais de condition.
   for (const d of DOMAINES) {
     for (const liste of Object.values(d.etapes)) {
@@ -315,4 +315,14 @@ test("Actions à prendre : une page du menu avec compteur, un rappel compact sur
   assert.doesNotMatch(app, /veut dire : /, "pas de phrase explicative sur les propositions de stade");
   const accueil = app.slice(app.indexOf("function banniereADecider"), app.indexOf("function vueAccueil"));
   assert.doesNotMatch(accueil, /htmlQuestionMembre/);
+});
+
+test("Mon parcours : pas de texte explicatif, la pastille de proposition mène à Actions à prendre", async () => {
+  const { htmlPrincipes } = await import("../js/parcours-ui.js");
+  const html = htmlPrincipes("#/membre/parcours/echelle");
+  assert.match(html, /^<p class="parcours-principes"><a href="#\/membre\/parcours\/echelle">Sur quoi repose cette échelle<\/a><\/p>$/);
+  const { readFileSync } = await import("node:fs");
+  const ui = readFileSync(new URL("../js/parcours-ui.js", import.meta.url), "utf8");
+  assert.match(ui, /<a class="pill pill-recue pill-lien" href="#\/membre\/actions">Proposition à regarder · Voir<\/a>/);
+  assert.doesNotMatch(ui, /Pas de note ni de pourcentage|parcours-note/);
 });

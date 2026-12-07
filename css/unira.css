@@ -6561,7 +6561,6 @@ html.dark .parcours-segment { background: var(--muted); }
 html.dark .parcours-segment.atteint { background: #d9a2c9; }
 .parcours-sens { margin: 0; font-size: 0.9375rem; }
 .parcours-depuis { font-variant-numeric: tabular-nums; }
-.parcours-note { font-style: italic; }
 .parcours-etapes {
   margin-top: 0.25rem;
   padding-top: 0.75rem;
@@ -6574,6 +6573,8 @@ html.dark .parcours-segment.atteint { background: #d9a2c9; }
 .parcours-attente .meta { width: auto; }
 .parcours-attente a { display: inline-flex; align-items: center; min-height: 44px; color: var(--md-sys-color-primary); font-weight: 600; }
 html.dark .parcours-attente a { color: var(--md-sys-color-primary); }
+.parcours-attente a.pill-lien { color: #78350f; text-decoration: none; }
+html.dark .parcours-attente a.pill-lien { color: #fde68a; }
 /* Le repli d’action reste en bas à gauche de la carte : rien d’important sous les boutons flottants. */
 .parcours-carte .parcours-modifier { margin-top: auto; }
 .parcours-modifier > summary { align-self: flex-start; }
