@@ -42,6 +42,19 @@ async function appel(chemin, brutes = {}) {
   return { reponse, texte: await reponse.text(), aSuivi: prepare.aSuivi() };
 }
 
+/* Lien d’invitation : le GET montre le bouton sans ouvrir de session ; le POST ouvre la session. */
+async function entrer(jeton, options = {}) {
+  const vue = await appel(`/connexion?jeton=${encodeURIComponent(jeton)}`, options);
+  assert.equal(vue.reponse.status, 200);
+  assert.equal(vue.reponse.headers.get("set-cookie"), null);
+  return appel("/connexion/invitation", {
+    ...options,
+    method: "POST",
+    headers: { Origin: "https://unira.exemple", ...(options.headers || {}) },
+    champs: { jeton },
+  });
+}
+
 function cookieEmis(reponse) {
   return (reponse.headers.get("set-cookie") || "").split(";")[0];
 }
@@ -125,8 +138,8 @@ test("la durée du cookie ne dépasse jamais l’expiration restante du lien", (
 
 test("un lien encore bon ouvre la démo et plafonne la session", async () => {
   const court = await genererJetonAcces(env, { heures: 3, espace: "membre" });
-  const entree = await appel(`/connexion?jeton=${encodeURIComponent(court.jeton)}`);
-  assert.equal(entree.reponse.status, 302);
+  const entree = await entrer(court.jeton);
+  assert.equal(entree.reponse.status, 303);
   assert.equal(entree.reponse.headers.get("location"), "/#/membre/accueil");
   assert.equal(entree.aSuivi, false);
   assert.doesNotMatch(entree.reponse.headers.get("location"), /jeton=/);
@@ -148,12 +161,12 @@ test("un lien encore bon ouvre la démo et plafonne la session", async () => {
   assert.equal(suite.reponse.status, 200);
   assert.equal(suite.aSuivi, true);
 
-  const encore = await appel(`/connexion?jeton=${encodeURIComponent(court.jeton)}`);
-  assert.equal(encore.reponse.status, 302);
+  const encore = await entrer(court.jeton);
+  assert.equal(encore.reponse.status, 303);
   assert.match(encore.reponse.headers.get("set-cookie"), /unira_session=/);
 
   const long = await genererJetonAcces(env, { heures: 20 });
-  const plafond = await appel(`/connexion?jeton=${encodeURIComponent(long.jeton)}`);
+  const plafond = await entrer(long.jeton);
   const dureeLongue = maxAge(plafond.reponse);
   assert.ok(dureeLongue <= 3 * 60);
   assert.ok(dureeLongue >= 3 * 60 - 2);
@@ -162,24 +175,24 @@ test("un lien encore bon ouvre la démo et plafonne la session", async () => {
   assert.ok(chargeLongue.exp <= Date.now() + 3 * 60 * 1000 + 50);
 
   const intervenant = await genererJetonAcces(env, { heures: 1, espace: "intervenant" });
-  const tableau = await appel(`/connexion?jeton=${encodeURIComponent(intervenant.jeton)}`);
+  const tableau = await entrer(intervenant.jeton);
   assert.equal(tableau.reponse.headers.get("location"), "/#/intervenant/tableau");
   assert.equal(decoderCharge(cookieEmis(tableau.reponse)).espace, "intervenant");
 });
 
 test("un lien expiré ou modifié affiche un message clair, sans détail technique", async () => {
   const expire = await genererJetonAcces(env, { heures: 12, maintenant: Date.now() - 13 * 60 * 60 * 1000 });
-  const refus = await appel(`/connexion?jeton=${encodeURIComponent(expire.jeton)}`);
-  assert.equal(refus.reponse.status, 302);
-  assert.equal(refus.reponse.headers.get("location"), "/connexion?lien=expire");
+  const refus = await entrer(expire.jeton);
+  assert.equal(refus.reponse.status, 200);
+  assert.match(refus.texte, /Lien expiré ou invalide/);
   assert.equal(refus.reponse.headers.get("set-cookie"), null);
   assert.equal(refus.aSuivi, false);
 
   const falsifie = await genererJetonAcces(env, { heures: 1, nonce: "nonce-demo-stable" });
   const coupure = falsifie.jeton.lastIndexOf(".") + 1;
   const casse = `${falsifie.jeton.slice(0, coupure)}${falsifie.jeton[coupure] === "A" ? "B" : "A"}${falsifie.jeton.slice(coupure + 1)}`;
-  const altere = await appel(`/connexion?jeton=${encodeURIComponent(casse)}`);
-  assert.equal(altere.reponse.headers.get("location"), "/connexion?lien=expire");
+  const altere = await entrer(casse);
+  assert.match(altere.texte, /Lien expiré ou invalide/);
   assert.equal(altere.reponse.headers.get("set-cookie"), null);
 
   const page = await appel("/connexion?lien=expire");
@@ -191,8 +204,12 @@ test("un lien expiré ou modifié affiche un message clair, sans détail techniq
   assert.doesNotMatch(page.texte, /HMAC|nonce|timestamp|SESSION_SECRET|DEMO_PASS|phrase-secrete/i);
   assert.equal(page.reponse.headers.get("set-cookie"), null);
 
+  const etranger = await appel("/connexion/invitation", { method: "POST", headers: { Origin: "https://ailleurs.exemple" }, champs: { jeton: falsifie.jeton } });
+  assert.equal(etranger.reponse.status, 403);
+  assert.equal(etranger.reponse.headers.get("set-cookie"), null);
+
   const vide = await appel("/connexion?jeton=");
-  assert.equal(vide.reponse.headers.get("location"), "/connexion?lien=expire");
+  assert.match(vide.texte, /Lien expiré ou invalide/);
 });
 
 test("la connexion classique et la page de sortie ne changent pas", async () => {
@@ -225,8 +242,8 @@ test("la connexion classique et la page de sortie ne changent pas", async () => 
   assert.equal(avecJeton.reponse.headers.get("set-cookie"), null);
 
   const cookie = cookieEmis(entree.reponse).split("=").slice(1).join("=");
-  const jetonCookie = await appel(`/connexion?jeton=${encodeURIComponent(cookie)}`);
-  assert.equal(jetonCookie.reponse.headers.get("location"), "/connexion?lien=expire");
+  const jetonCookie = await entrer(cookie);
+  assert.match(jetonCookie.texte, /Lien expiré ou invalide/);
   const lienCommeCookie = await appel("/", { cookie: `unira_session=${jeton}` });
   assert.equal(lienCommeCookie.reponse.status, 302);
   assert.equal(lienCommeCookie.aSuivi, false);
@@ -283,13 +300,13 @@ test("le script affiche le lien et l’heure de Montréal, sans le secret", asyn
   assert.ok(lu);
   assert.ok(genere.stdout.includes(formaterHeureMontreal(new Date(lu.expiration))));
   assert.equal(formaterHeureMontreal(new Date("2026-12-03T18:33:00Z")), "3 décembre 2026 à 13 h 33 (heure de Montréal)");
-  const ouvert = await appel(`/connexion?jeton=${encodeURIComponent(trouve[1])}`, { env: milieu });
-  assert.equal(ouvert.reponse.status, 302);
+  const ouvert = await entrer(trouve[1], { env: milieu });
+  assert.equal(ouvert.reponse.status, 303);
   assert.equal(ouvert.reponse.headers.get("location"), "/#/intervenant/tableau");
-  const autreSecret = await appel(`/connexion?jeton=${encodeURIComponent(trouve[1])}`, {
+  const autreSecret = await entrer(trouve[1], {
     env: { ...milieu, SESSION_SECRET: "autre-secret" },
   });
-  assert.equal(autreSecret.reponse.headers.get("location"), "/connexion?lien=expire");
+  assert.match(autreSecret.texte, /Lien expiré ou invalide/);
 
   const derive = await execFileAsync(process.execPath, ["scripts/generer-lien-demo.mjs", "--heures", "2"], {
     cwd: RACINE,
@@ -297,12 +314,12 @@ test("le script affiche le lien et l’heure de Montréal, sans le secret", asyn
   });
   assert.doesNotMatch(derive.stdout, new RegExp(env.DEMO_PASS));
   const jetonDerive = derive.stdout.match(/jeton=(\S+)/)[1];
-  const parPasse = await appel(`/connexion?jeton=${encodeURIComponent(jetonDerive)}`);
+  const parPasse = await entrer(jetonDerive);
   assert.equal(parPasse.reponse.headers.get("location"), "/#/membre/accueil");
-  const passeIgnore = await appel(`/connexion?jeton=${encodeURIComponent(jetonDerive)}`, {
+  const passeIgnore = await entrer(jetonDerive, {
     env: { ...env, SESSION_SECRET: secret },
   });
-  assert.equal(passeIgnore.reponse.headers.get("location"), "/connexion?lien=expire");
+  assert.match(passeIgnore.texte, /Lien expiré ou invalide/);
 
   const heuresInvalides = await execFileAsync(
     process.execPath,

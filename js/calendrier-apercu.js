@@ -136,7 +136,7 @@ function libelleJour(iso, aujourdhui, nombre, echeances = 0) {
 
 function messageVide(portee) {
   if (portee === "jour") return "Rien à cette date.";
-  return "Rien de prévu cette semaine.";
+  return "Rien de prévu pour l’instant.";
 }
 
 // Titre d’un groupe : « Aujourd’hui », « Demain », puis « Mercredi 9 décembre ».

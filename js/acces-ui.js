@@ -97,7 +97,7 @@ export function htmlCarteDemandeElement(demande, { icone }) {
   const module = demande.elementType === "rendez-vous" ? "agenda" : "coffre";
   const intervenant = demande.intervenant || {};
   return `<article class="panel demande-carte acces-carte acces-carte-modules" data-demande="${echapper(demande.id)}">
-    ${enTete(intervenant.nom || intervenant.organisme || "Votre équipe", intervenant.role, intervenant.nom ? intervenant.organisme : "")}
+    ${enTete(intervenant.nom || intervenant.organisme || "Ton équipe", intervenant.role, intervenant.nom ? intervenant.organisme : "")}
     ${htmlModules([module], icone)}
     <div class="actions">
       <button type="button" class="btn primary acces-bouton" data-reponse-demande="${echapper(demande.id)}" data-decision="accepter">Accepter</button>

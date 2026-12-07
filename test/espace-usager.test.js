@@ -19,7 +19,7 @@ const app = readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
 test("aucune personne réelle nommée comme personne de confiance", () => {
   const donnees = readFileSync(new URL("../data/scenario.json", import.meta.url), "utf8");
   assert.doesNotMatch(donnees, /Louise Bérubé/);
-  assert.match(donnees, /votre personne de confiance/);
+  assert.match(donnees, /ta personne de confiance/);
 });
 
 test("une demande de support est attitrée à l’intervenant et à son organisme", () => {

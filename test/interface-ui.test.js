@@ -154,7 +154,7 @@ test("les formulaires québécois vérifiés et les demandes d’accès sont en 
   const attestation = renduAttestationResidence(mathieu, scenario.aujourdhui);
   assert.match(attestation, /Attestation de résidence/);
   assert.match(attestation, /La voie papier existe toujours/);
-  assert.match(JSON.stringify(mathieu.rendezvous), /Une pièce est utile si vous en avez/);
+  assert.match(JSON.stringify(mathieu.rendezvous), /Une pièce est utile si tu en as/);
 });
 
 function contraste(avant, arriere) {

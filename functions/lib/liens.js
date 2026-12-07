@@ -208,7 +208,7 @@ export async function lireLiens(env) {
   }
 }
 
-export async function autoriserLien(env, jti, maintenant) {
+export async function autoriserLien(env, jti, maintenant, { noter = true } = {}) {
   if (typeof jti !== "string" || !/^[A-Za-z0-9-]{8,80}$/.test(jti)) return false;
   let acces;
   try {
@@ -220,6 +220,8 @@ export async function autoriserLien(env, jti, maintenant) {
     const lien = await acces.stock.parId(jti);
     if (!lien) return acces.mode === "degrade";
     if (lien.revoque_le || lien.expire_le <= maintenant) return false;
+    // Lecture seule (ouverture du lien par un GET) : on vérifie sans compter d’utilisation.
+    if (!noter) return true;
     const note = await acces.stock.noterUtilisation(jti, maintenant);
     return note !== false;
   } catch (erreur) {

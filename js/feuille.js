@@ -18,17 +18,20 @@ import { SANS_GESTIONNAIRE } from "./gestionnaires.js";
  * @param {string} [options.valider] libellé du bouton principal
  * @param {string} [options.annuler] libellé du bouton secondaire
  * @param {string} [options.classe] classes ajoutées au bouton d’ouverture
+ * @param {boolean} [options.assistant] une question à la fois : Précédent, Suivant, puis le bouton principal à la dernière (voir assistant.js)
  */
-export function htmlFeuille({ id, titre, ouvrir, corps, action = "", valider = "Enregistrer", annuler = "Annuler", classe = "btn btn-feuille" }) {
+export function htmlFeuille({ id, titre, ouvrir, corps, action = "", valider = "Enregistrer", annuler = "Annuler", classe = "btn btn-feuille", assistant = false }) {
   const i = echapper(id);
   const ouvrirBouton = `<button type="button" class="${echapper(classe)}" id="${i}-ouvrir" data-feuille-ouvrir="${i}" aria-haspopup="dialog">${echapper(ouvrir)}</button>`;
   const contenu = action
     ? `<form slot="content" class="feuille-formulaire parcours-form" id="${i}-formulaire" data-action="${echapper(action)}" novalidate ${SANS_GESTIONNAIRE}>${corps}</form>`
     : `<div slot="content" class="feuille-formulaire">${corps}</div>`;
-  const boutons = action
+  const boutons = action && assistant
+    ? `<md-text-button type="button" data-feuille-fermer>${echapper(annuler)}</md-text-button><md-text-button type="button" data-assistant-precedent hidden>Précédent</md-text-button><md-filled-button type="button" data-assistant-suivant>Suivant</md-filled-button><md-filled-button type="submit" form="${i}-formulaire" data-assistant-fin hidden>${echapper(valider)}</md-filled-button>`
+    : action
     ? `<md-text-button type="button" data-feuille-fermer>${echapper(annuler)}</md-text-button><md-filled-button type="submit" form="${i}-formulaire">${echapper(valider)}</md-filled-button>`
     : `<md-text-button type="button" data-feuille-fermer>${echapper(annuler)}</md-text-button>`;
-  return `${ouvrirBouton}<md-dialog class="feuille-materiel" id="${i}" aria-labelledby="${i}-titre">
+  return `${ouvrirBouton}<md-dialog class="feuille-materiel${assistant ? " feuille-assistant" : ""}" id="${i}" aria-labelledby="${i}-titre"${assistant ? " data-assistant" : ""}>
     <div slot="headline" id="${i}-titre">${echapper(titre)}</div>
     ${contenu}
     <div slot="actions">${boutons}</div>
