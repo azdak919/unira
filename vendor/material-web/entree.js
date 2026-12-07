@@ -17,3 +17,5 @@ import "@material/web/ripple/ripple.js";
 import "@material/web/menu/menu.js";
 import "@material/web/menu/menu-item.js";
 import "@material/web/divider/divider.js";
+import "@material/web/select/outlined-select.js";
+import "@material/web/select/select-option.js";
