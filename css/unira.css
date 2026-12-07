@@ -5773,10 +5773,11 @@ html.dark .coffre-cadenas { color: #f0c4e4; }
 }
 html.dark .etiquette-brouillon { background: #3a2a10; color: #fcd34d; }
 
-/* Largeur : sur un grand écran, le contenu ne s’étire pas. Il garde une largeur lisible et se centre
-   dans l’espace à droite du menu. Le courriel, à deux colonnes, a droit à un peu plus. */
-#admin-main { width: min(72rem, 100%); max-width: 100%; justify-self: center; box-sizing: border-box; }
-body[data-canal="courriel"] #admin-main { width: min(84rem, 100%); max-width: 100%; }
+/* Largeur : jusqu’à 90 rem d’écran, le contenu garde 72 rem et se centre à droite du menu.
+   Au-delà, il grandit avec l’écran (jusqu’à 112 rem) : les grilles passent à plus de colonnes,
+   les textes gardent leur propre largeur de lecture. Le courriel a droit à un peu plus. */
+#admin-main { width: min(clamp(72rem, 72rem + (100vw - 90rem) * 0.85, 112rem), 100%); max-width: 100%; justify-self: center; box-sizing: border-box; }
+body[data-canal="courriel"] #admin-main { width: min(clamp(84rem, 84rem + (100vw - 100rem) * 0.85, 120rem), 100%); max-width: 100%; }
 #admin-main:has(.espace-usager),
 #admin-main:has(.entree-usagers) {
   width: 100%;
