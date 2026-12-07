@@ -4,7 +4,7 @@
    voir docs/agenda.md (poids sur 3G, lecteur d’écran, Material Web). */
 
 import { echapper, formaterHeure } from "./texte.js";
-import { ouEvenement } from "./lieu-texte.js";
+import { libelleModeRencontre, ouEvenement } from "./lieu-texte.js";
 
 export const MODES_AGENDA = [
   ["liste", "Liste"],
@@ -123,11 +123,12 @@ export function htmlRangee(evenement, { icone, choisi = "", href = "", court = f
   const endroit = ouEvenement(evenement, { court });
   const distance = endroit === "En ligne" || endroit === "Au téléphone";
   const lieu = !organisme || distance || endroit.startsWith(organisme) ? endroit : [organisme, endroit].filter(Boolean).join(" · ");
+  const mode = evenement.type === "echeance" ? "" : libelleModeRencontre(evenement);
   const classes = ["agenda-rangee"];
   if (evenement.type === "echeance") classes.push("agenda-rangee-echeance");
   if (choisi && choisi === evenement.id) classes.push("choisi");
   const contenu = `<span class="agenda-heure">${echapper(heureOuJournee(evenement))}</span>
-    <span class="agenda-rangee-texte"><strong>${echapper(evenement.titre)}</strong>${lieu ? `<span class="meta agenda-ou" data-prive>${echapper(lieu)}</span>` : ""}</span>
+    <span class="agenda-rangee-texte"><strong>${echapper(evenement.titre)}</strong>${lieu ? `<span class="meta agenda-ou" data-prive>${echapper(lieu)}</span>` : ""}${mode ? `<span class="mode-rencontre">${echapper(mode)}</span>` : ""}</span>
     ${htmlGenre(evenement.type, icone)}`;
   if (href) return `<li><a class="${classes.join(" ")}" id="${idRangee(evenement)}-apercu" href="${echapper(href)}">${contenu}</a></li>`;
   return `<li><button type="button" class="${classes.join(" ")}" id="${idRangee(evenement)}" data-agenda-ouvrir="${echapper(evenement.id)}" data-agenda-date="${echapper(evenement.date)}">
@@ -145,7 +146,7 @@ export function htmlProchainsAgenda({ evenements, reference, icone, href, id, to
   const sections = groupes.map(({ date, evenements: liste }) => {
     const titre = enteteJour(date, reference, "h3");
     const idTitre = `${id}-${titre.id}`;
-    return `<section class="agenda-groupe" data-apercu-groupe aria-labelledby="${idTitre}">${titre.html.replace(`id="${titre.id}"`, `id="${idTitre}"`)}<ul class="agenda-rangees">${liste.map((evenement) => htmlRangee(evenement, { icone, href: href(evenement), court: true })).join("")}</ul></section>`;
+    return `<section class="agenda-groupe" data-apercu-groupe aria-labelledby="${idTitre}">${titre.html.replace(`id="${titre.id}"`, `id="${idTitre}"`)}<ul class="agenda-rangees">${liste.map((evenement) => htmlRangee(evenement, { icone, href: href(evenement) })).join("")}</ul></section>`;
   }).join("");
   return `<div class="agenda-liste agenda-apercu-liste" id="${echapper(id)}" data-apercu-liste data-tout="${tout ? "1" : "0"}">${sections}</div>
     <button type="button" class="btn agenda-apercu-plus" id="${echapper(id)}-plus" data-apercu-plus="${echapper(id)}" aria-expanded="${tout ? "true" : "false"}" aria-controls="${echapper(id)}"${tout ? "" : " hidden"}>${tout ? "Voir moins" : "Voir plus"}</button>`;

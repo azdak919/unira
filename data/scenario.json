@@ -1546,7 +1546,7 @@
           "service": "",
           "date": "2026-12-03",
           "heure": "10:30",
-          "lieu": "Maison des Berges, salle 2, Québec",
+          "lieu": "Maison des Berges, salle 2, 120, rue des Berges, Québec",
           "statut": "confirme",
           "documentId": null,
           "rappelTexto": {
@@ -1570,7 +1570,7 @@
           "service": "Clinique de proximité",
           "date": "2026-12-04",
           "heure": "09:15",
-          "lieu": "CLSC de la Haute-Ville, local 2, Québec",
+          "lieu": "CLSC de la Haute-Ville, local 2, 55, chemin Sainte-Foy, Québec",
           "statut": "a-confirmer",
           "documentId": null,
           "rappelTexto": {
@@ -1614,7 +1614,7 @@
           "service": "Maison des Berges",
           "date": "2026-12-05",
           "heure": "10:00",
-          "lieu": "Maison des Berges, Québec",
+          "lieu": "Maison des Berges, 120, rue des Berges, Québec",
           "statut": "confirme",
           "documentId": null,
           "rappelTexto": {
@@ -1649,13 +1649,37 @@
           }
         },
         {
+          "id": "rdv-video",
+          "objet": "Rencontre vidéo de suivi avec Julie Tremblay",
+          "organisme": "Maison des Berges",
+          "service": "",
+          "date": "2026-12-10",
+          "heure": "15:00",
+          "lieu": "En ligne",
+          "mode": "virtuel",
+          "visio": "https://visio.unira.ca/rencontre-rdv-video",
+          "statut": "confirme",
+          "documentId": null,
+          "rappelTexto": {
+            "libelle": "Texto J-2",
+            "envoye": false
+          },
+          "rappelVocal": {
+            "libelle": "Boîte vocale J-1 prévue",
+            "envoye": false
+          },
+          "duree": 30,
+          "partageEquipe": true,
+          "partageTiers": false
+        },
+        {
           "id": "rdv-impot",
           "objet": "Clinique d’impôt",
           "organisme": "Clinique d’impôt communautaire",
           "service": "Maison des Berges",
           "date": "2026-12-11",
           "heure": "10:00",
-          "lieu": "Maison des Berges, salle 2",
+          "lieu": "Maison des Berges, salle 2, 120, rue des Berges, Québec",
           "statut": "a-confirmer",
           "documentId": "doc-rq",
           "rappelTexto": {
@@ -1674,7 +1698,7 @@
           "service": "",
           "date": "2026-11-12",
           "heure": "09:00",
-          "lieu": "Bureau de l’office, Québec",
+          "lieu": "Office municipal d’habitation de Québec, 110, rue de Courcelette, Québec",
           "statut": "confirme",
           "documentId": "doc-omh",
           "rappelTexto": {
@@ -1714,7 +1738,7 @@
           "service": "",
           "date": "2026-12-09",
           "heure": "09:30",
-          "lieu": "Bureau de Services Québec, Québec",
+          "lieu": "Services Québec, hall ouest, bureau 40, 400, boulevard Jean-Lesage, Québec",
           "statut": "a-confirmer",
           "documentId": "doc-sq",
           "rappelTexto": {
@@ -1733,7 +1757,7 @@
           "service": "",
           "date": "2026-12-15",
           "heure": "11:00",
-          "lieu": "Bureau d’aide juridique, Québec",
+          "lieu": "Bureau d’aide juridique, tour ouest, bureau 36, 400, boulevard Jean-Lesage, Québec",
           "statut": "a-confirmer",
           "documentId": "doc-constat",
           "rappelTexto": {
@@ -1752,7 +1776,7 @@
           "service": "",
           "date": "2026-12-11",
           "heure": "14:00",
-          "lieu": "Office municipal d’habitation de Québec",
+          "lieu": "Office municipal d’habitation de Québec, 110, rue de Courcelette, Québec",
           "statut": "a-confirmer",
           "documentId": "doc-omh",
           "rappelTexto": {

@@ -39,7 +39,7 @@ test("« Prochains rendez-vous » : groupes par jour, heure, titre, lieu, et « 
   assert.match(html, />Demain </);
   assert.ok(html.indexOf("Rencontre") < html.indexOf("Clinique"));
   assert.match(html, /agenda-ou" data-prive>En ligne</);
-  assert.match(html, /agenda-ou" data-prive>CLSC de la Haute-Ville</);
+  assert.match(html, /agenda-ou" data-prive>CLSC de la Haute-Ville, local 2, Québec</);
   assert.match(html, /<a class="agenda-rangee" id="agenda-ev-r1-apercu" href="#\/agenda">/);
   assert.match(html, /id="prochains-rdv-plus" data-apercu-plus="prochains-rdv" aria-expanded="false" aria-controls="prochains-rdv" hidden>Voir plus</);
   assert.equal(htmlProchainsAgenda({ evenements: [], reference: "2026-12-07", icone, id: "x", href: () => "", vide: "Rien." }), `<p class="empty-state">Rien.</p>`);
@@ -52,6 +52,7 @@ test("le dossier, l’accueil, la fiche et le coup d’œil passent par le même
   assert.match(zone, /htmlProchainsAgenda\(/);
   assert.doesNotMatch(zone, /liste-claire/);
   assert.match(app, /ligne\("Où", ouEvenement\(evenement\)/);
-  assert.match(app, /ouEvenement\(prochain, \{ court: true \}\)/);
-  assert.match(apercu, /const lieu = ouEvenement\(rdv, \{ court: true \}\);/);
+  assert.match(app, /ouEvenement\(prochain\)/);
+  assert.match(apercu, /const lieu = ouEvenement\(rdv\);/);
+  assert.doesNotMatch(apercu + zone, /court: true/, "l’adresse complète, jamais raccourcie");
 });
