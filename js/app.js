@@ -2275,7 +2275,7 @@ function vuePres(role, cible = null) {
   const cartes = ressources.map((ressource) => carteRessource(ressource, role === "intervenant")).join("");
   const lien = `<p class="notice">Pour toute autre ressource dans la région, composez le <a href="tel:211">211</a> (<a href="https://www.211quebecregions.ca/" rel="noopener noreferrer">211 Capitale-Nationale</a>).</p>`;
   if (role === "membre") {
-    return `<p class="lede">Une courte sélection à Québec : repas, répit, soins, aide juridique, logement. Les horaires changent.</p>${lien}<div class="pile">${cartes}</div>`;
+    return `<p class="lede">Une courte sélection à Québec : repas, répit, soins, aide juridique, logement. Les horaires changent.</p>${lien}<div class="pile pres-liste">${cartes}</div>`;
   }
   return `<form data-action="mini-liste" novalidate ${SANS_GESTIONNAIRE}>
     ${lien}
@@ -2284,7 +2284,7 @@ function vuePres(role, cible = null) {
       <span class="field-error" id="erreur-liste" hidden></span>
       <div class="actions"><button class="btn primary" type="submit">Envoyer la mini-liste par texto</button></div>
     </div>
-    <div class="pile">${cartes}</div>
+    <div class="pile pres-liste">${cartes}</div>
   </form>`;
 }
 
