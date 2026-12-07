@@ -6,7 +6,7 @@
 import { echapper, formaterHeure } from "./texte.js";
 import { CHOIX, choixRappels, htmlCases } from "./choix.js";
 import { SANS_GESTIONNAIRE } from "./gestionnaires.js";
-import { lieuCourt, ouEvenement } from "./lieu-texte.js";
+import { libelleModeRencontre, lieuCourt, ouEvenement } from "./lieu-texte.js";
 
 export { lieuCourt };
 
@@ -88,6 +88,7 @@ export function elementsApercu(evenements) {
     objet: evenement.objet || evenement.titre || "",
     lieu: evenement.lieu || "",
     visio: evenement.visio || "",
+    mode: evenement.mode || "",
     organisme: evenement.organisme || "",
     service: evenement.service || "",
     statut: evenement.type === "echeance" ? "" : evenement.statut,
@@ -135,7 +136,7 @@ function libelleJour(iso, aujourdhui, nombre, echeances = 0) {
 
 function messageVide(portee) {
   if (portee === "jour") return "Rien à cette date.";
-  return "Rien de prévu cette semaine.";
+  return "Rien de prévu pour l’instant.";
 }
 
 // Titre d’un groupe : « Aujourd’hui », « Demain », puis « Mercredi 9 décembre ».
@@ -150,9 +151,22 @@ function titreGroupe(iso, aujourdhui) {
   return { principal: complet.charAt(0).toLocaleUpperCase("fr-CA") + complet.slice(1), date: "" };
 }
 
+// Vue ouverte : l’adresse est déjà sous le titre. On ne répète que ce qu’elle ne dit pas
+// (l’organisme s’il n’est pas dans l’adresse, le service).
+function metaDetail(rdv, lieu) {
+  const adresse = String(lieu || "").toLocaleLowerCase("fr-CA");
+  return [rdv.organisme, rdv.service]
+    .map((valeur) => String(valeur || "").trim())
+    .filter((valeur) => valeur && !adresse.includes(valeur.toLocaleLowerCase("fr-CA")))
+    .filter((valeur, i, liste) => liste.indexOf(valeur) === i)
+    .join(" · ");
+}
+
 function ligneRendezVous(rdv, aujourdhui, ouvert) {
   const heure = rdv.heure ? formaterHeure(rdv.heure) : "";
-  const lieu = ouEvenement(rdv, { court: true });
+  // L’adresse complète, sur une ligne qui peut passer à la ligne (jamais tronquée).
+  const lieu = ouEvenement(rdv);
+  const mode = rdv.type === "echeance" ? "" : libelleModeRencontre(rdv);
   const passe = rdv.date < aujourdhui ? " passe" : "";
   const destination = destinationRendezVous(rdv);
   const attrs = destination.jour
@@ -161,8 +175,7 @@ function ligneRendezVous(rdv, aujourdhui, ouvert) {
   const statut = STATUTS[rdv.statut] || "";
   const detail = ouvert
     ? `<div class="calendrier-detail" id="cal-detail-${echapper(rdv.id)}">
-        ${ouEvenement(rdv) ? `<p>${echapper(ouEvenement(rdv))}</p>` : ""}
-        <p class="calendrier-meta"><span>${echapper([rdv.organisme, rdv.service].filter(Boolean).join(" · "))}</span>${statut ? `<span class="pill ${rdv.statut === "confirme" ? "pill-repondue" : "pill-recue"}">${echapper(statut)}</span>` : ""}</p>
+        <p class="calendrier-meta"><span>${echapper(metaDetail(rdv, lieu))}</span>${statut ? `<span class="pill ${rdv.statut === "confirme" ? "pill-repondue" : "pill-recue"}">${echapper(statut)}</span>` : ""}</p>
         <p><a href="${echapper(destination.href)}"${attrs}>${echapper(destination.libelle)}</a></p>
       </div>`
     : "";
@@ -170,7 +183,7 @@ function ligneRendezVous(rdv, aujourdhui, ouvert) {
     <button type="button" class="calendrier-rdv${passe}" id="cal-rdv-${echapper(rdv.id)}" data-cal-detail="${echapper(rdv.id)}" aria-expanded="${ouvert ? "true" : "false"}"${ouvert ? ` aria-controls="cal-detail-${echapper(rdv.id)}"` : ""}>
       <span class="calendrier-objet">${echapper(rdv.objet)}</span>
       ${heure ? `<span class="calendrier-heure">${echapper(heure)}</span>` : `<span class="calendrier-heure"></span>`}
-      <span class="calendrier-sous">${rdv.type === "echeance" ? `<span class="calendrier-genre"><span class="calendrier-marque calendrier-marque-echeance" aria-hidden="true"></span>Échéance</span>` : ""}${lieu ? `<span class="calendrier-lieu">${echapper(lieu)}</span>` : ""}</span>
+      <span class="calendrier-sous">${rdv.type === "echeance" ? `<span class="calendrier-genre"><span class="calendrier-marque calendrier-marque-echeance" aria-hidden="true"></span>Échéance</span>` : ""}${lieu ? `<span class="calendrier-lieu">${echapper(lieu)}</span>` : ""}${mode ? `<span class="mode-rencontre" data-mode-rencontre="${echapper(rdv.mode || "")}">${echapper(mode)}</span>` : ""}</span>
     </button>
     ${detail}
   </li>`;

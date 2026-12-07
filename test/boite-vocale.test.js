@@ -43,7 +43,7 @@ test("onglet Messagerie vocale : nouveaux en premier, lecture, Rappeler, Supprim
   assert.doesNotMatch(html, /Vous êtes la seule personne/);
   assert.doesNotMatch(html, /Raccourci : composez 1/);
   assert.doesNotMatch(html, /La lecture est simulée, sans son/);
-  assert.match(htmlMessagerieVocale([]), /Aucun message vocal pour le moment\./);
+  assert.match(htmlMessagerieVocale([]), /Pas de message vocal pour l’instant\./);
 });
 
 test("branchements : route, touche 1, Appeler, exemples de la démo", () => {

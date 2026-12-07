@@ -225,7 +225,7 @@ test("Récents : par jour, avatar, nom, organisme, heure, manqué en couleur plu
   assert.match(html, /<span>Sortant<\/span>/);
   assert.match(html, /data-composer-numero="418 555-0108" data-appel-nom="Samira Nguyen" aria-label="Rappeler Samira Nguyen"/);
   // Plus de grand vide : une liste vide dit quoi faire.
-  assert.match(htmlRecents([]), /Aucun appel pour le moment\. Touchez Clavier pour appeler\./);
+  assert.match(htmlRecents([]), /Aucun appel pour l’instant\. Appuie sur Clavier pour appeler\./);
   // Un numéro composé sans nom s’affiche au format nord-américain, sans nom d’appel.
   const inconnu = htmlRecents([{ id: "x", sens: "sortant", nom: "4185550199", numero: "418 555-0199", date: "2026-12-03", heure: "10:00" }]);
   assert.match(inconnu, /<p class="tel-nom">418 555-0199<\/p>/);
@@ -250,7 +250,7 @@ test("Contacts : tri, appeler, texto, et une ligne pour créer un contact", () =
   assert.doesNotMatch(html, /Ce carnet vous appartient/);
   const vide = htmlContacts([]);
   assert.match(vide, /Créer un contact/);
-  assert.match(vide, /Aucun contact pour le moment\./);
+  assert.match(vide, /Ton carnet est vide pour l’instant\./);
 });
 
 test("Messagerie vocale : lecture, transcription, durée en minuterie", () => {
@@ -541,8 +541,13 @@ test("formulaire de contact : champs, barre Annuler / Enregistrer, gestionnaires
   assert.match(html, /<label for="contact-nom">Nom</);
   assert.match(html, /<label for="contact-numero">Téléphone</);
   assert.match(html, /<label for="contact-courriel">Courriel</);
-  assert.match(html, /<label for="contact-lien">Étiquette ou organisme</);
-  assert.match(html, /Personne de confiance/);
+  assert.doesNotMatch(html, /Étiquette ou organisme|name="lien"/, "une valeur par champ : l’étiquette et l’organisme sont séparés");
+  assert.match(html, /name="etiquette" value="famille"/);
+  assert.match(html, /<label for="contact-organisme">Quel organisme \?</);
+  assert.match(html, /data-autre-champ hidden/, "l’organisme n’apparaît que pour Intervenant ou Organisme");
+  assert.match(html, /Est-ce une personne de confiance \?/);
+  assert.match(html, /<div class="assistant-pied">/);
+  assert.equal((html.match(/<fieldset class="assistant-etape"/g) || []).length, 4, "quatre questions, une à la fois");
   assert.match(html, /data-action="contact"/);
   assert.match(html, /data-bwignore="true"/);
   assert.match(html, /data-1p-ignore/);
@@ -552,7 +557,7 @@ test("formulaire de contact : champs, barre Annuler / Enregistrer, gestionnaires
   assert.match(edition, /data-action="modifier-contact"/);
   assert.match(edition, /value="Sophie"/);
   assert.match(edition, /value="Tremblay"/);
-  assert.match(edition, /name="confiance" checked/);
+  assert.match(edition, /name="confiance" value="oui" checked/);
   assert.match(edition, /href="#\/membre\/messages\/telephone\/contacts\/ct-louise"/);
 });
 

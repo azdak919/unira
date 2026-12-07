@@ -99,7 +99,7 @@
         <div class="outils">
           <button type="button" class="btn btn-icone btn-demo" id="outils-demo-fenetre-ouvrir" data-feuille-ouvrir="outils-demo-fenetre" aria-haspopup="dialog" aria-label="Affichage et démo" title="Affichage et démo"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 7h10M18 7h2M4 17h4M12 17h8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="16" cy="7" r="2" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="10" cy="17" r="2" fill="none" stroke="currentColor" stroke-width="2"/></svg></button>
           <button type="button" class="btn" id="quitter">Cacher l’écran</button>
-          <a class="btn" id="lien-compte" href="/compte" hidden>Mon compte</a>
+          <a class="btn" id="lien-compte" href="/compte" hidden>Gérer mon compte</a>
           <button type="button" class="btn btn-deconnexion" data-deconnecter>Se déconnecter</button>
           <button type="button" class="btn btn-theme" id="theme" aria-pressed="false" aria-label="Activer le thème sombre" title="Activer le thème sombre">
             <svg class="icone-theme icone-lune" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
@@ -139,7 +139,13 @@
     <md-dialog class="feuille-materiel" id="outils-demo-fenetre" aria-labelledby="outils-demo-titre">
     <div slot="headline" id="outils-demo-titre">Affichage et démo</div>
     <div slot="content" class="outils-demo-corps feuille-formulaire">
-      <button type="button" class="lien-texte" id="revenir">Revenir au début de la démo</button>
+      <div class="vue-switch vue-switch-feuille" role="radiogroup" aria-label="Choisir l’espace à afficher">
+        <button type="button" role="radio" data-basculer="membre" aria-checked="true"><span class="pilule-texte">Usager</span></button>
+        <button type="button" role="radio" data-basculer="intervenant" aria-checked="false" tabindex="-1"><span class="pilule-texte">Intervenant</span></button>
+        <button type="button" role="radio" data-basculer="admin" aria-checked="false" tabindex="-1" hidden><span class="pilule-texte">Administration</span></button>
+      </div>
+      <button type="button" class="reglage" data-relais="theme">Thème clair ou sombre</button>
+      <button type="button" class="reglage" id="revenir">Revenir au début de la démo</button>
       <div id="sources-reglage-demo"></div>
     </div>
     <div slot="actions"><md-text-button type="button" data-feuille-fermer>Fermer</md-text-button></div>
@@ -170,24 +176,16 @@
     <nav class="grille-applis" id="grille-applis" aria-label="Toutes les applis"></nav>
     <h3 class="feuille-sous-titre">Réglages</h3>
     <div class="feuille-reglages">
-      <div class="vue-switch vue-switch-feuille" role="radiogroup" aria-label="Choisir l’espace à afficher">
-        <button type="button" role="radio" data-basculer="membre" aria-checked="true"><span class="pilule-texte">Usager</span></button>
-        <button type="button" role="radio" data-basculer="intervenant" aria-checked="false" tabindex="-1"><span class="pilule-texte">Intervenant</span></button>
-        <button type="button" role="radio" data-basculer="admin" aria-checked="false" tabindex="-1" hidden><span class="pilule-texte">Administration</span></button>
-      </div>
       <button type="button" class="reglage" data-relais="quitter">Cacher l’écran</button>
-      <button type="button" class="reglage" data-relais="theme">Changer de thème (clair ou sombre)</button>
       <div class="reglages-appli" id="reglages-appli" hidden>
         <button type="button" class="reglage" id="changer-nip">Changer mon NIP</button>
         <button type="button" class="reglage" id="verrouiller">Verrouiller maintenant</button>
         <button type="button" class="reglage" id="oublier-telephone">Oublier ce téléphone</button>
       </div>
-      <button type="button" class="reglage" data-relais="revenir">Revenir au début de la démo</button>
-      <a class="reglage" id="lien-compte-feuille" href="/compte" hidden>Mon compte</a>
+      <button type="button" class="reglage" data-feuille-ouvrir="outils-demo-fenetre" aria-haspopup="dialog">Affichage et démo</button>
+      <a class="reglage" id="lien-compte-feuille" href="/compte" hidden>Gérer mon compte</a>
       <button type="button" class="reglage reglage-sortie" data-deconnecter>Se déconnecter</button>
     </div>
-    <h3 class="feuille-sous-titre">Affichage et démo</h3>
-    <div id="sources-reglage-feuille"></div>
     <p class="pied-licence">Logiciel libre · <a href="/licences/">AGPL-3.0</a> · <span class="symbole-copyleft" aria-label="Copyleft">©</span>&nbsp;2026&nbsp;Charles Tison<br><a href="/confidentialite/">Confidentialité</a> · <a href="/conditions/">Conditions</a></p>
   </dialog>
   <!-- Application installée : NIP à 6 chiffres, choisi après la première connexion. -->

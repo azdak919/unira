@@ -2205,9 +2205,27 @@ html.dark .agenda-marque-rdv { background: var(--accent-foreground); }
 
 .calendrier-lieu {
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  overflow-wrap: anywhere;
+}
+
+/* Mode de rencontre : un mot et une forme (bordure), jamais la couleur seule. */
+/* Pastille ajustée à son contenu, même dans une grille (qui étire ses enfants).
+   Pilule : le remplissage horizontal compense les bouts arrondis
+   (≈ 0,21 × demi-hauteur ≈ 0,125rem) pour un équilibre optique. */
+.mode-rencontre {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  align-self: start;
+  width: fit-content;
+  max-width: 100%;
+  padding: 0 0.5rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  font-size: 0.75rem;
+  line-height: 1.4;
   white-space: nowrap;
+  color: var(--foreground);
 }
 
 .calendrier-sous > * + *::before {
@@ -3446,17 +3464,9 @@ html.dark .acces-attente { background: #4a3410; color: #fde68a; }
 .tel-avatar-creer svg { width: 1.5rem; height: 1.5rem; }
 
 /* Formulaire et fiche d’un contact. */
-.tel-contact-form { display: grid; min-width: 0; }
-.tel-form-barre {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem;
-  min-height: 3.5rem;
-  padding: 0.5rem 0;
-}
-.tel-form-barre .btn { margin: 0; }
-.tel-form-champs { display: grid; gap: 0.75rem; }
+.tel-contact-form { display: grid; align-content: start; gap: 1rem; min-width: 0; max-width: var(--largeur-formulaire); }
+.tel-contact-form .titre-deja-en-tete { display: none; }
+.tel-form-champs { display: grid; align-content: start; gap: 1rem; }
 .tel-fiche { display: grid; gap: 1rem; min-width: 0; }
 .tel-fiche-menu { justify-self: end; display: flex; flex-wrap: wrap; gap: 0.5rem; }
 .tel-fiche-identite { display: grid; justify-items: center; gap: 0.5rem; text-align: center; }
@@ -3867,19 +3877,9 @@ html.dark {
   .tel-vocal .vocal-transcription { margin: 0; }
   .tel-vocal [data-ouvert="true"] { --md-list-item-container-color: color-mix(in oklab, var(--accent) 45%, transparent); }
 
-  /* Formulaire et fiche : pleine largeur, barre Annuler / Enregistrer collée sous l’en-tête. */
-  .tel-contact-form-materiel .tel-form-barre,
+  /* Formulaire et fiche : marges latérales, actions collées en bas. */
+  .tel-contact-form-materiel,
   .tel-fiche-materiel { padding-inline: 1rem; }
-  .tel-contact-form-materiel .tel-form-barre {
-    position: sticky;
-    top: var(--hauteur-entete, 0px);
-    z-index: 4;
-    margin-inline: -1rem;
-    padding-inline: 1rem;
-    background: var(--background);
-    border-bottom: 1px solid var(--border);
-  }
-  .tel-contact-form-materiel .tel-form-barre { min-height: 3rem; }
   .tel-contact-form-materiel .tel-form-champs { padding: 0.5rem 0 1.5rem; gap: 0.5rem; }
   .tel-contact-form-materiel .field { gap: 0.25rem; }
   .tel-fiche-materiel { padding-block: 0 1.5rem; }
@@ -5331,7 +5331,12 @@ h3 > a.nom-lien {
 .admin-sidebar-foot { gap: 0.5rem; align-items: stretch; }
 .pied-deconnexion { width: 100%; justify-content: center; }
 @media (min-width: 40.01rem) { .pied-deconnexion { display: none; } }
-.outils-demo-corps { display: grid; justify-items: start; gap: 0.125rem; }
+.outils-demo-corps.feuille-formulaire { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-areas: none; justify-items: stretch; gap: 0.75rem; min-width: min(20rem, 100%); }
+.outils-demo-corps > * { grid-area: auto; }
+.outils-demo-corps .vue-switch-feuille { margin: 0; }
+.outils-demo-corps .reglage { width: 100%; min-height: 3rem; text-align: left; }
+.outils-demo-corps .vue-switch { width: 100%; }
+.outils-demo-corps .vue-switch button { flex: 1 1 0; }
 .outils-demo-corps .lien-texte { min-height: 44px; }
 .pied-licence { margin: 0; color: var(--muted-foreground); font-size: 0.75rem; }
 .pied-licence a { color: inherit; display: inline-flex; align-items: center; min-height: 2.75rem; }
@@ -7797,7 +7802,7 @@ md-dialog.feuille-materiel .feuille-formulaire .ligne-stade { align-items: flex-
 .courrier-adresse .meta { min-width: 0; overflow-wrap: anywhere; }
 =======
 /* Largeur de lecture : toutes les listes et pages d’une seule colonne gardent la même largeur maximale. */
-:root { --largeur-lecture: 44rem; --largeur-tableau: 80rem; }
+:root { --largeur-lecture: 44rem; --largeur-tableau: 80rem; --largeur-formulaire: 32rem; }
 .colonne-lecture,
 .courrier-page,
 .formulaires-page,
@@ -7817,6 +7822,38 @@ form.mini-liste-barre { max-width: var(--largeur-lecture); }
 .grille-usagers { max-width: var(--largeur-tableau); }
 .colonne-lecture > .actions + .pile { margin-top: 1rem; }
 
+/* Assistant : une question à la fois, des puces à choisir (Mes préférences, Support…). */
+.assistant-progres { margin: 0; color: var(--muted-foreground); font-size: 0.875rem; }
+.assistant-barre { height: 0.25rem; border-radius: 0.125rem; background: var(--muted); overflow: hidden; }
+.assistant-barre span { display: block; height: 100%; background: var(--md-sys-color-primary, var(--prune)); transition: width 0.2s ease; }
+.assistant-etape { margin: 0; padding: 0; border: 0; min-width: 0; display: grid; gap: 1rem; }
+.assistant-etape[hidden] { display: none; }
+.assistant-etape > legend { padding: 0; margin-bottom: 1rem; font-size: 1.125rem; font-weight: 600; line-height: 1.5rem; }
+.assistant-etape > legend:focus { outline: none; }
+.choix-puces { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.choix-puces-unique { flex-direction: column; flex-wrap: nowrap; }
+.choix-puce { position: relative; display: flex; align-items: center; min-height: 3rem; padding: 0 1rem; border: 1px solid var(--md-sys-color-outline, var(--border)); border-radius: 0.75rem; cursor: pointer; line-height: 1.5rem; }
+.choix-puce input { position: absolute; inset: 0; width: 100%; height: 100%; min-height: 0; opacity: 0; margin: 0; cursor: pointer; }
+.choix-puce:has(input:checked) { background: var(--md-sys-color-secondary-container); color: var(--md-sys-color-on-secondary-container); border-color: transparent; font-weight: 600; }
+.choix-puce:has(input:checked)::before { content: "✓"; margin-right: 0.5rem; }
+.choix-puce:has(input:focus-visible) { outline: 2px solid var(--md-sys-color-primary, var(--prune)); outline-offset: 2px; }
+.assistant-autre { max-width: 20rem; }
+md-dialog.feuille-assistant { --md-dialog-container-min-width: min(28rem, calc(100vw - 2rem)); }
+.panneau-preferences { max-width: var(--largeur-lecture); }
+.panneau-preferences .ressource-faits div { grid-template-columns: 12rem minmax(0, 1fr); }
+@media (max-width: 47.99rem), (max-height: 31.99rem) { .panneau-preferences .ressource-faits div { grid-template-columns: minmax(0, 1fr); } }
+@media (prefers-reduced-motion: reduce) { .assistant-barre span { transition: none; } }
+
+/* Un champ de formulaire ne dépasse jamais la largeur commune des formulaires, même sur grand écran. */
+#admin-main form .field > input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+#admin-main form .field > textarea,
+#admin-main form .field > select,
+#admin-main form md-outlined-select { max-width: var(--largeur-formulaire); }
+.assistant-champs { display: grid; gap: 0.75rem; }
+.assistant-pied { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; flex-wrap: wrap; position: sticky; bottom: 0; padding: 0.75rem 0; background: var(--background); }
+.assistant-pied .btn { margin: 0; min-height: 3rem; }
+.assistant-pied-actions { display: flex; gap: 0.5rem; margin-left: auto; }
+=======
 /* Barre de gauche : le bouton Plus ouvre un menu Material opaque, ancré au bouton. */
 md-menu:not(:defined) { display: none; }
 .admin-nav .nav-plus { position: relative; width: 100%; border: 0; background: transparent; font-family: inherit; font-weight: 600; cursor: pointer; text-align: left; }

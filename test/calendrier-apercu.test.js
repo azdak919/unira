@@ -117,7 +117,7 @@ test("l’accueil montre tout ce qui vient d’ici dimanche, groupé par jour, e
   // « Voir plus » existe, caché jusqu’à la mesure (ordinateur et tablette).
   assert.match(html, /<button type="button" class="btn calendrier-plus" id="cal-plus" data-cal-plus aria-expanded="false" hidden>Voir plus<\/button>/);
   assert.match(apercu({ ...etatCalendrierInitial(), tout: true }), /aria-expanded="true" hidden>Voir moins</);
-  assert.deepEqual(selectionRendezVous(personne.rendezvous, "2026-12-07", etatCalendrierInitial()).map((rdv) => rdv.id), ["rdv-sq", "rdv-impot", "rdv-omh-maj"]);
+  assert.deepEqual(selectionRendezVous(personne.rendezvous, "2026-12-07", etatCalendrierInitial()).map((rdv) => rdv.id), ["rdv-sq", "rdv-video", "rdv-impot", "rdv-omh-maj"]);
   // Semaine vide : les deux suivants, échéances comprises.
   const elements = elementsApercu(evenementsAgenda(personne));
   assert.deepEqual(selectionRendezVous(elements, "2026-12-17", etatCalendrierInitial()).map((rdv) => rdv.id), ["pli-pli-rigide", "exp-doc-piece"]);
@@ -162,7 +162,7 @@ test("le détail s’ouvre au clic et mène à la section pertinente", () => {
   let etat = appliquerFiltreCalendrier(etatCalendrierInitial(), { type: "detail", id: "rdv-clsc" });
   let html = apercu(etat);
   assert.match(html, /id="cal-rdv-rdv-clsc"[^>]*aria-expanded="true"/);
-  assert.match(html, /CLSC de la Haute-Ville, local 2, Québec/);
+  assert.match(html, /CLSC de la Haute-Ville, local 2, 55, chemin Sainte-Foy, Québec/);
   assert.match(html, /data-cal-ouvrir="2026-12-04"/);
   assert.match(html, /À confirmer/);
   etat = appliquerFiltreCalendrier(etat, { type: "detail", id: "rdv-clsc" });
@@ -217,7 +217,7 @@ test("l’aperçu reste sur l’accueil sans nouveau module dans les réglages",
   assert.match(accueil, /accueil-calendrier/);
   assert.match(accueil, /accueil-actions/);
   assert.match(accueil, /accueil-col-secondaire/);
-  assert.match(accueil, /etiquette">Courriel/);
+  assert.match(accueil, /etiquette">Ton courriel Unira/);
   assert.match(accueil, /formaterAdresse\(personne\.courriel\)/);
   assert.match(accueil, /messages\/courriel/);
   assert.match(accueil, /banniereADecider\(personne\)/);

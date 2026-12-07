@@ -293,7 +293,7 @@ export function renduAttestationResidence(personne, aujourdhui) {
     </div>
     <p>Unira atteste que ${nomCourt(personne)} reçoit son courrier à cette adresse de correspondance.</p>
     <p>Cette attestation peut être montrée au comptoir de Services Québec ou de l’Office municipal d’habitation de Québec. Le ministère de l’Emploi et de la Solidarité sociale accepte une attestation d’organisme comme preuve de résidence.</p>
-    <p><strong>La voie papier existe toujours.</strong> Ce spécimen s’imprime et se présente en personne.</p>
+    <p><strong>La voie papier existe toujours.</strong> Tu peux imprimer ce spécimen ou le présenter en personne.</p>
     <p>Cette adresse ne révèle pas le lieu de vie.</p>
     ${echeance}
     <footer class="feuille-bas">

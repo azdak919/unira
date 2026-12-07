@@ -364,12 +364,12 @@ test("les cinq ajouts restent portables, privés et synchronisés", () => {
   assert.equal(mathieu.numero, avant.numero);
   assert.equal(mathieu.adresse, avant.adresse);
 
-  assert.equal(fichePourRole(mathieu, "intervenant").langue, "Français");
+  assert.equal(fichePourRole(mathieu, "intervenant").langue, "francais");
   assert.equal(fichePourRole(alexis, "intervenant"), null);
-  assert.match(alexis.ficheVolontaire.accessibilite, /privée/);
-  enregistrerFiche(personnes, "mathieu", { partagee: false, langue: "Français" });
+  assert.match(alexis.ficheVolontaire.accessibiliteAutre, /privée/);
+  enregistrerFiche(personnes, "mathieu", { partagee: false, langue: "francais" });
   assert.equal(fichePourRole(mathieu, "intervenant"), null);
-  assert.equal(fichePourRole(mathieu, "membre").langue, "Français");
+  assert.equal(fichePourRole(mathieu, "membre").langue, "francais");
 
   assert.equal(contactsPourRole(mathieu, "intervenant").length, 0);
   assert.equal(contactsPourRole(mathieu, "membre").length, 3);
@@ -538,7 +538,7 @@ test("la mini-liste reste discrète et donne le téléphone, et l’écran se ca
   assert.match(page, /Imprimer/);
   assert.match(app, /event\.key !== "Escape"/);
   assert.match(app, /dialog\[open\]/);
-  assert.match(app, /Partager avec mon équipe d’accompagnement/);
+  assert.match(app, /Ton équipe peut voir ce document/);
   assert.doesNotMatch(app, /Si la personne a ouvert le partage/);
   assert.doesNotMatch(app, /Déposez une pièce dans la banque de documents/);
   assert.doesNotMatch(app, /carte prépayée/);

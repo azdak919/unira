@@ -27,6 +27,7 @@ import {
 } from "./boite.js";
 import { SANS_GESTIONNAIRE } from "./gestionnaires.js";
 import { htmlChampsLieu } from "./lieu.js";
+import { MODES_RENCONTRE, modeRencontre } from "./lieu-texte.js";
 
 // Icônes de la messagerie (petit écran), au même trait que le reste d’Unira.
 const ICONES_MSG = {
@@ -56,9 +57,9 @@ export function htmlControlesPartage(personne, element, type) {
   const tiers = Boolean(element.partageTiers);
   const options = TIERS.map(([id, libelle]) => `<option value="${echapper(id)}"${element.tiersType === id ? " selected" : ""}>${echapper(libelle)}</option>`).join("");
   const select = tiers
-    ? `<select data-tiers-type data-element-type="${echapper(type)}" data-element-id="${echapper(element.id)}" aria-label="Tiers autorisé" ${SANS_GESTIONNAIRE}>${options}</select>`
+    ? `<select data-tiers-type data-element-type="${echapper(type)}" data-element-id="${echapper(element.id)}" aria-label="Qui peut voir ceci" ${SANS_GESTIONNAIRE}>${options}</select>`
     : "";
-  return `<div class="partage-controles"><label class="ligne-choix"><input type="checkbox" data-partage-cible="equipe" data-element-type="${echapper(type)}" data-element-id="${echapper(element.id)}"${equipe ? " checked" : ""}> Partager avec mon équipe d’accompagnement</label><label class="ligne-choix"><input type="checkbox" data-partage-cible="tiers" data-element-type="${echapper(type)}" data-element-id="${echapper(element.id)}"${tiers ? " checked" : ""}> Tiers autorisé</label>${select}</div>`;
+  return `<div class="partage-controles"><label class="ligne-choix"><input type="checkbox" data-partage-cible="equipe" data-element-type="${echapper(type)}" data-element-id="${echapper(element.id)}"${equipe ? " checked" : ""}> Ton équipe peut voir ceci</label><label class="ligne-choix"><input type="checkbox" data-partage-cible="tiers" data-element-type="${echapper(type)}" data-element-id="${echapper(element.id)}"${tiers ? " checked" : ""}> Une personne de confiance peut voir ceci</label>${select}</div>`;
 }
 
 export function htmlDemandes(personne, type, icone) {
@@ -297,8 +298,8 @@ export function htmlCourriel(personne, etat) {
   const lignes = dossier === "brouillons"
     ? filtreBrouillons(personne.brouillons, etat.recherche).map((item) => ligneBrouillon(item, item.id === etat.composition?.brouillonId)).join("")
     : filtrerCourriels(courriels, dossier, etat.recherche).map((courriel) => ligneCourriel(courriel, courriel.id === choisi?.id && !etat.composition)).join("");
-  const vide = { brouillons: "Aucun brouillon.", corbeille: "La corbeille est vide.", envoyes: "Aucun courriel envoyé." }[dossier]
-    || (estDossierPerso(dossier) ? "Ce dossier est vide." : "Aucun courriel.");
+  const vide = { brouillons: "Aucun brouillon.", corbeille: "La corbeille est vide.", envoyes: "Rien d’envoyé pour l’instant." }[dossier]
+    || (estDossierPerso(dossier) ? "Ce dossier est vide." : "Rien de nouveau pour l’instant.");
   let panneau = `<p class="empty-state">Choisissez un courriel.</p>`;
   if (etat.composition) panneau = formulaireCourriel(personne, etat.composition, choisi);
   else if (etat.id && !choisi) panneau = `<p class="notice">Ce courriel n’est pas dans la démo.</p>`;
@@ -430,8 +431,8 @@ function listeCourrielMateriel(personne, etat) {
   const lignes = dossier === "brouillons"
     ? filtreBrouillons(personne.brouillons, etat.recherche).map(ligneBrouillonMateriel).join("")
     : filtrerCourriels(courriels, dossier, etat.recherche).map(ligneCourrielMateriel).join("");
-  const vide = { brouillons: "Aucun brouillon.", corbeille: "La corbeille est vide.", envoyes: "Aucun courriel envoyé." }[dossier]
-    || (estDossierPerso(dossier) ? "Ce dossier est vide." : "Aucun courriel.");
+  const vide = { brouillons: "Aucun brouillon.", corbeille: "La corbeille est vide.", envoyes: "Rien d’envoyé pour l’instant." }[dossier]
+    || (estDossierPerso(dossier) ? "Ce dossier est vide." : "Rien de nouveau pour l’instant.");
   return `<div class="courriel-materiel" data-vue="liste">
     <div class="cm-recherche">
       ${boutonIcone("menu", "Ouvrir les dossiers", 'data-ouvrir-tiroir aria-haspopup="dialog"', "cm-icone cm-menu-bouton")}
@@ -680,7 +681,7 @@ function htmlMessagerieMateriel({ conversations, active, nouveau, contacts }) {
   }).join("");
   const corps = lignes
     ? `<md-list class="tel-md-liste msg-liste" aria-label="Conversations">${lignes}</md-list>`
-    : `<p class="empty-state">Aucun message.</p>`;
+    : `<p class="empty-state">Pas encore de message.</p>`;
   return `<div class="messagerie-cadre messagerie-materiel" data-vue="liste">${corps}<div class="tel-fin" aria-hidden="true"></div>
     <md-fab class="msg-bouton-nouveau" data-libelle="Nouveau" variant="primary" label="Nouveau" aria-label="Nouveau message" data-nouveau-texto>${iconeMsg("crayon", ' slot="icon"')}</md-fab></div>`;
 }
@@ -736,7 +737,12 @@ export function htmlPlanifier(role, personneId = "", { fenetre = false } = {}) {
     </div>
     <div class="field"><label for="rdv-participant">Participant ou service</label><input id="rdv-participant" name="participant" maxlength="120" ${SANS_GESTIONNAIRE}></div>
     ${htmlChampsLieu({ prefixe: "rdv-lieu" })}
-    <label class="ligne-choix"><input type="checkbox" name="visio"> Ajouter une rencontre vidéo</label>
+    ${role === "intervenant"
+      ? `<fieldset class="choix-groupe" data-mode-rencontre-choix>
+      <legend><span class="intitule">Mode de rencontre</span></legend>
+      <div class="choix-cases">${MODES_RENCONTRE.map(([id, libelle], i) => `<label class="ligne-choix"><input type="radio" name="mode" value="${id}"${i === 0 ? " checked" : ""} ${SANS_GESTIONNAIRE}> ${echapper(libelle)}</label>`).join("")}</div>
+    </fieldset>`
+      : `<label class="ligne-choix"><input type="checkbox" name="visio"> Ajouter une rencontre vidéo</label>`}
     <span class="field-error" id="erreur-rdv" hidden></span>
     <div class="actions">${fenetre ? `<button class="btn" type="button" data-fermer-agenda>Annuler</button>` : ""}<button class="btn primary" type="submit">Planifier une rencontre</button></div>
   </form>`;
@@ -744,7 +750,13 @@ export function htmlPlanifier(role, personneId = "", { fenetre = false } = {}) {
 
 export function htmlVisio(evenement) {
   if (!evenement?.visio) return "";
+  const mode = modeRencontre(evenement);
+  if (mode === "personne") return "";
   const url = echapper(evenement.visio);
+  // Virtuel : « Rejoindre la rencontre » est l’action principale. Mixte : action secondaire.
+  if (mode === "mixte") {
+    return `<div class="actions visio-ligne"><button type="button" class="btn" data-rejoindre data-visio-url="${url}" data-visio-titre="${echapper(evenement.titre)}">Je ne peux pas me déplacer : rejoindre en virtuel</button></div>`;
+  }
   return `<div class="actions visio-ligne"><button type="button" class="btn primary" data-rejoindre data-visio-url="${url}" data-visio-titre="${echapper(evenement.titre)}">Rejoindre la rencontre</button></div>`;
 }
 

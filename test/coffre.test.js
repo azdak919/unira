@@ -21,7 +21,7 @@ test("le coffre ne reste ouvert que dans Courrier et documents › Coffre-fort, 
 test("le coffre verrouillé dit seulement quoi faire, des deux côtés", () => {
   for (const role of ["membre", "intervenant"]) {
     const html = htmlCoffreVerrouille(role);
-    assert.match(html, /Entrez votre mot de passe pour ouvrir le coffre\./);
+    assert.match(html, role === "membre" ? /Entre ton mot de passe pour ouvrir le coffre\./ : /Entrez votre mot de passe pour ouvrir le coffre\./);
     assert.doesNotMatch(html, /protégé/);
   }
 });

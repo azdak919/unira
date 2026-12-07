@@ -369,7 +369,7 @@
             "id": "q-papiers",
             "type": "multiple",
             "titre": "Quels papiers avez-vous en main ?",
-            "contexte": "Pour savoir lesquels demander, et ne pas vous les redemander.",
+            "contexte": "Pour savoir lesquels demander, et ne pas te les redemander.",
             "domaine": "papiers",
             "options": [
               {
@@ -422,7 +422,7 @@
             "id": "q-dormir",
             "type": "unique",
             "titre": "Où dormez-vous ces temps-ci ?",
-            "contexte": "Pour savoir quoi préparer pour votre logement.",
+            "contexte": "Pour savoir quoi préparer pour ton logement.",
             "domaine": "logement",
             "options": [
               {
@@ -477,8 +477,8 @@
           {
             "id": "q-ressenti",
             "type": "echelle",
-            "titre": "Comment vous sentez-vous cette semaine ?",
-            "contexte": "Pour ajuster l’aide à ce que vous vivez.",
+            "titre": "Comment tu te sens cette semaine ?",
+            "contexte": "Pour ajuster l’aide à ce que tu vis.",
             "domaine": "bienEtre",
             "options": [
               {
@@ -529,7 +529,7 @@
             "id": "q-compter",
             "type": "multiple",
             "titre": "Sur qui pouvez-vous compter en ce moment ?",
-            "contexte": "Pour savoir qui joindre si vous le voulez.",
+            "contexte": "Pour savoir qui joindre si tu le veux.",
             "domaine": "reseau",
             "options": [
               {
@@ -575,7 +575,7 @@
           {
             "id": "q-logement-compte",
             "type": "multiple",
-            "titre": "Pour votre prochain logement, qu’est-ce qui compte le plus pour vous ?",
+            "titre": "Pour ton prochain logement, qu’est-ce qui compte le plus pour toi ?",
             "contexte": "Pour compléter la demande à l’Office municipal d’habitation de Québec.",
             "domaine": "logement",
             "options": [
@@ -615,7 +615,7 @@
             "id": "q-prop-emploi",
             "type": "stade",
             "titre": "Emploi, études et occupations : passer à « On s’organise » ?",
-            "contexte": "Vous m’avez demandé l’horaire de la formation en cuisine d’établissement. On pourrait préparer l’inscription ensemble.",
+            "contexte": "Tu m’as demandé l’horaire de la formation en cuisine d’établissement. On pourrait préparer l’inscription ensemble.",
             "domaine": "emploi",
             "options": [],
             "autre": false,
@@ -668,8 +668,8 @@
           "auteurNom": "Samira Nguyen",
           "expediteur": "samira.nguyen@maison-des-berges.exemple",
           "destinataire": "mathieu.berube@membres.exemple",
-          "objet": "Votre rencontre du 2026-12-03",
-          "texte": "Bonjour Mathieu,\n\nNotre rencontre est confirmée : jeudi 3 décembre, à 10 h 30, à la Maison des Berges, bureau 2.\n\nVous pouvez venir directement. Si vous avez la lettre de l’office, apportez-la. Nous pourrons la regarder ensemble. Ce n’est pas une obligation.\n\nSi vous devez reporter, répondez à ce courriel ou écrivez-moi dans la messagerie texte.\n\nÀ jeudi,\n\nSamira Nguyen\nIntervenante communautaire\nMaison des Berges",
+          "objet": "Ta rencontre du 2026-12-03",
+          "texte": "Bonjour Mathieu,\n\nNotre rencontre est confirmée : jeudi 3 décembre, à 10 h 30, à la Maison des Berges, bureau 2.\n\nTu peux venir directement. Si tu as la lettre de l’office, apporte-la. Nous pourrons la regarder ensemble. Ce n’est pas une obligation.\n\nSi tu dois reporter, réponds à ce courriel ou écris-moi dans la messagerie texte.\n\nÀ jeudi,\n\nSamira Nguyen\nIntervenante communautaire\nMaison des Berges",
           "date": "2026-11-28",
           "heure": "16:40",
           "lu": true,
@@ -683,7 +683,7 @@
           "auteurNom": "Mathieu Bérubé",
           "expediteur": "mathieu.berube@membres.exemple",
           "destinataire": "samira.nguyen@maison-des-berges.exemple",
-          "objet": "Re : Votre rencontre du 2026-12-03",
+          "objet": "Re : Ta rencontre du 2026-12-03",
           "texte": "Bonjour Samira,\n\nJe serai là le 3 décembre, à 10 h 30. J’apporte la lettre de l’office.\n\nMerci,\n\nMathieu Bérubé",
           "date": "2026-11-28",
           "heure": "17:22",
@@ -715,7 +715,7 @@
           "expediteur": "vocale@membres.exemple",
           "destinataire": "mathieu.berube@membres.exemple",
           "objet": "Message vocal de l’Atelier du Quai",
-          "texte": "Bonjour Mathieu,\n\nL’Atelier du Quai a laissé un message dans votre boîte vocale le 27 novembre, à 11 h 05.\n\nLe message dit : « Rappelez-nous pour les quarts de la semaine du 7 décembre. »\n\nVous pouvez rappeler au 418 555-0133, depuis votre numéro Unira. Le message reste dans la boîte vocale. Il n’est pas transmis à votre intervenante.\n\nUnira",
+          "texte": "Bonjour Mathieu,\n\nL’Atelier du Quai a laissé un message dans ta boîte vocale le 27 novembre, à 11 h 05.\n\nLe message dit : « Rappelez-nous pour les quarts de la semaine du 7 décembre. »\n\nTu peux rappeler au 418 555-0133, depuis ton numéro Unira. Le message reste dans la boîte vocale. Il n’est pas transmis à ton intervenante.\n\nUnira",
           "date": "2026-11-27",
           "heure": "11:05",
           "lu": false,
@@ -764,8 +764,8 @@
           "auteurNom": "Unira",
           "expediteur": "rappels@membres.exemple",
           "destinataire": "mathieu.berube@membres.exemple",
-          "objet": "Votre carte d’assurance maladie expire bientôt",
-          "texte": "Bonjour Mathieu,\n\nLa copie de votre carte d’assurance maladie, dans le coffre-fort, indique une expiration au 15 janvier 2027.\n\nVous pouvez prendre rendez-vous pour la renouveler quand vous serez prêt. Rien n’est transmis à un organisme tant que vous ne partagez pas la pièce.\n\nUnira",
+          "objet": "Ta carte d’assurance maladie expire bientôt",
+          "texte": "Bonjour Mathieu,\n\nLa copie de ta carte d’assurance maladie, dans le coffre-fort, indique une expiration au 15 janvier 2027.\n\nTu peux prendre rendez-vous pour la renouveler quand tu seras prêt. Rien n’est transmis à un organisme tant que tu ne partages pas la pièce.\n\nUnira",
           "date": "2026-11-20",
           "heure": "09:12",
           "lu": true,
@@ -779,14 +779,14 @@
           "auteurNom": "Unira",
           "expediteur": "info@membres.exemple",
           "destinataire": "mathieu.berube@membres.exemple",
-          "objet": "Votre adresse de correspondance",
-          "texte": "Bonjour Mathieu,\n\nVotre adresse de correspondance est active :\n\nMathieu Bérubé\n120, rue des Berges, app. U-1042\nQuébec (Québec)  G1R 4S7\n\nCette adresse ne révèle pas votre lieu de vie. Elle reste la même si vous déménagez. Le courrier ordinaire peut être ouvert et numérisé, selon votre choix. Les enveloppes rigides vous sont remises fermées.\n\nVotre personne de confiance peut récupérer le courrier avec la procuration, jusqu’au 20 décembre 2026.\n\nUnira",
+          "objet": "Ton adresse de correspondance",
+          "texte": "Bonjour Mathieu,\n\nTon adresse de correspondance est active :\n\nMathieu Bérubé\n120, rue des Berges, app. U-1042\nQuébec (Québec)  G1R 4S7\n\nCette adresse ne révèle pas ton lieu de vie. Elle reste la même si tu déménages. Le courrier ordinaire peut être ouvert et numérisé, selon ton choix. Les enveloppes rigides te sont remises fermées.\n\nTa personne de confiance peut récupérer le courrier avec la procuration, jusqu’au 20 décembre 2026.\n\nUnira",
           "date": "2026-09-04",
           "heure": "10:00",
           "lu": true,
           "fil": "courriel-adresse",
           "pieces": [],
-          "apercu": "Votre adresse de correspondance est active. Elle ne révèle pas votre lieu de vie."
+          "apercu": "Ton adresse de correspondance est active. Elle ne révèle pas ton lieu de vie."
         }
       ],
       "documents": [
@@ -1176,7 +1176,7 @@
           "description": "Lettre",
           "date": "2026-11-28",
           "etat": "numerise",
-          "detail": "Ouverte avec votre accord, numérisée et déposée dans vos documents."
+          "detail": "Ouverte avec ton accord, numérisée et déposée dans tes documents."
         },
         {
           "id": "pli-rigide",
@@ -1217,10 +1217,17 @@
       },
       "ficheVolontaire": {
         "partagee": true,
-        "langue": "Français",
-        "joindre": "Le matin, par texto",
-        "accessibilite": "Je me déplace avec une canne. Les escaliers étroits sont difficiles.",
-        "demarches": "Renouvellement de la carte d’assurance maladie. Dossier de logement en cours.",
+        "langue": "francais",
+        "moments": [
+          "matin"
+        ],
+        "accessibilite": [
+          "mobilite"
+        ],
+        "demarches": [
+          "assurance-maladie",
+          "logement"
+        ],
         "canaux": [
           "texto",
           "courriel",
@@ -1231,7 +1238,9 @@
         {
           "id": "ct-samira",
           "nom": "Samira Nguyen",
-          "lien": "Intervenante, Maison des Berges",
+          "lien": "Intervenant ou intervenante, Maison des Berges",
+          "etiquette": "intervenant",
+          "organisme": "Maison des Berges",
           "numero": "418 555-0108"
         },
         {
@@ -1244,7 +1253,9 @@
         {
           "id": "ct-atelier",
           "nom": "Atelier du Quai",
-          "lien": "Travail",
+          "lien": "Atelier du Quai",
+          "etiquette": "organisme",
+          "organisme": "Atelier du Quai",
           "numero": "418 555-0133"
         }
       ],
@@ -1339,7 +1350,7 @@
             },
             {
               "de": "intervenant",
-              "texte": "Elle vous attend à la Maison des Berges jusqu’au 2026-12-25. Apportez une pièce d’identité.",
+              "texte": "Elle t’attend à la Maison des Berges jusqu’au 2026-12-25. Apporte une pièce d’identité.",
               "date": "2026-11-26",
               "heure": "14:05"
             }
@@ -1362,7 +1373,7 @@
             },
             {
               "de": "intervenant",
-              "texte": "C’est fait. Votre voix est de nouveau le message d’accueil. Le numéro reste le même.",
+              "texte": "C’est fait. Ta voix est de nouveau le message d’accueil. Le numéro reste le même.",
               "date": "2026-11-12",
               "heure": "11:15"
             }
@@ -1400,7 +1411,7 @@
           "id": "alerte-courrier",
           "date": "2026-11-28",
           "heure": "15:12",
-          "texte": "Nouveau courrier disponible dans votre dépôt.",
+          "texte": "Nouveau courrier disponible dans ton dépôt.",
           "envoye": true
         }
       ],
@@ -1550,7 +1561,7 @@
           "service": "",
           "date": "2026-12-03",
           "heure": "10:30",
-          "lieu": "Maison des Berges, salle 2, Québec",
+          "lieu": "Maison des Berges, salle 2, 120, rue des Berges, Québec",
           "statut": "confirme",
           "documentId": null,
           "rappelTexto": {
@@ -1574,7 +1585,7 @@
           "service": "Clinique de proximité",
           "date": "2026-12-04",
           "heure": "09:15",
-          "lieu": "CLSC de la Haute-Ville, local 2, Québec",
+          "lieu": "CLSC de la Haute-Ville, local 2, 55, chemin Sainte-Foy, Québec",
           "statut": "a-confirmer",
           "documentId": null,
           "rappelTexto": {
@@ -1596,7 +1607,7 @@
           "service": "Pièce d’identité",
           "date": "2026-12-04",
           "heure": "11:00",
-          "lieu": "Point de service, Québec",
+          "lieu": "Régie de l’assurance maladie du Québec, 1125, Grande Allée Ouest, Québec",
           "statut": "a-confirmer",
           "documentId": "doc-piece",
           "rappelTexto": {
@@ -1618,7 +1629,7 @@
           "service": "Maison des Berges",
           "date": "2026-12-05",
           "heure": "10:00",
-          "lieu": "Maison des Berges, Québec",
+          "lieu": "Maison des Berges, 120, rue des Berges, Québec",
           "statut": "confirme",
           "documentId": null,
           "rappelTexto": {
@@ -1640,7 +1651,7 @@
           "service": "CIUSSS de la Capitale-Nationale",
           "date": "2026-12-02",
           "heure": "14:30",
-          "lieu": "Clinique du Quai, local 12, Québec",
+          "lieu": "Clinique du Quai, local 12, 45, rue du Quai, Québec",
           "statut": "a-confirmer",
           "documentId": "doc-convocation",
           "rappelTexto": {
@@ -1653,13 +1664,37 @@
           }
         },
         {
+          "id": "rdv-video",
+          "objet": "Rencontre vidéo de suivi avec Julie Tremblay",
+          "organisme": "Maison des Berges",
+          "service": "",
+          "date": "2026-12-10",
+          "heure": "15:00",
+          "lieu": "En ligne",
+          "mode": "virtuel",
+          "visio": "https://visio.unira.ca/rencontre-rdv-video",
+          "statut": "confirme",
+          "documentId": null,
+          "rappelTexto": {
+            "libelle": "Texto J-2",
+            "envoye": false
+          },
+          "rappelVocal": {
+            "libelle": "Boîte vocale J-1 prévue",
+            "envoye": false
+          },
+          "duree": 30,
+          "partageEquipe": true,
+          "partageTiers": false
+        },
+        {
           "id": "rdv-impot",
           "objet": "Clinique d’impôt",
           "organisme": "Clinique d’impôt communautaire",
           "service": "Maison des Berges",
           "date": "2026-12-11",
           "heure": "10:00",
-          "lieu": "Maison des Berges, salle 2",
+          "lieu": "Maison des Berges, salle 2, 120, rue des Berges, Québec",
           "statut": "a-confirmer",
           "documentId": "doc-rq",
           "rappelTexto": {
@@ -1678,7 +1713,7 @@
           "service": "",
           "date": "2026-11-12",
           "heure": "09:00",
-          "lieu": "Bureau de l’office, Québec",
+          "lieu": "Office municipal d’habitation de Québec, 110, rue de Courcelette, Québec",
           "statut": "confirme",
           "documentId": "doc-omh",
           "rappelTexto": {
@@ -1695,15 +1730,15 @@
         {
           "id": "rdv-pacam",
           "objet": "Authentification au point de service PACAM",
-          "organisme": "CLSC — point de service d’authentification",
+          "organisme": "CLSC de la Haute-Ville",
           "service": "RAMQ",
           "date": "2026-12-16",
           "heure": "13:30",
-          "lieu": "Point de service, Québec",
+          "lieu": "CLSC de la Haute-Ville, 55, chemin Sainte-Foy, Québec",
           "statut": "a-confirmer",
           "documentId": "doc-pacam",
           "rappelTexto": {
-            "libelle": "Une pièce est utile si vous en avez. Sans pièce, on peut quand même commencer.",
+            "libelle": "Une pièce est utile si tu en as. Sans pièce, on peut quand même commencer.",
             "envoye": false
           },
           "rappelVocal": {
@@ -1718,7 +1753,7 @@
           "service": "",
           "date": "2026-12-09",
           "heure": "09:30",
-          "lieu": "Bureau de Services Québec, Québec",
+          "lieu": "Services Québec, hall ouest, bureau 40, 400, boulevard Jean-Lesage, Québec",
           "statut": "a-confirmer",
           "documentId": "doc-sq",
           "rappelTexto": {
@@ -1737,7 +1772,7 @@
           "service": "",
           "date": "2026-12-15",
           "heure": "11:00",
-          "lieu": "Bureau d’aide juridique, Québec",
+          "lieu": "Bureau d’aide juridique, tour ouest, bureau 36, 400, boulevard Jean-Lesage, Québec",
           "statut": "a-confirmer",
           "documentId": "doc-constat",
           "rappelTexto": {
@@ -1756,7 +1791,7 @@
           "service": "",
           "date": "2026-12-11",
           "heure": "14:00",
-          "lieu": "Office municipal d’habitation de Québec",
+          "lieu": "Office municipal d’habitation de Québec, 110, rue de Courcelette, Québec",
           "statut": "a-confirmer",
           "documentId": "doc-omh",
           "rappelTexto": {
@@ -2052,12 +2087,14 @@
           "nom": "Samira Nguyen",
           "contactId": "ct-samira",
           "numero": "418 555-0108",
-          "lien": "Intervenante, Maison des Berges",
+          "lien": "Intervenant ou intervenante, Maison des Berges",
+          "etiquette": "intervenant",
+          "organisme": "Maison des Berges",
           "messages": [
             {
               "id": "msg-suivi-1",
               "de": "entrant",
-              "texte": "Bonjour Mathieu. Votre rencontre est confirmée jeudi 3 décembre, à 10 h 30, à la Maison des Berges, bureau 2. Vous pouvez venir directement.",
+              "texte": "Bonjour Mathieu. Ta rencontre est confirmée jeudi 3 décembre, à 10 h 30, à la Maison des Berges, bureau 2. Tu peux venir directement.",
               "date": "2026-11-28",
               "heure": "16:42",
               "lu": true,
@@ -2077,7 +2114,7 @@
             {
               "id": "msg-suivi-3",
               "de": "entrant",
-              "texte": "Parfait. Si vous êtes en retard, écrivez-moi ici. Le rendez-vous est aussi dans votre agenda.",
+              "texte": "Parfait. Si tu es en retard, écris-moi ici. Le rendez-vous est aussi dans ton agenda.",
               "date": "2026-11-28",
               "heure": "17:18",
               "lu": true
@@ -2085,7 +2122,7 @@
             {
               "id": "msg-suivi-4",
               "de": "entrant",
-              "texte": "Rappel : jeudi 3 décembre, à 10 h 30. Une pièce d’identité est utile si vous en avez une sous la main. Ce n’est pas obligatoire.",
+              "texte": "Rappel : jeudi 3 décembre, à 10 h 30. Une pièce d’identité est utile si tu en as une sous la main. Ce n’est pas obligatoire.",
               "date": "2026-12-01",
               "heure": "10:36",
               "lu": false
@@ -2093,7 +2130,7 @@
             {
               "id": "msg-suivi-5",
               "de": "entrant",
-              "texte": "Pour l’authentification au point de service : une pièce est utile si vous en avez. Sans pièce, on peut quand même commencer.",
+              "texte": "Pour l’authentification au point de service : une pièce est utile si tu en as. Sans pièce, on peut quand même commencer.",
               "date": "2026-12-02",
               "heure": "15:10",
               "lu": false
@@ -2154,7 +2191,9 @@
           "nom": "Atelier du Quai",
           "contactId": "ct-atelier",
           "numero": "418 555-0133",
-          "lien": "Travail",
+          "lien": "Atelier du Quai",
+          "etiquette": "organisme",
+          "organisme": "Atelier du Quai",
           "messages": [
             {
               "id": "msg-atelier-1",
@@ -2175,7 +2214,7 @@
             {
               "id": "msg-atelier-3",
               "de": "entrant",
-              "texte": "C’est noté pour lundi et mardi. Un message a aussi été laissé dans votre boîte vocale.",
+              "texte": "C’est noté pour lundi et mardi. Un message a aussi été laissé dans ta boîte vocale.",
               "date": "2026-11-27",
               "heure": "14:05",
               "lu": true
@@ -2205,7 +2244,7 @@
             {
               "id": "msg-log-1",
               "de": "entrant",
-              "texte": "La lettre de l’office est dans votre coffre-fort. Aucune offre n’est confirmée. Vous pouvez l’ouvrir ici.",
+              "texte": "La lettre de l’office est dans ton coffre-fort. Aucune offre n’est confirmée. Tu peux l’ouvrir ici.",
               "date": "2026-11-26",
               "heure": "09:20",
               "lu": false,
@@ -2232,7 +2271,7 @@
             {
               "id": "msg-unira-numero",
               "de": "entrant",
-              "texte": "Votre numéro 418 555-0142 est actif. Les rappels de rendez-vous et de courrier arrivent ici.",
+              "texte": "Ton numéro 418 555-0142 est actif. Les rappels de rendez-vous et de courrier arrivent ici.",
               "date": "2026-09-04",
               "heure": "10:05",
               "lu": true
@@ -2240,7 +2279,7 @@
             {
               "id": "alerte-courrier",
               "de": "entrant",
-              "texte": "Nouveau courrier à la Maison des Berges : une lettre de suivi, fermée. Vous pouvez la retirer, ou laisser votre personne de confiance la prendre avec la procuration.",
+              "texte": "Nouveau courrier à la Maison des Berges : une lettre de suivi, fermée. Tu peux la retirer, ou laisser ta personne de confiance la prendre avec la procuration.",
               "date": "2026-11-28",
               "heure": "15:12",
               "lu": true
@@ -2927,10 +2966,15 @@
       "nom": "Fortin",
       "ficheVolontaire": {
         "partagee": false,
-        "langue": "Français",
-        "joindre": "En après-midi",
-        "accessibilite": "Note privée d’Alexis.",
-        "demarches": ""
+        "langue": "francais",
+        "moments": [
+          "apres-midi"
+        ],
+        "accessibilite": [
+          "autre"
+        ],
+        "accessibiliteAutre": "Note privée d’Alexis.",
+        "demarches": []
       },
       "code": "U-1088",
       "courriel": "alexis.fortin@membres.exemple",
@@ -2954,8 +2998,8 @@
           "auteurNom": "Maison des Berges",
           "expediteur": "accueil@maison-des-berges.exemple",
           "destinataire": "alexis.fortin@membres.exemple",
-          "objet": "Votre numéro est actif",
-          "texte": "Bonjour Alexis. Votre numéro stable est en service.",
+          "objet": "Ton numéro est actif",
+          "texte": "Bonjour Alexis. Ton numéro stable est en service.",
           "date": "2026-11-20",
           "heure": "09:00"
         }
@@ -2968,8 +3012,8 @@
           "origine": "numerisation",
           "date": "2026-11-26",
           "heure": "14:00",
-          "apercu": "Lettre numérisée, en attente de votre partage.",
-          "texte": "Cette lettre ne se montre pas sans votre accord.",
+          "apercu": "Lettre numérisée, en attente de ton partage.",
+          "texte": "Cette lettre ne se montre pas sans ton accord.",
           "partage": false,
           "papier": "Original gardé au casier.",
           "genre": "f"
@@ -3014,7 +3058,7 @@
           "service": "",
           "date": "2026-12-04",
           "heure": "10:00",
-          "lieu": "120, rue des Berges, bureau 2",
+          "lieu": "Maison des Berges, bureau 2, 120, rue des Berges, Québec",
           "statut": "confirme",
           "documentId": null,
           "rappelTexto": {
