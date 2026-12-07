@@ -276,7 +276,8 @@ a.appli:active .appli-icone { background: var(--muted); }
   gap: 0.125rem;
 }
 
-.admin-nav a {
+.admin-nav a,
+.admin-nav .nav-plus {
   display: flex;
   align-items: center;
   gap: 0.5rem;
@@ -295,15 +296,18 @@ a.appli:active .appli-icone { background: var(--muted); }
   flex: none;
   overflow: visible;
 }
+.admin-nav .nav-plus svg { width: 1.05rem; height: 1.05rem; flex: none; overflow: visible; }
 
 @media (hover: hover) and (pointer: fine) {
-  .admin-nav a:hover {
+  .admin-nav a:hover,
+  .admin-nav .nav-plus:hover {
     background: var(--muted);
     color: var(--foreground);
   }
 }
 
-.admin-nav a[aria-current="page"] {
+.admin-nav a[aria-current="page"],
+.admin-nav .nav-plus-actif {
   background: var(--accent);
   color: var(--accent-foreground);
 }
@@ -1599,7 +1603,8 @@ dialog p { margin: 0; }
     mask-image: linear-gradient(to right, #000 calc(100% - var(--coupe-droite)), transparent calc(100% - var(--coupe-droite) + 14px));
   }
 
-  .admin-nav a {
+  .admin-nav a,
+  .admin-nav .nav-plus {
     flex: 0 0 auto;
   }
 
@@ -2792,9 +2797,9 @@ html.dark .acces-attente { background: #4a3410; color: #fde68a; }
   select,
   .carte-action,
   .admin-nav a,
+  .admin-nav .nav-plus,
   .segmente-piste [role="tab"],
-  .onglet-icone,
-  .outils-demo > summary::after { transition: none; }
+  .onglet-icone { transition: none; }
 }
 
 @media (prefers-reduced-transparency: reduce) {
@@ -4376,7 +4381,8 @@ html.theme-fige *::after {
 }
 
 @media (min-width: 48rem) and (min-height: 32rem) {
-  .admin-nav a {
+  .admin-nav a,
+  .admin-nav .nav-plus {
     padding-inline-start: calc(0.75rem - 2px);
     padding-inline-end: 0.75rem;
   }
@@ -5265,10 +5271,7 @@ h3 > a.nom-lien {
 .admin-sidebar-foot { gap: 0.5rem; align-items: stretch; }
 .pied-deconnexion { width: 100%; justify-content: center; }
 @media (min-width: 40.01rem) { .pied-deconnexion { display: none; } }
-.outils-demo > summary { list-style: none; display: flex; align-items: center; gap: 0.375rem; min-height: 44px; cursor: pointer; color: var(--muted-foreground); font-size: 0.8125rem; }
-.outils-demo > summary::-webkit-details-marker { display: none; }
-.outils-demo > summary::after { content: ""; width: 0.45rem; height: 0.45rem; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: rotate(45deg) translateY(-2px); transition: transform 0.15s; margin-left: auto; }
-.outils-demo[open] > summary::after { transform: rotate(-135deg) translateY(-2px); }
+.outils-demo > .outils-demo-bouton { display: flex; align-items: center; gap: 0.375rem; width: 100%; min-height: 44px; padding: 0; border: 0; background: transparent; font: inherit; cursor: pointer; color: var(--muted-foreground); font-size: 0.8125rem; }
 .outils-demo-corps { display: grid; justify-items: start; gap: 0.125rem; }
 .outils-demo-corps .lien-texte { min-height: 44px; }
 .pied-licence { margin: 0; color: var(--muted-foreground); font-size: 0.75rem; }
@@ -6254,7 +6257,8 @@ html.dark .billet-carte h3 .nom-lien,
   .admin-brand .mot-unira { font-size: 1.25rem; }
   .admin-brand small { display: none; }
   .admin-nav { gap: 0.25rem; }
-  .admin-nav a {
+  .admin-nav a,
+  .admin-nav .nav-plus {
     position: relative;
     flex-direction: column;
     justify-content: center;
@@ -6266,29 +6270,15 @@ html.dark .billet-carte h3 .nom-lien,
     text-align: center;
   }
   .admin-nav a svg { width: 1.375rem; height: 1.375rem; }
+  .admin-nav .nav-plus svg { width: 1.375rem; height: 1.375rem; }
   .admin-nav .nav-libelle { display: none; }
   .admin-nav .nav-court { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .admin-nav .nav-badge { position: absolute; top: 0.25rem; right: 0.75rem; margin: 0; }
   .admin-sidebar-foot { align-items: center; padding: 0.5rem 0 0.25rem; text-align: center; }
   .admin-sidebar-foot .nav-libelle { display: none; }
   .admin-sidebar-foot .nav-court { display: inline; }
-  .outils-demo > summary { flex-direction: column; gap: 0.125rem; font-size: 0.6875rem; }
-  .outils-demo > summary::after { display: none; }
+  .outils-demo > .outils-demo-bouton { flex-direction: column; justify-content: center; gap: 0.125rem; font-size: 0.6875rem; }
   .outils-demo .pied-icone { display: block; width: 1.25rem; height: 1.25rem; }
-  /* Le menu Démo s’ouvre à côté du rail, sans être coupé par lui. */
-  .outils-demo[open] .outils-demo-corps {
-    position: fixed;
-    left: 6rem;
-    bottom: 1rem;
-    z-index: 30;
-    min-width: 15rem;
-    padding: 0.5rem 1rem;
-    border: 1px solid var(--border);
-    border-radius: var(--rayon-encart);
-    background: var(--card);
-    box-shadow: var(--ombre);
-    text-align: left;
-  }
   .pied-licence { font-size: 0.6875rem; }
 }
 
@@ -6826,32 +6816,6 @@ html.dark .source a { color: var(--md-sys-color-primary); }
 @media (forced-colors: active) {
   .sources-mention > summary { border: 1px solid ButtonText; }
   .sources-reglage { border-top-color: ButtonText; }
-}
-
-/* Mentions de sources : le panneau Affichage et démo s’ouvre à côté de la barre, assez grand pour les réglages. */
-@media (min-width: 75rem) {
-  .outils-demo[open] .outils-demo-corps {
-    position: fixed;
-    left: 16.25rem;
-    bottom: 1rem;
-    z-index: 30;
-    width: min(22rem, calc(100vw - 17.25rem));
-    max-height: min(32rem, calc(100dvh - 2rem));
-    overflow: auto;
-    padding: 0.75rem 1rem;
-    border: 1px solid var(--border);
-    border-radius: var(--rayon-encart);
-    background: var(--card);
-    box-shadow: var(--ombre);
-    text-align: left;
-  }
-}
-@media (min-width: 48rem) and (min-height: 32rem) and (max-width: 74.99rem) {
-  .outils-demo[open] .outils-demo-corps {
-    width: min(22rem, calc(100vw - 7rem));
-    max-height: min(32rem, calc(100dvh - 2rem));
-    overflow: auto;
-  }
 }
 
 /* ===================================================================
@@ -7669,7 +7633,7 @@ html.dark .select-duree { --md-outlined-select-text-field-focus-outline-color: #
     min-width: 2.75rem;
   }
   .btn.btn-petit { min-height: 2.75rem; }
-  .outils-demo > summary { min-width: 2.75rem; }
+  .outils-demo > .outils-demo-bouton { min-width: 2.75rem; }
 }
 /* Très petit téléphone : les sept jours de l’agenda gardent 44 px chacun. */
 @media (max-width: 22.49rem) {
@@ -7807,6 +7771,38 @@ md-dialog.feuille-materiel .feuille-formulaire .ligne-stade { align-items: flex-
     max-height: calc(100% - 3rem);
     margin: auto 0 0;
   }
+}
+
+/* Barre de gauche : le bouton Plus ouvre un menu Material opaque, ancré au bouton. */
+md-menu:not(:defined) { display: none; }
+.admin-nav .nav-plus { position: relative; width: 100%; border: 0; background: transparent; font-family: inherit; font-weight: 600; cursor: pointer; text-align: left; }
+.nav-plus-menu {
+  --md-menu-container-color: var(--card);
+  --md-menu-item-label-text-color: var(--foreground);
+  --md-menu-item-selected-container-color: var(--accent);
+  --md-menu-item-label-text-font: Inter, system-ui, sans-serif;
+  --md-menu-item-label-text-size: 0.9375rem;
+  min-width: 14rem;
+  max-height: calc(100dvh - 1rem);
+}
+.nav-plus-icone { display: inline-flex; color: var(--muted-foreground); }
+.nav-plus-icone svg { width: 1.25rem; height: 1.25rem; }
+
+/* Écran bas : la barre de gauche ne défile pas. */
+@media (max-height: 46rem) and (min-height: 32rem) {
+  .nav-groupe + .nav-groupe { margin-top: 0.375rem; }
+  .admin-sidebar-foot { gap: 0; }
+}
+
+/* En-tête en largeur moyenne (48 à 64 rem) : les actions secondaires passent dans un seul menu du compte. */
+.menu-compte { display: none; }
+.menu-compte .btn { min-width: 2.75rem; padding-inline: 0.5rem; }
+.menu-compte .btn svg { width: 1.5rem; height: 1.5rem; }
+.menu-compte-liste { --md-menu-container-color: var(--card); --md-menu-item-label-text-color: var(--foreground); min-width: 12rem; }
+@media (min-width: 48rem) and (min-height: 32rem) and (max-width: 63.99rem) {
+  .admin-header-actions .outils { display: none; }
+  .menu-compte { display: block; }
+  .admin-header-actions { flex-wrap: nowrap; }
 }
 
 /* Démarches : le statut est une pastille, suivie de l’échéance et des étapes. */

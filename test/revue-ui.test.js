@@ -9,9 +9,9 @@ const app = lire("../js/app.js");
 const css = lire("../css/unira.css");
 const index = lire("../index.html");
 
-test("le pied de la barre latérale range les outils de démo dans un repli", () => {
+test("le pied de la barre latérale range les outils de démo dans une fenêtre Material opaque", () => {
   assert.doesNotMatch(index, /Les changements restent dans ce navigateur/);
-  assert.match(index, /<details class="outils-demo">\s*<summary title="Affichage et démo">.*<span class="nav-libelle">Affichage et démo<\/span><span class="nav-court">Démo<\/span><\/summary>/);
+  assert.match(index, /<div class="outils-demo">\s*<button type="button" class="outils-demo-bouton" id="outils-demo-fenetre-ouvrir" data-feuille-ouvrir="outils-demo-fenetre"[^>]*title="Affichage et démo">.*<span class="nav-libelle">Affichage et démo<\/span><span class="nav-court">Démo<\/span><\/button>\s*<md-dialog class="feuille-materiel" id="outils-demo-fenetre"/);
   assert.doesNotMatch(index, /id="alleger"|Alléger l’affichage|unira-leger/);
   assert.match(index, /id="revenir"/);
 });

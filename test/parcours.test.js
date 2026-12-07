@@ -395,3 +395,21 @@ test("fenêtre Material Web : Mettre à jour s’ouvre au-dessus de la page, tit
   assert.match(app, /md-dialog\[open\]/);
   assert.match(app, /stade-membre-\$\{resultat\.repere\.domaine\}-ouvrir/);
 });
+
+test("barre de gauche : modules principaux, le reste sous Plus (menu Material avec pastille), panneau Démo opaque, menu du compte", () => {
+  const app = readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
+  const css = readFileSync(new URL("../css/unira.css", import.meta.url), "utf8");
+  const index = readFileSync(new URL("../index.html", import.meta.url), "utf8");
+  assert.match(app, /membre: \["accueil", "actions", "agenda", "courriel", "textos", "telephone", "papiers"\]/);
+  assert.match(app, /<md-menu class="nav-plus-menu"/);
+  assert.match(app, /const total = reste\.reduce\(/);
+  assert.match(css, /\.admin-nav \.nav-plus,/);
+  assert.match(css, /\.nav-plus-menu \{[^}]*--md-menu-container-color: var\(--card\)/);
+  assert.doesNotMatch(index, /<details class="outils-demo"/);
+  assert.match(index, /<md-dialog class="feuille-materiel" id="outils-demo-fenetre"/);
+  assert.match(index, /<md-menu class="menu-compte-liste" id="menu-compte-liste"/);
+  assert.doesNotMatch(index, /Gérer votre compte/);
+  assert.match(css, /\.admin-header-actions \.outils \{ display: none; \}/);
+  const mobile = readFileSync(new URL("../js/barre-mobile.js", import.meta.url), "utf8");
+  assert.match(mobile, /parcours: "Parcours"/);
+});

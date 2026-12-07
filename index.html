@@ -73,13 +73,17 @@
       <nav class="admin-nav" id="admin-nav" aria-label="Sections"></nav>
       <div class="admin-sidebar-foot">
         <button type="button" class="btn pied-deconnexion" id="deconnecter">Se déconnecter</button>
-        <details class="outils-demo">
-          <summary title="Affichage et démo"><svg class="pied-icone" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 7h10M18 7h2M4 17h4M12 17h8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="16" cy="7" r="2" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="10" cy="17" r="2" fill="none" stroke="currentColor" stroke-width="2"/></svg><span class="nav-libelle">Affichage et démo</span><span class="nav-court">Démo</span></summary>
-          <div class="outils-demo-corps">
-            <button type="button" class="lien-texte" id="revenir">Revenir au début de la démo</button>
-            <div id="sources-reglage-demo"></div>
-          </div>
-        </details>
+        <div class="outils-demo">
+          <button type="button" class="outils-demo-bouton" id="outils-demo-fenetre-ouvrir" data-feuille-ouvrir="outils-demo-fenetre" aria-haspopup="dialog" title="Affichage et démo"><svg class="pied-icone" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 7h10M18 7h2M4 17h4M12 17h8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="16" cy="7" r="2" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="10" cy="17" r="2" fill="none" stroke="currentColor" stroke-width="2"/></svg><span class="nav-libelle">Affichage et démo</span><span class="nav-court">Démo</span></button>
+          <md-dialog class="feuille-materiel" id="outils-demo-fenetre" aria-labelledby="outils-demo-titre">
+            <div slot="headline" id="outils-demo-titre">Affichage et démo</div>
+            <div slot="content" class="outils-demo-corps feuille-formulaire">
+              <button type="button" class="lien-texte" id="revenir">Revenir au début de la démo</button>
+              <div id="sources-reglage-demo"></div>
+            </div>
+            <div slot="actions"><md-text-button type="button" data-feuille-fermer>Fermer</md-text-button></div>
+          </md-dialog>
+        </div>
         <p class="pied-licence"><span class="nav-libelle">Logiciel libre · </span><a href="/licences/">AGPL-3.0</a><span class="nav-libelle"><br><span class="symbole-copyleft" aria-label="Copyleft">©</span>&nbsp;2026&nbsp;Charles Tison<br><a href="/confidentialite/">Confidentialité</a> · <a href="/conditions/">Conditions</a></span></p>
       </div>
     </aside>
@@ -105,7 +109,7 @@
         </div>
         <div class="outils">
           <button type="button" class="btn" id="quitter">Cacher l’écran</button>
-          <a class="btn" id="lien-compte" href="/compte" hidden>Gérer votre compte</a>
+          <a class="btn" id="lien-compte" href="/compte" hidden>Mon compte</a>
           <button type="button" class="btn btn-deconnexion" data-deconnecter>Se déconnecter</button>
           <button type="button" class="btn btn-theme" id="theme" aria-pressed="false" aria-label="Activer le thème sombre" title="Activer le thème sombre">
             <svg class="icone-theme icone-lune" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
@@ -126,6 +130,17 @@
               bouton.setAttribute("title", libelle);
             })();
           </script>
+        </div>
+        <div class="menu-compte">
+          <button type="button" class="btn" id="ouvrir-compte" data-menu-ouvrir="menu-compte-liste" aria-haspopup="menu" aria-expanded="false" aria-label="Mon compte et affichage" title="Mon compte et affichage">
+            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M5 12h.01M12 12h.01M19 12h.01"/></svg>
+          </button>
+          <md-menu class="menu-compte-liste" id="menu-compte-liste" anchor="ouvrir-compte" positioning="popover" anchor-corner="end-end" menu-corner="start-end" aria-label="Mon compte et affichage">
+            <md-menu-item data-compte-relais="#quitter"><div slot="headline">Cacher l’écran</div></md-menu-item>
+            <md-menu-item id="lien-compte-menu" href="/compte" hidden><div slot="headline">Mon compte</div></md-menu-item>
+            <md-menu-item data-compte-relais="#theme"><div slot="headline">Changer de thème</div></md-menu-item>
+            <md-menu-item data-compte-relais="[data-deconnecter]"><div slot="headline">Se déconnecter</div></md-menu-item>
+          </md-menu>
         </div>
         <div class="actions-securite-place" aria-hidden="true"></div>
       </div>
@@ -169,7 +184,7 @@
         <button type="button" class="reglage" id="oublier-telephone">Oublier ce téléphone</button>
       </div>
       <button type="button" class="reglage" data-relais="revenir">Revenir au début de la démo</button>
-      <a class="reglage" id="lien-compte-feuille" href="/compte" hidden>Gérer votre compte</a>
+      <a class="reglage" id="lien-compte-feuille" href="/compte" hidden>Mon compte</a>
       <button type="button" class="reglage reglage-sortie" data-deconnecter>Se déconnecter</button>
     </div>
     <h3 class="feuille-sous-titre">Affichage et démo</h3>
