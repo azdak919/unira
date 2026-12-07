@@ -241,7 +241,7 @@ test("les documents liés et leurs mentions de confidentialité ne changent jama
   const carte = app.slice(app.indexOf("function carteDemarcheIntervenant("), app.indexOf("function filtreStatutHtml("));
   assert.equal((carte.match(/piecesLiees\(/g) || []).length, 2);
   assert.match(app, /reste privé/);
-  const membre = app.slice(app.indexOf("function vueDemarchesMembre("), app.indexOf("function carteRendezVous("));
+  const membre = app.slice(app.indexOf("function vueDemarchesMembre("), app.indexOf("function actionsRendezVousIntervenant("));
   assert.doesNotMatch(membre, /piecesLiees|data-demarche-modifier|data-etape-renommer|Ajouter l’étape|Retirer la démarche|<input|<textarea|<select|<form|<button/);
   assert.match(membre, /htmlEtapeCochable/);
 });
@@ -333,7 +333,7 @@ test("la trace désigne l’organisme en phrase, et le champ date de l’équipe
   assert.match(app, /function champEcheance\(/);
   assert.match(app, /type="date" lang="fr-CA"/);
   assert.match(app, /formaterDateLongue\(valeur\)/);
-  const membre = app.slice(app.indexOf("function vueDemarchesMembre("), app.indexOf("function carteRendezVous("));
+  const membre = app.slice(app.indexOf("function vueDemarchesMembre("), app.indexOf("function actionsRendezVousIntervenant("));
   assert.doesNotMatch(membre, /champEcheance|data-demarche-statut|data-demarche-echeance/);
 });
 

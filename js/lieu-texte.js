@@ -1,0 +1,22 @@
+/* Démo Unira — AGPL-3.0-or-later. Copyright (C) 2026 Charles Tison.
+   Le « où » d’un rendez-vous, partout pareil : le lieu, « Au téléphone » ou « En ligne ». */
+
+const LONGUEUR_COURTE = 36;
+
+/** « CLSC de la Haute-Ville, local 2, Québec » → « CLSC de la Haute-Ville » ; « 120, rue des Berges, bureau 2 » → « 120, rue des Berges ». */
+export function lieuCourt(lieu) {
+  const morceaux = String(lieu || "").split(",").map((morceau) => morceau.trim()).filter(Boolean);
+  if (!morceaux.length) return "";
+  const texte = /^\d+[a-z]?$/i.test(morceaux[0]) && morceaux[1] ? `${morceaux[0]}, ${morceaux[1]}` : morceaux[0];
+  if (texte.length <= LONGUEUR_COURTE) return texte;
+  const coupe = texte.slice(0, LONGUEUR_COURTE).replace(/\s+\S*$/, "").replace(/[.,;:]+$/, "");
+  return `${coupe}…`;
+}
+
+/** Où a lieu l’événement. `court` garde le premier morceau du lieu (aperçus, listes). */
+export function ouEvenement(evenement, { court = false } = {}) {
+  const lieu = String(evenement?.lieu || "").trim();
+  if (/^(au|par) t[ée]l[ée]phone/i.test(lieu)) return "Au téléphone";
+  if (/^(en ligne|en visio|visioconf)/i.test(lieu) || (!lieu && evenement?.visio)) return "En ligne";
+  return court ? lieuCourt(lieu) : lieu;
+}

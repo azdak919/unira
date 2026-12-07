@@ -317,6 +317,17 @@
   <dialog id="appel-plein" class="appel-plein" aria-labelledby="appel-plein-titre">
     <div id="appel-plein-corps"></div>
   </dialog>
+  <!-- Agenda : fiche d’un élément ou « Planifier une rencontre », par-dessus la page (feuille du bas sur téléphone). -->
+  <dialog id="agenda-fenetre" class="agenda-fenetre" aria-labelledby="agenda-fenetre-titre">
+    <div class="agenda-fenetre-poignee" aria-hidden="true"></div>
+    <div class="agenda-fenetre-entete">
+      <h2 id="agenda-fenetre-titre"></h2>
+      <button type="button" class="btn btn-icone btn-fermer-feuille" data-fermer-agenda aria-label="Fermer">
+        <svg class="icone-fermer" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+      </button>
+    </div>
+    <div class="agenda-fenetre-corps" id="agenda-fenetre-corps"></div>
+  </dialog>
   <dialog id="visio" aria-labelledby="visio-titre">
     <div class="visio-barre">
       <h2 id="visio-titre">Salle d’attente</h2>
