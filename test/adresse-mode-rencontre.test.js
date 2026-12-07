@@ -92,3 +92,25 @@ test("planifier (intervenant) : trois choix simples, pas de texte libre ; fiche 
   const carte = app.slice(app.indexOf("function carteEvenement("), app.indexOf("function grilleAgenda("));
   assert.doesNotMatch(carte, /role === "membre"\s*\?\s*htmlControlesPartage/);
 });
+
+test("démo : chaque rendez-vous a une adresse complète (nom + rue) ou se fait à distance", () => {
+  const scenario2 = JSON.parse(readFileSync(new URL("../data/scenario.json", import.meta.url), "utf8"));
+  for (const personne of scenario2.personnes) {
+    for (const rdv of personne.rendezvous || []) {
+      const lieu = String(rdv.lieu || "");
+      const distance = /^(en ligne|au téléphone|par téléphone)/i.test(lieu);
+      const rue = /\d+[a-z]?, \p{L}/iu.test(lieu) && /, Québec/.test(lieu);
+      assert.ok(distance || rue, `${rdv.id} : « ${lieu} » n’est pas une adresse complète`);
+      assert.doesNotMatch(String(rdv.organisme || ""), /—/, `${rdv.id} : organisme « ${rdv.organisme} »`);
+    }
+  }
+});
+
+test("pastille de mode : ajustée à son contenu, jamais étirée sur la carte", () => {
+  const css = readFileSync(new URL("../css/unira.css", import.meta.url), "utf8");
+  const debut = css.indexOf(".mode-rencontre {");
+  const regle = css.slice(debut, css.indexOf("}", debut));
+  assert.match(regle, /display: inline-flex;/);
+  assert.match(regle, /width: fit-content;/);
+  assert.match(regle, /justify-self: start;/);
+});
