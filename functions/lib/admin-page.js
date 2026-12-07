@@ -14,6 +14,7 @@ import { SANS_GESTIONNAIRE } from "../../js/gestionnaires.js";
 import { courrielValide } from "./courriel.js";
 import { EVENEMENTS_COMPTE } from "./journal-compte.js";
 import { COMPTES_PAR_PAGE } from "./stockage.js";
+import { EVENEMENTS_APPAREIL, JOURNAL_APPAREILS_PAR_PAGE, CONSERVATION_JOURNAL_APPAREILS_MS } from "./appareils.js";
 import { ACTIONS_AUDIT, ENTITES_AUDIT, lignesChangements } from "./audit.js";
 import { LIBELLES_ETAT_COURRIEL, confirmationRequise, courrielConfirme, etatCourriel } from "./confirmation-courriel.js";
 
@@ -59,6 +60,7 @@ const ONGLET = {
   liens: "Liens temporaires",
   journal: "Journal",
   audit: "Audit",
+  appareils: "Appareils",
   signalements: "Signalements",
   reglages: "Réglages",
 };
@@ -1635,6 +1637,94 @@ function panneauAudit(audit) {
     ${pagination}`;
 }
 
+/* Appareils : registre des appareils où le NIP est activé (révocation confirmée) et journal en ajout seulement,
+   avec filtres et export CSV. Aucun NIP, aucun jeton, aucun renseignement d’usager. */
+function panneauAppareils(donnees, jeton) {
+  if (!donnees) return "";
+  if (donnees.erreur) {
+    return `<p class="erreur" role="alert">Le registre des appareils ne peut pas être lu pour le moment.</p>
+      <p><a class="lien-bouton secondaire" href="/admin?onglet=appareils">Réessayer</a></p>`;
+  }
+  const { appareils, journal, filtres: f, confirmer, page, maintenant, avis } = donnees;
+  const option = (valeur, libelle, choisi) => `<option value="${echapper(valeur)}"${valeur === choisi ? " selected" : ""}>${echapper(libelle)}</option>`;
+  const etat = (a) => (a.revoque_le ? "Révoqué" : a.expire_le <= maintenant ? "Expiré" : "Actif");
+  const cible = confirmer ? appareils.find((a) => a.id === confirmer && !a.revoque_le && a.expire_le > maintenant) : null;
+  const params = new URLSearchParams({ onglet: "appareils" });
+  for (const [cle, valeur] of Object.entries({ evenement: f.evenement, compte: f.compte, du: f.duTexte, au: f.auTexte })) if (valeur) params.set(cle, valeur);
+  const filtre = f.evenement || f.compte || f.duTexte || f.auTexte;
+  const lien = (p) => { const q = new URLSearchParams(params); if (p > 1) q.set("page", String(p)); return `/admin?${q}`; };
+  const csv = new URLSearchParams(params); csv.set("format", "csv");
+  const confirmation = cible
+    ? `<section class="confirmation" aria-labelledby="revoquer-titre">
+        <h3 id="revoquer-titre">Révoquer cet appareil ?</h3>
+        <p>${echapper(cible.nom)}, compte ${echapper(cible.compte_id)}. Cet appareil ne pourra plus ouvrir Unira avec un NIP ; la personne devra se reconnecter avec son mot de passe et son code.</p>
+        <form method="post" action="/admin" ${SANS_GESTIONNAIRE}>
+          <input type="hidden" name="jeton" value="${echapper(jeton)}"><input type="hidden" name="action" value="revoquer_appareil"><input type="hidden" name="id" value="${echapper(cible.id)}">
+          <button type="submit" class="danger">Révoquer l’appareil</button> <a class="lien-discret" href="/admin?onglet=appareils">Annuler</a>
+        </form>
+      </section>`
+    : "";
+  const registre = appareils.length
+    ? `<div class="tableau-defilant"><table class="tableau">
+        <caption class="sr-only">Appareils enregistrés, du plus récent au plus ancien</caption>
+        <thead><tr><th scope="col">Appareil</th><th scope="col">Compte</th><th scope="col">Enregistré</th><th scope="col">Dernière ouverture</th><th scope="col">NIP</th><th scope="col">État</th><th scope="col"><span class="sr-only">Action</span></th></tr></thead>
+        <tbody>${appareils.map((a) => `<tr>
+          <td data-libelle="Appareil">${echapper(a.nom)}${a.ville ? `<br><span class="meta">${echapper(a.ville)}</span>` : ""}</td>
+          <td data-libelle="Compte"><span class="meta">${echapper(a.compte_id)}</span>${a.organisme ? `<br>${echapper(a.organisme)}` : ""}</td>
+          <td data-libelle="Enregistré"><time datetime="${new Date(a.cree_le).toISOString()}">${echapper(formaterDate(a.cree_le))}</time></td>
+          <td data-libelle="Dernière ouverture">${a.derniere_utilisation ? echapper(formaterDate(a.derniere_utilisation)) : "Jamais"}</td>
+          <td data-libelle="NIP">${!a.revoque_le && a.nip_actif ? "Actif" : "Inactif"}</td>
+          <td data-libelle="État">${etat(a)}${a.revoque_le ? `<br><span class="meta">par ${echapper(a.revoque_par || "?")}, ${echapper(formaterDate(a.revoque_le))}</span>` : ""}</td>
+          <td>${etat(a) === "Actif" ? `<a class="lien-bouton secondaire" href="/admin?onglet=appareils&amp;revoquer=${encodeURIComponent(a.id)}">Révoquer</a>` : ""}</td>
+        </tr>`).join("")}</tbody></table></div>`
+    : `<p class="vide">Aucun appareil enregistré. Un appareil apparaît ici quand une personne active le NIP dans l’application installée.</p>`;
+  const formulaire = `<form class="filtre filtre-audit" method="get" action="/admin" ${SANS_GESTIONNAIRE}>
+      <input type="hidden" name="onglet" value="appareils">
+      <label class="champ">Événement
+        <select name="evenement" ${SANS_GESTIONNAIRE}>${option("", "Tous", f.evenement)}${Object.entries(EVENEMENTS_APPAREIL).map(([v, l]) => option(v, l, f.evenement)).join("")}</select>
+      </label>
+      <label class="champ">Compte
+        <input type="text" name="compte" value="${echapper(f.compte)}" maxlength="80" autocomplete="off" spellcheck="false" ${SANS_GESTIONNAIRE}>
+      </label>
+      <label class="champ">Du <input type="date" name="du" value="${echapper(f.duTexte)}" ${SANS_GESTIONNAIRE}></label>
+      <label class="champ">Au <input type="date" name="au" value="${echapper(f.auTexte)}" ${SANS_GESTIONNAIRE}></label>
+      <div class="filtre-actions">
+        <button class="secondaire" type="submit">Filtrer</button>
+        ${filtre ? `<a class="lien-discret" href="/admin?onglet=appareils">Effacer les filtres</a>` : ""}
+      </div>
+    </form>`;
+  const rangeesJournal = journal.map((e) => `<tr>
+      <td data-libelle="Date"><time datetime="${new Date(e.cree_le).toISOString()}">${echapper(formaterDate(e.cree_le))}</time></td>
+      <td data-libelle="Événement">${echapper(EVENEMENTS_APPAREIL[e.evenement] || e.evenement)}</td>
+      <td data-libelle="Compte"><span class="meta">${echapper(e.compte_id)}</span></td>
+      <td data-libelle="Acteur"><span class="meta">${echapper(e.acteur)}</span></td>
+      <td data-libelle="Détail">${echapper(e.detail)}</td>
+    </tr>`).join("");
+  const pagination = page > 1 || journal.length >= JOURNAL_APPAREILS_PAR_PAGE
+    ? `<nav class="pagination" aria-label="Pages du journal des appareils">
+        ${page > 1 ? `<a href="${echapper(lien(page - 1))}" rel="prev">Précédent</a>` : `<span aria-disabled="true">Précédent</span>`}
+        <span>Page ${page}</span>
+        ${journal.length >= JOURNAL_APPAREILS_PAR_PAGE ? `<a href="${echapper(lien(page + 1))}" rel="next">Suivant</a>` : `<span aria-disabled="true">Suivant</span>`}
+      </nav>`
+    : "";
+  const mois = Math.round(CONSERVATION_JOURNAL_APPAREILS_MS / (30 * 24 * 60 * 60 * 1000));
+  return `${avis === "appareil_revoque" ? `<p class="succes" role="status">Appareil révoqué. L’événement est au journal.</p>` : ""}
+    ${confirmation}
+    <h2>Appareils enregistrés</h2>
+    ${registre}
+    <h2>Journal des appareils</h2>
+    <p class="mention">En ajout seulement : aucune entrée ne se modifie ni ne s’efface avant ${mois} mois (la conservation). Aucun renseignement d’usager n’y entre.</p>
+    ${formulaire}
+    <div class="barre-tableau">
+      <p class="mention" role="status">${journal.length ? `${journal.length}${journal.length >= JOURNAL_APPAREILS_PAR_PAGE ? " premiers" : ""} événement${journal.length > 1 ? "s" : ""}` : "Aucun événement"}${filtre ? " pour ces filtres" : ""}</p>
+      <a class="lien-bouton secondaire" href="${echapper(`/admin?${csv}`)}" download>Exporter en CSV</a>
+    </div>
+    ${journal.length ? `<div class="tableau-defilant"><table class="tableau">
+      <caption class="sr-only">Journal des appareils, des plus récents aux plus anciens</caption>
+      <thead><tr><th scope="col">Date</th><th scope="col">Événement</th><th scope="col">Compte</th><th scope="col">Acteur</th><th scope="col">Détail</th></tr></thead>
+      <tbody>${rangeesJournal}</tbody></table></div>${pagination}` : `<p class="vide">${filtre ? `Aucun événement ne correspond. <a href="/admin?onglet=appareils">Effacer les filtres</a>` : "Aucun événement pour le moment."}</p>`}`;
+}
+
 function caseReglage(nom, libelle, coche) {
   return `<label class="reglage"><md-switch name="${nom}" value="1" touch-target="wrapper"${coche ? " selected" : ""}></md-switch><span>${libelle}</span></label>`;
 }
@@ -1733,6 +1823,7 @@ export function htmlEspaceAdmin({
   succes = "",
   codeComptoir = "",
   audit = null,
+  appareils = null,
   tableau = null,
   tableauLiens = null,
   tableauSignalements = null,
@@ -1787,6 +1878,7 @@ export function htmlEspaceAdmin({
   if (courant === "liens") panneau = panneauLiens({ tableau: tableauLiens, jeton: session.csrf, lienCree, maintenant, avis });
   else if (courant === "journal") panneau = panneauJournal({ journal, categorie, billets });
   else if (courant === "audit") panneau = panneauAudit(audit);
+  else if (courant === "appareils") panneau = panneauAppareils(appareils, session.csrf);
   else if (courant === "signalements") panneau = panneauSignalements({ tableau: tableauSignalements, jeton: session.csrf, avis });
   else if (courant === "reglages") panneau = panneauReglages({ reglages, jeton: session.csrf, cycle, organismeCourant, mode });
   else panneau = panneauComptes({ comptes, tableau, fiche, jeton: session.csrf, comptesIndisponibles, liensCourriel, avis, erreursChamps, saisie });

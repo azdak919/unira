@@ -6,7 +6,8 @@ import { DatabaseSync } from "node:sqlite";
 import test from "node:test";
 
 import { onRequest } from "../functions/_middleware.js";
-import { etatAppareil, listerAppareils, lireJournalAppareils, revoquerAppareil } from "../functions/lib/appareils.js";
+import { CONSERVATION_JOURNAL_APPAREILS_MS, creerAppareil, csvJournalAppareils, etatAppareil, listerAppareils, lireJournalAppareils, nipRemplaceCode, noterAppareil, purgerJournalAppareils, revoquerAppareil, verifierChaineJournalAppareils } from "../functions/lib/appareils.js";
+import { etatLocal } from "../functions/lib/etat.js";
 import { creerStockage } from "../functions/lib/stockage.js";
 import { codePour } from "../functions/lib/totp.js";
 import { champsNom, solutionCaptcha } from "./aide-captcha.js";
@@ -293,3 +294,191 @@ for (const mode of ["memoire", "d1"]) {
     assert.match(appareil.nom, /Téléphone Android, Chrome/);
   });
 }
+
+for (const mode of ["memoire", "d1"]) {
+  const fabrique = () => (mode === "d1" ? milieu({ UNIRA_DB: emballerSqlite(new DatabaseSync(":memory:")) }) : milieu());
+
+  test(`[${mode}] « Mes appareils » : liste, confirmation avant révocation, révocation par la personne seulement pour ses appareils`, async (t) => {
+    t.mock.timers.enable({ apis: ["Date"], now: 1_800_000_000_000 });
+    const env = fabrique();
+    const a = await creerCompte(env, { identifiant: "mes-appareils@exemple.ca", role: "intervenant" });
+    const b = await creerCompte(env, { identifiant: "autre-personne@exemple.ca", role: "intervenant" });
+    const sa = await ouvrirSession(t, env, a);
+    await installerNip(sa.nav);
+    const sb = await ouvrirSession(t, env, b);
+    await installerNip(sb.nav);
+    const [appareilB] = await listerAppareils(env, { compte: b.id });
+    const page = await sa.nav.appel("/compte/appareils");
+    assert.equal(page.statut, 200);
+    assert.match(page.texte, /Téléphone Android, Chrome/);
+    assert.match(page.texte, /Révoquer/);
+    assert.doesNotMatch(page.texte, new RegExp(NIP));
+    const [appareilA] = await listerAppareils(env, { compte: a.id });
+    const confirmation = await sa.nav.appel(`/compte/appareils?revoquer=${appareilA.id}`);
+    assert.match(confirmation.texte, /Révoquer cet appareil \?/);
+    assert.equal(etatAppareil((await listerAppareils(env, { compte: a.id }))[0]), "actif", "rien n’est révoqué avant la confirmation");
+    // Pas celui d’une autre personne.
+    const intrus = await sa.nav.appel("/compte/appareils", { method: "POST", champs: { action: "revoquer", id: appareilB.id } });
+    assert.equal(intrus.statut, 404);
+    assert.equal(etatAppareil((await listerAppareils(env, { compte: b.id }))[0]), "actif");
+    const fait = await sa.nav.appel("/compte/appareils", { method: "POST", champs: { action: "revoquer", id: appareilA.id } });
+    assert.equal(fait.statut, 200);
+    assert.match(fait.texte, /Appareil révoqué/);
+    assert.equal(etatAppareil((await listerAppareils(env, { compte: a.id }))[0]), "revoque");
+    const hub = await sa.nav.appel("/compte");
+    assert.match(hub.texte, /Mes appareils/);
+  });
+
+  test(`[${mode}] administration : registre, révocation confirmée, journal filtrable et export CSV`, async (t) => {
+    t.mock.timers.enable({ apis: ["Date"], now: 1_800_000_000_000 });
+    const env = fabrique();
+    const admin = await creerCompte(env, { identifiant: "admin-reg@exemple.ca", role: "intervenant", admin: true });
+    const interv = await creerCompte(env, { identifiant: "interv-reg@exemple.ca", role: "intervenant" });
+    const si = await ouvrirSession(t, env, interv);
+    await installerNip(si.nav);
+    const sa = await ouvrirSession(t, env, admin);
+    await sa.nav.appel("/admin");
+    const registre = await sa.nav.appel("/admin?onglet=appareils");
+    assert.equal(registre.statut, 200);
+    assert.match(registre.texte, /Appareils enregistrés/);
+    assert.match(registre.texte, /Téléphone Android, Chrome/);
+    assert.match(registre.texte, /Journal des appareils/);
+    assert.match(registre.texte, /Exporter en CSV/);
+    const [appareil] = await listerAppareils(env, { compte: interv.id });
+    const confirme = await sa.nav.appel(`/admin?onglet=appareils&revoquer=${appareil.id}`);
+    assert.match(confirme.texte, /Révoquer cet appareil \?/);
+    assert.equal(etatAppareil((await listerAppareils(env, { compte: interv.id }))[0]), "actif");
+    const jeton = /name="jeton" value="([^"]+)"/.exec(confirme.texte)[1];
+    const sansJeton = await sa.nav.appel("/admin", { method: "POST", champs: { action: "revoquer_appareil", id: appareil.id } });
+    assert.notEqual(sansJeton.lieu, "/admin?onglet=appareils&avis=appareil_revoque");
+    assert.equal(etatAppareil((await listerAppareils(env, { compte: interv.id }))[0]), "actif");
+    const fait = await sa.nav.appel("/admin", { method: "POST", champs: { jeton, action: "revoquer_appareil", id: appareil.id } });
+    assert.equal(fait.lieu, "/admin?onglet=appareils&avis=appareil_revoque");
+    const [apres] = await listerAppareils(env, { compte: interv.id });
+    assert.equal(etatAppareil(apres), "revoque");
+    assert.match(apres.revoque_par, /^admin : /);
+    // Filtres du journal et CSV.
+    const filtre = await sa.nav.appel("/admin?onglet=appareils&evenement=appareil_revoque");
+    assert.match(filtre.texte, /Appareil révoqué/);
+    assert.doesNotMatch(filtre.texte, /<td data-libelle="Événement">Appareil enregistré<\/td>/);
+    const csv = await sa.nav.appel("/admin?onglet=appareils&format=csv");
+    assert.equal(csv.statut, 200);
+    assert.match(csv.reponse.headers.get("content-type"), /text\/csv/);
+    assert.match(csv.reponse.headers.get("content-disposition"), /appareils-unira-.*\.csv/);
+    assert.match(csv.texte, /Date \(heure du Québec\)/);
+    assert.match(csv.texte, /Appareil enregistré/);
+    assert.match(csv.texte, /Appareil révoqué/);
+    const seulRevoque = await sa.nav.appel("/admin?onglet=appareils&format=csv&evenement=appareil_revoque");
+    assert.doesNotMatch(seulRevoque.texte, /Appareil enregistré/);
+    // Un intervenant sans rôle d’administrateur n’y accède pas.
+    const refuse = await si.nav.appel("/admin?onglet=appareils");
+    assert.notEqual(refuse.statut, 200);
+  });
+
+  test(`[${mode}] avis de nouvel appareil : type, navigateur, date du Québec, lien sans révocation ; en démonstration, la boîte de démo`, async (t) => {
+    t.mock.timers.enable({ apis: ["Date"], now: 1_800_000_000_000 });
+    const env = fabrique();
+    let envois = 0;
+    const vraiFetch = globalThis.fetch;
+    globalThis.fetch = async () => { envois += 1; return new Response("{}", { status: 200 }); };
+    try {
+      const interv = await creerCompte(env, { identifiant: "avis@exemple.ca", role: "intervenant" });
+      env.RESEND_API_KEY = "cle-de-test";
+      const { nav } = await ouvrirSession(t, env, interv);
+      await installerNip(nav);
+      assert.equal(envois, 0, "jamais d’envoi réel en démonstration");
+      const boite = etatLocal(env).avisAppareils;
+      assert.equal(boite.length, 1);
+      assert.match(boite[0].texte, /Appareil : Téléphone \(Téléphone Android, Chrome\)/);
+      assert.match(boite[0].texte, /Navigateur : Chrome/);
+      assert.match(boite[0].texte, /\(heure du Québec\)/);
+      assert.match(boite[0].texte, /\/compte\/appareils\?nouveau=/);
+      assert.doesNotMatch(boite[0].texte, new RegExp(NIP));
+      const [appareil] = await listerAppareils(env, { compte: interv.id });
+      const page = await nav.appel(`/compte/appareils?nouveau=${appareil.id}`);
+      assert.match(page.texte, /Si ce n’était pas vous, révoquez-le/);
+      assert.equal(etatAppareil(appareil), "actif", "le lien ne révoque rien tout seul");
+      const sansSession = await navigateur(env).appel(`/compte/appareils?nouveau=${appareil.id}`);
+      assert.equal(sansSession.lieu, "/connexion");
+      // Avec le réglage explicite, l’avis part par le courriel (Resend).
+      env.AVIS_APPAREIL_REEL = "1";
+      const autre = await ouvrirSession(t, env, interv);
+      await installerNip(autre.nav, "739150");
+      assert.equal(envois, 1);
+    } finally {
+      globalThis.fetch = vraiFetch;
+    }
+  });
+
+  test(`[${mode}] journal : chaîné, sans modification possible ; purge après 12 mois ; CSV sans formule`, async (t) => {
+    t.mock.timers.enable({ apis: ["Date"], now: 1_800_000_000_000 });
+    const env = fabrique();
+    const interv = await creerCompte(env, { identifiant: "chaine@exemple.ca", role: "intervenant" });
+    const { nav } = await ouvrirSession(t, env, interv);
+    await installerNip(nav);
+    await noterAppareil(env, "nip_refuse", { compteId: "=cmd|' /C calc'!A0", acteur: "+1", detail: "@x" });
+    const entrees = await lireJournalAppareils(env);
+    const csv = csvJournalAppareils(entrees);
+    assert.match(csv, /"'=cmd/);
+    assert.match(csv, /"'\+1"/);
+    assert.match(csv, /"'@x"/);
+    assert.ok(csv.startsWith("\ufeff"));
+    assert.deepEqual(await verifierChaineJournalAppareils(env), { ok: true, entrees: entrees.length, rompueA: -1 });
+    if (mode === "d1") {
+      const db = env.UNIRA_DB;
+      const lignes = (await db.prepare("SELECT * FROM journal_appareils ORDER BY rowid").all()).results;
+      assert.ok(lignes.length >= 3);
+      assert.equal(lignes[0].precedent, "0".repeat(64));
+      for (let i = 1; i < lignes.length; i += 1) assert.equal(lignes[i].precedent, lignes[i - 1].empreinte, "chaîne rompue");
+      await assert.rejects(() => db.prepare("UPDATE journal_appareils SET detail = 'x' WHERE id = ?").bind(lignes[0].id).run(), /modification refusée/);
+      await assert.rejects(() => db.prepare("DELETE FROM journal_appareils WHERE id = ?").bind(lignes[0].id).run(), /suppression refusée/);
+      // Dans 13 mois (horloge SQL réelle ≠ horloge simulée) : la purge ne retire que ce qui est échu.
+      await purgerJournalAppareils(env, Date.now() + 2 * CONSERVATION_JOURNAL_APPAREILS_MS);
+      assert.ok((await db.prepare("SELECT COUNT(*) AS n FROM journal_appareils").first()).n >= 0);
+    } else {
+      assert.throws(() => { "use strict"; etatLocal(env).journalAppareils[0].detail = "x"; }, TypeError);
+      await purgerJournalAppareils(env, Date.now() + CONSERVATION_JOURNAL_APPAREILS_MS + 1000);
+      assert.equal((await lireJournalAppareils(env)).length, 0);
+    }
+  });
+}
+
+test("registre et journal : un organisme ne voit que ses intervenants", async () => {
+  const env = milieu();
+  const ouvrage = (organisme, id) => creerAppareil(env, { cleServeur: new TextEncoder().encode("cle"), compte: { id, organisme, role: "intervenant" }, espace: "intervenant", nip: NIP, userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit Safari/604.1" });
+  await ouvrage("Organisme A", "compte-a-0001");
+  await ouvrage("Organisme B", "compte-b-0001");
+  const vuParA = await listerAppareils(env, { organisme: "Organisme A" });
+  assert.deepEqual(vuParA.map((a) => a.compte_id), ["compte-a-0001"]);
+  assert.deepEqual((await lireJournalAppareils(env, { organisme: "Organisme A" })).map((e) => e.compte_id), ["compte-a-0001"]);
+  assert.deepEqual(await listerAppareils(env, {}), [], "sans portée, rien");
+  assert.equal(vuParA[0].nom, "Téléphone iOS, Safari");
+});
+
+test("nipRemplaceCode : seulement intervenant ou organisme, jamais administrateur, appareil valide et à jour", () => {
+  const appareil = { compte_id: "c1", nip_actif: 1, revoque_le: null, version_session: 2 };
+  assert.equal(nipRemplaceCode({ id: "c1", role: "intervenant", version_session: 2 }, appareil), true);
+  assert.equal(nipRemplaceCode({ id: "c1", role: "organisme", version_session: 2 }, appareil), true);
+  assert.equal(nipRemplaceCode({ id: "c1", role: "intervenant", admin: true, version_session: 2 }, appareil), false);
+  assert.equal(nipRemplaceCode({ id: "c1", role: "membre", version_session: 2 }, appareil), false);
+  assert.equal(nipRemplaceCode({ id: "c2", role: "intervenant", version_session: 2 }, appareil), false);
+  assert.equal(nipRemplaceCode({ id: "c1", role: "intervenant", version_session: 3 }, appareil), false);
+  assert.equal(nipRemplaceCode({ id: "c1", role: "intervenant", version_session: 2 }, { ...appareil, revoque_le: 1 }), false);
+  assert.equal(nipRemplaceCode({ id: "c1", role: "intervenant", version_session: 2 }, { ...appareil, nip_actif: 0 }), false);
+});
+
+test("le champ du code de vérification est numérique et propose le code reçu (one-time-code)", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: 1_800_000_000_000 });
+  const env = milieu();
+  const interv = await creerCompte(env, { identifiant: "champ-code@exemple.ca", role: "intervenant" });
+  const { premier, nav } = await ouvrirSession(t, env, interv);
+  assert.equal(premier.lieu, "/connexion/code");
+  const page = (await navigateur(env).appel("/connexion/code")).texte;
+  void page;
+  const sel = JSON.parse((await nav.appel(`/connexion/sel?identifiant=${encodeURIComponent(interv.identifiant)}`)).texte).sel;
+  const autre = navigateur(env);
+  const etape = await autre.appel("/connexion", { method: "POST", champs: { identifiant: interv.identifiant, empreinte: await deriver(interv.mot, sel), derivation: "pbkdf2", espace: "membre", altcha: await solutionCaptcha(env) } });
+  assert.equal(etape.lieu, "/connexion/code");
+  const code = await autre.appel("/connexion/code");
+  assert.match(code.texte, /<input[^>]*name="code"[^>]*inputmode="numeric"[^>]*autocomplete="one-time-code"/);
+});

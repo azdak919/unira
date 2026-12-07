@@ -8,7 +8,7 @@ import { balayerComptes } from "./lib/cycle-comptes.js";
 import { CHEMIN_CODE_COMPTOIR, CHEMIN_CODE_REINITIALISATION, CHEMIN_CONFIRMATION, CHEMIN_REINITIALISATION, demanderOubli, reinitialiserParCode, reinitialiserParLien, annulerChangement, confirmationRequise, confirmerLien, courrielConfirme, demanderChangement, emettreLien, liensDemoParCompte, renvoyerLien } from "./lib/confirmation-courriel.js";
 import { appliquerActionAdmin } from "./lib/admin-actions.js";
 import { DUREE_APPAREIL_SECONDES, ESSAIS_NIP_MAX, NOM_COOKIE_APPAREIL, essaisRestants, formeNip, raisonNipRefuse } from "./lib/appareil.js";
-import { appareilDuJeton, avertirNouvelAppareil, creerAppareil, lireValeurCookieAppareil, nipRemplaceCode, noterAppareil, revoquerAppareil, valeurCookieAppareil, verifierNipAppareil, villeApproximative } from "./lib/appareils.js";
+import { appareilDuJeton, avertirNouvelAppareil, csvJournalAppareils, lireJournalAppareils, purgerJournalAppareils, JOURNAL_APPAREILS_PAR_PAGE, creerAppareil, listerAppareils, lireValeurCookieAppareil, nipRemplaceCode, noterAppareil, revoquerAppareil, valeurCookieAppareil, verifierNipAppareil, villeApproximative } from "./lib/appareils.js";
 import { htmlEspaceAdmin } from "./lib/admin-page.js";
 import { creerDefi, verifierSolution } from "./lib/altcha.js";
 import { amorcer, confirmerAmorce, ouvrirPreuveAmorce, verifierAmorce, doubleFacteurActive, doubleFacteurExigee, empreinteCodeSecours, enregistrementTotp, genererCodesSecours, verifierSecondFacteur } from "./lib/double-facteur.js";
@@ -19,7 +19,7 @@ import { creerAntiRejeu, creerLimiteur } from "./lib/limite.js";
 import { modeStockageAdmin } from "./lib/migration-admin.js";
 import { comparerHmac, forceSuffisante, identifiantRecevable, normaliserIdentifiant, scellerEmpreinte, selFactice, selValide, validerDemande, ITERATIONS } from "./lib/mots-de-passe.js";
 import { htmlConfirmationCourriel, htmlConnexion, htmlMessage, htmlAideAcces, htmlBilletSupport, htmlNip, htmlOubli, htmlReinitialisation } from "./lib/pages.js";
-import { htmlCodeVerification, htmlCompteActivite, htmlCompteCourriel, htmlCompteDoubleFacteur, htmlCompteMotDePasse, htmlConfigurationObligatoire, htmlGererCompte } from "./lib/pages-compte.js";
+import { htmlCodeVerification, htmlCompteActivite, htmlCompteAppareils, htmlCompteCourriel, htmlCompteDoubleFacteur, htmlCompteMotDePasse, htmlConfigurationObligatoire, htmlGererCompte } from "./lib/pages-compte.js";
 import { demandesOuvertes, reglagesPublics, lireReglages } from "./lib/reglages.js";
 import { enrichirDecompte, lireReglagesCycle, saisieReglagesCycle, enregistrerReglagesCycle, decrireReglagesCycle } from "./lib/reglages-cycle.js";
 import { espaceDuRole } from "./lib/roles.js";
@@ -1489,6 +1489,22 @@ async function traiterCompte(request, env, chemin, lecture, contexte = {}) {
     if (!lecturePage) return reponseJson({ erreur: "Méthode refusée." }, 405);
     return reponseHtml(htmlGererCompte({ compte, doubleFacteur: active, admin: Boolean(compte.admin), confirmation: confirmationRequise(compte) }));
   }
+  if (chemin === "/compte/appareils") {
+    const demande = new URL(request.url).searchParams;
+    const rendre = async (extra = {}, statut = 200) => reponseHtml(htmlCompteAppareils({ appareils: await listerAppareils(env, { compte: compte.id }), nouveau: String(demande.get("nouveau") ?? ""), confirmer: String(demande.get("revoquer") ?? ""), ...extra }), statut);
+    if (lecturePage) return rendre();
+    let formulaireAppareil;
+    try {
+      formulaireAppareil = await request.formData();
+    } catch {
+      return rendre({ erreur: "Vérifiez la demande." }, 400);
+    }
+    const id = String(formulaireAppareil.get("id") ?? "");
+    const possede = (await listerAppareils(env, { compte: compte.id })).find((a) => a.id === id);
+    if (String(formulaireAppareil.get("action") ?? "") !== "revoquer" || !possede) return rendre({ erreur: "Appareil introuvable." }, 404);
+    await revoquerAppareil(env, id, compte.id, { motif: "par la personne" });
+    return rendre({ succes: "revoque", confirmer: "" });
+  }
   if (chemin === "/compte/activite") {
     if (!lecturePage) return reponseJson({ erreur: "Méthode refusée." }, 405);
     return reponseHtml(htmlCompteActivite({ entrees: await lireCompte(env, compte.id) }));
@@ -1809,6 +1825,9 @@ async function traiterAdmin(contexte) {
   if ((request.method === "GET" || request.method === "HEAD") && url.searchParams.get("onglet") === "audit" && url.searchParams.get("format") === "csv") {
     return prolonger(await exporterAudit(env, url));
   }
+  if ((request.method === "GET" || request.method === "HEAD") && url.searchParams.get("onglet") === "appareils" && url.searchParams.get("format") === "csv") {
+    return prolonger(await exporterAppareils(env, url));
+  }
   if (request.method === "GET" || request.method === "HEAD") return prolonger(await renduAdmin(env, session, url, { vues }));
   if (request.method !== "POST") {
     return reponseHtml(htmlMessage({ titre: "Méthode refusée", message: "Cette action n’est pas disponible." }), 405);
@@ -1824,6 +1843,13 @@ async function traiterAdmin(contexte) {
   const jetonOk = await empreintesEgales(String(formulaire.get("jeton") ?? ""), session.csrf);
   if (!jetonOk) return pageAdminRefusee();
   if (String(formulaire.get("action") ?? "") === "deconnexion") return deconnexionAdmin();
+  if (String(formulaire.get("action") ?? "") === "revoquer_appareil") {
+    const id = String(formulaire.get("id") ?? "");
+    const existe = (await listerAppareils(env, { tous: true })).some((a) => a.id === id);
+    if (!existe) return prolonger(await renduAdmin(env, session, new URL("/admin?onglet=appareils", url.origin), { statut: 404 }));
+    await revoquerAppareil(env, id, `admin : ${auteur || "administration"}`, { motif: "par l’administration" });
+    return prolonger(redirection("/admin?onglet=appareils&avis=appareil_revoque", null, 303));
+  }
   const resultat = await appliquerActionAdmin(env, formulaire, {
     origine: url.origin,
     genererJeton: genererJetonAcces,
@@ -1838,7 +1864,7 @@ async function traiterAdmin(contexte) {
     const fiche = resultat.fiche || (resultat.onglet === "comptes" && !resultat.supprime && idFormulaire ? idFormulaire : "");
     return prolonger(await renduAdmin(env, session, url, { ...resultat, fiche, statut, vues }));
   }
-  const onglet = ["comptes", "liens", "journal", "audit", "reglages", "signalements"].includes(resultat.onglet) ? resultat.onglet : "comptes";
+  const onglet = ["comptes", "liens", "journal", "audit", "appareils", "reglages", "signalements"].includes(resultat.onglet) ? resultat.onglet : "comptes";
   // Retour à la page d’où vient l’action (filtres, page, fiche), avec un avis de résultat.
   const retourBrut = String(formulaire.get("retour") ?? "");
   const retour = /^\/admin\?[^#\s]{0,600}$/.test(retourBrut) ? new URL(retourBrut, url.origin) : new URL(`/admin?onglet=${onglet}`, url.origin);
@@ -1930,7 +1956,44 @@ function pageAdminRefusee() {
 
 function ongletDemande(url, impose) {
   const valeur = impose || url.searchParams.get("onglet") || "comptes";
-  return ["comptes", "liens", "journal", "audit", "reglages", "signalements"].includes(valeur) ? valeur : "comptes";
+  return ["comptes", "liens", "journal", "audit", "appareils", "reglages", "signalements"].includes(valeur) ? valeur : "comptes";
+}
+
+function filtresAppareils(parametres) {
+  const jour = (texte, finDeJour) => {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(texte ?? ""));
+    if (!m) return { texte: "", valeur: NaN };
+    // Jour en heure du Québec (America/Toronto) : le décalage (−5 h ou −4 h) est lu à midi ce jour-là.
+    const midi = new Date(`${m[0]}T12:00:00Z`);
+    const zone = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Toronto", timeZoneName: "shortOffset" }).formatToParts(midi).find((p) => p.type === "timeZoneName")?.value ?? "GMT-5";
+    const heures = Number((/GMT([+-]\d+)/.exec(zone) ?? [])[1] ?? -5);
+    const debut = Date.parse(`${m[0]}T00:00:00Z`) - heures * 3600 * 1000;
+    return { texte: m[0], valeur: Number.isFinite(debut) ? (finDeJour ? debut + 24 * 3600 * 1000 - 1 : debut) : NaN };
+  };
+  const du = jour(parametres.get("du"), false);
+  const au = jour(parametres.get("au"), true);
+  const compte = String(parametres.get("compte") ?? "").trim().slice(0, 80);
+  return {
+    evenement: String(parametres.get("evenement") ?? ""),
+    compte: /^[A-Za-z0-9-]{0,80}$/.test(compte) ? compte : "",
+    duTexte: du.texte,
+    auTexte: au.texte,
+    depuis: du.valeur,
+    jusqua: au.valeur,
+  };
+}
+
+async function exporterAppareils(env, url) {
+  const f = filtresAppareils(url.searchParams);
+  const entrees = await lireJournalAppareils(env, f, { limite: 5000 });
+  const jour = new Date().toISOString().slice(0, 10);
+  return new Response(csvJournalAppareils(entrees), {
+    status: 200,
+    headers: entetes({
+      "Content-Type": "text/csv; charset=utf-8",
+      "Content-Disposition": `attachment; filename="appareils-unira-${jour}.csv"`,
+    }),
+  });
 }
 
 /* Export CSV de l’audit, avec les filtres de la page. Ouvrable dans un tableur, sans formule exécutée. */
@@ -1979,6 +2042,25 @@ async function renduAdmin(env, session, url, extra = {}) {
     comptesIndisponibles = true;
   }
   const audit = onglet === "audit" ? await lireAudit(env, url.searchParams) : null;
+  let appareils = null;
+  if (onglet === "appareils") {
+    const f = filtresAppareils(url.searchParams);
+    const page = Math.max(1, Number.parseInt(url.searchParams.get("page") ?? "1", 10) || 1);
+    try {
+      await purgerJournalAppareils(env);
+      appareils = {
+        appareils: await listerAppareils(env, { tous: true }),
+        journal: await lireJournalAppareils(env, f, { limite: JOURNAL_APPAREILS_PAR_PAGE, decalage: (page - 1) * JOURNAL_APPAREILS_PAR_PAGE }),
+        filtres: f,
+        page,
+        confirmer: String(url.searchParams.get("revoquer") ?? ""),
+        avis: String(url.searchParams.get("avis") ?? ""),
+        maintenant: Date.now(),
+      };
+    } catch {
+      appareils = { erreur: true };
+    }
+  }
   // Volet Comptes : une fiche (?compte=), sinon le tableau paginé et trié côté serveur.
   let tableau = null;
   let fiche = null;
@@ -2043,6 +2125,7 @@ async function renduAdmin(env, session, url, extra = {}) {
     succes: extra.reinitialise || (extra.supprime ? "supprime" : ""),
     codeComptoir: extra.codeComptoir || "",
     audit,
+    appareils,
     tableau,
     fiche,
     avis,

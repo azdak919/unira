@@ -644,7 +644,7 @@ for (const mode of ["memoire", "d1"]) {
     assert.match(page.texte, /data-replier/);
     // Chaque commande de la palette mène à un volet réel.
     for (const [, lien] of page.texte.matchAll(/<li role="option"[^>]*><a href="([^"]+)"/g)) {
-      assert.match(lien.replaceAll("&amp;", "&"), /^\/admin\?onglet=(comptes|liens|journal|audit|signalements|reglages)(&|$)/);
+      assert.match(lien.replaceAll("&amp;", "&"), /^\/admin\?onglet=(comptes|liens|journal|audit|appareils|signalements|reglages)(&|$)/);
     }
     // Déconnexion du compte : l’administration se ferme aussi.
     await nav.appel("/deconnexion", { method: "POST" });

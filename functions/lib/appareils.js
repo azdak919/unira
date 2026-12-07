@@ -233,7 +233,7 @@ export async function noterAppareil(env, evenement, { appareil = null, compteId 
     if (baseReliee(env)) {
       const db = env.UNIRA_DB;
       await assurer(db);
-      const dernier = await db.prepare("SELECT empreinte FROM journal_appareils ORDER BY cree_le DESC, id DESC LIMIT 1").first();
+      const dernier = await db.prepare("SELECT empreinte FROM journal_appareils ORDER BY rowid DESC LIMIT 1").first();
       const precedent = dernier?.empreinte || GENESE;
       const empreinte = await calcul(precedent);
       await db.prepare("INSERT INTO journal_appareils (id, cree_le, evenement, appareil_id, compte_id, organisme, acteur, detail, precedent, empreinte) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
@@ -475,4 +475,25 @@ export async function avertirNouvelAppareil(env, effectuer, { compte, appareil, 
   }
   await noterAppareil(env, "avis_envoye", { appareil, acteur: "système", detail: envoye ? "courriel" : "boîte de démo", maintenant });
   return { envoye, message };
+}
+
+/** Vérifie la chaîne d’empreintes du journal (détecte une entrée retirée ou changée). Renvoie { ok, entrees, rompueA }. */
+export async function verifierChaineJournalAppareils(env) {
+  let lignes;
+  if (baseReliee(env)) {
+    const db = env.UNIRA_DB;
+    await assurer(db);
+    lignes = (await db.prepare("SELECT * FROM journal_appareils ORDER BY rowid").all())?.results ?? [];
+  } else {
+    lignes = etatLocal(env).journalAppareils;
+  }
+  let precedent = null;
+  for (const [i, e] of lignes.entries()) {
+    const attendu = await sha256Hex(JSON.stringify([e.precedent, e.id, Number(e.cree_le), e.evenement, e.appareil_id || "", e.compte_id || "", e.acteur || "", e.detail || ""]));
+    if (attendu !== e.empreinte) return { ok: false, entrees: lignes.length, rompueA: i };
+    // Après une purge, la première entrée gardée ouvre la chaîne : on ne la compare à rien.
+    if (precedent !== null && e.precedent !== precedent) return { ok: false, entrees: lignes.length, rompueA: i };
+    precedent = e.empreinte;
+  }
+  return { ok: true, entrees: lignes.length, rompueA: -1 };
 }

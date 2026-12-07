@@ -38,6 +38,17 @@ const STYLE_COMPTE = `
     .journal-compte time { display: block; color: var(--muted-foreground); font-size: 0.875rem; }
     .vide { color: var(--muted-foreground); }
     .code-form { margin-top: 0.25rem; }
+    .appareils { margin: 0; padding: 0; list-style: none; display: grid; gap: 0.75rem; }
+    .appareil { padding: 0.75rem 0.875rem; background: var(--card); border: 1px solid var(--border); border-radius: var(--rayon-controle); }
+    .appareil.nouveau { border-color: var(--md-sys-color-primary); box-shadow: 0 0 0 1px var(--md-sys-color-primary); }
+    .appareil h2 { margin: 0 0 0.25rem; font-size: 1rem; font-weight: 600; color: var(--foreground); letter-spacing: 0; }
+    .appareil dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 0.125rem 0.75rem; margin: 0.5rem 0; font-size: 0.9375rem; }
+    .appareil dt { color: var(--muted-foreground); }
+    .appareil dd { margin: 0; overflow-wrap: anywhere; }
+    .appareil form { margin: 0.5rem 0 0; }
+    .lien-bouton.secondaire { background: transparent; color: var(--marque-couleur, var(--prune)); border: 1px solid var(--marque-couleur, var(--prune)); }
+    .lien-bouton.secondaire:active { background: color-mix(in srgb, var(--prune) 8%, var(--card)); }
+    .pastille.revoque { background: var(--erreur-fond); color: var(--destructive); border-color: transparent; }
 `;
 
 const CHEVRON = `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
@@ -165,6 +176,7 @@ export function htmlGererCompte({ compte, doubleFacteur, admin, confirmation = f
     <ul class="rangees">
       ${rangee("/compte/mot-de-passe", "Mot de passe", "")}
       ${rangee("/compte/double-facteur", "Double authentification", statutDf)}
+      ${rangee("/compte/appareils", "Mes appareils", "NIP et appareils enregistrés")}
       ${rangee("/compte/activite", "Activité du compte", "")}
     </ul>
     ${admin ? `<h2>Administration</h2><ul class="rangees">${rangee("/admin", "Administration", "")}</ul>` : ""}`;
@@ -274,4 +286,48 @@ export function htmlCompteActivite({ entrees }) {
     ? `<ul class="journal-compte">${entrees.map((e) => `<li><span>${echapper(EVENEMENTS_COMPTE[e.evenement] || e.evenement)}${e.detail ? ` · ${echapper(e.detail)}` : ""}</span><time datetime="${new Date(e.cree_le).toISOString()}">${echapper(formatDate(e.cree_le))}</time></li>`).join("")}</ul>`
     : `<p class="vide">Aucune activité.</p>`;
   return pageCompte({ titre: "Activité du compte", corps: `<h1>Activité du compte</h1>${liste}` });
+}
+
+const ETATS_APPAREIL = { actif: ["Actif", "ok"], revoque: ["Révoqué", "revoque"], expire: ["Expiré", ""] };
+
+/* « Mes appareils » : les appareils où le NIP est activé, avec révocation confirmée. Le NIP lui-même n’apparaît jamais. */
+export function htmlCompteAppareils({ appareils, nouveau = "", confirmer = "", succes = "", erreur = "", maintenant = Date.now() }) {
+  const etat = (a) => (a.revoque_le ? "revoque" : a.expire_le <= maintenant ? "expire" : "actif");
+  const cible = confirmer ? appareils.find((a) => a.id === confirmer && etat(a) === "actif") : null;
+  const avis = succes === "revoque"
+    ? `<p class="succes" role="status">Appareil révoqué. Il ne pourra plus ouvrir Unira avec un NIP.</p>`
+    : erreur ? `<p class="erreur" role="alert">${echapper(erreur)}</p>` : "";
+  const alerte = nouveau && appareils.some((a) => a.id === nouveau && etat(a) === "actif")
+    ? `<p class="mention" role="status">Un appareil a été enregistré récemment. Si ce n’était pas vous, révoquez-le ci-dessous.</p>`
+    : "";
+  const confirmation = cible
+    ? `<section class="appareil nouveau" aria-labelledby="confirmer-titre">
+        <h2 id="confirmer-titre">Révoquer cet appareil ?</h2>
+        <p>${echapper(cible.nom)} ne pourra plus ouvrir Unira avec un NIP. Il faudra de nouveau votre mot de passe et votre code.</p>
+        <form method="post" action="/compte/appareils" ${SANS_GESTIONNAIRE}>
+          <input type="hidden" name="action" value="revoquer"><input type="hidden" name="id" value="${echapper(cible.id)}">
+          <button type="submit" class="danger">Révoquer l’appareil</button>
+        </form>
+        <p><a class="lien-texte" href="/compte/appareils">Annuler</a></p>
+      </section>`
+    : "";
+  const cartes = appareils.map((a) => {
+    const [libelle, classe] = ETATS_APPAREIL[etat(a)];
+    return `<li class="appareil${a.id === nouveau ? " nouveau" : ""}">
+      <h2>${echapper(a.nom)} <span class="pastille ${classe}">${libelle}</span></h2>
+      <dl>
+        <dt>Enregistré</dt><dd>${echapper(formatDate(a.cree_le))}</dd>
+        <dt>Dernière ouverture</dt><dd>${a.derniere_utilisation ? echapper(formatDate(a.derniere_utilisation)) : "Jamais"}</dd>
+        ${a.ville ? `<dt>Lieu approximatif</dt><dd>${echapper(a.ville)}</dd>` : ""}
+        <dt>NIP</dt><dd>${etat(a) === "actif" ? "Activé" : "Désactivé"}</dd>
+        ${a.revoque_le ? `<dt>Révoqué</dt><dd>${echapper(formatDate(a.revoque_le))}</dd>` : ""}
+      </dl>
+      ${etat(a) === "actif" ? `<a class="lien-bouton secondaire" href="/compte/appareils?revoquer=${encodeURIComponent(a.id)}">Révoquer</a>` : ""}
+    </li>`;
+  }).join("");
+  const corps = `<h1>Mes appareils</h1>
+    <p>Un appareil enregistré ouvre Unira avec votre NIP. Révoquez celui que vous ne reconnaissez pas ou que vous n’utilisez plus.</p>
+    ${avis}${alerte}${confirmation}
+    ${appareils.length ? `<ul class="appareils">${cartes}</ul>` : `<p class="vide">Aucun appareil enregistré. Activez le NIP depuis l’application installée.</p>`}`;
+  return pageCompte({ titre: "Mes appareils", corps });
 }
