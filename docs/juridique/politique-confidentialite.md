@@ -40,11 +40,35 @@ Les renseignements servent seulement à créer et gérer votre compte, vérifier
 
 ## 5. Où les renseignements sont conservés
 
-Pendant la **phase pilote**, les renseignements de compte sont hébergés par :
+Pendant la **phase pilote**, les renseignements de compte sont hébergés par Cloudflare, et les courriels partent par Resend ou par Cloudflare. La liste ci-dessous range chaque service qui reçoit ou garde des données selon son lieu. Quand le lieu n’a pas pu être vérifié, c’est écrit.
 
-- **Cloudflare** : diffusion du site, base des comptes et adresse IP de chaque visite. L’emplacement de la base n’est pas fixé au Canada : les renseignements peuvent se trouver **hors du Québec**. **[À RECONFIRMER avant publication]**
-- **Resend** : envoi du courriel de confirmation des intervenants. L’entreprise et ses serveurs sont aux États-Unis. **[À RECONFIRMER : région d’envoi]**
-- **Photon** (komoot, Allemagne) et **OpenFreeMap** (Hongrie) : reçoivent, par Unira, le texte tapé dans « Chercher un lieu » et la zone de carte affichée. Ni adresse IP, ni cookie, ni nom ne leur est transmis.
+### 5.1 Où sont les données
+
+Chaque service qui reçoit ou garde des données d’Unira est rangé selon son lieu. Les sites seulement liés ne reçoivent rien tant qu’on ne clique pas. Le lieu des sites seulement liés n’est pas vérifié : certains organismes québécois ou canadiens peuvent faire héberger leur site à l’extérieur du Canada.
+
+**Au Québec**
+
+- Aucun pour l’instant.
+- Liens seulement, si vous cliquez : sites du gouvernement du Québec (`www.quebec.ca`, `cdn-contenu.quebec.ca`, `msss.gouv.qc.ca`, `www.etatcivil.gouv.qc.ca`, `www.legisquebec.gouv.qc.ca`), Commission d’accès à l’information (`www.cai.gouv.qc.ca`), `aidejuridique.quebec`, répertoire du `www.211quebecregions.ca`.
+
+**Ailleurs au Canada**
+
+- Aucun pour l’instant.
+- Liens seulement, si vous cliquez : `www.canada.ca` (gouvernement du Canada), `mentalhealthcommission.ca` (Commission de la santé mentale du Canada).
+
+**À l’extérieur du Canada**
+
+- **Cloudflare** (`api.cloudflare.com`), **lieu non confirmé, rangé ici par prudence** : diffuse le site (Pages et Pages Functions), garde la base des comptes (D1 `unira-comptes`) et peut envoyer les courriels. Il voit l’adresse IP de chaque visite. Le 7 décembre 2026, la base indique la région « est de l’Amérique du Nord » (ENAM) et aucune juridiction. Cette région couvre les États-Unis et l’est du Canada ; Cloudflare n’offre pas de juridiction canadienne. **Le pays exact n’est pas vérifiable.** Les renseignements de compte y sont gardés.
+- **Resend** (`api.resend.com`) : **États-Unis**. Envoie les courriels de confirmation et les avis aux administrateurs : adresse courriel, nom, lien de confirmation. **[À RECONFIRMER : région d’envoi]**
+- **Photon** de komoot (`photon.komoot.io`) : **Allemagne**. Reçoit, par Unira, le texte tapé dans « Chercher un lieu ». Ni adresse IP, ni cookie, ni nom.
+- **OpenFreeMap** (`tiles.openfreemap.org`) : **Hongrie**. Reçoit, par Unira, la zone de carte affichée. Ni adresse IP, ni cookie, ni nom.
+- **GitHub** (`github.com`) : **États-Unis**. Garde le code source et fait tourner les vérifications automatiques. Aucun renseignement de compte.
+- **Avis à l’administration** (`ADMIN_WEBHOOK_URL`, facultatif) : une adresse choisie par l’équipe, qui reçoit le nom et le rôle d’une nouvelle demande de compte. **Lieu non vérifiable** : il dépend de l’adresse choisie.
+- **FreeScout** (`freescout.net`) : reçoit les signalements de bogue seulement si l’équipe le branche. **Lieu non vérifiable** : il dépend de l’endroit où l’équipe héberge FreeScout.
+- Liens seulement, si vous cliquez : « Itinéraire » ouvre OpenStreetMap (`www.openstreetmap.org`), Plans d’Apple (`maps.apple.com`) ou l’application de cartes du téléphone, avec l’adresse du lieu. Pages de licences et de normes : `www.gnu.org`, `openfontlicense.org`, `commons.wikimedia.org`, `lucide.dev`, `owasp.org`, `www.iso.org`, `www.aicpa-cima.com`, `openfreemap.org`, `openmaptiles.org`, `www.openmaptiles.org`, `api-docs.freescout.net`. Applications d’authentification : `play.google.com`, `apps.apple.com`, `ente.io`. Sources de « Mon parcours » : `doi.org`, `outcomesstar.com.au`, `www.feantsa.org`. Norme d’accessibilité : `www.w3.org`.
+- Cités seulement en commentaire dans le code ou dans une bibliothèque livrée avec Unira, sans lien ni appel : `www.1password.dev`, `support.lastpass.com`, `support.dashlane.com`, `developer.mozilla.org`, `svelte.dev`, `www.apache.org`, `www.d-project.com`, `www.opensource.org`, `www.denso-wave.com`, `stackoverflow.com`, `wiki.openstreetmap.org`, `www.xfa.org`, `ns.adobe.com`.
+- Liens possibles dans la page, cachés ou selon l’affichage : `altcha.org` (mention « Protected by ALTCHA », cachée dans Unira) et `maplibre.org` (attribution de la carte).
+
 
 Avant tout transfert hors du Québec, Unira évalue les facteurs relatifs à la vie privée (art. 17 de la Loi). L’évaluation est en cours (voir l’évaluation des facteurs relatifs à la vie privée, brouillon). La production prévue héberge les données au Québec ; les renseignements de la phase pilote y seront déplacés, puis effacés chez ces fournisseurs.
 
