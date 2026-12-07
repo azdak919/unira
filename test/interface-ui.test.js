@@ -241,8 +241,8 @@ test("le survol est réservé aux pointeurs précis et les transitions restent c
   assert.match(css, /--ombre-bouton:/);
   assert.match(css, /--ombre-panneau:/);
   assert.match(css, /--ombre-dialogue:/);
-  assert.match(css, /body:has\(\.admin-cadre\) \{[^}]*padding-bottom:\s*var\(--reserve-quitter\)/);
-  assert.match(css, /\.admin-cadre \{[^}]*flex:\s*1 1 auto/);
+  assert.match(css, /\.admin-cadre \{[^}]*height:\s*100dvh/);
+  assert.doesNotMatch(css, /body:has\(\.admin-cadre\) \{[^}]*padding-bottom:\s*var\(--reserve-quitter\)/);
   assert.doesNotMatch(css, /height:\s*calc\(100dvh - var\(--reserve-quitter\)\)/);
   assert.match(css, /scroll-padding-bottom: var\(--reserve-quitter\)/);
   assert.match(css, /\.faits \{[^}]*grid-template-columns:\s*repeat\(2,\s*minmax\(0,\s*1fr\)\)/);
