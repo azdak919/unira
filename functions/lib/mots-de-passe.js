@@ -2,7 +2,7 @@
    Poivre serveur, sel factice et comparaison en temps constant.
    Le PBKDF2 reste dans le navigateur : le serveur ne voit jamais le mot de passe. */
 
-import { lireNaissance, nettoyerPartieNom, partieNomValide } from "../../js/identite-demande.js";
+import { LONGUEUR_IDENTIFIANT_MAX, lireNaissance, nettoyerPartieNom, normaliserIdentifiantSaisi, partieNomValide } from "../../js/identite-demande.js";
 import { depuisHex, hmacHex, hmacOctets, identique, versBase64, versHex } from "./codec.js";
 
 // Règles d’identité partagées avec le navigateur.
@@ -15,12 +15,16 @@ export function forceSuffisante(motDePasse) {
   return [...String(motDePasse ?? "")].length >= LONGUEUR_MIN;
 }
 
+// Forme canonique (NFKC, minuscules), sans troncature : voir js/identite-demande.js.
 export function normaliserIdentifiant(valeur) {
-  return String(valeur ?? "").trim().toLowerCase().slice(0, 120);
+  return normaliserIdentifiantSaisi(valeur);
 }
 
+// ASCII seulement, et jamais au-delà de 120 caractères : homoglyphes (cyrillique, grec), caractères
+// invisibles et marques combinantes ne passent pas ; ce qui reste est déjà en forme canonique.
 export function identifiantRecevable(valeur) {
-  return /^[a-z0-9._+@-]{3,120}$/.test(valeur);
+  const texte = String(valeur ?? "");
+  return [...texte].length <= LONGUEUR_IDENTIFIANT_MAX && /^[a-z0-9._+@-]{3,120}$/.test(texte);
 }
 
 async function matierePoivre(env) {

@@ -2,7 +2,7 @@
    Modification d’un compte par l’administration : mêmes règles dans le navigateur (validation en
    direct) et sur le serveur (seule autorité). Aucun accès au DOM ni au stockage. */
 
-import { nettoyerPartieNom, partieNomValide } from "./identite-demande.js";
+import { nettoyerPartieNom, normaliserIdentifiantSaisi as normaliserIdentifiantCanonique, partieNomValide } from "./identite-demande.js";
 
 const MOTIF_IDENTIFIANT = /^[a-z0-9._+@-]{3,120}$/;
 const MOTIF_COURRIEL = /^[^\s@<>"',;]+@[^\s@<>"',;]+\.[^\s@<>"',;]{2,}$/;
@@ -15,8 +15,9 @@ export const MESSAGES_MODIFICATION = Object.freeze({
   pris: "Cet identifiant est déjà utilisé par un autre compte.",
 });
 
+// Même forme canonique que le serveur (NFKC, minuscules), sans coupure : un identifiant trop long est refusé.
 export function normaliserIdentifiantSaisi(valeur) {
-  return String(valeur ?? "").trim().toLowerCase().slice(0, 120);
+  return normaliserIdentifiantCanonique(valeur);
 }
 
 /**
