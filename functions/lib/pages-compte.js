@@ -40,6 +40,7 @@ const STYLE_COMPTE = `
     .code-form { margin-top: 0.25rem; }
     .appareils { margin: 0; padding: 0; list-style: none; display: grid; gap: 0.75rem; }
     .appareil { padding: 0.75rem 0.875rem; background: var(--card); border: 1px solid var(--border); border-radius: var(--rayon-controle); }
+    section.appareil { margin: 0 0 0.75rem; }
     .appareil.nouveau { border-color: var(--md-sys-color-primary); box-shadow: 0 0 0 1px var(--md-sys-color-primary); }
     .appareil h2 { margin: 0 0 0.25rem; font-size: 1rem; font-weight: 600; color: var(--foreground); letter-spacing: 0; }
     .appareil dl { margin: 0.5rem 0; font-size: 0.9375rem; }

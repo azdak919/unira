@@ -389,7 +389,7 @@ for (const mode of ["memoire", "d1"]) {
       assert.equal(envois, 0, "jamais d’envoi réel en démonstration");
       const boite = etatLocal(env).avisAppareils;
       assert.equal(boite.length, 1);
-      assert.match(boite[0].texte, /Appareil : Téléphone \(Téléphone Android, Chrome\)/);
+      assert.match(boite[0].texte, /Appareil : Téléphone Android\n/);
       assert.match(boite[0].texte, /Navigateur : Chrome/);
       assert.match(boite[0].texte, /\(heure du Québec\)/);
       assert.match(boite[0].texte, /\/compte\/appareils\?nouveau=/);

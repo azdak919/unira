@@ -455,7 +455,7 @@ const echapperHtml = (t) => String(t).replace(/[&<>"']/g, (c) => ({ "&": "&amp;"
 export function messageNouvelAppareil({ appareil, quand, origine }) {
   const lien = `${String(origine).replace(/\/$/, "")}/compte/appareils?nouveau=${encodeURIComponent(appareil.id)}`;
   const lignes = [
-    `Appareil : ${appareil.type} (${appareil.nom})`,
+    `Appareil : ${String(appareil.nom).split(", ")[0]}`,
     `Navigateur : ${appareil.navigateur}`,
     `Date et heure : ${formaterQuebec(quand)} (heure du Québec)`,
     ...(appareil.ville ? [`Lieu approximatif : ${appareil.ville}`] : []),
