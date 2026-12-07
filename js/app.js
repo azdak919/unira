@@ -1690,8 +1690,7 @@ function vueParcoursMembre(personne) {
   assurerParcours(personne);
   const attente = questionsEnAttente(personne).map((question) => htmlQuestionMembre(question, personne)).join("");
   return `<div class="parcours-page">
-    <p class="lede">Où vous en êtes, domaine par domaine. C’est vous qui validez chaque changement.</p>
-    ${attente ? `<section class="section parcours-section" id="a-repondre" aria-labelledby="a-repondre-titre"><h2 id="a-repondre-titre">À répondre</h2><p class="meta">Répondez quand vous voulez. Vous pouvez aussi ne pas répondre.</p><div class="pile">${attente}</div></section>` : ""}
+    ${attente ? `<section class="section parcours-section" id="a-repondre" aria-labelledby="a-repondre-titre"><h2 id="a-repondre-titre">À répondre</h2><div class="pile">${attente}</div></section>` : ""}
     <section class="section parcours-section" aria-labelledby="parcours-domaines-titre">
       <h2 id="parcours-domaines-titre">Mes domaines</h2>
       ${htmlPrincipes("#/membre/parcours/echelle")}
@@ -1722,7 +1721,6 @@ function vueParcoursIntervenant(personne) {
   const attente = htmlAttenteIntervenant(personne);
   return `<div class="parcours-page">
     ${retour}
-    <p class="lede">Ce que ${echapper(personne.prenom)} a validé, domaine par domaine. Vos propositions attendent son accord.</p>
     <section class="section parcours-section" aria-labelledby="parcours-domaines-titre">
       <h2 id="parcours-domaines-titre">Domaines</h2>
       ${htmlPrincipes("#/intervenant/parcours/echelle")}
