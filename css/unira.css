@@ -3301,7 +3301,7 @@ html.dark .acces-attente { background: #4a3410; color: #fde68a; }
 .tel-numero-ligne { font-variant-numeric: tabular-nums; font-weight: 600; white-space: nowrap; }
 
 /* Listes : Récents et Contacts. */
-.tel-jour { display: grid; gap: 0.25rem; }
+.tel-jour { display: grid; gap: 0.25rem; min-width: 0; }
 .tel-jour + .tel-jour { margin-top: 0.25rem; }
 .tel-jour-titre { margin: 0; padding-inline: 0.25rem; font-size: 0.875rem; font-weight: 600; color: var(--muted-foreground); }
 .tel-liste {
@@ -3730,10 +3730,10 @@ html.dark {
   }
 
   /* Liste à plat : avatar, nom, ligne icône + type + heure, organisme, bouton d’appel à droite. */
-  .tel-jour { display: block; margin: 0; }
+  .tel-jour { display: block; margin: 0; min-width: 0; }
   .tel-jour + .tel-jour { margin-top: 0; }
   .telephone-materiel .tel-jour-titre { margin: 0; padding: 1rem 1rem 0.25rem; font-size: 0.875rem; font-weight: 600; color: var(--muted-foreground); }
-  .tel-md-liste { display: block; padding: 0; --md-list-container-color: transparent; }
+  .tel-md-liste { display: block; min-width: 0; padding: 0; --md-list-container-color: transparent; }
   .tel-item {
     --md-list-item-container-color: transparent;
     --md-list-item-leading-space: 1rem;
@@ -7735,3 +7735,25 @@ html.dark .demarche-etape-lecture[data-fait="oui"] svg { color: #f0c4e4; }
 }
 .demarche-carte .piece-privee { margin: 0; }
 .demarche-etape-edition textarea { min-height: 2.75rem; resize: none; field-sizing: content; overflow-wrap: anywhere; }
+/* Cibles au toucher : 44 px au moins (doigt, gants, écran fissuré).
+   La taille visible du texte ne change pas ; seule la zone qui réagit grandit. */
+@media (pointer: coarse) {
+  .titre-sous { padding-block: 0.875rem; margin-block: -0.875rem; }
+  .bulle a,
+  .courriel-retour a,
+  .ressource-faits .actions a,
+  .parcours-attente a {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 2.75rem;
+    min-width: 2.75rem;
+  }
+  .btn.btn-petit { min-height: 2.75rem; }
+  .demarche-etapes label { display: flex; align-items: center; gap: 0.5rem; min-height: 2.75rem; }
+  .outils-demo > summary { min-width: 2.75rem; }
+}
+/* Très petit téléphone : les sept jours de l’agenda gardent 44 px chacun. */
+@media (max-width: 22.49rem) {
+  .agenda-grille { gap: 1px; margin-inline: -0.625rem; }
+}
