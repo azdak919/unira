@@ -530,11 +530,10 @@ function mentionsSourcesActuelles() {
 function synchroniserReglageSources() {
   const prefs = prefsSourcesActuelles();
   const jour = aujourdHuiSources();
-  const zones = [["sources-reglage-demo", "sources-demo"], ["sources-reglage-feuille", "sources-feuille"]];
-  for (const [id, prefixe] of zones) {
-    const zone = document.getElementById(id);
-    if (zone) zone.innerHTML = htmlReglageSources(prefixe, prefs, jour);
-  }
+  // Ces réglages servent aux tests : ils n’apparaissent que dans l’adresse ?dev=1.
+  const dev = new URLSearchParams(location.search).get("dev") === "1";
+  const zone = document.getElementById("sources-reglage-demo");
+  if (zone) zone.innerHTML = dev ? htmlReglageSources("sources-demo", prefs, jour) : "";
 }
 let personnes = [];
 let garderFocusSelecteur = false;
@@ -3244,7 +3243,7 @@ function groupesNavigationIntervenant(route) {
 // Barre de gauche : seulement les modules principaux, le reste sous « Plus ».
 // Ordre de priorité pour l’usager : ce qui demande une réponse (Actions à prendre), ses messages
 // (courriel, textos, téléphone), ses papiers, puis ses rendez-vous. Démarches, Parcours, Accès,
-// Près d’ici et Support passent sous Plus. Côté équipe : le dossier, ses papiers et ses démarches (l’agenda
+// Ressources et Support passent sous Plus. Côté équipe : le dossier, ses papiers et ses démarches (l’agenda
 // est en tête de la page Dossier) ; le reste du dossier sous Plus ; Usagers, Formulaires et Support restent.
 const MENU_PRINCIPAUX = {
   membre: ["accueil", "actions", "agenda", "courriel", "textos", "telephone", "papiers"],
