@@ -7831,6 +7831,28 @@ form:has(> .pres-liste) > .panel { max-width: var(--largeur-lecture); }
 .grille-usagers { max-width: var(--largeur-tableau); }
 .colonne-lecture > .actions + .pile { margin-top: 1rem; }
 
+/* Assistant : une question à la fois, des puces à choisir (Mes préférences, Support…). */
+.assistant-progres { margin: 0; color: var(--muted-foreground); font-size: 0.875rem; }
+.assistant-barre { height: 0.25rem; border-radius: 0.125rem; background: var(--muted); overflow: hidden; }
+.assistant-barre span { display: block; height: 100%; background: var(--md-sys-color-primary, var(--prune)); transition: width 0.2s ease; }
+.assistant-etape { margin: 0; padding: 0; border: 0; min-width: 0; display: grid; gap: 1rem; }
+.assistant-etape[hidden] { display: none; }
+.assistant-etape > legend { padding: 0; margin-bottom: 1rem; font-size: 1.125rem; font-weight: 600; line-height: 1.5rem; }
+.assistant-etape > legend:focus { outline: none; }
+.choix-puces { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.choix-puces-unique { flex-direction: column; flex-wrap: nowrap; }
+.choix-puce { position: relative; display: flex; align-items: center; min-height: 3rem; padding: 0 1rem; border: 1px solid var(--md-sys-color-outline, var(--border)); border-radius: 0.75rem; cursor: pointer; line-height: 1.5rem; }
+.choix-puce input { position: absolute; inset: 0; width: 100%; height: 100%; min-height: 0; opacity: 0; margin: 0; cursor: pointer; }
+.choix-puce:has(input:checked) { background: var(--md-sys-color-secondary-container); color: var(--md-sys-color-on-secondary-container); border-color: transparent; font-weight: 600; }
+.choix-puce:has(input:checked)::before { content: "✓"; margin-right: 0.5rem; }
+.choix-puce:has(input:focus-visible) { outline: 2px solid var(--md-sys-color-primary, var(--prune)); outline-offset: 2px; }
+.assistant-autre { max-width: 20rem; }
+md-dialog.feuille-assistant { --md-dialog-container-min-width: min(28rem, calc(100vw - 2rem)); }
+.panneau-preferences { max-width: var(--largeur-lecture); }
+.panneau-preferences .ressource-faits div { grid-template-columns: 12rem minmax(0, 1fr); }
+@media (max-width: 47.99rem), (max-height: 31.99rem) { .panneau-preferences .ressource-faits div { grid-template-columns: minmax(0, 1fr); } }
+@media (prefers-reduced-motion: reduce) { .assistant-barre span { transition: none; } }
+
 /* Démarches : le statut est une pastille, suivie de l’échéance et des étapes. */
 .demarche-etat .meta { width: auto; }
 .demarche-etat { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.5rem; margin: 0; }

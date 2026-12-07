@@ -355,12 +355,12 @@ test("les cinq ajouts restent portables, privés et synchronisés", () => {
   assert.equal(mathieu.numero, avant.numero);
   assert.equal(mathieu.adresse, avant.adresse);
 
-  assert.equal(fichePourRole(mathieu, "intervenant").langue, "Français");
+  assert.equal(fichePourRole(mathieu, "intervenant").langue, "francais");
   assert.equal(fichePourRole(alexis, "intervenant"), null);
-  assert.match(alexis.ficheVolontaire.accessibilite, /privée/);
-  enregistrerFiche(personnes, "mathieu", { partagee: false, langue: "Français" });
+  assert.match(alexis.ficheVolontaire.accessibiliteAutre, /privée/);
+  enregistrerFiche(personnes, "mathieu", { partagee: false, langue: "francais" });
   assert.equal(fichePourRole(mathieu, "intervenant"), null);
-  assert.equal(fichePourRole(mathieu, "membre").langue, "Français");
+  assert.equal(fichePourRole(mathieu, "membre").langue, "francais");
 
   assert.equal(contactsPourRole(mathieu, "intervenant").length, 0);
   assert.equal(contactsPourRole(mathieu, "membre").length, 3);
@@ -390,7 +390,7 @@ test("les cinq ajouts restent portables, privés et synchronisés", () => {
 
   const attestation = renduAttestation(mathieu, scenario.aujourdhui);
   assert.match(attestation, /SPÉCIMEN — DONNÉES FICTIVES/);
-  assert.match(attestation, /ne révèle pas votre lieu de vie/);
+  assert.match(attestation, /ne révèle pas le lieu de vie de la personne/);
   assert.match(attestation, /UNIRA-2026-8419/);
   assert.match(attestation, /31 mars 2027/);
   assert.match(attestation, /Unira atteste que/);

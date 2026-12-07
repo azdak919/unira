@@ -1576,7 +1576,7 @@ export function reglerCanaux(personnes, personneId, canaux) {
   const personne = trouverPersonne(personnes, personneId);
   if (!personne) return { ok: false, erreur: "personne" };
   if (!personne.ficheVolontaire) {
-    personne.ficheVolontaire = { partagee: false, langue: "", joindre: "", accessibilite: "", demarches: "", canaux: [] };
+    personne.ficheVolontaire = ficheNormalisee({});
   }
   const permis = new Set(CANAUX_CONTACT.map(([id]) => id));
   const propres = [];
@@ -1587,16 +1587,72 @@ export function reglerCanaux(personnes, personneId, canaux) {
   return { ok: true, personne, canaux: propres };
 }
 
+/** Réponses possibles de « Mes préférences » : des choix, jamais du texte libre (« Autre » ouvre un champ court). */
+export const OPTIONS_FICHE = {
+  langue: [["francais", "Français"], ["anglais", "Anglais"], ["autre", "Autre"]],
+  moments: [["matin", "Le matin"], ["apres-midi", "L’après-midi"], ["soir", "Le soir"]],
+  canaux: [
+    ["texto", "Message texte dans Unira"],
+    ["courriel", "Courriel dans Unira"],
+    ["telephone", "Appel dans Unira"],
+    ["comptoir", "En personne, à l’organisme"],
+  ],
+  accessibilite: [
+    ["mobilite", "Me déplacer ou monter des escaliers"],
+    ["vue", "Voir"],
+    ["ouie", "Entendre"],
+    ["lecture", "Lire ou écrire"],
+    ["concentration", "Me concentrer ou me souvenir"],
+    ["autre", "Autre"],
+  ],
+  demarches: [
+    ["assurance-maladie", "Carte d’assurance maladie"],
+    ["identite", "Pièces d’identité"],
+    ["logement", "Logement"],
+    ["revenu", "Revenu et budget"],
+    ["emploi", "Emploi"],
+    ["sante", "Santé"],
+    ["autre", "Autre"],
+  ],
+};
+export const LONGUEUR_AUTRE = 40;
+
+function ids(liste) { return new Set(liste.map(([id]) => id)); }
+function choisir(valeur, permis) {
+  const brut = Array.isArray(valeur) ? valeur : valeur ? [valeur] : [];
+  return brut.filter((id, i) => permis.has(id) && brut.indexOf(id) === i);
+}
+function court(valeur) { return String(valeur ?? "").replace(/\s+/g, " ").trim().slice(0, LONGUEUR_AUTRE); }
+
+/** Ramène une fiche (ancienne, en texte libre, ou nouvelle) à des choix connus. */
+export function ficheNormalisee(fiche) {
+  const source = fiche || {};
+  const langue = typeof source.langue === "string" ? source.langue : "";
+  const idLangue = OPTIONS_FICHE.langue.find(([id, nom]) => id === langue || nom.toLowerCase() === langue.toLowerCase())?.[0] || (langue ? "autre" : "");
+  const autre = (cle, choix) => (choix.includes("autre") ? court(source[`${cle}Autre`]) : "");
+  const accessibilite = choisir(source.accessibilite, ids(OPTIONS_FICHE.accessibilite));
+  const demarches = choisir(source.demarches, ids(OPTIONS_FICHE.demarches));
+  return {
+    partagee: Boolean(source.partagee),
+    langue: idLangue,
+    langueAutre: idLangue === "autre" ? court(source.langueAutre || langue) : "",
+    moments: choisir(source.moments, ids(OPTIONS_FICHE.moments)),
+    canaux: choisir(source.canaux, ids(OPTIONS_FICHE.canaux)),
+    accessibilite,
+    accessibiliteAutre: autre("accessibilite", accessibilite),
+    demarches,
+    demarchesAutre: autre("demarches", demarches),
+  };
+}
+
 export function enregistrerFiche(personnes, personneId, champs) {
   const personne = trouverPersonne(personnes, personneId);
   if (!personne) return { ok: false, erreur: "personne" };
-  if (!personne.ficheVolontaire) personne.ficheVolontaire = { partagee: false, langue: "", joindre: "", accessibilite: "", demarches: "" };
-  const fiche = personne.ficheVolontaire;
-  if ("partagee" in champs) fiche.partagee = Boolean(champs.partagee);
-  for (const cle of ["langue", "joindre", "moment", "canal", "accessibilite", "demarches"]) {
-    if (cle in champs) fiche[cle] = String(champs[cle] ?? "").trim().slice(0, 280);
-  }
-  return { ok: true, personne, fiche };
+  const actuelle = ficheNormalisee(personne.ficheVolontaire);
+  const fusion = { ...actuelle };
+  for (const cle of Object.keys(actuelle)) if (cle in champs) fusion[cle] = champs[cle];
+  personne.ficheVolontaire = ficheNormalisee(fusion);
+  return { ok: true, personne, fiche: personne.ficheVolontaire };
 }
 
 export function fichePourRole(personne, role) {
@@ -2583,14 +2639,7 @@ function squeletteUsager({ id, prenom, nom, telephone, courriel, note }) {
     contacts: [],
     demandesAcces: [],
     conversations: [],
-    ficheVolontaire: {
-      partagee: false,
-      langue: "",
-      joindre: "",
-      accessibilite: "",
-      demarches: "",
-      canaux: [],
-    },
+    ficheVolontaire: ficheNormalisee({}),
   };
 }
 

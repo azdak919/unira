@@ -4,7 +4,8 @@
 
 import "./journal-bogue-demarrage.js";
 import { ameliorerSelects } from "./select-materiel.js";
-import { brancherFeuilles } from "./feuille.js";
+import { brancherFeuilles, htmlFeuille } from "./feuille.js";
+import { brancherAssistants, htmlQuestions } from "./assistant.js";
 import { placerMaconnerie, surveillerMaconnerie } from "./maconnerie.js";
 import {
   ancrerAffichage,
@@ -88,6 +89,8 @@ import {
   etatAccesEquipe,
   evenementsAgenda,
   fichePourRole,
+  ficheNormalisee,
+  OPTIONS_FICHE,
   libelleJourRelatif,
   lierOrganisme,
   preparerRecuperation,
@@ -105,8 +108,6 @@ import {
   reglerOriginaux,
   reglerPartageDocument,
   CANAUX_CONTACT,
-  libelleCanalContact,
-  canauxContact,
   reglerCanaux,
   reporterRendezVous,
   preparerRenouvellement,
@@ -808,18 +809,45 @@ function formulaireQuitter(personne) {
   </form>`;
 }
 
-function formulaireFiche(personne) {
-  const fiche = personne.ficheVolontaire || {};
-  return `<form class="panel" id="fiche-volontaire" data-action="fiche-volontaire" ${SANS_GESTIONNAIRE}>
-    <h2>Ce que je veux qu’on sache</h2>
-    <label class="ligne-choix"><input type="checkbox" name="partagee"${fiche.partagee ? " checked" : ""}> Partager cette note avec mon équipe</label>
-    <div class="field"><label for="fiche-langue">Langue préférée</label><input id="fiche-langue" name="langue" maxlength="80" value="${echapper(fiche.langue || "")}" ${SANS_GESTIONNAIRE}></div>
-    <div class="field"><label for="fiche-moment">Meilleur moment</label><input id="fiche-moment" name="moment" maxlength="160" value="${echapper(fiche.moment || (!fiche.canal ? fiche.joindre : "") || "")}" ${SANS_GESTIONNAIRE}></div>
-    <div class="field"><label for="fiche-canal">Canal</label><input id="fiche-canal" name="canal" maxlength="160" value="${echapper(fiche.canal || "")}" ${SANS_GESTIONNAIRE}></div>
-    <div class="field"><label for="fiche-acces">Accessibilité</label><textarea id="fiche-acces" name="accessibilite" maxlength="280" ${SANS_GESTIONNAIRE}>${echapper(fiche.accessibilite || "")}</textarea></div>
-    <div class="field"><label for="fiche-demarches">Démarches déjà en cours</label><textarea id="fiche-demarches" name="demarches" maxlength="280" ${SANS_GESTIONNAIRE}>${echapper(fiche.demarches || "")}</textarea></div>
-    <div class="actions"><button class="btn primary" type="submit">Enregistrer la note</button></div>
-  </form>`;
+function optionsCanauxPreferences() {
+  return OPTIONS_FICHE.canaux.map(([id, nom]) => (id === "comptoir" ? [id, `En personne ${aLOrganismeCourrier()}`] : [id, nom]));
+}
+
+const QUESTIONS_PREFERENCES = (fiche) => [
+  { id: "langue", question: "Dans quelle langue préfères-tu qu’on te parle ?", mode: "unique", options: OPTIONS_FICHE.langue, valeur: fiche.langue,
+    autre: { nom: "langueAutre", etiquette: "Quelle langue ?", valeur: fiche.langueAutre } },
+  { id: "moments", question: "Quand est-ce le plus facile de te joindre ?", mode: "multiple", options: OPTIONS_FICHE.moments, valeur: fiche.moments },
+  { id: "canaux", question: "Comment préfères-tu qu’on te joigne ?", mode: "multiple", options: optionsCanauxPreferences(), valeur: fiche.canaux },
+  { id: "accessibilite", question: "Qu’est-ce qui peut être difficile pour toi ?", mode: "multiple", options: OPTIONS_FICHE.accessibilite, valeur: fiche.accessibilite,
+    autre: { nom: "accessibiliteAutre", etiquette: "Quoi d’autre ?", valeur: fiche.accessibiliteAutre } },
+  { id: "demarches", question: "Quelles démarches as-tu déjà commencées ?", mode: "multiple", options: OPTIONS_FICHE.demarches, valeur: fiche.demarches,
+    autre: { nom: "demarchesAutre", etiquette: "Quelle démarche ?", valeur: fiche.demarchesAutre } },
+  { id: "partagee", question: "Veux-tu partager ces réponses avec ton équipe ?", mode: "unique", valeur: fiche.partagee ? "oui" : "non",
+    options: [["oui", "Oui, je les partage"], ["non", "Non, je les garde pour moi"]] },
+];
+
+function libellesFiche(options, choisis, autre) {
+  const noms = choisis.map((id) => (id === "autre" && autre ? `Autre : ${autre}` : options.find(([cle]) => cle === id)?.[1] || id));
+  return noms.length ? noms.join(", ") : "Pas précisé";
+}
+
+function panneauPreferences(personne) {
+  const fiche = ficheNormalisee(personne.ficheVolontaire);
+  const langue = fiche.langue === "autre" && fiche.langueAutre ? `Autre : ${fiche.langueAutre}` : OPTIONS_FICHE.langue.find(([id]) => id === fiche.langue)?.[1] || "Pas précisé";
+  const lignes = [
+    ["Langue", langue],
+    ["Quand te joindre", libellesFiche(OPTIONS_FICHE.moments, fiche.moments)],
+    ["Comment te joindre", libellesFiche(optionsCanauxPreferences(), fiche.canaux)],
+    ["Ce qui peut être difficile", libellesFiche(OPTIONS_FICHE.accessibilite, fiche.accessibilite, fiche.accessibiliteAutre)],
+    ["Démarches commencées", libellesFiche(OPTIONS_FICHE.demarches, fiche.demarches, fiche.demarchesAutre)],
+    ["Partagé avec mon équipe", fiche.partagee ? "Oui" : "Non"],
+  ].map(([nom, valeur]) => `<div><dt>${echapper(nom)}</dt><dd>${echapper(valeur)}</dd></div>`).join("");
+  const feuille = htmlFeuille({
+    id: "preferences", titre: "Mes préférences", ouvrir: "Modifier mes préférences", assistant: true, action: "fiche-volontaire",
+    valider: "Enregistrer", classe: "btn primary btn-feuille",
+    corps: htmlQuestions("preferences", QUESTIONS_PREFERENCES(fiche)),
+  });
+  return `<section class="panel panneau-preferences" id="comment-me-joindre"><h2>Mes préférences</h2><dl class="ressource-faits">${lignes}</dl><div class="actions">${feuille}</div></section>`;
 }
 
 function htmlTraceConsentement(personne) {
@@ -878,15 +906,14 @@ function vueAccesMembre(personne) {
   return `<nav class="acces-haut" aria-label="Accès"><a class="btn lien-journal" href="#/membre/acces/journal">${icone("journal")}<span>Journal</span></a></nav>
     ${quiVoit}
     ${blocAideGenerale(personne)}
+    ${panneauPreferences(personne)}
     <details class="panel replie plus-reglages"${route.sous === "consentements" ? " open" : ""}>
       <summary>Plus de réglages</summary>
       <div class="replie-corps">
         <section class="section"><h2>Vos choix</h2>${vueConsentements(personne)}</section>
-        ${panneauCanaux(personne)}
         ${panneauAttestationResidence()}
         ${passes ? sectionAcces("Accès passés", passes, "") : ""}
         ${formulaireQuitter(personne)}
-        ${formulaireFiche(personne)}
         ${htmlTraceConsentement(personne)}
       </div>
     </details>`;
@@ -1365,7 +1392,7 @@ function lignePli(pli) {
   const action = PLI_ACTION.has(pli.etat);
   const pastille = `<span class="pill ${action ? "pill-recue" : "pill-repondue"}">${echapper(etatsPli()[pli.etat] || pli.etat)}</span>`;
   let suite = echapper(suitePli()[pli.etat] || "");
-  if (pli.etat === "numerise") suite = `La copie est dans votre <a href="#/membre/papiers/documents">coffre-fort</a>.`;
+  if (pli.etat === "numerise") suite = `La copie est dans ton <a href="#/membre/papiers/documents">coffre-fort</a>.`;
   if (pli.etat === "scelle-casier" && pli.casier) {
     const jusqua = pli.limite ? `, jusqu’au ${formaterMoment(pli.limite)}` : "";
     suite = echapper(`Elle reste fermée au casier ${pli.casier}${jusqua}`.replace(/\.?$/, "."));
@@ -1391,7 +1418,7 @@ function vueCourrierMembre(personne) {
       <div>
         <p class="etiquette">${echapper(aLOrganismeCourrier({ capitale: true }))}</p>
         <h2 id="courrier-comptoir-titre" class="fait-valeur">${phraseEnveloppes(nombre)}</h2>
-        <p class="meta">Du lundi au vendredi, de 9 h à 16 h. Apportez une pièce d’identité si vous en avez une.</p>
+        <p class="meta">Du lundi au vendredi, de 9 h à 16 h. Apporte une pièce d’identité si tu en as une.</p>
       </div>
     </section>
 
@@ -1404,7 +1431,7 @@ function vueCourrierMembre(personne) {
       <h2 id="courrier-adresse-titre">Mon adresse postale</h2>
       <div class="panel courrier-adresse">
         <p class="adresse-bloc">${carteAdresse(personne)}</p>
-        ${rappel ? `<p class="meta">À renouveler ${echapper(formaterAvecArticle(personne.domiciliation.echeance))}. Un rappel vous sera envoyé ${echapper(formaterAvecArticle(rappel))}.</p>` : ""}
+        ${rappel ? `<p class="meta">À renouveler ${echapper(formaterAvecArticle(personne.domiciliation.echeance))}. Un rappel te sera envoyé ${echapper(formaterAvecArticle(rappel))}.</p>` : ""}
         <div class="actions"><button type="button" class="btn" data-copier-adresse>Copier l’adresse</button></div>
       </div>
     </section>
@@ -2796,24 +2823,6 @@ function listeBillets(role, source) {
   }).join("");
   const vide = role === "membre" ? "Aucune question ici pour l’instant." : "Aucun billet dans ce filtre.";
   return `<div class="actions">${filtres}</div><div class="pile">${cartes || `<p class="empty-state">${vide}</p>`}</div>`;
-}
-
-function ligneCanaux(fiche) {
-  const ordre = Array.isArray(fiche?.canaux) ? fiche.canaux : [];
-  if (!ordre.length) return `<p class="meta">Aucun canal préféré. Le téléphone n’est pas exigé.</p>`;
-  const noms = ordre.map((id) => libelleCanalContact(id, nomOrganismeCourrier(), articleOrganismeCourrier()));
-  return `<p>Canaux préférés : ${echapper(noms.join(", "))}.</p>`;
-}
-
-function panneauCanaux(personne) {
-  const ordre = canauxContact(personne);
-  const lignes = ordre.map((id, index) => {
-    const nom = libelleCanalContact(id, nomOrganismeCourrier(), articleOrganismeCourrier());
-    return `<li class="canal-ligne"><strong>${index + 1}. ${echapper(nom)}</strong><span class="canal-boutons"><button type="button" class="btn" data-canal="${echapper(id)}" data-canal-action="monter">Monter</button><button type="button" class="btn" data-canal="${echapper(id)}" data-canal-action="descendre">Descendre</button><button type="button" class="btn" data-canal="${echapper(id)}" data-canal-action="retirer">Retirer</button></span></li>`;
-  }).join("");
-  const restants = CANAUX_CONTACT.filter(([id]) => !ordre.includes(id));
-  const ajouter = restants.map(([id]) => `<button type="button" class="btn" data-canal="${echapper(id)}" data-canal-action="ajouter">Ajouter ${echapper(libelleCanalContact(id, nomOrganismeCourrier(), articleOrganismeCourrier()))}</button>`).join("");
-  return `<section class="panel" id="comment-me-joindre"><h2>Comment me joindre</h2><ol class="canaux-liste">${lignes || `<li><p class="empty-state">Aucun canal choisi.</p></li>`}</ol>${ajouter ? `<div class="actions canaux-ajouter">${ajouter}</div>` : ""}</section>`;
 }
 
 function panneauAttestationResidence() {
@@ -5593,11 +5602,6 @@ function onClic(event) {
     ouvrirAttestation(attestationBtn.dataset.personne || scenario.membreDemo, genre);
     return;
   }
-  const canalBtn = event.target.closest("[data-canal-action]");
-  if (canalBtn) {
-    reglerOrdreCanaux(canalBtn.dataset.canal, canalBtn.dataset.canalAction);
-    return;
-  }
   if (event.target.closest("#telecharger-attestation")) {
     telechargerAttestation(membreDemo());
     return;
@@ -6559,17 +6563,20 @@ function onEnvoyer(event) {
   }
   if (form.dataset.action === "fiche-volontaire") {
     const resultat = enregistrerFiche(personnes, scenario.membreDemo, {
-      partagee: donnees.get("partagee") === "on",
+      partagee: donnees.get("partagee") === "oui",
       langue: donnees.get("langue"),
-      moment: donnees.get("moment"),
-      canal: donnees.get("canal"),
-      accessibilite: donnees.get("accessibilite"),
-      demarches: donnees.get("demarches"),
+      langueAutre: donnees.get("langueAutre"),
+      moments: donnees.getAll("moments"),
+      accessibilite: donnees.getAll("accessibilite"),
+      accessibiliteAutre: donnees.get("accessibiliteAutre"),
+      demarches: donnees.getAll("demarches"),
+      demarchesAutre: donnees.get("demarchesAutre"),
     });
     if (!resultat.ok) return;
+    reglerCanaux(personnes, scenario.membreDemo, donnees.getAll("canaux"));
     sauvegarder();
-    afficher({ focus: "fiche-volontaire" });
-    toast(resultat.fiche.partagee ? "Note enregistrée et partagée avec votre équipe." : "Note enregistrée. Elle reste chez vous.");
+    afficher({ focus: "comment-me-joindre" });
+    toast(resultat.fiche.partagee ? "Préférences enregistrées et partagées avec ton équipe." : "Préférences enregistrées. Elles restent chez toi.");
     return;
   }
   if (form.dataset.action === "contact" || form.dataset.action === "modifier-contact") {
@@ -6763,27 +6770,6 @@ function ouvrirApercu(personneId, documentId) {
   corps.classList.remove("agrandi");
   corps.innerHTML = renduSpecimen(fiche, personne);
   if (!boite.open) boite.showModal();
-}
-
-function reglerOrdreCanaux(id, action) {
-  const ordre = canauxContact(membreDemo());
-  const index = ordre.indexOf(id);
-  if (action === "ajouter") {
-    if (index < 0) ordre.push(id);
-  } else if (index >= 0 && action === "retirer") {
-    ordre.splice(index, 1);
-  } else if (index >= 0 && action === "monter" && index > 0) {
-    [ordre[index - 1], ordre[index]] = [ordre[index], ordre[index - 1]];
-  } else if (index >= 0 && action === "descendre" && index < ordre.length - 1) {
-    [ordre[index + 1], ordre[index]] = [ordre[index], ordre[index + 1]];
-  } else {
-    return;
-  }
-  const resultat = reglerCanaux(personnes, scenario.membreDemo, ordre);
-  if (!resultat.ok) return;
-  sauvegarder();
-  afficher({ focus: "comment-me-joindre" });
-  toast("Canaux mis à jour. Aucun n’est obligatoire.");
 }
 
 function ouvrirAttestation(personneId, genre = "domiciliation") {
@@ -7223,6 +7209,7 @@ try {
   reglagesDemo = await chargerReglagesDemo(fetch);
   appliquerBandeauReglage();
   await chargerMateriel();
+  brancherAssistants(document);
   brancherFeuilles(document, {
     charger: () => chargerMateriel(true),
     echec: () => toast("La fenêtre n’a pas pu s’ouvrir. Recharge la page."),
