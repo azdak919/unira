@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 
+import { NAV } from "../js/modules-app.js";
+
 import { PERSONNEL_PARTENAIRES } from "../js/acces-modules.js";
 import {
   PARTIES_DOSSIER,
@@ -123,13 +125,11 @@ test("aucun sélecteur de personne ne mélange les usagers dans un module", () =
 });
 
 test("l’espace intervenant n’a plus de menu qui mélange des dossiers", () => {
-  const nav = app.slice(app.indexOf("const NAV = {"), app.indexOf("const CLASSES"));
-  const intervenant = nav.slice(nav.indexOf("intervenant: ["));
+  const ids = NAV.intervenant.map(([id]) => id);
+  assert.deepEqual(ids, ["tableau", "formulaires", "support"]);
   for (const vue of ["agenda", "acces", "papiers", "pres"]) {
-    assert.doesNotMatch(intervenant, new RegExp(`\\["${vue}"`), `${vue} n’est plus dans le menu de l’organisme`);
+    assert.equal(ids.includes(vue), false, `${vue} n’est plus dans le menu de l’organisme`);
   }
-  assert.match(intervenant, /\["tableau", "Usagers"/);
-  assert.match(intervenant, /\["support", "Support"/);
 });
 
 test("le dossier se lit par l’adresse, avec le garde du serveur, et le nom reste dans l’en-tête", () => {
@@ -154,4 +154,12 @@ test("le rendez-vous planifié côté intervenant vise l’usager du dossier par
   assert.doesNotMatch(html, /<select[^>]*name="personne"/);
   assert.doesNotMatch(htmlPlanifier("intervenant", "x\"><script>"), /<script>/);
   assert.doesNotMatch(htmlPlanifier("membre"), /name="personne"/);
+});
+
+test("un module masqué par l’administration disparaît aussi du dossier", () => {
+  const sansAgenda = { ...options, partieActive: (id) => id !== "agenda" };
+  const ids = entreesDossier(lea, moi, sansAgenda).map((entree) => entree.id);
+  assert.equal(ids.includes("agenda"), false);
+  assert.equal(partieAutorisee(lea, "agenda", moi, sansAgenda), false);
+  assert.equal(lectureDossier(personnes, { id: "lea", sous: "agenda" }, moi, sansAgenda).ok, false);
 });

@@ -6552,9 +6552,10 @@ html.dark .source a { color: var(--md-sys-color-primary); }
 .sources-simuler-ligne .btn { min-height: 2.75rem; }
 
 #sources-reglage-feuille .sources-reglage {
-  margin: 0;
+  margin: 0 0 1rem;
   padding: 0.75rem 1rem 1rem;
-  border-top: 1px solid var(--border);
+  border: 1px solid var(--border);
+  border-radius: var(--rayon-encart);
 }
 .outils-demo-corps .sources-reglage { width: 100%; }
 

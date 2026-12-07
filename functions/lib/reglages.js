@@ -1,18 +1,24 @@
 /* Démo Unira — AGPL-3.0-or-later. Copyright (C) 2026 Charles Tison.
    Réglages de la démonstration. Valeurs courtes, aucun secret. */
 
+import { CLES_MODULE_HERITAGE, MODULES_DESACTIVABLES, cleReglage } from "../../js/modules-app.js";
 import { etatLocal } from "./etat.js";
 import { assainirTexte } from "./journal.js";
 import { modeStockageAdmin } from "./migration-admin.js";
+
+function defautsModules() {
+  const valeurs = {};
+  for (const module of MODULES_DESACTIVABLES) valeurs[cleReglage(module.id)] = "1";
+  valeurs.module_messagerie = "1";
+  valeurs.module_demandes = "1";
+  return valeurs;
+}
 
 export const REGLAGES_DEFAUT = {
   bandeau_actif: "0",
   bandeau_texte: "",
   inscriptions_ouvertes: "1",
-  module_messagerie: "1",
-  module_documents: "1",
-  module_demandes: "1",
-  module_formulaires: "1",
+  ...defautsModules(),
 };
 
 const CLES = Object.keys(REGLAGES_DEFAUT);
@@ -21,13 +27,28 @@ function copierDefauts() {
   return { ...REGLAGES_DEFAUT };
 }
 
+function appliquerHeritage(reglages, presentes) {
+  for (const id of CLES_MODULE_HERITAGE.messagerie) {
+    const cle = cleReglage(id);
+    if (!presentes.has(cle) && presentes.has("module_messagerie")) {
+      reglages[cle] = reglages.module_messagerie;
+    }
+  }
+  if (!presentes.has("module_acces") && presentes.has("module_demandes")) {
+    reglages.module_acces = reglages.module_demandes;
+  }
+  return reglages;
+}
+
 function fusionner(lignes) {
   const reglages = copierDefauts();
+  const presentes = new Set();
   for (const ligne of lignes) {
     if (!ligne || !CLES.includes(ligne.cle)) continue;
     reglages[ligne.cle] = String(ligne.valeur ?? "");
+    presentes.add(ligne.cle);
   }
-  return reglages;
+  return appliquerHeritage(reglages, presentes);
 }
 
 function reglagesMemoire(map) {
@@ -85,32 +106,41 @@ export async function demandesOuvertes(env) {
   return reglages.inscriptions_ouvertes !== "0";
 }
 
+function moduleAllume(source, id) {
+  return source[cleReglage(id)] !== "0";
+}
+
 export function reglagesPublics(reglages) {
   const source = reglages || REGLAGES_DEFAUT;
   const texte = assainirTexte(source.bandeau_texte, 180);
+  const modules = {};
+  for (const module of MODULES_DESACTIVABLES) {
+    modules[module.id] = moduleAllume(source, module.id);
+  }
+  modules.messagerie = CLES_MODULE_HERITAGE.messagerie.some((id) => modules[id]);
+  modules.demandes = modules.acces;
   return {
     bandeauActif: source.bandeau_actif === "1" && texte.length > 0,
     bandeauTexte: texte,
-    modules: {
-      messagerie: source.module_messagerie !== "0",
-      documents: source.module_documents !== "0",
-      demandes: source.module_demandes !== "0",
-      formulaires: source.module_formulaires !== "0",
-    },
+    modules,
   };
 }
 
 export function normaliserSaisie(formulaire) {
   const caseCochee = (nom) => String(formulaire.get(nom) ?? "") === "1";
-  return {
+  const valeurs = {
     bandeau_actif: caseCochee("bandeau_actif") ? "1" : "0",
     bandeau_texte: assainirTexte(formulaire.get("bandeau_texte"), 180),
     inscriptions_ouvertes: caseCochee("inscriptions_ouvertes") ? "1" : "0",
-    module_messagerie: caseCochee("module_messagerie") ? "1" : "0",
-    module_documents: caseCochee("module_documents") ? "1" : "0",
-    module_demandes: caseCochee("module_demandes") ? "1" : "0",
-    module_formulaires: caseCochee("module_formulaires") ? "1" : "0",
   };
+  for (const module of MODULES_DESACTIVABLES) {
+    const cle = cleReglage(module.id);
+    const alias = module.aliasCle;
+    valeurs[cle] = caseCochee(cle) || (alias && caseCochee(alias)) ? "1" : "0";
+  }
+  valeurs.module_messagerie = CLES_MODULE_HERITAGE.messagerie.some((id) => valeurs[cleReglage(id)] === "1") ? "1" : "0";
+  valeurs.module_demandes = valeurs.module_acces;
+  return valeurs;
 }
 
 export function decrireChangements(avant, apres) {
@@ -122,15 +152,10 @@ export function decrireChangements(avant, apres) {
   if (avant.inscriptions_ouvertes !== apres.inscriptions_ouvertes) {
     phrases.push(apres.inscriptions_ouvertes === "1" ? "Inscriptions ouvertes" : "Inscriptions fermées");
   }
-  const modules = [
-    ["module_messagerie", "Messagerie masquée", "Messagerie affichée"],
-    ["module_documents", "Documents masqués", "Documents affichés"],
-    ["module_demandes", "Demandes d’accès masquées", "Demandes d’accès affichées"],
-    ["module_formulaires", "Formulaires masqués", "Formulaires affichés"],
-  ];
-  for (const [cle, masque, affiche] of modules) {
+  for (const module of MODULES_DESACTIVABLES) {
+    const cle = cleReglage(module.id);
     if (avant[cle] === apres[cle]) continue;
-    phrases.push(apres[cle] === "0" ? masque : affiche);
+    phrases.push(apres[cle] === "0" ? `Masqué : ${module.libelle}` : `Affiché : ${module.libelle}`);
   }
   return phrases;
 }

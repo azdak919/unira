@@ -43,6 +43,8 @@ export function partieAutorisee(personne, id, intervenant, options = {}) {
   if (!personne || !intervenant) return false;
   const partie = PARTIES_DOSSIER.find((item) => item[0] === id);
   if (!partie) return false;
+  // Un module masqué par l’administration de la démo disparaît aussi du dossier.
+  if (typeof options.partieActive === "function" && !options.partieActive(id)) return false;
   if (id === "parcours") return options.parcoursVisible === true;
   const modules = partie[4].includes("*") ? IDS_MODULES : partie[4];
   if (!modules.length) return true;
