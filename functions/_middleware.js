@@ -17,7 +17,7 @@ import { autoriserLien, chercherLiens, criteresLiens, lireLiens } from "./lib/li
 import { creerAntiRejeu, creerLimiteur } from "./lib/limite.js";
 import { modeStockageAdmin } from "./lib/migration-admin.js";
 import { comparerHmac, forceSuffisante, identifiantRecevable, normaliserIdentifiant, scellerEmpreinte, selFactice, selValide, validerDemande, ITERATIONS } from "./lib/mots-de-passe.js";
-import { htmlConfirmationCourriel, htmlConnexion, htmlMessage, htmlAideAcces, htmlBilletSupport, htmlNip, htmlOubli, htmlReinitialisation } from "./lib/pages.js";
+import { htmlConfirmationCourriel, htmlConnexion, htmlInvitation, htmlMessage, htmlAideAcces, htmlBilletSupport, htmlNip, htmlOubli, htmlReinitialisation } from "./lib/pages.js";
 import { htmlCodeVerification, htmlCompteActivite, htmlCompteCourriel, htmlCompteDoubleFacteur, htmlCompteMotDePasse, htmlConfigurationObligatoire, htmlGererCompte } from "./lib/pages-compte.js";
 import { demandesOuvertes, reglagesPublics, lireReglages } from "./lib/reglages.js";
 import { enrichirDecompte, lireReglagesCycle, saisieReglagesCycle, enregistrerReglagesCycle, decrireReglagesCycle } from "./lib/reglages-cycle.js";
@@ -165,7 +165,11 @@ export async function onRequest(contexte) {
   if (chemin === "/connexion/code") return traiterCodeConnexion(request, env);
   if (chemin === "/connexion/2fa") return traiterConfigurationObligatoire(request, env);
 
-  if (chemin === "/connexion" && request.method === "GET") return traiterArrivee(url, request, env);
+  if (chemin === "/connexion" && (request.method === "GET" || request.method === "HEAD")) return traiterArrivee(url, request, env);
+  if (chemin === "/connexion/invitation") {
+    if (request.method !== "POST") return redirection("/connexion", null, 303);
+    return traiterInvitation(request, env);
+  }
   if (chemin === "/connexion" && request.method === "POST") return traiterConnexion(request, env);
   if (chemin === "/approbation") {
     return redirection(`/admin${url.search}`, null, 302);
@@ -257,7 +261,7 @@ function estActifPublic(chemin) {
   if (chemin === "/js/derivation.js" || chemin === "/js/identite-demande.js" || chemin === "/js/double-facteur-ui.js" || chemin === "/js/codes-secours.js" || chemin === "/js/compte.js" || chemin === "/vendor/qrcode/qrcode.js") return true;
   // Application installée : le navigateur lit le manifeste et les icônes sans cookie ;
   // le service worker et la page du NIP doivent se charger avant toute session.
-  if (chemin === "/manifest.webmanifest" || chemin === "/sw.js" || chemin === "/js/nip.js") return true;
+  if (chemin === "/manifest.webmanifest" || chemin === "/sw.js" || chemin === "/js/nip.js" || chemin === "/js/demarrage-secours.js") return true;
   if (/^\/icones\/[a-z0-9.-]+\.png$/i.test(chemin)) return true;
   if (/^\/vendor\/altcha\/[a-z0-9.-]+$/i.test(chemin)) return true;
   if (/^\/vendor\/material-web\/[a-z0-9.-]+$/i.test(chemin)) return true;
@@ -337,15 +341,37 @@ function adminActif(env) {
   return Boolean(admin) && admin !== demo;
 }
 
+/* Lien d’invitation : un GET (ou un HEAD d’un filtre de courriel) n’ouvre pas la session et ne compte
+   rien. Il montre une page avec le bouton « Entrer dans la démo », qui ouvre la session par un POST.
+   Le lien reste réutilisable jusqu’à son expiration ou sa révocation. */
+async function pageInvitation(jeton, env) {
+  const maintenant = Date.now();
+  const acces = await verifierJetonAcces(jeton, env, maintenant, { noter: false });
+  const session = acces ? expirationSession(acces.expiration, maintenant, acces.espace) : null;
+  if (!acces || session.maxAge < 1) return reponseHtml(htmlInvitation({ invalide: true }), 200);
+  return reponseHtml(htmlInvitation({ jeton }));
+}
+
+async function traiterInvitation(request, env) {
+  if (origineContestee(request)) return reponseHtml(htmlInvitation({ invalide: true }), 403);
+  let jeton = "";
+  try {
+    jeton = String((await request.formData()).get("jeton") ?? "");
+  } catch {
+    jeton = "";
+  }
+  const maintenant = Date.now();
+  const acces = await verifierJetonAcces(jeton, env, maintenant);
+  const session = acces ? expirationSession(acces.expiration, maintenant, acces.espace) : null;
+  if (!acces || session.maxAge < 1) return reponseHtml(htmlInvitation({ invalide: true }), 200);
+  const cookie = await emettreCookie(env, acces.espace, session);
+  const lieu = acces.espace === "intervenant" ? "/#/intervenant/tableau" : "/#/membre/accueil";
+  return redirection(lieu, cookie, 303);
+}
+
 async function traiterArrivee(url, request, env) {
   if (url.searchParams.has("jeton")) {
-    const maintenant = Date.now();
-    const acces = await verifierJetonAcces(url.searchParams.get("jeton"), env, maintenant);
-    const session = acces ? expirationSession(acces.expiration, maintenant, acces.espace) : null;
-    if (!acces || session.maxAge < 1) return redirection("/connexion?lien=expire", null, 302);
-    const cookie = await emettreCookie(env, acces.espace, session);
-    const lieu = acces.espace === "intervenant" ? "/#/intervenant/tableau" : "/#/membre/accueil";
-    return redirection(lieu, cookie, 302);
+    return pageInvitation(url.searchParams.get("jeton"), env);
   }
   return pageConnexion({
     statut: 200,
@@ -2109,7 +2135,7 @@ export async function genererJetonAcces(env, {
   return { jeton: `${charge}.${signature}`, expiration, espace };
 }
 
-export async function verifierJetonAcces(jeton, env, maintenant = Date.now()) {
+export async function verifierJetonAcces(jeton, env, maintenant = Date.now(), { noter = true } = {}) {
   if (typeof jeton !== "string" || jeton.length < 16 || jeton.length > 2000) return null;
   const point = jeton.lastIndexOf(".");
   const forme = point > 0 && point < jeton.length - 1;
@@ -2137,7 +2163,7 @@ export async function verifierJetonAcces(jeton, env, maintenant = Date.now()) {
   if (donnees.jti != null && (typeof donnees.jti !== "string" || !/^[A-Za-z0-9-]{8,80}$/.test(donnees.jti))) {
     return null;
   }
-  if (donnees.jti && !(await autoriserLien(env, donnees.jti, maintenant))) return null;
+  if (donnees.jti && !(await autoriserLien(env, donnees.jti, maintenant, { noter }))) return null;
   return {
     expiration: donnees.exp,
     espace: donnees.espace === "intervenant" ? "intervenant" : "membre",
