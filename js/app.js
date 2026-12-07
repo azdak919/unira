@@ -1898,7 +1898,7 @@ function lignesTextos(personne, n) {
     .slice(0, n)
     .map((conversation) => {
       const dernier = dernierMessage(conversation);
-      return `<li>${echapper(conversation.nom || conversation.numero || "Contact")}${dernier?.texte ? ` <span class="meta">${echapper(String(dernier.texte).slice(0, 80))}</span>` : ""}</li>`;
+      return `<li>${echapper(conversation.nom || conversation.numero || "Contact")}${dernier?.texte ? ` <span class="meta">${echapper(String(dernier.texte).length > 80 ? `${String(dernier.texte).slice(0, 80).trimEnd()}…` : String(dernier.texte))}</span>` : ""}</li>`;
     })
     .join("");
 }
