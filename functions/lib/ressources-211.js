@@ -20,6 +20,7 @@ const CHAMPS = ["id", "num", "nom", "categorie", "horaire", "telephone", "lieu",
 function nettoyer(donnees) {
   const fiche = {};
   for (const cle of CHAMPS) fiche[cle] = typeof donnees?.[cle] === "string" ? donnees[cle] : "";
+  fiche.categories = Array.isArray(donnees?.categories) ? donnees.categories.filter((c) => typeof c === "string" && c) : [];
   return fiche.nom && /^https:\/\/www\.211quebecregions\.ca\/record\/[A-Z0-9]+$/.test(fiche.url) ? fiche : null;
 }
 

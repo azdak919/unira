@@ -10,10 +10,19 @@ export const ATTRIBUTION_211 = "Centre d’information et de référence (CIR) Q
 export const CENTRE_QUEBEC = { lat: 46.8139, lon: -71.2245 };
 
 // Catégories de la taxonomie du 211 (« Besoins fondamentaux ») et leur nom dans Unira.
+// Codes de la taxonomie du 211 (page « Parcourir par catégorie de service ») et le mot simple qui sert de puce.
+// L’ordre compte : une fiche trouvée sous plusieurs codes garde la première catégorie comme étiquette
+// et reste filtrable sous toutes les autres.
 export const CATEGORIES_211 = {
-  BD: "Aide alimentaire",
-  BH: "Logement",
-  BM: "Biens matériels",
+  "BH-1800": "Hébergement d’urgence", // Hébergement d’urgence : La Halte, refuges
+  LN: "Santé", // Établissements de soins ambulatoires : cliniques
+  FT: "Droits et justice", // Services juridiques
+  "FN-1900": "Droits et justice", // Soutien des victimes de crime
+  "BD-5000": "Repas", // Distribution de repas : soupes populaires
+  "BD-1800": "Repas", // Aide alimentaire d’urgence
+  "BM-6500": "Vêtements et articles de base", // Biens et articles personnels : friperies
+  "BH-8300": "Logement", // Organismes d’administration du logement subventionné
+  "BH-7000": "Logement", // Possibilités de logement
 };
 
 const NOMMEES = { amp: "&", lt: "<", gt: ">", quot: "\"", apos: "'", nbsp: " " };
@@ -152,7 +161,7 @@ export function dateIso(texte) {
 }
 
 // nomListe : le nom montré dans la liste du 211, souvent plus précis (« Armée du Salut, Région de Québec »).
-export function lireFiche(html, num, categorie, nomListe = "") {
+export function lireFiche(html, num, categorie, nomListe = "", categories = [categorie]) {
   const texte = String(html ?? "");
   const champs = champsFiche(texte);
   const titre = titreFiche(texte);
@@ -165,6 +174,7 @@ export function lireFiche(html, num, categorie, nomListe = "") {
     source: "211",
     nom,
     categorie,
+    categories: [...new Set([categorie, ...categories].filter(Boolean))],
     horaire: phrase(premier(champs, "Heures d'ouverture", "Heures d’ouverture")) || "Voir la fiche du 211",
     telephone,
     lieu: adresse(champs["Adresse et carte"] || champs["Adresse"] || ""),

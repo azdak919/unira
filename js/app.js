@@ -6,7 +6,7 @@ import "./journal-bogue-demarrage.js";
 import { ameliorerSelects } from "./select-materiel.js";
 import { brancherFeuilles, fermerFeuille } from "./feuille.js";
 import { ouEvenement } from "./lieu-texte.js";
-import { brancherLieux, composerLieu, htmlBoutonCarte, htmlBoutonCopier, htmlZoneAdresse, lieuCartographiable } from "./lieu.js";
+import { brancherLieux, composerLieu, htmlBoutonCarte, lieuCartographiable } from "./lieu.js";
 import { placerMaconnerie, surveillerMaconnerie } from "./maconnerie.js";
 import {
   MODES_AGENDA,
@@ -168,7 +168,7 @@ import {
   noterActionEquipe,
   noterConnexion,
 } from "./cycle-vie.js";
-import { preparerRepertoire211, sectionRepertoire211 } from "./repertoire-211.js";
+import { catalogue211, preparerRepertoire211, sectionRepertoire211 } from "./repertoire-211.js";
 import { htmlAvis, htmlCompteSuspendu, htmlEtapeConfiance, htmlZoneCompte, pastilleCycle } from "./cycle-vie-ui.js";
 import { htmlAttestation, htmlAttestationResidence, renduAttestation, renduAttestationResidence, renduSpecimen } from "./specimens.js";
 import * as pdfjs from "../vendor/pdfjs/pdf.min.js";
@@ -2459,56 +2459,21 @@ function vuePerte(cible) {
   return `<div class="pile">${cartes}</div>`;
 }
 
-const TELEPHONES_RESSOURCE = {
-  "res-soupe": "418 555-0174",
-  "res-halte": "418 555-0174",
-  "res-cafe": "418 555-0162",
-  "res-friperie": "418 266-0261",
-  "res-spot": "418 781-2668",
-  "res-justice": "418 614-2470",
-  "res-dauphine": "418 694-9616",
-  "res-omh": "211",
-  "res-sos": "1 800 363-9010",
-};
-
-function hrefTel(numero) {
-  const chiffres = String(numero || "").replace(/[^\d]/g, "");
-  return chiffres ? `tel:+${chiffres.length === 10 ? `1${chiffres}` : chiffres}` : "";
-}
-
-function carteRessource(ressource, choix) {
-  const caseChoix = choix
-    ? `<label class="ligne-choix"><input type="checkbox" name="ressource" value="${echapper(ressource.id)}"> Inclure dans la mini-liste</label>`
-    : "";
-  const numero = TELEPHONES_RESSOURCE[ressource.id] || "";
-  const tel = hrefTel(numero);
-  const telephone = numero
-    ? `<a class="zone-valeur" href="${echapper(tel)}">${echapper(numero)}</a><span class="zone-actions">${htmlBoutonCopier(numero, "le numéro")}</span>`
-    : "Aucun numéro public";
-  return `<article class="panel ressource-carte"><div class="ressource-entete"><h3>${echapper(ressource.nom)}</h3><span class="pill pill-cours">${echapper(ressource.categorie)}</span></div><dl class="ressource-faits"><div><dt>Heures</dt><dd>${echapper(ressource.horaire)}</dd></div><div><dt>Téléphone</dt><dd class="actions">${telephone}</dd></div><div><dt>Adresse</dt><dd class="actions zone-adresse">${htmlZoneAdresse({ nom: ressource.nom, adresse: ressource.lieu })}</dd></div><div><dt>S’y rendre</dt><dd>${echapper(ressource.acces)}</dd></div><div><dt>Public</dt><dd>${echapper(ressource.public)}</dd></div><div><dt>Apporter</dt><dd>${echapper(ressource.apporter)}</dd></div></dl>${caseChoix}</article>`;
-}
-
 function vuePres(role, cible = null) {
-  const ressources = scenario.ressources || [];
-  const cartes = ressources.map((ressource) => carteRessource(ressource, role === "intervenant" && Boolean(cible))).join("");
-  const lien = `<p class="notice">Autres ressources : <a href="tel:211">211</a> (<a href="https://www.211quebecregions.ca/" rel="noopener noreferrer">Capitale-Nationale</a>)</p>`;
-  if (role === "membre") {
-    return `<div class="bandeaux-ressources">${lien}</div><div class="pile pres-liste">${cartes}</div>${sectionRepertoire211()}`;
-  }
+  // Une seule liste, tirée du répertoire du 211 (voir repertoire-211.js).
+  if (role === "membre") return sectionRepertoire211({ role });
   // Outil de l’intervenant, sans usager choisi : consulter seulement. La mini-liste part du dossier.
   if (!cible) {
     const versDossier = `<p class="notice">Mini-liste par texto : depuis le <a href="#/intervenant/tableau">dossier d’un usager</a></p>`;
-    return `<div class="bandeaux-ressources">${lien}${versDossier}</div><div class="pile pres-liste">${cartes}</div>${sectionRepertoire211()}`;
+    return `${sectionRepertoire211({ role })}${versDossier}`;
   }
-  return `<form data-action="mini-liste" novalidate ${SANS_GESTIONNAIRE}>
-    <div class="bandeaux-ressources">${lien}</div>
-    <div class="panel">
-      <input type="hidden" name="personne" value="${echapper(cible?.id || "")}">
-      <span class="field-error" id="erreur-liste" hidden></span>
-      <div class="actions"><button class="btn primary" type="submit">Envoyer la mini-liste par texto</button></div>
-    </div>
-    <div class="pile pres-liste">${cartes}</div>
-  </form>${sectionRepertoire211()}`;
+  // Les cases des fiches se rattachent au formulaire par son identifiant : la recherche reste hors du formulaire.
+  return `<form id="mini-liste" data-action="mini-liste" class="panel mini-liste-barre" novalidate ${SANS_GESTIONNAIRE}>
+    <input type="hidden" name="personne" value="${echapper(cible?.id || "")}">
+    <span class="field-error" id="erreur-liste" hidden></span>
+    <p class="meta">Cochez jusqu’à trois ressources, puis envoyez-les par texto.</p>
+    <div class="actions"><button class="btn primary" type="submit">Envoyer la mini-liste par texto</button></div>
+  </form>${sectionRepertoire211({ role, mini: true })}`;
 }
 
 function vueInconnue(role) {
@@ -3243,7 +3208,7 @@ function groupesNavigationIntervenant(route) {
 // Barre de gauche : seulement les modules principaux, le reste sous « Plus ».
 // Ordre de priorité pour l’usager : ce qui demande une réponse (Actions à prendre), ses messages
 // (courriel, textos, téléphone), ses papiers, puis ses rendez-vous. Démarches, Parcours, Accès,
-// Près d’ici et Support passent sous Plus. Côté équipe : le dossier, ses papiers et ses démarches (l’agenda
+// Ressources et Support passent sous Plus. Côté équipe : le dossier, ses papiers et ses démarches (l’agenda
 // est en tête de la page Dossier) ; le reste du dossier sous Plus ; Usagers, Formulaires et Support restent.
 const MENU_PRINCIPAUX = {
   membre: ["accueil", "actions", "agenda", "courriel", "textos", "telephone", "papiers"],
@@ -6935,7 +6900,7 @@ function onEnvoyer(event) {
   }
   if (form.dataset.action === "mini-liste") {
     const ids = donnees.getAll("ressource");
-    const resultat = envoyerMiniListe(personnes, String(donnees.get("personne") || ""), ids, scenario.ressources || [], momentDemo(scenario));
+    const resultat = envoyerMiniListe(personnes, String(donnees.get("personne") || ""), ids, catalogue211(), momentDemo(scenario));
     if (!resultat.ok && resultat.erreur === "nombre") {
       montrerErreur(form, "Cochez une, deux ou trois ressources.");
       return;

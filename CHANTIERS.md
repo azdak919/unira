@@ -35,6 +35,8 @@ Quand un chantier avance ou se termine : cocher la liste de l’issue, fermer l�
 
 ## Hébergement de production hybride
 
+> **Décision du 7 décembre 2026 :** tant qu’Unira reste une démo, le choix d’un hébergement réel n’est pas pertinent. Ce chantier reste ouvert comme cible, sans échéance ni travail prévu.
+
 Issue : [#81](https://github.com/azdak919/unira/issues/81). Décision de Charles, 5 décembre 2026.
 
 ### Décision
