@@ -7665,6 +7665,7 @@ html.dark .select-duree { --md-outlined-select-text-field-focus-outline-color: #
 }
 .demarche-etape-lecture svg { flex: none; width: 1.25rem; height: 1.25rem; margin-top: 0.125rem; color: var(--muted-foreground); }
 .demarche-etape-lecture[data-fait="oui"] svg { color: var(--prune); }
+html.dark .demarche-etape-lecture[data-fait="oui"] svg { color: #f0c4e4; }
 .demarche-champs {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));

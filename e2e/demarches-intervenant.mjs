@@ -49,6 +49,7 @@ const verifier = (condition, message) => {
 
 const capture = async (page, nom, plein = false) => {
   if (!CAPTURES) return;
+  await page.waitForFunction(() => !document.getElementById("toast")?.textContent?.trim() || !document.getElementById("toast")?.getClientRects().length, null, { timeout: 10000 }).catch(() => {});
   await page.waitForTimeout(500);
   await page.screenshot({ path: join(CAPTURES, `${nom}.png`), fullPage: plein });
 };
