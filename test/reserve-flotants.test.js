@@ -44,6 +44,7 @@ test("la réserve des boutons flottants dégage le bas des pages", () => {
   assert.match(css, /--degagement-flotants:\s*calc\(var\(--hauteur-flotants\) \+ 0\.75rem \+ env\(safe-area-inset-bottom, 0px\)\)/);
   assert.match(css, /\.admin-cadre \{[^}]*scroll-padding-bottom:\s*var\(--degagement-flotants\)/);
   assert.match(css, /#admin-main \{[^}]*padding:[^;]*var\(--degagement-flotants\)/);
+  assert.doesNotMatch(css, /#admin-main \{[^}]*padding:[^;]*calc\(var\(--reserve-quitter\) \+ 0\.75rem\)/);
   assert.match(css, /#admin-main \{[^}]*padding:[^;]*var\(--reserve-quitter\)/);
   assert.match(css, /\.admin-sidebar-foot \{[^}]*padding:[^;]*var\(--reserve-quitter\)/);
   assert.doesNotMatch(css, /body:has\(\.admin-cadre\) \{[^}]*padding-bottom:\s*var\(--reserve-quitter\)/);

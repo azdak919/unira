@@ -452,7 +452,7 @@ a.appli:active .appli-icone { background: var(--muted); }
   min-width: 0;
   width: min(72rem, 100%);
   max-width: 100%;
-  padding: 1.5rem clamp(0.75rem, 4vw, 2rem) calc(var(--reserve-quitter) + 0.75rem);
+  padding: 1.5rem clamp(0.75rem, 4vw, 2rem) var(--degagement-flotants);
 }
 
 body[data-ecran="messages"] #admin-main,
