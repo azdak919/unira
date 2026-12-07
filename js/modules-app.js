@@ -138,7 +138,7 @@ export const MODULES_APP = [
     id: "pres",
     libelle: "Près d’ici",
     symbole: "pres",
-    menus: { membre: 100 },
+    menus: { membre: 100, intervenant: 50 },
     desactivable: true,
     ordreAdmin: 100,
   },
