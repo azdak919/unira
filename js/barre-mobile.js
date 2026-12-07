@@ -23,6 +23,7 @@ const LIBELLES_COURTS = {
   telephone: "Téléphone",
   papiers: "Documents",
   tableau: "Usagers",
+  parcours: "Parcours",
   agenda: "Agenda",
   demarches: "Démarches",
   actions: "Actions",

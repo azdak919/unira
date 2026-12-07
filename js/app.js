@@ -4,7 +4,7 @@
 
 import "./journal-bogue-demarrage.js";
 import { ameliorerSelects } from "./select-materiel.js";
-import { brancherFeuilles } from "./feuille.js";
+import { brancherFeuilles, fermerFeuille } from "./feuille.js";
 import { ouEvenement } from "./lieu-texte.js";
 import { brancherLieux, composerLieu, htmlBoutonCarte, htmlBoutonCopier, htmlZoneAdresse, lieuCartographiable } from "./lieu.js";
 import { placerMaconnerie, surveillerMaconnerie } from "./maconnerie.js";
@@ -378,6 +378,7 @@ const stockage = stockageDonnees();
 let posteOublie = false;
 
 const ICONES = {
+  plus: '<circle cx="6" cy="6" r="1.6"/><circle cx="12" cy="6" r="1.6"/><circle cx="18" cy="6" r="1.6"/><circle cx="6" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="18" cy="12" r="1.6"/><circle cx="6" cy="18" r="1.6"/><circle cx="12" cy="18" r="1.6"/><circle cx="18" cy="18" r="1.6"/>',
   accueil: '<path d="M4 10.5 12 4l8 6.5V20a1 1 0 0 1-1 1h-5v-6H10v6H5a1 1 0 0 1-1-1z"/>',
   courriel: '<path d="M4 6h16v12H4z"/><path d="m4 7 8 6 8-6"/>',
   documents: '<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v5h5"/>',
@@ -3240,6 +3241,38 @@ function groupesNavigationIntervenant(route) {
   return groupes;
 }
 
+// Barre de gauche : seulement les modules principaux, le reste sous « Plus ».
+// Ordre de priorité pour l’usager : ce qui demande une réponse (Actions à prendre), ses messages
+// (courriel, textos, téléphone), ses papiers, puis ses rendez-vous. Démarches, Parcours, Accès,
+// Près d’ici et Support passent sous Plus. Côté équipe : le dossier, ses papiers et ses démarches (l’agenda
+// est en tête de la page Dossier) ; le reste du dossier sous Plus ; Usagers, Formulaires et Support restent.
+const MENU_PRINCIPAUX = {
+  membre: ["accueil", "actions", "agenda", "courriel", "textos", "telephone", "papiers"],
+  dossier: ["dossier", "papiers", "demarches"],
+};
+
+function separerMenu(cle, entrees) {
+  const ordre = MENU_PRINCIPAUX[cle];
+  if (!ordre) return { principaux: entrees, reste: [] };
+  return {
+    principaux: entrees.filter((entree) => ordre.includes(entree.vue)),
+    reste: entrees.filter((entree) => !ordre.includes(entree.vue)),
+  };
+}
+
+function htmlMenuPlus(role, identifiant, reste) {
+  if (!reste.length) return "";
+  const total = reste.reduce((somme, entree) => somme + (entree.attente || 0), 0);
+  const actif = reste.some((entree) => entree.actuel);
+  const badge = total ? `<span class="nav-badge">${total}<span class="sr-only"> en attente dans Plus</span></span>` : "";
+  const lignes = reste.map((entree) => {
+    const compteur = entree.attente ? `<span slot="end" class="nav-badge">${entree.attente}<span class="sr-only">${echapper(entree.etiquette || "")}</span></span>` : "";
+    return `<md-menu-item href="#/${role}/${echapper(entree.chemin)}"${entree.actuel ? ' selected aria-current="page"' : ""}><span slot="start" class="nav-plus-icone">${icone(entree.symbole)}</span><div slot="headline">${echapper(entree.libelle)}</div>${compteur}</md-menu-item>`;
+  }).join("");
+  return `<button type="button" class="nav-plus${actif ? " nav-plus-actif" : ""}" id="${identifiant}" data-menu-ouvrir="${identifiant}-menu" aria-haspopup="menu" aria-expanded="false" title="Plus">${icone("plus")}<span class="nav-libelle">Plus</span><span class="nav-court">Plus</span>${badge}</button>
+    <md-menu class="nav-plus-menu" id="${identifiant}-menu" anchor="${identifiant}" positioning="popover" anchor-corner="end-end" menu-corner="end-start" aria-label="Autres modules">${lignes}</md-menu>`;
+}
+
 function lienNavigation(role, entree) {
   const actuel = entree.actuel ? ' aria-current="page"' : "";
   const badge = entree.attente
@@ -3249,6 +3282,42 @@ function lienNavigation(role, entree) {
   const court = libelleCourt(entree.vue, libelle);
   return `<a href="#/${role}/${entree.chemin}"${actuel} title="${echapper(libelle)}">${icone(entree.symbole)}<span class="nav-libelle">${echapper(libelle)}</span><span class="nav-court">${echapper(court)}</span>${badge}</a>`;
 }
+
+let menuPlusBranche = false;
+const etatMenuPlus = new WeakMap();
+// « Plus » : un menu Material ancré au bouton. Le clic sur le bouton ferme le menu s’il était ouvert.
+function preparerMenuPlus() {
+  if (document.querySelector("md-menu") && !customElements.get("md-menu")) chargerMateriel(true);
+  if (menuPlusBranche) return;
+  menuPlusBranche = true;
+  document.addEventListener("pointerdown", (event) => {
+    const bouton = event.target.closest?.("[data-menu-ouvrir]");
+    if (bouton) etatMenuPlus.set(bouton, Boolean(document.getElementById(bouton.dataset.menuOuvrir)?.open));
+  }, true);
+  document.addEventListener("click", async (event) => {
+    const bouton = event.target.closest?.("[data-menu-ouvrir]");
+    if (!bouton) return;
+    await customElements.whenDefined("md-menu");
+    const menu = document.getElementById(bouton.dataset.menuOuvrir);
+    if (!menu) return;
+    const etaitOuvert = etatMenuPlus.has(bouton) ? etatMenuPlus.get(bouton) : menu.open;
+    etatMenuPlus.delete(bouton);
+    menu.open = !etaitOuvert;
+    bouton.setAttribute("aria-expanded", String(menu.open));
+  });
+  document.addEventListener("closed", (event) => {
+    const menu = event.target;
+    if (menu?.matches?.("md-menu[anchor]")) document.getElementById(menu.getAttribute("anchor"))?.setAttribute("aria-expanded", "false");
+  }, true);
+}
+
+// Menu du compte (largeur moyenne) : chaque ligne déclenche le bouton de l’en-tête qu’elle remplace.
+document.addEventListener("click", (event) => {
+  const ligne = event.target.closest?.("[data-compte-relais]");
+  if (!ligne) return;
+  const cible = document.querySelector(ligne.dataset.compteRelais);
+  cible?.click();
+});
 
 function remplirNavigation(route) {
   let courant = route.role === "intervenant" && (route.vue === "tableau" || route.vue === "personnes")
@@ -3262,7 +3331,8 @@ function remplirNavigation(route) {
     const groupes = groupesNavigationIntervenant(route);
     navigation.innerHTML = groupes.map((groupe, index) => {
       const titreId = `nav-groupe-${index}`;
-      const liens = groupe.entrees.map((entree) => lienNavigation("intervenant", entree)).join("");
+      const { principaux, reste } = separerMenu(groupe.dossier ? "dossier" : "equipe", groupe.entrees);
+      const liens = principaux.map((entree) => lienNavigation("intervenant", entree)).join("") + htmlMenuPlus("intervenant", `nav-plus-${index}`, reste);
       for (const entree of groupe.entrees) {
         elementsMobile.push({ role: "intervenant", vue: entree.vue, libelle: entree.libelle, symbole: entree.symbole, chemin: entree.chemin, attente: entree.attente, etiquette: entree.etiquette.trim(), actuel: entree.actuel, groupe: groupe.titre, dossier: groupe.dossier });
       }
@@ -3272,7 +3342,7 @@ function remplirNavigation(route) {
       </div>`;
     }).join("");
   } else {
-    navigation.innerHTML = navigationVisible(NAV[route.role], reglagesDemo).map(([vue, libelle, symbole, chemin]) => {
+    const entreesMembre = navigationVisible(NAV[route.role], reglagesDemo).map(([vue, libelle, symbole, chemin]) => {
       const canal = CANAUX_NAV[vue];
       const attente = canal ? (nonLus[vue] || 0) : vue === "actions" ? nombreADecider(membreDemo()) : vue === "support" ? nombreBilletsOuverts(route.role) : 0;
       const etiquette = canal
@@ -3282,9 +3352,12 @@ function remplirNavigation(route) {
         : ` action${attente > 1 ? "s" : ""} à prendre`;
       const entree = { vue, libelle, symbole, chemin: chemin || vue, attente, etiquette, actuel: vue === courant };
       elementsMobile.push({ role: route.role, ...entree, etiquette: etiquette.trim() });
-      return lienNavigation(route.role, entree);
-    }).join("");
+      return entree;
+    });
+    const { principaux, reste } = separerMenu(route.role, entreesMembre);
+    navigation.innerHTML = principaux.map((entree) => lienNavigation(route.role, entree)).join("") + htmlMenuPlus(route.role, "nav-plus-0", reste);
   }
+  preparerMenuPlus();
   // Téléphone : la même liste, en barre d’onglets et en grille « Plus ».
   rendreBarreMobile(route.role, elementsMobile, icone, { retourForce: redactionMobileOuverte(route) });
   const etatContact = route.role === "membre" && route.vue === "messages" && route.sous === "telephone"
@@ -5367,6 +5440,7 @@ function onClic(event) {
     return;
   }
   if (event.target.closest("#revenir")) {
+    fermerFeuille(document.getElementById("outils-demo-fenetre"));
     document.getElementById("boite-revenir").showModal();
     return;
   }

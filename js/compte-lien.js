@@ -1,5 +1,5 @@
 /* Démo Unira — AGPL-3.0-or-later. Copyright (C) 2026 Charles Tison.
-   Lien « Gérer votre compte » et choix « Administration » du sélecteur d’espace : visibles seulement pour une session ouverte
+   Lien « Mon compte » et choix « Administration » du sélecteur d’espace : visibles seulement pour une session ouverte
    avec un vrai compte (pas la démonstration). Le serveur décide, ce script ne fait que montrer. */
 
 async function afficherLiens() {
@@ -12,7 +12,7 @@ async function afficherLiens() {
     return;
   }
   if (!etat?.compte) return;
-  for (const id of ["lien-compte", "lien-compte-feuille"]) {
+  for (const id of ["lien-compte", "lien-compte-feuille", "lien-compte-menu"]) {
     const lien = document.getElementById(id);
     if (lien) lien.hidden = false;
   }
