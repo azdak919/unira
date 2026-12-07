@@ -325,6 +325,7 @@ test("Mon parcours : pas de texte explicatif, la pastille de proposition mène �
   const ui = readFileSync(new URL("../js/parcours-ui.js", import.meta.url), "utf8");
   assert.match(ui, /<a class="pill pill-recue pill-lien" href="#\/membre\/actions">Proposition à regarder · Voir<\/a>/);
   assert.doesNotMatch(ui, /Pas de note ni de pourcentage|parcours-note/);
+});
 
 test("grand texte (200 %) : le titre passe à la ligne et la barre du bas garde ses libellés entiers", () => {
   const css = readFileSync(new URL("../css/unira.css", import.meta.url), "utf8");
