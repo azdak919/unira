@@ -13,6 +13,17 @@ export function nettoyerPartieNom(valeur) {
   return String(valeur ?? "").normalize("NFC").trim().replace(/\s+/g, " ");
 }
 
+// Identifiant de connexion : forme canonique unique, la même dans le navigateur et sur le serveur.
+// NFKC replie les formes de compatibilité (pleine chasse « ａ », « ſ », signe Kelvin « K ») sur leurs
+// lettres de base ; la casse est ensuite ramenée au minuscule. Aucune coupure silencieuse : au-delà
+// de 120 caractères l’identifiant est refusé par le motif, jamais tronqué en un autre identifiant
+// (deux saisies différentes ne doivent jamais viser le même compte). Le plafond de 256 ne sert qu’à
+// borner le travail ; une valeur plus longue que 120 reste invalide, coupée ou non.
+export const LONGUEUR_IDENTIFIANT_MAX = 120;
+export function normaliserIdentifiantSaisi(valeur) {
+  return String(valeur ?? "").trim().slice(0, 512).normalize("NFKC").toLowerCase().normalize("NFKC").trim().slice(0, 256);
+}
+
 export function partieNomValide(valeur) {
   const propre = nettoyerPartieNom(valeur);
   return [...propre].length <= LONGUEUR_PARTIE_NOM && MOTIF_PARTIE_NOM.test(propre);

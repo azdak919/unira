@@ -11,6 +11,12 @@ export function selAleatoire() {
   return btoa(binaire);
 }
 
+// Forme canonique du mot de passe : NFC (RFC 8265). « é » tapé d’un seul caractère ou en deux (e + accent) donne
+// la même empreinte, d’un appareil ou d’un clavier à l’autre. L’ASCII n’est pas touché.
+export function formeCanoniqueMotDePasse(motDePasse) {
+  return String(motDePasse ?? "").normalize("NFC");
+}
+
 export async function deriver(motDePasse, selBase64) {
   const binaire = atob(selBase64);
   const sel = new Uint8Array(binaire.length);
@@ -18,7 +24,7 @@ export async function deriver(motDePasse, selBase64) {
   if (sel.length !== 16) throw new Error("sel");
   const cle = await crypto.subtle.importKey(
     "raw",
-    new TextEncoder().encode(motDePasse),
+    new TextEncoder().encode(formeCanoniqueMotDePasse(motDePasse)),
     "PBKDF2",
     false,
     ["deriveBits"],
