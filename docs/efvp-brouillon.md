@@ -83,6 +83,33 @@ Décidé le 6 décembre 2026 : des intervenants créent un **vrai compte** sur l
 | Courriel de l’intervenant, lien de confirmation ; nom et rôle dans l’avis à l’administrateur | Resend (envoi des courriels) | Oui : entreprise et serveurs aux États-Unis **[À RECONFIRMER : région d’envoi]** | Le courriel ne contient ni mot de passe ni code ; le lien expire en 24 h et ne sert qu’une fois |
 | Texte tapé dans « Chercher un lieu » ; zone de carte affichée (coordonnées de tuiles) | Photon (komoot) et OpenFreeMap, par le relais d’Unira | Oui : Allemagne et Hongrie | Ni adresse IP, ni cookie, ni nom ; cache d’une heure (recherche) et d’un jour (tuiles) ; limite de 40 recherches par minute |
 
+### 5.2 Où sont les données (Québec, Canada, extérieur)
+
+Chaque service qui reçoit ou garde des données d’Unira est rangé selon son lieu. Les sites seulement liés ne reçoivent rien tant qu’on ne clique pas. Le lieu des sites seulement liés n’est pas vérifié : certains organismes québécois ou canadiens peuvent faire héberger leur site à l’extérieur du Canada. Même liste que la section 5.1 de la politique de confidentialité (brouillon), après l’audit du code, de la politique de sécurité du contenu et des fonctions Pages du 7 décembre 2026.
+
+**Au Québec**
+
+- Aucun pour l’instant.
+- Liens seulement, si vous cliquez : sites du gouvernement du Québec (`www.quebec.ca`, `cdn-contenu.quebec.ca`, `msss.gouv.qc.ca`, `www.etatcivil.gouv.qc.ca`, `www.legisquebec.gouv.qc.ca`), Commission d’accès à l’information (`www.cai.gouv.qc.ca`), `aidejuridique.quebec`, répertoire du `www.211quebecregions.ca`.
+
+**Ailleurs au Canada**
+
+- Aucun pour l’instant.
+- Liens seulement, si vous cliquez : `www.canada.ca` (gouvernement du Canada), `mentalhealthcommission.ca` (Commission de la santé mentale du Canada).
+
+**À l’extérieur du Canada**
+
+- **Cloudflare** (`api.cloudflare.com`), **lieu non confirmé, rangé ici par prudence** : diffuse le site (Pages et Pages Functions), garde la base des comptes (D1 `unira-comptes`) et peut envoyer les courriels. Il voit l’adresse IP de chaque visite. Le 7 décembre 2026, la base indique la région « est de l’Amérique du Nord » (ENAM) et aucune juridiction. Cette région couvre les États-Unis et l’est du Canada ; Cloudflare n’offre pas de juridiction canadienne. **Le pays exact n’est pas vérifiable.** Les renseignements de compte y sont gardés.
+- **Resend** (`api.resend.com`) : **États-Unis**. Envoie les courriels de confirmation et les avis aux administrateurs : adresse courriel, nom, lien de confirmation. **[À RECONFIRMER : région d’envoi]**
+- **Photon** de komoot (`photon.komoot.io`) : **Allemagne**. Reçoit, par Unira, le texte tapé dans « Chercher un lieu ». Ni adresse IP, ni cookie, ni nom.
+- **OpenFreeMap** (`tiles.openfreemap.org`) : **Hongrie**. Reçoit, par Unira, la zone de carte affichée. Ni adresse IP, ni cookie, ni nom.
+- **GitHub** (`github.com`) : **États-Unis**. Garde le code source et fait tourner les vérifications automatiques. Aucun renseignement de compte.
+- **Avis à l’administration** (`ADMIN_WEBHOOK_URL`, facultatif) : une adresse choisie par l’équipe, qui reçoit le nom et le rôle d’une nouvelle demande de compte. **Lieu non vérifiable** : il dépend de l’adresse choisie.
+- **FreeScout** (`freescout.net`) : reçoit les signalements de bogue seulement si l’équipe le branche. **Lieu non vérifiable** : il dépend de l’endroit où l’équipe héberge FreeScout.
+- Liens seulement, si vous cliquez : « Itinéraire » ouvre OpenStreetMap (`www.openstreetmap.org`), Plans d’Apple (`maps.apple.com`) ou l’application de cartes du téléphone, avec l’adresse du lieu. Pages de licences et de normes : `www.gnu.org`, `openfontlicense.org`, `commons.wikimedia.org`, `lucide.dev`, `owasp.org`, `www.iso.org`, `www.aicpa-cima.com`, `openfreemap.org`, `openmaptiles.org`, `www.openmaptiles.org`, `api-docs.freescout.net`. Applications d’authentification : `play.google.com`, `apps.apple.com`, `ente.io`. Sources de « Mon parcours » : `doi.org`, `outcomesstar.com.au`, `www.feantsa.org`. Norme d’accessibilité : `www.w3.org`.
+- Cités seulement en commentaire dans le code ou dans une bibliothèque livrée avec Unira, sans lien ni appel : `www.1password.dev`, `support.lastpass.com`, `support.dashlane.com`, `developer.mozilla.org`, `svelte.dev`, `www.apache.org`, `www.d-project.com`, `www.opensource.org`, `www.denso-wave.com`, `stackoverflow.com`, `wiki.openstreetmap.org`, `www.xfa.org`, `ns.adobe.com`.
+- Liens possibles dans la page, cachés ou selon l’affichage : `altcha.org` (mention « Protected by ALTCHA », cachée dans Unira) et `maplibre.org` (attribution de la carte).
+
 **Évaluation (art. 17)** — éléments, sans conclusion :
 
 - **Sensibilité.** Faible à moyenne : renseignements d’identification et de contact professionnels d’intervenants ; aucun renseignement de santé ni dossier d’usager réel. La date de naissance n’est exigée que des usagers ; **la phase pilote ne vise pas d’usagers réels** **[DÉCISION : bloquer l’inscription d’usagers réels pendant le pilote, ou l’accepter]**.

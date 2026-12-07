@@ -4546,18 +4546,37 @@ select,
 }
 .consentement-deja textarea { min-height: 4.5rem; }
 
+/* Ressources (répertoire du 211) */
+.repertoire-211 { display: grid; gap: 0.75rem; align-content: start; }
+.repertoire-211 > .meta { margin: 0; }
+.ressources-haut { display: contents; }
+.ressources-recherche { display: flex; flex-wrap: wrap; gap: 0.5rem 0.75rem; align-items: center; }
+.ressources-recherche .field { flex: 1 1 14rem; min-width: 0; margin: 0; }
+.ressources-ligne { display: flex; flex-wrap: wrap; gap: 0.25rem 0.75rem; align-items: center; justify-content: space-between; }
+.ressources-ligne .ressources-compte { margin: 0; width: auto; flex: 1 1 8rem; }
+.ressources-ligne .ressources-211 { flex: none; }
+@media (min-width: 48rem) and (min-height: 32rem) { .ressource-carte .ressource-details > summary { display: none; } }
+/* Une seule ligne de puces, qui défile sur le côté ; les puces ne passent jamais à la ligne. */
+.ressources-puces { position: sticky; top: var(--haut-entete, 4rem); z-index: 5; background: var(--background); padding-block: 0.375rem; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: thin; }
+.ressources-puces md-chip-set { width: max-content; }
+.ressources-compte { font-weight: 600; color: var(--foreground); }
+.ressource-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
+.ressource-actions .btn-appeler { text-decoration: none; }
+.ressource-note { margin: 0; }
+.ressource-details summary { cursor: pointer; min-height: 2.75rem; display: flex; align-items: center; color: var(--muted-foreground); font-weight: 600; }
+.ressource-details .ressource-faits { padding-bottom: 0.25rem; }
+.ressources-credit { font-size: 0.8125rem; }
+@media (max-width: 47.99rem), (max-height: 31.99rem) {
+  .ressource-carte { gap: 0.375rem; padding: 0.875rem; }
+  .ressource-carte h3 { font-size: 1.0625rem; }
+}
 .ressource-carte { display: grid; gap: 0.5rem; }
 .ressource-carte h3 { margin: 0; }
 .ressource-entete { display: flex; flex-wrap: wrap; gap: 0.375rem 0.75rem; align-items: center; justify-content: space-between; }
 .ressource-faits { display: grid; gap: 0.375rem; margin: 0; }
-.ressource-faits div {
-  display: grid;
-  grid-template-columns: 7.2rem minmax(0, 1fr);
-  gap: 0.5rem;
-  align-items: baseline;
-}
-.ressource-faits dt { margin: 0; font-weight: 600; }
-.ressource-faits dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.ressource-faits div { display: flex; flex-wrap: wrap; gap: 0 0.5rem; align-items: baseline; }
+.ressource-faits dt { flex: none; min-width: 4.5rem; margin: 0; font-weight: 600; }
+.ressource-faits dd { flex: 1 1 10rem; margin: 0; min-width: 0; overflow-wrap: anywhere; }
 .ressource-faits .actions { display: flex; flex-wrap: wrap; gap: 0.375rem; align-items: center; }
 
 @container contenu (min-width: 46rem) {
@@ -4763,7 +4782,6 @@ dialog.appel-plein::backdrop { background: #140c12; }
 
 @media (max-width: 40rem) {
   .consentement-ligne { grid-template-columns: minmax(0, 1fr); }
-  .ressource-faits div { grid-template-columns: minmax(0, 1fr); }
 }
 
 .entree-usagers,
@@ -7756,10 +7774,7 @@ md-dialog.feuille-materiel .feuille-formulaire .ligne-stade { align-items: flex-
 .aide-generale,
 .plus-reglages,
 .notice,
-form:has(> .pres-liste) > .panel { max-width: var(--largeur-lecture); }
-.bandeaux-ressources { display: grid; gap: 0.75rem; margin-bottom: 0.75rem; }
-.bandeaux-ressources > .notice { margin: 0; }
-@container contenu (min-width: 46rem) { .bandeaux-ressources { grid-template-columns: repeat(2, minmax(0, 1fr)); } .bandeaux-ressources > :only-child { grid-column: 1 / -1; } }
+form.mini-liste-barre { max-width: var(--largeur-lecture); }
 /* Pages en grille de cartes : elles s’adaptent à la fenêtre, jusqu’à une largeur maximale. */
 .espace-usager,
 .accueil-grille,
@@ -8193,7 +8208,3 @@ html.dark .demarche-etape-lecture[data-fait="oui"] svg { color: #f0c4e4; }
 .cartes-maconnerie.maconnerie-placee > * { box-sizing: border-box; max-width: 100%; }
 
 /* Répertoire du 211 dans Ressources */
-.repertoire-211 { display: grid; gap: 0.75rem; margin-top: 2rem; }
-.repertoire-211 h2 { margin: 0; }
-.repertoire-211-filtres { display: flex; flex-wrap: wrap; gap: 0.75rem 1rem; align-items: end; }
-.repertoire-211-filtres .field { flex: 1 1 14rem; min-width: 0; margin: 0; }

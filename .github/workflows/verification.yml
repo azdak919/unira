@@ -310,5 +310,5 @@ jobs:
       - name: Installer Playwright
         run: npm install --no-save --no-package-lock playwright@1.65.2 && npx playwright install chromium --with-deps
 
-      - name: Vérifier le répertoire du 211 dans Près d’ici
+      - name: Vérifier le répertoire du 211 dans Ressources
         run: node e2e/repertoire-211.mjs
