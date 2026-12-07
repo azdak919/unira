@@ -157,3 +157,52 @@ export function htmlEtiquetteConfiance() {
   return `<span class="etiquette-confiance">${LIBELLE_PERSONNE_CONFIANCE}</span>`;
 }
 
+/** Accord de l’article devant le nom d’un organisme, pour dire « à la Maison des Berges ». */
+const ORGANISMES_FEMININS = /^(maison|clinique|halte|table|résidence|auberge|fondation|équipe)\b/i;
+const ORGANISMES_MASCULINS = /^(centre|office|organisme|service|comité|secours|bureau|conseil|foyer|refuge)\b/i;
+
+export function articleOrganisme(nom, article) {
+  if (article) {
+    const propre = String(article).toLowerCase().replace(/’/g, "'");
+    if (propre === "les") return "les";
+    if (propre === "le") return "le";
+    if (propre === "l" || propre === "l'") return "l";
+    return "la";
+  }
+  const n = String(nom || "").trim();
+  const prefixe = n.match(/^(les|la|le)\s+/i) || n.match(/^(l['’])/i);
+  if (prefixe) {
+    const mot = prefixe[1].toLowerCase().replace("’", "'");
+    if (mot === "les") return "les";
+    if (mot === "la") return "la";
+    if (mot.startsWith("l'")) return "l";
+    return "le";
+  }
+  if (ORGANISMES_MASCULINS.test(n)) return "le";
+  if (ORGANISMES_FEMININS.test(n)) return "la";
+  return "la";
+}
+
+function nomSansArticle(nom) {
+  return String(nom || "").trim().replace(/^(les|la|le)\s+/i, "").replace(/^(l['’])/i, "");
+}
+
+/** « à la Maison des Berges », « au Centre … », « vers la Maison des Berges ». */
+export function aLOrganisme(nom, options = {}) {
+  const brut = String(nom || "").trim();
+  if (!brut) return options.capitale ? "À l’organisme" : "à l’organisme";
+  const art = articleOrganisme(brut, options.article);
+  const appellation = nomSansArticle(brut) || brut;
+  const vers = options.preposition === "vers";
+  let phrase;
+  if (vers) {
+    if (art === "le") phrase = `vers le ${appellation}`;
+    else if (art === "les") phrase = `vers les ${appellation}`;
+    else if (art === "l") phrase = `vers l’${appellation}`;
+    else phrase = `vers la ${appellation}`;
+  } else if (art === "le") phrase = `au ${appellation}`;
+  else if (art === "les") phrase = `aux ${appellation}`;
+  else if (art === "l") phrase = `à l’${appellation}`;
+  else phrase = `à la ${appellation}`;
+  return options.capitale ? phrase.charAt(0).toUpperCase() + phrase.slice(1) : phrase;
+}

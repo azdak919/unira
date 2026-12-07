@@ -5,7 +5,8 @@
 export const SCENARIO_CYCLE = {
   "aujourdhui": "2026-12-03",
   "organisme": {
-    "nom": "Maison des Berges"
+    "nom": "Maison des Berges",
+    "article": "la"
   },
   "personnes": [
     {
@@ -108,12 +109,12 @@ export const SCENARIO_CYCLE = {
         },
         {
           "id": "rdv-comptoir",
-          "objet": "Récupération du courrier au comptoir",
+          "objet": "Récupération du courrier à la Maison des Berges",
           "organisme": "Unira",
-          "service": "Comptoir postal",
+          "service": "Courrier",
           "date": "2026-12-05",
           "heure": "10:00",
-          "lieu": "Comptoir postal, Québec",
+          "lieu": "Maison des Berges, Québec",
           "statut": "confirme",
           "documentId": null,
           "rappelTexto": {

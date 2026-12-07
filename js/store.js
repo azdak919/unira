@@ -19,7 +19,7 @@ import {
   trouverIntervenant,
 } from "./acces-modules.js";
 import { ajouterEntree, sceller } from "./journal-acces.js";
-import { formaterDateLongue } from "./texte.js";
+import { aLOrganisme, formaterDateLongue } from "./texte.js";
 import { genererPdfConsentement } from "./pdf-consentement.js";
 import {
   REGLAGES_CYCLE_DEFAUT,
@@ -1344,8 +1344,17 @@ export const CANAUX_CONTACT = [
   ["courriel", "Courriel"],
   ["texto", "Messagerie texte"],
   ["telephone", "Téléphone"],
-  ["comptoir", "Avis au comptoir"],
+  ["comptoir", "Avis à l’organisme"],
 ];
+
+export function libelleCanalContact(id, nomOrganisme, article) {
+  if (id === "comptoir") return `Avis ${aLOrganisme(nomOrganisme, { article })}`;
+  return CANAUX_CONTACT.find(([cle]) => cle === id)?.[1] || id;
+}
+
+function lieuCourrierPersonne(personne) {
+  return personne?.organismeCreateur || organismeRelais(personne) || "";
+}
 
 export function canauxContact(personne) {
   const liste = personne?.ficheVolontaire?.canaux;
@@ -1515,7 +1524,7 @@ export function ajouterLettre(personnes, personneId, moment) {
     description: "Lettre",
     date: moment.date,
     etat: "a-retirer",
-    detail: "Arrivée au comptoir. Elle vous attend.",
+    detail: `Arrivée ${aLOrganisme(lieuCourrierPersonne(personne))}. Elle vous attend.`,
     texto: texto ? { envoye: true, date: moment.date, heure: moment.heure } : { envoye: false },
   };
   personne.plis.unshift(pli);
@@ -1526,7 +1535,7 @@ export function ajouterLettre(personnes, personneId, moment) {
       objet: "Courrier reçu",
       date: moment.date,
       heure: moment.heure,
-      texte: "Une enveloppe vous attend au comptoir. Le contenu de la lettre n’est pas dans ce message.",
+      texte: `Une enveloppe vous attend ${aLOrganisme(lieuCourrierPersonne(personne))}. Le contenu de la lettre n’est pas dans ce message.`,
       envoye: true,
     });
   }
