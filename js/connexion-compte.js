@@ -164,7 +164,7 @@ function creerAssistant(form) {
       return erreur(MESSAGES_NAISSANCE[code], cible);
     },
     age() {
-      if (!champ("#age14-demande").checked) return erreur(MESSAGES_NAISSANCE.age, "#age14-demande");
+      if (!champ("#age14-demande").checked) return erreur(MESSAGES_NAISSANCE.case, "#age14-demande");
       return null;
     },
     identifiant() {

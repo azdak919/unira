@@ -23,6 +23,8 @@ export const CHEMIN_REINITIALISATION = "/reinitialiser-acces";
 // « comptoir » : code court remis en personne (compte sans courriel), lié au compte.
 const GENRES = new Set(["inscription", "changement", "reinitialisation", "oubli", "comptoir"]);
 const GENRES_MOT_DE_PASSE = new Set(["reinitialisation", "oubli", "comptoir"]);
+export const CHEMIN_CODE_REINITIALISATION = "/connexion/code-reinitialisation";
+// Ancienne adresse publique : redirigée vers CHEMIN_CODE_REINITIALISATION.
 export const CHEMIN_CODE_COMPTOIR = "/connexion/code-comptoir";
 // Sans 0/O, 1/I/L : un code dicté ou lu sur papier ne se confond pas.
 const ALPHABET_CODE = "23456789ABCDEFGHJKMNPQRSTUVWXYZ";
@@ -344,7 +346,7 @@ export async function reinitialiserParLien(env, jeton, nouveau, maintenant = Dat
   return appliquerReinitialisation(env, await empreinteJeton(env, jeton), nouveau, maintenant);
 }
 
-/** Code de comptoir : 8 caractères, 24 h, une seule fois, lié au compte (l’identifiant est demandé avec). */
+/** Code de réinitialisation : 8 caractères, 24 h, une seule fois, lié au compte (l’identifiant est demandé avec). */
 export function normaliserCodeComptoir(texte) {
   const brut = String(texte ?? "").toUpperCase().replace(/[\s-]+/g, "");
   return /^[23456789ABCDEFGHJKMNPQRSTUVWXYZ]{8}$/.test(brut) ? brut : "";
@@ -389,7 +391,7 @@ async function appliquerReinitialisation(env, empreinte, { sel, iterations, pass
   if (!compte || compte.statut !== "approuve" || compte.identifiant !== ligne.adresse) return { ok: false, erreur: "invalide" };
   if (!(await jetons.consommer(empreinte, maintenant))) return { ok: false, erreur: "invalide" };
   await stockage.changerMotDePasse(compte.id, { sel, iterations, passe_hmac });
-  await noterCompte(env, compte.id, "mot_de_passe_modifie", ligne.genre === "oubli" ? "Par le lien « mot de passe oublié »" : ligne.genre === "comptoir" ? "Par le code de comptoir" : "Par le lien de réinitialisation", maintenant);
+  await noterCompte(env, compte.id, "mot_de_passe_modifie", ligne.genre === "oubli" ? "Par le lien « mot de passe oublié »" : ligne.genre === "comptoir" ? "Par le code de réinitialisation" : "Par le lien de réinitialisation", maintenant);
   return { ok: true, compte: await stockage.parId(compte.id) };
 }
 

@@ -850,7 +850,7 @@ test("la demande d’un usager exige la date de naissance et la garde ; pas cell
     champs: { ...champsNom("Léa Roy", { jour: "1", mois: "1", annee: String(new Date().getFullYear() - 10) }), identifiant: "lea.roy", role: "membre", motif: "", sel: "AAAAAAAAAAAAAAAAAAAAAA", empreinte: "a".repeat(64), iterations: "100000", altcha: await solutionCaptcha(env) },
   });
   assert.equal(jeune.reponse.status, 400);
-  assert.match(jeune.texte, /offerte aux personnes de 14 ans et plus/);
+  assert.match(jeune.texte, /Cette date correspond à moins de 14 ans/);
   assert.match(jeune.texte, /data-etape-initiale="naissance"/);
   assert.equal(await creerStockage(env).parIdentifiant("lea.roy"), null);
 
@@ -924,7 +924,7 @@ test("âge minimal de 14 ans : la limite exacte, côté serveur, pour l’usager
 test("âge minimal : l’intervenant doit cocher « J’ai 14 ans ou plus », le serveur refuse sinon", async () => {
   const base = { ...champsNom("Samir Benali", undefined, { age14: null }), identifiant: "samir@exemple.ca", role: "intervenant", motif: "", sel: "AAAAAAAAAAAAAAAAAAAAAA", empreinte: "a".repeat(64), iterations: "100000" };
   assert.equal(validerDemande(base).ok, false);
-  assert.equal(validerDemande(base).naissanceErreur, "age");
+  assert.equal(validerDemande(base).naissanceErreur, "case");
   assert.equal(validerDemande({ ...base, age14: "non" }).ok, false);
   assert.equal(validerDemande({ ...base, age14: "on" }).ok, false);
   assert.equal(validerDemande({ ...base, age14: "oui" }).ok, true);
@@ -932,7 +932,7 @@ test("âge minimal : l’intervenant doit cocher « J’ai 14 ans ou plus », le
   const env = milieu();
   const refuse = await demander(env, { nom: "Samir Benali", identifiant: "samir.age@exemple.ca", role: "intervenant", sansAge14: true });
   assert.equal(refuse.reponse.status, 400);
-  assert.match(refuse.texte, /offerte aux personnes de 14 ans et plus/);
+  assert.match(refuse.texte, /Confirmez que vous avez 14 ans ou plus/);
   assert.match(refuse.texte, /data-etape-initiale="age"/);
   assert.equal(await creerStockage(env).parIdentifiant("samir.age@exemple.ca"), null);
 
@@ -947,7 +947,7 @@ test("le formulaire de demande : case d’âge de l’intervenant, sans bloc d�
   assert.match(page.texte, /<input id="age14-demande" type="checkbox" name="age14" value="oui"/);
   assert.match(page.texte, /J’ai 14 ans ou plus/);
   assert.match(page.texte, /<p class="notice" role="note">Sous 14 ans, la loi exige l’accord d’un parent\.<\/p>/);
-  assert.match(page.texte, /<p class="notice" role="note">Unira est offerte aux personnes de 14 ans et plus\./);
+  assert.doesNotMatch(page.texte, /Unira est offerte aux personnes de 14 ans et plus/);
   assert.match(page.texte, /--icone-info:/);
 
   assert.doesNotMatch(page.texte, /avis-collecte|Vos renseignements/);

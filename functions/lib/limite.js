@@ -27,6 +27,10 @@ const REGLES = {
   // Mot de passe oublié et demande d’aide : peu de demandes par heure et par adresse.
   oubli: { max: 5, fenetre: 60 * 60 },
   aide: { max: 3, fenetre: 60 * 60 },
+  // Code de réinitialisation émis par un intervenant : peu d’émissions par heure et par compte.
+  reinit: { max: 5, fenetre: 60 * 60 },
+  // Billet de support sans session : même rythme que la demande d’aide.
+  support: { max: 3, fenetre: 60 * 60 },
 };
 
 function cacheParDefaut() {

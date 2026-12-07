@@ -403,11 +403,11 @@ for (const mode of ["memoire", "d1"]) {
     assert.match((await nav.appel("/connexion/oubli")).texte, /<h1>Mot de passe oublié<\/h1>/);
     // Sans antirobot : refusé, rien ne part.
     const avant = envois.length;
-    assert.equal((await nav.appel("/connexion/oubli", { method: "POST", champs: { courriel: "samir@exemple.ca" } })).statut, 400);
+    assert.equal((await nav.appel("/connexion/oubli/courriel", { method: "POST", champs: { courriel: "samir@exemple.ca" } })).statut, 400);
     assert.equal(envois.length, avant);
     // Compte inconnu et compte réel : même réponse.
-    const inconnu = await nav.appel("/connexion/oubli", { method: "POST", champs: { courriel: "personne@exemple.ca", altcha: await solutionCaptcha(env) } });
-    const connu = await nav.appel("/connexion/oubli", { method: "POST", champs: { courriel: "Samir@Exemple.ca", altcha: await solutionCaptcha(env) } });
+    const inconnu = await nav.appel("/connexion/oubli/courriel", { method: "POST", champs: { courriel: "personne@exemple.ca", altcha: await solutionCaptcha(env) } });
+    const connu = await nav.appel("/connexion/oubli/courriel", { method: "POST", champs: { courriel: "Samir@Exemple.ca", altcha: await solutionCaptcha(env) } });
     assert.equal(inconnu.statut, 200);
     assert.equal(inconnu.texte, connu.texte);
     const oubli = envois.filter((e) => /choisir un nouveau mot de passe/.test(e.corps.subject));
@@ -468,7 +468,7 @@ test("favicon et icônes : cache d’un jour ; le reste du site reste en no-stor
   assert.equal(page.headers.get("Cache-Control"), "no-store");
 });
 
-/* Cycle de vie des comptes et code de comptoir. */
+/* Cycle de vie des comptes et code de réinitialisation. */
 import { balayerComptes, CYCLE_COMPTES } from "../functions/lib/cycle-comptes.js";
 
 for (const mode of ["memoire", "d1"]) {
@@ -543,7 +543,7 @@ for (const mode of ["memoire", "d1"]) {
     assert.equal((await creerStockage(env).parId(compte.id)).statut, "approuve");
   });
 
-  test(`[${mode}] code de comptoir : compte sans courriel, code unique de 24 h, lié au compte`, async () => {
+  test(`[${mode}] code de réinitialisation : compte sans courriel, code unique de 24 h, lié au compte`, async () => {
     const { envois, effectuer } = boite();
     const { env } = fabrique();
     const nav = navigateur(env, effectuer);
@@ -552,18 +552,25 @@ for (const mode of ["memoire", "d1"]) {
     const jeton = await ouvrirAdmin(env, admin);
     await admin.appel("/admin", { method: "POST", champs: { jeton, onglet: "comptes", action: "approuver", id: compte.id } });
     const liste = (await admin.appel("/admin?onglet=comptes")).texte;
-    assert.match(liste, /Obtenir le code de comptoir/);
+    assert.match(liste, /Obtenir le code de réinitialisation/);
     const page = await admin.appel("/admin", { method: "POST", champs: { jeton, onglet: "comptes", action: "reinitialiser_acces", id: compte.id } });
     const code = page.texte.match(/class="code-remis"><strong>([A-Z0-9]{4}-[A-Z0-9]{4})<\/strong>/)?.[1];
     assert.ok(code, "le code est montré une fois à l’administration");
     assert.match(code, /^[23456789ABCDEFGHJKMNPQRSTUVWXYZ]{4}-[23456789ABCDEFGHJKMNPQRSTUVWXYZ]{4}$/);
     assert.doesNotMatch((await admin.appel("/admin?onglet=comptes")).texte, new RegExp(code), "plus affiché ensuite");
 
-    assert.match((await nav.appel("/connexion/oubli")).texte, /href="\/connexion\/code-comptoir">J’ai un code du comptoir/);
+    const oubli = await nav.appel("/connexion/oubli");
+    assert.match(oubli.texte, /action="\/connexion\/code-reinitialisation"/);
+    assert.match(oubli.texte, /Code de réinitialisation/);
+    assert.match(oubli.texte, /href="\/connexion\/oubli\/courriel">Recevoir un lien par courriel/);
+    assert.match(oubli.texte, /href="\/connexion\/support">Ouvrir un billet de support/);
+    const ancienne = await nav.appel("/connexion/code-comptoir");
+    assert.equal(ancienne.statut, 302);
+    assert.equal(ancienne.lieu, "/connexion/code-reinitialisation");
     const NOUVEAU = "phrase-du-comptoir-solide";
     const essai = async (identifiant, c) => {
       const sel = selAleatoire();
-      return nav.appel("/connexion/code-comptoir", { method: "POST", champs: { identifiant, code: c, sel_nouveau: sel, empreinte_nouvelle: await deriver(NOUVEAU, sel), iterations: "100000" } });
+      return nav.appel("/connexion/code-reinitialisation", { method: "POST", champs: { identifiant, code: c, sel_nouveau: sel, empreinte_nouvelle: await deriver(NOUVEAU, sel), iterations: "100000" } });
     };
     assert.equal((await essai("louise.m", "ABCD-EFGH")).statut, 400);
     // Le code ne marche que pour son compte.
@@ -572,7 +579,7 @@ for (const mode of ["memoire", "d1"]) {
     assert.equal((await essai("paul.r", code)).statut, 400);
     const ok = await essai("louise.m", code.toLowerCase().replace("-", " "));
     assert.match(ok.texte, /Mot de passe enregistré/);
-    assert.ok((await lireCompte(env, compte.id)).some((e) => /code de comptoir/.test(e.detail)));
+    assert.ok((await lireCompte(env, compte.id)).some((e) => /code de réinitialisation/.test(e.detail)));
     assert.equal((await essai("louise.m", code)).statut, 400, "une seule fois");
     // Connexion avec le nouveau mot de passe.
     const sel = JSON.parse((await nav.appel("/connexion/sel?identifiant=louise.m")).texte).sel;
