@@ -268,6 +268,10 @@ test("la page de connexion montre la demande, ALTCHA en français et une politiq
 
   const script = await appel("/js/connexion-compte.js", { env: page.env });
   assert.equal(script.aSuivi, true);
+  const champs = await appel("/js/champs-publics.js", { env: page.env });
+  assert.equal(champs.aSuivi, true);
+  const select = await appel("/js/select-materiel.js", { env: page.env });
+  assert.equal(select.aSuivi, true);
   const widget = await appel("/vendor/altcha/altcha.js", { env: page.env });
   assert.equal(widget.aSuivi, true);
   const police = await appel("/fonts/inter-latin-400-normal.woff2", { env: page.env });
@@ -791,7 +795,7 @@ test("un formulaire de la même origine passe même avec « Origin: null », une
   assert.equal(autre.reponse.status, 403);
 });
 
-test("la demande exige un prénom et un nom de famille en lettres, gardés séparément", async () => {
+test("la demande exige un prénom et un nom en lettres, gardés séparément", async () => {
   for (const bon of ["Marie-Ève", "O’Neil", "D'Amours", "Nguyen Van", "Ψάπφω", "Lévesque-Côté"]) {
     assert.equal(partieNomValide(bon), true, bon);
   }
@@ -805,7 +809,7 @@ test("la demande exige un prénom et un nom de famille en lettres, gardés sépa
   const env = milieu();
   const refusee = await demander(env, { nom: "Samir <script>", identifiant: "samir.refus", role: "membre" });
   assert.equal(refusee.reponse.status, 400);
-  assert.match(refusee.texte, /Entrez votre prénom et votre nom de famille, en lettres/);
+  assert.match(refusee.texte, /Entrez votre prénom et votre nom, en lettres/);
   assert.match(refusee.texte, /value="&lt;script&gt;"/);
   assert.doesNotMatch(refusee.texte, /value="<script>"/);
   assert.equal(await creerStockage(env).parIdentifiant("samir.refus"), null);
@@ -818,10 +822,12 @@ test("la demande exige un prénom et un nom de famille en lettres, gardés sépa
   assert.equal(compte.nom, "Marie-Ève O’Neil-Tremblay");
 });
 
-test("le formulaire de demande a deux champs, Prénom et Nom de famille, sans nom d’affichage", async () => {
+test("le formulaire de demande a deux champs, Prénom et Nom, sans nom d’affichage", async () => {
   const page = await appel("/connexion?vue=demande", { env: milieu() });
   assert.match(page.texte, /name="prenom"/);
   assert.match(page.texte, /name="nom_famille"/);
+  assert.match(page.texte, /<label class="champ">Nom/);
+  assert.doesNotMatch(page.texte, /Nom de famille/);
   assert.match(page.texte, /name="naissance_jour"/);
   assert.doesNotMatch(page.texte, /Nom d’affichage/);
 });

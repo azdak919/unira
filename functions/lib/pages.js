@@ -1,7 +1,8 @@
 /* Démo Unira — AGPL-3.0-or-later. Copyright (C) 2026 Charles Tison.
    Pages de connexion et de demande de compte. */
 
-import { CHAMP_NOM_FAMILLE, CHAMP_PRENOM, SANS_GESTIONNAIRE } from "../../js/gestionnaires.js";
+import { attributsChamp, CHAMP_NOM_FAMILLE, CHAMP_PRENOM, SANS_GESTIONNAIRE } from "../../js/gestionnaires.js";
+import { CHAMPS_JOINDRE, MOYENS_JOINDRE } from "../../js/joindre.js";
 import { MESSAGES_NAISSANCE } from "../../js/identite-demande.js";
 
 const MOIS_NAISSANCE = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
@@ -238,7 +239,7 @@ export const STYLE = `
     .autres li { margin: 0.5rem 0 0; font-size: 0.875rem; font-weight: 400; overflow-wrap: anywhere; }
     .autres li strong { display: block; font-size: 0.9375rem; }
     label.champ { display: grid; gap: 0.25rem; margin: 0 0 0.75rem; font-weight: 600; min-width: 0; }
-    .aide { font-size: 0.8125rem; font-weight: 400; }
+    .aide { font-size: 0.8125rem; font-weight: 400; color: var(--muted-foreground); }
     .notice {
   --icone-info: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%20-960%20960%20960%22%3E%3Cpath%20fill%3D%22black%22%20d%3D%22M453-280h60v-240h-60v240Zm50.5-323.2q9.5-9.2%209.5-22.8%200-14.45-9.48-24.22-9.48-9.78-23.5-9.78t-23.52%209.78Q447-640.45%20447-626q0%2013.6%209.48%2022.8%209.48%209.2%2023.5%209.2t23.52-9.2ZM480.27-80q-82.74%200-155.5-31.5Q252-143%20197.5-197.5t-86-127.34Q80-397.68%2080-480.5t31.5-155.66Q143-709%20197.5-763t127.34-85.5Q397.68-880%20480.5-880t155.66%2031.5Q709-817%20763-763t85.5%20127Q880-563%20880-480.27q0%2082.74-31.5%20155.5Q817-252%20763-197.68q-54%2054.31-127%2086Q563-80%20480.27-80Zm.23-60Q622-140%20721-239.5t99-241Q820-622%20721.19-721T480-820q-141%200-240.5%2098.81T140-480q0%20141%2099.5%20240.5t241%2099.5Zm-.5-340Z%22%2F%3E%3C%2Fsvg%3E");
   margin: 0.75rem 0;
@@ -262,7 +263,7 @@ export const STYLE = `
   -webkit-mask: var(--icone-info) center / contain no-repeat;
   mask: var(--icone-info) center / contain no-repeat;
     }
-    input[type="text"], input[type="password"], input[type="email"], textarea, .date-naissance select {
+    input[type="text"], input[type="password"], input[type="email"], input[type="tel"], textarea, .date-naissance select {
       width: 100%;
       max-width: 100%;
       min-height: 2.75rem;
@@ -616,6 +617,35 @@ export const STYLE_DF = `
     .date-naissance-champs { display: grid; grid-template-columns: minmax(0, 5rem) minmax(0, 1fr) minmax(0, 6rem); gap: 0.5rem; }
     .date-naissance .champ { margin: 0; font-weight: 400; }
     .date-naissance select { width: 100%; min-height: 2.75rem; }
+    fieldset.joindre .champ-joindre { display: none; }
+    fieldset.joindre:has(input[name="moyen"]:checked) .champ-joindre { display: grid; }
+    .select-materiel { display: grid; position: relative; min-width: 0; width: 100%; }
+    .select-materiel > .select-natif-masque {
+      position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+      overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; pointer-events: none;
+    }
+    .select-materiel md-outlined-select {
+      width: 100%; min-width: 0;
+      --md-outlined-select-text-field-container-shape: var(--rayon-champ);
+      --md-outlined-select-text-field-input-text-color: var(--foreground);
+      --md-outlined-select-text-field-input-text-size: 1rem;
+      --md-outlined-select-text-field-outline-color: var(--input);
+      --md-outlined-field-container-shape: var(--rayon-champ);
+      --md-outlined-field-top-space: 0.5rem;
+      --md-outlined-field-bottom-space: 0.5rem;
+      --md-outlined-field-leading-space: 0.75rem;
+      --md-outlined-field-trailing-space: 0.75rem;
+      --md-outlined-field-content-size: 1rem;
+      --md-outlined-field-outline-color: var(--input);
+      --md-sys-color-on-surface: var(--foreground);
+      --md-sys-color-on-surface-variant: var(--muted-foreground);
+      --md-sys-color-outline: var(--input);
+      --md-sys-color-outline-variant: var(--border);
+      --md-sys-color-surface: var(--card);
+      --md-sys-color-surface-container: var(--card);
+      --md-sys-color-surface-container-highest: var(--muted);
+      --md-menu-container-color: var(--card);
+    }
     .intitule { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.5rem; }
     .codes-df { list-style: none; margin: 0 0 0.5rem; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 0.25rem 0.75rem; }
     .codes-df code { font: 400 0.9375rem/1.6 ui-monospace, SFMono-Regular, Menlo, monospace; }
@@ -732,7 +762,7 @@ function texteAlerte(erreur, vue) {
   if (erreur === "courriel") return "Entrez un courriel valide.";
   if (String(erreur).startsWith("naissance-")) return MESSAGES_NAISSANCE[String(erreur).slice(10)] ?? MESSAGES_NAISSANCE.invalide;
   if (erreur === "age") return MESSAGES_NAISSANCE.case;
-  if (erreur === "nom") return "Entrez votre prénom et votre nom de famille, en lettres (traits d’union et apostrophes permis).";
+  if (erreur === "nom") return "Entrez votre prénom et votre nom, en lettres (traits d’union et apostrophes permis).";
   if (erreur === "lien-session") return "Reconnectez-vous pour renvoyer le lien.";
   if (erreur === "nip-efface") return "Le NIP de ce téléphone n’est plus valide. Connectez-vous avec votre mot de passe, puis choisissez un nouveau NIP.";
   return "";
@@ -768,7 +798,7 @@ function normes() {
         </li>
         <li>
           <p class="ligne"><a href="https://owasp.org/www-project-application-security-verification-standard/" target="_blank" rel="noopener noreferrer">OWASP ASVS</a> <span class="pastille vise">Cadre visé</span></p>
-          <p>Standard international pour vérifier la sécurité d’une application Web. Pour Unira, il oriente le chiffrement des données en transit (TLS) et au repos, le moindre privilège, et une récupération d’accès à double clé : deux personnes de l’équipe devraient la co-valider, afin qu’aucune personne, seule, ne puisse récupérer ni déverrouiller un dossier. Déjà, Unira ne gère pas d’argent et ne tient pas de dossier clinique.</p>
+          <p>Standard international pour vérifier la sécurité d’une application Web. Pour Unira, il oriente le chiffrement des données en transit (TLS) et au repos, le moindre privilège et la récupération d’accès : un intervenant actif au dossier vérifie l’identité en personne, et chaque récupération est inscrite au journal que la personne consulte. Unira ne gère pas d’argent et ne tient pas de dossier clinique.</p>
         </li>
         <li>
           <p class="ligne"><a href="https://www.w3.org/TR/WCAG21/" target="_blank" rel="noopener noreferrer">WCAG 2.1 AA</a> <span class="pastille vise">Cadre visé</span></p>
@@ -866,7 +896,7 @@ export function htmlConnexion({
           <label class="champ">Prénom
             <input id="prenom-demande" name="prenom" type="text" autocapitalize="words" spellcheck="false" maxlength="50" value="${echapper(valeurs.prenom ?? "")}" required ${CHAMP_PRENOM}>
           </label>
-          <label class="champ">Nom de famille
+          <label class="champ">Nom
             <input id="nom-famille-demande" name="nom_famille" type="text" autocapitalize="words" spellcheck="false" maxlength="50" value="${echapper(valeurs.nomFamille ?? valeurs.nom_famille ?? "")}" required ${CHAMP_NOM_FAMILLE}>
           </label>
         </section>
@@ -990,7 +1020,7 @@ export function htmlConnexion({
         <p class="autres-note">Prévus hors de cette démonstration. On ne peut pas les choisir ici.</p>
         <ul>
           <li><strong>Tiers autorisé</strong> Proche aidant, comptable, avocat ou mandataire invité par l’usager, limité aux seuls documents partagés avec lui.</li>
-          <li><strong>Direction d’organisme</strong> Gestion des comptes intervenants, consultation des journaux d’accès et co-validation de la récupération à double clé.</li>
+          <li><strong>Direction d’organisme</strong> Gestion des comptes intervenants et consultation des journaux d’accès.</li>
           <li><strong>Administration technique Unira</strong> Portail séparé pour la disponibilité des services et le soutien aux organismes, sans aucun accès au contenu des dossiers.</li>
         </ul>
       </div>
@@ -1002,7 +1032,8 @@ export function htmlConnexion({
     corps,
     feuilles: `<link rel="stylesheet" href="/vendor/altcha/altcha.css">`,
     scripts: `<script type="module" src="/vendor/altcha/altcha.js"></script>
-  <script type="module" src="/js/connexion-compte.js"></script>`,
+  <script type="module" src="/js/connexion-compte.js"></script>
+  <script type="module" src="/js/champs-publics.js"></script>`,
   });
 }
 
@@ -1198,6 +1229,8 @@ export function htmlCodeComptoir(opts = {}) {
   return htmlOubli(opts);
 }
 
+const SCRIPT_CHAMPS = `<script type="module" src="/js/champs-publics.js"></script>`;
+
 function pageAide({ titre, corps, origine, scripts = "" }) {
   const worker = echapper(`${origine}/vendor/altcha/worker.js`);
   const chaines = echapper(JSON.stringify(CHAINES_ALTCHA_CONNEXION));
@@ -1266,18 +1299,12 @@ export function htmlOubli({ envoye = false, erreur = "", origine = "", identifia
 }
 
 
-const MOYENS_JOINDRE = [
-  ["telephone", "Téléphone"],
-  ["courriel", "Courriel"],
-  ["autre", "Autre"],
-];
-
 function htmlChampsIdentite(valeurs = {}) {
   const v = (nom) => echapper(String(valeurs[nom] ?? ""));
   return `<label class="champ">Prénom
         <input name="prenom" type="text" autocapitalize="words" spellcheck="false" maxlength="50" value="${v("prenom")}" required ${CHAMP_PRENOM}>
       </label>
-      <label class="champ">Nom de famille
+      <label class="champ">Nom
         <input name="nom_famille" type="text" autocapitalize="words" spellcheck="false" maxlength="50" value="${v("nom_famille")}" required ${CHAMP_NOM_FAMILLE}>
       </label>`;
 }
@@ -1285,15 +1312,20 @@ function htmlChampsIdentite(valeurs = {}) {
 function htmlChampsJoindre(valeurs = {}, { facultatif = false } = {}) {
   const v = (nom) => echapper(String(valeurs[nom] ?? ""));
   const moyen = MOYENS_JOINDRE.some(([id]) => id === valeurs.moyen) ? valeurs.moyen : "";
+  const conf = CHAMPS_JOINDRE[moyen];
   const choix = (id, libelle) => `<label class="choix"><input type="radio" name="moyen" value="${id}"${facultatif ? "" : " required"}${moyen === id ? " checked" : ""}><span>${libelle}</span></label>`;
   const legend = facultatif
     ? `<legend><span class="intitule">Comment vous joindre <span class="aide">Facultatif</span></span></legend>`
     : `<legend>Comment vous joindre</legend>`;
-  return `<fieldset>
+  const type = conf?.type ?? "text";
+  const mode = conf ? ` inputmode="${conf.inputmode}"` : "";
+  const requis = !facultatif && conf ? " required" : "";
+  return `<fieldset class="joindre"${facultatif ? "" : ' data-joindre-requis="oui"'}>
       ${legend}
       ${MOYENS_JOINDRE.map(([id, libelle]) => choix(id, libelle)).join("")}
-      <label class="champ">Coordonnées
-        <input name="joindre" type="text" maxlength="120" value="${v("joindre")}"${facultatif ? "" : " required"} ${SANS_GESTIONNAIRE}>
+      <label class="champ champ-joindre">
+        <span data-libelle-joindre>${echapper(conf?.libelle ?? "")}</span>
+        <input name="joindre" type="${type}" maxlength="120" value="${v("joindre")}"${mode}${requis} ${conf ? attributsChamp(conf.autocomplete) : SANS_GESTIONNAIRE}>
       </label>
     </fieldset>`;
 }
@@ -1319,13 +1351,13 @@ export function htmlAideAcces({ envoye = false, erreur = "", origine = "", valeu
       </fieldset>
       ${htmlChampsIdentite(valeurs)}
       ${htmlChampsJoindre(valeurs)}
-      <label class="champ">Précision (facultatif)
+      <label class="champ"><span class="intitule">Précision <span class="aide">Facultatif</span></span>
         <input name="precision" type="text" maxlength="120" value="${v("precision")}" ${SANS_GESTIONNAIRE}>
       </label>
       <!--antirobot-->
       <button type="submit">Envoyer la demande</button>
     </form>
-    <p class="liens-aide"><a href="/connexion/oubli">J’ai un code de réinitialisation</a><a href="/connexion/support">Ouvrir un billet de support</a></p>` });
+    <p class="liens-aide"><a href="/connexion/oubli">J’ai un code de réinitialisation</a><a href="/connexion/support">Ouvrir un billet de support</a></p>`, scripts: SCRIPT_CHAMPS });
 }
 
 /* Dernier recours, sans session : nom tel qu’au compte, date de naissance, contact facultatif, message. */
@@ -1365,7 +1397,7 @@ export function htmlBilletSupport({ envoye = false, erreur = "", origine = "", v
       <!--antirobot-->
       <button type="submit">Envoyer le billet</button>
     </form>
-    <p class="liens-aide"><a href="/connexion/oubli">J’ai un code de réinitialisation</a><a href="/connexion/oubli/courriel">Recevoir un lien par courriel</a></p>` });
+    <p class="liens-aide"><a href="/connexion/oubli">J’ai un code de réinitialisation</a><a href="/connexion/oubli/courriel">Recevoir un lien par courriel</a></p>`, scripts: SCRIPT_CHAMPS });
 }
 
 export function htmlMessage({ titre, message, lien, libelleLien }) {

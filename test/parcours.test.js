@@ -75,7 +75,7 @@ test("domaines : dix domaines, justice et consommation facultatifs, logement san
   assert.ok(!nouvelle.parcours.domainesSuivis.includes("consommation"));
   assert.ok(nouvelle.parcours.domainesSuivis.includes("logement"));
   const logement = DOMAINES.find((item) => item.id === "logement");
-  assert.match(logement.note, /ne dépend d’aucun autre domaine/);
+  assert.equal(logement.note, undefined);
   // Les étapes suggérées ne posent jamais de condition.
   for (const d of DOMAINES) {
     for (const liste of Object.values(d.etapes)) {
@@ -151,7 +151,7 @@ test("préparer une question : validation des types, des choix et de « Autre »
   assert.equal(change.question.options[0].stade, undefined);
 });
 
-test("une question envoyée arrive dans les choix à faire, puis la réponse est tracée", () => {
+test("une question envoyée arrive dans les actions à prendre, puis la réponse est tracée", () => {
   const personnes = monde();
   const mathieu = personnes.find((item) => item.id === "mathieu");
   const avant = questionsEnAttente(mathieu).length;
@@ -160,7 +160,7 @@ test("une question envoyée arrive dans les choix à faire, puis la réponse est
   }, MOMENT, SAMIRA);
   assert.ok(envoi.ok);
   assert.equal(questionsEnAttente(mathieu).length, avant + 1);
-  assert.match(app, /questionsEnAttente\(personne\)\.length;\n\}/, "le compteur « N choix à faire » inclut les questions");
+  assert.match(app, /questionsEnAttente\(personne\)\.length;\n\}/, "le compteur « N actions à prendre » inclut les questions");
   const id = envoi.question.id;
   assert.equal(repondreQuestion(personnes, "mathieu", id, { valeurs: [] }, MOMENT).erreur, "vide");
   assert.equal(repondreQuestion(personnes, "mathieu", id, { valeurs: ["autre"], precision: " " }, MOMENT).erreur, "precision");
@@ -266,4 +266,132 @@ test("écran : ligne de progression doublée d’un texte, sources réelles et l
   assert.match(echelle, /sans en copier les libellés/);
   assert.match(app, /"#\/membre\/parcours\/echelle"/);
   assert.match(logique, /Aucun domaine n’en débloque un autre/);
+});
+
+test("l’écran du parcours va droit aux questions, sans phrase d’accompagnement", () => {
+  assert.doesNotMatch(app, /Où vous en êtes, domaine par domaine/);
+  assert.doesNotMatch(app, /Répondez quand vous voulez/);
+  assert.doesNotMatch(app, /Vos propositions attendent son accord/);
+  assert.doesNotMatch(app, /id="a-repondre/, "les réponses ne sont plus dans Mon parcours : elles sont dans Actions à prendre");
+  assert.match(app, /function vueActionsMembre[\s\S]*questionsEnAttente\(personne\)\.map\(\(question\) => htmlQuestionMembre\(question, personne\)\)/);
+  assert.match(app, /actions: "Actions à prendre"/);
+  assert.match(app, /<h2 id="parcours-domaines-titre">Mes domaines</);
+});
+
+
+test("questions : formulaire épuré, historique en trois lignes, zone réservée à l’équipe, réponse dans Actions à prendre", async () => {
+  const { readFileSync } = await import("node:fs");
+  const ui = readFileSync(new URL("../js/parcours-ui.js", import.meta.url), "utf8");
+  const app = readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
+  assert.doesNotMatch(ui, /Elle arrive dans ses (choix à faire|actions à prendre)/);
+  assert.doesNotMatch(ui, /Contexte : /);
+  assert.match(ui, /data-zone-apercu hidden/);
+  assert.match(ui, /data-parcours-modifier>Modifier</);
+  assert.match(app, /<span>L’usager ne voit pas cette page<\/span>/);
+  assert.doesNotMatch(app, /a-decider-questions/, "l’accueil n’affiche plus les questions : un rappel mène à Actions à prendre");
+  assert.match(app, /href="#\/membre\/actions">Voir et décider</);
+  const historique = ui.slice(ui.indexOf("export function htmlHistoriqueQuestions"), ui.indexOf("export function htmlAttenteIntervenant"));
+  assert.doesNotMatch(historique, /libelleType|Posée par|d\.nom\)\}<\/p>/);
+  assert.match(historique, /deLOrganisme/);
+  const attente = ui.slice(ui.indexOf("export function htmlAttenteIntervenant"), ui.indexOf("export function htmlComposer"));
+  assert.doesNotMatch(attente, /libelleType/);
+});
+
+test("barre du parcours : aucune animation, les segments restent fixes", () => {
+  const css = readFileSync(new URL("../css/unira.css", import.meta.url), "utf8");
+  assert.doesNotMatch(css, /parcours-balayage/);
+  assert.doesNotMatch(css, /\.parcours-segment[^{]*\{[^}]*(animation|transition)/);
+  assert.match(css, /\.parcours-segment\.atteint \{ background: var\(--prune\); \}/);
+});
+
+test("Actions à prendre : une page du menu avec compteur, un rappel compact sur l’accueil", async () => {
+  const { readFileSync } = await import("node:fs");
+  const app = readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
+  const registre = readFileSync(new URL("../js/modules-app.js", import.meta.url), "utf8");
+  assert.match(registre, /id: "actions",\s*libelle: "Actions à prendre"/);
+  assert.match(app, /vue === "actions" \? nombreADecider\(membreDemo\(\)\)/, "compteur du menu et des onglets");
+  assert.match(app, /VUES_MEMBRE = \[[^\]]*"actions"/);
+  assert.match(app, /Aucune action à prendre\./);
+  assert.doesNotMatch(app, /veut dire : /, "pas de phrase explicative sur les propositions de stade");
+  const accueil = app.slice(app.indexOf("function banniereADecider"), app.indexOf("function vueAccueil"));
+  assert.doesNotMatch(accueil, /htmlQuestionMembre/);
+});
+
+test("Mon parcours : pas de texte explicatif, la pastille de proposition mène à Actions à prendre", async () => {
+  const { htmlPrincipes } = await import("../js/parcours-ui.js");
+  const html = htmlPrincipes("#/membre/parcours/echelle");
+  assert.match(html, /^<p class="parcours-principes"><a href="#\/membre\/parcours\/echelle">Sur quoi repose cette échelle<\/a><\/p>$/);
+  const { readFileSync } = await import("node:fs");
+  const ui = readFileSync(new URL("../js/parcours-ui.js", import.meta.url), "utf8");
+  assert.match(ui, /<a class="pill pill-recue pill-lien" href="#\/membre\/actions">Proposition à regarder · Voir<\/a>/);
+  assert.doesNotMatch(ui, /Pas de note ni de pourcentage|parcours-note/);
+});
+
+test("grand texte (200 %) : le titre passe à la ligne et la barre du bas garde ses libellés entiers", () => {
+  const css = readFileSync(new URL("../css/unira.css", import.meta.url), "utf8");
+  assert.match(css, /html\.texte-agrandi #titre, html\.texte-agrandi #titre\.titre-comme-menu \{[^}]*white-space: normal;[^}]*text-overflow: clip;/);
+  assert.match(css, /html\.texte-agrandi \.barre-onglets \{ grid-auto-flow: row; grid-template-columns: repeat\(3, minmax\(0, 1fr\)\)/);
+  assert.match(css, /html\.texte-agrandi \.onglet-libelle \{ overflow: visible; text-overflow: clip; white-space: normal;/);
+});
+
+test("grand texte à 320 px : Quitter et Signaler gardent leur rangée, le titre et le numéro passent dessous", () => {
+  const css = readFileSync(new URL("../css/unira.css", import.meta.url), "utf8");
+  const bloc = css.slice(css.indexOf("@media (max-width: 22.5rem) {\n  html.texte-agrandi .admin-header,"));
+  assert.match(bloc.slice(0, 600), /"retour \. actions"\s+"title title title"\s+"sous sous sous"/);
+  assert.match(bloc.slice(0, 700), /html\.texte-agrandi \.titre-sous \{ white-space: normal; \}/);
+  assert.ok(css.indexOf("@media (max-width: 22.5rem) {\n  html.texte-agrandi") < css.indexOf("/* Démarches : barre d’outils"), "le bloc Démarches reste en dernier");
+});
+
+test("Démarches : le statut s’affiche en pastille, côté usager comme côté équipe", () => {
+  const app = readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
+  const resume = app.slice(app.indexOf("function htmlResumeDemarche"), app.indexOf("// Trace de la dernière modification"));
+  assert.match(resume, /class="pill \$\{classe\}" data-statut-demarche=/);
+  assert.match(resume, /termine: "pill-repondue"/);
+});
+
+test("grand texte : les onglets du Téléphone gardent leur libellé et le bouton Clavier reste dans la page", () => {
+  const css = readFileSync(new URL("../css/unira.css", import.meta.url), "utf8");
+  const bloc = css.slice(css.indexOf("/* Grand texte (200 %) : Téléphone."), css.indexOf("/* Démarches : le statut est une pastille"));
+  assert.match(bloc, /\.tel-onglet \{[^}]*white-space: normal;/);
+  assert.match(bloc, /\.tel-bouton-clavier \{[^}]*position: static;[^}]*order: -1;/);
+  assert.ok(css.indexOf("/* Grand texte (200 %) : Téléphone.") < css.indexOf("/* Démarches : barre d’outils"), "le bloc Démarches reste en dernier");
+  const app = readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
+  assert.match(app, /classList\.contains\("texte-agrandi"\) \|\| \(assezLarge/);
+});
+
+test("Mon parcours : « Les cinq stades » vient avant les cartes, visible, des deux côtés", async () => {
+  const app = readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
+  const membre = app.slice(app.indexOf("function vueParcoursMembre"), app.indexOf("function vueParcoursIntervenant"));
+  const equipe = app.slice(app.indexOf("function vueParcoursIntervenant"));
+  assert.ok(membre.indexOf("htmlLegende()") > -1 && membre.indexOf("htmlLegende()") < membre.indexOf("htmlCartes("));
+  assert.ok(equipe.indexOf("htmlLegende(\"intervenant\")") > -1 && equipe.indexOf("htmlLegende(\"intervenant\")") < equipe.indexOf("htmlCartes("));
+  const { htmlLegende } = await import("../js/parcours-ui.js");
+  const html = htmlLegende();
+  assert.doesNotMatch(html, /<details/);
+  assert.equal((html.match(/<li>/g) || []).length, 5);
+});
+
+test("fenêtre Material Web : Mettre à jour s’ouvre au-dessus de la page, titre = domaine, même composante partout", async () => {
+  const { htmlFeuille } = await import("../js/feuille.js");
+  const html = htmlFeuille({ id: "essai", titre: "Logement", ouvrir: "Mettre à jour", action: "parcours-placer", corps: "<p>x</p>" });
+  assert.match(html, /<md-dialog class="feuille-materiel" id="essai"/);
+  assert.match(html, /slot="headline" id="essai-titre">Logement</);
+  assert.match(html, /<md-filled-button type="submit" form="essai-formulaire">Enregistrer</);
+  assert.match(html, /<md-text-button type="button" data-feuille-fermer>Annuler</);
+  assert.match(html, /id="essai-ouvrir" data-feuille-ouvrir="essai"/);
+  const ui = readFileSync(new URL("../js/parcours-ui.js", import.meta.url), "utf8");
+  assert.doesNotMatch(ui, /<details class="doc-details parcours-modifier">/);
+  assert.match(ui, /ouvrir: "Mettre à jour"/);
+  assert.match(ui, /ouvrir: "Proposer un changement"/);
+  assert.match(ui, /ouvrir: "Choisir les domaines suivis"/);
+  const entree = readFileSync(new URL("../vendor/material-web/entree.js", import.meta.url), "utf8");
+  assert.match(entree, /dialog\/dialog\.js/);
+  const css = readFileSync(new URL("../css/unira.css", import.meta.url), "utf8");
+  assert.match(css, /md-dialog:not\(:defined\) \{ display: none; \}/);
+  assert.match(css, /--md-dialog-container-shape: 1\.75rem 1\.75rem 0 0;/);
+  const maconnerie = readFileSync(new URL("../js/maconnerie.js", import.meta.url), "utf8");
+  assert.match(maconnerie, /for \(const carte of grille\.children\) observateur\.observe\(carte\)/);
+  const app = readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
+  assert.match(app, /md-dialog\[open\]/);
+  assert.match(app, /stade-membre-\$\{resultat\.repere\.domaine\}-ouvrir/);
 });

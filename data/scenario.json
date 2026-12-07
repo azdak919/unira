@@ -3,6 +3,7 @@
   "cooperative": "Unira",
   "organisme": {
     "nom": "Maison des Berges",
+    "article": "la",
     "ville": "Québec",
     "domaines": [
       "maison-des-berges.exemple"
@@ -1891,10 +1892,12 @@
             }
           ],
           "portee": "Documents choisis un à un et suivi administratif.",
+          "duree": "1 an",
+          "dureeJours": 365,
           "statut": "actif",
           "equipeSoins": true,
           "dateActivation": "2026-11-27",
-          "dateFin": null,
+          "dateFin": "2027-11-27",
           "dateDemande": "2026-11-27",
           "motif": null,
           "motifDetail": null,
@@ -1908,12 +1911,13 @@
           "equipe": "Clinique de proximité",
           "contact": "Mélanie Côté",
           "portee": "Agenda",
-          "duree": "Tant que le suivi dure",
+          "duree": "90 jours",
+          "dureeJours": 90,
           "statut": "actif",
           "equipeSoins": false,
-          "dateActivation": "2026-11-20",
-          "dateFin": null,
-          "dateDemande": "2026-11-18",
+          "dateActivation": "2026-09-22",
+          "dateFin": "2026-12-21",
+          "dateDemande": "2026-09-20",
           "motif": null,
           "motifDetail": null,
           "intervenantId": "ext-clsc-cote",
@@ -1945,6 +1949,29 @@
           ],
           "parEquipe": true,
           "dureeJours": 30
+        },
+        {
+          "id": "acces-berges-courrier",
+          "organisme": "Maison des Berges",
+          "equipe": "",
+          "contact": "Samira Nguyen",
+          "portee": "Courrier",
+          "duree": "90 jours",
+          "dureeJours": 90,
+          "statut": "inactif",
+          "equipeSoins": false,
+          "dateActivation": "2026-08-20",
+          "dateFin": "2026-11-18",
+          "dateDemande": "2026-08-19",
+          "motif": "expire",
+          "motifDetail": "Expiré",
+          "motifDemande": "Suivi du courrier",
+          "intervenantId": "col-samira",
+          "intervenantRole": "Intervenante communautaire",
+          "elements": [
+            "courrier"
+          ],
+          "parEquipe": true
         },
         {
           "id": "acces-impot",

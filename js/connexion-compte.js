@@ -3,7 +3,7 @@
    Le PBKDF2-SHA256 est calculé ici, pour laisser le serveur sous la limite de temps du forfait gratuit. */
 
 import { ITERATIONS, deriver, selAleatoire } from "./derivation.js";
-import { MESSAGES_NAISSANCE, lireNaissance, partieNomValide as partieNom } from "./identite-demande.js";
+import { MESSAGES_NAISSANCE, lireNaissance, normaliserIdentifiantSaisi, partieNomValide as partieNom } from "./identite-demande.js";
 import { blocComplet, preparerBloc, redessiner } from "./double-facteur-ui.js";
 
 function $(selecteur, racine = document) {
@@ -144,7 +144,7 @@ function creerAssistant(form) {
   const VALIDER = {
     nom() {
       if (!partieNom(champ("#prenom-demande").value)) return erreur("Entrez votre prénom, en lettres.", "#prenom-demande");
-      if (!partieNom(champ("#nom-famille-demande").value)) return erreur("Entrez votre nom de famille, en lettres.", "#nom-famille-demande");
+      if (!partieNom(champ("#nom-famille-demande").value)) return erreur("Entrez votre nom, en lettres.", "#nom-famille-demande");
       return null;
     },
     type() {
@@ -168,7 +168,7 @@ function creerAssistant(form) {
       return null;
     },
     identifiant() {
-      const valeur = champ("#identifiant-demande").value.trim().toLowerCase();
+      const valeur = normaliserIdentifiantSaisi(champ("#identifiant-demande").value);
       if (avecDf()) {
         if (valeur.length > 120 || !MOTIF_COURRIEL.test(valeur)) return erreur("Entrez un courriel valide.", "#identifiant-demande");
         return null;

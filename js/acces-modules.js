@@ -6,6 +6,8 @@
    Le module Notes a été retiré de l’interface (décision de Charles, 6 décembre 2026) ;
    les données déjà enregistrées sont conservées. */
 
+import { deLOrganisme } from "./texte.js";
+
 // [identifiant, libellé, icône de l’app]
 export const MODULES_ACCES = [
   ["courriel", "Courriel", "courriel"],
@@ -87,10 +89,9 @@ export const PERSONNEL_PARTENAIRES = [
   { id: "ext-juridique-tardif", nom: "Isabelle Tardif", role: "Avocate", organisme: "Aide juridique de Québec", emploi: { actif: true } },
 ];
 
-/** « Équipe de Clinique du Quai », « Équipe d’Aide juridique de Québec » : l’élision suit le nom. */
+/** « Équipe de la Maison des Berges », « Équipe de l’Aide juridique de Québec » : l’article suit le nom. */
 export function libelleEquipe(organisme) {
-  const nom = String(organisme || "").trim();
-  return /^[aeiouyàâäéèêëîïôöùûüh]/i.test(nom) ? `Équipe d’${nom}` : `Équipe de ${nom}`;
+  return `Équipe ${deLOrganisme(organisme)}`;
 }
 
 export function membresOrganisme(organisme, personnel) {
@@ -103,6 +104,24 @@ export function trouverIntervenant(personnel, { id, nom, organisme }) {
 
 export function accesExpire(acces, aujourdhui) {
   return Boolean(acces?.dateFin && aujourdhui && String(acces.dateFin) < String(aujourdhui));
+}
+
+// Un accès expire bientôt dans ce délai (en jours) avant sa date de fin.
+export const DELAI_EXPIRE_BIENTOT = 30;
+
+function ecartEnJours(depuis, vers) {
+  const a = Date.parse(`${depuis}T00:00:00Z`);
+  const b = Date.parse(`${vers}T00:00:00Z`);
+  return Number.isNaN(a) || Number.isNaN(b) ? Infinity : Math.round((b - a) / 86400000);
+}
+
+/** « bientot », « expire » ou « » : l’état de l’échéance d’un accès, à la date donnée. */
+export function etatEcheance(acces, aujourdhui, delai = DELAI_EXPIRE_BIENTOT) {
+  if (!acces || !aujourdhui) return "";
+  if (acces.statut === "inactif" && acces.motif === "expire") return acces.renouvelePar ? "" : "expire";
+  if (acces.statut !== "actif" || !acces.dateFin) return "";
+  if (accesExpire(acces, aujourdhui)) return "expire";
+  return ecartEnJours(aujourdhui, acces.dateFin) <= delai ? "bientot" : "";
 }
 
 /** La demande porte-t-elle le nom de cet intervenant ? */

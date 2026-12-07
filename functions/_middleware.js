@@ -243,7 +243,7 @@ function estIcone(chemin) {
 
 function estActifPublic(chemin) {
   if (chemin.includes("..") || chemin.includes("%") || chemin.includes("\\")) return false;
-  if (chemin === "/js/connexion-compte.js" || chemin === "/js/confirmer-courriel.js" || chemin === "/js/theme-connexion.js" || chemin === "/js/admin.js" || chemin === "/favicon.svg" || chemin === "/favicon.ico") return true;
+  if (chemin === "/js/connexion-compte.js" || chemin === "/js/confirmer-courriel.js" || chemin === "/js/theme-connexion.js" || chemin === "/js/admin.js" || chemin === "/js/champs-publics.js" || chemin === "/js/select-materiel.js" || chemin === "/js/joindre.js" || chemin === "/favicon.svg" || chemin === "/favicon.ico") return true;
   // Double authentification et réglages du compte : scripts de la page de connexion et de /compte.
   if (chemin === "/js/derivation.js" || chemin === "/js/identite-demande.js" || chemin === "/js/double-facteur-ui.js" || chemin === "/js/codes-secours.js" || chemin === "/js/compte.js" || chemin === "/vendor/qrcode/qrcode.js") return true;
   // Application installée : le navigateur lit le manifeste et les icônes sans cookie ;
@@ -305,6 +305,23 @@ function origineFiable(request) {
   }
 }
 
+/* Connexion : seul un envoi que le navigateur dit venir d’un AUTRE site est refusé (CSRF de connexion :
+   un site tiers ne doit pas ouvrir, chez quelqu’un, la session d’un autre compte). Un client sans en-tête
+   Origin ni Sec-Fetch-Site n’est pas un navigateur qui obéit à une page étrangère : l’antirobot s’applique. */
+export function origineContestee(request) {
+  let attendue;
+  try {
+    attendue = new URL(request.url).origin;
+  } catch {
+    return true;
+  }
+  const origin = request.headers.get("Origin");
+  if (origin && origin !== "null") return origin !== attendue;
+  const site = request.headers.get("Sec-Fetch-Site");
+  if (site) return site !== "same-origin" && site !== "none";
+  return false;
+}
+
 function adminActif(env) {
   const admin = String(env?.ADMIN_PASS ?? "").trim();
   const demo = String(env?.DEMO_PASS ?? "").trim();
@@ -356,7 +373,9 @@ async function traiterDeverrouiller(request, env) {
   const appareil = await lireAppareil(request, env);
   if (!appareil) return redirection("/connexion?app=1&nip=efface", null, 303);
   const limiteur = creerLimiteur(env);
-  if (await limiteur.sature("nip", request)) {
+  // Le compteur du cookie se remet à zéro en rejouant un ancien cookie : le compte des refus se fait aussi
+  // côté serveur, par appareil (identifiant signé dans le cookie) et par adresse.
+  if ((await limiteur.sature("nip", request)) || (await limiteur.saturePour("nip-appareil", request, appareil.id))) {
     return reponseHtml(htmlNip({ espace: appareil.espace, restants: essaisRestants(appareil), erreur: "limite" }), 429);
   }
   let nip = "";
@@ -398,6 +417,7 @@ async function traiterDeverrouiller(request, env) {
     return new Response(null, { status: 303, headers });
   }
   await limiteur.noter("nip", request);
+  await limiteur.noterPour("nip-appareil", request, appareil.id);
   const essais = (appareil.essais || 0) + 1;
   await noterJournal(env, {
     categorie: "connexion",
@@ -517,6 +537,7 @@ async function traiterConnexion(request, env) {
   const espaceBrut = String(formulaire.get("espace") ?? "");
   const espace = espaceBrut === "intervenant" ? "intervenant" : "membre";
   const choixValide = espaceBrut === "membre" || espaceBrut === "intervenant";
+  if (origineContestee(request)) return page({ statut: 403, erreur: "origine", espace });
   const limiteur = creerLimiteur(env);
   if (await limiteur.sature("connexion", request)) {
     return page({ statut: 429, erreur: "limite", espace });
@@ -676,7 +697,12 @@ async function traiterDemande(contexte) {
     demandeEnregistree: valeurs.role !== "membre" ? "courriel" : true,
     vue: "connexion",
   });
-  if (demoSaisi || demoNormalise) return succes();
+  // L’identifiant de la porte de secours est réservé, comme à un changement de courriel.
+  const adminSaisi = compteAdminConfigure(env) && (
+    await empreintesEgales(valeurs.identifiant, normaliserIdentifiant(env.ADMIN_USER))
+    || await empreintesEgales(brut.trim(), String(env.ADMIN_USER).trim())
+  );
+  if (demoSaisi || demoNormalise || adminSaisi) return succes();
   const passe = await scellerEmpreinte(env, valeurs.empreinte);
   const maintenant = Date.now();
   const existant = await stockage.parIdentifiant(valeurs.identifiant);
@@ -2262,14 +2288,19 @@ function pageConnexion({
 }
 
 async function cleAdmin(env) {
+  // Avec SESSION_SECRET : la clé dépend d’un secret fort que personne d’autre ne connaît. Sans lui (milieu
+  // d’essai), elle ne dépend que d’ADMIN_PASS : un cookie observé permettrait alors de deviner ce mot de passe
+  // hors ligne. Dans les deux cas, changer ADMIN_PASS ferme les sessions ouvertes.
+  const secret = String(env.SESSION_SECRET ?? "").trim();
   const cle = await crypto.subtle.importKey(
     "raw",
-    new TextEncoder().encode("unira-admin-session-v1"),
+    new TextEncoder().encode(secret || "unira-admin-session-v1"),
     { name: "HMAC", hash: "SHA-256" },
     false,
     ["sign"],
   );
-  const signature = await crypto.subtle.sign("HMAC", cle, new TextEncoder().encode(String(env.ADMIN_PASS)));
+  const message = secret ? `unira-admin-session-v2:${String(env.ADMIN_PASS)}` : String(env.ADMIN_PASS);
+  const signature = await crypto.subtle.sign("HMAC", cle, new TextEncoder().encode(message));
   return new Uint8Array(signature);
 }
 

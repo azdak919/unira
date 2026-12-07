@@ -4,7 +4,11 @@
    rien de ce qu’on tape ne se perde : changement d’écran, rechargement, session fermée.
    Enregistré pendant la frappe, avant chaque changement d’écran et avant toute déconnexion ;
    repris quand le même formulaire revient ; effacé à l’envoi, par « Effacer le brouillon »,
-   par Revenir au début et par Quitter rapidement. Rien ne quitte cet appareil. */
+   par Revenir au début et par Quitter rapidement. Rien ne quitte cet appareil.
+
+   Les formulaires « complets » (réponse à une question du parcours, contact, rappel, demande de
+   consentement) gardent chaque champ que la personne a changé, cases et choix compris, sans rien
+   écrire à l’écran. Jamais : mot de passe, signature, fichier, champ caché. */
 
 export const CLE_BROUILLONS_SAISIE = "unira-brouillons-saisie";
 
@@ -117,4 +121,84 @@ export function reprendreBrouillon(form, brouillon) {
     repris = true;
   }
   return repris;
+}
+
+/* ---------- Formulaires complets : toute valeur changée, cases et choix compris ---------- */
+
+export const FORMULAIRES_COMPLETS = ["parcours-repondre", "contact", "modifier-contact", "rappel-accueil", "consentement"];
+
+const TYPES_IGNORES = new Set(["hidden", "password", "file", "submit", "button", "reset", "image"]);
+
+/** Clé stable d’un formulaire complet : l’espace, le genre, et ce qu’il vise (question, contact, personne). */
+export function cleFormulaireComplet(form, role) {
+  const action = form?.dataset?.action;
+  if (!FORMULAIRES_COMPLETS.includes(action)) return "";
+  const espace = role === "intervenant" ? "intervenant" : "membre";
+  if (action === "parcours-repondre") return valeur(form, "question") ? `${espace}:question:${valeur(form, "question")}` : "";
+  if (action === "modifier-contact") return valeur(form, "id") ? `${espace}:contact:${valeur(form, "id")}` : "";
+  if (action === "contact") return `${espace}:contact:nouveau`;
+  if (action === "rappel-accueil") return `${espace}:rappel:nouveau`;
+  return `${espace}:consentement:${valeur(form, "personne")}:${valeur(form, "renouvelle")}`;
+}
+
+function valeurParDefaut(champ) {
+  if (champ.options) {
+    const choisie = Array.from(champ.options).find((option) => option.defaultSelected);
+    return choisie ? choisie.value : champ.options[0]?.value ?? "";
+  }
+  return champ.defaultValue ?? "";
+}
+
+/** Ce qui a changé depuis l’ouverture du formulaire : [{ nom, valeur, coche }] ou [{ nom, texte }]. */
+export function entreesChangees(form) {
+  const entrees = [];
+  for (const champ of Array.from(form?.elements || [])) {
+    if (!champ.name || champ.disabled || TYPES_IGNORES.has(champ.type)) continue;
+    if (champ.type === "checkbox" || champ.type === "radio") {
+      if (champ.checked !== Boolean(champ.defaultChecked)) entrees.push({ nom: champ.name, valeur: champ.value, coche: Boolean(champ.checked) });
+    } else if (typeof champ.value === "string" && champ.value !== valeurParDefaut(champ)) {
+      entrees.push({ nom: champ.name, texte: champ.value });
+    }
+  }
+  return entrees;
+}
+
+/** Garde les champs changés d’un formulaire complet, ou retire le brouillon s’il n’y a plus rien. */
+export function garderFormulaire(stockage, cle, form, heure) {
+  if (!cle) return { change: false, brouillon: null };
+  const tous = lireBrouillons(stockage);
+  const avant = tous[cle];
+  const entrees = entreesChangees(form);
+  if (!entrees.length) {
+    if (!avant) return { change: false, brouillon: null };
+    delete tous[cle];
+    ecrireTous(stockage, tous);
+    return { change: true, brouillon: null };
+  }
+  if (avant && JSON.stringify(avant.entrees) === JSON.stringify(entrees)) return { change: false, brouillon: avant };
+  const brouillon = { entrees, heure };
+  tous[cle] = brouillon;
+  ecrireTous(stockage, tous);
+  return { change: true, brouillon };
+}
+
+/** Remet les champs changés. Renvoie les champs touchés (pour que l’écran réagisse : « Autre », panneaux). */
+export function reprendreFormulaire(form, brouillon) {
+  const touches = [];
+  if (!form || !Array.isArray(brouillon?.entrees)) return touches;
+  const champs = Array.from(form.elements || []);
+  for (const entree of brouillon.entrees) {
+    const champ = champs.find((c) => c.name === entree.nom && !TYPES_IGNORES.has(c.type)
+      && (entree.texte !== undefined || ((c.type === "checkbox" || c.type === "radio") && c.value === entree.valeur)));
+    if (!champ) continue;
+    if (entree.texte !== undefined) {
+      if (champ.type === "checkbox" || champ.type === "radio" || champ.value === entree.texte) continue;
+      champ.value = entree.texte;
+    } else {
+      if (champ.checked === entree.coche) continue;
+      champ.checked = entree.coche;
+    }
+    touches.push(champ);
+  }
+  return touches;
 }

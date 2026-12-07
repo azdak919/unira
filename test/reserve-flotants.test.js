@@ -40,9 +40,18 @@ test("la réserve des boutons flottants dégage le bas des pages", () => {
     /--reserve-quitter:\s*calc\(var\(--hauteur-flotants\) \+ var\(--marge-flotants\) \+ env\(safe-area-inset-bottom, 0px\)\)/,
   );
   assert.match(css, /html \{[^}]*scroll-padding-bottom:\s*var\(--reserve-quitter\)/);
-  assert.match(css, /\.admin-cadre \{[^}]*scroll-padding-bottom:\s*var\(--reserve-quitter\)/);
+  assert.match(css, /\.admin-cadre \{[^}]*height:\s*100dvh/);
+  assert.match(css, /--degagement-flotants:\s*calc\(var\(--hauteur-flotants\) \+ 0\.75rem \+ env\(safe-area-inset-bottom, 0px\)\)/);
+  assert.match(css, /\.admin-cadre \{[^}]*scroll-padding-bottom:\s*var\(--degagement-flotants\)/);
+  assert.match(css, /#admin-main \{[^}]*padding:[^;]*var\(--degagement-flotants\)/);
+  assert.doesNotMatch(css, /#admin-main \{[^}]*padding:[^;]*calc\(var\(--reserve-quitter\) \+ 0\.75rem\)/);
   assert.match(css, /#admin-main \{[^}]*padding:[^;]*var\(--reserve-quitter\)/);
   assert.match(css, /\.admin-sidebar-foot \{[^}]*padding:[^;]*var\(--reserve-quitter\)/);
+  assert.doesNotMatch(css, /body:has\(\.admin-cadre\) \{[^}]*padding-bottom:\s*var\(--reserve-quitter\)/);
+  assert.doesNotMatch(css, /height:\s*calc\(100dvh - var\(--reserve-quitter\)\)/);
+  const bureauMessages = blocMedia(css, "(min-width: 48rem)", "body[data-ecran=\"messages\"] #admin-main");
+  assert.match(bureauMessages, /body\[data-ecran="messages"\] #admin-main \{[^}]*padding-bottom:\s*0\.75rem/);
+  assert.doesNotMatch(bureauMessages, /body\[data-ecran="messages"\] #admin-main \{[^}]*padding-bottom:\s*var\(--reserve-quitter\)/);
 
   for (const [nom, source] of [
     ["connexion", pages],
@@ -71,7 +80,7 @@ test("sur téléphone, Quitter rapidement et Signaler remplacent Cacher l’écr
   assert.match(feuille, /data-relais="quitter"/);
   assert.match(feuille, /Cacher l’écran/);
 
-  const telephone = blocMedia(css, "(max-width: 47.99rem)", "--hauteur-onglets");
+  const telephone = blocMedia(css, "(max-width: 47.99rem), (max-height: 31.99rem)", "--hauteur-onglets");
   assert.match(telephone, /#quitter, \.admin-header \.outils \{ display: none !important; \}/);
   assert.match(telephone, /\.quitter-rapidement,\s*\.signaler-bogue \{[^}]*bottom:\s*auto/);
   assert.match(telephone, /\.quitter-rapidement,\s*\.signaler-bogue \{[^}]*top:\s*max\(0\.375rem, env\(safe-area-inset-top, 0px\)\)/);
@@ -86,11 +95,22 @@ test("sur téléphone, Quitter rapidement et Signaler remplacent Cacher l’écr
   assert.doesNotMatch(telephone, /\.quitter-rapidement[^}]*bottom:\s*calc\(var\(--hauteur-onglets\)/);
   assert.doesNotMatch(telephone, /\.signaler-bogue[^}]*bottom:\s*calc\(var\(--hauteur-onglets\)/);
 
-  const bureau = css.slice(0, css.indexOf("@media (max-width: 47.99rem)"));
+  const bureau = css.slice(0, css.indexOf("@media (max-width: 47.99rem), (max-height: 31.99rem)"));
   const premiere = bureau.slice(bureau.indexOf(".quitter-rapidement {"), bureau.indexOf(".quitter-rapidement:hover"));
   assert.match(premiere, /position:\s*fixed/);
   assert.match(premiere, /bottom:/);
   assert.match(css, /\.actions-securite-place \{ display: none; \}/);
   assert.match(css, /\.pilule-texte-court \{ display: none; \}/);
   assert.match(css, /@media \(max-width: 22\.99rem\)/);
+});
+
+test("le toast de bureau reste à gauche, loin de Quitter rapidement et des actions à droite", () => {
+  const debut = css.indexOf("#toast {");
+  const bloc = css.slice(debut, css.indexOf("#toast.visible"));
+  assert.match(bloc, /left:\s*1\.25rem/);
+  assert.match(bloc, /right:\s*auto/);
+  assert.match(bloc, /max-width:\s*min\(24rem, calc\(100vw - 18rem\)\)/);
+  assert.doesNotMatch(bloc, /right:\s*1rem/);
+  assert.doesNotMatch(bloc, /bottom:\s*calc\(4\.6rem/);
+  assert.match(css, /@media \(min-width: 75rem\) \{\s*#toast \{ left: calc\(15\.5rem \+ 1\.5rem\)/);
 });

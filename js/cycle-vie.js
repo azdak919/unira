@@ -282,7 +282,7 @@ export function restaurerCycle(compte, moment, par, voie = "equipe") {
     cycle.debutFacturation = moment.date;
     cycle.finFacturation = null;
   }
-  return { ok: true, entree: noter(cycle, { date: moment.date, heure: moment.heure, type: "restauration", de, vers: "actif", par, detail: voie === "deux-cles" ? "Récupération à deux clés" : de === "archive" ? "Depuis l’archive, avec l’organisme" : "" }) };
+  return { ok: true, entree: noter(cycle, { date: moment.date, heure: moment.heure, type: "restauration", de, vers: "actif", par, detail: voie === "recuperation" ? "Identité vérifiée en personne" : de === "archive" ? "Depuis l’archive, avec l’organisme" : "" }) };
 }
 
 export function estFacturable(compte) {

@@ -25,6 +25,7 @@ const LIBELLES_COURTS = {
   tableau: "Usagers",
   agenda: "Agenda",
   demarches: "Démarches",
+  actions: "Actions",
   perte: "Perte ou vol",
   formulaires: "Formulaires",
   acces: "Accès",

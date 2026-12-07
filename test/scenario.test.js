@@ -52,6 +52,7 @@ import {
   repondreBillet,
   resumeCourriel,
   signalerPerte,
+  intervenantsDemo,
   trouverPersonne,
 } from "../js/store.js";
 
@@ -212,7 +213,9 @@ test("une démarche se coche et un rappel texto rejoint la personne", () => {
   const mathieu = trouverPersonne(personnes, "mathieu");
   assert.equal(mathieu.documents.some((document) => document.specimen === "ramq"), true);
   assert.equal(contenuDocumentVisible(mathieu, mathieu.documents.find((document) => document.id === "doc-piece"), "intervenant"), false);
-  const etape = basculerEtapeDemarche(personnes, "dem-sante", "et-sante-2");
+  const samira = intervenantsDemo().find((membre) => membre.nom === "Samira Nguyen" && membre.organisme === "Maison des Berges");
+  const contexte = { intervenant: { id: samira.id, nom: samira.nom, organisme: samira.organisme, role: samira.role }, moment, personneId: "mathieu" };
+  const etape = basculerEtapeDemarche(personnes, "dem-sante", "et-sante-2", contexte);
   assert.equal(etape.ok, true);
   assert.equal(etape.demarche.etapes.find((item) => item.id === "et-sante-2").fait, true);
   const avant = mathieu.alertes.length;
@@ -221,7 +224,7 @@ test("une démarche se coche et un rappel texto rejoint la personne", () => {
   assert.equal(mathieu.alertes.length, avant + 1);
   assert.match(mathieu.alertes[0].texte, /Convocation clinique/);
   assert.equal(confirmerRendezVous(personnes, "rdv-clinique").rdv.statut, "confirme");
-  const ajoutee = ajouterDemarche(personnes, "mathieu", { titre: "Renouvellement du permis", organisme: "SAAQ", echeance: "2026-12-20" });
+  const ajoutee = ajouterDemarche(personnes, "mathieu", { titre: "Renouvellement du permis", organisme: "SAAQ", echeance: "2026-12-20" }, contexte);
   assert.equal(ajoutee.ok, true);
   assert.equal(ajoutee.demarche.etapes.length, 3);
 });
@@ -264,7 +267,7 @@ test("les accès actifs, en attente et inactifs se déplacent des deux côtés",
   assert.equal(depart.actifs.some((acces) => acces.organisme === "Maison des Berges" && acces.contact === "Samira Nguyen"), true);
   assert.equal(depart.attente.some((acces) => acces.organisme === "Clinique du Quai"), true);
   const impot = depart.inactifs.find((acces) => acces.id === "acces-impot");
-  const logement = depart.inactifs.find((acces) => acces.id === "acces-logement");
+  const logement = depart.expires.find((acces) => acces.id === "acces-logement");
   assert.equal(impot.dateActivation, "2026-04-02");
   assert.equal(impot.dateFin, "2026-05-01");
   assert.equal(impot.motifDetail, "Retiré par Mathieu");
@@ -280,10 +283,11 @@ test("les accès actifs, en attente et inactifs se déplacent des deux côtés",
   assert.equal(changerAcces(personnes, "mathieu", "acces-quai", "autoriser", moment).ok, true);
   assert.equal(classerAcces(mathieu).actifs.some((acces) => acces.id === "acces-quai"), true);
 
-  assert.equal(changerAcces(personnes, "mathieu", "acces-logement", "demander", moment).ok, true);
-  assert.equal(classerAcces(mathieu).attente.some((acces) => acces.id === "acces-logement"), true);
-  assert.equal(changerAcces(personnes, "mathieu", "acces-logement", "annuler", moment).ok, true);
-  assert.equal(classerAcces(mathieu).inactifs.find((acces) => acces.id === "acces-logement").motif, "expire");
+  // Un accès expiré ne se rouvre pas d’un clic : ni demande, ni réactivation. Il faut une nouvelle signature.
+  assert.equal(changerAcces(personnes, "mathieu", "acces-logement", "demander", moment).erreur, "expire");
+  assert.equal(changerAcces(personnes, "mathieu", "acces-logement", "reactiver", moment).erreur, "expire");
+  assert.equal(classerAcces(mathieu).attente.some((acces) => acces.id === "acces-logement"), false);
+  assert.equal(classerAcces(mathieu).expires.find((acces) => acces.id === "acces-logement").motif, "expire");
 
   assert.equal(changerAcces(personnes, "mathieu", "acces-impot", "reactiver", moment).ok, true);
   assert.equal(classerAcces(mathieu).actifs.some((acces) => acces.id === "acces-impot"), true);

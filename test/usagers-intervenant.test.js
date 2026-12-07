@@ -36,7 +36,7 @@ test("créer un usager l’ajoute et le rend sélectionnable", () => {
   assert.equal(cree.personne.nom, "Gagnon");
   assert.equal(cree.personne.telephone, "");
   assert.equal(cree.personne.courriel, "");
-  assert.equal(cree.personne.noteAccueil, "Passe le matin.");
+  assert.equal(cree.personne.noteAccueil, "");
   assert.equal(cree.personne.ajoutDemo, true);
   assert.deepEqual(cree.personne.courriels, []);
   assert.equal(classerAcces(cree.personne).actifs.length, 0);
@@ -91,7 +91,7 @@ test("un consentement déjà donné exige le lieu, la date et l’heure, puis se
   const sansLieu = enregistrerDemandeAcces(personnes, "mathieu", {
     elements: ["papiers"],
     duree: "7",
-    motif: "Relire la note d’accueil",
+    motif: "Consulter les documents du dossier",
     consentementDejaDonne: true,
     lieu: "",
     date: "2026-12-04",
@@ -102,7 +102,7 @@ test("un consentement déjà donné exige le lieu, la date et l’heure, puis se
   const sansDate = enregistrerDemandeAcces(personnes, "mathieu", {
     elements: ["papiers"],
     duree: "7",
-    motif: "Relire la note d’accueil",
+    motif: "Consulter les documents du dossier",
     consentementDejaDonne: true,
     lieu: "Maison des Berges — accueil",
     date: "2026-13-40",
@@ -113,7 +113,7 @@ test("un consentement déjà donné exige le lieu, la date et l’heure, puis se
   const sansHeure = enregistrerDemandeAcces(personnes, "mathieu", {
     elements: ["papiers"],
     duree: "7",
-    motif: "Relire la note d’accueil",
+    motif: "Consulter les documents du dossier",
     consentementDejaDonne: true,
     lieu: "Maison des Berges — accueil",
     date: "2026-12-04",
@@ -124,7 +124,7 @@ test("un consentement déjà donné exige le lieu, la date et l’heure, puis se
 
   const resultat = enregistrerDemandeAcces(personnes, "mathieu", {
     elements: ["courrier", "agenda"],
-    duree: "retrait",
+    duree: "365",
     motif: "Accompagner le dépôt du courrier",
     consentementDejaDonne: true,
     lieu: "Maison des Berges — accueil",
@@ -136,8 +136,8 @@ test("un consentement déjà donné exige le lieu, la date et l’heure, puis se
   }, moment);
   assert.equal(resultat.ok, true);
   assert.equal(resultat.acces.statut, "actif");
-  assert.equal(resultat.acces.duree, "Jusqu’au retrait");
-  assert.equal(resultat.acces.dateFin, null);
+  assert.equal(resultat.acces.duree, "1 an");
+  assert.equal(resultat.acces.dateFin, "2027-12-04");
   const trace = traceConsentement(resultat.acces);
   assert.equal(trace.lieu, "Maison des Berges — accueil");
   assert.equal(trace.date, "2026-12-04");
@@ -160,6 +160,7 @@ test("l’espace intervenant nomme le choix d’usager et le consentement déjà
   assert.match(app, /Ajouter un usager/);
   assert.doesNotMatch(app, /usager-contact|Téléphone ou courriel/);
   assert.doesNotMatch(app, /ligneContactAjout/);
+  assert.doesNotMatch(app, /usager-note|Note d’accueil/);
 
   assert.match(app, /Changer d’usager/);
   const ui = readFileSync(new URL("../js/consentement-ui.js", import.meta.url), "utf8");

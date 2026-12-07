@@ -50,10 +50,12 @@ test("si l’intervenant part, l’équipe de l’organisme garde la demande", (
   assert.match(app, /toute l’équipe de/);
 });
 
-test("l’accueil usager garde 4 actions et une seule bannière à décider", () => {
+test("l’accueil usager garde 3 actions, une seule bannière à décider et le rendez-vous une seule fois", () => {
   const debut = app.indexOf("function vueAccueil");
   const accueil = app.slice(debut, app.indexOf("function vueCourrielMembre"));
-  assert.equal((accueil.match(/class="carte-action"/g) || []).length, 4);
+  assert.equal((accueil.match(/class="carte-action"/g) || []).length, 3);
+  // Le calendrier montre déjà le prochain rendez-vous : pas de carte en double.
+  assert.doesNotMatch(accueil, /Mon prochain rendez-vous/);
   assert.doesNotMatch(accueil, /apercuDemandesQuebec|Partage à confirmer|Donner un accès complet/);
   assert.doesNotMatch(app, /Rien ne change sans votre accord/);
 });
@@ -69,6 +71,7 @@ test("côté usager, on pose une question en trois étapes, sans parler de bille
   assert.match(formulaire, /choixDestinataire/);
   assert.match(app, /<legend>Qui doit répondre \?<\/legend>/);
   assert.match(app, /class="btn primary btn-question" href="#\/membre\/support\/nouvelle">Poser une question</);
+  assert.doesNotMatch(app, /Une démarche, le courrier, un accès ou l’appareil/);
   assert.doesNotMatch(app, /id="nouvelle-demande"/);
   assert.doesNotMatch(formulaire, /billet</i);
 });

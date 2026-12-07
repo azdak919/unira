@@ -39,7 +39,7 @@ test("chaque module du site a sa case, dans l’ordre de la navigation", () => {
 test("Accès complet et chaque module ouvrent seulement ce qu’ils nomment", () => {
   const personnes = personnesInitiales(scenario);
   const seul = enregistrerDemandeAcces(personnes, "mathieu", {
-    elements: ["courriel", "textos"], duree: "retrait", motif: "Suivi", consentementDejaDonne: true,
+    elements: ["courriel", "textos"], duree: "365", motif: "Suivi", consentementDejaDonne: true,
     lieu: "Comptoir", date: "2026-12-04", heure: "10:15",
   }, moment);
   assert.equal(seul.ok, true);
@@ -49,7 +49,7 @@ test("Accès complet et chaque module ouvrent seulement ce qu’ils nomment", ()
 
   const autres = personnesInitiales(scenario);
   const complet = enregistrerDemandeAcces(autres, "mathieu", {
-    elements: ["complet"], duree: "retrait", motif: "Suivi", consentementDejaDonne: true,
+    elements: ["complet"], duree: "365", motif: "Suivi", consentementDejaDonne: true,
     lieu: "Comptoir", date: "2026-12-04", heure: "10:15",
   }, moment);
   assert.equal(complet.acces.elements.includes("courriel"), true);
@@ -60,7 +60,7 @@ test("Accès complet et chaque module ouvrent seulement ce qu’ils nomment", ()
 test("la signature en personne se fait sur l’écran de l’intervenant et garde le lieu", async () => {
   const personnes = personnesInitiales(scenario);
   const envoi = envoyerFormulaireConsentement(personnes, "mathieu", {
-    elements: ["courrier"], duree: "retrait", motif: "Courrier", organisme: "Maison des Berges", contact: "Samira Nguyen",
+    elements: ["courrier"], duree: "365", motif: "Courrier", organisme: "Maison des Berges", contact: "Samira Nguyen",
   }, moment);
   const ecran = htmlEcranSignature({ acces: envoi.acces, personneNom: "Mathieu Bérubé", personneId: "mathieu", surPlace: true });
   assert.match(ecran, /Signature en personne/);
@@ -78,7 +78,7 @@ test("la signature en personne se fait sur l’écran de l’intervenant et gard
 
 test("la personne peut refuser un formulaire à signer", () => {
   const personnes = personnesInitiales(scenario);
-  const envoi = envoyerFormulaireConsentement(personnes, "mathieu", { elements: ["agenda"], duree: "retrait", motif: "Rendez-vous" }, moment);
+  const envoi = envoyerFormulaireConsentement(personnes, "mathieu", { elements: ["agenda"], duree: "365", motif: "Rendez-vous" }, moment);
   const refus = changerAcces(personnes, "mathieu", envoi.acces.id, "refuser", moment, "Refusé");
   assert.equal(refus.ok, true);
   assert.equal(envoi.acces.statut, "inactif");
@@ -89,7 +89,7 @@ test("le document déposé garde le motif coché", () => {
   const personnes = personnesInitiales(scenario);
   const depot = deposerConsentementSigne(personnes, "mathieu", {
     nom: "Formulaire papier", fichier: "f.pdf", contenu: "data:application/pdf;base64,JVBERi0xLjQK",
-    elements: ["papiers"], duree: "retrait", motif: "Papiers choisis", lieu: "Comptoir", date: "2026-12-04", heure: "10:15",
+    elements: ["papiers"], duree: "365", motif: "Papiers choisis", lieu: "Comptoir", date: "2026-12-04", heure: "10:15",
   }, moment);
   assert.equal(depot.ok, true);
   assert.equal(depot.acces.motifDemande, "Papiers choisis");

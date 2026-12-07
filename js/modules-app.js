@@ -101,6 +101,14 @@ export const MODULES_APP = [
     ordreAdmin: 70,
   },
   {
+    id: "actions",
+    libelle: "Actions à prendre",
+    symbole: "actions",
+    menus: { membre: 67 },
+    desactivable: false,
+    motif: "ce que l’équipe attend de la personne (questions, propositions, accès à décider) ; le masquer bloquerait ses réponses",
+  },
+  {
     id: "parcours",
     libelle: "Mon parcours",
     symbole: "parcours",
@@ -146,6 +154,7 @@ export const MODULES_APP = [
     id: "demarches",
     libelle: "Démarches",
     symbole: "demarches",
+    menus: { membre: 65 },
     desactivable: true,
     ordreAdmin: 120,
   },

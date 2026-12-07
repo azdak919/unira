@@ -13,7 +13,7 @@ Chaque entrée contient :
 | `qui` | identifiant, nom, organisme et rôle de l’intervenant |
 | `date`, `heure` | moment de l’action (heure locale de la démo) |
 | `module`, `objet` | module concerné (Courrier, Coffre-fort, etc.), élément précis s’il y a lieu |
-| `action` | consultation, demande, acceptation, refus, retrait, équipe |
+| `action` | consultation, demande, acceptation, refus, retrait, renouvellement, équipe, modification (une démarche : étape cochée ou décochée par l’équipe ou par l’usager ; pour l’équipe seulement : étape ajoutée, renommée, déplacée ou retirée, échéance, état, démarche ajoutée ou retirée) |
 | `motif` | motif de la demande d’accès |
 | `par` | usager ou intervenant |
 | `accesId`, `nominatif` | l’accès qui a ouvert la lecture ; l’intervenant était-il nommé dans la demande |

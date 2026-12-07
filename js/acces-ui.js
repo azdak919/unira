@@ -2,8 +2,8 @@
    Écran Accès : une carte par intervenant nommé, des modules, et le journal des accès.
    Aucun texte explicatif : l’intervenant, l’organisme, les modules, la durée, une action. */
 
-import { echapper, formaterJusqua, formaterMoment } from "./texte.js";
-import { IDS_MODULES, MODULES_ACCES, libelleEquipe, libelleModule, modulesDeAcces, symboleModule } from "./acces-modules.js";
+import { echapper, formaterAvecArticle, formaterJusqua, formaterMoment } from "./texte.js";
+import { IDS_MODULES, MODULES_ACCES, etatEcheance, libelleEquipe, libelleModule, modulesDeAcces, symboleModule } from "./acces-modules.js";
 import { ACTIONS_JOURNAL, entreesJournal, intervenantsDuJournal, lireJournalBrut, verifierJournal } from "./journal-acces.js";
 import { SANS_GESTIONNAIRE } from "./gestionnaires.js";
 
@@ -27,11 +27,25 @@ export function htmlModules(modules, icone, retrait = null) {
 }
 
 export function dureeAcces(acces) {
-  if (acces.statut === "actif") return acces.dateFin ? formaterJusqua(acces.dateFin).replace(/^./, (c) => c.toLocaleUpperCase("fr-CA")) : "Jusqu’au retrait";
-  if (acces.statut === "en-attente" || acces.statut === "a-signer") return acces.duree || "Jusqu’au retrait";
-  if (acces.dateActivation && acces.dateFin) return `Du ${formaterMoment(acces.dateActivation)} au ${formaterMoment(acces.dateFin)}`;
-  if (acces.dateFin) return `Terminé ${formaterMoment(acces.dateFin)}`;
+  if (acces.statut === "actif") return acces.dateFin ? formaterJusqua(acces.dateFin).replace(/^./, (c) => c.toLocaleUpperCase("fr-CA")) : "";
+  if (acces.statut === "en-attente" || acces.statut === "a-signer") return acces.duree || "";
+  // Un seul format : « Jusqu’au mar. 30 nov. 2027 », « Expiré le sam. 21 nov. », « Terminé le … ».
+  if (acces.dateFin) return `${acces.motif === "expire" ? "Expiré" : "Terminé"} ${formaterAvecArticle(acces.dateFin)}`;
   return "";
+}
+
+/** « Expire bientôt » dans les 30 derniers jours, « Expiré » ensuite. */
+export function pastilleEcheance(acces, aujourdhui) {
+  const etat = etatEcheance(acces, aujourdhui);
+  if (etat === "expire") return `<span class="pill pill-expire" data-echeance="expire">Expiré</span>`;
+  if (etat === "bientot") return `<span class="pill pill-recue" data-echeance="bientot">Expire bientôt</span>`;
+  return "";
+}
+
+function ligneDuree(acces, aujourdhui, complement = "") {
+  const texte = [dureeAcces(acces), complement].filter(Boolean).join(", ");
+  const pastille = pastilleEcheance(acces, aujourdhui);
+  return `<p class="meta acces-duree">${echapper(texte)}${pastille ? ` ${pastille}` : ""}</p>`;
 }
 
 function caseEquipe(acces, personneId, { modifiable }) {
@@ -46,7 +60,7 @@ function lienJournal(acces, icone) {
 }
 
 /** Carte de l’usager : demande à décider, accès en cours ou accès passé. */
-export function htmlCarteAccesMembre(acces, personne, { icone, piece = "" }) {
+export function htmlCarteAccesMembre(acces, personne, { icone, piece = "", aujourdhui = "" }) {
   const modules = modulesDeAcces(acces);
   const retirable = acces.statut === "actif" && !acces.equipeSoins && modules.length > 1;
   const base = `data-personne="${echapper(personne.id)}" data-acces-id="${echapper(acces.id)}"`;
@@ -57,18 +71,24 @@ export function htmlCarteAccesMembre(acces, personne, { icone, piece = "" }) {
   } else if (acces.statut === "en-attente") {
     actions = `<button type="button" class="btn primary acces-bouton" data-acces-action="autoriser" ${base}>Accepter</button><button type="button" class="btn acces-bouton" data-acces-action="refuser" ${base}>Refuser</button>`;
   } else if (acces.statut === "actif") {
-    actions = `<button type="button" class="btn acces-bouton" data-acces-action="retirer" ${base}>Tout retirer</button>`;
+    const renouveler = etatEcheance(acces, aujourdhui) === "bientot"
+      ? `<a class="btn primary acces-bouton" href="#/membre/acces/renouveler/${echapper(acces.id)}">Renouveler</a>`
+      : "";
+    actions = `${renouveler}<button type="button" class="btn acces-bouton" data-acces-action="retirer" ${base}>Tout retirer</button>`;
   } else {
-    actions = `<button type="button" class="btn primary acces-bouton" data-acces-action="reactiver" ${base}>Redonner l’accès</button>`;
+    const action = etatEcheance(acces, aujourdhui) === "expire"
+      ? ""
+      : `<button type="button" class="btn btn-discret acces-bouton" data-acces-action="reactiver" ${base}>Redonner l’accès</button>`;
+    return htmlCartePassee(acces, action);
   }
   const lien = acces.statut === "actif" ? lienJournal(acces, icone) : "";
   return `<article class="panel demande-carte acces-carte acces-carte-modules" id="acces-${echapper(acces.id)}" data-statut="${echapper(acces.statut)}">
     ${enTete(qui(acces), acces.intervenantRole, acces.organisme)}
     ${htmlModules(modules, icone, retirable ? { accesId: acces.id, personneId: personne.id } : null)}
-    <p class="meta acces-duree">${echapper(dureeAcces(acces))}</p>
+    ${ligneDuree(acces, aujourdhui)}
     ${equipe}
     ${piece}
-    <div class="actions">${actions}${lien}</div>
+    ${actions || lien ? `<div class="actions">${actions}${lien}</div>` : ""}
   </article>`;
 }
 
@@ -86,14 +106,26 @@ export function htmlCarteDemandeElement(demande, { icone }) {
   </article>`;
 }
 
+/** Accès passé ou expiré : une ligne d’historique, sans la liste des modules. */
+export function htmlCartePassee(acces, actions = "") {
+  const modules = modulesDeAcces(acces).map((id) => libelleModule(id)).join(", ");
+  const ligne = [modules, dureeAcces(acces)].filter(Boolean).join(" · ");
+  return `<article class="panel acces-carte acces-carte-passee" id="acces-${echapper(acces.id)}" data-statut="${echapper(acces.statut)}">
+    <div class="acces-passee-texte"><h3>${echapper(qui(acces))}</h3><p class="meta acces-duree">${echapper(ligne)}</p></div>
+    ${actions ? `<div class="actions">${actions}</div>` : ""}
+  </article>`;
+}
+
 /** Carte de l’intervenant, dans le bloc de l’usager : le demandeur, les modules, l’état. */
-export function htmlCarteAccesIntervenant(acces, { icone, actions = "" }) {
+export function htmlCarteAccesIntervenant(acces, { icone, actions = "", aujourdhui = "" }) {
+  if (acces.statut === "inactif") return htmlCartePassee(acces, actions);
   const modules = modulesDeAcces(acces);
-  const equipe = acces.parEquipe && acces.organisme && !acces.equipeSoins ? libelleEquipe(acces.organisme) : "";
+  const equipe = acces.parEquipe && acces.organisme && !acces.equipeSoins ? `<p class="meta acces-equipe">Avec toute l’${echapper(libelleEquipe(acces.organisme).replace(/^É/, "é"))}</p>` : "";
   return `<article class="panel demande-carte acces-carte acces-carte-modules acces-carte-intervenant" id="acces-${echapper(acces.id)}" data-statut="${echapper(acces.statut)}">
     ${enTete(qui(acces), acces.intervenantRole, acces.organisme)}
     ${htmlModules(modules, icone)}
-    <p class="meta acces-duree">${echapper([dureeAcces(acces), equipe].filter(Boolean).join(", "))}</p>
+    ${ligneDuree(acces, aujourdhui)}
+    ${equipe}
     ${actions ? `<div class="actions">${actions}</div>` : ""}
   </article>`;
 }

@@ -18,15 +18,17 @@ test("la section s’appelle Courrier et documents", () => {
   assert.doesNotMatch(registre, /Courrier et papiers/);
 });
 
-test("le courrier répond dans l’ordre : comptoir, enveloppes, adresse, preuves, règles", () => {
+test("le courrier répond dans l’ordre : organisme, enveloppes, adresse, preuves, règles", () => {
   const vue = app.slice(app.indexOf("function vueCourrierMembre"), app.indexOf("function vueTextos"));
-  const ordre = ["Au comptoir d’Unira", "Mes enveloppes", "Mon adresse postale", "Prouver mon adresse", "Qui touche à mon courrier"]
+  assert.match(vue, /class="etiquette">\$\{echapper\(aLOrganismeCourrier\(\{ capitale: true \}\)\)\}/);
+  const ordre = ['aLOrganismeCourrier({ capitale: true })', "Mes enveloppes", "Mon adresse postale", "Prouver mon adresse", "Qui touche à mon courrier"]
     .map((titre) => vue.indexOf(titre));
-  assert.ok(ordre.every((i, n) => i > 0 && (n === 0 || i > ordre[n - 1])), String(ordre));
+  assert.ok(ordre.every((i, n) => i >= 0 && (n === 0 || i > ordre[n - 1])), String(ordre));
   assert.match(vue, /data-copier-adresse/);
   assert.match(vue, /data-attestation>Voir/);
   assert.match(vue, /data-attestation-residence>Voir/);
-  assert.match(vue, /href="#\/membre\/acces\/consentements">Changer ce choix/);
+  assert.match(vue, /data-ouvrir-courrier/);
+  assert.doesNotMatch(vue, /Seule la personne responsable|ne dit à personne où vous vivez/);
   assert.match(app, /const ORDRE_PLI = \{ "a-retirer": 0,/);
 });
 

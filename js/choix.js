@@ -4,7 +4,7 @@
 import { MODULES_ACCES, libelleEquipe } from "./acces-modules.js";
 import { idDemoPourAcces } from "./modules-app.js";
 import { moduleActif, reglagesDemoParDefaut } from "./reglages-demo.js";
-import { echapper } from "./texte.js";
+import { aLOrganisme, echapper } from "./texte.js";
 import { SANS_GESTIONNAIRE } from "./gestionnaires.js";
 
 export const ID_ACCES_COMPLET = "complet";
@@ -60,7 +60,7 @@ export function htmlCases({ nom, legende, options, obligatoire = true, type = "c
   const cases = options.map(([id, libelle]) => `<label class="ligne-choix"><input type="${genre}" name="${echapper(nom)}" value="${echapper(id)}" ${SANS_GESTIONNAIRE}> ${echapper(libelle)}</label>`).join("");
   const precisionId = `${nom}-precision`;
   return `<fieldset class="choix-groupe" data-choix="${echapper(nom)}">
-    <legend>${echapper(legende)}${obligatoire ? "" : " <span class=\"meta\">(facultatif)</span>"}</legend>
+    <legend><span class="intitule">${echapper(legende)}${obligatoire ? "" : ' <span class="aide">Facultatif</span>'}</span></legend>
     <div class="choix-cases">${cases}<label class="ligne-choix"><input type="${genre}" name="${echapper(nom)}" value="autre" data-choix-autre="${echapper(nom)}" ${SANS_GESTIONNAIRE}> Autre</label></div>
     <div class="field choix-precision" data-precision-pour="${echapper(nom)}" hidden>
       <label for="${echapper(precisionId)}">Précision</label>
@@ -186,4 +186,10 @@ export function lireAccesCouverts(donnees, nom) {
 
 export function lireEquipe(donnees, nom = "equipe") {
   return donnees?.get?.(nom) === "1";
+}
+
+export function choixRappels(nomOrganisme, article) {
+  return CHOIX.rappels.map(([id, libelle]) => (
+    id === "comptoir" ? [id, `Passer ${aLOrganisme(nomOrganisme, { article })}`] : [id, libelle]
+  ));
 }

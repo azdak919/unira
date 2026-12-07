@@ -2,7 +2,7 @@
    Écrans du parcours : cartes par domaine, frise, questions tracées, sources de l’échelle.
    Aucune couleur ne porte seule une information : chaque stade est écrit en toutes lettres. */
 
-import { echapper, formaterAvecArticle, formaterDateLongue, formaterMoment } from "./texte.js";
+import { deLOrganisme, echapper, formaterAvecArticle, formaterDateLongue, formaterMoment } from "./texte.js";
 import { htmlSourcesParcours } from "./sources-mention.js";
 import {
   DOMAINES,
@@ -15,7 +15,6 @@ import {
   domainesSuivis,
   frise,
   historiqueDomaine,
-  libelleType,
   organismesPartageables,
   prochainesEtapes,
   propositionEnAttente,
@@ -26,6 +25,7 @@ import {
   texteSens,
 } from "./parcours.js";
 import { SANS_GESTIONNAIRE } from "./gestionnaires.js";
+import { htmlFeuille } from "./feuille.js";
 
 const SENS = {
   debut: "Premier repère",
@@ -96,29 +96,30 @@ function formulaireStade(d, actuel, options) {
   const id = `stade-${role}-${d.id}`;
   if (role === "intervenant") {
     if (enAttente) return `<p class="parcours-attente"><span class="pill pill-recue">Proposition envoyée</span> <span class="meta">${echapper(prenom)} n’a pas encore répondu : ${entreGuillemets(stade(enAttente.proposition.vers).nom)}.</span></p>`;
-    return `<details class="doc-details parcours-modifier">
-      <summary>Proposer un changement</summary>
-      <form class="parcours-form" data-action="parcours-proposer" novalidate ${SANS_GESTIONNAIRE}>
-        <input type="hidden" name="personne" value="${echapper(personneId)}">
+    return htmlFeuille({
+      id,
+      titre: d.nom,
+      ouvrir: "Proposer un changement",
+      action: "parcours-proposer",
+      valider: "Envoyer pour accord",
+      corps: `<input type="hidden" name="personne" value="${echapper(personneId)}">
         <input type="hidden" name="domaine" value="${echapper(d.id)}">
         <fieldset class="choix-groupe"><legend>Nouveau stade</legend><div class="choix-cases">${radiosStades("stade", actuel, id, false)}</div></fieldset>
         <div class="field"><label for="${id}-motif">Pourquoi <span class="indice">(${echapper(prenom)} le lira)</span></label><input id="${id}-motif" name="motif" maxlength="${LONGUEURS.contexte}" ${SANS_GESTIONNAIRE}></div>
         <p class="field-error" id="${id}-erreur" hidden></p>
-        <div class="actions"><button type="submit" class="btn primary">Envoyer pour accord</button></div>
-        <p class="meta">Rien ne change tant que ${echapper(prenom)} n’a pas dit oui.</p>
-      </form>
-    </details>`;
+        <p class="meta">Rien ne change tant que ${echapper(prenom)} n’a pas dit oui.</p>`,
+    });
   }
-  return `<details class="doc-details parcours-modifier">
-    <summary>Mettre à jour</summary>
-    <form class="parcours-form" data-action="parcours-placer" novalidate ${SANS_GESTIONNAIRE}>
-      <input type="hidden" name="domaine" value="${echapper(d.id)}">
-      <fieldset class="choix-groupe"><legend>Où en êtes-vous ?</legend><div class="choix-cases">${radiosStades("stade", actuel, id)}</div></fieldset>
-      <div class="field"><label for="${id}-note">Un mot, si vous voulez <span class="indice">(facultatif)</span></label><input id="${id}-note" name="note" maxlength="${LONGUEURS.note}" ${SANS_GESTIONNAIRE}></div>
-      <p class="field-error" id="${id}-erreur" hidden></p>
-      <div class="actions"><button type="submit" class="btn primary">Enregistrer</button></div>
-    </form>
-  </details>`;
+  return htmlFeuille({
+    id,
+    titre: d.nom,
+    ouvrir: "Mettre à jour",
+    action: "parcours-placer",
+    corps: `<input type="hidden" name="domaine" value="${echapper(d.id)}">
+      <fieldset class="choix-groupe"><legend>Où en es-tu ?</legend><div class="choix-cases">${radiosStades("stade", actuel, id)}</div></fieldset>
+      <div class="field"><label for="${id}-note"><span class="intitule">Un mot, si tu veux <span class="aide">Facultatif</span></span></label><input id="${id}-note" name="note" maxlength="${LONGUEURS.note}" ${SANS_GESTIONNAIRE}></div>
+      <p class="field-error" id="${id}-erreur" hidden></p>`,
+  });
 }
 
 export function htmlCarteDomaine(personne, d, options) {
@@ -129,7 +130,7 @@ export function htmlCarteDomaine(personne, d, options) {
   const etapes = prochainesEtapes(d.id, n).map((texte) => `<li>${echapper(texte)}</li>`).join("");
   const titreId = `domaine-${options.role}-${d.id}`;
   const attenteMembre = options.role === "membre" && enAttente
-    ? `<p class="parcours-attente"><span class="pill pill-recue">Proposition à regarder</span> <a href="#question-${echapper(enAttente.id)}">Voir</a></p>`
+    ? `<p class="parcours-attente"><a class="pill pill-recue pill-lien" href="#/membre/actions">Proposition à regarder · Voir</a></p>`
     : "";
   return `<article class="panel parcours-carte" aria-labelledby="${titreId}" data-domaine="${echapper(d.id)}">
     <h3 id="${titreId}">${echapper(d.nom)}</h3>
@@ -138,7 +139,6 @@ export function htmlCarteDomaine(personne, d, options) {
     <p class="sr-only">${echapper(descriptionLigne(n))}</p>
     <p class="parcours-sens">${echapper(texteSens(s, options.role))}</p>
     ${changementRecent(liste)}
-    ${d.note ? `<p class="meta parcours-note">${echapper(d.note)}</p>` : ""}
     <div class="parcours-etapes">
       <p class="etiquette">Prochaines étapes possibles</p>
       <ul>${etapes}</ul>
@@ -153,14 +153,11 @@ export function htmlCarteDomaine(personne, d, options) {
 }
 
 export function htmlLegende(role = "membre") {
-  const items = STADES.map((item) => `<li><span class="parcours-legende-marque" data-stade="${item.id}" aria-hidden="true"></span><span><strong>${echapper(item.nom)}</strong> <span class="meta">${echapper(texteSens(item, role))}</span></span></li>`).join("");
-  return `<details class="panel replie parcours-legende">
-    <summary>Les cinq stades</summary>
-    <div class="replie-corps">
-      <ol class="parcours-legende-liste">${items}</ol>
-      <p class="meta">Un stade décrit la situation du moment, pas la personne. Il peut avancer ou reculer : les deux font partie du chemin.</p>
-    </div>
-  </details>`;
+  const items = STADES.map((item) => `<li><span class="parcours-legende-marque" data-stade="${item.id}" aria-hidden="true"></span><strong>${echapper(item.nom)}</strong><span class="meta">${echapper(texteSens(item, role))}</span></li>`).join("");
+  return `<section class="parcours-legende" aria-labelledby="parcours-legende-titre">
+    <h3 id="parcours-legende-titre">Les cinq stades</h3>
+    <ol class="parcours-legende-liste parcours-legende-ligne">${items}</ol>
+  </section>`;
 }
 
 export function htmlFrise(personne, options = {}) {
@@ -219,7 +216,7 @@ function enteteQuestion(question) {
     ${d ? `<p class="parcours-domaine-etiquette">${echapper(d.nom)}</p>` : ""}`;
 }
 
-/** Une question ou une proposition dans les choix à faire de la personne. */
+/** Une question ou une proposition dans les actions à prendre de la personne. */
 export function htmlQuestionMembre(question, personne) {
   const id = `question-${question.id}`;
   const erreur = `${id}-erreur`;
@@ -231,7 +228,6 @@ export function htmlQuestionMembre(question, personne) {
         <input type="hidden" name="question" value="${echapper(question.id)}">
         ${enteteQuestion(question)}
         <h3 id="${id}-titre">Passer à ${entreGuillemets(stade(p.vers).nom)} ?</h3>
-        <p class="meta">Aujourd’hui : ${entreGuillemets(stade(stadeActuel(personne, p.domaine).stade).nom)}. ${entreGuillemets(stade(p.vers).nom)} veut dire : ${echapper(texteSens(stade(p.vers), "membre").charAt(0).toLocaleLowerCase("fr-CA") + texteSens(stade(p.vers), "membre").slice(1))}</p>
         ${question.contexte ? `<p class="parcours-contexte">${echapper(question.contexte)}</p>` : ""}
         <fieldset class="choix-groupe" data-choix="decision-${echapper(question.id)}"><legend class="sr-only">Votre réponse</legend><div class="choix-cases">
           <label class="ligne-choix"><input type="radio" name="decision" value="oui"> Oui, c’est juste</label>
@@ -262,7 +258,6 @@ export function htmlQuestionMembre(question, personne) {
         <button type="submit" class="btn primary">Envoyer ma réponse</button>
         <button type="button" class="btn btn-discret" data-parcours-decliner="${echapper(question.id)}">Je préfère ne pas répondre</button>
       </div>
-      <p class="meta">Votre réponse est gardée dans votre dossier : vous n’aurez pas à la répéter.</p>
     </form>
   </article>`;
 }
@@ -276,14 +271,16 @@ export function htmlHistoriqueQuestions(personne, options = {}) {
     const d = domaine(question.domaine);
     const titre = question.type === "stade" ? `${d?.nom || ""} : « ${stade(question.proposition?.vers).nom} » ?` : question.titre;
     const sans = question.statut === "sans-reponse";
-    const auteur = role === "membre" ? `Posée par ${question.auteur?.nom}` : `Posée par ${question.auteur?.nom} (${question.auteur?.organisme})`;
+    // Une ligne courte : qui a posé la question, et quand. L’organisme seulement s’il n’est pas le nôtre.
+    const organisme = role === "intervenant" && question.auteur?.organisme && question.auteur.organisme !== options.organisme
+      ? `, ${deLOrganisme(question.auteur.organisme)}` : "";
+    const auteur = `${question.auteur?.nom || "L’équipe"}${organisme}`;
     const libelles = Array.isArray(question.reponse?.libelles) && question.reponse.libelles.length > 1 ? question.reponse.libelles.join(" · ") : "";
     const texteReponse = sans ? (role === "membre" ? "Vous avez préféré ne pas répondre." : "A préféré ne pas répondre.") : (libelles || question.reponse?.texte || "");
     return `<li class="qr-ligne">
       <p class="qr-titre"><strong>${echapper(titre)}</strong></p>
       <p class="qr-reponse${sans ? " qr-sans" : ""}">${sans ? "" : `<span class="sr-only">Réponse : </span>`}${echapper(texteReponse)}</p>
-      <p class="meta">${echapper(auteur)} ${echapper(formaterAvecArticle(question.date))} · ${sans ? "réponse déclinée" : "répondu"} ${echapper(formaterAvecArticle(question.reponse?.date))}${d ? ` · ${echapper(d.nom)}` : ""} · ${echapper(libelleType(question.type))}</p>
-      ${question.contexte ? `<p class="meta">Contexte : ${echapper(question.contexte)}</p>` : ""}
+      <p class="meta">${echapper(auteur)} · ${echapper(formaterMoment(question.reponse?.date || question.date))}</p>
     </li>`;
   };
   const visibles = liste.slice(0, limite).map(ligne).join("");
@@ -296,7 +293,7 @@ export function htmlAttenteIntervenant(personne) {
   if (!liste.length) return "";
   const lignes = liste.map((question) => {
     const titre = question.type === "stade" ? `${domaine(question.domaine)?.nom} : « ${stade(question.proposition.vers).nom} » ?` : question.titre;
-    return `<li><span><strong>${echapper(titre)}</strong><span class="meta">Envoyée ${echapper(formaterAvecArticle(question.date, question.heure))} · ${echapper(libelleType(question.type))}</span></span><button type="button" class="btn btn-discret" data-parcours-retirer="${echapper(question.id)}" data-personne="${echapper(personne.id)}">Retirer</button></li>`;
+    return `<li><span><strong>${echapper(titre)}</strong><span class="meta">Envoyée ${echapper(formaterAvecArticle(question.date, question.heure))}</span></span><button type="button" class="btn btn-discret" data-parcours-retirer="${echapper(question.id)}" data-personne="${echapper(personne.id)}">Retirer</button></li>`;
   }).join("");
   return `<ul class="parcours-attentes">${lignes}</ul>`;
 }
@@ -307,16 +304,21 @@ export function htmlComposer(personne) {
   const types = TYPES_QUESTION.map(([id, libelle], index) => `<label class="ligne-choix"><input type="radio" name="type" value="${id}"${index === 0 ? " checked" : ""}> ${echapper(libelle)}</label>`).join("");
   const domaines = domainesSuivis(personne).map((d) => `<option value="${echapper(d.id)}">${echapper(d.nom)}</option>`).join("");
   return `<form class="panel parcours-composer" id="parcours-composer" data-action="parcours-question" novalidate aria-labelledby="parcours-questions-titre" ${SANS_GESTIONNAIRE}>
-    <p class="meta">Elle arrive dans ses choix à faire. La réponse reste au dossier, avec la date et votre nom.</p>
     <input type="hidden" name="personne" value="${echapper(personne.id)}">
-    <div class="field"><label for="parcours-modele">Partir d’un modèle</label><select id="parcours-modele" name="modele" ${SANS_GESTIONNAIRE}><option value="">Question libre</option>${modeles}</select></div>
-    <fieldset class="choix-groupe parcours-types"><legend>Type de réponse</legend><div class="choix-cases choix-ligne">${types}</div></fieldset>
-    <div class="field"><label for="parcours-titre">Question</label><input id="parcours-titre" name="titre" maxlength="${LONGUEURS.titre}" placeholder="Votre question" required ${SANS_GESTIONNAIRE}></div>
-    <div class="field" data-zone-options><label for="parcours-options">Choix de réponse <span class="indice">(un par ligne)</span></label><textarea id="parcours-options" name="options" rows="6" ${SANS_GESTIONNAIRE}></textarea></div>
-    <label class="ligne-choix" data-zone-autre><input type="checkbox" name="autre" value="1" checked> Ajouter « Autre » avec un champ pour préciser</label>
-    <div class="grille-formulaire">
-      <div class="field"><label for="parcours-domaine">Domaine du parcours <span class="indice">(facultatif)</span></label><select id="parcours-domaine" name="domaine" ${SANS_GESTIONNAIRE}><option value="">Aucun</option>${domaines}</select></div>
-      <div class="field"><label for="parcours-contexte">Pourquoi vous demandez <span class="indice">(${echapper(prenom)} le lira)</span></label><input id="parcours-contexte" name="contexte" maxlength="${LONGUEURS.contexte}" ${SANS_GESTIONNAIRE}></div>
+    <div class="field"><label for="parcours-modele">Question</label><select id="parcours-modele" name="modele" ${SANS_GESTIONNAIRE}><option value="">Question libre</option>${modeles}</select></div>
+    <div class="parcours-apercu" data-zone-apercu hidden>
+      <p class="parcours-apercu-choix" data-apercu-choix></p>
+      <button type="button" class="btn btn-discret" data-parcours-modifier>Modifier</button>
+    </div>
+    <div class="parcours-detail" data-zone-detail>
+      <div class="field"><label for="parcours-titre" class="sr-only">Texte de la question</label><input id="parcours-titre" name="titre" maxlength="${LONGUEURS.titre}" placeholder="Votre question" aria-label="Texte de la question" required ${SANS_GESTIONNAIRE}></div>
+      <fieldset class="choix-groupe parcours-types"><legend>Type de réponse</legend><div class="choix-cases choix-ligne">${types}</div></fieldset>
+      <div class="field" data-zone-options><label for="parcours-options">Choix de réponse <span class="indice">(un par ligne)</span></label><textarea id="parcours-options" name="options" rows="5" ${SANS_GESTIONNAIRE}></textarea></div>
+      <label class="ligne-choix" data-zone-autre><input type="checkbox" name="autre" value="1" checked> Ajouter « Autre » avec un champ pour préciser</label>
+      <div class="grille-formulaire">
+        <div class="field"><label for="parcours-domaine"><span class="intitule">Domaine du parcours <span class="aide">Facultatif</span></span></label><select id="parcours-domaine" name="domaine" ${SANS_GESTIONNAIRE}><option value="">Aucun</option>${domaines}</select></div>
+        <div class="field"><label for="parcours-contexte">Pourquoi vous demandez <span class="indice">(${echapper(prenom)} le lira)</span></label><input id="parcours-contexte" name="contexte" maxlength="${LONGUEURS.contexte}" ${SANS_GESTIONNAIRE}></div>
+      </div>
     </div>
     <p class="field-error" id="parcours-composer-erreur" hidden></p>
     <div class="actions"><button type="submit" class="btn primary">Envoyer à ${echapper(prenom)}</button></div>
@@ -334,6 +336,7 @@ export function appliquerModele(form, modeleId) {
     champ("contexte").value = "";
     champ("domaine").value = "";
     basculerTypeComposer(form);
+    montrerDetailComposer(form, true);
     return null;
   }
   for (const radio of form.querySelectorAll("input[name=type]")) radio.checked = radio.value === modele.type;
@@ -344,7 +347,19 @@ export function appliquerModele(form, modeleId) {
   select.value = [...select.options].some((option) => option.value === modele.domaine) ? modele.domaine : "";
   champ("autre").checked = modele.autre;
   basculerTypeComposer(form);
+  // Un modèle remplit tout : on montre ses choix ; le détail s’ouvre au besoin, avec « Modifier ».
+  const apercu = form.querySelector("[data-apercu-choix]");
+  if (apercu) apercu.textContent = modele.type === "texte" ? "Réponse libre" : modele.options.map(([libelle]) => libelle).join(" · ");
+  montrerDetailComposer(form, false);
   return modele;
+}
+
+/** Montre le détail modifiable (question libre, ou « Modifier ») ou l’aperçu du modèle. */
+export function montrerDetailComposer(form, detail) {
+  const zone = form?.querySelector("[data-zone-detail]");
+  const apercu = form?.querySelector("[data-zone-apercu]");
+  if (zone) zone.hidden = !detail;
+  if (apercu) apercu.hidden = detail;
 }
 
 export function basculerTypeComposer(form) {
@@ -365,30 +380,28 @@ export function htmlPartage(personne) {
   return `<section class="panel parcours-reglage" aria-labelledby="parcours-partage-titre">
     <h2 id="parcours-partage-titre">Qui voit mon parcours</h2>
     ${lignes ? `<div class="choix-cases">${lignes}</div>` : `<p class="meta">Aucun organisme n’a d’accès actif. Votre parcours reste à vous.</p>`}
-    <p class="meta">Vous pouvez retirer un partage à tout moment. Ce qui a déjà été répondu reste dans votre dossier.</p>
   </section>`;
 }
 
 export function htmlDomainesSuivis(personne) {
   const suivis = (personne.parcours?.domainesSuivis) || domainesSuivis(personne).map((d) => d.id);
   const cases = DOMAINES.map((d) => `<label class="ligne-choix"><input type="checkbox" name="domaines" value="${echapper(d.id)}"${suivis.includes(d.id) ? " checked" : ""}> <span>${echapper(d.nom)}<span class="meta">${echapper(d.couvre)}</span></span></label>`).join("");
-  return `<details class="panel replie parcours-reglage">
-    <summary>Choisir les domaines suivis</summary>
-    <form class="replie-corps parcours-form" data-action="parcours-domaines" novalidate ${SANS_GESTIONNAIRE}>
-      <div class="choix-cases">${cases}</div>
-      <p class="field-error" id="parcours-domaines-erreur" hidden></p>
-      <div class="actions"><button type="submit" class="btn primary">Enregistrer</button></div>
-      <p class="meta">Un domaine retiré n’apparaît plus, ni pour vous ni pour l’équipe. Son historique est gardé.</p>
-    </form>
-  </details>`;
+  return `<section class="panel parcours-reglage" aria-label="Domaines suivis">${htmlFeuille({
+    id: "parcours-domaines-suivis",
+    titre: "Domaines suivis",
+    ouvrir: "Choisir les domaines suivis",
+    action: "parcours-domaines",
+    corps: `<div class="choix-cases">${cases}</div>
+      <p class="field-error" id="parcours-domaines-erreur" hidden></p>`,
+  })}</section>`;
 }
 
 export function htmlCartes(personne, options) {
-  return `<div class="parcours-grille">${domainesSuivis(personne).map((d) => htmlCarteDomaine(personne, d, options)).join("")}</div>`;
+  return `<div class="parcours-grille cartes-maconnerie">${domainesSuivis(personne).map((d) => htmlCarteDomaine(personne, d, options)).join("")}</div>`;
 }
 
 export function htmlPrincipes(lienEchelle) {
-  return `<p class="parcours-principes">Pas de note ni de pourcentage : un mot par domaine, qui peut avancer ou reculer. Aucun domaine n’en débloque un autre. <a href="${lienEchelle}">Sur quoi repose cette échelle</a></p>`;
+  return `<p class="parcours-principes"><a href="${lienEchelle}">Sur quoi repose cette échelle</a></p>`;
 }
 
 export const SOURCES = [
@@ -451,7 +464,7 @@ export function htmlEchelle(retour, role = "membre") {
     <section class="panel"><h2>Cinq stades, en mots simples</h2><ol class="parcours-legende-liste">${stades}</ol>
       <p class="meta">Un stade décrit la situation du moment, pas la personne. Il n’y a ni note ni pourcentage, et on n’additionne jamais les domaines.</p></section>
     <section class="panel"><h2>Quatre règles</h2><ul class="liste-claire">
-      <li>Rien ne change sans la personne. Une proposition de l’équipe attend son accord dans ses choix à faire.</li>
+      <li>Rien ne change sans la personne. Une proposition de l’équipe attend son accord dans ses actions à prendre.</li>
       <li>Un retour en arrière n’est pas un échec. Il reste dans la frise, sans couleur d’alerte.</li>
       <li>Aucun domaine n’en débloque un autre. Le logement, en particulier, ne dépend de rien (Logement d’abord).</li>
       <li>La personne choisit les domaines suivis et qui voit son parcours. Justice et consommation ne sont suivis que si elle les ajoute.</li>

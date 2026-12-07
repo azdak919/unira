@@ -2,7 +2,7 @@
    Aperçu compact du calendrier : ruban de la semaine et prochains rendez-vous. */
 
 import { echapper, formaterHeure } from "./texte.js";
-import { CHOIX, htmlCases } from "./choix.js";
+import { CHOIX, choixRappels, htmlCases } from "./choix.js";
 import { SANS_GESTIONNAIRE } from "./gestionnaires.js";
 
 const JOURS_LONGS = ["dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"];
@@ -147,10 +147,11 @@ function ligneRendezVous(rdv, aujourdhui, ouvert) {
 const ICONE_AJOUTER = `<svg class="icone-ajouter" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 6v12M6 12h12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>`;
 const ICONE_FERMER = `<svg class="icone-fermer" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>`;
 
-function formulaireRappel(aujourdhui, ouvert) {
+function formulaireRappel(aujourdhui, ouvert, organisme) {
   if (!ouvert) return "";
+  const rappels = choixRappels(organisme?.nom, organisme?.article);
   return `<form class="calendrier-ajout" id="rappel-accueil" data-action="rappel-accueil" novalidate ${SANS_GESTIONNAIRE}>
-    ${htmlCases({ nom: "categorie", legende: "Rappel", options: CHOIX.rappels })}
+    ${htmlCases({ nom: "categorie", legende: "Rappel", options: rappels })}
     <div class="calendrier-ajout-ligne">
       <div class="field"><label for="rappel-date">Date</label><input id="rappel-date" name="date" type="date" value="${echapper(aujourdhui)}" ${SANS_GESTIONNAIRE}></div>
       <div class="field"><label for="rappel-heure">Heure</label><input id="rappel-heure" name="heure" type="time" value="10:00" ${SANS_GESTIONNAIRE}></div>
@@ -166,7 +167,7 @@ export function heureActuelle(date = new Date()) {
   return formaterHeure(`${date.getHours()}:${String(date.getMinutes()).padStart(2, "0")}`);
 }
 
-export function htmlCalendrierApercu({ rendezvous, aujourdhui, etat, ancreAgenda = "#/membre/agenda", maintenant = new Date() }) {
+export function htmlCalendrierApercu({ rendezvous, aujourdhui, etat, ancreAgenda = "#/membre/agenda", maintenant = new Date(), organisme } = {}) {
   const courant = { ...etatCalendrierInitial(), ...(etat || {}) };
   const jours = semaineCivile(aujourdhui);
   const compte = new Map();
@@ -180,7 +181,7 @@ export function htmlCalendrierApercu({ rendezvous, aujourdhui, etat, ancreAgenda
     if (iso === aujourdhui) classes.push("aujourdhui");
     if (nombre) classes.push("a-rendez-vous");
     const presse = courant.portee === "jour" && courant.jour === iso;
-    return `<button type="button" class="${classes.join(" ")}" id="cal-jour-${iso}" data-cal-jour="${iso}" aria-pressed="${presse ? "true" : "false"}" aria-label="${echapper(libelleJour(iso, aujourdhui, nombre))}"><span class="calendrier-jour-nom">${echapper(JOURS_COURTS[date.utc.getUTCDay()])}</span><span class="calendrier-jour-num">${date.jour}</span></button>`;
+    return `<button type="button" class="${classes.join(" ")}" id="cal-jour-${iso}" data-cal-jour="${iso}" aria-pressed="${presse ? "true" : "false"}"><span class="sr-only">${echapper(libelleJour(iso, aujourdhui, nombre))}</span><span class="calendrier-jour-nom" aria-hidden="true">${echapper(JOURS_COURTS[date.utc.getUTCDay()])}</span><span class="calendrier-jour-num" aria-hidden="true">${date.jour}</span></button>`;
   }).join("");
   const liste = selectionRendezVous(rendezvous, aujourdhui, courant);
   const lignes = liste.map((rdv) => ligneRendezVous(rdv, aujourdhui, courant.detail === rdv.id)).join("");
@@ -208,6 +209,6 @@ export function htmlCalendrierApercu({ rendezvous, aujourdhui, etat, ancreAgenda
     </header>
     <div class="calendrier-ruban" role="group" aria-label="Semaine du ${echapper(libelleDate(debut, false))} au ${echapper(libelleDate(fin, false))}">${ruban}</div>
     ${corps}
-    ${formulaireRappel(aujourdhui, courant.ajout)}
+    ${formulaireRappel(aujourdhui, courant.ajout, organisme)}
   </section>`;
 }

@@ -16,6 +16,8 @@ const REGLES = {
   // Par compte, quelle que soit l’adresse IP : un attaquant qui change d’IP ne peut pas
   // essayer sans fin le même identifiant. Seuls les échecs comptent.
   compte: { max: 8, fenetre: 15 * 60 },
+  // NIP de l’application : refus comptés par appareil (identifiant signé du cookie), même si le cookie est rejoué.
+  "nip-appareil": { max: 5, fenetre: 60 * 60 },
   // Code de double authentification : 6 refus par quart d’heure, par adresse et par compte.
   code: { max: 6, fenetre: 15 * 60 },
   // Clé de double authentification demandée à l’inscription ou aux réglages.

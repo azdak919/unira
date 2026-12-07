@@ -84,7 +84,8 @@ test("le ruban montre les sept jours, teinte les jours occupés et la date du jo
   assert.match(html, /class="calendrier-date-jour" aria-label="Aujourd’hui : 3 décembre 2026"/);
   assert.match(html, /calendrier-gros-chiffre" aria-hidden="true">3</);
   assert.match(html, /<strong>jeudi<\/strong><span>décembre 2026<\/span>/);
-  assert.match(html, /<time class="calendrier-horloge" data-horloge aria-label="Heure : \d{1,2}\u00a0h\u00a0\d{2}">/);
+  assert.match(html, /<time class="calendrier-horloge" data-horloge aria-label="Heure : \d{1,2}\u00a0h(?:\u00a0\d{2})?">/);
+  assert.equal(heureActuelle(new Date(2026, 11, 4, 22, 0)), "22\u00a0h");
   assert.equal(heureActuelle(new Date(2026, 11, 4, 9, 5)), "9\u00a0h\u00a005");
   assert.doesNotMatch(boutonJour(html, "2026-12-01"), /a-rendez-vous/);
   const samedi = boutonJour(html, "2026-12-05");
@@ -182,7 +183,7 @@ test("un rappel ajouté dans la démo reste dans l’état local et réapparaît
   const etat = appliquerFiltreCalendrier(etatCalendrierInitial(), { type: "jour", jour: "2026-12-06" });
   const html = apercu(etat, resultat.personne.rendezvous);
   assert.match(html, /Rappel : passer au comptoir/);
-  assert.match(html, /11\u00a0h\u00a000/);
+  assert.match(html, />11\u00a0h</);
   assert.match(html, /Comptoir postal/);
   const ajout = appliquerFiltreCalendrier(etatCalendrierInitial(), { type: "ajout" });
   assert.equal(ajout.ajout, true);
@@ -261,20 +262,24 @@ test("le ruban fin et les heures restent alignés dans les deux thèmes", () => 
   assert.ok(contraste("#e7b4d8", "#241c22") >= 3);
 });
 
-test("accueil : le calendrier d’abord, puis les cartes ; Besoin d’aide bien visible dans la colonne de droite", () => {
+test("accueil : le calendrier d’abord, puis les cartes ; l’aide, le numéro et le courriel dans la colonne de droite", () => {
   const app = readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
   const accueil = app.slice(app.indexOf("function vueAccueil("), app.indexOf("function vueCourrielMembre"));
   const cal = accueil.indexOf("htmlCalendrierApercu(");
   const cartes = accueil.indexOf('class="cartes-action"');
   assert.ok(cal > 0 && cal < cartes);
   assert.match(accueil, /<a class="btn primary btn-aide" href="#\/membre\/support\/nouvelle">\$\{icone\("support"\)\}<span>Poser une question<\/span><\/a>/);
-  assert.match(accueil, /const secondaire = `<div class="accueil-col accueil-col-secondaire">\$\{banniere\}\$\{aide\}<\/div>`;/);
+  assert.doesNotMatch(accueil, /Quelques mots suffisent/);
+  assert.match(accueil, /const secondaire = `<div class="accueil-col accueil-col-secondaire">\$\{banniere\}\$\{aide\}\$\{faits\}<\/div>`;/);
+  assert.match(accueil, /<div class="accueil-calendrier">\$\{calendrier\}<\/div>/);
+  assert.match(accueil, /<div class="accueil-actions">/);
 });
 
-test("téléphone : l’aide passe sous les cartes, les choix à faire restent en haut", () => {
+test("téléphone : l’aide passe sous les cartes, les actions à prendre restent en haut", () => {
   const css = readFileSync(new URL("../css/unira.css", import.meta.url), "utf8");
   const regle = css.slice(css.lastIndexOf("@container contenu (max-width: 45.999rem)"));
-  assert.match(regle, /grid-template-areas: "banniere" "calendrier" "aide" "faits" "note";/);
+  assert.match(regle, /grid-template-areas: "banniere" "calendrier" "actions" "aide" "faits" "note";/);
   assert.match(regle, /\.accueil-col-secondaire \{ display: contents; \}/);
   assert.match(regle, /\.accueil-aide \{ grid-area: aide; \}/);
+  assert.match(regle, /\.faits \{ grid-area: faits; \}/);
 });

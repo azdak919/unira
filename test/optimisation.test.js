@@ -248,7 +248,7 @@ test("appel sur ordinateur : fenêtre non modale ; Quitter rapidement reste visi
   const { initialesAppel } = await import("../js/appel.js");
   const app = readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
   const css = readFileSync(new URL("../css/unira.css", import.meta.url), "utf8");
-  assert.match(app, /const flottant = window\.matchMedia\("\(min-width: 48rem\)"\)\.matches;/);
+  assert.match(app, /const flottant = window\.matchMedia\("\(min-width: 48rem\) and \(min-height: 32rem\)"\)\.matches;/);
   assert.match(app, /if \(flottant\) boite\.show\(\);\s*else boite\.showModal\(\);/);
   assert.match(css, /dialog\.appel-plein\.appel-flottant\[open\] \{\s*inset: auto/);
   assert.match(css, /body:has\(dialog\[open\]:modal\) \.quitter-rapidement/);

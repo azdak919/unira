@@ -98,7 +98,8 @@ test("sans cookie, un document redirige vers la connexion et un fichier reste fe
   assert.match(autres, /Tiers autorisé/);
   assert.match(autres, /limité aux seuls documents partagés avec lui/);
   assert.match(autres, /Direction d’organisme/);
-  assert.match(autres, /co-validation de la récupération à double clé/);
+  assert.match(autres, /Gestion des comptes intervenants et consultation des journaux d’accès\./);
+  assert.doesNotMatch(autres, /double clé|co-validation/);
   assert.match(autres, /Administration technique Unira/);
   assert.match(autres, /sans aucun accès au contenu des dossiers/);
   assert.match(autres, /On ne peut pas les choisir ici/);
@@ -170,9 +171,9 @@ test("le tiroir des normes est fermé sous la carte et explique chaque repère",
   const asvs = html.slice(html.indexOf(">OWASP ASVS<"), html.indexOf(">WCAG 2.1 AA<"));
   assert.match(asvs, /Cadre visé/);
   assert.match(asvs, /chiffrement des données en transit \(TLS\) et au repos/);
-  assert.match(asvs, /double clé/);
-  assert.match(asvs, /deux personnes de l’équipe devraient la co-valider/);
-  assert.match(asvs, /aucune personne, seule, ne puisse récupérer ni déverrouiller un dossier/);
+  assert.match(asvs, /un intervenant actif au dossier vérifie l’identité en personne/);
+  assert.match(asvs, /inscrite au journal que la personne consulte/);
+  assert.doesNotMatch(asvs, /double clé|co-valider/);
   assert.match(asvs, /ne gère pas d’argent/);
   assert.match(asvs, /dossier clinique/);
   assert.match(html, /Inter/);

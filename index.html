@@ -234,11 +234,9 @@
   <dialog id="prolonger-dialogue" class="prolonger-dialogue" role="alertdialog" aria-labelledby="prolonger-titre" aria-describedby="prolonger-texte">
     <form id="prolonger-form" novalidate autocomplete="off" data-bwignore="true" data-1p-ignore data-op-ignore data-lpignore="true" data-form-type="other">
       <h2 id="prolonger-titre">Toujours là&nbsp;?</h2>
-      <p id="prolonger-texte">Pour protéger vos informations, l’écran est masqué. La session se fermera dans <strong><time id="prolonger-restant">30 s</time></strong> si rien ne se passe.</p>
-      <p class="meta" id="prolonger-brouillons">Si la session se ferme, ce que vous écriviez sera effacé de cet appareil.</p>
+      <p id="prolonger-texte">Votre session va bientôt se fermer.</p>
       <div class="actions">
-        <button type="button" class="btn" id="prolonger-deconnecter">Se déconnecter</button>
-        <button type="submit" class="btn primary" id="prolonger-confirmer">Rester connecté</button>
+        <button type="submit" class="btn primary" id="prolonger-confirmer">Je suis là</button>
       </div>
     </form>
   </dialog>
@@ -275,7 +273,7 @@
         </div>
       </fieldset>
       <div class="field">
-        <label for="signalement-description">Description <span class="meta">(facultatif, sans renseignements personnels)</span></label>
+        <label for="signalement-description"><span class="intitule">Description <span class="aide">Facultatif</span></span></label>
         <textarea id="signalement-description" name="description" maxlength="500" rows="3" autocomplete="off" data-bwignore="true" data-1p-ignore data-op-ignore data-lpignore="true" data-form-type="other"></textarea>
       </div>
       <section class="signalement-pieces" aria-labelledby="signalement-pieces-titre">

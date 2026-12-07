@@ -75,8 +75,8 @@ function formPause(personne, aujourdhui) {
   return `<form class="sous-form" data-action="pause-compte" novalidate ${SANS_GESTIONNAIRE}>
     <input type="hidden" name="personne" value="${echapper(personne.id)}">
     <div class="grille-identite">
-      <div class="field"><label for="pause-motif-${echapper(personne.id)}">Motif <span class="meta">(facultatif)</span></label><select id="pause-motif-${echapper(personne.id)}" name="motif" ${SANS_GESTIONNAIRE}><option value="">—</option>${motifs}</select></div>
-      <div class="field"><label for="pause-fin-${echapper(personne.id)}">Fin prévue <span class="meta">(facultatif)</span></label><input id="pause-fin-${echapper(personne.id)}" name="finPrevue" type="date" min="${echapper(aujourdhui)}" ${SANS_GESTIONNAIRE}></div>
+      <div class="field"><label for="pause-motif-${echapper(personne.id)}"><span class="intitule">Motif <span class="aide">Facultatif</span></span></label><select id="pause-motif-${echapper(personne.id)}" name="motif" ${SANS_GESTIONNAIRE}><option value="">—</option>${motifs}</select></div>
+      <div class="field"><label for="pause-fin-${echapper(personne.id)}"><span class="intitule">Fin prévue <span class="aide">Facultatif</span></span></label><input id="pause-fin-${echapper(personne.id)}" name="finPrevue" type="date" min="${echapper(aujourdhui)}" ${SANS_GESTIONNAIRE}></div>
     </div>
     <span class="field-error" id="erreur-pause-${echapper(personne.id)}" hidden></span>
     <div class="actions"><button type="button" class="btn" data-compte-fermer>Annuler</button><button class="btn primary" type="submit">Mettre en pause</button></div>

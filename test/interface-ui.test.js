@@ -124,7 +124,7 @@ test("les formulaires québécois vérifiés et les demandes d’accès sont en 
   assert.match(FORMULAIRES_QC.map((fiche) => `${fiche.delai} ${fiche.sansAdresse}`).join("\n"), /45 jours/);
   assert.match(FORMULAIRES_QC.map((fiche) => fiche.delai).join("\n"), /38,50 \$/);
   assert.match(app, /rel="noopener noreferrer"/);
-  assert.match(app, /Aucun canal n’est obligatoire/);
+  assert.doesNotMatch(app, /Aucun canal n’est obligatoire/);
   const mathieu = trouverPersonne(personnesInitiales(scenario), "mathieu");
   const attente = mathieu.acces.filter((acces) => acces.statut === "en-attente");
   assert.equal(attente.length, 2);
@@ -242,12 +242,13 @@ test("le survol est réservé aux pointeurs précis et les transitions restent c
   assert.match(css, /--ombre-panneau:/);
   assert.match(css, /--ombre-dialogue:/);
   assert.match(css, /\.admin-cadre \{[^}]*height:\s*100dvh/);
+  assert.doesNotMatch(css, /body:has\(\.admin-cadre\) \{[^}]*padding-bottom:\s*var\(--reserve-quitter\)/);
   assert.doesNotMatch(css, /height:\s*calc\(100dvh - var\(--reserve-quitter\)\)/);
   assert.match(css, /scroll-padding-bottom: var\(--reserve-quitter\)/);
   assert.match(css, /\.faits \{[^}]*grid-template-columns:\s*repeat\(2,\s*minmax\(0,\s*1fr\)\)/);
   assert.match(css, /@media \(min-width: 60rem\) \{[\s\S]*\.faits \{[^}]*grid-template-columns:\s*repeat\(2,\s*minmax\(0,\s*1fr\)\)/);
   assert.match(css, /\.accueil-grille > \.acces-apercu \{[^}]*grid-column:\s*1 \/ -1/);
-  assert.match(css, /@media \(min-width: 48rem\) \{[\s\S]*\.telephone-corps \{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\)\s*minmax\(16rem,\s*22rem\)/);
+  assert.match(css, /@media \(min-width: 48rem\) and \(min-height: 32rem\) \{[\s\S]*\.telephone-corps \{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\)\s*minmax\(16rem,\s*22rem\)/);
   assert.doesNotMatch(css, /\.telephone-haut/);
   assert.match(css, /\.vue-switch button \{[\s\S]*border-radius: var\(--rayon-pilule\)/);
   assert.match(css, /\.vue-switch \{[\s\S]*overflow: hidden/);
@@ -282,7 +283,8 @@ test("l’aide généralisée ouvre tout, et le retrait garde les rendez-vous", 
   const donne = donnerAideGeneralisee(personnes, "mathieu", moment);
   assert.equal(donne.ok, true);
   assert.equal(donne.personne.aideGeneralisee.actif, true);
-  assert.equal(donne.personne.aideGeneralisee.duree, "Jusqu’à ce que vous le retiriez");
+  assert.equal(donne.personne.aideGeneralisee.duree, "1 an");
+  assert.ok(donne.personne.aideGeneralisee.dateFin, "l’aide généralisée a une fin, comme tout accès");
   assert.equal(donne.personne.consentements.partage, true);
   assert.equal(donne.personne.documents.every((document) => document.partage), true);
   assert.equal(donne.personne.rendezvous.every((rdv) => rdv.partageEquipe), true);
@@ -315,7 +317,8 @@ test("l’écran Accès explique la demande et confirme le retrait deux fois", (
   assert.match(app, /Aide généralisée/);
   assert.match(app, /data-ouvrir-retrait>Retirer les accès/);
   assert.doesNotMatch(app, /Ce qui attend votre accord, et qui voit quoi|Oui ou non\. Vous pouvez changer d’avis plus tard/);
-  assert.match(app, />À décider</);
+  assert.match(app, /id="a-decider" aria-label="Actions à prendre"/);
+  assert.doesNotMatch(app, /<h2>(Choix à faire|À décider)<\/h2>/);
   assert.match(app, />Qui voit quoi</);
   assert.match(app, /Plus de réglages/);
   assert.match(app, />Accepter</);
@@ -328,4 +331,10 @@ test("l’écran Accès explique la demande et confirme le retrait deux fois", (
   assert.match(cartes, /Accepter/);
   assert.match(cartes, /Refuser/);
   assert.match(app, /if \(!caseCompris\.checked\) return/);
+});
+
+test("Usagers : « À traiter » d’abord, puis l’ordre alphabétique", () => {
+  const bloc = app.slice(app.indexOf("function usagersFiltres"), app.indexOf("function htmlListeUsagers"));
+  assert.match(bloc, /aTraiter: elementsAFaire\(personne\)\.length > 0/);
+  assert.match(bloc, /Number\(b\.aTraiter\) - Number\(a\.aTraiter\) \|\| nomComplet\(a\.personne\)\.localeCompare/);
 });

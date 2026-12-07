@@ -32,7 +32,6 @@ export const DOMAINES = [
     id: "logement",
     nom: "Logement",
     couvre: "Un endroit à soi, sûr, et les moyens de le garder.",
-    note: "Le logement ne dépend d’aucun autre domaine (Logement d’abord).",
     etapes: {
       1: ["Trouver où dormir ce soir : refuge, hébergement d’urgence ou une personne de confiance.", "Demander un logement tout de suite : aucune autre étape n’est exigée avant."],
       2: ["Dire ce que vous voulez comme logement : quartier, loyer, avec ou sans colocation.", "Regarder les options : HLM, logement communautaire, supplément au loyer."],
@@ -128,7 +127,7 @@ export const DOMAINES = [
   {
     id: "consommation",
     nom: "Consommation",
-    couvre: "Alcool, drogues, jeu. Seulement si vous voulez en parler.",
+    couvre: "Alcool, drogues, jeu.",
     note: "Aucune étape ici n’est demandée pour un logement ou une aide.",
     etapes: {
       1: ["Réduire les risques tout de suite : matériel neuf, naloxone, ne pas consommer seul."],
@@ -464,7 +463,7 @@ function auteurValide(auteur) {
   return auteur && texte(auteur.nom, 80) && texte(auteur.organisme, 120);
 }
 
-/** L’intervenant envoie une question. Elle apparaît dans les choix à faire de la personne. */
+/** L’intervenant envoie une question. Elle apparaît dans les actions à prendre de la personne. */
 export function envoyerQuestion(personnes, personneId, champs, moment, auteur) {
   const personne = trouver(personnes, personneId);
   if (!personne) return { ok: false, erreur: "personne" };

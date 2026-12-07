@@ -49,7 +49,7 @@ test("onglet Messagerie vocale : nouveaux en premier, lecture, Rappeler, Supprim
 test("branchements : route, touche 1, Appeler, exemples de la démo", () => {
   const app = readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
   const telephone = readFileSync(new URL("../js/telephone.js", import.meta.url), "utf8");
-  assert.match(telephone, /aria-label="1, boîte vocale"/);
+  assert.match(telephone, /<span class="sr-only">1, boîte vocale<\/span>/);
   assert.match(app, /if \(composeBoiteVocale\(numeroCompose, membreDemo\(\)\?\.numero\)\) \{/);
   assert.match(app, /etatTelephone\(id, suite\)\.onglet === "messagerie"/);
   assert.match(app, /location\.hash = `\$\{ROUTE_TELEPHONE\}\/boite-vocale`;/);

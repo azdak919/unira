@@ -60,7 +60,7 @@ for (const [largeur, hauteur] of [[412, 4600], [320, 5600]]) {
     const etiquette = `${largeur}-${theme === "dark" ? "sombre" : "clair"}`;
     // ---- usager : Accès
     {
-      const { contexte, page } = await ouvrir(largeur, hauteur, theme, "membre/acces");
+      const { contexte, page } = await ouvrir(largeur, hauteur, theme, "membre/actions");
       const texte = await page.locator("#admin-main").innerText();
       verifier(!/Ce qui attend votre accord|Oui ou non|Vous pouvez changer d’avis|Vous pouvez tout arrêter/.test(texte), `${etiquette} usager : aucun texte explicatif`);
       const cartes = page.locator("#a-decider .acces-carte-modules");
@@ -97,9 +97,10 @@ for (const [largeur, hauteur] of [[412, 4600], [320, 5600]]) {
 
 // ---- parcours : accepter, retirer un module, équipe, journal filtré
 {
-  const { contexte, page } = await ouvrir(412, 4600, "dark", "membre/acces");
+  const { contexte, page } = await ouvrir(412, 4600, "dark", "membre/actions");
   await page.locator("#acces-acces-quai [data-equipe-acces]").uncheck();
   await page.locator("#acces-acces-quai [data-acces-action=autoriser]").click();
+  await page.evaluate(() => { location.hash = "#/membre/acces"; });
   await page.waitForSelector("#qui-voit-quoi-resume #acces-acces-quai");
   const carte = page.locator("#qui-voit-quoi-resume #acces-acces-quai");
   verifier(await carte.locator("[data-equipe-acces]").isChecked() === false, "accepter garde l’équipe décochée");
@@ -119,7 +120,7 @@ for (const [largeur, hauteur] of [[412, 4600], [320, 5600]]) {
   const { contexte, page } = await ouvrir(412, 4600, "dark", "intervenant/personnes/alexis");
   const form = page.locator("#form-consentement");
   verifier(await form.locator("[data-acces-equipe]").isChecked(), "intervenant : équipe cochée par défaut");
-  verifier(/Équipe de Maison des Berges/.test(await form.innerText()), "intervenant : libellé de l’équipe");
+  verifier(/Équipe de la Maison des Berges/.test(await form.innerText()), "intervenant : libellé de l’équipe");
   verifier(await form.locator("input[data-acces-standard]").count() === 7, "intervenant : sept modules");
   await capture(page, "intervenant-demande-412-sombre");
   await contexte.close();

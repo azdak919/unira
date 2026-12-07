@@ -94,6 +94,13 @@ function corpsCourriel(texte) {
   return `<div class="corps-courriel">${blocs.map((bloc) => `<p>${echapper(bloc).replace(/\n/g, "<br>")}</p>`).join("")}</div>`;
 }
 
+// Message automatisé d’Unira : un bouton mène à l’écran de renouvellement.
+function lienCourriel(courriel) {
+  const lien = courriel?.lien;
+  if (!lien?.href || !/^#\//.test(lien.href)) return "";
+  return `<p class="corps-courriel-action"><a class="btn primary" href="${echapper(lien.href)}">${echapper(lien.libelle || "Ouvrir")}</a></p>`;
+}
+
 function champCourriel(libelle, valeur) {
   return `<p><span class="champ-libelle">${libelle}</span> <span class="champ-valeur">${valeur}</span></p>`;
 }
@@ -290,7 +297,7 @@ export function htmlCourriel(personne, etat) {
     ? filtreBrouillons(personne.brouillons, etat.recherche).map((item) => ligneBrouillon(item, item.id === etat.composition?.brouillonId)).join("")
     : filtrerCourriels(courriels, dossier, etat.recherche).map((courriel) => ligneCourriel(courriel, courriel.id === choisi?.id && !etat.composition)).join("");
   const vide = { brouillons: "Aucun brouillon.", corbeille: "La corbeille est vide.", envoyes: "Aucun courriel envoyé." }[dossier]
-    || (estDossierPerso(dossier) ? "Ce dossier est vide. Ouvrez un courriel, puis choisissez « Déplacer vers »." : "Aucun courriel.");
+    || (estDossierPerso(dossier) ? "Ce dossier est vide." : "Aucun courriel.");
   let panneau = `<p class="empty-state">Choisissez un courriel.</p>`;
   if (etat.composition) panneau = formulaireCourriel(personne, etat.composition, choisi);
   else if (etat.id && !choisi) panneau = `<p class="notice">Ce courriel n’est pas dans la démo.</p>`;
@@ -299,7 +306,7 @@ export function htmlCourriel(personne, etat) {
       const titre = courriel.id === choisi.id ? "h2" : "h3";
       const de = `<strong>${echapper(courriel.auteurNom)}</strong> ${formaterAdresse(courriel.expediteur)}`;
       const quand = formaterDateLongue(courriel.date, courriel.heure) || formaterMoment(courriel.date, courriel.heure);
-      return `<article class="courriel-message" id="courriel-${echapper(courriel.id)}"><header class="entete-courriel"><${titre}><span class="champ-libelle">Objet</span> <span class="champ-valeur">${echapper(courriel.objet)}</span></${titre}>${champCourriel("De", de)}${champCourriel("À", formaterAdresse(courriel.destinataire))}${champCourriel("Date", `<time datetime="${echapper(courriel.date)}T${echapper(courriel.heure)}">${echapper(quand)}</time>`)}</header>${corpsCourriel(courriel.texte)}${piecesJointes(courriel.pieces)}</article>`;
+      return `<article class="courriel-message" id="courriel-${echapper(courriel.id)}"><header class="entete-courriel"><${titre}><span class="champ-libelle">Objet</span> <span class="champ-valeur">${echapper(courriel.objet)}</span></${titre}>${champCourriel("De", de)}${champCourriel("À", formaterAdresse(courriel.destinataire))}${champCourriel("Date", `<time datetime="${echapper(courriel.date)}T${echapper(courriel.heure)}">${echapper(quand)}</time>`)}</header>${corpsCourriel(courriel.texte)}${lienCourriel(courriel)}${piecesJointes(courriel.pieces)}</article>`;
     }).join("");
     const avisCorbeille = choisi.corbeille ? `<p class="notice">Ce courriel est dans la corbeille.</p>` : "";
     panneau = `<div class="courriel-fil"><div class="courriel-retour"><a href="#/membre/messages/courriel">Retour aux courriels</a><div class="actions courriel-actions">${actionsLecture(choisi)}</div>${formulaireDeplacer(personne, choisi)}</div>${avisCorbeille}${fil}</div>`;
@@ -463,7 +470,7 @@ function messageMateriel(personne, courriel) {
         </details>
       </div>
     </header>
-    ${corpsCourriel(courriel.texte)}${piecesMateriel(courriel.pieces)}
+    ${corpsCourriel(courriel.texte)}${lienCourriel(courriel)}${piecesMateriel(courriel.pieces)}
   </article>`;
 }
 
@@ -719,7 +726,7 @@ export function htmlPlanifier(role, personneId = "") {
     <h2>Planifier une rencontre</h2>
     ${personne}
     ${htmlCases({ nom: "categorie", legende: "Type de rencontre", options: CHOIX.rencontres, obligatoire: false })}
-    <div class="field"><label for="rdv-objet">Titre <span class="meta">(facultatif si un type est coché)</span></label><input id="rdv-objet" name="objet" maxlength="120" ${SANS_GESTIONNAIRE}></div>
+    <div class="field"><label for="rdv-objet"><span class="intitule">Titre <span class="aide">Facultatif</span></span></label><input id="rdv-objet" name="objet" maxlength="120" ${SANS_GESTIONNAIRE}></div>
     <div class="grille-formulaire">
       <div class="field"><label for="rdv-date">Date</label><input id="rdv-date" name="date" type="date" ${SANS_GESTIONNAIRE}></div>
       <div class="field"><label for="rdv-heure">Heure</label><input id="rdv-heure" name="heure" type="time" value="10:00" ${SANS_GESTIONNAIRE}></div>
