@@ -278,3 +278,20 @@ jobs:
 
       - name: Vérifier la sonnerie, le haut-parleur et le test audio sur un Pixel
         run: node e2e/appel-audio.mjs
+
+  repertoire-211:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Récupérer le code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Installer Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+
+      - name: Installer Playwright
+        run: npm install --no-save --no-package-lock playwright@1.65.2 && npx playwright install chromium --with-deps
+
+      - name: Vérifier le répertoire du 211 dans Près d’ici
+        run: node e2e/repertoire-211.mjs

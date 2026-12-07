@@ -1,0 +1,218 @@
+/* Démo Unira — AGPL-3.0-or-later. Copyright (C) 2026 Charles Tison.
+   Répertoire du 211 dans Près d’ici : lecture des pages, import D1, route protégée, affichage.
+   Les pages ci-dessous sont fictives : elles imitent seulement la structure d’OpenCIOC. */
+
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { DatabaseSync } from "node:sqlite";
+import test from "node:test";
+
+import { onRequest } from "../functions/_middleware.js";
+import { lireRepertoire211 } from "../functions/lib/ressources-211.js";
+import {
+  ATTRIBUTION_211,
+  dateIso,
+  decoder,
+  estPresDeQuebec,
+  ficheUtile,
+  lireFiche,
+  lireListe,
+  sqlImport,
+} from "../scripts/ressources-211/analyse.js";
+import { carte211, decouperTelephone, filtrer211 } from "../js/repertoire-211.js";
+import { avecCaptcha } from "./aide-captcha.js";
+
+const ORIGINE = "https://unira.exemple";
+
+function ligneListe({ num, nom, ville, lat, lon }) {
+  const info = lat == null
+    ? `{&quot;num&quot;: &quot;${num}&quot;}`
+    : `{&quot;num&quot;: &quot;${num}&quot;, &quot;latitude&quot;: &quot;${String(lat).replace(".", ",")}&quot;, &quot;longitude&quot;: &quot;${String(lon).replace(".", ",")}&quot;, &quot;mappin&quot;: 1}`;
+  return `<tr valign="top" data-facets="{}">
+    <td class="MobileShowField"><h3><a class="DetailsLink" data-num="${num}" id="details_link_${num}" href="/record/${num}?Number=0">${nom}</a></h3></td>
+    <td id="map_column_${num}" class="MapColumn MobileHideField"><a class="MapLink" id="map_link_${num}" href="javascript:void(0);" data-num="${num}" data-info="${info}"></a></td><td ><a class="DetailsLink" data-num="${num}" href="/record/${num}?Number=0">${num}</a></td><td class="MobileHideField">${nom}</td><td >${ville}</td>
+    <td >Description fictive</td><td >418-555-0100</td></tr>`;
+}
+
+const LISTE = `<table>${[
+  { num: "QBC0001", nom: "Cuisine fictive du Centre", ville: "1-2- Saint-Roch (Quartier)", lat: 46.8155, lon: -71.2260 },
+  { num: "QBC0002", nom: "Garde-manger d&#39;exemple", ville: "Sainte-Claire", lat: 46.598783, lon: -70.868896 },
+  { num: "QBC0003", nom: "Dépannage sans carte", ville: "6-1- Lairet (Quartier)", lat: null, lon: null },
+  { num: "QBC0001", nom: "Doublon", ville: "Québec", lat: 46.8, lon: -71.2 },
+].map(ligneListe).join("")}</table>`;
+
+const FICHE = `<html><head><title>Cuisine fictive du Centre</title></head><body>
+  <div class="RecordDetailsHeader TitleBox"><div class="row"><div class="col-sm-12"><h2>Cuisine fictive du Centre</h2></div></div></div>
+  <div class="col-sm-4 col-md-3 record-details-admin-fields"><strong>Dernière mise à jour complète :</strong>
+    <span class="NoWrap">3 déc 2026</span></div>
+  <table>
+    <tr><td class="field-label-cell">Adresse et carte</td>
+      <td class="field-data-cell"><div class="address-mapped">12, rue de l&#39;Exemple<br>Québec, QC     G1K 0A1<br>&nbsp;<br><a href="http://maps.google.ca/">Visualiser la carte Google</a></div><div id="map_canvas" class="NotVisible DetailsMapCanvas" latitude="46.8155000" longitude="-71.2260000"></div></td>
+    </tr>
+    <tr><td class="field-label-cell">Transport en commun</td><td class="field-data-cell">Autobus 800 * arrêt Saint-Joseph</td></tr>
+    <tr><td class="field-label-cell">Tél. de bureau</td><td class="field-data-cell">418-555-0100</td></tr>
+    <tr><td class="field-label-cell">Clientèle desservie</td><td class="field-data-cell">Âges : 18 an(s) et plus&nbsp;<br>&nbsp;<br>Personnes à faible revenu * personnes seules</td></tr>
+    <tr><td class="field-label-cell">Modalité de demande et documents</td><td class="field-data-cell">Sans rendez-vous<br>Preuve de résidence <script>alert(1)</script></td></tr>
+    <tr><td class="field-label-cell">Frais</td><td class="field-data-cell">Gratuit</td></tr>
+    <tr><td class="field-label-cell">Heures d'ouverture</td><td class="field-data-cell">Lun-ven 11 h 30-13 h</td></tr>
+  </table></body></html>`;
+
+function emballerSqlite(db) {
+  return {
+    prepare(sql) {
+      const fabriquer = (params) => ({
+        bind(...nouveaux) { return fabriquer(nouveaux); },
+        async run() { const info = db.prepare(sql).run(...params); return { success: true, meta: { changes: info.changes } }; },
+        async first() { return db.prepare(sql).get(...params) ?? null; },
+        async all() { return { results: db.prepare(sql).all(...params) }; },
+      });
+      return fabriquer([]);
+    },
+  };
+}
+
+test("la liste du 211 donne numéro, nom, ville et coordonnées, sans doublon", () => {
+  const liste = lireListe(LISTE);
+  assert.deepEqual(liste.map((d) => d.num), ["QBC0001", "QBC0002", "QBC0003"]);
+  assert.equal(liste[1].nom, "Garde-manger d'exemple");
+  assert.equal(liste[0].ville, "1-2- Saint-Roch (Quartier)");
+  assert.equal(liste[0].lat, 46.8155);
+  assert.equal(liste[2].lat, null);
+});
+
+test("seules les ressources proches de Québec sont gardées ; sans coordonnées, le quartier décide", () => {
+  const [centre, loin, sansCoord] = lireListe(LISTE);
+  assert.equal(estPresDeQuebec(centre, 12), true);
+  assert.equal(estPresDeQuebec(loin, 12), false);
+  assert.equal(estPresDeQuebec(sansCoord, 12), true);
+  assert.equal(estPresDeQuebec({ ville: "Granby", lat: null, lon: null }, 12), false);
+});
+
+test("une fiche du 211 devient une ressource d’Unira, texte brut seulement", () => {
+  const fiche = lireFiche(FICHE, "QBC0001", "Aide alimentaire");
+  assert.equal(fiche.id, "211-QBC0001");
+  assert.equal(fiche.nom, "Cuisine fictive du Centre");
+  assert.equal(fiche.lieu, "12, rue de l'Exemple, Québec, QC G1K 0A1");
+  assert.equal(fiche.telephone, "418-555-0100");
+  assert.equal(fiche.horaire, "Lun-ven 11 h 30-13 h");
+  assert.equal(fiche.public, "Âges : 18 an(s) et plus. Personnes à faible revenu ; personnes seules");
+  assert.equal(fiche.apporter, "Sans rendez-vous. Preuve de résidence");
+  assert.equal(fiche.maj, "2026-12-03");
+  assert.equal(fiche.url, "https://www.211quebecregions.ca/record/QBC0001");
+  assert.equal(fiche.lat, 46.8155);
+  assert.equal(fiche.acces, "Autobus 800 ; arrêt Saint-Joseph");
+  assert.equal(fiche.avis, "");
+  assert.equal(ficheUtile(fiche), true);
+  assert.equal(lireFiche(FICHE, "QBC0001", "Aide alimentaire", "Cuisine fictive du Centre, point de service Est").nom, "Cuisine fictive du Centre, point de service Est");
+  assert.equal(lireFiche(FICHE, "QBC0001", "Aide alimentaire", "Autre nom").nom, "Cuisine fictive du Centre");
+  assert.equal(ficheUtile(lireFiche("<html></html>", "QBC0009", "Logement")), false);
+});
+
+test("entités HTML et dates françaises", () => {
+  assert.equal(decoder("l&#39;&Eacute;t&#233; &amp; &nbsp;x"), "l'&Eacute;té &  x");
+  assert.equal(dateIso("15 sept 2025"), "2025-09-15");
+  assert.equal(dateIso("1 août 2026"), "2026-08-01");
+  assert.equal(dateIso("bientôt"), "");
+});
+
+test("l’import SQL remplace le répertoire dans D1, apostrophes comprises, et la route le relit", async () => {
+  const db = new DatabaseSync(":memory:");
+  const env = { UNIRA_DB: emballerSqlite(db) };
+  assert.deepEqual(await lireRepertoire211(env), { disponible: false, ressources: [] });
+
+  db.exec(readFileSync(new URL("../schema/012_ressources_211.sql", import.meta.url), "utf8"));
+  db.exec("INSERT INTO ressources_211 VALUES ('ANC0001', 'Logement', 'Ancienne', '{}')");
+  const fiche = lireFiche(FICHE, "QBC0001", "Aide alimentaire");
+  const repertoire = { attribution: ATTRIBUTION_211, genere_le: "2026-12-07T08:00:00.000Z", ressources: [fiche, { ...fiche, num: "QBC0004", id: "211-QBC0004", nom: "L'Autre'); DROP TABLE ressources_211;--", url: "https://www.211quebecregions.ca/record/QBC0004" }] };
+  db.exec(sqlImport(repertoire));
+
+  const lu = await lireRepertoire211(env);
+  assert.equal(lu.disponible, true);
+  assert.equal(lu.genere_le, "2026-12-07T08:00:00.000Z");
+  assert.equal(lu.attribution, ATTRIBUTION_211);
+  assert.deepEqual(lu.ressources.map((r) => r.nom).sort(), ["Cuisine fictive du Centre", "L'Autre'); DROP TABLE ressources_211;--"]);
+  assert.equal("lat" in lu.ressources[0], false);
+});
+
+test("la route n’accepte pas un lien hors du 211 glissé dans D1", async () => {
+  const db = new DatabaseSync(":memory:");
+  db.exec(readFileSync(new URL("../schema/012_ressources_211.sql", import.meta.url), "utf8"));
+  const piege = { nom: "Piège", categorie: "Logement", url: "javascript:alert(1)" };
+  db.prepare("INSERT INTO ressources_211 VALUES (?, ?, ?, ?)").run("QBC0005", "Logement", "Piège", JSON.stringify(piege));
+  const lu = await lireRepertoire211({ UNIRA_DB: emballerSqlite(db) });
+  assert.equal(lu.disponible, false);
+  assert.equal(lu.ressources.length, 0);
+});
+
+async function appel(chemin, { env, cookie = "", champs, method = "GET" } = {}) {
+  const options = await avecCaptcha(chemin, { env, champs, method }, env);
+  const entetes = new Headers({ Origin: ORIGINE });
+  if (cookie) entetes.set("Cookie", cookie);
+  let body;
+  if (options.champs) {
+    body = new URLSearchParams(options.champs);
+    entetes.set("Content-Type", "application/x-www-form-urlencoded");
+  }
+  const request = new Request(`${ORIGINE}${chemin}`, { method: options.method || method, headers: entetes, body });
+  return onRequest({ request, env, next: async () => new Response("demo ouverte"), waitUntil: () => {} });
+}
+
+test("/api/ressources-211 demande une connexion, puis sert le répertoire en JSON sans cache", async () => {
+  const db = new DatabaseSync(":memory:");
+  db.exec(sqlImport({ attribution: ATTRIBUTION_211, genere_le: "2026-12-07T08:00:00.000Z", ressources: [lireFiche(FICHE, "QBC0001", "Aide alimentaire")] }));
+  const env = { DEMO_USER: "porte-demo", DEMO_PASS: "phrase-secrete-de-demonstration", UNIRA_DB: emballerSqlite(db) };
+
+  const anonyme = await appel("/api/ressources-211", { env });
+  assert.equal(anonyme.status, 401);
+
+  const entree = await appel("/connexion", { env, method: "POST", champs: { identifiant: env.DEMO_USER, mot_de_passe: env.DEMO_PASS, espace: "membre" } });
+  const cookie = (entree.headers.get("set-cookie") || "").split(";")[0];
+  assert.ok(cookie);
+  const reponse = await appel("/api/ressources-211", { env, cookie });
+  assert.equal(reponse.status, 200);
+  assert.match(reponse.headers.get("cache-control"), /no-store/);
+  const corps = await reponse.json();
+  assert.equal(corps.disponible, true);
+  assert.equal(corps.ressources[0].nom, "Cuisine fictive du Centre");
+
+  const ecriture = await appel("/api/ressources-211", { env, cookie, method: "POST" });
+  assert.equal(ecriture.status, 405);
+});
+
+test("la carte du 211 échappe tout, cite la source et garde les boutons Copier", () => {
+  const html = carte211({
+    nom: "<img src=x onerror=alert(1)>", categorie: "Logement", horaire: "Lun 9 h", telephone: "418-555-0100 poste 2",
+    lieu: "1, rue Fictive, Québec", acces: "Autobus 800", avis: "Fermé le 25 décembre", public: "Adultes", apporter: "", frais: "", maj: "2026-12-03",
+    url: "https://www.211quebecregions.ca/record/QBC0001",
+  });
+  assert.doesNotMatch(html, /<img/);
+  assert.match(html, /href="tel:\+14185550100"/);
+  assert.match(html, />418 555-0100<\/a> poste 2/);
+  assert.match(html, /data-copier="418 555-0100"/);
+  assert.match(html, /data-copier="1, rue Fictive, Québec"/);
+  assert.match(html, /Fiche du 211 à jour le 2026-12-03/);
+  assert.match(html, /href="https:\/\/www\.211quebecregions\.ca\/record\/QBC0001" rel="noopener noreferrer"/);
+  assert.doesNotMatch(html, /Comment faire/);
+  assert.match(html, /<dt>S’y rendre<\/dt><dd>Autobus 800<\/dd>/);
+  assert.match(html, /<dt>À savoir<\/dt><dd>Fermé le 25 décembre<\/dd>/);
+});
+
+test("la recherche ignore accents et majuscules, et filtre par catégorie", () => {
+  const ressources = [
+    { nom: "Dépannage Saint-Roch", categorie: "Aide alimentaire", lieu: "Québec", public: "", secteurs: "" },
+    { nom: "Maison d'hébergement", categorie: "Logement", lieu: "Limoilou, Québec", public: "Femmes", secteurs: "" },
+  ];
+  assert.deepEqual(filtrer211(ressources, "depannage", "").map((r) => r.nom), ["Dépannage Saint-Roch"]);
+  assert.deepEqual(filtrer211(ressources, "LIMOILOU femmes", "").map((r) => r.nom), ["Maison d'hébergement"]);
+  assert.deepEqual(filtrer211(ressources, "", "Logement").map((r) => r.nom), ["Maison d'hébergement"]);
+  assert.equal(filtrer211(ressources, "", "").length, 2);
+});
+
+test("le numéro est séparé de son libellé et de son poste", () => {
+  assert.deepEqual(decouperTelephone("Aide alimentaire - famille 418-641-0050 poste 227"), {
+    libelle: "Aide alimentaire - famille", numero: "418 641-0050", poste: "poste 227", href: "tel:+14186410050",
+  });
+  assert.deepEqual(decouperTelephone("(418) 555-0100"), { libelle: "", numero: "418 555-0100", poste: "", href: "tel:+14185550100" });
+  assert.equal(decouperTelephone("Par courriel seulement").numero, "");
+  assert.match(carte211({ nom: "X", categorie: "Logement", telephone: "Par courriel seulement", url: "https://www.211quebecregions.ca/record/QBC0001" }), /<dt>Téléphone<\/dt><dd>Par courriel seulement<\/dd>/);
+});

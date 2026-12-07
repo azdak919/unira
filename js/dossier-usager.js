@@ -19,7 +19,7 @@ export const PARTIES_DOSSIER = [
 ];
 
 /** Anciennes entrées transversales du menu : sans usager choisi, elles ramènent au choix. */
-export const VUES_SANS_USAGER = ["agenda", "notes", "acces", "papiers", "pres", "courriel", "documents", "courrier", "demarches", "perte", "parcours"];
+export const VUES_SANS_USAGER = ["agenda", "notes", "acces", "papiers", "courriel", "documents", "courrier", "demarches", "perte", "parcours"];
 
 /** Onglets de « Courrier et documents » : [id, module requis]. */
 export const ONGLETS_PAPIERS = [
