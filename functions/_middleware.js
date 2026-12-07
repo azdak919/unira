@@ -8,6 +8,7 @@ import { balayerComptes } from "./lib/cycle-comptes.js";
 import { CHEMIN_CODE_COMPTOIR, CHEMIN_CODE_REINITIALISATION, CHEMIN_CONFIRMATION, CHEMIN_REINITIALISATION, demanderOubli, reinitialiserParCode, reinitialiserParLien, annulerChangement, confirmationRequise, confirmerLien, courrielConfirme, demanderChangement, emettreLien, liensDemoParCompte, renvoyerLien } from "./lib/confirmation-courriel.js";
 import { appliquerActionAdmin } from "./lib/admin-actions.js";
 import { DUREE_APPAREIL_SECONDES, ESSAIS_NIP_MAX, NOM_COOKIE_APPAREIL, essaisRestants, formeNip, raisonNipRefuse } from "./lib/appareil.js";
+import { appareilDuJeton, avertirNouvelAppareil, creerAppareil, lireValeurCookieAppareil, nipRemplaceCode, noterAppareil, revoquerAppareil, valeurCookieAppareil, verifierNipAppareil, villeApproximative } from "./lib/appareils.js";
 import { htmlEspaceAdmin } from "./lib/admin-page.js";
 import { creerDefi, verifierSolution } from "./lib/altcha.js";
 import { amorcer, confirmerAmorce, ouvrirPreuveAmorce, verifierAmorce, doubleFacteurActive, doubleFacteurExigee, empreinteCodeSecours, enregistrementTotp, genererCodesSecours, verifierSecondFacteur } from "./lib/double-facteur.js";
@@ -380,7 +381,7 @@ async function traiterApp(url, request, env) {
 async function traiterDeverrouiller(request, env) {
   if (!origineFiable(request)) return reponseHtml(htmlMessage({ titre: "Demande refusée", message: "Rechargez l’application, puis réessayez.", lien: "/app/", libelleLien: "Recharger" }), 403);
   const appareil = await lireAppareil(request, env);
-  if (!appareil) return redirection("/connexion?app=1&nip=efface", null, 303);
+  if (!appareil) return redirection("/connexion?app=1&nip=efface", enteteCookieAppareil("", 0), 303);
   const limiteur = creerLimiteur(env);
   // Le compteur du cookie se remet à zéro en rejouant un ancien cookie : le compte des refus se fait aussi
   // côté serveur, par appareil (identifiant signé dans le cookie) et par adresse.
@@ -393,8 +394,16 @@ async function traiterDeverrouiller(request, env) {
   } catch {
     nip = "";
   }
-  const attendu = await verificateurNip(env, appareil.id, nip);
-  const bon = formeNip(nip) && identique(depuisBase64Url(appareil.v), depuisBase64Url(attendu));
+  let bon = false;
+  let verdictServeur = null;
+  if (appareil.v2) {
+    // NIP vérifié avec le secret propre à l’appareil ; essais comptés et révocation côté serveur.
+    verdictServeur = await verifierNipAppareil(env, { cleServeur: await cleSession(env), appareil: appareil.enregistre, jeton: appareil.jeton, nip });
+    bon = verdictServeur.ok;
+  } else {
+    const attendu = await verificateurNip(env, appareil.id, nip);
+    bon = formeNip(nip) && identique(depuisBase64Url(appareil.v), depuisBase64Url(attendu));
+  }
   if (bon) {
     if (appareil.compte) {
       let compte = null;
@@ -406,12 +415,24 @@ async function traiterDeverrouiller(request, env) {
       if (!compte || compte.statut !== "approuve" || espaceDuRole(compte.role) !== appareil.espace) {
         return redirection("/connexion?app=1&nip=efface", enteteCookieAppareil("", 0), 303);
       }
+      if (appareil.v2 && (compte.version_session || 0) !== (appareil.enregistre.version_session || 0)) {
+        // Mot de passe, courriel ou accès réinitialisés depuis l’enregistrement : l’appareil ne vaut plus.
+        await revoquerAppareil(env, appareil.id, "système", { motif: "accès du compte modifié" });
+        return redirection("/connexion?app=1&nip=efface", enteteCookieAppareil("", 0), 303);
+      }
     }
     let compteNip = null;
     if (appareil.compte) {
       compteNip = await creerStockage(env).parId(appareil.compte);
-      const etape = await etapeSuivante(env, compteNip, { appli: true });
-      if (etape) return etape;
+      // Appareil enregistré + NIP = deux facteurs : un intervenant n’a pas à redonner le code. Un administrateur,
+      // lui, le redonne toujours.
+      const sansCode = appareil.v2 && doubleFacteurActive(compteNip) && nipRemplaceCode(compteNip, appareil.enregistre);
+      const etape = sansCode ? null : await etapeSuivante(env, compteNip, { appli: true });
+      if (etape) {
+        if (appareil.v2 && doubleFacteurActive(compteNip)) await noterAppareil(env, "double_facteur_demande", { appareil: appareil.enregistre, acteur: compteNip.id, detail: compteNip.admin ? "administrateur" : "code requis" });
+        return etape;
+      }
+      if (appareil.v2) await noterAppareil(env, "connexion_nip", { appareil: appareil.enregistre, acteur: compteNip.id, detail: sansCode ? "appareil + NIP, sans code" : "NIP" });
     }
     await noterJournal(env, {
       categorie: "connexion",
@@ -422,11 +443,16 @@ async function traiterDeverrouiller(request, env) {
     if (compteNip) await noterCompte(env, compteNip.id, "connexion", "NIP de l’application");
     const headers = entetes({ Location: ACCUEIL_ESPACE[appareil.espace] });
     headers.append("Set-Cookie", await emettreCookie(env, appareil.espace, null, appareil.compte || null, true, compteNip?.version_session || 0));
-    if (appareil.essais) headers.append("Set-Cookie", await emettreAppareil(env, { ...appareil, essais: 0 }));
+    if (appareil.essais && !appareil.v2) headers.append("Set-Cookie", await emettreAppareil(env, { ...appareil, essais: 0 }));
     return new Response(null, { status: 303, headers });
   }
   await limiteur.noter("nip", request);
   await limiteur.noterPour("nip-appareil", request, appareil.id);
+  if (appareil.v2) {
+    await noterJournal(env, { categorie: "connexion", evenement: "connexion_echouee", sujet: "Application", detail: verdictServeur.bloque ? "NIP refusé, appareil révoqué" : "NIP refusé" });
+    if (verdictServeur.bloque) return redirection("/connexion?app=1&nip=bloque", enteteCookieAppareil("", 0), 303);
+    return reponseHtml(htmlNip({ espace: appareil.espace, restants: verdictServeur.restants, erreur: "nip" }), 401);
+  }
   const essais = (appareil.essais || 0) + 1;
   await noterJournal(env, {
     categorie: "connexion",
@@ -463,6 +489,40 @@ async function traiterAppareil(request, env, chemin, session) {
   const raison = raisonNipRefuse(nip);
   if (raison) return reponseJson({ erreur: raison }, 400);
   if (nip !== confirmation) return reponseJson({ erreur: "Les deux NIP ne sont pas pareils. Recommencez." }, 400);
+  if (session.compte) {
+    // Compte réel : appareil enregistré côté serveur (jeton secret, NIP propre à l’appareil, révocable).
+    if (session.app === 1 && !lie) {
+      return reponseJson({ erreur: "Pour activer le NIP sur un nouvel appareil, ouvrez d’abord une session avec votre mot de passe et votre code." }, 403);
+    }
+    let compte = null;
+    try {
+      compte = await creerStockage(env).parId(session.compte);
+    } catch {
+      return reponseJson({ erreur: "Les comptes sont indisponibles. Réessayez." }, 503);
+    }
+    if (!compte || compte.statut !== "approuve") return reponseJson({ erreur: "Compte introuvable." }, 403);
+    const { appareil: neuf, jeton } = await creerAppareil(env, {
+      cleServeur: await cleSession(env),
+      compte,
+      espace: session.espace,
+      nip,
+      userAgent: request.headers.get("User-Agent") || "",
+      ville: villeApproximative(request),
+    });
+    // Le NIP de cet appareil est remplacé : l’ancien enregistrement ne sert plus.
+    if (lie && appareil?.v2) await revoquerAppareil(env, appareil.id, compte.id, { motif: "NIP remplacé sur le même appareil" });
+    await avertirNouvelAppareil(env, globalThis.fetch, { compte, appareil: neuf, origine: new URL(request.url).origin });
+    const reponseServeur = reponseJson({ ok: true, expire: neuf.expire_le, duree: dureeSession(session.espace, true) });
+    reponseServeur.headers.append("Set-Cookie", enteteCookieAppareil(valeurCookieAppareil(neuf, jeton), DUREE_APPAREIL_SECONDES));
+    const maintenantServeur = Date.now();
+    const expServeur = Math.min(maintenantServeur + dureeSession(session.espace, true) * 1000, Number.isFinite(session.lim) ? session.lim : Infinity);
+    reponseServeur.headers.append("Set-Cookie", await emettreCookie(env, session.espace, {
+      exp: expServeur,
+      maxAge: Math.floor((expServeur - maintenantServeur) / 1000),
+      lim: session.lim,
+    }, session.compte, true, session.v || 0));
+    return reponseServeur;
+  }
   const id = versBase64Url(crypto.getRandomValues(new Uint8Array(16)));
   const appareilNeuf = {
     id,
@@ -502,6 +562,7 @@ async function emettreAppareil(env, appareil) {
 async function lireAppareil(request, env) {
   const valeur = lireCookie(request, NOM_COOKIE_APPAREIL);
   if (!valeur || !valeur.includes(".")) return null;
+  if (valeur.startsWith("v2.")) return lireAppareilServeur(env, valeur);
   const point = valeur.lastIndexOf(".");
   const charge = valeur.slice(0, point);
   let signatureRecue;
@@ -525,6 +586,30 @@ async function lireAppareil(request, env) {
   if (!Number.isFinite(donnees.exp) || donnees.exp <= Date.now()) return null;
   if (donnees.compte != null && (typeof donnees.compte !== "string" || !/^[A-Za-z0-9-]{8,80}$/.test(donnees.compte))) return null;
   return donnees;
+}
+
+/* Appareil enregistré côté serveur (v2) : le cookie ne porte qu’un jeton secret ; l’état (révocation,
+   essais, expiration) est ici. Sert à tous les comptes. L’appareil de démonstration sans compte reste en v1. */
+async function lireAppareilServeur(env, valeur) {
+  const jeton = lireValeurCookieAppareil(valeur);
+  if (!jeton) return null;
+  let enregistre = null;
+  try {
+    enregistre = await appareilDuJeton(env, jeton);
+  } catch {
+    return null;
+  }
+  if (!enregistre) return null;
+  return {
+    id: enregistre.id,
+    v2: true,
+    jeton: jeton.jeton,
+    enregistre,
+    espace: enregistre.espace,
+    compte: enregistre.compte_id,
+    essais: enregistre.essais,
+    exp: enregistre.expire_le,
+  };
 }
 
 function enteteCookieAppareil(valeur, maxAge) {

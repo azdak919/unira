@@ -16,6 +16,9 @@ function creer() {
     signalements: [],
     liensDossier: new Map(),
     billetsSupport: [],
+    appareils: new Map(),
+    journalAppareils: [],
+    avisAppareils: [],
   };
 }
 
