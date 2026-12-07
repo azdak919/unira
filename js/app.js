@@ -1721,7 +1721,7 @@ function vueParcoursIntervenant(personne) {
       ${htmlLegende("intervenant")}
     </section>
     <div class="zone-equipe" role="region" aria-labelledby="zone-equipe-mention">
-      <p class="zone-equipe-mention" id="zone-equipe-mention">${icone("visibilite-off")}<span>Réservé à l’équipe</span></p>
+      <p class="zone-equipe-mention" id="zone-equipe-mention">${icone("visibilite-off")}<span>L’usager ne voit pas cette page</span></p>
       <div class="parcours-duo">
         <section class="section parcours-section" aria-labelledby="parcours-questions-titre">
           <h2 id="parcours-questions-titre">Poser une question à ${echapper(personne.prenom)}</h2>

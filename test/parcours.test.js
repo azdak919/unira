@@ -285,7 +285,7 @@ test("questions : formulaire épuré, historique en trois lignes, zone réservé
   assert.doesNotMatch(ui, /Contexte : /);
   assert.match(ui, /data-zone-apercu hidden/);
   assert.match(ui, /data-parcours-modifier>Modifier</);
-  assert.match(app, /<span>Réservé à l’équipe<\/span>/);
+  assert.match(app, /<span>L’usager ne voit pas cette page<\/span>/);
   assert.match(app, /class="pile a-decider-questions">\$\{questions\.map\(\(question\) => htmlQuestionMembre\(question, personne\)\)/);
   const historique = ui.slice(ui.indexOf("export function htmlHistoriqueQuestions"), ui.indexOf("export function htmlAttenteIntervenant"));
   assert.doesNotMatch(historique, /libelleType|Posée par|d\.nom\)\}<\/p>/);
