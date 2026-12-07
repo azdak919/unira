@@ -124,7 +124,7 @@ test("un consentement déjà donné exige le lieu, la date et l’heure, puis se
 
   const resultat = enregistrerDemandeAcces(personnes, "mathieu", {
     elements: ["courrier", "agenda"],
-    duree: "retrait",
+    duree: "365",
     motif: "Accompagner le dépôt du courrier",
     consentementDejaDonne: true,
     lieu: "Maison des Berges — accueil",
@@ -136,8 +136,8 @@ test("un consentement déjà donné exige le lieu, la date et l’heure, puis se
   }, moment);
   assert.equal(resultat.ok, true);
   assert.equal(resultat.acces.statut, "actif");
-  assert.equal(resultat.acces.duree, "Jusqu’au retrait");
-  assert.equal(resultat.acces.dateFin, null);
+  assert.equal(resultat.acces.duree, "1 an");
+  assert.equal(resultat.acces.dateFin, "2027-12-04");
   const trace = traceConsentement(resultat.acces);
   assert.equal(trace.lieu, "Maison des Berges — accueil");
   assert.equal(trace.date, "2026-12-04");

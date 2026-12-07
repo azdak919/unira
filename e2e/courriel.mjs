@@ -169,7 +169,7 @@ for (const theme of ["light", "dark"]) {
   verifier(m.hauteurs.every((h) => h >= 48), `${theme} : cibles d’au moins 48 px (${Math.min(...m.hauteurs)} px)`);
   await page.click('[data-dossier-courriel="nonlus"]');
   await pause(page, 250);
-  verifier(await page.$eval(".cm-dossier-titre h2", (h) => h.textContent.trim()) === "Non lus" && await page.$$eval("md-list-item.cm-ligne", (l) => l.length) === 3, `${theme} : choisir « Non lus » ferme le tiroir et filtre la liste`);
+  verifier(await page.$eval(".cm-dossier-titre h2", (h) => h.textContent.trim()) === "Non lus" && await page.$$eval("md-list-item.cm-ligne", (l) => l.length) === 4, `${theme} : choisir « Non lus » ferme le tiroir et filtre la liste`);
   verifier(await page.$eval("dialog.cm-tiroir", (d) => !d.open), `${theme} : le tiroir est fermé`);
 
   // Beaucoup de dossiers : douze créés par l’interface, puis vingt-cinq dans les données de la session (dans le test seulement).
@@ -278,7 +278,7 @@ for (const [largeur, hauteur] of ECRANS) for (const theme of ["light", "dark"]) 
   await page.click("[data-ouvrir-tiroir]");
   await page.click('[data-dossier-courriel="reception"]');
   await page.waitForSelector("md-list-item.cm-ligne");
-  await page.click("md-list-item.cm-ligne >> nth=0");
+  await page.click('md-list-item.cm-ligne[href$="/courriel-rdv"]');
   await page.waitForSelector(".cm-bas");
   verifier(await page.$("[data-ouvrir-deplacer]") !== null && await ariaInterne(page, "[data-ouvrir-deplacer]", "aria-label") === "Déplacer vers un dossier", "avec des dossiers, l’icône Déplacer apparaît avec son libellé");
   await page.click("[data-ouvrir-deplacer]");

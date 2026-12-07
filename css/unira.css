@@ -7458,3 +7458,30 @@ html.dark .appli-groupe-dossier svg { color: #f0c4e4; }
   .bandeau-nom { font-size: 1rem; }
   .bandeau-changer { padding-inline: 0.75rem; }
 }
+
+/* Durée d’un accès : menu Material Web (md-outlined-select), jetons d’Unira. */
+.select-duree {
+  display: block;
+  width: 100%;
+  --md-outlined-select-text-field-container-shape: var(--rayon-controle);
+  --md-outlined-select-text-field-outline-color: var(--input);
+  --md-outlined-select-text-field-hover-outline-color: var(--ring);
+  --md-outlined-select-text-field-focus-outline-color: var(--prune);
+  --md-outlined-select-text-field-input-text-color: var(--foreground);
+  --md-outlined-select-text-field-input-text-size: 1rem;
+  --md-outlined-select-text-field-label-text-color: var(--muted-foreground);
+  --md-outlined-select-text-field-focus-label-text-color: var(--prune);
+  --md-outlined-select-text-field-hover-label-text-color: var(--foreground);
+  --md-outlined-select-text-field-trailing-icon-color: var(--muted-foreground);
+  --md-menu-container-color: var(--background);
+  --md-menu-item-label-text-color: var(--foreground);
+  --md-menu-item-label-text-size: 1rem;
+  --md-menu-item-selected-container-color: var(--accent);
+  --md-menu-item-selected-label-text-color: var(--accent-foreground);
+}
+html.dark .select-duree { --md-outlined-select-text-field-focus-outline-color: #f0c4e4; --md-outlined-select-text-field-focus-label-text-color: #f0c4e4; }
+.select-duree:not(:defined) { min-height: 3.5rem; visibility: hidden; }
+.renouvellement-acces { display: grid; gap: 1rem; }
+.renouvellement-acces .acces-carte { border: 0; padding: 0; box-shadow: none; background: transparent; }
+.corps-courriel-action { margin: 1rem 0 0; }
+.corps-courriel-action .btn { display: inline-flex; }
