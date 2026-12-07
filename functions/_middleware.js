@@ -246,6 +246,7 @@ function estActifPublic(chemin) {
   if (chemin === "/manifest.webmanifest" || chemin === "/sw.js" || chemin === "/js/nip.js") return true;
   if (/^\/icones\/[a-z0-9.-]+\.png$/i.test(chemin)) return true;
   if (/^\/vendor\/altcha\/[a-z0-9.-]+$/i.test(chemin)) return true;
+  if (/^\/vendor\/material-web\/[a-z0-9.-]+$/i.test(chemin)) return true;
   if (/^\/fonts\/[a-z0-9.-]+$/i.test(chemin)) return true;
   return false;
 }

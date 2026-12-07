@@ -271,7 +271,7 @@ test("l’admin Unira lit et enregistre les délais d’inactivité, et le volet
   const page = await appel("/admin?onglet=reglages", { env, cookie });
   assert.equal(page.reponse.status, 200);
   assert.match(page.texte, /Inactivité des comptes · Maison des Berges/);
-  assert.match(page.texte, /Comptes facturés : <strong>4<\/strong> sur 5/);
+  assert.doesNotMatch(page.texte, /Comptes facturés/);
   assert.match(page.texte, /name="action" value="enregistrer_reglages"/);
   assert.match(page.texte, /class="champ-saisie"/);
   assert.match(page.texte, /<span class="suffixe">jours<\/span>/);
@@ -357,6 +357,9 @@ test("D1 conserve les délais d’inactivité par organisme", async () => {
   const lecture = JSON.parse((await appel("/admin/cycle", { env, cookie })).texte);
   const maison = lecture.organismes.find((item) => item.organisme === ORGANISME_DEMO);
   assert.equal(maison.desactivationJours, 100);
+  const page = await appel("/admin?onglet=reglages", { env, cookie });
+  assert.match(page.texte, /Connexion D1 active/);
+  assert.match(page.texte, /Comptes facturés : <strong>4<\/strong> sur 5/);
 });
 
 test("le schéma d’administration documente la table des délais d’inactivité", () => {

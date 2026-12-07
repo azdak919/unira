@@ -160,12 +160,12 @@ test("un signalement et une suggestion Autre s’affichent dans l’espace d’a
   assert.match(page, new RegExp(`name="id" value="${bogue.entree.id}"`));
   assert.match(page, new RegExp(`name="id" value="${autre.entree.id}"`));
   assert.match(page, /grid-template-columns: repeat\(auto-fit, minmax\(min\(100%, 7rem\), 1fr\)\)/);
-  assert.match(page, /@media \(max-width: 40rem\)[\s\S]*\.onglets-admin \{[\s\S]*overflow-x: auto/);
-  assert.match(page, /@media \(max-width: 40rem\)[\s\S]*\.onglets-admin a \{[\s\S]*white-space: nowrap/);
+  assert.match(page, /@media \(max-width: 40rem\)[\s\S]*\.onglets-admin \{[\s\S]*grid-template-columns: repeat\(3, minmax\(0, 1fr\)\)/);
+  assert.match(page, /@media \(max-width: 40rem\)[\s\S]*\.onglets-admin a \{[\s\S]*white-space: normal/);
+  assert.doesNotMatch(page, /\.onglets-admin \{[\s\S]{0,400}overflow-x: auto/);
   assert.match(page, /@media \(max-width: 37\.5rem\)[\s\S]*\.etat \{[\s\S]*grid-template-columns: 1fr/);
   assert.match(page, /@media \(max-width: 37\.5rem\)[\s\S]*align-items: baseline/);
   assert.doesNotMatch(page, /\.etat, \.onglets-admin, \.durees/);
-  assert.doesNotMatch(page, /grid-template-columns: repeat\(3, minmax\(0, 1fr\)\);[\s\S]*\.onglets-admin \{ grid-template-columns: repeat\(3/);
   assert.match(page, /\.confirmer summary \{[^}]*min-width: var\(--hauteur-pilule\)/);
   assert.match(page, /--hauteur-pilule: 2\.75rem/);
   const tic = "2026-12-05T10:00:00.000Z";
