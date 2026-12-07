@@ -27,6 +27,7 @@ import {
 } from "./boite.js";
 import { SANS_GESTIONNAIRE } from "./gestionnaires.js";
 import { htmlChampsLieu } from "./lieu.js";
+import { MODES_RENCONTRE, modeRencontre } from "./lieu-texte.js";
 
 // Icônes de la messagerie (petit écran), au même trait que le reste d’Unira.
 const ICONES_MSG = {
@@ -736,7 +737,12 @@ export function htmlPlanifier(role, personneId = "", { fenetre = false } = {}) {
     </div>
     <div class="field"><label for="rdv-participant">Participant ou service</label><input id="rdv-participant" name="participant" maxlength="120" ${SANS_GESTIONNAIRE}></div>
     ${htmlChampsLieu({ prefixe: "rdv-lieu" })}
-    <label class="ligne-choix"><input type="checkbox" name="visio"> Ajouter une rencontre vidéo</label>
+    ${role === "intervenant"
+      ? `<fieldset class="choix-groupe" data-mode-rencontre-choix>
+      <legend><span class="intitule">Mode de rencontre</span></legend>
+      <div class="choix-cases">${MODES_RENCONTRE.map(([id, libelle], i) => `<label class="ligne-choix"><input type="radio" name="mode" value="${id}"${i === 0 ? " checked" : ""} ${SANS_GESTIONNAIRE}> ${echapper(libelle)}</label>`).join("")}</div>
+    </fieldset>`
+      : `<label class="ligne-choix"><input type="checkbox" name="visio"> Ajouter une rencontre vidéo</label>`}
     <span class="field-error" id="erreur-rdv" hidden></span>
     <div class="actions">${fenetre ? `<button class="btn" type="button" data-fermer-agenda>Annuler</button>` : ""}<button class="btn primary" type="submit">Planifier une rencontre</button></div>
   </form>`;
@@ -744,7 +750,13 @@ export function htmlPlanifier(role, personneId = "", { fenetre = false } = {}) {
 
 export function htmlVisio(evenement) {
   if (!evenement?.visio) return "";
+  const mode = modeRencontre(evenement);
+  if (mode === "personne") return "";
   const url = echapper(evenement.visio);
+  // Virtuel : « Rejoindre la rencontre » est l’action principale. Mixte : action secondaire.
+  if (mode === "mixte") {
+    return `<div class="actions visio-ligne"><button type="button" class="btn" data-rejoindre data-visio-url="${url}" data-visio-titre="${echapper(evenement.titre)}">Je ne peux pas me déplacer : rejoindre en virtuel</button></div>`;
+  }
   return `<div class="actions visio-ligne"><button type="button" class="btn primary" data-rejoindre data-visio-url="${url}" data-visio-titre="${echapper(evenement.titre)}">Rejoindre la rencontre</button></div>`;
 }
 

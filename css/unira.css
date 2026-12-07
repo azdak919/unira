@@ -2205,9 +2205,27 @@ html.dark .agenda-marque-rdv { background: var(--accent-foreground); }
 
 .calendrier-lieu {
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  overflow-wrap: anywhere;
+}
+
+/* Mode de rencontre : un mot et une forme (bordure), jamais la couleur seule. */
+/* Pastille ajustée à son contenu, même dans une grille (qui étire ses enfants).
+   Pilule : le remplissage horizontal compense les bouts arrondis
+   (≈ 0,21 × demi-hauteur ≈ 0,125rem) pour un équilibre optique. */
+.mode-rencontre {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  align-self: start;
+  width: fit-content;
+  max-width: 100%;
+  padding: 0 0.5rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  font-size: 0.75rem;
+  line-height: 1.4;
   white-space: nowrap;
+  color: var(--foreground);
 }
 
 .calendrier-sous > * + *::before {
@@ -5293,7 +5311,12 @@ h3 > a.nom-lien {
 .admin-sidebar-foot { gap: 0.5rem; align-items: stretch; }
 .pied-deconnexion { width: 100%; justify-content: center; }
 @media (min-width: 40.01rem) { .pied-deconnexion { display: none; } }
-.outils-demo-corps { display: grid; justify-items: start; gap: 0.125rem; }
+.outils-demo-corps.feuille-formulaire { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-areas: none; justify-items: stretch; gap: 0.75rem; min-width: min(20rem, 100%); }
+.outils-demo-corps > * { grid-area: auto; }
+.outils-demo-corps .vue-switch-feuille { margin: 0; }
+.outils-demo-corps .reglage { width: 100%; min-height: 3rem; text-align: left; }
+.outils-demo-corps .vue-switch { width: 100%; }
+.outils-demo-corps .vue-switch button { flex: 1 1 0; }
 .outils-demo-corps .lien-texte { min-height: 44px; }
 .pied-licence { margin: 0; color: var(--muted-foreground); font-size: 0.75rem; }
 .pied-licence a { color: inherit; display: inline-flex; align-items: center; min-height: 2.75rem; }
