@@ -85,7 +85,7 @@ for (const [largeur, hauteur] of [[412, 4600], [320, 5600]]) {
     }
     // ---- intervenant
     {
-      const { contexte, page } = await ouvrir(largeur, hauteur, theme, "intervenant/acces");
+      const { contexte, page } = await ouvrir(largeur, hauteur, theme, "intervenant/personnes/mathieu/acces");
       const texte = await page.locator("#admin-main").innerText();
       verifier(!/Sans consentement déjà noté|Ces choix se règlent/.test(texte), `${etiquette} intervenant : aucun texte explicatif`);
       verifier(!(await debordement(page)), `${etiquette} intervenant : pas de débordement`);

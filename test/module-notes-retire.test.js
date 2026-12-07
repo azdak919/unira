@@ -19,11 +19,11 @@ test("le module Notes n’apparaît plus dans la navigation ni la barre d’ongl
   const barre = l("../js/barre-mobile.js");
   assert.doesNotMatch(app, /\["notes", "Notes", "notes"\]/);
   assert.match(app, /const VUES_MEMBRE = \["accueil", "messages", "papiers", "agenda", "parcours", "acces"/);
-  assert.match(app, /const VUES_INTERVENANT = \["tableau", "personnes", "agenda", "acces"/);
+  assert.match(app, /const VUES_INTERVENANT = \["tableau", "personnes", "formulaires", "support"/);
   assert.doesNotMatch(app, /function vueNotes\(/);
   assert.doesNotMatch(app, /htmlNotes/);
   assert.deepEqual(ONGLETS_PRINCIPAUX.membre, ["accueil", "courriel", "textos", "telephone"]);
-  assert.deepEqual(ONGLETS_PRINCIPAUX.intervenant, ["tableau", "agenda", "acces", "papiers"]);
+  assert.deepEqual(ONGLETS_PRINCIPAUX.intervenant, ["tableau", "dossier", "agenda", "papiers"]);
   assert.doesNotMatch(barre, /Notes/);
   const page = l("../index.html");
   assert.doesNotMatch(page, /#\/membre\/notes|#\/intervenant\/notes/);
