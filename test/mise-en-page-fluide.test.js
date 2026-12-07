@@ -43,10 +43,18 @@ test("Usagers : deux colonnes de fiches quand le contenu est assez large", () =>
   assert.match(css, /\.grille-usagers \{[^}]*grid-template-columns:\s*repeat\(2, minmax\(0, 1fr\)\)/);
 });
 
-test("la fiche usager place le consentement à côté du compte quand le contenu est assez large", () => {
-  assert.match(css, /@media \(min-width: 48rem\) \{\s*\.zones-usager \{ grid-template-columns: minmax\(0, 1fr\) minmax\(0, 1\.15fr\); \}/);
-  assert.match(css, /@container contenu \(max-width: 45\.999rem\) \{\s*\.zone-acces \{ grid-column: 1 \/ -1; \}/);
-  assert.doesNotMatch(css, /@media \(min-width: 48rem\) \{\s*\.zones-usager \{[^}]+\}\s*\.zone-acces \{ grid-column: 1 \/ -1; \}/);
+test("le dossier intervenant est une grille dense pleine largeur, le recueil se déplie", () => {
+  assert.match(css, /#admin-main:has\(\.espace-usager\),\s*#admin-main:has\(\.entree-usagers\) \{[^}]*width:\s*100%/);
+  assert.match(css, /@container contenu \(min-width: 46rem\) \{\s*\.zones-usager \{ grid-template-columns: minmax\(0, 1fr\) minmax\(0, 1fr\); \}/);
+  assert.match(css, /\.zone-compte,\s*\.zone-acces,\s*\.zone-conformite \{ grid-column: 1 \/ -1; \}/);
+  assert.match(css, /\.compte-faits dd \{[^}]*flex-wrap:\s*nowrap/);
+  const vue = app.slice(app.indexOf("function vueEspaceUsager"), app.indexOf("function resumePersonne"));
+  const ordre = ["zoneCompte", "zoneAFaire", "zoneRendezVous", "zoneAcces"].map((nom) => vue.indexOf(nom));
+  assert.ok(ordre.every((i, n) => i >= 0 && (n === 0 || i > ordre[n - 1])), String(ordre));
+  assert.match(app, /data-recueil-ouvrir/);
+  assert.match(app, /htmlRecueilConsentement/);
+  assert.match(app, /recueil-panneau/);
+  assert.doesNotMatch(vue, /zoneSuivi/);
 });
 
 test("Accès : deux colonnes de cartes quand le contenu est assez large", () => {

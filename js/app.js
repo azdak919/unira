@@ -400,6 +400,7 @@ let ajoutUsagerOuvert = false;
 let inscriptionConfiance = "";
 // Zone Compte du dossier : sous-formulaire ouvert (« confiance » ou « pause »).
 let compteUi = { personne: "", ouvert: "" };
+let recueilUi = { personne: "", ouvert: false };
 // Délais d’inactivité, par organisme (démo : dans ce navigateur).
 const CLE_REGLAGES_CYCLE = "unira-demo-cycle-vie";
 let reglagesCycle = {};
@@ -1652,31 +1653,6 @@ function rendezVousVisible(personne, rdv) {
   return estPartageEquipe(personne, rdv) || accesCompletActif(personne);
 }
 
-function zoneSuivi(personne) {
-  const agendaOuvert = autorise(personne, "agenda");
-  const demarchesOuvertes = autorise(personne, "demarches");
-  if (!agendaOuvert && !demarchesOuvertes) return "";
-  const prochain = (personne.rendezvous || [])
-    .filter((rdv) => rdv.date >= scenario.aujourdhui && rendezVousVisible(personne, rdv))
-    .sort((a, b) => `${a.date}T${a.heure}`.localeCompare(`${b.date}T${b.heure}`))[0];
-  const phrase = prochain
-    ? `${prochain.objet}, ${formaterAvecArticle(prochain.date, prochain.heure)}`
-    : "Aucun rendez-vous partagé à venir.";
-  const partagees = !demarchesOuvertes || (personne.voirDemarches === false && !accesCompletActif(personne))
-    ? null
-    : (personne.demarches || []).filter((demarche) => demarche.statut !== "termine");
-  const demarches = partagees
-    ? `<p class="nombre">${partagees.length} démarche${partagees.length > 1 ? "s" : ""} ouverte${partagees.length > 1 ? "s" : ""}.</p>${partagees.slice(0, 2).map((demarche) => `<p class="meta">${echapper(demarche.titre)}</p>`).join("")}`
-    : `<p>Les démarches ne sont pas partagées.</p>`;
-  const titre = agendaOuvert && demarchesOuvertes ? "Rendez-vous et démarches" : agendaOuvert ? "Rendez-vous" : "Démarches";
-  return `<section class="zone-usager" aria-labelledby="zone-suivi">
-    <h2 id="zone-suivi">${titre}</h2>
-    ${agendaOuvert ? `<p>${echapper(phrase)}</p>` : ""}
-    ${demarchesOuvertes ? demarches : ""}
-    ${agendaOuvert ? `<div class="actions"><a class="btn primary" href="${lienDossier(personne, "agenda")}">Voir l’agenda</a></div>` : ""}
-  </section>`;
-}
-
 function auteurIntervenant() {
   return { nom: nomIntervenant(), organisme: scenario.organisme.nom, role: "intervenant" };
 }
@@ -1776,6 +1752,81 @@ function zoneBillets(personne) {
   </section>`;
 }
 
+function elementsAFaire(personne) {
+  const items = [];
+  const enveloppes = enveloppesARetirer(personne).length;
+  if (enveloppes) {
+    items.push({ texte: phraseEnveloppes(enveloppes), href: lienDossier(personne, "papiers/courrier") });
+  }
+  if (autorise(personne, "coffre")) {
+    for (const document of (personne.documents || []).filter((item) => item.validite === "bientot" || item.validite === "expire")) {
+      const etat = document.validite === "expire" ? "expirée" : "expire bientôt";
+      items.push({ texte: `${document.nom} : ${etat}`, href: lienDossier(personne, "papiers/documents") });
+    }
+  }
+  for (const billet of billetsPersonne(personne).filter((item) => item.statut !== "regle")) {
+    items.push({ texte: titreBillet(billet, "intervenant"), href: `#/intervenant/support/${billet.id}` });
+  }
+  if (peutVoirParcours(personne, "intervenant", scenario.organisme.nom)) {
+    const attente = questionsEnAttente(personne).length;
+    if (attente) {
+      items.push({
+        texte: `${attente} question${attente > 1 ? "s" : ""} en attente de réponse`,
+        href: `#/intervenant/personnes/${personne.id}/parcours`,
+      });
+    }
+  }
+  if (autorise(personne, "demarches") && (personne.voirDemarches !== false || accesCompletActif(personne))) {
+    for (const demarche of (personne.demarches || []).filter((item) => item.statut !== "termine")) {
+      items.push({ texte: demarche.titre, href: lienDossier(personne, "demarches") });
+    }
+  }
+  const aSigner = (classerAcces(personne).aSigner || []).filter((acces) => acces.organisme === scenario.organisme.nom);
+  for (const acces of aSigner) {
+    items.push({ texte: "Un formulaire de consentement attend une signature.", recueil: true });
+  }
+  if (personne.recuperation && personne.recuperation.etat !== "confirmee") {
+    items.push({ texte: "Récupération à double clé en cours", href: "#zone-conformite" });
+  }
+  const etat = etatCompte(personne);
+  if (etat.rappel && etat.dateDesactivation) {
+    items.push({ texte: `Désactivation prévue le ${formaterDateCourte(etat.dateDesactivation)}` });
+  }
+  return items;
+}
+
+function zoneAFaire(personne) {
+  const items = elementsAFaire(personne);
+  const liste = items.length
+    ? `<ul class="liste-claire">${items.map((item) => {
+      const texte = echapper(item.texte);
+      if (item.recueil) return `<li><button type="button" class="lien-texte" data-recueil-ouvrir="${echapper(personne.id)}">${texte}</button></li>`;
+      return item.href
+        ? `<li><a href="${echapper(item.href)}">${texte}</a></li>`
+        : `<li>${texte}</li>`;
+    }).join("")}</ul>`
+    : "<p>Aucune action en attente.</p>";
+  return `<section class="zone-usager zone-a-faire" aria-labelledby="zone-a-faire">
+    <h2 id="zone-a-faire">À faire</h2>
+    ${liste}
+  </section>`;
+}
+
+function zoneRendezVous(personne) {
+  if (!autorise(personne, "agenda")) return "";
+  const prochains = (personne.rendezvous || [])
+    .filter((rdv) => rdv.date >= scenario.aujourdhui && rendezVousVisible(personne, rdv))
+    .sort((a, b) => `${a.date}T${a.heure}`.localeCompare(`${b.date}T${b.heure}`));
+  const liste = prochains.length
+    ? `<ul class="liste-claire">${prochains.map((rdv) => `<li>${echapper(rdv.objet)} <span class="meta">${echapper(formaterAvecArticle(rdv.date, rdv.heure))}</span></li>`).join("")}</ul>`
+    : "<p>Aucun rendez-vous partagé à venir.</p>";
+  return `<section class="zone-usager zone-rendez-vous" aria-labelledby="zone-rendez-vous">
+    <h2 id="zone-rendez-vous">Prochains rendez-vous</h2>
+    ${liste}
+    <div class="actions"><a class="btn primary" href="${lienDossier(personne, "agenda")}">Voir l’agenda</a></div>
+  </section>`;
+}
+
 // Relance d’un accès expiré : le formulaire « Demander un consentement », prérempli, sans nouveau parcours.
 let relanceAcces = null;
 
@@ -1790,8 +1841,11 @@ function relanceDe(personne) {
 }
 
 function zoneAcces(personne) {
-  const recents = listeAcces(personne).filter((acces) => acces.organisme === scenario.organisme.nom && (acces.elements || acces.consentement || acces.formulaire));
-  const cartes = recents.map((acces) => carteAcces(acces, personne, "intervenant", { compact: true })).join("");
+  const deLOrganisme = (acces) => acces.organisme === scenario.organisme.nom;
+  const comptes = classerAcces(personne);
+  const cartes = (liste) => liste.filter(deLOrganisme).map((acces) => carteAcces(acces, personne, "intervenant")).join("");
+  const actifs = cartes(comptes.actifs);
+  const attente = cartes([...(comptes.aSigner || []), ...comptes.attente]);
   const enCours = signatureSurPlace?.personneId === personne.id
     ? listeAcces(personne).find((acces) => acces.id === signatureSurPlace.accesId && acces.statut === "a-signer")
     : null;
@@ -1811,11 +1865,25 @@ function zoneAcces(personne) {
       reglages: reglagesDemo,
       renouvelle: relanceDe(personne),
     });
-  return `<section class="zone-usager zone-acces" aria-labelledby="${enCours ? "ecran-signature-titre" : "recueil-titre"}">
-    ${formulaire}
-    ${cartes ? `<div class="pile demandes-enregistrees">${cartes}</div>` : ""}
+  const ouvert = Boolean(enCours || relanceDe(personne) || (recueilUi.personne === personne.id && recueilUi.ouvert));
+  const bouton = enCours
+    ? ""
+    : `<button type="button" class="btn" data-recueil-ouvrir="${echapper(personne.id)}" aria-expanded="${ouvert ? "true" : "false"}" aria-controls="recueil-consentement">Demander un consentement</button>`;
+  const blocActifs = actifs || `<p class="meta">Aucun accès actif.</p>`;
+  const blocAttente = attente || `<p class="meta">Aucun accès en attente.</p>`;
+  return `<section class="zone-usager zone-acces" aria-labelledby="${enCours && ouvert ? "ecran-signature-titre" : "zone-acces-titre"}">
+    <div class="acces-dossier-tete">
+      <h2 id="zone-acces-titre">Accès</h2>
+      ${bouton}
+    </div>
+    <div class="acces-dossier-colonnes">
+      <div><h3>Actifs</h3><div class="pile demandes-enregistrees">${blocActifs}</div></div>
+      <div><h3>En attente</h3><div class="pile demandes-enregistrees">${blocAttente}</div></div>
+    </div>
+    <div class="recueil-panneau"${ouvert ? "" : " hidden"}>${formulaire}</div>
   </section>`;
 }
+
 
 function zoneMessages(personne) {
   const courrielOuvert = autorise(personne, "courriel");
@@ -2062,10 +2130,11 @@ function vueEspaceUsager(personne) {
     ${htmlEnteteUsager(personne)}
     <div class="zones-usager">
       ${zoneCompte(personne)}
+      ${zoneAFaire(personne)}
+      ${zoneRendezVous(personne)}
       ${zoneAcces(personne)}
       ${zoneMessages(personne)}
       ${zoneDocuments(personne)}
-      ${zoneSuivi(personne)}
       ${zoneParcours(personne)}
       ${zoneBillets(personne)}
       ${zoneConformite(personne)}
@@ -5064,6 +5133,14 @@ function onClic(event) {
   if (plusTard) {
     inscriptionConfiance = "";
     afficher({ focus: "recueil-titre" });
+    return;
+  }
+  const ouvrirRecueil = event.target.closest("[data-recueil-ouvrir]");
+  if (ouvrirRecueil) {
+    const personneId = ouvrirRecueil.dataset.recueilOuvrir;
+    const ouvert = !(recueilUi.personne === personneId && recueilUi.ouvert);
+    recueilUi = { personne: personneId, ouvert };
+    afficher({ focus: ouvert ? "recueil-titre" : "zone-acces-titre" });
     return;
   }
   const ouvrirCompte = event.target.closest("[data-compte-ouvrir]");
