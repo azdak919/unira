@@ -5,6 +5,8 @@ import { journalAUnContexte, texteContexteJournal, texteEntreesJournal } from ".
 import { DUREES_LIEN } from "./liens.js";
 import { libelleMode, precisionMode } from "./migration-admin.js";
 import { REGLAGES_DEFAUT } from "./reglages.js";
+import { ORGANISME_DEMO } from "./reglages-cycle.js";
+import { BORNES_CYCLE, REGLAGES_CYCLE_DEFAUT } from "../../js/cycle-vie.js";
 import { libelleRole, ROLES_ASSIGNABLES } from "./roles.js";
 import { SANS_GESTIONNAIRE } from "../../js/gestionnaires.js";
 import { courrielValide } from "./courriel.js";
@@ -23,6 +25,7 @@ const LIBELLES_EVENEMENT = {
   reactivation: "Compte réactivé",
   changement_role: "Rôle modifié",
   reglages_modifies: "Réglages modifiés",
+  reglages_cycle_modifies: "Délais d’inactivité modifiés",
   reglages_reinitialises: "Réglages rétablis",
   signalement_retire: "Signalement retiré",
   role_admin_accorde: "Rôle d’administrateur accordé",
@@ -576,6 +579,20 @@ const STYLE = `
     }
     .repli summary::-webkit-details-marker { display: none; }
     .repli summary::marker { content: ""; }
+    .reglages-cycle { margin: 0 0 1.5rem; }
+    .reglages-cycle .replie-corps { padding: 0 0 1rem; }
+    .grille-cycle {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 1rem;
+      margin: 0 0 1rem;
+    }
+    @media (max-width: 40rem) {
+      .grille-cycle { grid-template-columns: 1fr; }
+    }
+    .grille-cycle .champ { margin: 0; }
+    .grille-cycle .champ .meta { font-weight: 400; color: var(--muted-foreground); }
+    .compte-facturation { margin: 0.75rem 0 0; font-variant-numeric: tabular-nums; }
     .durees {
       display: grid;
       grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -796,6 +813,7 @@ function messageErreur(code) {
   if (code === "admin_courriel") return "Un administrateur doit avoir un courriel confirmé comme identifiant.";
   if (code === "dernier_admin") return "C’est le dernier compte administrateur : donnez d’abord le rôle à une autre personne.";
   if (code === "reinit_courriel") return "Ce compte n’a pas de courriel : la réinitialisation se fait au comptoir, avec un intervenant.";
+  if (code === "organisme") return "Indiquez l’organisme.";
   if (code === "admin_suppression") return "Retirez d’abord le rôle d’administrateur.";
   return "";
 }
@@ -1198,9 +1216,46 @@ function caseReglage(nom, libelle, coche, aide = "") {
   return `<label class="choix"><input type="checkbox" name="${nom}" value="1"${coche ? " checked" : ""}><span><strong>${libelle}</strong>${aide ? `<small class="aide">${aide}</small>` : ""}</span></label>`;
 }
 
-function panneauReglages({ reglages, jeton }) {
+function ancreOrganisme(nom) {
+  const slug = String(nom || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-zA-Z0-9]+/g, "-").replace(/^-|-$/g, "");
+  return slug || "organisme";
+}
+
+function ficheCycle({ organisme, facturables, total, jeton, ...reglages }) {
+  const r = { ...REGLAGES_CYCLE_DEFAUT, ...reglages };
+  const ancre = ancreOrganisme(organisme);
+  const champ = (nom, libelle, unite) => {
+    const [min, max] = BORNES_CYCLE[nom];
+    return `<label class="champ" for="cycle-${nom}-${ancre}">${libelle} <span class="meta">(${unite})</span>
+      <input id="cycle-${nom}-${ancre}" name="${nom}" type="number" inputmode="numeric" min="${min}" max="${max}" value="${echapper(r[nom])}" ${SANS_GESTIONNAIRE}>
+    </label>`;
+  };
+  const decompte = Number.isFinite(facturables) && Number.isFinite(total)
+    ? `<p class="compte-facturation">Comptes facturés : <strong>${echapper(facturables)}</strong> sur ${echapper(total)}</p>`
+    : "";
+  return `<details class="repli reglages-cycle" id="reglages-cycle-${ancre}" open>
+    <summary>Inactivité des comptes · ${echapper(organisme)}</summary>
+    <div class="replie-corps">
+      <form method="post" action="/admin" ${SANS_GESTIONNAIRE}>
+        ${champsCaches(jeton, `<input type="hidden" name="onglet" value="reglages"><input type="hidden" name="action" value="enregistrer_cycle"><input type="hidden" name="organisme" value="${echapper(organisme)}">`)}
+        <div class="grille-cycle">
+          ${champ("desactivationJours", "Désactivation après", "jours sans activité")}
+          ${champ("rappelJours", "Rappel à l’équipe", "jours avant")}
+          ${champ("archivageMois", "Archivage après", "mois désactivé")}
+        </div>
+        <button type="submit">Enregistrer</button>
+      </form>
+      ${decompte}
+    </div>
+  </details>`;
+}
+
+function panneauReglages({ reglages, jeton, cycle = [] }) {
+  const fiches = (cycle.length ? cycle : [{ organisme: ORGANISME_DEMO, ...REGLAGES_CYCLE_DEFAUT }])
+    .map((item) => ficheCycle({ ...item, jeton }))
+    .join("");
   const source = { ...REGLAGES_DEFAUT, ...reglages };
-  return `<form method="post" action="/admin" ${SANS_GESTIONNAIRE}>
+  return `${fiches}<form method="post" action="/admin" ${SANS_GESTIONNAIRE}>
       ${champsCaches(jeton, `<input type="hidden" name="onglet" value="reglages"><input type="hidden" name="action" value="enregistrer_reglages">`)}
       <fieldset>
         <legend>Bandeau d’accueil</legend>
@@ -1249,6 +1304,7 @@ export function htmlEspaceAdmin({
   categorie = "",
   maintenant = Date.now(),
   vues = false,
+  cycle = [],
 } = {}) {
   if (!session) {
     const texte = messageErreur(erreur);
@@ -1289,7 +1345,7 @@ export function htmlEspaceAdmin({
   else if (courant === "journal") panneau = panneauJournal({ journal, categorie });
   else if (courant === "audit") panneau = panneauAudit(audit);
   else if (courant === "signalements") panneau = panneauSignalements(signalements, session.csrf);
-  else if (courant === "reglages") panneau = panneauReglages({ reglages, jeton: session.csrf });
+  else if (courant === "reglages") panneau = panneauReglages({ reglages, jeton: session.csrf, cycle });
   else panneau = panneauComptes({ comptes, jeton: session.csrf, filtre, comptesIndisponibles, liensCourriel });
   const corps = `<div class="cadre avec-menu">
     <header class="entete">

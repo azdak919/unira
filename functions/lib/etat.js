@@ -12,6 +12,7 @@ function creer() {
     journal: [],
     journalComptes: new Map(),
     reglages: new Map(),
+    reglagesCycle: new Map(),
     signalements: [],
   };
 }

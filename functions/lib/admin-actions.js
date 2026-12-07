@@ -10,6 +10,11 @@ import {
   normaliserSaisie,
   reinitialiserReglages,
 } from "./reglages.js";
+import {
+  decrireReglagesCycle,
+  enregistrerReglagesCycle,
+  saisieReglagesCycle,
+} from "./reglages-cycle.js";
 import { libelleRole, roleAutorise } from "./roles.js";
 import { lireSignalements, retirerSignalement } from "./signalements.js";
 import { noterAudit } from "./audit.js";
@@ -203,6 +208,26 @@ async function actionRevoquerLien(env, formulaire, auteur = "") {
   return { onglet: "liens" };
 }
 
+
+async function actionReglagesCycle(env, formulaire, auteur = "") {
+  const { organisme, reglages } = saisieReglagesCycle(formulaire);
+  if (!organisme) return { onglet: "reglages", erreur: "organisme" };
+  try {
+    const resultat = await enregistrerReglagesCycle(env, organisme, reglages);
+    if (!resultat.ok) return { onglet: "reglages", erreur: resultat.erreur || "indisponible" };
+    await noterJournal(env, {
+      auteur,
+      categorie: "reglages",
+      evenement: "reglages_cycle_modifies",
+      sujet: resultat.organisme,
+      detail: decrireReglagesCycle(resultat.reglages),
+    });
+  } catch {
+    return { onglet: "reglages", erreur: "indisponible" };
+  }
+  return { onglet: "reglages" };
+}
+
 async function actionReglages(env, formulaire, auteur = "") {
   try {
     const avant = await lireReglages(env);
@@ -343,6 +368,7 @@ async function executerAction(env, action, formulaire, deps, auteur) {
   if (action === "creer_lien") return actionCreerLien(env, formulaire, deps);
   if (action === "revoquer_lien") return actionRevoquerLien(env, formulaire, auteur);
   if (action === "enregistrer_reglages") return actionReglages(env, formulaire, auteur);
+  if (action === "enregistrer_cycle") return actionReglagesCycle(env, formulaire, auteur);
   if (action === "reinitialiser_reglages") return actionReinitialiser(env, auteur);
   if (action === "supprimer_signalement") return actionSupprimerSignalement(env, formulaire, auteur);
   return { onglet: "comptes" };
