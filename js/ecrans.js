@@ -747,9 +747,10 @@ export function htmlNotes({ personne, role, notes, privees, recherche, selection
   return `<div class="notes-app"><div class="notes-liste">${choixPersonne || ""}<div class="notes-outils"><label class="sr-only" for="recherche-notes">Rechercher</label><input id="recherche-notes" type="search" value="${echapper(recherche || "")}" placeholder="Rechercher" ${SANS_GESTIONNAIRE}><button type="button" class="btn primary" data-nouvelle-note>Nouvelle note</button></div><ul>${lignes}${caches || (!lignes ? `<li><p class="empty-state">Aucune note.</p></li>` : "")}</ul></div><div class="notes-detail">${note || brouillon ? editeur : `<p class="empty-state">Choisissez une note.</p>`}</div></div>`;
 }
 
-export function htmlPlanifier(role, personnesHtml) {
+export function htmlPlanifier(role, personneId = "") {
+  // Côté intervenant, le rendez-vous vise toujours l’usager du dossier ouvert.
   const personne = role === "intervenant"
-    ? `<div class="field"><label for="rdv-personne">Personne</label><select id="rdv-personne" name="personne" ${SANS_GESTIONNAIRE}>${personnesHtml}</select></div>`
+    ? `<input type="hidden" name="personne" value="${String(personneId).replace(/[^\w-]/g, "")}">`
     : "";
   return `<form class="panel" id="planifier-rencontre" data-action="rendezvous" novalidate ${SANS_GESTIONNAIRE}>
     <h2>Planifier une rencontre</h2>

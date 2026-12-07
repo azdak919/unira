@@ -8,6 +8,7 @@ Fichier de passation entre IA (Claude Code, Codex, Cursor, OpenCode…). Détail
 - [Brouillons de courriel : du stockage de démo à l’API du serveur au Québec](#brouillons-de-courriel--du-stockage-de-démo-à-lapi-du-serveur-au-québec)
 - [Conformité Loi 25 et sécurité](#conformité-loi-25-et-sécurité) ([#89](https://github.com/azdak919/unira/issues/89))
 - [Accès par module et journal des accès](#accès-par-module-et-journal-des-accès)
+- [Espace intervenant, tiers et organisme : tout part d’un usager](#espace-intervenant-tiers-et-organisme--tout-part-dun-usager)
 - [Téléphone de la démo (Web/PWA) et future appli officielle](docs/telephone-demo.md)
 - [Gestionnaires de mots de passe](docs/gestionnaires.md)
 - [Compte, double authentification et administrateur](docs/compte-2fa-admin.md)
@@ -292,3 +293,14 @@ Voir [docs/compte-2fa-admin.md](docs/compte-2fa-admin.md).
 - Mode démo de l’envoi : aucun fournisseur n’est configuré sur la démo, les liens de confirmation ne sont visibles que dans l’administration. Activer l’envoi réel : `RESEND_API_KEY` + `COURRIEL_EXPEDITEUR` (domaine vérifié chez Resend), ou Cloudflare Email Sending sur un domaine dont la zone est dans Cloudflare.
 - Pas encore : invalidation du témoin d’appareil du NIP au changement de mot de passe. Suivi dans [#89](https://github.com/azdak919/unira/issues/89).
 - Le domaine `le-radar.ca` n’est pas dans Cloudflare : l’envoi gratuit par Cloudflare demande une zone Cloudflare (autre domaine) ; sinon `RESEND_API_KEY`.
+
+## Espace intervenant, tiers et organisme : tout part d’un usager
+
+Décision de Charles, 6 décembre 2026 : pour les rôles intervenant, tiers et organisme (même espace), rien d’un dossier ne s’affiche sans usager choisi, pour ne pas se perdre ni mélanger les dossiers.
+
+- L’usager actif est dans l’adresse : `#/intervenant/personnes/<id>[/agenda|/papiers/<onglet>|/demarches|/parcours|/acces|/pres|/perte]`.
+- Sans usager : la liste des usagers, Formulaires et Support (menu de l’organisme). Les anciennes adresses d’un module (`#/intervenant/agenda`, `/acces`, `/papiers`…) ramènent à la liste.
+- Avec un usager : le nom reste dans l’en-tête (bandeau avec « Changer d’usager »), le menu du dossier forme un groupe à son nom et n’affiche que les modules que cet usager a partagés.
+- Règle d’accès : `js/dossier-usager.js` (`lectureDossier`, `entreesDossier`, `actionDansLeDossier`), sur le moteur `js/acces-modules.js`. Tout appel serveur futur qui lit un dossier doit passer par `lectureDossier` et refuser une action visant un autre usager que celui de la requête.
+- Vues transversales gardées : Support (file de billets de l’organisme, nom de l’usager sur chaque billet). L’agenda commun de l’intervenant n’existe plus.
+- Test navigateur : `node e2e/dossier-usager.mjs`.

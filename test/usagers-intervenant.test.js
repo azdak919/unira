@@ -169,14 +169,17 @@ test("l’espace intervenant nomme le choix d’usager et le consentement déjà
   assert.doesNotMatch(app, /tison\.pro/i);
 });
 
-test("le dossier n’affiche le nom de l’usager qu’une fois, dans l’en-tête de l’écran", () => {
+test("le nom de l’usager reste dans le bandeau de l’en-tête, une seule fois, avec le moyen d’en changer", () => {
   const debut = app.indexOf("function htmlEnteteUsager");
   const fin = app.indexOf("function zoneDocuments");
   assert.ok(debut >= 0 && fin > debut);
   const bloc = app.slice(debut, fin);
   assert.match(bloc, /class="kicker"/);
   assert.match(bloc, /scenario\.organisme\.nom/);
+  // Ni le titre de l’écran ni l’en-tête du dossier ne répètent le nom : seul le bandeau le porte.
   assert.doesNotMatch(bloc, /<h2>\$\{echapper\(nomComplet\(personne\)\)\}<\/h2>/);
-  assert.match(bloc, /class="btn fil-bureau"[^>]*>Tous les usagers/);
-  assert.match(app, /return personne \? nomComplet\(personne\) : "Personne introuvable"/);
+  assert.match(bloc, /function htmlBandeauUsager/);
+  assert.match(bloc, /class="btn bandeau-changer" href="#\/intervenant\/tableau">Changer d’usager/);
+  assert.match(bloc, /class="bandeau-nom"/);
+  assert.doesNotMatch(app, /return personne \? nomComplet\(personne\) : "Personne introuvable"/);
 });
