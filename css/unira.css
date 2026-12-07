@@ -2658,9 +2658,6 @@ html.dark .acces-attente { background: #4a3410; color: #fde68a; }
 
 .filtre label { display: grid; gap: 0.25rem; font-weight: 600; min-width: min(100%, 14rem); }
 
-.demarche-etapes { display: grid; gap: 0.375rem; margin-top: 0.75rem; }
-
-.demarche-etapes label { font-weight: 400; }
 
 .rdv-groupe { margin-top: 1.25rem; }
 
@@ -7613,3 +7610,103 @@ html.dark .select-duree { --md-outlined-select-text-field-focus-outline-color: #
 .renouvellement-acces .acces-carte { border: 0; padding: 0; box-shadow: none; background: transparent; }
 .corps-courriel-action { margin: 1rem 0 0; }
 .corps-courriel-action .btn { display: inline-flex; }
+
+/* Démarches : barre d’outils, cartes en grille sur toute la largeur, mode modification. */
+.demarches-barre {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin: 0 0 1rem;
+}
+.demarches-barre .field { flex: 0 1 18rem; min-width: min(100%, 12rem); }
+.demarche-ajout { margin: 0 0 1rem; }
+.demarche-ajout-champs {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  gap: 0.75rem;
+  min-width: 0;
+}
+.demarche-ajout-champs .field { min-width: 0; }
+.demarches-grille {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr));
+  gap: 1rem;
+  align-items: start;
+  min-width: 0;
+}
+.demarches-grille > .empty-state { grid-column: 1 / -1; }
+.demarche-carte {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  min-width: 0;
+}
+.demarche-carte { scroll-margin-top: 9.5rem; }
+.demarche-carte-edition { grid-column: 1 / -1; }
+.demarche-carte h2 { margin: 0 0 0.25rem; }
+.demarche-carte .meta { margin: 0; }
+.demarche-carte .jauge { margin: 0.5rem 0; }
+.demarche-etapes {
+  display: grid;
+  gap: 0.125rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.demarche-etapes label {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.5rem;
+  font-weight: 400;
+  cursor: pointer;
+}
+.demarche-etapes md-checkbox { flex: none; }
+.demarche-etapes md-checkbox:not(:defined) { display: inline-block; width: 1.125rem; height: 1.125rem; }
+.demarche-etape-lecture {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  min-height: 2rem;
+  padding-block: 0.25rem;
+}
+.demarche-etape-lecture svg { flex: none; width: 1.25rem; height: 1.25rem; margin-top: 0.125rem; color: var(--muted-foreground); }
+.demarche-etape-lecture[data-fait="oui"] svg { color: var(--prune); }
+html.dark .demarche-etape-lecture[data-fait="oui"] svg { color: #f0c4e4; }
+.demarche-champs {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
+  gap: 0.75rem;
+  margin: 0.5rem 0;
+}
+.demarche-champs .field { min-width: 0; }
+.demarche-etape-edition {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.375rem;
+}
+.demarche-etape-edition .field { min-width: 0; }
+.etape-outils { display: inline-flex; align-items: center; }
+.etape-outils md-icon-button svg { width: 1.25rem; height: 1.25rem; }
+.demarche-ajout-etape {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+}
+.demarche-ajout-etape .field { flex: 1 1 11rem; min-width: 0; }
+.demarche-ajout-etape .field-error { flex: 1 1 100%; }
+.demarche-pieces { margin-top: 0.5rem; }
+.demarche-pieces:empty { display: none; }
+.demarche-trace { display: grid; gap: 0.125rem; margin-top: 0.5rem; }
+.demarche-actions { margin-top: auto; padding-top: 0.75rem; }
+.btn.btn-danger { border-color: var(--destructive); color: var(--destructive); }
+@media (hover: hover) and (pointer: fine) {
+  .btn.btn-danger:hover { background: color-mix(in srgb, var(--destructive) 10%, var(--background)); }
+}
+.demarche-carte .piece-privee { margin: 0; }
+.demarche-etape-edition textarea { min-height: 2.75rem; resize: none; field-sizing: content; overflow-wrap: anywhere; }
