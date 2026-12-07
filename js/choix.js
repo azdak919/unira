@@ -4,7 +4,7 @@
 import { MODULES_ACCES, libelleEquipe } from "./acces-modules.js";
 import { idDemoPourAcces } from "./modules-app.js";
 import { moduleActif, reglagesDemoParDefaut } from "./reglages-demo.js";
-import { echapper } from "./texte.js";
+import { aLOrganisme, echapper } from "./texte.js";
 import { SANS_GESTIONNAIRE } from "./gestionnaires.js";
 
 export const ID_ACCES_COMPLET = "complet";
@@ -186,4 +186,10 @@ export function lireAccesCouverts(donnees, nom) {
 
 export function lireEquipe(donnees, nom = "equipe") {
   return donnees?.get?.(nom) === "1";
+}
+
+export function choixRappels(nomOrganisme, article) {
+  return CHOIX.rappels.map(([id, libelle]) => (
+    id === "comptoir" ? [id, `Passer ${aLOrganisme(nomOrganisme, { article })}`] : [id, libelle]
+  ));
 }

@@ -14,7 +14,7 @@ import {
   formaterJusqua,
   formaterMoment,
   formaterTitreJour,
-  retirerPrefixe, lignesAdresse } from "./texte.js";
+  retirerPrefixe, lignesAdresse, aLOrganisme } from "./texte.js";
 import {
   PLAFOND_ENVOIS,
   QUOTA_DESTINATAIRES,
@@ -97,6 +97,7 @@ import {
   reglerOriginaux,
   reglerPartageDocument,
   CANAUX_CONTACT,
+  libelleCanalContact,
   canauxContact,
   reglerCanaux,
   reporterRendezVous,
@@ -223,6 +224,7 @@ import {
 import {
   ACCES_STANDARDS,
   CHOIX,
+  choixRappels,
   appliquerAccesComplet,
   basculerPrecision,
   htmlAccesCouverts,
@@ -431,22 +433,38 @@ let canevasSignature = null;
 let apercuFichierUrl = "";
 const MOIS_FR = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
 const JOURS_FR = ["lun.", "mar.", "mer.", "jeu.", "ven.", "sam.", "dim."];
-const ETATS_PLI = {
-  numerise: "Numérisé et déposé",
-  "non-ouvert": "Fermée, à remettre en main propre",
-  "a-retirer": "À retirer au comptoir",
-  "scelle-casier": "Enveloppe rigide, au casier",
-  "en-transit": "En transit",
-  remis: "Remis en main propre",
-};
-const SUITE_PLI = {
-  numerise: "La copie est dans le coffre-fort.",
-  "non-ouvert": "Personne ne l’ouvre. Elle se remet fermée, en main propre.",
-  "a-retirer": "Elle vous attend au comptoir, du lundi au vendredi, de 9 h à 16 h.",
-  "scelle-casier": "Elle reste au casier, non ouverte, jusqu’à la date indiquée.",
-  "en-transit": "Elle est en chemin vers le comptoir.",
-  remis: "La remise est confirmée.",
-};
+function nomOrganismeCourrier() {
+  return scenario.organisme?.nom || "";
+}
+
+function articleOrganismeCourrier() {
+  return scenario.organisme?.article;
+}
+
+function aLOrganismeCourrier(options = {}) {
+  return aLOrganisme(nomOrganismeCourrier(), { article: articleOrganismeCourrier(), ...options });
+}
+
+function etatsPli() {
+  return {
+    numerise: "Numérisé et déposé",
+    "non-ouvert": "Fermée, à remettre en main propre",
+    "a-retirer": `À retirer ${aLOrganismeCourrier()}`,
+    "scelle-casier": "Enveloppe rigide, au casier",
+    "en-transit": "En transit",
+    remis: "Remis en main propre",
+  };
+}
+function suitePli() {
+  return {
+    numerise: "La copie est dans le coffre-fort.",
+    "non-ouvert": "Personne ne l’ouvre. Elle se remet fermée, en main propre.",
+    "a-retirer": `Elle vous attend ${aLOrganismeCourrier()}, du lundi au vendredi, de 9 h à 16 h.`,
+    "scelle-casier": "Elle reste au casier, non ouverte, jusqu’à la date indiquée.",
+    "en-transit": `Elle est en chemin ${aLOrganismeCourrier({ preposition: "vers" })}.`,
+    remis: "La remise est confirmée.",
+  };
+}
 const ETAPES_PERTE = [
   "Signalement reçu",
   "Ligne suspendue et dépôt verrouillé sur l’appareil perdu",
@@ -978,6 +996,7 @@ function vueAccueil(personne) {
         rendezvous: personne.rendezvous,
         aujourdhui: scenario.aujourdhui,
         etat: apercuCal,
+        organisme: scenario.organisme,
       })
     : "";
   return `<div class="accueil-grille">
@@ -1274,7 +1293,7 @@ function phrasePliIntervenant(pli) {
   if (pli.etat === "non-ouvert") return "Fermée, à remettre en main propre. Personne ne l’ouvre.";
   if (/votre|vos/.test(pli.detail || "")) return "Ouverte avec l’accord de la personne, numérisée et déposée dans ses documents.";
   const texto = ligneTextoPli(pli, "intervenant");
-  const etat = ETATS_PLI[pli.etat] || pli.etat;
+  const etat = etatsPli()[pli.etat] || pli.etat;
   return texto ? `${etat}. ${texto}` : `${etat}. ${pli.detail}`;
 }
 
@@ -1351,8 +1370,8 @@ const PLI_ACTION = new Set(["a-retirer", "scelle-casier", "non-ouvert"]);
 
 function lignePli(pli) {
   const action = PLI_ACTION.has(pli.etat);
-  const pastille = `<span class="pill ${action ? "pill-recue" : "pill-repondue"}">${echapper(ETATS_PLI[pli.etat] || pli.etat)}</span>`;
-  let suite = echapper(SUITE_PLI[pli.etat] || "");
+  const pastille = `<span class="pill ${action ? "pill-recue" : "pill-repondue"}">${echapper(etatsPli()[pli.etat] || pli.etat)}</span>`;
+  let suite = echapper(suitePli()[pli.etat] || "");
   if (pli.etat === "numerise") suite = `La copie est dans votre <a href="#/membre/papiers/documents">coffre-fort</a>.`;
   if (pli.etat === "scelle-casier" && pli.casier) {
     const jusqua = pli.limite ? `, jusqu’au ${formaterMoment(pli.limite)}` : "";
@@ -1377,7 +1396,7 @@ function vueCourrierMembre(personne) {
   return `<div class="courrier-page">
     <section class="panel courrier-comptoir" aria-labelledby="courrier-comptoir-titre">
       <div>
-        <p class="etiquette">Au comptoir d’Unira</p>
+        <p class="etiquette">${echapper(aLOrganismeCourrier({ capitale: true }))}</p>
         <h2 id="courrier-comptoir-titre" class="fait-valeur">${phraseEnveloppes(nombre)}</h2>
         <p class="meta">Du lundi au vendredi, de 9 h à 16 h. Apportez une pièce d’identité si vous en avez une.</p>
       </div>
@@ -2220,7 +2239,7 @@ function vueCourrierIntervenant(cible) {
       ? `<p><span class="pill pill-recue">Mode protection</span></p><p class="meta">Garder le lieu de vie confidentiel. L’adresse affichée est l’adresse de correspondance.</p>`
       : "";
     const plis = personne.plis.map((pli) => `<p class="texte-libre"><strong>${echapper(pli.description)}</strong> — ${echapper(phrasePliIntervenant(pli))}</p>`).join("");
-    return `<article class="panel"><p class="fait-valeur">${phraseEnveloppes(nombre)}</p>${protection}${ligneProcuration}${plis}<div class="actions"><button type="button" class="btn" data-attestation-residence data-personne="${echapper(personne.id)}">Voir l’attestation de résidence</button><button type="button" class="btn primary" data-lettre="${echapper(personne.id)}">Simuler l’arrivée d’une lettre</button></div><p class="meta">La voie papier existe toujours. Le spécimen se montre au comptoir.</p></article>`;
+    return `<article class="panel"><p class="fait-valeur">${phraseEnveloppes(nombre)}</p>${protection}${ligneProcuration}${plis}<div class="actions"><button type="button" class="btn" data-attestation-residence data-personne="${echapper(personne.id)}">Voir l’attestation de résidence</button><button type="button" class="btn primary" data-lettre="${echapper(personne.id)}">Simuler l’arrivée d’une lettre</button></div><p class="meta">La voie papier existe toujours. Le spécimen se montre ${aLOrganismeCourrier()}.</p></article>`;
   }).join("");
   return `<div class="pile">${cartes || `<p class="empty-state">Aucun courrier accessible.</p>`}</div>`;
 }
@@ -2585,18 +2604,18 @@ function listeBillets(role, source) {
 function ligneCanaux(fiche) {
   const ordre = Array.isArray(fiche?.canaux) ? fiche.canaux : [];
   if (!ordre.length) return `<p class="meta">Aucun canal préféré. Le téléphone n’est pas exigé.</p>`;
-  const noms = ordre.map((id) => CANAUX_CONTACT.find(([cle]) => cle === id)?.[1] || id);
+  const noms = ordre.map((id) => libelleCanalContact(id, nomOrganismeCourrier(), articleOrganismeCourrier()));
   return `<p>Canaux préférés : ${echapper(noms.join(", "))}.</p>`;
 }
 
 function panneauCanaux(personne) {
   const ordre = canauxContact(personne);
   const lignes = ordre.map((id, index) => {
-    const nom = CANAUX_CONTACT.find(([cle]) => cle === id)?.[1] || id;
+    const nom = libelleCanalContact(id, nomOrganismeCourrier(), articleOrganismeCourrier());
     return `<li class="canal-ligne"><strong>${index + 1}. ${echapper(nom)}</strong><button type="button" class="btn" data-canal="${echapper(id)}" data-canal-action="monter">Monter</button><button type="button" class="btn" data-canal="${echapper(id)}" data-canal-action="descendre">Descendre</button><button type="button" class="btn" data-canal="${echapper(id)}" data-canal-action="retirer">Retirer</button></li>`;
   }).join("");
   const restants = CANAUX_CONTACT.filter(([id]) => !ordre.includes(id));
-  const ajouter = restants.map(([id, nom]) => `<button type="button" class="btn" data-canal="${echapper(id)}" data-canal-action="ajouter">Ajouter ${echapper(nom)}</button>`).join("");
+  const ajouter = restants.map(([id]) => `<button type="button" class="btn" data-canal="${echapper(id)}" data-canal-action="ajouter">Ajouter ${echapper(libelleCanalContact(id, nomOrganismeCourrier(), articleOrganismeCourrier()))}</button>`).join("");
   return `<section class="panel" id="comment-me-joindre"><h2>Comment me joindre</h2><p>Aucun canal n’est obligatoire. Le téléphone et l’adresse civique ne sont pas exigés. Classez seulement les canaux que vous voulez.</p><ol class="canaux-liste">${lignes || `<li><p class="empty-state">Aucun canal choisi.</p></li>`}</ol>${ajouter ? `<div class="actions canaux-ajouter">${ajouter}</div>` : ""}</section>`;
 }
 
@@ -6001,7 +6020,7 @@ function onEnvoyer(event) {
     return;
   }
   if (form.dataset.action === "rappel-accueil") {
-    const choix = lireChoix(donnees, "categorie", CHOIX.rappels);
+    const choix = lireChoix(donnees, "categorie", choixRappels(nomOrganismeCourrier(), articleOrganismeCourrier()));
     if (!choix.ok) {
       montrerErreur(form, choix.erreur === "precision" ? "Précisez le rappel." : "Cochez un rappel.", "[name=categorie]");
       return;
