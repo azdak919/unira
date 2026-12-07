@@ -217,7 +217,7 @@ test("l’aperçu reste sur l’accueil sans nouveau module dans les réglages",
   assert.match(accueil, /accueil-calendrier/);
   assert.match(accueil, /accueil-actions/);
   assert.match(accueil, /accueil-col-secondaire/);
-  assert.match(accueil, /etiquette">Courriel/);
+  assert.match(accueil, /etiquette">Ton courriel Unira/);
   assert.match(accueil, /formaterAdresse\(personne\.courriel\)/);
   assert.match(accueil, /messages\/courriel/);
   assert.match(accueil, /banniereADecider\(personne\)/);

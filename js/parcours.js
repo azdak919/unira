@@ -15,13 +15,13 @@ import { accesCompletActif, accesEquipeActif, listeAcces, nouvelId } from "./sto
 
 export const STADES = [
   { id: 1, nom: "Ça presse", sens: "Un besoin urgent. On s’occupe d’abord de l’essentiel, avec de l’aide tout de suite." },
-  { id: 2, nom: "On en parle", sens: "La situation pèse. On met des mots dessus et on regarde ce qui est possible, à votre rythme.", sensEquipe: "La situation pèse. On met des mots dessus et on regarde ce qui est possible, au rythme de la personne." },
+  { id: 2, nom: "On en parle", sens: "La situation pèse. On met des mots dessus et on regarde ce qui est possible, à ton rythme.", sensEquipe: "La situation pèse. On met des mots dessus et on regarde ce qui est possible, au rythme de la personne." },
   { id: 3, nom: "On s’organise", sens: "Un plan prend forme. On choisit une première étape et ce qu’il faut pour la faire." },
   { id: 4, nom: "Ça avance", sens: "Des démarches sont en cours et donnent des résultats. Il peut encore y avoir des hauts et des bas." },
   { id: 5, nom: "Ça tient", sens: "C’est stable pour le moment. On garde ce qui marche ; l’aide reste là au besoin." },
 ];
 
-export const SANS_REPERE = { id: 0, nom: "Pas encore regardé", sens: "Rien n’est noté. On en parle seulement si vous le voulez.", sensEquipe: "Rien n’est noté. On en parle seulement si la personne le veut." };
+export const SANS_REPERE = { id: 0, nom: "Pas encore regardé", sens: "Rien n’est noté. On en parle seulement si tu le veux.", sensEquipe: "Rien n’est noté. On en parle seulement si la personne le veut." };
 
 // Domaines retenus après lecture de l’Outcomes Star (10 domaines), de la Self-Sufficiency
 // Matrix (17 à 19 selon la version) et de sa version néerlandaise (11). Le domaine
@@ -34,19 +34,19 @@ export const DOMAINES = [
     couvre: "Un endroit à soi, sûr, et les moyens de le garder.",
     etapes: {
       1: ["Trouver où dormir ce soir : refuge, hébergement d’urgence ou une personne de confiance.", "Demander un logement tout de suite : aucune autre étape n’est exigée avant."],
-      2: ["Dire ce que vous voulez comme logement : quartier, loyer, avec ou sans colocation.", "Regarder les options : HLM, logement communautaire, supplément au loyer."],
+      2: ["Dire quel logement on cherche : quartier, loyer, avec ou sans colocation.", "Regarder les options : HLM, logement communautaire, supplément au loyer."],
       3: ["Déposer une demande à l’Office municipal d’habitation, avec l’adresse Unira.", "Rassembler les papiers souvent demandés : pièce d’identité, preuve de revenu."],
       4: ["Faire les visites et garder une trace des réponses.", "Préparer l’emménagement : bail, premier mois, meubles de base."],
-      5: ["Garder le contact avec l’équipe si un souci arrive avec le bail.", "Connaître vos droits de locataire au Tribunal administratif du logement."],
+      5: ["Garder le contact avec l’équipe si un souci arrive avec le bail.", "Connaître les droits des locataires au Tribunal administratif du logement."],
     },
   },
   {
     id: "revenu",
     nom: "Revenu et budget",
-    couvre: "L’argent qui rentre, celui qui sort, et les aides auxquelles vous avez droit.",
+    couvre: "L’argent qui rentre, celui qui sort, et les aides possibles.",
     etapes: {
-      1: ["Trouver de l’aide alimentaire pour les prochains jours.", "Demander s’il existe une aide d’urgence pour votre situation."],
-      2: ["Faire le point sur les revenus possibles : aide sociale, crédits d’impôt, travail.", "Faire votre déclaration de revenus, même sans revenu : elle ouvre des crédits."],
+      1: ["Trouver de l’aide alimentaire pour les prochains jours.", "Demander s’il existe une aide d’urgence selon la situation."],
+      2: ["Faire le point sur les revenus possibles : aide sociale, crédits d’impôt, travail.", "Faire la déclaration de revenus, même sans revenu : elle ouvre des crédits."],
       3: ["Déposer la demande d’aide financière de dernier recours.", "Faire un budget simple, semaine par semaine."],
       4: ["Suivre les dépôts et répondre aux lettres à temps, avec un rappel.", "Ouvrir un compte bancaire, si ce n’est pas déjà fait."],
       5: ["Ranger les relevés au coffre-fort.", "Faire la déclaration de revenus chaque printemps."],
@@ -55,13 +55,13 @@ export const DOMAINES = [
   {
     id: "emploi",
     nom: "Emploi, études et occupations",
-    couvre: "Travail, études, bénévolat ou activités qui remplissent vos journées.",
+    couvre: "Travail, études, bénévolat ou activités qui remplissent les journées.",
     etapes: {
       1: ["Régler ce qui presse : paie non reçue, perte d’emploi, droits au travail."],
-      2: ["Dire ce qui vous intéresse : un travail, des études, du bénévolat, une activité."],
+      2: ["Dire ce qui intéresse : un travail, des études, du bénévolat, une activité."],
       3: ["Rencontrer un service d’aide à l’emploi ou un centre de formation.", "Préparer un CV simple avec l’équipe."],
       4: ["Essayer un stage, un plateau de travail ou des études à temps partiel."],
-      5: ["Garder un horaire qui laisse de la place au reste de votre vie."],
+      5: ["Garder un horaire qui laisse de la place au reste de la vie."],
     },
   },
   {
@@ -70,19 +70,19 @@ export const DOMAINES = [
     couvre: "Le corps, les soins, les dents, la vue, le sommeil.",
     etapes: {
       1: ["Consulter vite : CLSC, urgence ou Info-Santé au 811."],
-      2: ["Dire ce qui vous gêne : douleur, sommeil, dents, lunettes."],
+      2: ["Dire ce qui gêne : douleur, sommeil, dents, lunettes."],
       3: ["Prendre un rendez-vous au CLSC ou en clinique, avec un rappel par texto."],
       4: ["Suivre les rendez-vous et les traitements, avec des rappels."],
-      5: ["Vous inscrire au Guichet d’accès à un médecin de famille, si ce n’est pas fait."],
+      5: ["S’inscrire au Guichet d’accès à un médecin de famille, si ce n’est pas fait."],
     },
   },
   {
     id: "bienEtre",
     nom: "Santé mentale et bien-être",
-    couvre: "Le moral, le stress, ce qui vous fait du bien.",
+    couvre: "Le moral, le stress, ce qui fait du bien.",
     etapes: {
       1: ["Parler à quelqu’un tout de suite : Info-Social au 811 (option 2) ou le 9-8-8."],
-      2: ["Dire comment vous allez, avec vos mots.", "Repérer ce qui fait du bien, même un peu."],
+      2: ["Dire comment ça va, avec ses propres mots.", "Repérer ce qui fait du bien, même un peu."],
       3: ["Choisir un soutien : groupe d’entraide, personne intervenante, suivi au CLSC."],
       4: ["Garder les rencontres et noter ce qui aide."],
       5: ["Savoir à qui parler si ça redevient difficile."],
@@ -93,7 +93,7 @@ export const DOMAINES = [
     nom: "Papiers d’identité et droits",
     couvre: "Pièces d’identité, carte d’assurance maladie, numéro d’assurance sociale, droits.",
     etapes: {
-      1: ["Signaler la perte ou le vol des papiers et protéger votre identité."],
+      1: ["Signaler la perte ou le vol des papiers et protéger l’identité."],
       2: ["Faire la liste des papiers qui manquent : acte de naissance, carte d’assurance maladie, NAS."],
       3: ["Demander les papiers manquants, avec l’adresse Unira pour la réponse."],
       4: ["Ranger chaque pièce reçue au coffre-fort."],
@@ -103,11 +103,11 @@ export const DOMAINES = [
   {
     id: "reseau",
     nom: "Réseau social et famille",
-    couvre: "Les personnes qui comptent pour vous, proches ou non.",
+    couvre: "Les personnes qui comptent, proches ou non.",
     etapes: {
       1: ["Être en sécurité d’abord. SOS violence conjugale : 1 800 363-9010."],
       2: ["Penser aux personnes qui comptent, de la famille ou non."],
-      3: ["Reprendre contact avec une personne, si vous le voulez.", "Essayer un lieu de rencontre : centre de jour, groupe, activité."],
+      3: ["Reprendre contact avec une personne, si l’envie est là.", "Essayer un lieu de rencontre : centre de jour, groupe, activité."],
       4: ["Garder le lien : un appel, un café, une activité régulière."],
       5: ["Pouvoir compter sur quelques personnes, et être là pour elles."],
     },
@@ -131,8 +131,8 @@ export const DOMAINES = [
     note: "Aucune étape ici n’est demandée pour un logement ou une aide.",
     etapes: {
       1: ["Réduire les risques tout de suite : matériel neuf, naloxone, ne pas consommer seul."],
-      2: ["En parler sans jugement, si vous le voulez. Drogue : aide et référence : 1 800 265-2626."],
-      3: ["Choisir un objectif à vous : réduire, changer ou arrêter."],
+      2: ["En parler sans jugement, si l’envie est là. Drogue : aide et référence : 1 800 265-2626."],
+      3: ["Choisir un objectif personnel : réduire, changer ou arrêter."],
       4: ["Garder un soutien : groupe, suivi, ligne d’écoute."],
       5: ["Savoir quoi faire si ça redevient difficile, sans honte."],
     },
@@ -142,11 +142,11 @@ export const DOMAINES = [
     nom: "Vie quotidienne",
     couvre: "Repas, hygiène, lavage, horaire, transport.",
     etapes: {
-      1: ["Trouver un repas et un endroit pour vous laver aujourd’hui."],
+      1: ["Trouver un repas et un endroit pour se laver aujourd’hui."],
       2: ["Repérer ce qui est difficile au quotidien : repas, lavage, horaire, transport."],
       3: ["Essayer un outil : agenda Unira, rappels par texto, cuisine collective."],
-      4: ["Garder une routine qui marche pour vous."],
-      5: ["Partager vos trucs avec d’autres, si vous le voulez."],
+      4: ["Garder une routine qui marche."],
+      5: ["Partager ses trucs avec d’autres, si l’envie est là."],
     },
   },
 ];
@@ -168,17 +168,17 @@ export const LONGUEURS = { titre: 160, option: 80, contexte: 200, texte: 300, pr
 export const MODELES_QUESTIONS = [
   {
     id: "dormir",
-    nom: "Où dormez-vous ces temps-ci ?",
+    nom: "Où la personne dort",
     type: "unique",
     domaine: "logement",
-    titre: "Où dormez-vous ces temps-ci ?",
-    contexte: "Pour savoir quoi préparer pour votre logement.",
+    titre: "Où dors-tu ces temps-ci ?",
+    contexte: "Pour savoir quoi préparer pour ton logement.",
     autre: true,
     options: [
-      ["Dehors ou dans un endroit qui n’est pas fait pour dormir", 1],
-      ["Au refuge ou en hébergement d’urgence", 1],
-      ["Chez quelqu’un, pour un temps", 2],
-      ["En logement transitoire ou en chambre", 4],
+      ["Dehors, ou dans un endroit pas fait pour dormir", 1],
+      ["Dans un refuge ou un hébergement d’urgence", 1],
+      ["Chez quelqu’un, pour un moment", 2],
+      ["Dans une chambre ou un logement temporaire", 4],
       ["Dans mon logement", 5],
     ],
   },
@@ -187,8 +187,8 @@ export const MODELES_QUESTIONS = [
     nom: "Ce qui compte pour le prochain logement",
     type: "multiple",
     domaine: "logement",
-    titre: "Pour votre prochain logement, qu’est-ce qui compte le plus pour vous ?",
-    contexte: "Pour remplir la demande de logement avec vous.",
+    titre: "Pour ton prochain logement, qu’est-ce qui compte le plus pour toi ?",
+    contexte: "Pour remplir la demande de logement avec toi.",
     autre: true,
     options: [["Un loyer que je peux payer"], ["Près du transport en commun"], ["Vivre seul ou seule"], ["Pouvoir garder un animal"], ["Près de mes proches"]],
   },
@@ -197,8 +197,8 @@ export const MODELES_QUESTIONS = [
     nom: "Sources de revenu en ce moment",
     type: "multiple",
     domaine: "revenu",
-    titre: "Quelles sources de revenu avez-vous en ce moment ?",
-    contexte: "Pour vérifier les aides auxquelles vous avez droit.",
+    titre: "Quelles sources de revenu as-tu en ce moment ?",
+    contexte: "Pour vérifier les aides auxquelles tu as droit.",
     autre: true,
     options: [["Aide sociale"], ["Travail"], ["Assurance-emploi"], ["Pension ou rente"], ["Aucune pour le moment"]],
   },
@@ -207,38 +207,38 @@ export const MODELES_QUESTIONS = [
     nom: "Papiers en main",
     type: "multiple",
     domaine: "papiers",
-    titre: "Quels papiers avez-vous en main ?",
-    contexte: "Pour savoir lesquels demander, et ne pas vous les redemander.",
+    titre: "Quels papiers as-tu en main ?",
+    contexte: "Pour savoir lesquels demander, et ne pas te les redemander.",
     autre: true,
     options: [["Acte de naissance"], ["Carte d’assurance maladie"], ["Numéro d’assurance sociale"], ["Permis de conduire"], ["Aucun pour le moment"]],
   },
   {
     id: "ressenti",
-    nom: "Comment vous sentez-vous ?",
+    nom: "Comment la personne se sent",
     type: "echelle",
     domaine: "bienEtre",
-    titre: "Comment vous sentez-vous cette semaine ?",
-    contexte: "Pour ajuster l’aide à ce que vous vivez.",
+    titre: "Comment tu te sens cette semaine ?",
+    contexte: "Pour ajuster l’aide à ce que tu vis.",
     autre: false,
     options: ECHELLE_RESSENTI.map((libelle) => [libelle]),
   },
   {
     id: "compter",
-    nom: "Sur qui pouvez-vous compter ?",
+    nom: "Sur qui la personne peut compter",
     type: "multiple",
     domaine: "reseau",
-    titre: "Sur qui pouvez-vous compter en ce moment ?",
-    contexte: "Pour savoir qui joindre si vous le voulez.",
+    titre: "Sur qui tu peux compter en ce moment ?",
+    contexte: "Pour savoir qui joindre, si tu le veux.",
     autre: true,
-    options: [["Ma famille"], ["Des amis ou amies"], ["Une personne intervenante"], ["Un groupe ou un lieu que je fréquente"], ["Personne pour le moment"]],
+    options: [["Ma famille"], ["Des amis ou amies"], ["Une intervenante ou un intervenant"], ["Un groupe ou un lieu que je fréquente"], ["Personne pour le moment"]],
   },
   {
     id: "emploi",
     nom: "Ce qui aiderait pour l’emploi ou les études",
     type: "multiple",
     domaine: "emploi",
-    titre: "Qu’est-ce qui vous aiderait pour l’emploi ou les études ?",
-    contexte: "Pour vous orienter vers le bon service.",
+    titre: "Qu’est-ce qui t’aiderait pour l’emploi ou les études ?",
+    contexte: "Pour t’orienter vers le bon service.",
     autre: true,
     options: [["Faire un CV"], ["Trouver une formation"], ["Du bénévolat pour commencer"], ["Rien pour le moment"]],
   },
@@ -247,7 +247,7 @@ export const MODELES_QUESTIONS = [
     nom: "Priorité du mois",
     type: "unique",
     domaine: "",
-    titre: "Sur quoi aimeriez-vous qu’on travaille ce mois-ci ?",
+    titre: "Sur quoi tu aimerais qu’on travaille ce mois-ci ?",
     contexte: "Pour choisir ensemble la prochaine étape.",
     autre: true,
     options: [["Le logement"], ["L’argent et le budget"], ["Les papiers"], ["La santé"], ["Le travail ou les études"]],
@@ -258,7 +258,7 @@ export const MODELES_QUESTIONS = [
     type: "texte",
     domaine: "",
     titre: "Y a-t-il quelque chose que l’équipe devrait savoir avant la prochaine rencontre ?",
-    contexte: "Pour ne pas vous faire répéter votre histoire.",
+    contexte: "Pour ne pas te faire répéter ton histoire.",
     autre: false,
     options: [],
   },
@@ -268,7 +268,7 @@ export function stade(id) {
   return STADES.find((item) => item.id === Number(id)) || SANS_REPERE;
 }
 
-/** Description du stade : « vous » du côté de la personne, formulation d’équipe sinon. */
+/** Description du stade : « tu » du côté de la personne, formulation d’équipe sinon. */
 export function texteSens(repere, role = "membre") {
   if (role === "intervenant" && repere.sensEquipe) return repere.sensEquipe;
   return repere.sens;
@@ -381,7 +381,7 @@ export function frise(personne) {
 export function prochainesEtapes(domaineId, stadeId, max = 2) {
   const d = domaine(domaineId);
   if (!d) return [];
-  if (!stadeValide(stadeId)) return ["Regarder ensemble où vous en êtes, seulement si vous le voulez."];
+  if (!stadeValide(stadeId)) return ["Regarder ensemble où ça en est, seulement si l’envie est là."];
   return (d.etapes[Number(stadeId)] || []).slice(0, max);
 }
 

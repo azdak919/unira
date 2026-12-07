@@ -142,9 +142,9 @@ export function htmlEcranSignature({ acces, personneNom, personneId = "", surPla
       </fieldset>
       <fieldset class="signature-clavier">
         <legend>Ou signer au clavier</legend>
-        <p class="meta">Si le tracé ne vous convient pas, écrivez votre nom et confirmez-le. C’est une signature explicite.</p>
+        <p class="meta">Si le tracé ne te convient pas, écris ton nom et confirme-le. C’est une signature explicite.</p>
         <div class="field">
-          <label for="signature-nom">Votre nom, en toutes lettres</label>
+          <label for="signature-nom">Ton nom, en toutes lettres</label>
           <input id="signature-nom" name="nom" maxlength="80" ${SANS_GESTIONNAIRE}>
         </div>
         <label class="ligne-choix" for="signature-confirme">
@@ -152,7 +152,7 @@ export function htmlEcranSignature({ acces, personneNom, personneId = "", surPla
           <span>Je confirme que ce nom est ma signature</span>
         </label>
       </fieldset>
-      <p class="meta" id="signature-aide">Tracez votre signature, ou confirmez votre nom, pour continuer.</p>
+      <p class="meta" id="signature-aide">Trace ta signature, ou confirme ton nom, pour continuer.</p>
       <span class="field-error" id="erreur-signature" hidden></span>
       <div class="actions"><button class="btn primary" type="submit" id="signer-accorder" disabled>${renouvellement ? "Signer et renouveler l’accès" : "Signer et accorder l’accès"}</button>${surPlace ? `<button type="button" class="btn" data-annuler-sur-place="${echapper(acces.id)}" data-personne="${echapper(personneId)}">Annuler, la personne ne signe pas</button>` : ""}</div>
     </form>

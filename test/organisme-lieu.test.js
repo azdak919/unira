@@ -45,7 +45,7 @@ test("les libellés du courrier, des avis et des rappels viennent de l’organis
   assert.match(store, /Une enveloppe vous attend \$\{aLOrganisme\(lieuCourrierPersonne\(personne\)\)\}/);
   assert.match(store, /function libelleCanalContact/);
   assert.match(choix, /export function choixRappels/);
-  assert.match(app, /libelleCanalContact\(id, nomOrganismeCourrier\(\), articleOrganismeCourrier\(\)\)/);
+  assert.match(app, /En personne \$\{aLOrganismeCourrier\(\)\}/);
   assert.match(app, /choixRappels\(nomOrganismeCourrier\(\), articleOrganismeCourrier\(\)\)/);
 });
 
