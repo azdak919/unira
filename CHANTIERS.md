@@ -324,3 +324,13 @@ Décision de Charles, 6 décembre 2026 : pour les rôles intervenant, tiers et o
 - Règle d’accès : `js/dossier-usager.js` (`lectureDossier`, `entreesDossier`, `actionDansLeDossier`), sur le moteur `js/acces-modules.js`. Tout appel serveur futur qui lit un dossier doit passer par `lectureDossier` et refuser une action visant un autre usager que celui de la requête.
 - Vues transversales gardées : Support (file de billets de l’organisme, nom de l’usager sur chaque billet). L’agenda commun de l’intervenant n’existe plus.
 - Test navigateur : `node e2e/dossier-usager.mjs`.
+
+## Visioconférence de la démo (après la réinitialisation du quota)
+
+Demande de Charles, 7 décembre 2026, 14 h 45–14 h 46. Pas commencée : la salle d’attente actuelle (`dialog#visio`) est une maquette sans caméra réelle.
+
+- Salle d’attente simple, côté usager : aperçu caméra réel (`getUserMedia`), barre de niveau du micro qui bouge quand on parle, deux gros boutons (Micro, Caméra), un seul gros bouton « Rejoindre ». Appareils choisis automatiquement ; « Changer d’appareil » discret, seulement s’il y en a plusieurs. Pas de bouton « Tester le son » séparé.
+- Rencontre, côté usager : trois gros boutons seulement, Micro, Caméra, Quitter (rouge). Pas de partage d’écran ni de conversation écrite pour l’usager ; ces options peuvent exister côté intervenant.
+- Mots très simples, sans jargon. Permission refusée ou aucun appareil : une phrase, bouton « Réessayer » et « Appeler plutôt » si un numéro existe. Un seul écran à la fois. Doit marcher sur Pixel 9 (Chrome) et sur ordinateur.
+- Plateforme : comparer brièvement Jitsi Meet (Apache 2.0) aux autres options libres. Si service externe, l’ajouter à « Où sont les données » avec son pays vérifié, CSP au strict minimum, test des domaines. Sinon salle locale crédible. Gratuit seulement.
+- Charger la visio seulement à la demande. Tests e2e avec faux périphériques Chromium (`--use-fake-device-for-media-stream`, `--use-fake-ui-for-media-stream`). Captures dans `agenda/visio/`.
