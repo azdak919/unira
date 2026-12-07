@@ -153,9 +153,10 @@ test("l’interrupteur est dans Affichage et démo, pas dans les réglages de l�
   const mention = readFileSync(new URL("../js/sources-mention.js", import.meta.url), "utf8");
   assert.match(index, /id="sources-reglage-demo"/);
   assert.match(index, /outils-demo[\s\S]*id="sources-reglage-demo"/);
-  assert.match(index, /<h3 class="feuille-sous-titre">Affichage et démo<\/h3>\s*<div id="sources-reglage-feuille"><\/div>/);
-  const feuilleReglages = index.slice(index.indexOf('<h3 class="feuille-sous-titre">Réglages</h3>'), index.indexOf('<h3 class="feuille-sous-titre">Affichage et démo</h3>'));
-  assert.doesNotMatch(feuilleReglages, /sources-reglage/);
+  assert.doesNotMatch(index, /sources-reglage-feuille/);
+  assert.match(app, /get\("dev"\) === "1"/, "les réglages de sources n’apparaissent qu’avec ?dev=1");
+  const feuilleReglages = index.slice(index.indexOf('<h3 class="feuille-sous-titre">Réglages</h3>'), index.indexOf('<p class="pied-licence">'));
+  assert.doesNotMatch(feuilleReglages, /sources-reglage|data-basculer|data-relais="theme"|data-relais="revenir"/, "la feuille Plus ne mélange pas compte et réglages de démo");
   assert.match(app, /synchroniserReglageSources/);
   assert.match(app, /htmlSourcesDocument/);
   assert.doesNotMatch(mention, /Pour les professionnelles et professionnels/);
