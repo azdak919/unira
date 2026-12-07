@@ -7598,6 +7598,16 @@ html.dark .appli-groupe-dossier svg { color: #f0c4e4; }
   .bandeau-nom { font-size: 1rem; }
   .bandeau-changer { padding-inline: 0.75rem; }
 }
+/* Écran bas et assez large (téléphone en paysage) : le bandeau de l’usager
+   rejoint la ligne du titre ; l’en-tête ne mange plus la moitié de l’écran. */
+@media (max-height: 31.99rem) and (min-width: 36rem) {
+  .admin-header:has(.bandeau-usager:not([hidden])) {
+    grid-template-columns: auto minmax(0, max-content) minmax(0, 1fr) auto;
+    grid-template-areas: "retour title dossier actions";
+    padding-bottom: 0.5rem;
+  }
+  .bandeau-usager { padding-block: 0.125rem; }
+}
 
 /* Durée d’un accès : menu Material Web (md-outlined-select), jetons d’Unira. */
 .select-duree {
