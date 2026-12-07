@@ -32,7 +32,6 @@ export const DOMAINES = [
     id: "logement",
     nom: "Logement",
     couvre: "Un endroit à soi, sûr, et les moyens de le garder.",
-    note: "Le logement ne dépend d’aucun autre domaine (Logement d’abord).",
     etapes: {
       1: ["Trouver où dormir ce soir : refuge, hébergement d’urgence ou une personne de confiance.", "Demander un logement tout de suite : aucune autre étape n’est exigée avant."],
       2: ["Dire ce que vous voulez comme logement : quartier, loyer, avec ou sans colocation.", "Regarder les options : HLM, logement communautaire, supplément au loyer."],

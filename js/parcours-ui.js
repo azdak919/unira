@@ -128,7 +128,7 @@ export function htmlCarteDomaine(personne, d, options) {
   const etapes = prochainesEtapes(d.id, n).map((texte) => `<li>${echapper(texte)}</li>`).join("");
   const titreId = `domaine-${options.role}-${d.id}`;
   const attenteMembre = options.role === "membre" && enAttente
-    ? `<p class="parcours-attente"><span class="pill pill-recue">Proposition à regarder</span> <a href="#/membre/actions">Voir</a></p>`
+    ? `<p class="parcours-attente"><a class="pill pill-recue pill-lien" href="#/membre/actions">Proposition à regarder · Voir</a></p>`
     : "";
   return `<article class="panel parcours-carte" aria-labelledby="${titreId}" data-domaine="${echapper(d.id)}">
     <h3 id="${titreId}">${echapper(d.nom)}</h3>
@@ -137,7 +137,6 @@ export function htmlCarteDomaine(personne, d, options) {
     <p class="sr-only">${echapper(descriptionLigne(n))}</p>
     <p class="parcours-sens">${echapper(texteSens(s, options.role))}</p>
     ${changementRecent(liste)}
-    ${d.note ? `<p class="meta parcours-note">${echapper(d.note)}</p>` : ""}
     <div class="parcours-etapes">
       <p class="etiquette">Prochaines étapes possibles</p>
       <ul>${etapes}</ul>
@@ -405,7 +404,7 @@ export function htmlCartes(personne, options) {
 }
 
 export function htmlPrincipes(lienEchelle) {
-  return `<p class="parcours-principes">Pas de note ni de pourcentage : un mot par domaine, qui peut avancer ou reculer. Aucun domaine n’en débloque un autre. <a href="${lienEchelle}">Sur quoi repose cette échelle</a></p>`;
+  return `<p class="parcours-principes"><a href="${lienEchelle}">Sur quoi repose cette échelle</a></p>`;
 }
 
 export const SOURCES = [
