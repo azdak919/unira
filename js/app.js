@@ -63,8 +63,6 @@ import {
   COLLEGUES_DEMO,
   personnelActif,
   intervenantsActifs,
-  poserDeuxiemeCle,
-  poserPremiereCle,
   contactsPourRole,
   dateIsoLocale,
   heureIsoLocale,
@@ -141,6 +139,7 @@ import {
   retirerPersonneConfiance,
   reprendreCompte,
   restaurerCompte,
+  retablirAcces,
 } from "./store.js";
 import {
   REGLAGES_CYCLE_DEFAUT,
@@ -1307,9 +1306,7 @@ function panneauRecuperation(personne, role, options = {}) {
   if (role === "membre") {
     const etat = rec?.etat === "confirmee"
       ? `C’est fait. Votre accès est rétabli ${formaterAvecArticle(rec.date, rec.heure)}.`
-      : rec?.etat === "premiere-cle"
-        ? "Votre identité est vérifiée. Une deuxième personne de l’équipe confirme, puis c’est fait."
-        : rec?.voie === "intervenant" || rec?.voie === "relais"
+      : rec?.voie === "intervenant" || rec?.voie === "relais"
           ? "C’est prêt. Vous pouvez aller voir un·e intervenant·e."
           : rec?.voie === "confiance"
             ? "C’est prêt. Vous pouvez aller voir votre personne de confiance."
@@ -1318,36 +1315,19 @@ function panneauRecuperation(personne, role, options = {}) {
     if (options.sansTitre) return `<div id="recuperation">${etat ? `<p>${echapper(etat)}</p>` : ""}${rec?.etat === "confirmee" ? "" : actions}</div>`;
     return `<section class="section" id="recuperation"><h2>Retrouver mon accès</h2>${etat ? `<p>${echapper(etat)}</p>` : ""}${rec?.etat === "confirmee" ? "" : actions}</section>`;
   }
-  const regle = `<p class="meta">Double clé : deux personnes de ${echapper(scenario.organisme.nom)} confirment. Vous, avec la personne devant vous, puis un collègue avec son propre code. Personne, seul, ne peut redonner un accès.</p>`;
   let corps;
   if (!rec) {
-    corps = `<p>Aucune récupération en cours. Elle se prépare quand la personne signale un appareil perdu.</p>`;
+    corps = `<p>Aucune demande en cours.</p>`;
   } else if (rec.etat === "confirmee") {
-    const cles = rec.premiereCle && rec.deuxiemeCle ? ` Clés : ${rec.premiereCle.nom} et ${rec.deuxiemeCle.nom}.` : "";
-    corps = `<p><span class="pill pill-repondue">Confirmée</span> ${echapper(formaterAvecArticle(rec.date, rec.heure))}.${echapper(cles)}</p>`;
-  } else if (rec.etat === "premiere-cle") {
-    const collegues = personnelActifDossier(personne).filter((item) => item.nom !== rec.premiereCle?.nom);
-    const options = collegues
-      .map((item) => `<option value="${echapper(item.id)}">${echapper(item.nom)} · ${echapper(item.role)}</option>`).join("");
-    corps = `<ol class="cles">
-        <li><span class="pill pill-repondue">Clé 1</span> ${echapper(rec.premiereCle?.nom || "")}, ${echapper(formaterAvecArticle(rec.premiereCle?.date, rec.premiereCle?.heure))}</li>
-        <li><span class="pill pill-recue">Clé 2</span> En attente d’un collègue</li>
-      </ol>
-      <form class="panel" data-action="deuxieme-cle" novalidate ${SANS_GESTIONNAIRE}>
-        <input type="hidden" name="personne" value="${echapper(personne.id)}">
-        <div class="field"><label for="cle-collegue-${echapper(personne.id)}">Collègue qui confirme</label><select id="cle-collegue-${echapper(personne.id)}" name="collegue" ${SANS_GESTIONNAIRE}>${options}</select></div>
-        <div class="field"><label for="cle-code-${echapper(personne.id)}">Son code d’accès</label><input id="cle-code-${echapper(personne.id)}" name="code" type="password" inputmode="numeric" maxlength="12" ${SANS_GESTIONNAIRE}></div>
-        <p class="meta demo-note">Démo : ${collegues.map((item) => `code de ${echapper(item.nom)} ${echapper(item.code)}`).join(", ")}.</p>
-        <span class="field-error" id="erreur-cle-${echapper(personne.id)}" hidden></span>
-        <div class="actions"><button class="btn primary" type="submit">Confirmer la deuxième clé</button></div>
-      </form>`;
+    const par = rec.par?.nom ? `, par ${rec.par.nom}` : "";
+    corps = `<p><span class="pill pill-repondue">Rétabli</span> ${echapper(formaterAvecArticle(rec.date, rec.heure))}${echapper(par)}.</p>`;
   } else {
-    corps = `<p>Préparée ${echapper(formaterAvecArticle(rec.date, rec.heure))}.</p>
-      <div class="actions"><button type="button" class="btn primary" data-premiere-cle="${echapper(personne.id)}">Clé 1 : j’ai vérifié l’identité avec la personne</button></div>`;
+    corps = `<p>Demande ${echapper(formaterAvecArticle(rec.date, rec.heure))} · identité à vérifier en personne.</p>
+      <div class="actions"><button type="button" class="btn primary" data-retablir-acces="${echapper(personne.id)}">Rétablir l’accès</button></div>`;
   }
   return options.sansTitre
-    ? `<section class="recuperation-corps" id="recuperation" aria-label="Récupération à double clé">${regle}${corps}</section>`
-    : `<section class="section" id="recuperation"><h2>Récupération à double clé</h2>${regle}${corps}</section>`;
+    ? `<section class="recuperation-corps" id="recuperation" aria-label="Récupération d’accès">${corps}</section>`
+    : `<section class="section" id="recuperation"><h2>Récupération d’accès</h2>${corps}</section>`;
 }
 
 function blocProcuration(personne) {
@@ -1951,7 +1931,7 @@ function zoneConformite(personne) {
     <details class="replie"><summary>Journal des accès (${journal.length})</summary><div class="replie-corps">
       ${lignesJournal ? `<ul class="journal">${lignesJournal}</ul>` : `<p class="meta">Aucune entrée pour le moment.</p>`}
     </div></details>
-    <details class="replie"${recEnCours ? " open" : ""}><summary>Récupération à double clé${recEnCours ? " · en cours" : ""}</summary><div class="replie-corps">${panneauRecuperation(personne, "intervenant", { sansTitre: true })}</div></details>
+    <details class="replie"${recEnCours ? " open" : ""}><summary>Récupération d’accès${recEnCours ? " · en cours" : ""}</summary><div class="replie-corps">${panneauRecuperation(personne, "intervenant", { sansTitre: true })}</div></details>
     ${panneauCodeReinitialisation(personne)}
   </section>`;
 }
@@ -5428,17 +5408,16 @@ function onClic(event) {
     toast("Pause levée.");
     return;
   }
-  const premiereCle = event.target.closest("[data-premiere-cle]");
-  if (premiereCle) {
-    const resultat = poserPremiereCle(personnes, premiereCle.dataset.premiereCle, nomIntervenant(), momentDemo(scenario));
+  const retablir = event.target.closest("[data-retablir-acces]");
+  if (retablir) {
+    const resultat = retablirAcces(personnes, retablir.dataset.retablirAcces, nomIntervenant(), momentDemo(scenario));
+    sauvegarder();
     if (!resultat.ok) {
-      sauvegarder();
-      toast(resultat.erreur === "inactif" ? "Cette personne ne peut pas poser la première clé." : "Préparez d’abord la récupération avec la personne.");
+      toast(resultat.erreur === "inactif" ? "Seul un intervenant actif au dossier peut rétablir l’accès." : "Aucune demande en cours.");
       return;
     }
-    sauvegarder();
     afficher({ focus: "recuperation" });
-    toast("Clé 1 posée. Un collègue confirme maintenant avec son code.");
+    toast("Accès rétabli.");
     return;
   }
   const appel = event.target.closest("[data-appel]");
@@ -6308,30 +6287,6 @@ function onEnvoyer(event) {
     sauvegarder();
     afficher({ focus: "zone-compte-titre" });
     toast("Compte restauré.");
-    return;
-  }
-  if (form.dataset.action === "deuxieme-cle") {
-    const personneId = String(donnees.get("personne") || "");
-    const resultat = poserDeuxiemeCle(personnes, personneId, {
-      collegue: donnees.get("collegue"),
-      code: donnees.get("code"),
-      organisme: scenario.organisme.nom,
-    }, moment);
-    if (!resultat.ok) {
-      const messages = {
-        code: "Ce code ne correspond pas. Le collègue entre son propre code.",
-        "meme-personne": "La deuxième clé doit venir d’une autre personne.",
-        collegue: "Choisissez le collègue qui confirme.",
-        organisme: "Le collègue doit être du même organisme.",
-        inactif: "Seul le personnel actif de l’organisme peut poser une clé.",
-      };
-      montrerErreur(form, messages[resultat.erreur] || "La deuxième clé n’a pas pu être posée.", `#cle-code-${personneId}`);
-      sauvegarder();
-      return;
-    }
-    sauvegarder();
-    afficher({ focus: "recuperation" });
-    toast("Récupération confirmée à deux clés. L’accès est rétabli.");
     return;
   }
   if (form.dataset.action === "signer-consentement") {

@@ -509,8 +509,8 @@ Sections : Compte · Demander un consentement · Documents partagés · Rendez-v
 - [ ] Ouvrir le billet
 - [ ] Accès par module
 - [ ] Journal des accès (3)
-- [ ] Récupération à double clé · en cours
-- [ ] Clé 1 : j’ai vérifié l’identité avec la personne
+- [ ] Récupération d’accès · en cours
+- [ ] Rétablir l’accès
 - [ ] Générer un code de réinitialisation
 - [ ] Générer un code
 
@@ -633,10 +633,10 @@ Sections : Soupe populaire Lauberivière · La Halte, Lauberivière · Café Ren
 Champs : Inclure dans la mini-liste (checkbox)
 
 ## i-dossier-perte — `#/intervenant/personnes/mathieu/perte` — « Perte ou vol »
-Sections : Récupération à double clé
+Sections : Récupération d’accès
 
 - [ ] Signaler une perte ou un vol
-- [ ] Clé 1 : j’ai vérifié l’identité avec la personne
+- [ ] Rétablir l’accès
 
 ## i-formulaires — `#/intervenant/formulaires` — « Formulaires »
 Sections : Pièces d’identité · Argent et revenus · Logement · Justice
@@ -835,7 +835,6 @@ Champs : Personne (select-one) ; Question sur une démarche (checkbox) ; Apparei
 - [ ] Compte restauré. — `js/app.js`
 - [ ] Seule l’équipe active au dossier peut lever la pause. — `js/app.js`
 - [ ] Pause levée. — `js/app.js`
-- [ ] Clé 1 posée. Un collègue confirme maintenant avec son code. — `js/app.js`
 - [ ] Contact retiré de votre carnet. — `js/app.js`
 - [ ] Procuration révoquée. — `js/app.js`
 - [ ] Billet pris en charge. — `js/app.js`
@@ -861,7 +860,7 @@ Champs : Personne (select-one) ; Question sur une démarche (checkbox) ; Apparei
 - [ ] Usager ajouté. — `js/app.js`
 - [ ] Personne de confiance enregistrée. — `js/app.js`
 - [ ] Compte en pause. — `js/app.js`
-- [ ] Récupération confirmée à deux clés. L’accès est rétabli. — `js/app.js`
+- [ ] Accès rétabli. — `js/app.js`
 - [ ] Demande envoyée. Elle apparaît des deux côtés. — `js/app.js`
 - [ ] Rappel ajouté dans ce navigateur. — `js/app.js`
 - [ ] Rencontre ajoutée. — `js/app.js`
