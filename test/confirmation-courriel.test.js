@@ -451,7 +451,7 @@ for (const mode of ["memoire", "d1"]) {
     assert.ok(message);
     assert.deepEqual(message.corps.to, ["admin@unira.exemple"]);
     assert.match(message.corps.text, /Prénom : Louise/);
-    assert.match(message.corps.text, /Nom de famille : Martin/);
+    assert.match(message.corps.text, /Nom : Martin/);
     assert.match(message.corps.text, /Téléphone · 819 555-0101/);
     assert.match(message.corps.text, /Vérifiez l’identité avant d’agir/);
     const admin = navigateur(env, effectuer);
@@ -865,7 +865,7 @@ for (const mode of ["memoire", "d1"]) {
     const mauvais = await modifier(intervenant, { prenom: "S4mir", nom_famille: "", identifiant: "pas-un-courriel" });
     assert.equal(mauvais.statut, 400);
     assert.match(mauvais.texte, /name="prenom" type="text" value="S4mir"[^>]*aria-invalid="true" aria-describedby="erreur-prenom"/);
-    assert.match(mauvais.texte, /id="erreur-nom_famille">Entrez un nom de famille/);
+    assert.match(mauvais.texte, /id="erreur-nom_famille">Entrez un nom en lettres/);
     assert.match(mauvais.texte, /id="erreur-identifiant">Ce compte doit avoir un courriel/);
     // Identifiant déjà pris.
     const pris = await modifier(intervenant, { prenom: "Samir", nom_famille: "Benali", identifiant: "lea@exemple.ca" });

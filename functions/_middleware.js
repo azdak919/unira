@@ -238,7 +238,7 @@ function estIcone(chemin) {
 
 function estActifPublic(chemin) {
   if (chemin.includes("..") || chemin.includes("%") || chemin.includes("\\")) return false;
-  if (chemin === "/js/connexion-compte.js" || chemin === "/js/confirmer-courriel.js" || chemin === "/js/theme-connexion.js" || chemin === "/js/admin.js" || chemin === "/favicon.svg" || chemin === "/favicon.ico") return true;
+  if (chemin === "/js/connexion-compte.js" || chemin === "/js/confirmer-courriel.js" || chemin === "/js/theme-connexion.js" || chemin === "/js/admin.js" || chemin === "/js/champs-publics.js" || chemin === "/js/select-materiel.js" || chemin === "/js/joindre.js" || chemin === "/favicon.svg" || chemin === "/favicon.ico") return true;
   // Double authentification et réglages du compte : scripts de la page de connexion et de /compte.
   if (chemin === "/js/derivation.js" || chemin === "/js/identite-demande.js" || chemin === "/js/double-facteur-ui.js" || chemin === "/js/codes-secours.js" || chemin === "/js/compte.js" || chemin === "/vendor/qrcode/qrcode.js") return true;
   // Application installée : le navigateur lit le manifeste et les icônes sans cookie ;

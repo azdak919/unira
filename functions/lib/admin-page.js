@@ -417,6 +417,7 @@ const STYLE = `
     }
     label.champ, .champ { display: grid; gap: 0.25rem; margin: 0 0 0.75rem; font-weight: 600; min-width: 0; }
     .aide { font-size: 0.8125rem; font-weight: 400; }
+    .intitule { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.5rem; }
     input[type="text"], input[type="password"], input[type="search"], input[type="date"], input[type="number"], textarea, select {
       width: 100%;
       max-width: 100%;
@@ -1243,7 +1244,7 @@ function panneauFiche({ fiche, jeton, liensCourriel, avis, erreursChamps, saisie
       <form class="form-modifier" method="post" action="${echapper(ici)}" novalidate data-modifier data-courriel-requis="${courrielRequis ? "1" : "0"}" ${SANS_GESTIONNAIRE}>
         ${champsCaches(jeton, `<input type="hidden" name="action" value="modifier_compte"><input type="hidden" name="id" value="${echapper(compte.id)}">${champRetour(ici)}`)}
         ${champModification("prenom", "Prénom", valeurs.prenom, erreurs.prenom, 'maxlength="50" autocomplete="off"')}
-        ${champModification("nom_famille", "Nom de famille", valeurs.nom_famille, erreurs.nom_famille, 'maxlength="50" autocomplete="off"')}
+        ${champModification("nom_famille", "Nom", valeurs.nom_famille, erreurs.nom_famille, 'maxlength="50" autocomplete="off"')}
         ${champModification(courrielRequis ? "identifiant" : "identifiant", courrielRequis ? "Courriel (identifiant)" : "Identifiant", valeurs.identifiant, erreurs.identifiant, `maxlength="120" autocapitalize="none" spellcheck="false" inputmode="${courrielRequis ? "email" : "text"}"`)}
         <p class="aide">${courrielRequis ? "Un nouveau courriel reçoit un lien de confirmation ; l’ancien reste actif jusqu’à la confirmation." : "Changer l’identifiant ferme les sessions ouvertes de cette personne."}</p>
         <button type="submit">Enregistrer les modifications</button>
@@ -1301,7 +1302,7 @@ function panneauLiens({ liens, jeton, lienCree, maintenant }) {
         <legend>Durée</legend>
         <div class="durees" role="radiogroup" aria-label="Durée du lien">${durees}</div>
       </fieldset>
-      <label class="champ">Libellé du destinataire <span class="aide">Facultatif, par exemple Organisme X</span>
+      <label class="champ"><span class="intitule">Libellé du destinataire <span class="aide">Facultatif</span></span>
         <input name="libelle" type="text" maxlength="80" ${SANS_GESTIONNAIRE}>
       </label>
       <fieldset>

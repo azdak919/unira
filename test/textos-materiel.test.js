@@ -136,7 +136,7 @@ test("comportements : titre de l’en-tête, clavier virtuel, Entrée, envoi, pa
 
 test("Material Web : puces et ondulation ajoutées au paquet, licences et README à jour", () => {
   const entree = lire("vendor/material-web/entree.js");
-  for (const composant of ["chips/chip-set.js", "chips/input-chip.js", "ripple/ripple.js", "button/filled-button.js", "checkbox/checkbox.js", "switch/switch.js"]) assert.match(entree, new RegExp(composant.replace("/", "\\/")));
+  for (const composant of ["chips/chip-set.js", "chips/input-chip.js", "ripple/ripple.js", "button/filled-button.js", "checkbox/checkbox.js", "switch/switch.js", "select/outlined-select.js", "select/select-option.js"]) assert.match(entree, new RegExp(composant.replace("/", "\\/")));
   assert.match(lire("vendor/material-web/README.md"), /md-filled-button/);
   assert.match(lire("THIRD_PARTY.md"), /bouton plein « Appeler »/);
 });

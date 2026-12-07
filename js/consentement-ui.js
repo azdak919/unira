@@ -77,7 +77,7 @@ export function htmlRecueilConsentement({ personneId, date, heure = "", durees, 
           <input id="consentement-lieu" name="lieu" maxlength="160" placeholder="Comptoir, salle, adresse" ${SANS_GESTIONNAIRE}>
         </div>
         <div class="field">
-          <label for="consentement-note">Note <span class="meta">(facultatif)</span></label>
+          <label for="consentement-note"><span class="intitule">Note <span class="aide">Facultatif</span></span></label>
           <input id="consentement-note" name="note" maxlength="400" ${SANS_GESTIONNAIRE}>
         </div>
       </div>

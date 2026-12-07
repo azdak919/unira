@@ -3,6 +3,7 @@
    Unira ne touche pas à l’argent. L’équipe d’accompagnement ne lit pas les courriels. */
 
 import "./journal-bogue-demarrage.js";
+import { ameliorerSelects } from "./select-materiel.js";
 import {
   ancrerAffichage,
   echapper,
@@ -1153,7 +1154,7 @@ function formulaireDepot(role) {
         <label for="${precisionId}">Quel est ce document ?</label>
         <input id="${precisionId}" name="precision" maxlength="120" placeholder="Carte d’autobus, lettre d’employeur, jugement…" ${SANS_GESTIONNAIRE}>
       </div>
-      <div class="field"><label for="expiration-${fichierId}">Date d’expiration <span class="meta">(facultatif)</span></label><input id="expiration-${fichierId}" name="expiration" type="date" ${SANS_GESTIONNAIRE}></div>
+      <div class="field"><label for="expiration-${fichierId}"><span class="intitule">Date d’expiration <span class="aide">Facultatif</span></span></label><input id="expiration-${fichierId}" name="expiration" type="date" ${SANS_GESTIONNAIRE}></div>
       ${partage}
       <span class="field-error" id="${erreurId}" hidden></span>
       <div class="actions"><button class="btn primary" type="submit">Déposer le document</button></div>
@@ -1493,7 +1494,6 @@ function formulaireAjoutUsager() {
     <div class="grille-identite">
       <div class="field"><label for="usager-prenom">Prénom</label><input id="usager-prenom" name="prenom" maxlength="80" ${SANS_GESTIONNAIRE}></div>
       <div class="field"><label for="usager-nom">Nom</label><input id="usager-nom" name="nom" maxlength="80" ${SANS_GESTIONNAIRE}></div>
-      <div class="field pleine"><label for="usager-note">Note d’accueil <span class="meta">(facultatif)</span></label><textarea id="usager-note" name="note" maxlength="400" rows="3" ${SANS_GESTIONNAIRE}></textarea></div>
     </div>
     <span class="field-error" id="erreur-usager" hidden></span>
     <div class="actions"><button class="btn primary" type="submit">Créer l’usager</button></div>
@@ -1518,11 +1518,9 @@ function vueTableau() {
 }
 
 function htmlEnteteUsager(personne) {
-  const note = personne.noteAccueil ? `<p>${echapper(personne.noteAccueil)}</p>` : "";
   return `<header class="entete-usager">
     <div class="entete-identite">
       <p class="kicker">${echapper(scenario.organisme.nom)}</p>
-      ${note}
     </div>
     <p class="compte-acces resume-acces">${echapper(resumeCompteAcces(personne))}</p>
   </header>`;
@@ -3323,6 +3321,7 @@ function afficher(options = {}) {
   document.getElementById("admin-main").innerHTML = figerDates(corpsDe(route));
   appliquerAuxChamps(document.getElementById("admin-main"));
   reprendreSaisies();
+  ameliorerSelects(document.getElementById("admin-main"));
   journaliserLectures(route);
   document.body.dataset.canal = route.role === "membre" && route.vue === "messages" ? (route.sous || "courriel") : "";
   remplirNavigation(route);
@@ -5782,7 +5781,6 @@ function onEnvoyer(event) {
     const resultat = ajouterUsager(personnes, {
       prenom: donnees.get("prenom"),
       nom: donnees.get("nom"),
-      note: donnees.get("note"),
       organisme: scenario.organisme.nom,
       creePar: membreConnecte()?.id || "",
       date: momentCycle().date,

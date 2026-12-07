@@ -114,7 +114,7 @@ function formulaireStade(d, actuel, options) {
     <form class="parcours-form" data-action="parcours-placer" novalidate ${SANS_GESTIONNAIRE}>
       <input type="hidden" name="domaine" value="${echapper(d.id)}">
       <fieldset class="choix-groupe"><legend>Où en êtes-vous ?</legend><div class="choix-cases">${radiosStades("stade", actuel, id)}</div></fieldset>
-      <div class="field"><label for="${id}-note">Un mot, si vous voulez <span class="indice">(facultatif)</span></label><input id="${id}-note" name="note" maxlength="${LONGUEURS.note}" ${SANS_GESTIONNAIRE}></div>
+      <div class="field"><label for="${id}-note"><span class="intitule">Un mot, si vous voulez <span class="aide">Facultatif</span></span></label><input id="${id}-note" name="note" maxlength="${LONGUEURS.note}" ${SANS_GESTIONNAIRE}></div>
       <p class="field-error" id="${id}-erreur" hidden></p>
       <div class="actions"><button type="submit" class="btn primary">Enregistrer</button></div>
     </form>
@@ -315,7 +315,7 @@ export function htmlComposer(personne) {
     <div class="field" data-zone-options><label for="parcours-options">Choix de réponse <span class="indice">(un par ligne)</span></label><textarea id="parcours-options" name="options" rows="6" ${SANS_GESTIONNAIRE}></textarea></div>
     <label class="ligne-choix" data-zone-autre><input type="checkbox" name="autre" value="1" checked> Ajouter « Autre » avec un champ pour préciser</label>
     <div class="grille-formulaire">
-      <div class="field"><label for="parcours-domaine">Domaine du parcours <span class="indice">(facultatif)</span></label><select id="parcours-domaine" name="domaine" ${SANS_GESTIONNAIRE}><option value="">Aucun</option>${domaines}</select></div>
+      <div class="field"><label for="parcours-domaine"><span class="intitule">Domaine du parcours <span class="aide">Facultatif</span></span></label><select id="parcours-domaine" name="domaine" ${SANS_GESTIONNAIRE}><option value="">Aucun</option>${domaines}</select></div>
       <div class="field"><label for="parcours-contexte">Pourquoi vous demandez <span class="indice">(${echapper(prenom)} le lira)</span></label><input id="parcours-contexte" name="contexte" maxlength="${LONGUEURS.contexte}" ${SANS_GESTIONNAIRE}></div>
     </div>
     <p class="field-error" id="parcours-composer-erreur" hidden></p>

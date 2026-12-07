@@ -719,7 +719,7 @@ export function htmlPlanifier(role, personneId = "") {
     <h2>Planifier une rencontre</h2>
     ${personne}
     ${htmlCases({ nom: "categorie", legende: "Type de rencontre", options: CHOIX.rencontres, obligatoire: false })}
-    <div class="field"><label for="rdv-objet">Titre <span class="meta">(facultatif si un type est coché)</span></label><input id="rdv-objet" name="objet" maxlength="120" ${SANS_GESTIONNAIRE}></div>
+    <div class="field"><label for="rdv-objet"><span class="intitule">Titre <span class="aide">Facultatif</span></span></label><input id="rdv-objet" name="objet" maxlength="120" ${SANS_GESTIONNAIRE}></div>
     <div class="grille-formulaire">
       <div class="field"><label for="rdv-date">Date</label><input id="rdv-date" name="date" type="date" ${SANS_GESTIONNAIRE}></div>
       <div class="field"><label for="rdv-heure">Heure</label><input id="rdv-heure" name="heure" type="time" value="10:00" ${SANS_GESTIONNAIRE}></div>

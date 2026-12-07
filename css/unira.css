@@ -1023,6 +1023,54 @@ html.dark .montant-sortie { color: #fda4af; }
 
 .field label { font-weight: 600; }
 
+.intitule { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.5rem; }
+
+.field label .aide,
+legend .aide,
+label .aide {
+  font-size: 0.8125rem;
+  font-weight: 400;
+  color: var(--muted-foreground);
+}
+
+.select-materiel {
+  display: grid;
+  position: relative;
+  min-width: 0;
+  width: 100%;
+}
+
+.select-materiel > .select-natif-masque {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+  pointer-events: none;
+}
+
+.select-materiel md-outlined-select {
+  width: 100%;
+  min-width: 0;
+  --md-outlined-select-text-field-container-shape: var(--rayon-controle);
+  --md-outlined-select-text-field-input-text-color: var(--foreground);
+  --md-outlined-select-text-field-input-text-size: 1rem;
+  --md-outlined-select-text-field-outline-color: var(--input);
+  --md-outlined-field-container-shape: var(--rayon-controle);
+  --md-outlined-field-top-space: 0.5rem;
+  --md-outlined-field-bottom-space: 0.5rem;
+  --md-outlined-field-leading-space: 0.75rem;
+  --md-outlined-field-trailing-space: 0.75rem;
+  --md-outlined-field-content-size: 1rem;
+  --md-outlined-field-outline-color: var(--input);
+  --md-menu-container-color: var(--card);
+}
+
+
 input,
 textarea,
 select {
