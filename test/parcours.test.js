@@ -151,7 +151,7 @@ test("préparer une question : validation des types, des choix et de « Autre »
   assert.equal(change.question.options[0].stade, undefined);
 });
 
-test("une question envoyée arrive dans les choix à faire, puis la réponse est tracée", () => {
+test("une question envoyée arrive dans les actions à prendre, puis la réponse est tracée", () => {
   const personnes = monde();
   const mathieu = personnes.find((item) => item.id === "mathieu");
   const avant = questionsEnAttente(mathieu).length;
@@ -160,7 +160,7 @@ test("une question envoyée arrive dans les choix à faire, puis la réponse est
   }, MOMENT, SAMIRA);
   assert.ok(envoi.ok);
   assert.equal(questionsEnAttente(mathieu).length, avant + 1);
-  assert.match(app, /questionsEnAttente\(personne\)\.length;\n\}/, "le compteur « N choix à faire » inclut les questions");
+  assert.match(app, /questionsEnAttente\(personne\)\.length;\n\}/, "le compteur « N actions à prendre » inclut les questions");
   const id = envoi.question.id;
   assert.equal(repondreQuestion(personnes, "mathieu", id, { valeurs: [] }, MOMENT).erreur, "vide");
   assert.equal(repondreQuestion(personnes, "mathieu", id, { valeurs: ["autre"], precision: " " }, MOMENT).erreur, "precision");
@@ -272,21 +272,24 @@ test("l’écran du parcours va droit aux questions, sans phrase d’accompagnem
   assert.doesNotMatch(app, /Où vous en êtes, domaine par domaine/);
   assert.doesNotMatch(app, /Répondez quand vous voulez/);
   assert.doesNotMatch(app, /Vos propositions attendent son accord/);
-  assert.match(app, /id="a-repondre-titre">À répondre/);
+  assert.doesNotMatch(app, /id="a-repondre/, "les réponses ne sont plus dans Mon parcours : elles sont dans Actions à prendre");
+  assert.match(app, /function vueActionsMembre[\s\S]*questionsEnAttente\(personne\)\.map\(\(question\) => htmlQuestionMembre\(question, personne\)\)/);
+  assert.match(app, /actions: "Actions à prendre"/);
   assert.match(app, /<h2 id="parcours-domaines-titre">Mes domaines</);
 });
 
 
-test("questions : formulaire épuré, historique en trois lignes, zone réservée à l’équipe, réponse depuis l’accueil", async () => {
+test("questions : formulaire épuré, historique en trois lignes, zone réservée à l’équipe, réponse dans Actions à prendre", async () => {
   const { readFileSync } = await import("node:fs");
   const ui = readFileSync(new URL("../js/parcours-ui.js", import.meta.url), "utf8");
   const app = readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
-  assert.doesNotMatch(ui, /Elle arrive dans ses choix à faire/);
+  assert.doesNotMatch(ui, /Elle arrive dans ses (choix à faire|actions à prendre)/);
   assert.doesNotMatch(ui, /Contexte : /);
   assert.match(ui, /data-zone-apercu hidden/);
   assert.match(ui, /data-parcours-modifier>Modifier</);
   assert.match(app, /<span>L’usager ne voit pas cette page<\/span>/);
-  assert.match(app, /class="pile a-decider-questions">\$\{questions\.map\(\(question\) => htmlQuestionMembre\(question, personne\)\)/);
+  assert.doesNotMatch(app, /a-decider-questions/, "l’accueil n’affiche plus les questions : un rappel mène à Actions à prendre");
+  assert.match(app, /href="#\/membre\/actions">Voir et décider</);
   const historique = ui.slice(ui.indexOf("export function htmlHistoriqueQuestions"), ui.indexOf("export function htmlAttenteIntervenant"));
   assert.doesNotMatch(historique, /libelleType|Posée par|d\.nom\)\}<\/p>/);
   assert.match(historique, /deLOrganisme/);
@@ -294,12 +297,22 @@ test("questions : formulaire épuré, historique en trois lignes, zone réservé
   assert.doesNotMatch(attente, /libelleType/);
 });
 
-test("barre du parcours : seul le segment en cours a un reflet animé, coupé si l’on réduit les animations", () => {
+test("barre du parcours : aucune animation, les segments restent fixes", () => {
   const css = readFileSync(new URL("../css/unira.css", import.meta.url), "utf8");
-  assert.match(css, /\.parcours-segment\.actuel::after \{[^}]*animation: parcours-balayage [^}]*infinite/);
-  assert.match(css, /@keyframes parcours-balayage \{\s*0% \{ transform: translateX\(-100%\); \}/);
-  assert.match(css, /@media \(prefers-reduced-motion: reduce\) \{\s*\.parcours-segment\.actuel::after \{ animation: none; display: none; \}/);
-  const bloc = css.slice(css.indexOf("@keyframes parcours-balayage"), css.indexOf("@media (prefers-reduced-motion: reduce) {\n  .parcours-segment.actuel"));
-  assert.doesNotMatch(bloc, /width|left|margin|background-position/, "transform seulement");
-  assert.doesNotMatch(css, /\.parcours-segment\.atteint[^{]*\{[^}]*animation/);
+  assert.doesNotMatch(css, /parcours-balayage/);
+  assert.doesNotMatch(css, /\.parcours-segment[^{]*\{[^}]*(animation|transition)/);
+  assert.match(css, /\.parcours-segment\.atteint \{ background: var\(--prune\); \}/);
+});
+
+test("Actions à prendre : une page du menu avec compteur, un rappel compact sur l’accueil", async () => {
+  const { readFileSync } = await import("node:fs");
+  const app = readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
+  const registre = readFileSync(new URL("../js/modules-app.js", import.meta.url), "utf8");
+  assert.match(registre, /id: "actions",\s*libelle: "Actions à prendre"/);
+  assert.match(app, /vue === "actions" \? nombreADecider\(membreDemo\(\)\)/, "compteur du menu et des onglets");
+  assert.match(app, /VUES_MEMBRE = \[[^\]]*"actions"/);
+  assert.match(app, /Aucune action à prendre\./);
+  assert.doesNotMatch(app, /veut dire : /, "pas de phrase explicative sur les propositions de stade");
+  const accueil = app.slice(app.indexOf("function banniereADecider"), app.indexOf("function vueAccueil"));
+  assert.doesNotMatch(accueil, /htmlQuestionMembre/);
 });

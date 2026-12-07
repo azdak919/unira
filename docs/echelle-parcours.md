@@ -21,7 +21,7 @@ Dans la vue de l’équipe, deux formulations passent à la troisième personne 
 ## Règles
 
 1. **Jamais de note ni de pourcentage.** Un stade est un mot. On n’additionne jamais les domaines et on ne calcule aucun score global. L’outil sert à suivre une personne avec elle, pas à classer des gens ou des organismes (Johnson et Pleace, 2016).
-2. **Rien ne change sans la personne.** Elle place ses repères elle-même. Une proposition de l’équipe arrive dans ses « choix à faire » : elle répond oui, « pas tout à fait » (et choisit un autre stade) ou non. Chaque entrée de l’historique porte le nom de la personne qui l’a validée.
+2. **Rien ne change sans la personne.** Elle place ses repères elle-même. Une proposition de l’équipe arrive dans la page « Actions à prendre » de son menu : elle répond oui, « pas tout à fait » (et choisit un autre stade) ou non. Chaque entrée de l’historique porte le nom de la personne qui l’a validée.
 3. **Un retour en arrière n’est pas un échec.** La frise le montre en toutes lettres (« Retour en arrière »), avec un anneau au lieu d’un point plein, dans la même couleur que les avancées. Le modèle transthéorique fait des rechutes une étape normale du changement.
 4. **Aucun domaine n’en débloque un autre.** Ce n’est pas un arbre à débloquer. Les prochaines étapes sont des idées, jamais des prérequis. Le logement, en particulier, ne dépend de rien (Logement d’abord).
 5. **La personne choisit ce qui est suivi et qui le voit.** Justice et consommation ne sont suivis que si elle les ajoute. Un organisme voit le parcours seulement s’il a un accès actif et que la personne le lui a partagé (ou a donné l’accès complet).
@@ -35,7 +35,7 @@ La liste croise les dix domaines de l’Outcomes Star pour l’itinérance et le
 
 ## Choix tracés
 
-L’intervenant ou l’intervenante compose une question (cases à cocher avec « Autre » et un champ, choix unique, échelle, texte court) ou part d’un modèle. Elle arrive dans les choix à faire de la personne, sur son accueil, où elle répond directement ; la carte porte le nom de l’auteur, l’organisme et le motif. Un modèle remplit tout le formulaire ; « Modifier » ouvre le détail. Dans « Questions et réponses », chaque entrée tient en trois lignes : la question, la réponse, l’auteur et la date. La réponse est gardée avec sa date ; « Je préfère ne pas répondre » est aussi gardé, sans reproche. Pour un choix unique lié à un domaine (ex. « Où dormez-vous ces temps-ci ? »), la personne peut cocher « Mettre aussi à jour mon parcours ».
+L’intervenant ou l’intervenante compose une question (cases à cocher avec « Autre » et un champ, choix unique, échelle, texte court) ou part d’un modèle. Elle arrive dans la page « Actions à prendre » de la personne (menu, avec compteur), où elle répond directement. Un modèle remplit tout le formulaire ; « Modifier » ouvre le détail. Dans « Questions et réponses », chaque entrée tient en trois lignes : la question, la réponse, l’auteur et la date. La réponse est gardée avec sa date ; « Je préfère ne pas répondre » est aussi gardé, sans reproche. Pour un choix unique lié à un domaine (ex. « Où dormez-vous ces temps-ci ? »), la personne peut cocher « Mettre aussi à jour mon parcours ».
 
 ## Sources
 

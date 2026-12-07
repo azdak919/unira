@@ -386,7 +386,7 @@ test("l’interface nomme le dépôt, l’envoi et la signature sans anglicisme"
   assert.match(app, /Lire et signer/);
   assert.match(app, /titreDansEntete: true/);
   assert.match(css, /\.titre-deja-en-tete \{ display: none; \}/);
-  assert.match(app, /choix à faire/);
+  assert.match(app, /actions à prendre/);
   assert.match(app, /#\/membre\/acces\/signer\//);
   assert.match(css, /\.canevas-signature/);
   assert.match(css, /word-break:\s*break-all/);

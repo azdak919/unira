@@ -256,9 +256,10 @@ async function mathieu(largeur, hauteur, tactile, appareil) {
     await aller("#/membre/acces/consentements");
     constat(`consentements : ${(await page.locator("#admin-main h2, #admin-main h3").allInnerTexts()).slice(0, 6).join(" | ")}`);
   });
-  await tache("Mon parcours : cartes, frise et choix à faire", async ({ aller, touche, page, constat }) => {
+  await tache("Mon parcours : cartes et frise ; Actions à prendre : réponses", async ({ aller, touche, page, constat }) => {
     await aller("#/membre/parcours");
     constat(`cartes : ${await page.locator("#admin-main .parcours-carte, #admin-main [data-domaine]").filter({ visible: true }).count()}`);
+    await aller("#/membre/actions");
     const choix = page.locator("#a-decider [data-choix], #a-decider input, #a-repondre input, [data-action='parcours-repondre'] input").filter({ visible: true });
     if (await choix.count()) { await choix.first().tap ? await choix.first().click() : null; }
     const envoyer = page.locator("[data-action='parcours-repondre'] button[type=submit]").filter({ visible: true });

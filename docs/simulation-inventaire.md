@@ -3,7 +3,7 @@
 Généré par `node e2e/simulation/inventaire.mjs` à partir du DOM rendu (démo statique, scénario de `data/scenario.json`) et du code de `js/`. Une case par élément : cocher pendant la simulation.
 
 ## m-accueil — `#/membre/accueil` — « Bonjour Mathieu »
-Sections : Calendrier · 5 choix à faire · Besoin d’aide ?
+Sections : Calendrier · 5 actions à prendre · Besoin d’aide ?
 
 - [ ] Voir l’agenda
 - [ ] Ajouter un rappel

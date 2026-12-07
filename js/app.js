@@ -344,7 +344,7 @@ import { SANS_GESTIONNAIRE, appliquerAuxChamps, appliquerAuDocument } from "./ge
 pdfjs.GlobalWorkerOptions.workerSrc = new URL("../vendor/pdfjs/pdf.worker.min.js", import.meta.url).href;
 const POLICE_PDF = new URL("../vendor/pdfjs/standard_fonts/", import.meta.url).href;
 
-const VUES_MEMBRE = ["accueil", "messages", "papiers", "agenda", "parcours", "acces", "pres", "support", "demarches"];
+const VUES_MEMBRE = ["accueil", "messages", "papiers", "agenda", "parcours", "acces", "pres", "support", "demarches", "actions"];
 const VUES_INTERVENANT = ["tableau", "personnes", "formulaires", "support", "parcours"];
 
 // Données personnelles : localStorage dans l’application installée, sessionStorage dans un
@@ -363,6 +363,7 @@ const ICONES = {
   consentements: '<path d="m5 12 5 5L20 7"/>',
   tableau: '<rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/>',
   personnes: '<path d="M16 20v-1.5a3.5 3.5 0 0 0-3.5-3.5h-5A3.5 3.5 0 0 0 4 18.5V20"/><circle cx="9.5" cy="8" r="3"/>',
+  actions: '<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4h6v3H9z"/><path d="m9 14 2 2 4-4"/>',
   demarches: '<path d="M8 6h12M8 12h12M8 18h12"/><path d="m4 6 .8.8L6.5 5M4 12l.8.8L6.5 11M4 18l.8.8L6.5 17"/>',
   agenda: '<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M8 3v4M16 3v4M4 10h16"/>',
   acces: '<g transform="translate(12,12) rotate(-45) scale(0.84) translate(-12,-12)"><path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z"/><circle cx="16.5" cy="7.5" r=".5" fill="currentColor"/></g>',
@@ -849,24 +850,29 @@ function vueRenouvellementMembre(personne, accesId) {
   </form>`;
 }
 
+// Tout ce que l’équipe attend de la personne : accès à décider, questions et propositions de stade.
+// Le compteur du menu et le rappel de l’accueil comptent la même chose.
+function vueActionsMembre(personne) {
+  assurerParcours(personne);
+  const comptes = classerAcces(personne);
+  const cartes = [
+    ...(comptes.aSigner || []).map((acces) => carteAcces(acces, personne, "membre")),
+    ...comptes.attente.map((acces) => carteAcces(acces, personne, "membre")),
+  ].join("") + htmlDemandes(personne, "", icone) + questionsEnAttente(personne).map((question) => htmlQuestionMembre(question, personne)).join("");
+  if (!cartes) return `<p class="empty-state">Aucune action à prendre.</p>`;
+  return `<section class="section actions-section" id="a-decider" aria-label="Actions à prendre"><div class="pile acces-liste cartes-maconnerie">${cartes}</div></section>`;
+}
+
 function vueAccesMembre(personne) {
   const route = lireRoute();
   if (route.sous === "signer") return vueSignatureMembre(personne, route.id);
   if (route.sous === "renouveler") return vueRenouvellementMembre(personne, route.id);
   if (route.sous === "journal") return vueJournalMembre(personne, route.id ? decodeURIComponent(route.id) : "");
   const comptes = classerAcces(personne);
-  const aDecider = [
-    ...(comptes.aSigner || []).map((acces) => carteAcces(acces, personne, "membre")),
-    ...comptes.attente.map((acces) => carteAcces(acces, personne, "membre")),
-  ].join("") + htmlDemandes(personne, "", icone) + questionsEnAttente(personne).map((question) => htmlQuestionMembre(question, personne)).join("");
-  const blocDecider = aDecider
-    ? `<section class="section acces-section" id="a-decider"><h2>Choix à faire</h2><div class="pile acces-liste cartes-maconnerie">${aDecider}</div></section>`
-    : "";
   const actifs = [...comptes.actifs, ...(comptes.expires || [])].map((acces) => carteAcces(acces, personne, "membre")).join("");
   const quiVoit = `<section class="section acces-section" id="qui-voit-quoi-resume"><h2>Qui voit quoi</h2><div class="pile acces-liste cartes-maconnerie">${actifs || `<p class="empty-state">Aucun accès en cours.</p>`}</div>${actifs ? barreRetrait() : ""}</section>`;
   const passes = comptes.inactifs.map((acces) => carteAcces(acces, personne, "membre")).join("");
   return `<nav class="acces-haut" aria-label="Accès"><a class="btn lien-journal" href="#/membre/acces/journal">${icone("journal")}<span>Journal</span></a></nav>
-    ${blocDecider}
     ${quiVoit}
     ${blocAideGenerale(personne)}
     <details class="panel replie plus-reglages"${route.sous === "consentements" ? " open" : ""}>
@@ -958,21 +964,9 @@ function nombreADecider(personne) {
 function banniereADecider(personne) {
   const total = nombreADecider(personne);
   if (!total) return "";
-  const aSigner = classerAcces(personne).aSigner || [];
-  // Les questions de l’équipe se répondent ici même ; le reste (accès, signatures) s’ouvre dans Accès.
-  const questions = questionsEnAttente(personne);
-  const autres = total - questions.length;
-  const cibleAcces = moduleActif("acces", reglagesDemo);
-  const cible = autres === 1 && aSigner.length === 1 && cibleAcces ? `#/membre/acces/signer/${echapper(aSigner[0].id)}`
-    : cibleAcces ? "#/membre/acces"
-    : "#/membre/accueil";
-  // Un seul bouton plein par zone : avec des questions à répondre ici, « Voir et décider » passe en second.
-  const lien = autres ? `<div class="actions"><a class="btn${questions.length ? "" : " primary"}" href="${cible}">Voir et décider</a></div>` : "";
-  const cartes = questions.length ? `<div class="pile a-decider-questions">${questions.map((question) => htmlQuestionMembre(question, personne)).join("")}</div>` : "";
   return `<section class="panel a-decider" aria-labelledby="a-decider-titre">
-    <h2 id="a-decider-titre">${total === 1 ? "1 choix à faire" : `${total} choix à faire`}</h2>
-    ${cartes}
-    ${lien}
+    <h2 id="a-decider-titre">${total === 1 ? "1 action à prendre" : `${total} actions à prendre`}</h2>
+    <div class="actions"><a class="btn primary" href="#/membre/actions">Voir et décider</a></div>
   </section>`;
 }
 
@@ -988,7 +982,7 @@ function vueAccueil(personne) {
     ? `<a class="carte-action" href="#/membre/papiers/courrier"><strong>Mon courrier</strong><small>${phraseEnveloppes(enveloppes)}</small></a>`
     : "";
   const banniere = banniereADecider(personne);
-  // Colonne de droite : les choix à faire, l’aide, puis le numéro et le courriel
+  // Colonne de droite : les actions à prendre, l’aide, puis le numéro et le courriel
   // (sous les cartes d’action sur un téléphone).
   const aide = moduleActif("support", reglagesDemo) ? `<section class="panel accueil-aide" aria-labelledby="accueil-aide-titre">
       <h2 id="accueil-aide-titre">Besoin d’aide&nbsp;?</h2>
@@ -1681,9 +1675,7 @@ function zoneParcours(personne) {
 
 function vueParcoursMembre(personne) {
   assurerParcours(personne);
-  const attente = questionsEnAttente(personne).map((question) => htmlQuestionMembre(question, personne)).join("");
   return `<div class="parcours-page">
-    ${attente ? `<section class="section parcours-section" id="a-repondre" aria-labelledby="a-repondre-titre"><h2 id="a-repondre-titre">À répondre</h2><div class="pile">${attente}</div></section>` : ""}
     <section class="section parcours-section" aria-labelledby="parcours-domaines-titre">
       <h2 id="parcours-domaines-titre">Mes domaines</h2>
       ${htmlPrincipes("#/membre/parcours/echelle")}
@@ -2964,6 +2956,7 @@ function titreDe(route) {
       papiers: "Courrier et documents",
       agenda: "Agenda",
       demarches: "Démarches",
+      actions: "Actions à prendre",
       parcours: route.sous === "echelle" ? "Sur quoi repose cette échelle" : "Mon parcours",
       acces: route.sous === "signer" ? "Lire et signer" : route.sous === "renouveler" ? "Renouveler" : route.sous === "journal" ? "Journal" : "Accès",
       pres: "Près d’ici",
@@ -2999,6 +2992,7 @@ function corpsDe(route) {
     if (route.vue === "papiers") return vuePapiers("membre", route.sous);
     if (route.vue === "agenda") return vueAgendaMembre();
     if (route.vue === "demarches") return vueDemarchesMembre(personne);
+    if (route.vue === "actions") return vueActionsMembre(personne);
     if (route.vue === "parcours") return route.sous === "echelle" ? htmlEchelle("#/membre/parcours") : vueParcoursMembre(personne);
     if (route.vue === "acces") return vueAccesMembre(personne);
     if (route.vue === "pres") return vuePres("membre");
@@ -3090,14 +3084,6 @@ function appliquerThemeSysteme() {
   poserTheme(sombre, false);
 }
 
-function nombreDemandesAcces(role) {
-  const source = role === "membre" ? [membreDemo()] : personnes;
-  return source.reduce((total, personne) => {
-    const comptes = classerAcces(personne);
-    return total + comptes.attente.length + (comptes.aSigner?.length || 0);
-  }, 0);
-}
-
 const CANAUX_NAV = {
   courriel: ["courriel non lu", "courriels non lus"],
   textos: ["conversation non lue", "conversations non lues"],
@@ -3185,12 +3171,12 @@ function remplirNavigation(route) {
   } else {
     navigation.innerHTML = navigationVisible(NAV[route.role], reglagesDemo).map(([vue, libelle, symbole, chemin]) => {
       const canal = CANAUX_NAV[vue];
-      const attente = canal ? (nonLus[vue] || 0) : vue === "acces" ? nombreDemandesAcces(route.role) : vue === "support" ? nombreBilletsOuverts(route.role) : 0;
+      const attente = canal ? (nonLus[vue] || 0) : vue === "actions" ? nombreADecider(membreDemo()) : vue === "support" ? nombreBilletsOuverts(route.role) : 0;
       const etiquette = canal
         ? ` ${attente > 1 ? canal[1] : canal[0]}`
         : vue === "support"
         ? ` demande${attente > 1 ? "s" : ""} ouverte${attente > 1 ? "s" : ""}`
-        : ` demande${attente > 1 ? "s" : ""} en attente`;
+        : ` action${attente > 1 ? "s" : ""} à prendre`;
       const entree = { vue, libelle, symbole, chemin: chemin || vue, attente, etiquette, actuel: vue === courant };
       elementsMobile.push({ role: route.role, ...entree, etiquette: etiquette.trim() });
       return lienNavigation(route.role, entree);
@@ -6069,7 +6055,7 @@ function envoyerParcours(form, donnees, moment) {
     sauvegarder();
     const personne = trouverPersonne(personnes, personneId);
     afficher({ focus: "parcours-questions-titre" });
-    toast(`Question envoyée à ${personne?.prenom || "la personne"}, dans ses choix à faire.`);
+    toast(`Question envoyée à ${personne?.prenom || "la personne"}, dans ses actions à prendre.`);
     return;
   }
   if (action === "parcours-proposer") {
