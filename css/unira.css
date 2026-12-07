@@ -3632,7 +3632,8 @@ html.dark #admin-main a.tel-rond:link, html.dark #admin-main a.tel-rond:visited 
 
 /* Tablette et bureau : la liste à gauche, le clavier toujours là, à droite. */
 @media (min-width: 48rem) and (min-height: 32rem) {
-  .telephone-corps { grid-template-columns: minmax(0, 1fr) minmax(16rem, 22rem); }
+  /* La liste garde une largeur de lecture : le nom et les boutons restent proches, le clavier se place juste à côté. */
+  .telephone-corps { grid-template-columns: minmax(0, var(--largeur-lecture)) minmax(16rem, 22rem); justify-content: start; gap: 1.5rem; }
   .telephone-corps > .composeur { position: sticky; top: 4.75rem; }
   .tel-fab-zone { display: none; }
   .tel-masquer { visibility: hidden; }
@@ -7777,6 +7778,14 @@ html.dark .select-duree { --md-outlined-select-text-field-focus-outline-color: #
   }
   html.texte-agrandi .tel-fin { display: none; }
 }
+
+/* Largeur de lecture : toutes les listes et pages d’une seule colonne gardent la même largeur maximale. */
+:root { --largeur-lecture: 44rem; }
+.colonne-lecture,
+.courrier-page,
+.formulaires-page,
+.segmente-panneau > .pile { max-width: var(--largeur-lecture); }
+.colonne-lecture > .actions + .pile { margin-top: 1rem; }
 
 /* Démarches : le statut est une pastille, suivie de l’échéance et des étapes. */
 .demarche-etat .meta { width: auto; }

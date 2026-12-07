@@ -2679,6 +2679,8 @@ function vueAgendaIntervenant(cible) {
 }
 
 const STATUTS_BILLET = { ouvert: "Ouvert", "en-cours": "En cours", regle: "Réglé" };
+// Côté usager, ce sont des questions : les mots s’accordent au féminin.
+const STATUTS_QUESTION = { ouvert: "Ouverte", "en-cours": "En cours", regle: "Réglée" };
 
 function nombreBilletsOuverts(role) {
   const source = role === "membre" ? [membreDemo()] : personnes;
@@ -2687,9 +2689,10 @@ function nombreBilletsOuverts(role) {
   )).length, 0);
 }
 
-function pastilleBillet(billet) {
+function pastilleBillet(billet, role = "intervenant") {
+  const statuts = role === "membre" ? STATUTS_QUESTION : STATUTS_BILLET;
   const classe = billet.statut === "regle" ? "pill-repondue" : billet.urgent ? "pill-expire" : billet.statut === "en-cours" ? "pill-recue" : "pill-cours";
-  return `<span class="pill ${classe}">${echapper(STATUTS_BILLET[billet.statut] || billet.statut)}</span>${billet.urgent ? ` <span class="pill pill-expire">Urgent</span>` : ""}`;
+  return `<span class="pill ${classe}">${echapper(statuts[billet.statut] || billet.statut)}</span>${billet.urgent ? ` <span class="pill pill-expire">Urgent</span>` : ""}`;
 }
 
 function titreBillet(billet, role) {
@@ -2712,13 +2715,13 @@ function filBillet(billet, role) {
     return `<article class="panel"><p class="meta">${echapper(libelle)} · ${echapper(formaterMoment(message.date, message.heure))}</p><p class="texte-libre">${echapper(message.texte)}</p></article>`;
   }).join("");
   const actions = role === "membre"
-    ? `<button type="button" class="btn" data-statut-billet="${echapper(billet.id)}" data-statut="${billet.statut === "regle" ? "ouvert" : "regle"}">${billet.statut === "regle" ? "Rouvrir la demande" : "Marquer comme réglée"}</button>`
+    ? `<button type="button" class="btn" data-statut-billet="${echapper(billet.id)}" data-statut="${billet.statut === "regle" ? "ouvert" : "regle"}">${billet.statut === "regle" ? "Rouvrir la question" : "Marquer comme réglée"}</button>`
     : `<button type="button" class="btn" data-statut-billet="${echapper(billet.id)}" data-statut="ouvert">Marquer ouvert</button><button type="button" class="btn" data-statut-billet="${echapper(billet.id)}" data-statut="en-cours">Marquer en cours</button><button type="button" class="btn" data-statut-billet="${echapper(billet.id)}" data-statut="regle">Marquer réglé</button>`;
   const prendre = role === "intervenant" && billet.statut === "ouvert"
     ? `<button type="button" class="btn primary" data-prendre-billet="${echapper(billet.id)}">Prendre en charge</button>`
     : "";
-  return `<p class="fil"><a href="#/${role}/support">${role === "membre" ? "Toutes mes demandes" : "Tous les billets"}</a></p>
-    <p>${pastilleBillet(billet)} <span class="meta">#${echapper(billet.id)} · ${echapper(formaterMoment(billet.date, billet.heure))}</span></p>
+  return `<p class="fil"><a href="#/${role}/support">${role === "membre" ? "Toutes mes questions" : "Tous les billets"}</a></p>
+    <p>${pastilleBillet(billet, role)} <span class="meta">#${echapper(billet.id)} · ${echapper(formaterMoment(billet.date, billet.heure))}</span></p>
     <h2>${echapper(titreBillet(billet, role))}</h2>
     ${ligneDestinataire(billet)}
     <div class="pile">${messages}</div>
@@ -2775,14 +2778,14 @@ function listeBillets(role, source) {
   const conserves = source.filter(({ billet }) => passeFiltreBillet(billet, filtre));
   const boutons = role === "intervenant"
     ? [["tous", "Tous"], ["ouverts", "Ouverts"], ["cours", "En cours"], ["regles", "Réglés"]]
-    : [["tous", "Tous"], ["actifs", "Ouverts"], ["regles", "Réglés"]];
+    : [["tous", "Toutes"], ["actifs", "Ouvertes"], ["regles", "Réglées"]];
   const filtres = boutons.map(([id, libelle]) => `<button type="button" class="btn" data-filtre-billet="${id}" aria-pressed="${filtre === id ? "true" : "false"}">${libelle}</button>`).join("");
   const cartes = conserves.map(({ personne, billet }) => {
     const qui = role === "intervenant" ? `<p><a class="nom-lien" href="#/intervenant/personnes/${echapper(personne.id)}">${echapper(nomComplet(personne))}</a></p>` : "";
     const prendre = role === "intervenant" && billet.statut === "ouvert"
       ? `<div class="actions"><button type="button" class="btn primary" data-prendre-billet="${echapper(billet.id)}">Prendre en charge</button></div>`
       : "";
-    return `<article class="panel billet-carte"><div class="billet-entete"><h3><a class="nom-lien" href="#/${role}/support/${echapper(billet.id)}">${echapper(titreBillet(billet, role))}</a></h3><p class="billet-pastilles">${pastilleBillet(billet)}</p></div>${qui}<p class="meta">${echapper(formaterMoment(billet.date, billet.heure))} · #${echapper(billet.id)}</p>${ligneDestinataire(billet)}${prendre}</article>`;
+    return `<article class="panel billet-carte"><div class="billet-entete"><h3><a class="nom-lien" href="#/${role}/support/${echapper(billet.id)}">${echapper(titreBillet(billet, role))}</a></h3><p class="billet-pastilles">${pastilleBillet(billet, role)}</p></div>${qui}<p class="meta">${echapper(formaterMoment(billet.date, billet.heure))} · #${echapper(billet.id)}</p>${ligneDestinataire(billet)}${prendre}</article>`;
   }).join("");
   const vide = role === "membre" ? "Aucune question ici pour l’instant." : "Aucun billet dans ce filtre.";
   return `<div class="actions">${filtres}</div><div class="pile">${cartes || `<p class="empty-state">${vide}</p>`}</div>`;
@@ -2837,6 +2840,11 @@ function vueFormulaires() {
   </div>`;
 }
 
+// Une colonne de lecture : la même largeur maximale pour toutes les pages d’une seule colonne.
+function colonneLecture(html) {
+  return `<div class="colonne-lecture">${html}</div>`;
+}
+
 function vueSupport(role) {
   const route = lireRoute();
   if (role === "membre" && route.sous === "nouvelle") return formulaireBillet("membre");
@@ -2844,7 +2852,7 @@ function vueSupport(role) {
     const trouve = billetVisiblePour(personnes, route.sous, role, scenario.membreDemo);
     if (trouve) return filBillet(trouve.billet, role);
     if (role === "membre") {
-      return `<p class="notice">Cette demande est introuvable.</p><p class="fil"><a href="#/membre/support">Retour à mes demandes</a></p>`;
+      return `<p class="notice">Cette question est introuvable.</p><p class="fil"><a href="#/membre/support">Retour à mes questions</a></p>`;
     }
   }
   const source = [];
@@ -2994,13 +3002,13 @@ function corpsDe(route) {
     if (route.vue === "parcours") return route.sous === "echelle" ? htmlEchelle("#/membre/parcours") : vueParcoursMembre(personne);
     if (route.vue === "acces") return vueAccesMembre(personne);
     if (route.vue === "pres") return vuePres("membre");
-    if (route.vue === "support") return vueSupport("membre");
+    if (route.vue === "support") return colonneLecture(vueSupport("membre"));
     return vueInconnue("membre");
   }
   if (route.vue === "tableau") return vueTableau();
   if (route.vue === "personnes") return vueDossier(route);
   if (route.vue === "formulaires") return vueFormulaires();
-  if (route.vue === "support") return vueSupport("intervenant");
+  if (route.vue === "support") return colonneLecture(vueSupport("intervenant"));
   if (route.vue === "parcours") return htmlEchelle("#/intervenant/tableau", "intervenant");
   return vueInconnue("intervenant");
 }
