@@ -334,3 +334,19 @@ Demande de Charles, 7 décembre 2026, 14 h 45–14 h 46. Pas commencée : la sal
 - Mots très simples, sans jargon. Permission refusée ou aucun appareil : une phrase, bouton « Réessayer » et « Appeler plutôt » si un numéro existe. Un seul écran à la fois. Doit marcher sur Pixel 9 (Chrome) et sur ordinateur.
 - Plateforme : comparer brièvement Jitsi Meet (Apache 2.0) aux autres options libres. Si service externe, l’ajouter à « Où sont les données » avec son pays vérifié, CSP au strict minimum, test des domaines. Sinon salle locale crédible. Gratuit seulement.
 - Charger la visio seulement à la demande. Tests e2e avec faux périphériques Chromium (`--use-fake-device-for-media-stream`, `--use-fake-ui-for-media-stream`). Captures dans `agenda/visio/`.
+
+## Lot démo réduit (7 décembre 2026) : à faire après la réinitialisation du quota
+
+Arrêtés par Charles le 7 décembre à 15 h 47 pour économiser le quota. Rien de ceci n’est commencé dans le lot démo, sauf la branche `securite/appareils-nip` (2FA/NIP), poussée mais sans PR.
+
+- **Double authentification, NIP, registre des appareils, courriel de nouvel appareil, journal d’audit** (branche `securite/appareils-nip`, 26 tests unitaires) : à relire, ouvrir la PR et fusionner.
+- **Réécriture du 211 avec vérification des faits** (repas par ressource, texte original du 211 repliable côté intervenant).
+- **Import des autres catégories du 211.**
+- **Filtres par besoin** des Ressources (deux niveaux, nombre de résultats, « Tout effacer »).
+- **Banc d’essai des plateformes de référence** et variantes de filtres.
+- **« Près de moi »** (géolocalisation après un toucher, distance locale).
+- **« À faire » modifiable** dans le dossier intervenant.
+- **Autres points du lot 7** non repris dans le lot réduit.
+- **Route /admin en mode démo côté serveur** : le sélecteur d’espace n’offre plus « Administration » (ordinateur, panneau « Toutes les applis », panneau « Affichage et démo »), mais la route serveur n’a pas été bloquée, pour ne pas toucher à `functions/_middleware.js` pendant l’autre chantier sur la connexion.
+- **Bloc usager de l’intervenant** : ordre demandé (Dossier, Agenda, Courrier et documents, Démarches, Parcours, Accès), Ressources hors du bloc, « Perte ou vol » comme action du Dossier.
+- **Boutons « Appeler »** : les fiches 211 et « Appeler le 211 » ouvrent le Téléphone d’Unira ; vérifier les autres boutons « Appeler » de l’application.

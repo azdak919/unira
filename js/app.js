@@ -4,7 +4,7 @@
 
 import "./journal-bogue-demarrage.js";
 import { ameliorerSelects } from "./select-materiel.js";
-import { brancherFeuilles, fermerFeuille } from "./feuille.js";
+import { brancherFeuilles, fermerFeuille, htmlFeuille } from "./feuille.js";
 import { libelleModeRencontre, ouEvenement } from "./lieu-texte.js";
 import { brancherLieux, composerLieu, htmlBoutonCarte, htmlBoutonCopier, htmlZoneAdresse, lieuCartographiable } from "./lieu.js";
 import { placerMaconnerie, surveillerMaconnerie } from "./maconnerie.js";
@@ -72,6 +72,7 @@ import {
   retirerModuleAcces,
   ancrerScenario,
   classerAcces,
+  repartirExpires,
   cloreAppelRecent,
   confirmerRendezVous,
   demanderAccesEquipe,
@@ -262,8 +263,8 @@ import {
   lireChoix,
   lireEquipe,
 } from "./choix.js";
-import { htmlCarteAccesIntervenant, htmlCarteAccesMembre, htmlJournal } from "./acces-ui.js";
-import { IDS_MODULES, etatEcheance, modulesDeAcces, phraseModules } from "./acces-modules.js";
+import { htmlCarteAccesIntervenant, htmlCarteAccesMembre, htmlCartePassee, htmlHistoriqueAcces, htmlJournal } from "./acces-ui.js";
+import { IDS_MODULES, etatEcheance, libelleModule, modulesDeAcces, phraseModules } from "./acces-modules.js";
 import {
   PARTIES_DOSSIER,
   VUES_SANS_USAGER,
@@ -899,7 +900,8 @@ function vueAccesMembre(personne) {
   if (route.sous === "renouveler") return vueRenouvellementMembre(personne, route.id);
   if (route.sous === "journal") return vueJournalMembre(personne, route.id ? decodeURIComponent(route.id) : "");
   const comptes = classerAcces(personne);
-  const actifs = [...comptes.actifs, ...(comptes.expires || [])].map((acces) => carteAcces(acces, personne, "membre")).join("");
+  const repartition = repartirExpires(personne);
+  const actifs = [...comptes.actifs.map((acces) => carteAcces(acces, personne, "membre")), ...repartition.expires.map((e) => htmlCartePassee(e.acces, "", e.modules.length ? e.modules : null))].join("");
   const quiVoit = `<section class="section acces-section" id="qui-voit-quoi-resume"><h2>Qui voit quoi</h2><div class="pile acces-liste cartes-maconnerie">${actifs || `<p class="empty-state">Aucun accès en cours.</p>`}</div>${actifs ? barreRetrait() : ""}</section>`;
   const passes = comptes.inactifs.map((acces) => carteAcces(acces, personne, "membre")).join("");
   return `<nav class="acces-haut" aria-label="Accès"><a class="btn lien-journal" href="#/membre/acces/journal">${icone("journal")}<span>Journal</span></a></nav>
@@ -912,6 +914,7 @@ function vueAccesMembre(personne) {
         ${panneauCanaux(personne)}
         ${panneauAttestationResidence()}
         ${passes ? sectionAcces("Accès passés", passes, "") : ""}
+        ${htmlHistoriqueAcces(repartition.historique)}
         ${formulaireQuitter(personne)}
         ${formulaireFiche(personne)}
         ${htmlTraceConsentement(personne)}
@@ -930,6 +933,17 @@ function pastilleAccesEquipe(personne) {
   return `<p><span class="pill pill-cours">Accès équipe d’accompagnement fermé</span></p>`;
 }
 
+// Carte d’un accès expiré côté intervenant : seuls les modules qui ne sont plus couverts sont montrés ;
+// « Demander l’accès » n’apparaît que s’il reste un module à demander (ni actif, ni déjà demandé).
+function carteExpiree(acces, personne, repartition) {
+  const entree = repartition.expires.find((e) => e.acces === acces);
+  const modules = entree ? entree.modules : null;
+  let actions = boutonsAcces(acces, personne.id, "intervenant");
+  if (entree && !entree.aDemander.length) actions = "";
+  else if (entree && entree.couverture === "partiel") actions = actions.replace(">Demander l’accès<", `>Demander l’accès : ${echapper(entree.aDemander.map((m) => libelleModule(m)).join(", "))}<`);
+  return htmlCartePassee(acces, actions, modules && modules.length ? modules : null);
+}
+
 function vueAccesIntervenant(personne) {
   const moi = intervenantCourant();
   const comptes = classerAcces(personne);
@@ -937,14 +951,17 @@ function vueAccesIntervenant(personne) {
   const cartes = (liste) => visibles(liste).map((acces) => carteAcces(acces, personne, "intervenant")).join("");
   const enAttente = `${cartes(comptes.aSigner || [])}${cartes(comptes.attente)}`;
   const actifs = cartes(comptes.actifs);
-  const expires = cartes(comptes.expires || []);
+  const repartition = repartirExpires(personne);
+  const expires = visibles(repartition.expires.map((e) => e.acces)).map((acces) => carteExpiree(acces, personne, repartition)).join("");
+  const historique = visibles(repartition.historique.map((e) => e.acces)).map((acces) => ({ acces }));
   const passes = cartes(comptes.inactifs);
-  const corps = !enAttente && !actifs && !expires && !passes
+  const corps = !enAttente && !actifs && !expires && !passes && !historique.length
     ? `<p class="empty-state">Aucun accès pour le moment.</p>`
     : `${enAttente ? sectionAcces("En attente", enAttente, "") : ""}
       ${actifs ? sectionAcces("En cours", actifs, "") : ""}
       ${expires ? sectionAcces("Expirés", expires, "", true) : ""}
-      ${passes ? `<details class="replie"><summary>Accès passés</summary><div class="replie-corps"><div class="pile acces-liste cartes-maconnerie">${passes}</div></div></details>` : ""}`;
+      ${passes ? `<details class="replie"><summary>Accès passés</summary><div class="replie-corps"><div class="pile acces-liste cartes-maconnerie">${passes}</div></div></details>` : ""}
+      ${htmlHistoriqueAcces(historique)}`;
   return `<section class="panel acces-usager">${corps}</section>`;
 }
 
@@ -2772,35 +2789,92 @@ function titreBillet(billet, role) {
     courrier: "Problème de courrier ou d’adresse",
     acces: "Question sur les accès ou les documents",
     aide: "Aide pour utiliser Unira",
+    technique: "Problème technique",
+    compte: "Mon compte ou ma connexion",
     autre: "Autre demande",
   }[billet.sujet] || billet.titre;
 }
 
-function filBillet(billet, role) {
+// Conversation d’un billet. Côté intervenant : en-tête (sujet, état, qui a écrit, usager concerné, responsable),
+// fil de messages nommés, une seule action principale selon l’attribution. Côté usager : simple et tutoyé.
+function auteurMessage(message, personne, role) {
+  if (message.nom) return { nom: message.nom, role: message.role || (message.de === "intervenant" ? "intervenant" : "usager") };
+  if (message.de === "intervenant") {
+    const nom = billetEquipeNom();
+    return { nom, role: "intervenant" };
+  }
+  if (role === "membre") return { nom: "Toi", role: "" };
+  return { nom: personne ? nomComplet(personne) : "Usager", role: "usager" };
+}
+
+function billetEquipeNom() {
+  return `${scenario.intervenant.prenom} ${scenario.intervenant.nom}`;
+}
+
+function enteteConversation(billet, personne, role) {
+  const statut = pastilleBillet(billet, role);
+  if (role === "membre") {
+    return `<p>${statut} <span class="meta">#${echapper(billet.id)} · ${echapper(formaterMoment(billet.date, billet.heure))}</span></p>
+    <h2>${echapper(titreBillet(billet, role))}</h2>${ligneDestinataire(billet)}`;
+  }
+  const pourMoi = billet.pour === "moi";
+  const premier = billet.messages[0];
+  const auteur = premier ? auteurMessage(premier, personne, role) : null;
+  const concerne = pourMoi
+    ? "Pour moi"
+    : personne ? `<a class="nom-lien" href="#/intervenant/personnes/${echapper(personne.id)}">${echapper(nomComplet(personne))}</a>` : "Usager";
+  const nomResponsable = billet.attribueA || (billet.statut === "en-cours" && billet.pour !== "moi" ? billetEquipeNom() : "");
+  const responsable = nomResponsable ? echapper(nomResponsable) : "Non attribué";
+  return `<div class="billet-tete">
+      <div class="billet-tete-titre"><h2>${echapper(titreBillet(billet, role))}</h2>${statut}</div>
+      <dl class="billet-tete-faits">
+        ${auteur ? `<div><dt>Écrit par</dt><dd>${echapper(auteur.nom)}${auteur.role ? ` · ${echapper(auteur.role)}` : ""}</dd></div>` : ""}
+        <div><dt>Concerne</dt><dd>${concerne}</dd></div>
+        <div><dt>Responsable</dt><dd>${responsable}</dd></div>
+      </dl>
+      <p class="meta">#${echapper(billet.id)} · ${echapper(formaterMoment(billet.date, billet.heure))}</p>
+    </div>`;
+}
+
+function nomResponsableBillet(billet) {
+  return billet.attribueA || (billet.statut === "en-cours" && billet.pour !== "moi" ? billetEquipeNom() : "");
+}
+
+function filBillet(billet, role, { integre = false } = {}) {
+  const personne = trouverBillet(personnes, billet.id)?.personne;
   const messages = billet.messages.map((message) => {
-    const libelle = role === "intervenant"
-      ? (message.de === "intervenant" ? "Équipe" : "La personne")
-      : (message.de === "intervenant" ? "Équipe d’accompagnement" : "Vous");
-    return `<article class="panel"><p class="meta">${echapper(libelle)} · ${echapper(formaterMoment(message.date, message.heure))}</p><p class="texte-libre">${echapper(message.texte)}</p></article>`;
+    const auteur = auteurMessage(message, personne, role);
+    // Côté intervenant : ses propres messages et ceux de l’équipe, visuellement distincts de ceux de l’usager.
+    const mien = message.de === "intervenant";
+    return `<article class="billet-message${mien ? " billet-message-mien" : ""}"><p class="billet-message-auteur"><strong>${echapper(auteur.nom)}</strong>${auteur.role ? ` <span class="meta">· ${echapper(auteur.role)}</span>` : ""} <time class="meta">${echapper(formaterMoment(message.date, message.heure))}</time></p><p class="texte-libre">${echapper(message.texte)}</p></article>`;
   }).join("");
-  const actions = role === "membre"
-    ? `<button type="button" class="btn" data-statut-billet="${echapper(billet.id)}" data-statut="${billet.statut === "regle" ? "ouvert" : "regle"}">${billet.statut === "regle" ? "Rouvrir la question" : "Marquer comme réglée"}</button>`
-    : `<button type="button" class="btn" data-statut-billet="${echapper(billet.id)}" data-statut="ouvert">Marquer ouvert</button><button type="button" class="btn" data-statut-billet="${echapper(billet.id)}" data-statut="en-cours">Marquer en cours</button><button type="button" class="btn" data-statut-billet="${echapper(billet.id)}" data-statut="regle">Marquer réglé</button>`;
-  const prendre = role === "intervenant" && billet.statut === "ouvert"
-    ? `<button type="button" class="btn primary" data-prendre-billet="${echapper(billet.id)}">Prendre en charge</button>`
-    : "";
-  return `<p class="fil"><a href="#/${role}/support">${role === "membre" ? "Toutes mes questions" : "Tous les billets"}</a></p>
-    <p>${pastilleBillet(billet, role)} <span class="meta">#${echapper(billet.id)} · ${echapper(formaterMoment(billet.date, billet.heure))}</span></p>
-    <h2>${echapper(titreBillet(billet, role))}</h2>
-    ${ligneDestinataire(billet)}
-    <div class="pile">${messages}</div>
-    ${prendre ? `<div class="actions">${prendre}</div>` : ""}
-    <form class="panel" data-action="reponse-billet" novalidate ${SANS_GESTIONNAIRE}>
+  const retour = integre && role === "intervenant"
+    ? `<p class="fil billet-retour billet-retour-telephone"><a href="#/intervenant/support">Tous les billets</a></p>`
+    : integre ? "" : `<p class="fil billet-retour"><a href="#/${role}/support">${role === "membre" ? "Toutes mes questions" : "Tous les billets"}</a></p>`;
+  let pied = "";
+  if (role === "membre") {
+    const action = `<button type="button" class="btn" data-statut-billet="${echapper(billet.id)}" data-statut="${billet.statut === "regle" ? "ouvert" : "regle"}">${billet.statut === "regle" ? "Rouvrir la question" : "Marquer comme réglée"}</button>`;
+    pied = `<form class="panel billet-reponse" data-action="reponse-billet" novalidate ${SANS_GESTIONNAIRE}>
       <input type="hidden" name="billet" value="${echapper(billet.id)}">
-      <div class="field"><label for="reponse-billet">Votre message</label><textarea id="reponse-billet" name="texte" maxlength="2000" ${SANS_GESTIONNAIRE}></textarea><span class="field-error" id="erreur-reponse" hidden></span></div>
-      <div class="actions"><button class="btn primary" type="submit">${role === "membre" ? "Ajouter un message" : "Répondre"}</button>${actions}</div>
-    </form>
-    ${billet.sujet === "perte" ? panneauRecuperation(trouverBillet(personnes, billet.id).personne, role) : ""}`;
+      <div class="field"><label for="reponse-billet">Ton message</label><textarea id="reponse-billet" name="texte" maxlength="2000" ${SANS_GESTIONNAIRE}></textarea><span class="field-error" id="erreur-reponse" hidden></span></div>
+      <div class="actions"><button class="btn primary" type="submit">Ajouter un message</button>${action}</div>
+    </form>`;
+  } else if (billet.statut === "regle") {
+    pied = `<div class="actions billet-actions"><button type="button" class="btn" data-statut-billet="${echapper(billet.id)}" data-statut="en-cours">Rouvrir le billet</button></div>`;
+  } else if (!nomResponsableBillet(billet)) {
+    pied = `<div class="actions billet-actions"><button type="button" class="btn primary" data-prendre-billet="${echapper(billet.id)}">Prendre en charge</button></div>`;
+  } else {
+    pied = `<form class="panel billet-reponse" data-action="reponse-billet" novalidate ${SANS_GESTIONNAIRE}>
+      <input type="hidden" name="billet" value="${echapper(billet.id)}">
+      <div class="field"><label for="reponse-billet">Votre réponse à ${echapper(pourQuiBillet(billet, personne) === "Pour moi" ? "l’équipe Unira" : pourQuiBillet(billet, personne))}</label><textarea id="reponse-billet" name="texte" maxlength="2000" ${SANS_GESTIONNAIRE}></textarea><span class="field-error" id="erreur-reponse" hidden></span></div>
+      <div class="actions"><button class="btn primary" type="submit">Répondre</button><button type="button" class="btn btn-discret" data-statut-billet="${echapper(billet.id)}" data-statut="regle">Marquer comme réglé</button></div>
+    </form>`;
+  }
+  return `<section class="billet-conversation" aria-label="Conversation du billet">${retour}
+    ${enteteConversation(billet, personne, role)}
+    <div class="billet-fil">${messages}</div>
+    ${pied}
+    ${billet.sujet === "perte" && personne ? panneauRecuperation(personne, role) : ""}</section>`;
 }
 
 function ligneDestinataire(billet) {
@@ -2831,15 +2905,56 @@ function formulaireBillet(role) {
     <div class="actions"><button class="btn primary" type="submit">Envoyer ma question</button><a class="btn" href="#/membre/support">Annuler</a></div>
   </form>`;
   }
-  const personne = `<div class="field"><label for="billet-personne">Personne</label><select id="billet-personne" name="personne" ${SANS_GESTIONNAIRE}>${personnes.map((item) => `<option value="${echapper(item.id)}">${echapper(nomComplet(item))}</option>`).join("")}</select></div>`;
-  return `<form class="panel" id="ouvrir-billet" data-action="billet" novalidate ${SANS_GESTIONNAIRE}>
-    <h2>Nouveau billet</h2>
-    <p class="meta">Pour une personne que vous accompagnez. Le billet vous est attitré, à vous et à ${echapper(scenario.organisme.nom)}.</p>
-    ${personne}
-    ${htmlCases({ nom: "sujet", legende: "Sujet", options: CHOIX.billets })}
-    <div class="field"><label for="billet-texte">Votre message</label><textarea id="billet-texte" name="texte" maxlength="2000" ${SANS_GESTIONNAIRE}></textarea><span class="field-error" id="erreur-billet" hidden></span></div>
-    <div class="actions"><button class="btn primary" type="submit">Ouvrir un billet</button></div>
-  </form>`;
+  return assistantBilletIntervenant();
+}
+
+// Support intervenant : « Nouveau billet » dans une fenêtre de 520 px, une étape à la fois.
+// 1. « C’est pour qui ? »  2. sujet (un seul choix)  3. message, puis « Envoyer ».
+let etapeBilletEquipe = 1;
+let pourBilletEquipe = "";
+let sujetBilletEquipe = "";
+let personneBilletEquipe = "";
+const SUJETS_BILLET_MOI = [["aide", "Aide pour utiliser Unira"], ["technique", "Problème technique"], ["compte", "Mon compte ou ma connexion"]];
+const SUJETS_BILLET_PERSONNE = [["demarche", "Question sur une démarche"], ["courrier", "Problème de courrier ou d’adresse"], ["acces", "Question sur les accès ou les documents"], ["perte", "Appareil perdu ou volé"]];
+
+function assistantBilletIntervenant() {
+  return htmlFeuille({
+    id: "nouveau-billet",
+    titre: "Nouveau billet",
+    ouvrir: "Nouveau billet",
+    classe: "btn primary",
+    corps: `<form class="assistant-billet" id="nouveau-billet-formulaire" data-action="billet-equipe" novalidate ${SANS_GESTIONNAIRE}><div id="nouveau-billet-etapes"></div></form>`,
+    annuler: "Fermer",
+  });
+}
+
+function htmlEtapesBilletEquipe() {
+  const radios = (nom, options, choisi) => `<div class="choix-cases">${options.map(([id, libelle]) => `<label class="ligne-choix"><input type="radio" name="${nom}" value="${echapper(id)}"${choisi === id ? " checked" : ""} ${SANS_GESTIONNAIRE}> ${echapper(libelle)}</label>`).join("")}</div>`;
+  const progression = `<p class="meta assistant-progression">Étape ${etapeBilletEquipe} sur 3</p>`;
+  let corps = "";
+  let actions = "";
+  if (etapeBilletEquipe === 1) {
+    corps = `<fieldset class="choix-groupe"><legend>C’est pour qui ?</legend>${radios("pour", [["moi", "Pour moi : aide avec Unira"], ["personne", "Pour une personne que j’accompagne"]], pourBilletEquipe)}</fieldset>`;
+    actions = `<button type="button" class="btn primary" data-billet-equipe-suivant>Continuer</button>`;
+  } else if (etapeBilletEquipe === 2) {
+    const sujets = pourBilletEquipe === "moi" ? SUJETS_BILLET_MOI : SUJETS_BILLET_PERSONNE;
+    const personne = pourBilletEquipe === "personne"
+      ? `<div class="field"><label for="billet-personne">Personne</label><select id="billet-personne" name="personne" ${SANS_GESTIONNAIRE}>${personnes.map((item) => `<option value="${echapper(item.id)}">${echapper(nomComplet(item))}</option>`).join("")}</select></div>`
+      : "";
+    corps = `${personne}<fieldset class="choix-groupe"><legend>Sujet</legend>${radios("sujet", sujets, sujetBilletEquipe)}</fieldset>`;
+    actions = `<button type="button" class="btn" data-billet-equipe-precedent>Retour</button><button type="button" class="btn primary" data-billet-equipe-suivant>Continuer</button>`;
+  } else {
+    corps = `<div class="field"><label for="billet-texte">Votre message</label><textarea id="billet-texte" name="texte" maxlength="2000" rows="5" ${SANS_GESTIONNAIRE}></textarea></div>`;
+    actions = `<button type="button" class="btn" data-billet-equipe-precedent>Retour</button><button type="submit" class="btn primary">Envoyer</button>`;
+  }
+  return `${progression}${corps}<p class="field-error" id="erreur-billet" role="alert" hidden></p><div class="actions assistant-actions">${actions}</div>`;
+}
+
+function majEtapesBilletEquipe(focus = true) {
+  const zone = document.getElementById("nouveau-billet-etapes");
+  if (!zone) return;
+  zone.innerHTML = htmlEtapesBilletEquipe();
+  if (focus) zone.querySelector("input:checked, input, select, textarea")?.focus();
 }
 
 function listeBillets(role, source) {
@@ -2850,14 +2965,17 @@ function listeBillets(role, source) {
     : [["tous", "Toutes"], ["actifs", "Ouvertes"], ["regles", "Réglées"]];
   const filtres = boutons.map(([id, libelle]) => `<button type="button" class="btn" data-filtre-billet="${id}" aria-pressed="${filtre === id ? "true" : "false"}">${libelle}</button>`).join("");
   const cartes = conserves.map(({ personne, billet }) => {
-    const qui = role === "intervenant" ? `<p><a class="nom-lien" href="#/intervenant/personnes/${echapper(personne.id)}">${echapper(nomComplet(personne))}</a></p>` : "";
-    const prendre = role === "intervenant" && billet.statut === "ouvert"
-      ? `<div class="actions"><button type="button" class="btn primary" data-prendre-billet="${echapper(billet.id)}">Prendre en charge</button></div>`
-      : "";
-    return `<article class="panel billet-carte"><div class="billet-entete"><h3><a class="nom-lien" href="#/${role}/support/${echapper(billet.id)}">${echapper(titreBillet(billet, role))}</a></h3><p class="billet-pastilles">${pastilleBillet(billet, role)}</p></div>${qui}<p class="meta">${echapper(formaterMoment(billet.date, billet.heure))} · #${echapper(billet.id)}</p>${ligneDestinataire(billet)}${prendre}</article>`;
+    const qui = role === "intervenant" ? `<p class="billet-pour">${echapper(pourQuiBillet(billet, personne))}</p>` : "";
+    const choisi = role === "intervenant" && billetSelectionne === billet.id ? ` aria-current="true"` : "";
+    return `<article class="panel billet-carte"${choisi}><div class="billet-entete"><h3><a class="nom-lien" href="#/${role}/support/${echapper(billet.id)}">${echapper(titreBillet(billet, role))}</a></h3><p class="billet-pastilles">${pastilleBillet(billet, role)}</p></div>${qui}<p class="meta">${echapper(formaterMoment(billet.date, billet.heure))} · #${echapper(billet.id)}</p></article>`;
   }).join("");
   const vide = role === "membre" ? "Aucune question ici pour l’instant." : "Aucun billet dans ce filtre.";
   return `<div class="actions">${filtres}</div><div class="pile">${cartes || `<p class="empty-state">${vide}</p>`}</div>`;
+}
+
+function pourQuiBillet(billet, personne) {
+  if (billet.pour === "moi") return "Pour moi";
+  return personne ? nomComplet(personne) : "Usager";
 }
 
 function ligneCanaux(fiche) {
@@ -2914,37 +3032,54 @@ function colonneLecture(html) {
   return `<div class="colonne-lecture">${html}</div>`;
 }
 
-function vueSupport(role) {
-  const route = lireRoute();
-  if (role === "membre" && route.sous === "nouvelle") return formulaireBillet("membre");
-  if (route.sous) {
-    const trouve = billetVisiblePour(personnes, route.sous, role, scenario.membreDemo);
-    if (trouve) return filBillet(trouve.billet, role);
-    if (role === "membre") {
-      return `<p class="notice">Cette question est introuvable.</p><p class="fil"><a href="#/membre/support">Retour à mes questions</a></p>`;
-    }
-  }
+let billetSelectionne = "";
+
+function sourceBillets(role) {
   const source = [];
   const gens = role === "membre" ? [membreDemo()] : personnes;
   for (const personne of gens) {
     for (const billet of billetsPersonne(personne)) {
+      // Un billet « Pour moi » d’un intervenant ne paraît jamais dans les questions de l’usager.
+      if (role === "membre" && billet.pour === "moi") continue;
       if (role === "intervenant" && !billetPourOrganisme(billet, scenario.organisme.nom)) continue;
       source.push({ personne, billet });
     }
   }
-  const lede = role === "membre"
-    ? `<section class="panel aide-question" aria-labelledby="aide-question-titre">
+  return source;
+}
+
+function vueSupport(role) {
+  const route = lireRoute();
+  if (role === "membre" && route.sous === "nouvelle") return formulaireBillet("membre");
+  const source = sourceBillets(role);
+  if (role === "membre") {
+    if (route.sous) {
+      const trouve = billetVisiblePour(personnes, route.sous, role, scenario.membreDemo);
+      if (trouve && trouve.billet.pour !== "moi") return filBillet(trouve.billet, role);
+      return `<p class="notice">Cette question est introuvable.</p><p class="fil"><a href="#/membre/support">Retour à mes questions</a></p>`;
+    }
+    return `<section class="panel aide-question" aria-labelledby="aide-question-titre">
         <div>
           <h2 id="aide-question-titre">Une question ?</h2>
         </div>
         <a class="btn primary btn-question" href="#/membre/support/nouvelle">Poser une question</a>
       </section>
-      <h2 class="titre-liste-billets">Mes questions</h2>`
-    : "";
-  const corps = role === "membre"
-    ? `${lede}${listeBillets(role, source)}`
-    : `${lede}${formulaireBillet(role)}${listeBillets(role, source)}`;
-  return corps;
+      <h2 class="titre-liste-billets">Mes questions</h2>${listeBillets(role, source)}`;
+  }
+  // Intervenant : la liste d’abord ; à l’ordinateur, la liste à gauche et le billet choisi à droite.
+  const trouve = route.sous ? source.find(({ billet }) => billet.id === route.sous) : null;
+  const choisi = trouve || (!route.sous ? source.find(({ billet }) => passeFiltreBillet(billet, filtreBillet)) || source[0] : null);
+  billetSelectionne = choisi?.billet.id || "";
+  const droite = choisi
+    ? filBillet(choisi.billet, role, { integre: true })
+    : `<p class="empty-state">${route.sous ? "Ce billet est introuvable." : "Aucun billet à afficher."}</p>`;
+  return `<div class="support-equipe" data-billet-ouvert="${trouve ? "true" : "false"}">
+    <div class="support-equipe-tete">${assistantBilletIntervenant()}</div>
+    <div class="support-equipe-colonnes">
+      <div class="support-equipe-liste">${listeBillets(role, source)}</div>
+      <div class="support-equipe-billet">${droite}</div>
+    </div>
+  </div>`;
 }
 
 function vueMessages(personne, sous, id, vocal = "", suite = []) {
@@ -3256,6 +3391,29 @@ function lienNavigation(role, entree) {
   return `<a href="#/${role}/${entree.chemin}"${actuel} title="${echapper(libelle)}">${icone(entree.symbole)}<span class="nav-libelle">${echapper(libelle)}</span><span class="nav-court">${echapper(court)}</span>${badge}</a>`;
 }
 
+// Ordinateur : tous les modules visibles, principaux d’abord, séparateur discret, puis secondaires.
+// « Plus » seulement si la hauteur manque (mesure après le rendu). Le téléphone garde « Plus » dans sa barre.
+function htmlMenuBureau(principaux, reste, role, identifiant) {
+  if (!reste.length) return principaux.map((entree) => lienNavigation(role, entree)).join("");
+  return `<div class="nav-tout">${principaux.map((entree) => lienNavigation(role, entree)).join("")}<span class="nav-separateur" aria-hidden="true"></span>${reste.map((entree) => lienNavigation(role, entree)).join("")}</div>`
+    + `<div class="nav-replie">${principaux.map((entree) => lienNavigation(role, entree)).join("")}${htmlMenuPlus(role, identifiant, reste)}</div>`;
+}
+
+let mesureMenuPrevue = false;
+function mesurerMenuBureau() {
+  if (mesureMenuPrevue) return;
+  mesureMenuPrevue = true;
+  requestAnimationFrame(() => {
+    mesureMenuPrevue = false;
+    const navigation = document.getElementById("admin-nav");
+    if (!navigation) return;
+    for (const bloc of navigation.querySelectorAll(".nav-tout, .nav-replie")) bloc.hidden = false;
+    const manque = navigation.scrollHeight > navigation.clientHeight + 1;
+    for (const bloc of navigation.querySelectorAll(manque ? ".nav-tout" : ".nav-replie")) bloc.hidden = true;
+  });
+}
+window.addEventListener("resize", mesurerMenuBureau);
+
 let menuPlusBranche = false;
 const etatMenuPlus = new WeakMap();
 // « Plus » : un menu Material ancré au bouton. Le clic sur le bouton ferme le menu s’il était ouvert.
@@ -3305,7 +3463,7 @@ function remplirNavigation(route) {
     navigation.innerHTML = groupes.map((groupe, index) => {
       const titreId = `nav-groupe-${index}`;
       const { principaux, reste } = separerMenu(groupe.dossier ? "dossier" : "equipe", groupe.entrees);
-      const liens = principaux.map((entree) => lienNavigation("intervenant", entree)).join("") + htmlMenuPlus("intervenant", `nav-plus-${index}`, reste);
+      const liens = htmlMenuBureau(principaux, reste, "intervenant", `nav-plus-${index}`);
       for (const entree of groupe.entrees) {
         elementsMobile.push({ role: "intervenant", vue: entree.vue, libelle: entree.libelle, symbole: entree.symbole, chemin: entree.chemin, attente: entree.attente, etiquette: entree.etiquette.trim(), actuel: entree.actuel, groupe: groupe.titre, dossier: groupe.dossier });
       }
@@ -3328,9 +3486,10 @@ function remplirNavigation(route) {
       return entree;
     });
     const { principaux, reste } = separerMenu(route.role, entreesMembre);
-    navigation.innerHTML = principaux.map((entree) => lienNavigation(route.role, entree)).join("") + htmlMenuPlus(route.role, "nav-plus-0", reste);
+    navigation.innerHTML = htmlMenuBureau(principaux, reste, route.role, "nav-plus-0");
   }
   preparerMenuPlus();
+  mesurerMenuBureau();
   // Téléphone : la même liste, en barre d’onglets et en grille « Plus ».
   rendreBarreMobile(route.role, elementsMobile, icone, { retourForce: redactionMobileOuverte(route) });
   const etatContact = route.role === "membre" && route.vue === "messages" && route.sous === "telephone"
@@ -3481,14 +3640,15 @@ function afficherSortie() {
   document.body.dataset.vue = "fermee";
   document.body.dataset.ecran = "";
   const titreEl = document.getElementById("titre");
-  titreEl.textContent = "Session fermée";
+  // « Cacher l’écran » ne ferme pas la session : l’écran caché ne parle jamais de fermeture.
+  titreEl.textContent = "Écran caché";
   titreEl.classList.remove("titre-accueil", "titre-comme-menu");
-  document.title = "Session fermée — Unira";
+  document.title = "Écran caché — Unira";
   document.getElementById("marque-laterale").textContent = "";
   document.getElementById("marque-mobile").textContent = "";
   document.getElementById("admin-nav").innerHTML = "";
   for (const bouton of document.querySelectorAll(".vue-switch [data-basculer]")) bouton.disabled = true;
-  document.getElementById("admin-main").innerHTML = `<div class="panel"><h2>Vous avez quitté</h2><p>Rien de personnel n’est affiché. Les données de la démo restent dans ce navigateur jusqu’au retour au début.</p><div class="actions"><button type="button" class="btn primary" id="reprendre">Reprendre</button></div></div>`;
+  document.getElementById("admin-main").innerHTML = `<div class="ecran-cache"><button type="button" class="btn primary" id="reprendre">Afficher</button></div>`;
   titreEl.focus({ preventScroll: true });
 }
 
@@ -3972,10 +4132,7 @@ function montrerErreur(form, message, selecteur) {
 }
 
 function basculer(role) {
-  if (role === "admin") {
-    location.assign("/admin");
-    return;
-  }
+  if (role !== "membre" && role !== "intervenant") return;
   const route = lireRoute();
   if (route.role === role && routeValide(route)) return;
   const chemin = vueCorrespondante(role, route);
@@ -5758,10 +5915,49 @@ function onClic(event) {
     toast(resultat.texto ? "Lettre arrivée. Le texto est parti." : "Lettre arrivée. La personne n’a pas accepté les textos.");
     return;
   }
+  if (event.target.closest('[data-feuille-ouvrir="nouveau-billet"]')) {
+    etapeBilletEquipe = 1;
+    pourBilletEquipe = "";
+    sujetBilletEquipe = "";
+    setTimeout(() => majEtapesBilletEquipe(false), 0);
+  }
+  const suivantBillet = event.target.closest("[data-billet-equipe-suivant]");
+  const precedentBillet = event.target.closest("[data-billet-equipe-precedent]");
+  if (suivantBillet || precedentBillet) {
+    const form = event.target.closest("form");
+    const erreur = form?.querySelector("#erreur-billet");
+    if (precedentBillet) {
+      etapeBilletEquipe = Math.max(1, etapeBilletEquipe - 1);
+      majEtapesBilletEquipe();
+      return;
+    }
+    if (etapeBilletEquipe === 1) {
+      const choix = form.querySelector("input[name=pour]:checked")?.value || "";
+      if (!choix) {
+        if (erreur) { erreur.textContent = "Choisissez pour qui est ce billet."; erreur.hidden = false; }
+        return;
+      }
+      if (choix !== pourBilletEquipe) sujetBilletEquipe = "";
+      pourBilletEquipe = choix;
+    } else {
+      const choix = form.querySelector("input[name=sujet]:checked")?.value || "";
+      if (!choix) {
+        if (erreur) { erreur.textContent = "Choisissez un sujet."; erreur.hidden = false; }
+        return;
+      }
+      sujetBilletEquipe = choix;
+      personneBilletEquipe = form.querySelector("[name=personne]")?.value || personneBilletEquipe;
+    }
+    etapeBilletEquipe = Math.min(3, etapeBilletEquipe + 1);
+    majEtapesBilletEquipe();
+    return;
+  }
   const prendreBillet = event.target.closest("[data-prendre-billet]");
   if (prendreBillet) {
     const resultat = changerStatutBillet(personnes, prendreBillet.dataset.prendreBillet, "en-cours");
     if (!resultat.ok) return;
+    // Prendre en charge attribue le billet à l’intervenant connecté et le passe « En cours ».
+    resultat.billet.attribueA = billetEquipeNom();
     sauvegarder();
     afficher();
     toast("Billet pris en charge.");
@@ -6827,6 +7023,37 @@ function onEnvoyer(event) {
     toast("Procuration activée.");
     return;
   }
+  if (form.dataset.action === "billet-equipe") {
+    const texte = String(donnees.get("texte") || "").trim();
+    const erreur = form.querySelector("#erreur-billet");
+    if (!texte) {
+      if (erreur) { erreur.textContent = "Écrivez votre message."; erreur.hidden = false; }
+      return;
+    }
+    const pourMoi = pourBilletEquipe === "moi";
+    const personneId = pourMoi ? scenario.membreDemo : (personneBilletEquipe || String(donnees.get("personne") || "") || personnes[0]?.id);
+    const resultat = ouvrirBillet(personnes, personneId, {
+      sujet: sujetBilletEquipe,
+      pour: pourMoi ? "moi" : "personne",
+      destinataire: `org:${scenario.organisme.nom}`,
+      texte,
+      de: "intervenant",
+      attribueA: billetEquipeNom(),
+    }, moment);
+    if (!resultat.ok) {
+      if (erreur) { erreur.textContent = resultat.erreur === "sujet" ? "Choisissez un sujet." : "Écrivez votre message."; erreur.hidden = false; }
+      return;
+    }
+    sauvegarder();
+    fermerFeuille(document.getElementById("nouveau-billet"));
+    etapeBilletEquipe = 1;
+    pourBilletEquipe = "";
+    sujetBilletEquipe = "";
+    location.hash = `#/intervenant/support/${resultat.billet.id}`;
+    afficher();
+    toast("Billet envoyé.");
+    return;
+  }
   if (form.dataset.action === "billet") {
     const route = lireRoute();
     const choix = lireChoix(donnees, "sujet", CHOIX.billets);
@@ -7112,11 +7339,6 @@ function onToucheSelecteur(event) {
   event.preventDefault();
   const sens = event.key === "ArrowLeft" || event.key === "ArrowUp" ? -1 : 1;
   const cible = boutons[(index + sens + boutons.length) % boutons.length];
-  // « Administration » ouvre une autre page : les flèches y posent le focus, Entrée l’ouvre.
-  if (cible.dataset.basculer === "admin") {
-    cible.focus();
-    return;
-  }
   garderFocusSelecteur = true;
   basculer(cible.dataset.basculer);
   cible.focus();

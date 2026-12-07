@@ -33,9 +33,9 @@ test("l’accueil et le calendrier se règlent sur la largeur du contenu (requê
 });
 
 test("Ressources : deux colonnes de ressources quand le contenu est assez large", () => {
-  assert.match(readFileSync(new URL("../js/repertoire-211.js", import.meta.url), "utf8"), /class="pile pres-liste"/);
-  assert.match(css, /@container contenu \(min-width: 46rem\) \{\s*\.pres-liste \{/);
-  assert.match(css, /\.pres-liste \{[^}]*grid-template-columns:\s*repeat\(2, minmax\(0, 1fr\)\)/);
+  // Maçonnerie : les cartes s’emboîtent dans la colonne la plus courte, une colonne au téléphone.
+  assert.match(readFileSync(new URL("../js/repertoire-211.js", import.meta.url), "utf8"), /class="pile pres-liste cartes-maconnerie"/);
+  assert.match(css, /\.cartes-maconnerie \{/);
 });
 
 test("Usagers : deux colonnes de fiches quand le contenu est assez large", () => {

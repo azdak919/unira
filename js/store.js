@@ -532,6 +532,42 @@ export function classerAcces(personne) {
   };
 }
 
+// Un accès expiré dont tous les modules sont déjà couverts par un accès actif de la même personne (intervenant)
+// et du même organisme n’a plus rien à demander : il va dans l’historique, sans action. S’il ne reste qu’une
+// partie des modules, seule cette partie est montrée, et « Demander l’accès » ne vise qu’elle.
+function cleTitulaire(acces) {
+  return `${acces.intervenantId || acces.contact || ""}|${acces.organisme || ""}`;
+}
+
+export function repartirExpires(personne) {
+  const liste = listeAcces(personne);
+  const couverts = new Map();
+  const enCours = new Map();
+  for (const acces of liste) {
+    const cible = acces.statut === "actif" ? couverts : (acces.statut === "en-attente" || acces.statut === "a-signer") ? enCours : null;
+    if (!cible) continue;
+    const cle = cleTitulaire(acces);
+    const ensemble = cible.get(cle) || new Set();
+    for (const m of modulesDeAcces(acces)) ensemble.add(m);
+    cible.set(cle, ensemble);
+  }
+  const expire = (acces) => acces.statut === "inactif" && acces.motif === "expire" && !acces.renouvelePar;
+  const expires = [];
+  const historique = [];
+  for (const acces of liste.filter(expire)) {
+    const cle = cleTitulaire(acces);
+    const actifs = couverts.get(cle) || new Set();
+    const demandes = enCours.get(cle) || new Set();
+    const modules = modulesDeAcces(acces);
+    const restants = modules.filter((m) => !actifs.has(m));
+    // Un module déjà demandé (en attente) ne se redemande pas non plus.
+    const aDemander = restants.filter((m) => !demandes.has(m));
+    if (modules.length && !restants.length) historique.push({ acces, couverture: "couvert", modules: [] });
+    else expires.push({ acces, couverture: restants.length < modules.length ? "partiel" : "aucun", modules: restants, aDemander });
+  }
+  return { expires, historique };
+}
+
 export function accesEquipeSoins(personne) {
   return listeAcces(personne).find((acces) => acces.equipeSoins) || null;
 }
@@ -2261,6 +2297,8 @@ export const SUJETS_BILLET = {
   courrier: "Problème de courrier ou d’adresse",
   acces: "Question sur mes accès ou documents",
   aide: "Aide pour utiliser Unira",
+  technique: "Problème technique",
+  compte: "Mon compte ou ma connexion",
   autre: "Autre demande",
 };
 
@@ -2423,10 +2461,13 @@ export function ouvrirBillet(personnes, personneId, champs, moment) {
   const texte = String(champs.texte ?? "").trim();
   if (!texte) return { ok: false, erreur: "vide" };
   if (!personne.billets) personne.billets = [];
-  const choisi = destinatairesBillet(personne).find((item) => item.id === champs.destinataire);
+  const pourMoi = champs.pour === "moi";
+  const choisi = pourMoi ? DESTINATAIRE_UNIRA : destinatairesBillet(personne).find((item) => item.id === champs.destinataire);
   const { id: _id, ...destinataire } = choisi || destinataireParDefaut(personne, sujet);
   const billet = {
     id: `UN-${prochainNumeroBillet(personnes)}`,
+    ...(pourMoi ? { pour: "moi" } : {}),
+    ...(champs.attribueA ? { attribueA: String(champs.attribueA) } : {}),
     sujet,
     titre: String(champs.titre || "").trim().slice(0, 120) || SUJETS_BILLET[sujet],
     statut: "ouvert",
