@@ -13,6 +13,8 @@ function creer() {
     journalComptes: new Map(),
     reglages: new Map(),
     signalements: [],
+    liensDossier: new Map(),
+    billetsSupport: [],
   };
 }
 

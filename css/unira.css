@@ -5353,6 +5353,9 @@ html.dark .btn-retrait { color: #fda4af; }
 .section > * + :is(.panel, .notice, details, form, .pile, .actions, article),
 .acces-usager > * + details,
 .zone-conformite > * + details { margin-top: 0.75rem; }
+.zone-conformite .code-remis { margin: 0.75rem 0 0; font-size: 1.25rem; letter-spacing: 0.08em; }
+.zone-conformite .code-remis strong { font-family: ui-monospace, monospace; }
+
 .rdv-groupe + .rdv-groupe { margin-top: 1.25rem; }
 .rdv-groupe > h3 { margin: 0.75rem 0 0.5rem; font-size: 1rem; }
 /* Formulaire dans un repli : pas de deuxième carte grise. */

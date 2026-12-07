@@ -160,7 +160,8 @@ async function parcoursDemande(largeur, sombre, nom) {
   await page.check("#panneau-demande input[name=role][value=membre]");
   await suivant(page);
   verifier((await etatAssistant(page)).visibles.join() === "naissance", `${nom} : usager, la date de naissance seule`);
-  verifier(/14 ans et plus/.test(await page.locator("#panneau-demande [data-etape=naissance] .notice").innerText()), `${nom} : notice d’âge à la date de naissance`);
+  verifier(/Sous 14 ans, la loi exige l’accord d’un parent/.test(await page.locator("#panneau-demande [data-etape=naissance] .notice").innerText()), `${nom} : notice d’une ligne à la date de naissance`);
+  verifier(!/Unira est offerte/.test(await page.locator("#panneau-demande [data-etape=naissance] .notice").innerText()), `${nom} : la notice ne reprend pas l’ancienne phrase`);
   verifier(await page.locator("#age14-demande").evaluate((e) => !e.getClientRects().length), `${nom} : usager, pas de case d’âge en plus`);
   await verifierEcart(page, nom, "notice et champs de naissance", "#panneau-demande [data-etape=naissance] .notice", "#panneau-demande [data-etape=naissance] .date-naissance");
   await capture(page, `${nom}-naissance`);
@@ -168,7 +169,9 @@ async function parcoursDemande(largeur, sombre, nom) {
   await page.selectOption("#naissance-mois", "6");
   await page.fill("#naissance-annee", String(new Date().getFullYear() - 10));
   await suivant(page);
-  verifier(/14 ans/.test((await etatAssistant(page)).retour), `${nom} : usager de moins de 14 ans refusé`);
+  const refusAge = (await etatAssistant(page)).retour;
+  verifier(/Cette date correspond à moins de 14 ans/.test(refusAge), `${nom} : usager de moins de 14 ans, erreur de champ`);
+  verifier(!/Sous 14 ans/.test(refusAge) && !/Unira est offerte/.test(refusAge), `${nom} : l’erreur ne reprend pas la notice`);
   await capture(page, `${nom}-usager-moins-de-14`);
   // Intervenant : la case d’âge, refus sans elle.
   await ctx.close();
@@ -232,9 +235,12 @@ async function pageOubli(largeur, sombre, nom) {
   const page = await ctx.newPage();
   const reponse = await page.goto(`${ORIGINE}/connexion/oubli`, { waitUntil: "load" });
   verifier(reponse.status() === 200, `${nom} : /connexion/oubli se lit sans session`);
-  verifier(await page.locator(".notice").count() === 2, `${nom} : deux notices sur mot de passe oublié`);
-  await verifierEcart(page, nom, "notice et champ courriel", "main .notice", "form label.champ");
-  await verifierEcart(page, nom, "bouton et seconde notice", "form button[type=submit]", "form + .notice");
+  verifier(await page.locator(".notice").count() === 1, `${nom} : une notice sur mot de passe oublié`);
+  verifier(/code de réinitialisation/.test(await page.locator("main .notice").innerText()), `${nom} : la notice parle du code de réinitialisation`);
+  verifier(await page.locator("form[action='/connexion/code-reinitialisation']").count() === 1, `${nom} : le formulaire du code est l’action principale`);
+  verifier(await page.locator("a[href='/connexion/oubli/courriel']").count() === 1, `${nom} : lien discret vers le courriel`);
+  verifier(await page.locator("a[href='/connexion/support']").count() === 1, `${nom} : lien discret vers le billet de support`);
+  await verifierEcart(page, nom, "notice et champ identifiant", "main .notice", "form label.champ");
   await sansDebordement(page, largeur, nom, "/connexion/oubli");
   await capture(page, `${nom}-oubli`);
   await ctx.close();
@@ -243,7 +249,8 @@ async function pageOubli(largeur, sombre, nom) {
 async function pagesNotices(largeur, sombre, nom) {
   for (const [chemin, court, selecteur] of [
     ["/connexion/aide", "aide", "main .notice"],
-    ["/connexion/code-comptoir", "code-comptoir", "main .notice"],
+    ["/connexion/code-reinitialisation", "code-reinitialisation", "main .notice"],
+    ["/connexion/support", "support", "main .notice"],
     ["/connexion?acces=admin", "acces-admin", ".notice.acces-secours"],
   ]) {
     const ctx = await contexte(largeur, sombre);
@@ -259,6 +266,35 @@ async function pagesNotices(largeur, sombre, nom) {
   }
 }
 
+
+async function ficheCodeReinitialisation() {
+  const ctx = await contexte(1280, false);
+  const page = await ctx.newPage();
+  await page.goto(`${ORIGINE}/connexion`, { waitUntil: "domcontentloaded" });
+  await page.waitForSelector("#formulaire-connexion");
+  await page.fill("#identifiant-connexion", env.DEMO_USER);
+  await page.fill("#mot-connexion", env.DEMO_PASS);
+  await page.click("#formulaire-connexion button[type=submit]");
+  await page.waitForFunction(() => location.pathname === "/" && /#\/(membre|intervenant)\//.test(location.hash), null, { timeout: 20000 });
+  await page.goto(`${ORIGINE}/#/intervenant/personnes/mathieu`, { waitUntil: "domcontentloaded" });
+  await page.waitForSelector("#admin-main, #code-reinitialisation, .zone-conformite", { timeout: 15000 });
+  await page.locator("#code-reinitialisation").waitFor({ state: "visible", timeout: 15000 });
+  await page.evaluate(() => {
+    document.querySelectorAll(".zone-conformite details.replie[open]").forEach((d) => {
+      if (d.id !== "code-reinitialisation") d.open = false;
+    });
+  });
+  await page.locator("#code-reinitialisation > summary").click();
+  await page.evaluate(() => document.querySelector("#code-reinitialisation")?.scrollIntoView({ block: "center", inline: "nearest" }));
+  await attendre(200);
+  verifier(await page.locator("[data-generer-code-reinit]").count() === 1, "1280 clair : action Générer un code de réinitialisation sur la fiche");
+  verifier(/Générer un code de réinitialisation/.test(await page.locator("#code-reinitialisation").innerText()), "1280 clair : libellé de l’action");
+  const cible = await page.locator("[data-generer-code-reinit]").boundingBox();
+  verifier(cible && cible.height >= 44, `1280 clair : bouton d’au moins 44 px (${Math.round(cible?.height || 0)})`);
+  await capture(page, "1280-clair-fiche-code-reinitialisation");
+  await ctx.close();
+}
+
 try {
   for (const [largeur, sombre, nom] of VARIANTES) {
     await parcoursDemande(largeur, sombre, nom);
@@ -266,6 +302,7 @@ try {
     await pageOubli(largeur, sombre, nom);
     await pagesNotices(largeur, sombre, nom);
   }
+  await ficheCodeReinitialisation();
 } finally {
   await navigateur.close();
   serveur.close();

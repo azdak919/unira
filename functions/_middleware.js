@@ -4,7 +4,7 @@
 
 import { SITUATIONS_AIDE, avertirCompte, courrielValide, destinatairesAdmin, envoyerCourriel, fournisseurCourriel, messageAideAcces, messageDemande } from "./lib/courriel.js";
 import { balayerComptes } from "./lib/cycle-comptes.js";
-import { CHEMIN_CODE_COMPTOIR, CHEMIN_CONFIRMATION, CHEMIN_REINITIALISATION, demanderOubli, reinitialiserParCode, reinitialiserParLien, annulerChangement, confirmationRequise, confirmerLien, courrielConfirme, demanderChangement, emettreLien, liensDemoParCompte, renvoyerLien } from "./lib/confirmation-courriel.js";
+import { CHEMIN_CODE_COMPTOIR, CHEMIN_CODE_REINITIALISATION, CHEMIN_CONFIRMATION, CHEMIN_REINITIALISATION, demanderOubli, reinitialiserParCode, reinitialiserParLien, annulerChangement, confirmationRequise, confirmerLien, courrielConfirme, demanderChangement, emettreLien, liensDemoParCompte, renvoyerLien } from "./lib/confirmation-courriel.js";
 import { appliquerActionAdmin } from "./lib/admin-actions.js";
 import { DUREE_APPAREIL_SECONDES, ESSAIS_NIP_MAX, NOM_COOKIE_APPAREIL, essaisRestants, formeNip, raisonNipRefuse } from "./lib/appareil.js";
 import { htmlEspaceAdmin } from "./lib/admin-page.js";
@@ -16,11 +16,13 @@ import { autoriserLien, lireLiens } from "./lib/liens.js";
 import { creerAntiRejeu, creerLimiteur } from "./lib/limite.js";
 import { modeStockageAdmin } from "./lib/migration-admin.js";
 import { comparerHmac, forceSuffisante, identifiantRecevable, normaliserIdentifiant, scellerEmpreinte, selFactice, selValide, validerDemande, ITERATIONS } from "./lib/mots-de-passe.js";
-import { htmlConfirmationCourriel, htmlConnexion, htmlMessage, htmlAideAcces, htmlCodeComptoir, htmlNip, htmlOubli, htmlReinitialisation } from "./lib/pages.js";
+import { htmlConfirmationCourriel, htmlConnexion, htmlMessage, htmlAideAcces, htmlBilletSupport, htmlNip, htmlOubli, htmlReinitialisation } from "./lib/pages.js";
 import { htmlCodeVerification, htmlCompteActivite, htmlCompteCourriel, htmlCompteDoubleFacteur, htmlCompteMotDePasse, htmlConfigurationObligatoire, htmlGererCompte } from "./lib/pages-compte.js";
 import { demandesOuvertes, reglagesPublics, lireReglages } from "./lib/reglages.js";
 import { espaceDuRole } from "./lib/roles.js";
 import { CORPS_OCTETS_MAX, traiterBillet } from "./lib/billets.js";
+import { deposerBilletSupport, lireDateCalendrier, listerBilletsPourIntervenant, listerBilletsSupport } from "./lib/billets-support.js";
+import { emettreCodeParIntervenant } from "./lib/code-reinitialisation.js";
 import { lireCapture, lireSignalements } from "./lib/signalements.js";
 import { baseReliee, creerStockage } from "./lib/stockage.js";
 
@@ -146,8 +148,16 @@ export async function onRequest(contexte) {
   if (chemin === CHEMIN_CONFIRMATION) return traiterConfirmationCourriel(request, env);
   if (chemin === CHEMIN_REINITIALISATION) return traiterReinitialisation(contexte);
   if (chemin === "/connexion/oubli") return traiterOubli(contexte);
-  if (chemin === CHEMIN_CODE_COMPTOIR) return traiterCodeComptoir(contexte);
+  if (chemin === "/connexion/oubli/courriel") return traiterOubliCourriel(contexte);
+  if (chemin === CHEMIN_CODE_COMPTOIR) {
+    if (request.method === "GET" || request.method === "HEAD") {
+      return redirection(`${CHEMIN_CODE_REINITIALISATION}${url.search}`, null, 302);
+    }
+    return traiterCodeComptoir(contexte);
+  }
+  if (chemin === CHEMIN_CODE_REINITIALISATION) return traiterCodeComptoir(contexte);
   if (chemin === "/connexion/aide") return traiterAideAcces(contexte);
+  if (chemin === "/connexion/support") return traiterBilletSupport(contexte);
   if (chemin === "/connexion/code") return traiterCodeConnexion(request, env);
   if (chemin === "/connexion/2fa") return traiterConfigurationObligatoire(request, env);
 
@@ -194,6 +204,11 @@ export async function onRequest(contexte) {
   if (chemin === "/courriel/verification") {
     if (!lecture.session) return reponseJson({ erreur: "Session expirée." }, 401);
     return traiterVerificationEnvoi(request, env);
+  }
+  if (chemin === "/api/code-reinitialisation" || chemin === "/api/billets-support") {
+    if (!lecture.session) return reponseJson({ erreur: "Connexion requise." }, 401);
+    if (chemin === "/api/code-reinitialisation") return traiterCodeReinitIntervenant(request, env, lecture);
+    return traiterListeBilletsIntervenant(request, env, lecture);
   }
   if (lecture.session) return proteger(await next());
 
@@ -802,15 +817,23 @@ async function traiterOubli(contexte) {
   const origine = new URL(request.url).origin;
   if (request.method === "GET" || request.method === "HEAD") return reponseHtml(htmlOubli({ origine }));
   if (request.method !== "POST") return reponseHtml(htmlOubli({ origine }), 405);
+  return redirection("/connexion/code-reinitialisation", null, 303);
+}
+
+async function traiterOubliCourriel(contexte) {
+  const { request, env } = contexte;
+  const origine = new URL(request.url).origin;
+  if (request.method === "GET" || request.method === "HEAD") return reponseHtml(htmlOubli({ origine, volet: "courriel" }));
+  if (request.method !== "POST") return reponseHtml(htmlOubli({ origine, volet: "courriel" }), 405);
   const lu = await lireFormulairePublic(contexte, "oubli");
-  if (lu.erreur) return reponseHtml(htmlOubli({ origine, erreur: lu.erreur }), lu.statut);
+  if (lu.erreur) return reponseHtml(htmlOubli({ origine, volet: "courriel", erreur: lu.erreur }), lu.statut);
   const adresse = normaliserIdentifiant(lu.formulaire.get("courriel"));
   try {
     await demanderOubli(env, { adresse, origine, effectuer: typeof contexte.fetch === "function" ? contexte.fetch : globalThis.fetch });
   } catch {
     // Même réponse dans tous les cas : rien ne dit si le compte existe.
   }
-  return reponseHtml(htmlOubli({ origine, envoye: true }));
+  return reponseHtml(htmlOubli({ origine, volet: "courriel", envoye: true }));
 }
 
 async function traiterAideAcces(contexte) {
@@ -837,41 +860,138 @@ async function traiterAideAcces(contexte) {
 
 async function traiterCodeComptoir(contexte) {
   const { request, env } = contexte;
-  if (request.method === "GET" || request.method === "HEAD") return reponseHtml(htmlCodeComptoir({}));
-  if (request.method !== "POST") return reponseHtml(htmlCodeComptoir({}), 405);
-  if (!origineFiable(request)) return reponseHtml(htmlCodeComptoir({ erreur: "invalide" }), 403);
+  const origine = new URL(request.url).origin;
+  const page = (extra = {}, statut) => reponseHtml(htmlOubli({ origine, ...extra }), statut);
+  if (request.method === "GET" || request.method === "HEAD") return page();
+  if (request.method !== "POST") return page({}, 405);
+  if (!origineFiable(request)) return page({ erreur: "invalide" }, 403);
   const limiteur = creerLimiteur(env);
-  if (await limiteur.sature("lien", request)) return reponseHtml(htmlCodeComptoir({ etat: "limite" }), 429);
+  if (await limiteur.sature("lien", request)) return page({ etat: "limite" }, 429);
   let formulaire;
   try {
     formulaire = await request.formData();
   } catch {
-    return reponseHtml(htmlCodeComptoir({ erreur: "invalide" }), 400);
+    return page({ erreur: "invalide" }, 400);
   }
   const brut = String(formulaire.get("identifiant") ?? "").trim().slice(0, 254);
   const identifiant = normaliserIdentifiant(brut) || brut;
   // Par compte aussi : changer d’adresse IP ne donne pas plus d’essais sur un même code.
-  if (identifiant && await limiteur.saturePour("compte", request, identifiant)) return reponseHtml(htmlCodeComptoir({ etat: "limite" }), 429);
+  if (identifiant && await limiteur.saturePour("compte", request, identifiant)) return page({ etat: "limite" }, 429);
   const sel = String(formulaire.get("sel_nouveau") ?? "").trim();
   const nouvelle = String(formulaire.get("empreinte_nouvelle") ?? "").trim().toLowerCase();
   const iterations = Number(formulaire.get("iterations"));
   if (!selValide(sel) || iterations !== ITERATIONS || !/^[0-9a-f]{64}$/.test(nouvelle)) {
-    return reponseHtml(htmlCodeComptoir({ erreur: "faible", identifiant: brut }), 400);
+    return page({ erreur: "faible", identifiant: brut }, 400);
   }
   let resultat;
   try {
     const passe = await scellerEmpreinte(env, nouvelle);
     resultat = await reinitialiserParCode(env, { identifiant, code: formulaire.get("code") }, { sel, iterations: ITERATIONS, passe_hmac: passe });
   } catch {
-    return reponseHtml(htmlCodeComptoir({ etat: "indisponible" }), 503);
+    return page({ etat: "indisponible" }, 503);
   }
   if (!resultat.ok) {
     await limiteur.noter("lien", request);
     if (identifiant) await limiteur.noterPour("compte", request, identifiant);
-    return reponseHtml(htmlCodeComptoir({ erreur: "invalide", identifiant: brut }), 400);
+    return page({ erreur: "invalide", identifiant: brut }, 400);
   }
   await avertirCompte(env, typeof contexte.fetch === "function" ? contexte.fetch : globalThis.fetch, resultat.compte, "mot_de_passe");
-  return reponseHtml(htmlCodeComptoir({ etat: "fait" }));
+  return page({ etat: "fait" });
+}
+
+async function traiterBilletSupport(contexte) {
+  const { request, env } = contexte;
+  const origine = new URL(request.url).origin;
+  const page = (extra = {}, statut) => reponseHtml(htmlBilletSupport({ origine, ...extra }), statut);
+  if (request.method === "GET" || request.method === "HEAD") return page();
+  if (request.method !== "POST") return page({}, 405);
+  const lu = await lireFormulairePublic(contexte, "support");
+  const brut = (nom, max) => String(lu.formulaire?.get(nom) ?? "").replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, max);
+  const valeurs = {
+    nom: brut("nom", 101),
+    joindre: brut("joindre", 120),
+    message: brut("message", 1000),
+    naissance: {
+      jour: brut("naissance_jour", 2),
+      mois: brut("naissance_mois", 2),
+      annee: brut("naissance_annee", 4),
+    },
+  };
+  if (lu.erreur) return page({ erreur: lu.erreur, valeurs }, lu.statut);
+  const date = lireDateCalendrier(valeurs.naissance);
+  if (valeurs.nom.length < 2 || date.erreur || valeurs.message.length < 3) {
+    return page({ erreur: "champs", valeurs }, 400);
+  }
+  try {
+    await deposerBilletSupport(env, { nom: valeurs.nom, naissance: date.iso, joindre: valeurs.joindre, message: valeurs.message });
+  } catch {
+    // Même réponse, que le dépôt ait réussi ou non : rien ne dit si un compte existe.
+  }
+  return page({ envoye: true });
+}
+
+async function lireCibleReinit(request) {
+  const type = request.headers.get("content-type") || "";
+  if (type.includes("application/json")) {
+    const corps = await request.json().catch(() => ({}));
+    return {
+      identifiant: String(corps.identifiant ?? "").trim(),
+      prenom: String(corps.prenom ?? "").trim(),
+      nom: String(corps.nom ?? "").trim(),
+      naissance: String(corps.naissance ?? "").trim(),
+    };
+  }
+  const formulaire = await request.formData();
+  return {
+    identifiant: String(formulaire.get("identifiant") ?? "").trim(),
+    prenom: String(formulaire.get("prenom") ?? "").trim(),
+    nom: String(formulaire.get("nom") ?? "").trim(),
+    naissance: String(formulaire.get("naissance") ?? "").trim(),
+  };
+}
+
+async function traiterCodeReinitIntervenant(request, env, lecture) {
+  if (request.method !== "POST") return reponseJson({ erreur: "Méthode refusée." }, 405);
+  if (!origineFiable(request)) return reponseJson({ erreur: "Origine refusée." }, 403);
+  const intervenant = lecture.compte;
+  if (!intervenant) return reponseJson({ erreur: "Action refusée." }, 403);
+  const limiteur = creerLimiteur(env);
+  if (await limiteur.sature("reinit", request) || await limiteur.saturePour("reinit", request, intervenant.id)) {
+    return reponseJson({ erreur: "Trop de demandes. Réessayez plus tard." }, 429);
+  }
+  let cible;
+  try {
+    cible = await lireCibleReinit(request);
+  } catch {
+    return reponseJson({ erreur: "Action refusée." }, 400);
+  }
+  await limiteur.noter("reinit", request);
+  await limiteur.noterPour("reinit", request, intervenant.id);
+  try {
+    const resultat = await emettreCodeParIntervenant(env, intervenant, cible);
+    if (!resultat.ok) return reponseJson({ erreur: "Action refusée." }, resultat.statut || 403);
+    return reponseJson({ ok: true, code: resultat.code });
+  } catch {
+    return reponseJson({ erreur: "Service momentanément indisponible." }, 503);
+  }
+}
+
+async function traiterListeBilletsIntervenant(request, env, lecture) {
+  if (request.method !== "GET" && request.method !== "HEAD") return reponseJson({ erreur: "Méthode refusée." }, 405);
+  const intervenant = lecture.compte;
+  if (!intervenant || (intervenant.role !== "intervenant" && intervenant.role !== "organisme")) {
+    return reponseJson({ erreur: "Action refusée." }, 403);
+  }
+  const billets = await listerBilletsPourIntervenant(env, intervenant.id);
+  return reponseJson({
+    billets: billets.map((billet) => ({
+      id: billet.id,
+      cree_le: billet.cree_le,
+      nom: billet.nom,
+      joindre: billet.joindre || "",
+      message: billet.message,
+    })),
+  });
 }
 
 async function traiterReinitialisation(contexte) {
@@ -1589,7 +1709,7 @@ async function renduAdmin(env, session, url, extra = {}) {
   } catch {
     comptesIndisponibles = true;
   }
-  const [liens, journal, reglages, mode, signalements, liensCourriel] = await Promise.all([
+  const [liens, journal, reglages, mode, signalements, liensCourriel, billets] = await Promise.all([
     lireLiens(env),
     lireJournal(env, onglet === "journal" ? categorie : ""),
     lireReglages(env),
@@ -1597,6 +1717,7 @@ async function renduAdmin(env, session, url, extra = {}) {
     lireSignalements(env),
     // Liens gardés seulement en mode démo ou quand le service a refusé l’envoi.
     liensDemoParCompte(env),
+    onglet === "journal" ? listerBilletsSupport(env) : Promise.resolve([]),
   ]);
   const statut = extra.statut || 200;
   return reponseHtml(htmlEspaceAdmin({
@@ -1607,6 +1728,7 @@ async function renduAdmin(env, session, url, extra = {}) {
     liens,
     journal,
     signalements,
+    billets,
     reglages,
     filtre: {
       q: url.searchParams.get("q") || "",

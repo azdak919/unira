@@ -25,7 +25,7 @@ export const EVENEMENTS_COMPTE = {
   role_admin_retire: "Rôle d’administrateur retiré",
   rappel_inactivite: "Rappel avant désactivation",
   desactivation_inactivite: "Désactivé faute d’utilisation",
-  code_comptoir: "Code de comptoir remis",
+  code_comptoir: "Code de réinitialisation remis",
 };
 
 const GENESE = "0".repeat(64);
