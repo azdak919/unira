@@ -348,3 +348,13 @@ test("Démarches : le statut s’affiche en pastille, côté usager comme côté
   assert.match(resume, /class="pill \$\{classe\}" data-statut-demarche=/);
   assert.match(resume, /termine: "pill-repondue"/);
 });
+
+test("grand texte : les onglets du Téléphone gardent leur libellé et le bouton Clavier reste dans la page", () => {
+  const css = readFileSync(new URL("../css/unira.css", import.meta.url), "utf8");
+  const bloc = css.slice(css.indexOf("/* Grand texte (200 %) : Téléphone."), css.indexOf("/* Démarches : le statut est une pastille"));
+  assert.match(bloc, /\.tel-onglet \{[^}]*white-space: normal;/);
+  assert.match(bloc, /\.tel-bouton-clavier \{[^}]*position: static;[^}]*order: -1;/);
+  assert.ok(css.indexOf("/* Grand texte (200 %) : Téléphone.") < css.indexOf("/* Démarches : barre d’outils"), "le bloc Démarches reste en dernier");
+  const app = readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
+  assert.match(app, /classList\.contains\("texte-agrandi"\) \|\| \(assezLarge/);
+});
