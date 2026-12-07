@@ -74,6 +74,8 @@ Avant tout transfert hors du Québec, Unira évalue les facteurs relatifs à la 
 
 L’adresse IP n’est pas conservée par Unira : une empreinte tronquée sert seulement à limiter les essais de connexion, pendant 15 à 60 minutes.
 
+Si l’application ne démarre pas, le navigateur envoie un diagnostic technique à Unira : le fichier en échec, le message d’erreur, le navigateur et sa version, l’espace et un code de diagnostic. Il ne contient ni adresse IP ni renseignement personnel, et il est effacé après 30 jours.
+
 ## 6. Combien de temps
 
 | Renseignement | Durée |
@@ -82,6 +84,7 @@ L’adresse IP n’est pas conservée par Unira : une empreinte tronquée sert s
 | Compte inactif | Rappel par courriel 30 jours avant la désactivation, désactivation après 180 jours sans connexion, suppression du compte 12 mois plus tard ; demande de compte non traitée supprimée après 90 jours. À la suppression, le journal d’activité perd le nom et le courriel |
 | Journal d’activité | Les 300 entrées les plus récentes |
 | Signalements | Les 200 plus récents |
+| Diagnostics de démarrage (fichier en échec, message d’erreur, navigateur et version, espace, code de diagnostic ; sans adresse IP ni donnée personnelle) | 30 jours |
 | Autres durées (sauvegardes, journaux de fournisseurs) | **[À COMPLÉTER]** |
 
 Quand les fins sont accomplies, les renseignements sont détruits ou anonymisés (art. 23 de la Loi), sous réserve d’un délai de conservation prévu par une loi.

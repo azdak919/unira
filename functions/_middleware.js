@@ -15,6 +15,7 @@ import { lireJournal, noterJournal, sujetIdentifiable } from "./lib/journal.js";
 import { lireCompte, noterCompte } from "./lib/journal-compte.js";
 import { autoriserLien, chercherLiens, criteresLiens, lireLiens } from "./lib/liens.js";
 import { creerAntiRejeu, creerLimiteur } from "./lib/limite.js";
+import { DIAGNOSTIC_OCTETS_MAX, enregistrerDiagnostic, entreeDiagnostic, lireDiagnostics } from "./lib/diagnostic.js";
 import { modeStockageAdmin } from "./lib/migration-admin.js";
 import { comparerHmac, forceSuffisante, identifiantRecevable, normaliserIdentifiant, scellerEmpreinte, selFactice, selValide, validerDemande, ITERATIONS } from "./lib/mots-de-passe.js";
 import { htmlConfirmationCourriel, htmlConnexion, htmlInvitation, htmlMessage, htmlAideAcces, htmlBilletSupport, htmlNip, htmlOubli, htmlReinitialisation } from "./lib/pages.js";
@@ -179,6 +180,7 @@ export async function onRequest(contexte) {
   if (chemin === "/admin/capture") return traiterCaptureAdmin(contexte);
   if (chemin === "/demo/reglages") return reponseReglagesDemo(request, env);
   if (chemin === "/api/signalements" || chemin === "/api/suggestions") return traiterSignalement(request, env, chemin);
+  if (chemin === "/api/diagnostic") return traiterDiagnostic(request, env);
 
   if (estActifPublic(chemin) || estPageSortie(chemin)) {
     const reponse = await proteger(await next());
@@ -1811,6 +1813,34 @@ async function reponseReglagesDemo(request, env) {
   return reponseJson(reglagesPublics(reglages));
 }
 
+/* Diagnostic de démarrage (js/demarrage-secours.js) : accepté même sans session, car l’échec peut
+   venir d’une session absente. Petit corps, limite de débit, origine contestée refusée. */
+async function traiterDiagnostic(request, env) {
+  if (request.method !== "POST") return reponseJson({ erreur: "Méthode refusée." }, 405);
+  if (origineContestee(request)) return reponseJson({ erreur: "Origine refusée." }, 403);
+  const annonce = Number(request.headers.get("Content-Length") ?? 0);
+  if (annonce > DIAGNOSTIC_OCTETS_MAX) return reponseJson({ erreur: "Trop volumineux." }, 413);
+  const limiteur = creerLimiteur(env);
+  if (await limiteur.sature("diagnostic", request)) return new Response(null, { status: 429 });
+  let corps = null;
+  try {
+    const texte = await request.text();
+    if (texte.length > DIAGNOSTIC_OCTETS_MAX) return reponseJson({ erreur: "Trop volumineux." }, 413);
+    corps = JSON.parse(texte);
+  } catch {
+    corps = null;
+  }
+  const entree = entreeDiagnostic(corps, request.headers.get("User-Agent"));
+  if (!entree) return reponseJson({ erreur: "Diagnostic invalide." }, 400);
+  await limiteur.noter("diagnostic", request);
+  try {
+    await enregistrerDiagnostic(env, entree);
+  } catch {
+    return new Response(null, { status: 503 });
+  }
+  return new Response(null, { status: 204 });
+}
+
 async function traiterSignalement(request, env, chemin) {
   if (request.method !== "POST") return reponseJson({ erreur: "Méthode refusée." }, 405);
   const lecture = await sessionActive(request, env);
@@ -1907,7 +1937,7 @@ async function renduAdmin(env, session, url, extra = {}) {
     return reponseHtml(htmlEspaceAdmin({ erreur }), statut);
   }
   const onglet = ongletDemande(url, extra.onglet);
-  const categorie = ["compte", "connexion", "lien", "reglages", "signalement"].includes(url.searchParams.get("categorie"))
+  const categorie = ["compte", "connexion", "lien", "reglages", "signalement", "diagnostic"].includes(url.searchParams.get("categorie"))
     ? url.searchParams.get("categorie")
     : "";
   let comptes = [];
@@ -1964,6 +1994,7 @@ async function renduAdmin(env, session, url, extra = {}) {
   ]);
   const cycle = enrichirDecompte(cycleBrut);
   const statut = extra.statut || 200;
+  const diagnostics = onglet === "journal" && categorie === "diagnostic" ? await lireDiagnostics(env) : [];
   return reponseHtml(htmlEspaceAdmin({
     session,
     erreur,
@@ -1971,6 +2002,7 @@ async function renduAdmin(env, session, url, extra = {}) {
     comptes,
     liens,
     journal,
+    diagnostics,
     signalements,
     billets,
     reglages,

@@ -24,6 +24,8 @@ const REGLES = {
   amorce: { max: 20, fenetre: 60 * 60 },
   // Vérification du code à 6 chiffres pendant la demande de compte : 10 refus par quart d’heure.
   verification: { max: 10, fenetre: 15 * 60 },
+  // Diagnostic de démarrage : au plus 20 envois par quart d’heure et par adresse.
+  diagnostic: { max: 20, fenetre: 15 * 60 },
   // Page de confirmation du courriel : essais de jetons par adresse.
   lien: { max: 20, fenetre: 15 * 60 },
   // Mot de passe oublié et demande d’aide : peu de demandes par heure et par adresse.

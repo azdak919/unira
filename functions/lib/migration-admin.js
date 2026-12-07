@@ -58,6 +58,18 @@ export const ENONCES_ADMIN = [
   desactivation_jours INTEGER NOT NULL,
   archivage_mois INTEGER NOT NULL
 )`,
+  // Erreurs de démarrage envoyées par js/demarrage-secours.js : aucune donnée personnelle, aucune adresse IP.
+  `CREATE TABLE IF NOT EXISTS diagnostics (
+  id TEXT PRIMARY KEY,
+  cree_le INTEGER NOT NULL,
+  code TEXT NOT NULL,
+  type TEXT NOT NULL,
+  fichier TEXT,
+  message TEXT,
+  navigateur TEXT,
+  espace TEXT
+)`,
+  `CREATE INDEX IF NOT EXISTS diagnostics_cree_le ON diagnostics (cree_le)`,
 ];
 
 const MODES = new WeakMap();

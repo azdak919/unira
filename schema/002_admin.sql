@@ -74,3 +74,15 @@ CREATE TABLE IF NOT EXISTS reglages_cycle (
   desactivation_jours INTEGER NOT NULL,
   archivage_mois INTEGER NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS diagnostics (
+  id TEXT PRIMARY KEY,
+  cree_le INTEGER NOT NULL,
+  code TEXT NOT NULL,
+  type TEXT NOT NULL,
+  fichier TEXT,
+  message TEXT,
+  navigateur TEXT,
+  espace TEXT
+);
+CREATE INDEX IF NOT EXISTS diagnostics_cree_le ON diagnostics (cree_le);
