@@ -202,11 +202,27 @@ a.appli:active .appli-icone { background: var(--muted); }
 .admin-skip:focus { transform: none; }
 .admin-skip { min-height: 44px; display: inline-flex; align-items: center; }
 
-.admin-cadre {
+/* La réserve des boutons flottants (ou de la barre d’onglets) est un
+   dégagement sous le défileur, pas une hauteur magique en calc(100dvh − …).
+   « Quitter rapidement » ne bouge pas. */
+html:has(.admin-cadre) {
   height: 100dvh;
+  overflow: hidden;
+}
+body:has(.admin-cadre) {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  overflow: hidden;
+  padding-bottom: var(--reserve-quitter);
+}
+.admin-cadre {
+  flex: 1 1 auto;
+  min-height: 0;
+  height: auto;
   overflow-x: clip;
   overflow-y: auto;
-  scroll-padding-bottom: var(--reserve-quitter);
+  scroll-padding-bottom: 0.75rem;
 }
 
 .admin-app {
@@ -449,7 +465,7 @@ a.appli:active .appli-icone { background: var(--muted); }
   min-width: 0;
   width: min(72rem, 100%);
   max-width: 100%;
-  padding: 1.5rem clamp(0.75rem, 4vw, 2rem) calc(var(--reserve-quitter) + 0.75rem);
+  padding: 1.5rem clamp(0.75rem, 4vw, 2rem) 0.75rem;
 }
 
 body[data-ecran="messages"] #admin-main,
@@ -1504,7 +1520,7 @@ dialog p { margin: 0; }
   .cartes-action { grid-template-columns: 1fr 1fr; }
   .accueil-haut { grid-template-columns: minmax(0, 1.15fr) minmax(16rem, 0.85fr); }
   .panel { --remplissage-carte: 1.35rem; padding: var(--remplissage-carte) 1.5rem; }
-  #admin-main { padding: 1.75rem clamp(1rem, 4vw, 2rem) calc(var(--reserve-quitter) + 0.75rem); }
+  #admin-main { padding: 1.75rem clamp(1rem, 4vw, 2rem) 0.75rem; }
   .admin-header { padding-inline: clamp(1rem, 4vw, 2rem); }
 }
 
@@ -1627,7 +1643,7 @@ dialog p { margin: 0; }
   .admin-sidebar-foot {
     grid-area: foot;
     margin: 0;
-    padding: 0.25rem 1rem var(--reserve-quitter);
+    padding: 0.25rem 1rem 0.75rem;
     text-align: start;
   }
 
@@ -1687,7 +1703,7 @@ dialog p { margin: 0; }
     gap: 0.75rem;
   }
 
-  #admin-main { padding: 1rem clamp(0.75rem, 3.5vw, 1.25rem) calc(var(--reserve-quitter) + 0.5rem); }
+  #admin-main { padding: 1rem clamp(0.75rem, 3.5vw, 1.25rem) 0.75rem; }
 
   #toast {
     right: 1rem;
@@ -2726,7 +2742,7 @@ html.dark .acces-attente { background: #4a3410; color: #fde68a; }
     padding-bottom: calc(0.5rem + 1px);
   }
   body[data-ecran="messages"] #admin-main {
-    padding-bottom: var(--reserve-quitter);
+    padding-bottom: 0.75rem;
   }
 }
 
@@ -4864,6 +4880,7 @@ dialog.appel-plein::backdrop { background: #140c12; }
   display: grid;
   gap: 0.75rem;
   min-width: 0;
+  align-items: start;
 }
 
 .zone-usager .actions { margin-top: 0.75rem; }
@@ -5586,7 +5603,7 @@ html.dark .coffre-cadenas { color: #f0c4e4; }
     min-height: 0;
     overflow: hidden;
     padding-top: 1rem;
-    padding-bottom: var(--reserve-quitter);
+    padding-bottom: 0.75rem;
   }
   body[data-ecran="messages"] :is(.courriel-app, .messagerie-cadre, .telephone-app) {
     flex: 1 1 auto;
@@ -5653,7 +5670,7 @@ html.dark .coffre-cadenas { color: #f0c4e4; }
     height: 100%;
     overflow: auto;
     padding-top: 1rem;
-    padding-bottom: var(--reserve-quitter);
+    padding-bottom: 0.75rem;
   }
   body[data-ecran="agenda"] .agenda-colonnes {
     flex: 1 1 auto;
@@ -6024,7 +6041,7 @@ html.dark .billet-carte h3 .nom-lien,
   html.saisie-active .quitter-rapidement,
   html.saisie-active .signaler-bogue { bottom: auto; }
   #toast { bottom: calc(var(--hauteur-onglets) + env(safe-area-inset-bottom) + 1rem); }
-  #admin-main { padding-bottom: var(--reserve-quitter); }
+  #admin-main { padding-bottom: 0.75rem; }
 
   /* Changer d’écran : un glissement court, comme sur un téléphone. */
   #admin-main.entree-avant { animation: entree-avant 200ms ease-out; }
@@ -7184,21 +7201,18 @@ html.dark .source a { color: var(--md-sys-color-primary); }
 .pastilles-usager { display: flex; flex-wrap: wrap; gap: 0.375rem; justify-self: start; }
 .compte-faits {
   display: grid;
-  gap: 0.5rem;
+  grid-template-columns: max-content minmax(0, 1fr);
+  column-gap: 0.75rem;
+  row-gap: 0.5rem;
+  align-items: baseline;
   margin: 0.75rem 0 0;
   min-width: 0;
 }
-.compte-faits > div {
-  display: grid;
-  grid-template-columns: minmax(8.5rem, auto) 1fr;
-  align-items: baseline;
-  gap: 0.25rem 0.75rem;
-  min-width: 0;
-}
+.compte-faits > div { display: contents; }
 .compte-faits dt { color: var(--muted-foreground); font-size: 0.9375rem; }
 .compte-faits dd { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.5rem; margin: 0; min-width: 0; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
 @media (max-width: 26rem) {
-  .compte-faits > div { grid-template-columns: 1fr; gap: 0; }
+  .compte-faits { grid-template-columns: minmax(0, 1fr); }
 }
 .compte-services { margin-top: 0.75rem; }
 .btn.btn-petit { min-height: 2.25rem; padding: 0.25rem 0.75rem; font-size: 0.9375rem; }

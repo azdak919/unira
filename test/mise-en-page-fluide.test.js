@@ -54,3 +54,10 @@ test("Accès : deux colonnes de cartes quand le contenu est assez large", () => 
   assert.match(css, /@container contenu \(min-width: 46rem\) \{\s*\.acces-liste \{/);
   assert.match(css, /\.acces-liste \{[^}]*grid-template-columns:\s*repeat\(2, minmax\(0, 1fr\)\)/);
 });
+
+test("la fiche aligne les faits du compte et ne les étire pas à la carte voisine", () => {
+  assert.match(css, /\.compte-faits \{[^}]*grid-template-columns:\s*max-content minmax\(0, 1fr\)/);
+  assert.match(css, /\.compte-faits > div \{ display: contents; \}/);
+  assert.match(css, /\.compte-faits dd \{[^}]*font-variant-numeric:\s*tabular-nums/);
+  assert.match(css, /\.zones-usager \{[^}]*align-items:\s*start/);
+});
