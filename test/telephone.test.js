@@ -191,7 +191,7 @@ test("Mon numéro : numéro, test audio, ligne suspendue", () => {
   assert.doesNotMatch(html + module + app, /Le téléphone fonctionne sur un téléphone/);
   // Sur un téléphone, l’en-tête a déjà la flèche Retour : le bouton dans la page est masqué.
   const debut = css.indexOf(".tel-retour { justify-self: start; }");
-  const mobile = css.slice(css.indexOf("@media (max-width: 47.99rem)", debut), css.indexOf("}", css.indexOf(".tel-retour { display: none;", debut)) + 1);
+  const mobile = css.slice(css.indexOf("@media (max-width: 47.99rem), (max-height: 31.99rem)", debut), css.indexOf("}", css.indexOf(".tel-retour { display: none;", debut)) + 1);
   assert.match(mobile, /\.tel-retour \{ display: none; \}/);
   // Sur un téléphone, l’en-tête porte déjà « Mon numéro » : l’étiquette de la carte est masquée.
   const titres = css.slice(css.indexOf(".numero-carte .etiquette,"), css.indexOf(".numero-carte .fait-valeur { margin-top: 0; }") + 50);
@@ -280,7 +280,7 @@ test("style : cibles de 44 px, appel vert, une seule colonne puis deux, hover r�
   assert.match(css, /\.tel-touche \{[^}]*min-height: clamp\(3\.75rem/);
   assert.match(css, /.tel-fab-zone \{[^}]*position: sticky;[^}]*bottom: var\(--tel-bas\);[^}]*min-height: var\(--tel-bande\);[^}]*background: var\(--background\)/);
   assert.match(css, /\.telephone-app\[data-clavier="ouvert"\] \.telephone-principal,[\s\S]*display: none;/);
-  assert.match(css, /@media \(min-width: 48rem\) \{[^}]*\.telephone-corps \{[^}]*grid-template-columns: minmax\(0, 1fr\) minmax\(16rem, 22rem\)/);
+  assert.match(css, /@media \(min-width: 48rem\) and \(min-height: 32rem\) \{[^}]*\.telephone-corps \{[^}]*grid-template-columns: minmax\(0, 1fr\) minmax\(16rem, 22rem\)/);
   assert.match(css, /@media \(prefers-reduced-motion: reduce\) \{\s*\.tel-chip-numero, \.tel-rond, \.tel-touche, \.tel-appeler, \.tel-fab \{ transition: none; \}/);
   // Aucun :hover du bloc Téléphone hors d’un @media (hover: hover).
   const debut = css.indexOf("Téléphone : une application de téléphone");
@@ -411,7 +411,7 @@ test("petit écran, style : jetons Material reliés à ceux d’Unira, bouton r�
   assert.match(css, /html\.dark \{[^}]*--md-sys-color-primary: #f0c4e4/s);
   assert.match(css, /\.tel-fin \{ height: calc\(var\(--tel-fab\) \+ 2rem\); \}/);
   assert.match(css, /\.tel-bouton-clavier \{[^}]*position: fixed;[^}]*left: 50%;[^}]*bottom: calc\(var\(--tel-bas\) \+ 1rem\)/s);
-  assert.match(css, /@media \(min-width: 48rem\) \{\s*\.tel-bouton-clavier, \.tel-fin \{ display: none; \}/);
+  assert.match(css, /@media \(min-width: 48rem\) and \(min-height: 32rem\) \{\s*\.tel-bouton-clavier, \.tel-fin \{ display: none; \}/);
   assert.match(css, /\.admin-header \{\s*padding-inline: max\(0\.75rem, env\(safe-area-inset-left, 0px\)\)/);
   assert.match(css, /body:has\(\.telephone-materiel\) \.barre-onglets \.onglet\[aria-current="page"\] \.onglet-badge \{ display: none; \}/);
   assert.match(css, /body:has\(\.telephone-materiel\) \.barre-onglets \{ background: var\(--card\); backdrop-filter: none; \}/);

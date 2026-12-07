@@ -1355,7 +1355,7 @@ html.dark .fil a { color: var(--md-sys-color-primary); }
 
 #toast.visible { opacity: 1; }
 
-@media (min-width: 48rem) and (max-width: 74.99rem) {
+@media (min-width: 48rem) and (min-height: 32rem) and (max-width: 74.99rem) {
   #toast { left: calc(5.5rem + 1.25rem); }
 }
 @media (min-width: 75rem) {
@@ -1506,7 +1506,7 @@ dialog p { margin: 0; }
 
 .lecture-impossible h2 { margin-top: 0; }
 
-@media (min-width: 48rem) {
+@media (min-width: 48rem) and (min-height: 32rem) {
   .cartes-action { grid-template-columns: 1fr 1fr; }
   .accueil-haut { grid-template-columns: minmax(0, 1.15fr) minmax(16rem, 0.85fr); }
   .panel { --remplissage-carte: 1.35rem; padding: var(--remplissage-carte) 1.5rem; }
@@ -1546,7 +1546,7 @@ dialog p { margin: 0; }
   .accueil-actions .carte-action.principal { grid-column: 1 / -1; }
 }
 
-@media (max-width: 47.99rem) {
+@media (max-width: 47.99rem), (max-height: 31.99rem) {
   .admin-app {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: auto auto auto minmax(auto, 1fr) auto;
@@ -3589,7 +3589,7 @@ html.dark #admin-main a.tel-rond:link, html.dark #admin-main a.tel-rond:visited 
 /* Mon numéro. */
 .tel-mon-numero { display: grid; gap: 0.75rem; max-width: 40rem; min-width: 0; }
 .tel-retour { justify-self: start; }
-@media (max-width: 47.99rem) {
+@media (max-width: 47.99rem), (max-height: 31.99rem) {
   /* L’en-tête offre déjà Retour : pas de second bouton dans la page. */
   .tel-retour { display: none; }
   /* L’en-tête porte déjà le titre : pas de second intitulé dans la page. */
@@ -3619,7 +3619,7 @@ html.dark #admin-main a.tel-rond:link, html.dark #admin-main a.tel-rond:visited 
 }
 
 /* Petit écran : le clavier prend la place de la liste ; le bouton Clavier l’ouvre. */
-@media (max-width: 47.99rem) {
+@media (max-width: 47.99rem), (max-height: 31.99rem) {
   .telephone-corps { display: flex; flex-direction: column; }
   .telephone-app[data-clavier="ouvert"] .telephone-principal,
   .telephone-app[data-clavier="ouvert"] .tel-fab-zone,
@@ -3628,7 +3628,7 @@ html.dark #admin-main a.tel-rond:link, html.dark #admin-main a.tel-rond:visited 
 }
 
 /* Tablette et bureau : la liste à gauche, le clavier toujours là, à droite. */
-@media (min-width: 48rem) {
+@media (min-width: 48rem) and (min-height: 32rem) {
   .telephone-corps { grid-template-columns: minmax(0, 1fr) minmax(16rem, 22rem); }
   .telephone-corps > .composeur { position: sticky; top: 4.75rem; }
   .tel-fab-zone { display: none; }
@@ -3684,7 +3684,7 @@ html.dark {
   --md-sys-color-on-primary: #3a0f35;
 }
 
-@media (max-width: 47.99rem) {
+@media (max-width: 47.99rem), (max-height: 31.99rem) {
   /* Pleine largeur, comme une application : plus de marge autour du contenu, les zones sûres en plus. */
   body[data-canal="telephone"]:has(.telephone-materiel) #admin-main {
     padding: 0 env(safe-area-inset-right, 0px) var(--reserve-quitter) env(safe-area-inset-left, 0px);
@@ -3865,7 +3865,7 @@ html.dark {
   .tel-fin { height: calc(var(--tel-fab) + 2rem); }
   .telephone-materiel[data-clavier="ouvert"] .tel-bouton-clavier { display: none; }
 }
-@media (min-width: 48rem) {
+@media (min-width: 48rem) and (min-height: 32rem) {
   .tel-bouton-clavier, .tel-fin { display: none; }
 }
 
@@ -3877,7 +3877,7 @@ html.dark {
    - Clavier : suggestions en haut, pavé en pilules dans un panneau ancré en bas, bouton allongé « Appeler ».
    Le bureau garde sa mise en page : tout ceci est limité à .messagerie-materiel et .tel-clavier-materiel.
    =================================================================== */
-@media (max-width: 47.99rem) {
+@media (max-width: 47.99rem), (max-height: 31.99rem) {
   :root { --clavier-recouvrement: 0px; --ecran-hauteur: 100dvh; }
   body.clavier-ouvert { --tel-bas: var(--clavier-recouvrement, 0px); }
   body.clavier-ouvert .barre-onglets { display: none; }
@@ -4372,7 +4372,7 @@ html.theme-fige *::after {
   padding: 0;
 }
 
-@media (min-width: 48rem) {
+@media (min-width: 48rem) and (min-height: 32rem) {
   .admin-nav a {
     padding-inline-start: calc(0.75rem - 2px);
     padding-inline-end: 0.75rem;
@@ -4655,7 +4655,7 @@ dialog.appel-plein::backdrop { background: #140c12; }
 }
 .appel-fermer { margin-top: 0.5rem; }
 
-@media (min-width: 48rem) {
+@media (min-width: 48rem) and (min-height: 32rem) {
   dialog.appel-plein.appel-flottant[open] {
     inset: auto max(1.25rem, env(safe-area-inset-right)) 4.5rem auto;
     z-index: 40;
@@ -5480,7 +5480,7 @@ html.dark .btn[aria-pressed="true"] { border-color: var(--accent-foreground); bo
   grid-template-areas: "title actions";
 }
 /* Écran moyen : sélecteur et boutons plus serrés. */
-@media (min-width: 48rem) and (max-width: 79.99rem) {
+@media (min-width: 48rem) and (min-height: 32rem) and (max-width: 79.99rem) {
   .admin-header { padding-inline: 1.25rem; }
   .vue-switch button { min-width: 6.75rem; padding-inline: 0.5rem; }
   .outils { gap: 0.25rem; }
@@ -5488,7 +5488,7 @@ html.dark .btn[aria-pressed="true"] { border-color: var(--accent-foreground); bo
   #quitter { white-space: nowrap; }
 }
 /* Téléphone : marque et thème, puis le sélecteur, puis le titre. */
-@media (max-width: 47.99rem) {
+@media (max-width: 47.99rem), (max-height: 31.99rem) {
   .admin-header {
     grid-template-columns: minmax(0, 1fr) auto;
     grid-template-areas:
@@ -5595,7 +5595,7 @@ html.dark .coffre-cadenas { color: #f0c4e4; }
 .prolonger-dialogue #prolonger-confirmer { flex: 1; }
 
 /* Petit écran : la date du jour et l’heure prennent toute la ligne, les liens passent dessous. */
-@media (max-width: 47.99rem) {
+@media (max-width: 47.99rem), (max-height: 31.99rem) {
   .calendrier-apercu .calendrier-entete { flex-wrap: wrap; }
   .calendrier-titre-bloc { flex: 1 1 100%; }
   .calendrier-horloge { margin-left: auto; }
@@ -5605,8 +5605,10 @@ html.dark .coffre-cadenas { color: #f0c4e4; }
 /* Vues à panneaux (courriel, textos, téléphone, agenda) : toute la hauteur
    sous l’en-tête et le bandeau, sans défilement de page. Seules la liste,
    la lecture et « À venir » défilent. On évite les hauteurs magiques
-   (100dvh moins un nombre de rem) : flex ou grille, min-height: 0, dvh. */
-@media (min-width: 48rem) {
+   (100dvh moins un nombre de rem) : flex ou grille, min-height: 0, dvh.
+   Sur un écran bas (téléphone en paysage), la page défile normalement :
+   des panneaux de quelques pixels de haut ne servent à rien. */
+@media (min-width: 48rem) and (min-height: 32rem) {
   html:has(body[data-ecran="messages"]),
   body[data-ecran="messages"] { overflow: hidden; height: 100dvh; }
   body[data-ecran="messages"] .admin-cadre { overflow: hidden; }
@@ -5642,6 +5644,16 @@ html.dark .coffre-cadenas { color: #f0c4e4; }
     height: 100%;
   }
   body[data-ecran="messages"] .courriel-corps { grid-template-rows: minmax(0, 1fr); }
+  /* Téléphone : Récents, Contacts et Boîte vocale défilent dans leur colonne, le clavier reste fixe. */
+  body[data-ecran="messages"] .telephone-corps { grid-template-rows: minmax(0, 1fr); align-items: stretch; }
+  body[data-ecran="messages"] .telephone-principal {
+    position: relative; /* garde les textes .sr-only dans la colonne qui défile */
+    min-height: 0;
+    overflow: auto;
+    overscroll-behavior: contain;
+    scroll-padding-bottom: var(--reserve-quitter);
+  }
+  body[data-ecran="messages"] .telephone-corps > .composeur { align-self: start; }
   body[data-ecran="messages"] :is(.courriel-liste, .courriel-lecture) {
     min-height: 0;
     max-height: none;
@@ -5678,7 +5690,7 @@ html.dark .coffre-cadenas { color: #f0c4e4; }
   }
 }
 
-@media (min-width: 64rem) {
+@media (min-width: 64rem) and (min-height: 32rem) {
   html:has(body[data-ecran="agenda"]),
   body[data-ecran="agenda"] { overflow: hidden; height: 100dvh; }
   body[data-ecran="agenda"] .admin-cadre { overflow: hidden; }
@@ -5894,7 +5906,7 @@ html.dark .billet-carte h3 .nom-lien,
 .feuille, .nip-dialogue { display: none; }
 .feuille[open], .nip-dialogue[open] { display: block; }
 
-@media (max-width: 47.99rem) {
+@media (max-width: 47.99rem), (max-height: 31.99rem) {
   :root {
     --hauteur-onglets: 3.75rem;
     /* Plus de boutons flottants : la réserve ne sert qu’à la barre d’onglets. */
@@ -6202,7 +6214,7 @@ html.dark .billet-carte h3 .nom-lien,
 
 /* En-tête (hors téléphone) : le titre garde sa place ; s’il manque d’espace,
    les boutons passent sur une deuxième ligne au lieu d’écraser le titre. */
-@media (min-width: 48rem) {
+@media (min-width: 48rem) and (min-height: 32rem) {
   .admin-header {
     display: flex;
     flex-wrap: wrap;
@@ -6228,7 +6240,7 @@ html.dark .billet-carte h3 .nom-lien,
 
 /* Demi-écran et tablette (48 à 75 rem) : la barre latérale devient un rail d’icônes
    avec un libellé court, comme dans une messagerie en fenêtre étroite. */
-@media (min-width: 48rem) and (max-width: 74.99rem) {
+@media (min-width: 48rem) and (min-height: 32rem) and (max-width: 74.99rem) {
   .admin-app {
     grid-template-columns: 5.5rem minmax(0, 1fr);
     background: linear-gradient(to right, var(--sidebar) 0 5.5rem, var(--background) 5.5rem);
@@ -6824,7 +6836,7 @@ html.dark .source a { color: var(--md-sys-color-primary); }
     text-align: left;
   }
 }
-@media (min-width: 48rem) and (max-width: 74.99rem) {
+@media (min-width: 48rem) and (min-height: 32rem) and (max-width: 74.99rem) {
   .outils-demo[open] .outils-demo-corps {
     width: min(22rem, calc(100vw - 7rem));
     max-height: min(32rem, calc(100dvh - 2rem));
@@ -6837,10 +6849,10 @@ html.dark .source a { color: var(--md-sys-color-primary); }
    bannière de démo discrète, Quitter rapidement et Signaler plus compacts et assortis.
    =================================================================== */
 .titre-sous[hidden] { display: none; }
-@media (min-width: 48rem) {
+@media (min-width: 48rem) and (min-height: 32rem) {
   .titre-sous { display: none; }
 }
-@media (max-width: 47.99rem) {
+@media (max-width: 47.99rem), (max-height: 31.99rem) {
   .admin-header {
     padding-inline: max(0.75rem, env(safe-area-inset-left, 0px)) max(0.75rem, env(safe-area-inset-right, 0px));
   }
@@ -6931,10 +6943,10 @@ html.dark .source a { color: var(--md-sys-color-primary); }
   cursor: pointer;
 }
 .cm-tiroir:not([open]), .cm-feuille:not([open]) { display: none; }
-@media (min-width: 48rem) {
+@media (min-width: 48rem) and (min-height: 32rem) {
   .cm-tiroir, .cm-feuille { display: none !important; }
 }
-@media (max-width: 47.99rem) {
+@media (max-width: 47.99rem), (max-height: 31.99rem) {
   body[data-canal="courriel"]:has(.courriel-materiel) #admin-main {
     padding: 0 env(safe-area-inset-right, 0px) var(--reserve-quitter) env(safe-area-inset-left, 0px);
   }
@@ -7267,7 +7279,7 @@ html.dark .source a { color: var(--md-sys-color-primary); }
 .etape-confiance .kicker { margin: 0 0 0.25rem; }
 .etape-confiance h2 { margin: 0 0 0.75rem; }
 .actions-etape { justify-content: flex-end; }
-@media (max-width: 47.99rem) {
+@media (max-width: 47.99rem), (max-height: 31.99rem) {
   .actions-etape { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
   .actions-etape .btn { width: 100%; }
 }
@@ -7289,7 +7301,7 @@ html.dark .source a { color: var(--md-sys-color-primary); }
 .avis-corps p { margin: 0 0 0.75rem; max-width: 65ch; }
 .avis-corps p:last-child { margin-bottom: 0; }
 .vue-avis { display: grid; gap: 0.75rem; }
-@media (max-width: 47.99rem) { .fil-bureau { display: none; } }
+@media (max-width: 47.99rem), (max-height: 31.99rem) { .fil-bureau { display: none; } }
 .compte-discret { color: var(--muted-foreground); }
 
 .etiquette-confiance {
@@ -7546,7 +7558,7 @@ html.dark .bandeau-icone { color: #f0c4e4; }
   white-space: nowrap;
 }
 .bandeau-changer { flex: none; }
-@media (min-width: 48rem) {
+@media (min-width: 48rem) and (min-height: 32rem) {
   /* En-tête en lignes qui passent : le bandeau de l’usager prend toute la largeur, sous le titre. */
   .bandeau-usager { flex: 1 0 100%; order: 5; }
 }
@@ -7568,14 +7580,14 @@ html.dark .bandeau-icone { color: #f0c4e4; }
 .appli-groupe-dossier svg { color: var(--prune); }
 html.dark .appli-groupe-dossier svg { color: #f0c4e4; }
 
-@media (min-width: 48rem) and (max-width: 74.99rem) {
+@media (min-width: 48rem) and (min-height: 32rem) and (max-width: 74.99rem) {
   /* Rail d’icônes : le titre du groupe garde le prénom, le dossier reste encadré. */
   .nav-groupe-titre { flex-direction: column; gap: 0.125rem; padding: 0.25rem 0.125rem; text-align: center; }
   .nav-groupe-titre .nav-court { font-size: 0.6875rem; }
   .nav-groupe-dossier { padding: 0.25rem 0.125rem; }
 }
 
-@media (max-width: 47.99rem) {
+@media (max-width: 47.99rem), (max-height: 31.99rem) {
   .admin-header:has(.bandeau-usager:not([hidden])) {
     grid-template-areas:
       "retour title actions"

@@ -80,7 +80,7 @@ test("sur téléphone, Quitter rapidement et Signaler remplacent Cacher l’écr
   assert.match(feuille, /data-relais="quitter"/);
   assert.match(feuille, /Cacher l’écran/);
 
-  const telephone = blocMedia(css, "(max-width: 47.99rem)", "--hauteur-onglets");
+  const telephone = blocMedia(css, "(max-width: 47.99rem), (max-height: 31.99rem)", "--hauteur-onglets");
   assert.match(telephone, /#quitter, \.admin-header \.outils \{ display: none !important; \}/);
   assert.match(telephone, /\.quitter-rapidement,\s*\.signaler-bogue \{[^}]*bottom:\s*auto/);
   assert.match(telephone, /\.quitter-rapidement,\s*\.signaler-bogue \{[^}]*top:\s*max\(0\.375rem, env\(safe-area-inset-top, 0px\)\)/);
@@ -95,7 +95,7 @@ test("sur téléphone, Quitter rapidement et Signaler remplacent Cacher l’écr
   assert.doesNotMatch(telephone, /\.quitter-rapidement[^}]*bottom:\s*calc\(var\(--hauteur-onglets\)/);
   assert.doesNotMatch(telephone, /\.signaler-bogue[^}]*bottom:\s*calc\(var\(--hauteur-onglets\)/);
 
-  const bureau = css.slice(0, css.indexOf("@media (max-width: 47.99rem)"));
+  const bureau = css.slice(0, css.indexOf("@media (max-width: 47.99rem), (max-height: 31.99rem)"));
   const premiere = bureau.slice(bureau.indexOf(".quitter-rapidement {"), bureau.indexOf(".quitter-rapidement:hover"));
   assert.match(premiere, /position:\s*fixed/);
   assert.match(premiere, /bottom:/);

@@ -1238,7 +1238,8 @@ function contactDuNumero(numero) {
 }
 
 // Petit écran : composants Material Web (onglets, liste à plat, bouton Clavier). Sans eux, la page garde sa mise en page de bureau.
-const MEDIA_PETIT_ECRAN = "(max-width: 47.99rem)";
+// Vue téléphone : écran étroit, ou écran bas (téléphone en paysage).
+const MEDIA_PETIT_ECRAN = "(max-width: 47.99rem), (max-height: 31.99rem)";
 function telephoneMateriel() {
   return window.matchMedia(MEDIA_PETIT_ECRAN).matches && Boolean(customElements.get("md-primary-tab"));
 }
@@ -4110,7 +4111,7 @@ function peindreAppel(maintenant = Date.now()) {
   corps.innerHTML = htmlAppelPlein(appelUi, maintenant);
   // Ordinateur : fenêtre d’appel flottante, non modale ; on garde la main sur le reste d’Unira.
   // Téléphone : plein écran, modal.
-  const flottant = window.matchMedia("(min-width: 48rem)").matches;
+  const flottant = window.matchMedia("(min-width: 48rem) and (min-height: 32rem)").matches;
   boite.classList.toggle("appel-flottant", flottant);
   if (!boite.open) {
     if (flottant) boite.show();
