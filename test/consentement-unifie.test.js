@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import scenario from "../data/scenario.json" with { type: "json" };
+import scenario from "./fixtures/scenario-equipe.js";
 import { ACCES_STANDARDS, CHOIX } from "../js/choix.js";
 import { BOUTONS_CONSENTEMENT, MODES_CONSENTEMENT, htmlEcranSignature, htmlRecueilConsentement } from "../js/consentement-ui.js";
 import {

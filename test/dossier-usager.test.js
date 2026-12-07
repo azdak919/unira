@@ -9,6 +9,7 @@ import {
   PARTIES_DOSSIER,
   actionDansLeDossier,
   entreesDossier,
+  entreesDossierToutes,
   lectureDossier,
   ongletsPapiersAutorises,
   partieAutorisee,
@@ -40,7 +41,7 @@ test("le menu du dossier ne montre que les modules que cet usager a partagés", 
   const ids = (personne, extra = {}) => entreesDossier(personne, moi, { ...options, ...extra }).map((entree) => entree.id);
   assert.deepEqual(ids(lea), ["dossier", "agenda", "papiers", "acces", "pres", "perte"]);
   assert.deepEqual(ids(omar), ["dossier", "acces"]);
-  assert.deepEqual(ids(iris), ["dossier", "papiers", "acces", "pres", "perte"]);
+  assert.deepEqual(ids(iris), ["dossier", "courriel", "papiers", "acces", "pres", "perte"]);
   assert.deepEqual(ids(autreOrganisme), ["dossier", "acces"]);
   assert.ok(ids(lea, { parcoursVisible: true }).includes("parcours"));
   assert.ok(!ids(lea).includes("demarches"));
@@ -71,7 +72,7 @@ test("le serveur refuse un dossier inconnu, une partie inconnue ou un module fer
 
 test("un onglet de Courrier et documents s’ouvre seulement si son module est accordé", () => {
   assert.deepEqual(ongletsPapiersAutorises(lea, moi, options), ["courrier"]);
-  assert.deepEqual(ongletsPapiersAutorises(iris, moi, options), ["documents", "courriel"]);
+  assert.deepEqual(ongletsPapiersAutorises(iris, moi, options), ["documents"]);
   assert.deepEqual(ongletsPapiersAutorises(omar, moi, options), []);
   assert.equal(lectureDossier(personnes, { id: "lea", sous: "papiers", suite: "courrier" }, moi, options).ok, true);
   assert.equal(lectureDossier(personnes, { id: "lea", sous: "papiers", suite: "documents" }, moi, options).erreur, "ferme");
@@ -162,4 +163,61 @@ test("un module masqué par l’administration disparaît aussi du dossier", () 
   assert.equal(ids.includes("agenda"), false);
   assert.equal(partieAutorisee(lea, "agenda", moi, sansAgenda), false);
   assert.equal(lectureDossier(personnes, { id: "lea", sous: "agenda" }, moi, sansAgenda).ok, false);
+});
+
+import { IDS_MODULES, modulesDeAcces } from "../js/acces-modules.js";
+
+const ORDRE_MENU = ["dossier", "agenda", "courriel", "textos", "telephone", "papiers", "demarches", "parcours", "acces", "pres", "perte"];
+const MODULE_DE_PARTIE = { agenda: "agenda", courriel: "courriel", textos: "textos", telephone: "telephone", demarches: "demarches" };
+
+test("le menu du dossier suit l’ordre de l’app de l’usager et offre une entrée pour chaque module d’accès", () => {
+  assert.deepEqual(PARTIES_DOSSIER.map(([id]) => id), ORDRE_MENU);
+  const couverts = new Set(PARTIES_DOSSIER.flatMap(([, , , , modules]) => modules || []));
+  for (const module of IDS_MODULES) assert.ok(couverts.has(module), `le module ${module} n’a aucune entrée dans le menu du dossier`);
+});
+
+test("accès complet : tous les modules du menu sont ouverts, même si la liste gardée est ancienne", () => {
+  const complet = { id: "max", prenom: "Max", nom: "Roy", acces: [accesActif([], { complet: true })] };
+  assert.deepEqual(modulesDeAcces(complet.acces[0]), IDS_MODULES);
+  const tous = entreesDossierToutes(complet, moi, { ...options, parcoursVisible: true });
+  assert.deepEqual(tous.map((entree) => entree.id), ORDRE_MENU);
+  assert.deepEqual(tous.filter((entree) => entree.bloque).map((entree) => entree.id), []);
+});
+
+test("accès partiel : chaque module n’ouvre que sa propre entrée, les autres restent dans le menu, bloquées", () => {
+  for (const module of IDS_MODULES) {
+    const personne = { id: `p-${module}`, prenom: "Pat", nom: "Roy", acces: [accesActif([module])] };
+    const ouverts = entreesDossierToutes(personne, moi, options).filter((entree) => !entree.bloque).map((entree) => entree.id);
+    const attendues = PARTIES_DOSSIER.filter(([, , , , modules]) => !modules.length || modules.includes("*") || modules.includes(module)).map(([id]) => id);
+    for (const id of ouverts) assert.ok(attendues.includes(id), `${id} ouvert par ${module}`);
+    for (const [id, , , , modules] of PARTIES_DOSSIER) {
+      if ((modules || []).includes(module)) assert.ok(ouverts.includes(id), `${module} ouvre ${id}`);
+    }
+    const tous = entreesDossierToutes(personne, moi, options);
+    assert.deepEqual(tous.map((entree) => entree.id), ORDRE_MENU);
+    assert.ok(tous.some((entree) => entree.bloque), `un module reste bloqué avec ${module} seul`);
+  }
+});
+
+test("une partie bloquée reste ouverte à la demande d’accès : le dossier et l’accès restent lisibles", () => {
+  const aucun = { id: "zoe", prenom: "Zoé", nom: "Roy", acces: [] };
+  const tous = entreesDossierToutes(aucun, moi, options);
+  assert.deepEqual(tous.filter((entree) => !entree.bloque).map((entree) => entree.id), ["dossier", "acces"]);
+  for (const [id, , , sous] of PARTIES_DOSSIER) {
+    if (["dossier", "acces"].includes(id)) continue;
+    assert.equal(lectureDossier([aucun], { id: "zoe", sous }, moi, options).erreur, "ferme", id);
+  }
+});
+
+test("la démo : l’intervenante connectée voit tout chez Mathieu, et des cas variés chez les autres", async () => {
+  const { default: demo } = await import("../data/scenario.json", { with: { type: "json" } });
+  const { personnesInitiales } = await import("../js/store.js");
+  const gens = personnesInitiales(demo);
+  const opt = { ...options, aujourdhui: demo.aujourdhui, parcoursVisible: true };
+  const etat = (id) => entreesDossierToutes(gens.find((p) => p.id === id), moi, opt).filter((e) => e.bloque).map((e) => e.id);
+  assert.deepEqual(etat("mathieu"), [], "Mathieu : aucun module bloqué");
+  assert.ok(etat("aicha").length > 0 && etat("aicha").length < 8, "Aïcha : accès partiel");
+  assert.ok(etat("noemie").includes("courriel"), "Noémie : demande encore en attente");
+  assert.ok(etat("alexis").includes("agenda"), "Alexis : accès retiré");
+  assert.ok(etat("jeanmarc").includes("agenda") && !etat("jeanmarc").includes("papiers"), "Jean-Marc : accès qui expire bientôt");
 });

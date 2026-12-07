@@ -170,6 +170,23 @@ export function migrerV15versV16(personnes, scenario = {}, { depuisStockage = tr
   return personnes;
 }
 
+/**
+ * Données gardées avant la séparation de l’adresse en champs distincts : on reprend la rue, la ville et le
+ * code postal du scénario pour la même personne. Idempotent ; ne touche pas une adresse déjà complète.
+ */
+export function completerAdresses(personnes, scenario) {
+  for (const personne of personnes) {
+    if (personne.ville !== undefined && personne.codePostal !== undefined) continue;
+    const reference = (scenario?.personnes || []).find((item) => item.id === personne.id);
+    if (!reference || reference.adresse === undefined) continue;
+    // ancienne forme « rue, ville » : la rue seule reste dans « adresse »
+    if (personne.ville === undefined && String(personne.adresse || "").includes(",")) personne.adresse = reference.adresse;
+    if (personne.ville === undefined) personne.ville = reference.ville ?? "";
+    if (personne.codePostal === undefined) personne.codePostal = reference.codePostal ?? "";
+  }
+  return personnes;
+}
+
 export function lirePersonnes(scenario, stockage) {
   if (stockage) {
     try {
@@ -186,7 +203,7 @@ export function lirePersonnes(scenario, stockage) {
           let personnes = lu.personnes;
           if (lu.version === 14) personnes = migrerV14versV15(personnes, scenario);
           if (lu.version < 16) personnes = migrerV15versV16(personnes, scenario);
-          return normaliserDureesAcces(personnes);
+          return completerAdresses(normaliserDureesAcces(personnes), scenario);
         }
       }
     } catch {
@@ -1471,7 +1488,7 @@ export function evenementsAgenda(personne) {
       titre: "Échéance de domiciliation",
       organisme: "Unira",
       service: "",
-      lieu: personne.adresse || "",
+      lieu: [personne.adresse, personne.ville].filter(Boolean).join(", "),
       statut: "echeance",
       documentId: null,
       rappelTexto: `Rappel automatique le ${dateRappelDomiciliation(personne.domiciliation.echeance)}`,
@@ -2560,6 +2577,8 @@ function squeletteUsager({ id, prenom, nom, telephone, courriel, note }) {
     telephone,
     courriel,
     adresse: "",
+    ville: "",
+    codePostal: "",
     noteAccueil: note,
     consentements: {
       numerisation: false,

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 
-import scenario from "../data/scenario.json" with { type: "json" };
+import scenario from "./fixtures/scenario-equipe.js";
 import {
   IDS_MODULES,
   MODULES_ACCES,

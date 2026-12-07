@@ -120,7 +120,7 @@ export const ROUTES = [
   ["i-dossier-agenda", "#/intervenant/personnes/mathieu/agenda"],
   ["i-dossier-courrier", "#/intervenant/personnes/mathieu/papiers/courrier"],
   ["i-dossier-documents", "#/intervenant/personnes/mathieu/papiers/documents"],
-  ["i-dossier-courriel", "#/intervenant/personnes/mathieu/papiers/courriel"],
+  ["i-dossier-courriel", "#/intervenant/personnes/mathieu/courriel"],
   ["i-dossier-demarches", "#/intervenant/personnes/mathieu/demarches"],
   ["i-dossier-parcours", "#/intervenant/personnes/mathieu/parcours"],
   ["i-dossier-acces", "#/intervenant/personnes/mathieu/acces"],

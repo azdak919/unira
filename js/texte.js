@@ -141,13 +141,33 @@ export function extrait(texte, max = 110) {
 }
 
 /* Adresse de correspondance, écrite comme une adresse civique : le code Unira est le numéro
-   d’appartement. Une seule source pour l’écran, la copie, les attestations et le courriel. */
+   d’appartement. Une seule source pour l’écran, la copie, les attestations et le courriel.
+   Un champ par valeur : adresse (numéro et rue), ville, codePostal. Selon Postes Canada, la
+   deuxième ligne se lit « Québec (Québec)  G1R 4S7 » (deux espaces avant le code postal). */
+export const FORMAT_CODE_POSTAL = /^[A-CEGHJ-NPRSTVXY]\d[A-CEGHJ-NPRSTV-Z] \d[A-CEGHJ-NPRSTV-Z]\d$/;
+
 export function lignesAdresse(personne) {
-  const morceaux = String(personne?.adresse ?? "").split(",").map((morceau) => morceau.trim()).filter(Boolean);
-  const ville = morceaux.length > 2 ? morceaux.pop() : "";
-  const rue = morceaux.join(", ");
+  let rue = String(personne?.adresse ?? "").trim();
+  let ville = String(personne?.ville ?? "").trim();
+  const codePostal = String(personne?.codePostal ?? "").trim().toUpperCase();
+  if (!ville) {
+    // Données gardées avant la séparation des champs : « 120, rue des Berges, Québec ».
+    const morceaux = rue.split(",").map((morceau) => morceau.trim()).filter(Boolean);
+    ville = morceaux.length > 2 ? morceaux.pop() : "";
+    rue = morceaux.join(", ");
+  }
   const appartement = personne?.code ? `, app. ${personne.code}` : "";
-  return [`${rue}${appartement}`, ville ? `${ville} (Québec)` : ""].filter(Boolean);
+  const deuxieme = [ville ? `${ville} (Québec)` : "", codePostal].filter(Boolean).join("  ");
+  return [`${rue}${appartement}`, deuxieme].filter(Boolean);
+}
+
+/** Une ligne d’adresse prête pour l’écran : rien ne se coupe dans « U‑1042 » ni dans « G1R 4S7 », l’écart avant le code postal reste visible. */
+export function htmlLigneAdresse(ligne) {
+  return echapper(ligne)
+    .replace(/-/g, "\u2011")
+    .replace("app. ", "app.\u00a0")
+    .replace(/ {2}/, "\u00a0\u00a0")
+    .replace(/([A-Z]\d[A-Z]) (\d[A-Z]\d)$/, "$1\u00a0$2");
 }
 
 /** Libellé d’étiquette, jamais utilisé comme nom d’un contact. */

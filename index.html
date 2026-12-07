@@ -201,14 +201,16 @@
   <dialog id="apercu" aria-labelledby="apercu-titre">
     <div class="apercu-barre">
       <h2 id="apercu-titre">Spécimen</h2>
-      <div class="actions">
-        <button type="button" class="btn" id="imprimer-attestation" hidden>Imprimer</button>
-        <button type="button" class="btn" id="telecharger-attestation" hidden>Télécharger le spécimen</button>
-        <button type="button" class="btn" data-zoom>Agrandir</button>
-        <button type="button" class="btn" data-fermer-apercu>Fermer</button>
-      </div>
+      <button type="button" class="btn btn-icone btn-fermer-feuille" data-fermer-apercu aria-label="Fermer">
+        <svg class="icone-fermer" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+      </button>
     </div>
     <div id="apercu-corps" class="apercu-corps"></div>
+    <div class="apercu-actions">
+      <button type="button" class="btn primary" id="imprimer-attestation">Imprimer</button>
+      <button type="button" class="btn btn-discret" id="telecharger-attestation">Télécharger</button>
+      <button type="button" class="btn btn-discret" data-zoom aria-pressed="false">Agrandir</button>
+    </div>
   </dialog>
   <dialog id="retirer-acces" aria-labelledby="retirer-acces-titre">
     <form id="form-retirer-acces" autocomplete="off" data-bwignore="true" data-1p-ignore data-op-ignore data-lpignore="true" data-form-type="other">

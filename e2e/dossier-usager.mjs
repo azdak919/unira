@@ -62,6 +62,8 @@ async function ouvrir(largeur, theme, hash) {
 const capture = async (page, nom) => { if (CAPTURES) { await page.waitForTimeout(500); await page.screenshot({ path: join(CAPTURES, `${nom}.png`) }); } };
 const debordement = (page) => page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth + 1);
 const menuDossier = (page) => page.locator(".nav-groupe-dossier a").evaluateAll((liens) => liens.map((lien) => lien.getAttribute("title")));
+const menuOuvert = (page) => page.locator(".nav-groupe-dossier a:not(.nav-bloque)").evaluateAll((liens) => liens.map((lien) => lien.getAttribute("title")));
+const menuBloque = (page) => page.locator(".nav-groupe-dossier a.nav-bloque").evaluateAll((liens) => liens.map((lien) => lien.getAttribute("title")));
 const menuOrganisme = (page) => page.locator(".nav-groupe:not(.nav-groupe-dossier) a").evaluateAll((liens) => liens.map((lien) => lien.getAttribute("title")));
 const hash = (page) => page.evaluate(() => location.hash);
 
@@ -131,8 +133,9 @@ for (const [largeur, theme] of [[1280, "light"], [1280, "dark"], [412, "light"],
     await page.waitForSelector("#bandeau-usager:not([hidden])");
     verifier(await hash(page) === "#/intervenant/personnes/alexis", `${etiquette} changer : lien profond de l’autre usager`);
     verifier(/Alexis Fortin/.test(await page.locator("#bandeau-usager").innerText()), `${etiquette} changer : le nom change dans l’en-tête`);
-    const menu = await menuDossier(page);
+    const menu = await menuOuvert(page);
     verifier(!menu.includes("Agenda") && !menu.includes("Courrier et documents") && menu.includes("Accès"), `${etiquette} changer : le menu suit l’autre usager (${menu})`);
+    verifier((await menuBloque(page)).includes("Agenda"), `${etiquette} changer : un module non partagé reste dans le menu, bloqué`);
     const texte = await page.locator("#admin-main").innerText();
     verifier(!texte.includes("Mathieu Bérubé"), `${etiquette} changer : rien de l’usager précédent`);
     await capture(page, `intervenant-apres-changement-${etiquette}`);
@@ -148,8 +151,10 @@ for (const [largeur, theme] of [[1280, "light"], [1280, "dark"], [412, "light"],
   // ---- une partie fermée par l’usager : refus, même par lien profond
   {
     const { contexte, page } = await ouvrir(largeur, theme, "intervenant/personnes/alexis/agenda");
-    verifier(/Accès fermé/.test(await page.locator("#admin-main").innerText()), `${etiquette} partie fermée : refus par lien profond`);
-    verifier(!(await menuDossier(page)).includes("Agenda"), `${etiquette} partie fermée : absente du menu`);
+    const refus = await page.locator("#admin-main").innerText();
+    verifier(/Accès non accordé/.test(refus) && !/Rendez-vous/.test(refus), `${etiquette} partie fermée : refus par lien profond`);
+    verifier(await page.locator('#admin-main a:has-text("Demander l’accès")').count() === 1, `${etiquette} partie fermée : l’action Demander l’accès est offerte`);
+    verifier((await menuBloque(page)).includes("Agenda") && !(await menuOuvert(page)).includes("Agenda"), `${etiquette} partie fermée : marquée bloquée dans le menu`);
     await capture(page, `intervenant-acces-ferme-${etiquette}`);
     await contexte.close();
   }

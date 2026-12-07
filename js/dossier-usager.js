@@ -10,7 +10,10 @@ import { IDS_MODULES, moduleAutorise } from "./acces-modules.js";
 export const PARTIES_DOSSIER = [
   ["dossier", "Dossier", "tableau", "", []],
   ["agenda", "Agenda", "agenda", "agenda", ["agenda"]],
-  ["papiers", "Courrier et documents", "papiers", "papiers", ["courrier", "coffre", "courriel"]],
+  ["courriel", "Courriel", "courriel", "courriel", ["courriel"]],
+  ["textos", "Messagerie texte", "textos", "textos", ["textos"]],
+  ["telephone", "Téléphone et boîte vocale", "telephone", "telephone", ["telephone"]],
+  ["papiers", "Courrier et documents", "papiers", "papiers", ["courrier", "coffre"]],
   ["demarches", "Démarches", "demarches", "demarches", ["demarches"]],
   ["parcours", "Parcours", "parcours", "parcours", []],
   ["acces", "Accès", "acces", "acces", []],
@@ -25,7 +28,6 @@ export const VUES_SANS_USAGER = ["agenda", "notes", "acces", "papiers", "pres", 
 export const ONGLETS_PAPIERS = [
   ["courrier", "courrier"],
   ["documents", "coffre"],
-  ["courriel", "courriel"],
 ];
 
 /** Partie du dossier visée par un sous-chemin (« agenda », « papiers »…), ou null si elle n’existe pas. */
@@ -65,6 +67,22 @@ export function entreesDossier(personne, intervenant, options = {}) {
       libelle,
       symbole,
       chemin: `personnes/${personne.id}${sous ? `/${sous}` : ""}`,
+    }));
+}
+
+/**
+ * Menu complet du dossier : tous les modules, dans l’ordre de l’app de l’usager, avec l’état de chacun.
+ * Un module que l’usager n’a pas partagé reste dans le menu, marqué `bloque`, pour pouvoir demander l’accès.
+ */
+export function entreesDossierToutes(personne, intervenant, options = {}) {
+  return PARTIES_DOSSIER
+    .filter(([id]) => typeof options.partieActive !== "function" || options.partieActive(id))
+    .map(([id, libelle, symbole, sous]) => ({
+      id,
+      libelle,
+      symbole,
+      chemin: `personnes/${personne.id}${sous ? `/${sous}` : ""}`,
+      bloque: !partieAutorisee(personne, id, intervenant, options),
     }));
 }
 

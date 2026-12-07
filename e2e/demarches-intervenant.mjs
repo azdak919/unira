@@ -10,6 +10,7 @@
            ORIGINE=https://unira.le-radar.ca node e2e/demarches-intervenant.mjs   (contre un site déployé) */
 
 import { createServer } from "node:http";
+import { servirScenarioEquipe } from "./scenario-equipe.mjs";
 import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { extname, join, normalize } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -60,6 +61,7 @@ const attendre = (page) => page.waitForTimeout(450);
 
 async function ouvrir(largeur, theme, hash) {
   const contexte = await navigateur.newContext({ locale: "fr-CA", timezoneId: "America/Toronto", viewport: { width: largeur, height: largeur < 600 ? 900 : 800 }, colorScheme: theme, hasTouch: largeur < 600, isMobile: largeur < 600 });
+  await servirScenarioEquipe(contexte);
   const page = await contexte.newPage();
   page.on("pageerror", (erreur) => { echecs += 1; console.log("ERREUR DE PAGE", erreur.message); });
   await page.addInitScript((valeur) => localStorage.setItem("unira-theme", valeur === "dark" ? "sombre" : "clair"), theme);
