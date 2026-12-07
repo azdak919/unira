@@ -4,12 +4,14 @@
 
 import "./journal-bogue-demarrage.js";
 import { ameliorerSelects } from "./select-materiel.js";
+import { placerMaconnerie, surveillerMaconnerie } from "./maconnerie.js";
 import {
   ancrerAffichage,
   echapper,
   formaterAdresse,
   formaterAvecArticle,
   formaterDateCourte,
+  formaterDateLongue,
   formaterHeure,
   formaterJusqua,
   formaterMoment,
@@ -760,7 +762,7 @@ function barreRetrait() {
 }
 
 function sectionAcces(titre, cartes, vide, compact = false) {
-  return `<section class="section acces-section${compact ? " acces-compact" : ""}"><h2>${titre}</h2><div class="pile acces-liste">${cartes || `<p class="empty-state">${vide}</p>`}</div></section>`;
+  return `<section class="section acces-section${compact ? " acces-compact" : ""}"><h2>${titre}</h2><div class="pile acces-liste cartes-maconnerie">${cartes || `<p class="empty-state">${vide}</p>`}</div></section>`;
 }
 
 function resumeAccesMembre(personne) {
@@ -857,10 +859,10 @@ function vueAccesMembre(personne) {
     ...comptes.attente.map((acces) => carteAcces(acces, personne, "membre")),
   ].join("") + htmlDemandes(personne, "", icone) + questionsEnAttente(personne).map((question) => htmlQuestionMembre(question, personne)).join("");
   const blocDecider = aDecider
-    ? `<section class="section acces-section" id="a-decider"><h2>À décider</h2><div class="pile acces-liste">${aDecider}</div></section>`
+    ? `<section class="section acces-section" id="a-decider"><h2>À décider</h2><div class="pile acces-liste cartes-maconnerie">${aDecider}</div></section>`
     : "";
   const actifs = [...comptes.actifs, ...(comptes.expires || [])].map((acces) => carteAcces(acces, personne, "membre")).join("");
-  const quiVoit = `<section class="section acces-section" id="qui-voit-quoi-resume"><h2>Qui voit quoi</h2><div class="pile acces-liste">${actifs || `<p class="empty-state">Aucun accès en cours.</p>`}</div>${actifs ? barreRetrait() : ""}</section>`;
+  const quiVoit = `<section class="section acces-section" id="qui-voit-quoi-resume"><h2>Qui voit quoi</h2><div class="pile acces-liste cartes-maconnerie">${actifs || `<p class="empty-state">Aucun accès en cours.</p>`}</div>${actifs ? barreRetrait() : ""}</section>`;
   const passes = comptes.inactifs.map((acces) => carteAcces(acces, personne, "membre")).join("");
   return `<nav class="acces-haut" aria-label="Accès"><a class="btn lien-journal" href="#/membre/acces/journal">${icone("journal")}<span>Journal</span></a></nav>
     ${blocDecider}
@@ -902,10 +904,10 @@ function vueAccesIntervenant(personne) {
   const passes = cartes(comptes.inactifs);
   const corps = !enAttente && !actifs && !expires && !passes
     ? `<p class="empty-state">Aucun accès pour le moment.</p>`
-    : `${enAttente ? `<h2>En attente</h2><div class="pile acces-liste">${enAttente}</div>` : ""}
-      ${actifs ? `<h2>En cours</h2><div class="pile acces-liste">${actifs}</div>` : ""}
-      ${expires ? `<h2>Expirés</h2><div class="pile acces-liste">${expires}</div>` : ""}
-      ${passes ? `<details class="replie"><summary>Accès passés</summary><div class="replie-corps"><div class="pile acces-liste">${passes}</div></div></details>` : ""}`;
+    : `${enAttente ? `<h2>En attente</h2><div class="pile acces-liste cartes-maconnerie">${enAttente}</div>` : ""}
+      ${actifs ? `<h2>En cours</h2><div class="pile acces-liste cartes-maconnerie">${actifs}</div>` : ""}
+      ${expires ? `<h2>Expirés</h2><div class="pile acces-liste cartes-maconnerie">${expires}</div>` : ""}
+      ${passes ? `<details class="replie"><summary>Accès passés</summary><div class="replie-corps"><div class="pile acces-liste cartes-maconnerie">${passes}</div></div></details>` : ""}`;
   return `<section class="panel acces-usager">${corps}</section>`;
 }
 
@@ -1518,7 +1520,7 @@ function htmlListeUsagers() {
       <span class="pastilles-usager">${pastilleStatutUsager(personne)}${(personne.cycleVie?.etat || "actif") !== "actif" ? pastilleCycle(personne.cycleVie.etat) : ""}</span>
       <span class="compte-acces meta">${echapper(resumeCompteAcces(personne))}</span>
     </a></li>`).join("");
-  return `<ul class="grille-usagers" id="liste-usagers">${cartes}</ul>`;
+  return `<ul class="grille-usagers cartes-maconnerie" id="liste-usagers">${cartes}</ul>`;
 }
 
 function formulaireAjoutUsager() {
@@ -2244,16 +2246,22 @@ function htmlResumeDemarche(demarche, cours) {
   return `<p class="meta">${echapper(demarche.organisme)} · ${echapper(STATUTS_DEMARCHE[demarche.statut] || demarche.statut)}</p><p class="meta">${echeance} · ${cours.faits} étape${cours.faits > 1 ? "s" : ""} sur ${cours.total}</p>`;
 }
 
-// Trace de la dernière modification faite par un intervenant : l’usager la voit dans sa vue et dans son journal.
+// Trace de la dernière modification (équipe ou usager) : visible sur la carte et dans le journal.
 function htmlTraceDemarche(demarche, role) {
   const trace = demarche.derniereModification;
   if (!trace) return "";
-  const qui = [trace.nom, trace.organisme].filter(Boolean).join(", ");
+  const organisme = trace.organisme ? aLOrganisme(trace.organisme) : "";
+  const qui = [trace.nom, organisme].filter(Boolean).join(", ");
   const quand = formaterAvecArticle(trace.date, trace.heure);
   const lien = role === "membre"
     ? ` · <a href="#/membre/acces/journal" data-journal-module="demarches">Journal</a>`
     : "";
   return `<p class="meta demarche-trace" data-trace-demarche="${echapper(demarche.id)}"><span>Modifié par ${echapper(qui)}, ${echapper(quand)}</span><span>${echapper(trace.resume)}${lien}</span></p>`;
+}
+
+function champEcheance(id, valeur, attributs = "") {
+  const lisible = valeur ? formaterDateLongue(valeur) : "";
+  return `<div class="field"><label for="${id}">Échéance</label><input id="${id}" type="date" lang="fr-CA" value="${echapper(valeur || "")}" aria-describedby="${id}-lisible" ${attributs} ${SANS_GESTIONNAIRE}><p class="meta demarche-echeance-affiche" id="${id}-lisible"${lisible ? "" : " hidden"}>${echapper(lisible)}</p></div>`;
 }
 
 function htmlEtapeModifiable(demarche, etape, index, total) {
@@ -2303,7 +2311,7 @@ function carteDemarcheIntervenant(personne, demarche) {
     <p class="meta">${echapper(demarche.organisme)}</p>
     <div class="demarche-champs">
       <div class="field"><label for="demarche-statut-${did}">État</label>${selectStatuts(`demarche-statut-${did}`, demarche.statut, { attributs: `data-demarche-statut="${did}"` })}</div>
-      <div class="field"><label for="demarche-echeance-${did}">Échéance</label><input id="demarche-echeance-${did}" type="date" value="${echapper(demarche.echeance || "")}" data-demarche-echeance="${did}" ${SANS_GESTIONNAIRE}></div>
+      ${champEcheance(`demarche-echeance-${did}`, demarche.echeance, `data-demarche-echeance="${did}"`)}
     </div>
     ${htmlJauge(cours)}
     <ol class="demarche-etapes edition">${etapes.map((etape, index) => htmlEtapeModifiable(demarche, etape, index, etapes.length)).join("")}</ol>
@@ -2330,7 +2338,7 @@ function formulaireAjoutDemarche(cible) {
     <div class="demarche-ajout-champs">
       <div class="field"><label for="demarche-titre">Titre</label><input id="demarche-titre" name="titre" maxlength="120" ${SANS_GESTIONNAIRE}></div>
       <div class="field"><label for="demarche-organisme">Organisme</label><input id="demarche-organisme" name="organisme" maxlength="120" ${SANS_GESTIONNAIRE}></div>
-      <div class="field"><label for="demarche-echeance">Échéance</label><input id="demarche-echeance" name="echeance" type="date" ${SANS_GESTIONNAIRE}></div>
+      ${champEcheance("demarche-echeance", "", `name="echeance"`)}
     </div>
     <span class="field-error" id="erreur-demarche" hidden></span>
     <div class="actions"><button class="btn primary" type="submit">Ajouter</button><button type="button" class="btn" id="annuler-ajout-demarche">Annuler</button></div>
@@ -2353,7 +2361,7 @@ function vueDemarches(cible) {
       <button type="button" class="btn primary" id="ouvrir-ajout-demarche" aria-expanded="${ouvert}"${ajoutDemarcheOuvert ? ` aria-controls="ajout-demarche"` : ""}>Ajouter une démarche</button>
     </div>
     ${formulaireAjoutDemarche(cible)}
-    <div class="demarches-grille">${cartes.join("") || `<p class="empty-state">Aucune démarche pour ce filtre.</p>`}</div>`;
+    <div class="demarches-grille cartes-maconnerie">${cartes.join("") || `<p class="empty-state">Aucune démarche pour ce filtre.</p>`}</div>`;
 }
 
 function vueDemarchesMembre(personne) {
@@ -2365,12 +2373,12 @@ function vueDemarchesMembre(personne) {
         <h2>${echapper(demarche.titre)}</h2>
         ${htmlResumeDemarche(demarche, cours)}
         ${htmlJauge(cours)}
-        <ul class="demarche-etapes lecture">${(demarche.etapes || []).map(htmlEtapeLecture).join("")}</ul>
+        <ul class="demarche-etapes">${(demarche.etapes || []).map((etape) => htmlEtapeCochable(demarche, etape)).join("")}</ul>
         ${htmlTraceDemarche(demarche, "membre")}
       </article>`;
     });
   return `<div class="demarches-barre">${filtreStatutHtml()}</div>
-    <div class="demarches-grille">${cartes.join("") || `<p class="empty-state">Aucune démarche.</p>`}</div>`;
+    <div class="demarches-grille cartes-maconnerie">${cartes.join("") || `<p class="empty-state">Aucune démarche.</p>`}</div>`;
 }
 
 function carteRendezVous(personne, rdv) {
@@ -3604,6 +3612,7 @@ function afficher(options = {}) {
   appliquerAuxChamps(document.getElementById("admin-main"));
   reprendreSaisies();
   ameliorerSelects(document.getElementById("admin-main"));
+  placerMaconnerie(document.getElementById("admin-main"));
   journaliserLectures(route);
   document.body.dataset.canal = route.role === "membre" && route.vue === "messages" ? (route.sous || "courriel") : "";
   remplirNavigation(route);
@@ -3632,6 +3641,7 @@ function afficher(options = {}) {
     if (onglet?.updateComplete) onglet.updateComplete.then(() => onglet.focus({ preventScroll: true }));
     else onglet?.focus({ preventScroll: true });
     garderFocusSelecteur = false;
+    placerMaconnerie(document.getElementById("admin-main"));
     return;
   }
   if (focus && !garderFocusSelecteur) {
@@ -3649,6 +3659,7 @@ function afficher(options = {}) {
     }
   }
   garderFocusSelecteur = false;
+  placerMaconnerie(document.getElementById("admin-main"));
 }
 
 function sauvegarder() {
@@ -4937,20 +4948,29 @@ function contexteDemarches() {
   return { intervenant: intervenantCourant(), moment: momentDemo(scenario), personneId: route.id };
 }
 
+// L’usager, sur sa page Démarches, ne peut que cocher ou décocher une étape.
+function contexteCochageUsager() {
+  const route = lireRoute();
+  if (route.role !== "membre" || route.vue !== "demarches") return null;
+  const personne = membreDemo();
+  if (!personne) return null;
+  return { usager: { id: personne.id }, moment: momentDemo(scenario), personneId: personne.id };
+}
+
 function refocaliser(id) {
   if (!id) return;
   window.requestAnimationFrame(() => document.getElementById(id)?.focus({ preventScroll: true }));
 }
 
 /** Applique une modification de démarche : enregistre, redessine, rend le focus. Rend vrai si elle a réussi. */
-function appliquerModificationDemarche(appel, { focus = "", message = "" } = {}) {
-  const contexte = contexteDemarches();
-  if (!contexte) {
+function appliquerModificationDemarche(appel, { focus = "", message = "", contexte } = {}) {
+  const ctx = contexte || contexteDemarches();
+  if (!ctx) {
     toast("Accès fermé.");
     afficher();
     return false;
   }
-  const resultat = appel(contexte);
+  const resultat = appel(ctx);
   if (!resultat.ok) {
     toast(resultat.erreur === "ferme" ? "Accès fermé." : resultat.erreur === "limite" ? `Vingt étapes au plus.` : "Modification impossible.");
     afficher();
@@ -5752,8 +5772,17 @@ function onChangement(event) {
   const etape = event.target.closest("[data-etape]");
   if (etape) {
     const { demarche, etape: etapeId } = etape.dataset;
-    appliquerModificationDemarche((contexte) => basculerEtapeDemarche(personnes, demarche, etapeId, contexte), { focus: `case-${etapeId}` });
+    appliquerModificationDemarche((contexte) => basculerEtapeDemarche(personnes, demarche, etapeId, contexte), { focus: `case-${etapeId}`, contexte: contexteCochageUsager() || undefined });
     return;
+  }
+  const dateLisible = event.target.closest("input[type=date][id]");
+  if (dateLisible) {
+    const affiche = document.getElementById(`${dateLisible.id}-lisible`);
+    if (affiche) {
+      const texteDate = dateLisible.value ? formaterDateLongue(dateLisible.value) : "";
+      affiche.textContent = texteDate;
+      affiche.hidden = !texteDate;
+    }
   }
   const statut = event.target.closest("[data-demarche-statut]");
   if (statut) {
@@ -7101,6 +7130,7 @@ function demarrer() {
     synchroniserBrouillons();
   });
   window.setInterval(synchroniserBrouillons, CADENCE_SYNCHRO_MS);
+  surveillerMaconnerie();
   afficher();
 }
 
@@ -7134,6 +7164,7 @@ function onSaisie(event) {
     rechercheUsager = event.target.value;
     const zone = document.getElementById("liste-usagers");
     if (zone) zone.outerHTML = htmlListeUsagers();
+    placerMaconnerie(document.getElementById("admin-main"));
     return;
   }
   if (event.target.id !== "recherche-courriel") return;

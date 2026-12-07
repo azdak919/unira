@@ -242,7 +242,8 @@ test("les documents liés et leurs mentions de confidentialité ne changent jama
   assert.equal((carte.match(/piecesLiees\(/g) || []).length, 2);
   assert.match(app, /reste privé/);
   const membre = app.slice(app.indexOf("function vueDemarchesMembre("), app.indexOf("function carteRendezVous("));
-  assert.doesNotMatch(membre, /piecesLiees|data-etape|data-demarche-modifier|<input|<textarea|<select|<form|<button/);
+  assert.doesNotMatch(membre, /piecesLiees|data-demarche-modifier|data-etape-renommer|Ajouter l’étape|Retirer la démarche|<input|<textarea|<select|<form|<button/);
+  assert.match(membre, /htmlEtapeCochable/);
 });
 
 test("l’usager lit la modification dans son journal, sous Démarches, avec le nom et le moment", () => {
@@ -283,4 +284,60 @@ test("Démarches figure au menu de l’usager et son titre existe", () => {
   assert.match(app, /demarches: "Démarches"/);
   assert.match(app, /if \(route\.vue === "demarches"\) return vueDemarchesMembre\(personne\)/);
   assert.match(app, /VUES_MEMBRE = \[[^\]]*"demarches"/);
+});
+
+test("l’usager coche et décoche seulement ses étapes, au journal à son nom, sans changer le reste", () => {
+  const { personnes, mathieu, ramq } = dossier();
+  const ctxUsager = { usager: { id: "mathieu" }, moment };
+  const avantStatut = ramq.statut;
+  const echeance = ramq.echeance;
+  const coche = basculerEtapeDemarche(personnes, "dem-ramq", "et-ramq-2", ctxUsager);
+  assert.equal(coche.ok, true);
+  assert.equal(ramq.etapes[1].fait, true);
+  assert.equal(coche.entree.par, "usager");
+  assert.equal(coche.entree.qui.nom, "Mathieu Bérubé");
+  assert.equal(coche.entree.qui.organisme, "");
+  assert.equal(coche.entree.accesId, null);
+  assert.match(coche.entree.objet, /Étape cochée : Se présenter au point de service/);
+  assert.equal(ramq.derniereModification.nom, "Mathieu Bérubé");
+  assert.match(ramq.derniereModification.resume, /Étape cochée/);
+  const html = htmlJournal(mathieu, { icone: () => "", module: "demarches" });
+  assert.match(html, /Mathieu Bérubé/);
+  assert.match(html, /Étape cochée : Se présenter au point de service/);
+  const decoche = basculerEtapeDemarche(personnes, "dem-ramq", "et-ramq-2", ctxUsager);
+  assert.match(decoche.entree.objet, /Étape décochée/);
+  assert.equal(ramq.etapes[1].fait, false);
+  assert.equal(ajouterEtapeDemarche(personnes, "dem-ramq", "Appeler le bureau", ctxUsager).ok, false);
+  assert.equal(renommerEtapeDemarche(personnes, "dem-ramq", "et-ramq-1", "Autre nom", ctxUsager).ok, false);
+  assert.equal(deplacerEtapeDemarche(personnes, "dem-ramq", "et-ramq-2", -1, ctxUsager).ok, false);
+  assert.equal(supprimerEtapeDemarche(personnes, "dem-ramq", "et-ramq-4", ctxUsager).ok, false);
+  assert.equal(modifierDemarche(personnes, "dem-ramq", { statut: "termine", echeance: "2027-01-31" }, ctxUsager).ok, false);
+  assert.equal(ajouterDemarche(personnes, "mathieu", { titre: "Permis" }, ctxUsager).ok, false);
+  assert.equal(retirerDemarche(personnes, "dem-ramq", ctxUsager).ok, false);
+  assert.equal(ramq.statut, avantStatut);
+  assert.equal(ramq.echeance, echeance);
+  assert.equal(basculerEtapeDemarche(personnes, "dem-ramq", "et-ramq-2", { usager: { id: "alexis" }, moment }).erreur, "introuvable");
+});
+
+test("une démarche en attente ne change pas d’état toute seule quand l’usager coche une étape", () => {
+  const { personnes, ramq } = dossier();
+  ramq.statut = "en-attente";
+  const ok = basculerEtapeDemarche(personnes, "dem-ramq", "et-ramq-2", { usager: { id: "mathieu" }, moment });
+  assert.equal(ok.ok, true);
+  assert.equal(ramq.etapes[1].fait, true);
+  assert.equal(ramq.statut, "en-attente");
+});
+
+test("la trace désigne l’organisme en phrase, et le champ date de l’équipe montre la date en français", () => {
+  assert.match(app, /function htmlTraceDemarche\([\s\S]*aLOrganisme\(trace\.organisme\)/);
+  assert.match(app, /function champEcheance\(/);
+  assert.match(app, /type="date" lang="fr-CA"/);
+  assert.match(app, /formaterDateLongue\(valeur\)/);
+  const membre = app.slice(app.indexOf("function vueDemarchesMembre("), app.indexOf("function carteRendezVous("));
+  assert.doesNotMatch(membre, /champEcheance|data-demarche-statut|data-demarche-echeance/);
+});
+
+test("les cases de l’usager ont la même cible tactile que le reste de l’appli", () => {
+  const bloc = css.slice(css.indexOf("/* Démarches : barre d’outils"));
+  assert.match(bloc, /\.demarche-etapes label \{[^}]*min-height:\s*2\.75rem/);
 });

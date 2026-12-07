@@ -1027,9 +1027,12 @@ function texteCourt(valeur, max) {
 }
 
 /**
- * Modifier les démarches d’un usager exige un accès actif qui couvre le module Démarches
- * pour cet intervenant (ou son équipe), comme la lecture. Sans accès : refus, rien n’est écrit.
+ * Modifier les démarches d’un usager (ajouter, renommer, retirer, changer l’état ou l’échéance)
+ * exige un accès actif qui couvre le module Démarches pour cet intervenant (ou son équipe),
+ * comme la lecture. Sans accès : refus, rien n’est écrit.
  * `contexte` : { intervenant, moment: { date, heure } }.
+ * L’usager, lui, ne passe pas par ici : il ne peut que cocher ou décocher ses propres étapes
+ * (`ouvrirCochageUsager`, appelé seulement par `basculerEtapeDemarche`).
  */
 function ouvrirEditionDemarches(personnes, { personneId = "", demarcheId = "" }, contexte) {
   const intervenant = contexte?.intervenant;
@@ -1051,27 +1054,56 @@ function ouvrirEditionDemarches(personnes, { personneId = "", demarcheId = "" },
   return { ok: true, personne, demarche, acces, options, intervenant, moment };
 }
 
+function nomDeLaPersonne(personne) {
+  return `${personne?.prenom || ""} ${personne?.nom || ""}`.replace(/\s+/g, " ").trim();
+}
+
+/** L’usager ne touche qu’à ses propres étapes : pas d’accès d’équipe requis. */
+function ouvrirCochageUsager(personnes, demarcheId, contexte) {
+  const usager = contexte?.usager;
+  const moment = contexte?.moment;
+  if (!usager?.id || !moment?.date) return { ok: false, erreur: "acteur" };
+  const personne = trouverPersonne(personnes, usager.id);
+  if (!personne) return { ok: false, erreur: "personne" };
+  const demarche = (personne.demarches || []).find((item) => item.id === demarcheId) || null;
+  if (!demarche) return { ok: false, erreur: "introuvable" };
+  return { ok: true, personne, demarche, moment, par: "usager" };
+}
+
 /** Une entrée du journal de l’usager et la trace « Modifié par… » de la démarche. */
 function journaliserModificationDemarche(edition, titre, resume, demarche = null) {
-  const { personne, acces, options, intervenant, moment } = edition;
-  const membre = trouverIntervenant(options.personnel, intervenant);
-  const qui = {
-    id: membre?.id || intervenant.id || "",
-    nom: membre?.nom || intervenant.nom || "",
-    organisme: membre?.organisme || intervenant.organisme || "",
-    role: membre?.role || intervenant.role || "",
-  };
+  const { personne, moment } = edition;
   const heure = moment.heure || "00:00";
+  let qui;
+  let par;
+  let accesId = null;
+  let nominatif = null;
+  if (edition.par === "usager") {
+    qui = { id: personne.id || "", nom: nomDeLaPersonne(personne), organisme: "", role: "" };
+    par = "usager";
+  } else {
+    const { acces, options, intervenant } = edition;
+    const membre = trouverIntervenant(options.personnel, intervenant);
+    qui = {
+      id: membre?.id || intervenant.id || "",
+      nom: membre?.nom || intervenant.nom || "",
+      organisme: membre?.organisme || intervenant.organisme || "",
+      role: membre?.role || intervenant.role || "",
+    };
+    par = "intervenant";
+    accesId = acces.id;
+    nominatif = accesNominatif(acces, intervenant);
+  }
   const entree = ajouterEntree(personne, {
     action: "modification",
-    par: "intervenant",
+    par,
     date: moment.date,
     heure,
     qui,
     module: "demarches",
     objet: `${titre} · ${resume}`,
-    accesId: acces.id,
-    nominatif: accesNominatif(acces, intervenant),
+    accesId,
+    nominatif,
   });
   if (demarche) {
     demarche.derniereModification = { ...qui, date: moment.date, heure, resume: texteCourt(resume, 160) };
@@ -1090,7 +1122,9 @@ function resultatModification(edition, entree, extra = {}) {
 }
 
 export function basculerEtapeDemarche(personnes, demarcheId, etapeId, contexte) {
-  const edition = ouvrirEditionDemarches(personnes, { demarcheId, personneId: contexte?.personneId }, contexte);
+  const edition = contexte?.usager && !contexte?.intervenant
+    ? ouvrirCochageUsager(personnes, demarcheId, contexte)
+    : ouvrirEditionDemarches(personnes, { demarcheId, personneId: contexte?.personneId }, contexte);
   if (!edition.ok) return edition;
   const { demarche } = edition;
   const etape = (demarche.etapes || []).find((item) => item.id === etapeId);

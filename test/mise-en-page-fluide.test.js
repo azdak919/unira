@@ -58,7 +58,7 @@ test("le dossier intervenant est une grille dense pleine largeur, le recueil se 
 });
 
 test("Accès : deux colonnes de cartes quand le contenu est assez large", () => {
-  assert.match(app, /class="pile acces-liste"/);
+  assert.match(app, /class="pile acces-liste cartes-maconnerie"/);
   assert.match(css, /@container contenu \(min-width: 46rem\) \{\s*\.acces-liste \{/);
   assert.match(css, /\.acces-liste \{[^}]*grid-template-columns:\s*repeat\(2, minmax\(0, 1fr\)\)/);
 });

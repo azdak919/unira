@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 /* Démo Unira — AGPL-3.0-or-later. Copyright (C) 2026 Charles Tison.
    Démarches d’un usager, vue intervenant : cocher, ajouter, renommer, déplacer et retirer une étape, changer
-   l’échéance et l’état, ajouter et retirer une démarche ; puis la vue de l’usager (trace « Modifié par », étapes)
-   et son journal. Accès fermé : aucun contrôle de modification. Grille sur toute la largeur, sans débordement.
+   l’échéance et l’état, ajouter et retirer une démarche ; puis la vue de l’usager, qui coche et décoche seulement
+   ses étapes (journal « Étape cochée » / « Étape décochée », trace « Modifié par »). Grille en maçonnerie,
+   sans trou. Accès fermé : aucun contrôle de modification. Date d’échéance affichée en français.
    Nécessite playwright (ou playwright-core). N’est pas lancé par `node --test`.
    Usage : node e2e/demarches-intervenant.mjs
            CAPTURES=/chemin node e2e/demarches-intervenant.mjs   (enregistre aussi les captures)
@@ -74,6 +75,38 @@ const aller = async (page, hash) => {
   await page.waitForTimeout(450);
 };
 
+const sansTrou = async (page) => page.locator(".demarches-grille").evaluate((grille) => {
+  const cartes = [...grille.querySelectorAll(".demarche-carte")].map((carte) => carte.getBoundingClientRect());
+  if (cartes.length < 3) return { ok: true, raison: "peu de cartes" };
+  const premier = Math.min(...cartes.map((c) => c.y));
+  const rangee = cartes.filter((c) => Math.abs(c.y - premier) < 8);
+  const autres = cartes.filter((c) => !rangee.includes(c));
+  if (rangee.length < 2 || !autres.length) return { ok: true, raison: "une colonne ou une rangée" };
+  const maxBas = Math.max(...rangee.map((c) => c.bottom));
+  const minHaut = Math.min(...autres.map((c) => c.y));
+  return { ok: minHaut < maxBas - 24, minHaut, maxBas };
+});
+
+const ordreLecture = async (page) => page.locator(".demarches-grille .demarche-carte").evaluateAll((liste) => {
+  const premieres = liste.map((carte) => {
+    const r = carte.getBoundingClientRect();
+    return { id: carte.getAttribute("data-demarche-carte"), x: r.x, y: r.y };
+  });
+  const haut = Math.min(...premieres.map((c) => c.y));
+  const rangee = premieres.filter((c) => Math.abs(c.y - haut) < 8).sort((a, b) => a.x - b.x);
+  const idsDom = premieres.map((c) => c.id);
+  return { ok: rangee.every((c, i) => c.id === idsDom[i]), rangee: rangee.map((c) => c.id), dom: idsDom };
+});
+
+if (CAPTURES) {
+  for (const [largeur, theme] of [[1280, "light"], [1440, "light"], [412, "light"], [1280, "dark"], [412, "dark"]]) {
+    const etiquette = `${largeur}-${theme === "dark" ? "sombre" : "clair"}`;
+    const { contexte, page } = await ouvrir(largeur, theme, "membre/demarches");
+    await capture(page, `usager-demarches-maconnerie-${etiquette}`, true);
+    await contexte.close();
+  }
+}
+
 for (const [largeur, theme] of [[1280, "light"], [1280, "dark"], [412, "light"], [412, "dark"]]) {
   const etiquette = `${largeur}-${theme === "dark" ? "sombre" : "clair"}`;
   const desktop = largeur >= 1000;
@@ -97,7 +130,7 @@ for (const [largeur, theme] of [[1280, "light"], [1280, "dark"], [412, "light"],
   await attendre(page);
   verifier(await page.locator("#case-et-ramq-2").evaluate((c) => c.checked), `${etiquette} cocher : l’étape est cochée`);
   verifier(/2 étapes sur 4/.test(await ramq.innerText()), `${etiquette} cocher : l’avancement suit`);
-  verifier(/Modifié par Samira Nguyen, Maison des Berges,/.test(await ramq.innerText()), `${etiquette} cocher : trace « Modifié par »`);
+  verifier(/Modifié par Samira Nguyen, à la Maison des Berges,/.test(await ramq.innerText()), `${etiquette} cocher : trace « Modifié par »`);
   await page.locator("#case-et-ramq-2").click();
   await attendre(page);
   verifier(!(await page.locator("#case-et-ramq-2").evaluate((c) => c.checked)), `${etiquette} décocher : l’étape est décochée`);
@@ -119,6 +152,8 @@ for (const [largeur, theme] of [[1280, "light"], [1280, "dark"], [412, "light"],
   await page.locator("#demarche-echeance-dem-ramq").blur();
   await attendre(page);
   verifier(await page.locator("#demarche-echeance-dem-ramq").inputValue() === "2027-02-01", `${etiquette} échéance : 2027-02-01`);
+  verifier(await page.locator("#demarche-echeance-dem-ramq").getAttribute("lang") === "fr-CA", `${etiquette} échéance : lang fr-CA`);
+  verifier(/1er février 2027/.test(await page.locator("#demarche-echeance-dem-ramq-lisible").innerText()), `${etiquette} échéance : date lisible en français`);
 
   const nom = page.locator("#etape-nom-et-ramq-3");
   await nom.fill("Ranger la carte au coffre-fort de Mathieu");
@@ -171,18 +206,29 @@ for (const [largeur, theme] of [[1280, "light"], [1280, "dark"], [412, "light"],
   await attendre(page);
   verifier(await page.locator(".demarche-carte").count() === 4, `${etiquette} retirer la démarche : quatre cartes`);
 
-  // ---- vue de l’usager : trace, étapes, aucune commande de modification
+  // ---- vue de l’usager : il coche ses étapes, le reste reste en lecture
   await aller(page, "membre/demarches");
   const usager = page.locator('[data-demarche-carte="dem-ramq"]');
   const vue = await usager.innerText();
-  verifier(/Modifié par Samira Nguyen, Maison des Berges,/.test(vue), `${etiquette} usager : « Modifié par Samira Nguyen »`);
+  verifier(/Modifié par Samira Nguyen, à la Maison des Berges,/.test(vue), `${etiquette} usager : « Modifié par Samira Nguyen, à la Maison des Berges »`);
   verifier(/En attente d’un organisme/.test(vue) && /Échéance le lun\. 1(er)? févr\. 2027/.test(vue), `${etiquette} usager : état et échéance modifiés`);
   verifier(/Ranger la carte au coffre-fort de Mathieu/.test(vue), `${etiquette} usager : l’étape renommée`);
-  verifier(await usager.locator("textarea, select, button, md-checkbox, md-icon-button, input[type=date]").count() === 0, `${etiquette} usager : aucune commande de modification`);
+  verifier(await usager.locator("md-checkbox").count() > 0, `${etiquette} usager : les étapes sont cochables`);
+  verifier(await usager.locator("textarea, select, button, md-icon-button, input[type=date]").count() === 0, `${etiquette} usager : pas d’ajout, de renommage, d’état ni d’échéance`);
   verifier(!/reste privée/.test(vue), `${etiquette} usager : rien de l’intervenant en plus`);
   verifier(!(await debordement(page)), `${etiquette} usager : pas de débordement`);
   const menu = await page.locator("#navigation a, nav a").allInnerTexts();
   verifier(desktop ? menu.some((t) => /Démarches/.test(t)) : true, `${etiquette} usager : Démarches au menu`);
+  const packing = await sansTrou(page);
+  verifier(packing.ok, `${etiquette} usager : les cartes s’emboîtent sans trou (${JSON.stringify(packing)})`);
+  const lecture = await ordreLecture(page);
+  verifier(lecture.ok, `${etiquette} usager : l’ordre de lecture va de gauche à droite (${lecture.rangee} / ${lecture.dom})`);
+
+  await page.locator("#case-et-ramq-4").click();
+  await attendre(page);
+  verifier(await page.locator("#case-et-ramq-4").evaluate((c) => c.checked), `${etiquette} usager : l’étape est cochée`);
+  verifier(/Modifié par Mathieu Bérubé,/.test(await usager.innerText()), `${etiquette} usager : trace « Modifié par Mathieu Bérubé »`);
+  verifier(!/Modifié par Mathieu Bérubé, à /.test(await usager.innerText()), `${etiquette} usager : pas d’organisme inventé sur la trace`);
   await capture(page, `usager-demarches-${etiquette}`);
 
   // ---- journal de l’usager
@@ -191,12 +237,18 @@ for (const [largeur, theme] of [[1280, "light"], [1280, "dark"], [412, "light"],
   await attendre(page);
   const journal = await page.locator(".journal-liste").innerText();
   verifier(/Samira Nguyen/.test(journal) && /Modification/.test(journal), `${etiquette} journal : Samira Nguyen, Modification`);
-  verifier(/Étape cochée : Se présenter au point de service/.test(journal), `${etiquette} journal : étape cochée`);
+  verifier(/Étape cochée : Se présenter au point de service/.test(journal), `${etiquette} journal : étape cochée par l’équipe`);
+  verifier(/Mathieu Bérubé/.test(journal) && /Étape cochée : Déposer la nouvelle carte au casier/.test(journal), `${etiquette} journal : étape cochée par Mathieu`);
   verifier(/Étape renommée/.test(journal) && /Échéance changée/.test(journal) && /État changé/.test(journal), `${etiquette} journal : renommée, échéance, état`);
   verifier(/Démarche ajoutée/.test(journal) && /Démarche retirée/.test(journal), `${etiquette} journal : démarche ajoutée et retirée`);
   verifier(!(await page.locator(".alerte-journal").count()), `${etiquette} journal : chaîne intacte`);
   verifier(!(await debordement(page)), `${etiquette} journal : pas de débordement`);
   await capture(page, `usager-journal-demarches-${etiquette}`);
+
+  await aller(page, "intervenant/personnes/mathieu/demarches");
+  const carteEquipe = page.locator('[data-demarche-carte="dem-ramq"]');
+  verifier(/Modifié par Mathieu Bérubé,/.test(await carteEquipe.innerText()), `${etiquette} intervenant : voit la trace de Mathieu`);
+  verifier(await page.locator("#case-et-ramq-4").evaluate((c) => c.checked), `${etiquette} intervenant : l’étape cochée par l’usager l’est encore`);
 
   // ---- accès fermé : un usager qui n’a rien partagé n’offre aucune commande
   await aller(page, "intervenant/personnes/alexis/demarches");
