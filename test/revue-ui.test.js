@@ -11,7 +11,11 @@ const index = lire("../index.html");
 
 test("le pied de la barre latérale range les outils de démo dans une fenêtre Material opaque", () => {
   assert.doesNotMatch(index, /Les changements restent dans ce navigateur/);
-  assert.match(index, /<div class="outils-demo">\s*<button type="button" class="outils-demo-bouton" id="outils-demo-fenetre-ouvrir" data-feuille-ouvrir="outils-demo-fenetre"[^>]*title="Affichage et démo">.*<span class="nav-libelle">Affichage et démo<\/span><span class="nav-court">Démo<\/span><\/button>\s*<md-dialog class="feuille-materiel" id="outils-demo-fenetre"/);
+  // « Affichage et démo » : un bouton de l’en-tête, comme les autres, qui ouvre une fenêtre par-dessus ; plus rien dans la barre de gauche.
+  assert.match(index, /<div class="outils">\s*<button type="button" class="btn btn-icone btn-demo" id="outils-demo-fenetre-ouvrir" data-feuille-ouvrir="outils-demo-fenetre"[^>]*aria-label="Affichage et démo"[^>]*><svg/);
+  assert.match(index, /<\/header>\s*<md-dialog class="feuille-materiel" id="outils-demo-fenetre"/);
+  assert.doesNotMatch(index.slice(index.indexOf('<aside class="admin-sidebar"'), index.indexOf("</aside>")), /outils-demo|Affichage et démo/);
+  assert.match(index, /data-compte-relais="#outils-demo-fenetre-ouvrir"><div slot="headline">Affichage et démo/);
   assert.doesNotMatch(index, /id="alleger"|Alléger l’affichage|unira-leger/);
   assert.match(index, /id="revenir"/);
 });

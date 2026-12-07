@@ -16,7 +16,7 @@ test("de 48 à 75 rem, la barre latérale devient un rail d’icônes à libell�
   assert.match(rail, /\.admin-nav \.nav-court \{ display: block;/);
   assert.match(app, /<span class="nav-libelle">\$\{echapper\(libelle\)\}<\/span><span class="nav-court">\$\{echapper\(court\)\}<\/span>/);
   assert.match(app, /title="\$\{echapper\(libelle\)\}"/);
-  assert.match(index, /<span class="nav-court">Démo<\/span>/);
+  assert.match(index, /id="outils-demo-fenetre-ouvrir"[^>]*aria-label="Affichage et démo"/);
   assert.match(index, /<p class="pied-licence"><span class="nav-libelle">Logiciel libre · <\/span><a href="\/licences\/">AGPL-3\.0<\/a>/);
 });
 

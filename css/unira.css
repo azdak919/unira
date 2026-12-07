@@ -1229,6 +1229,21 @@ select[aria-invalid="true"] {
 
 .btn-theme .icone-lune { transform: translateX(0.5px); }
 
+/* Affichage et démo : bouton rond de l’en-tête, de la même taille que le thème. */
+.btn.btn-demo {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 2.75rem;
+  height: 2.75rem;
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  padding: 0;
+  border-radius: 50%;
+  line-height: 0;
+}
+.btn-demo svg { width: 1.25rem; height: 1.25rem; }
+
 html:not(.dark) .btn-theme .icone-soleil,
 html.dark .btn-theme .icone-lune {
   opacity: 0;
@@ -5272,7 +5287,6 @@ h3 > a.nom-lien {
 .admin-sidebar-foot { gap: 0.5rem; align-items: stretch; }
 .pied-deconnexion { width: 100%; justify-content: center; }
 @media (min-width: 40.01rem) { .pied-deconnexion { display: none; } }
-.outils-demo > .outils-demo-bouton { display: flex; align-items: center; gap: 0.375rem; width: 100%; min-height: 44px; padding: 0; border: 0; background: transparent; font: inherit; cursor: pointer; color: var(--muted-foreground); font-size: 0.8125rem; }
 .outils-demo-corps { display: grid; justify-items: start; gap: 0.125rem; }
 .outils-demo-corps .lien-texte { min-height: 44px; }
 .pied-licence { margin: 0; color: var(--muted-foreground); font-size: 0.75rem; }
@@ -6278,9 +6292,7 @@ html.dark .billet-carte h3 .nom-lien,
   .admin-sidebar-foot { align-items: center; padding: 0.5rem 0 0.25rem; text-align: center; }
   .admin-sidebar-foot .nav-libelle { display: none; }
   .admin-sidebar-foot .nav-court { display: inline; }
-  .outils-demo > .outils-demo-bouton { flex-direction: column; justify-content: center; gap: 0.125rem; font-size: 0.6875rem; }
-  .outils-demo .pied-icone { display: block; width: 1.25rem; height: 1.25rem; }
-  .pied-licence { font-size: 0.6875rem; }
+    .pied-licence { font-size: 0.6875rem; }
 }
 
 /* Le contenu se règle sur la largeur qu’il a vraiment. */
@@ -7634,8 +7646,7 @@ html.dark .select-duree { --md-outlined-select-text-field-focus-outline-color: #
     min-width: 2.75rem;
   }
   .btn.btn-petit { min-height: 2.75rem; }
-  .outils-demo > .outils-demo-bouton { min-width: 2.75rem; }
-}
+  }
 /* Très petit téléphone : les sept jours de l’agenda gardent 44 px chacun. */
 @media (max-width: 22.49rem) {
   .agenda-grille { gap: 1px; margin-inline: -0.625rem; }
