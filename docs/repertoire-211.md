@@ -11,9 +11,24 @@ Ressources n’a **qu’une source : le répertoire du 211 Québec et régions**
 - « Appeler le 211 » est un bouton discret. Sans répertoire côté serveur, la page le dit et ne garde que ce bouton.
 - Côté intervenant, avec un usager choisi, chaque fiche porte une case pour la mini-liste par texto (jusqu’à trois fiches).
 
-## Ce qui n’est pas dans le 211 importé
+## Catégories importées (puces)
 
-L’importateur ne lit que les catégories BD, BH et BM. Les anciennes fiches locales sur les soins, l’aide juridique, l’écoute et le répit-douche n’ont donc pas d’équivalent tant que d’autres catégories n’y sont pas ajoutées (`--categories`). Rien n’est inventé à leur place.
+Le 211 classe ses fiches par codes. L’importateur lit ceux-ci et leur donne un mot simple, qui devient la puce de filtre :
+
+| Puce | Codes du 211 | Contenu |
+| --- | --- | --- |
+| Hébergement d’urgence | `BH-1800` | refuges, La Halte |
+| Santé | `LN` | établissements de soins ambulatoires, cliniques |
+| Droits et justice | `FT`, `FN-1900` | services juridiques, soutien des victimes |
+| Repas | `BD-5000`, `BD-1800` | soupes populaires, aide alimentaire d’urgence |
+| Vêtements et articles de base | `BM-6500` | friperies, biens et articles personnels |
+| Logement | `BH-8300`, `BH-7000` | logement subventionné, possibilités de logement |
+
+Une fiche trouvée sous plusieurs codes garde la première catégorie de ce tableau comme étiquette et reste filtrable sous toutes les autres (`categories` dans la fiche).
+
+## Ce que le 211 n’a pas (vérifié le 7 décembre 2026)
+
+Après lecture des listes réelles à 12 km du centre-ville de Québec, ces anciennes fiches locales sont **dans** le 211 : Lauberivière (soupe populaire, La Halte, centre de jour, hébergements), Café Rencontre du Centre-ville, Maison Dauphine (« Dauphine (La) »), Clinique SPOT, Office municipal d’habitation de Québec. **Manquent encore** : le Centre de justice de proximité de Québec (seul celui du Nunavik y figure ; Info Justice Capitale-Nationale est là) et la ligne SOS violence conjugale. La friperie du Café Rencontre n’a pas de fiche propre (le Café Rencontre est classé sous Repas et sous Vêtements). Rien n’est inventé à leur place.
 
 ## Où on le trouve
 
@@ -23,7 +38,7 @@ L’importateur ne lit que les catégories BD, BH et BM. Les anciennes fiches lo
 ## Comment les fiches arrivent
 
 1. Chaque lundi, le flux GitHub **Répertoire du 211** (`.github/workflows/repertoire-211.yml`) lance `scripts/ressources-211/importer.mjs`.
-2. L’importateur lit les listes par catégorie (`/tresults.asp?TC=BD`, `BH`, `BM`), garde les dossiers proches de Québec, puis lit chaque fiche (`/record/NUM`). **Une requête toutes les 5 secondes**, une seule à la fois, comme le demande le `Crawl-delay` du site. Environ 30 minutes.
+2. L’importateur lit les listes par catégorie (`/tresults.asp?TC=BH-1800`, `LN`, `FT`, etc.), garde les dossiers proches de Québec, puis lit chaque fiche (`/record/NUM`). **Une requête toutes les 5 secondes**, une seule à la fois, comme le demande le `Crawl-delay` du site. Environ 30 minutes.
 3. Il écrit un fichier SQL qui remplace tout le répertoire dans D1 (tables `ressources_211` et `ressources_211_meta`, voir `schema/012_ressources_211.sql`). Sous 20 fiches utiles, l’import échoue sans rien écrire : D1 garde l’ancien répertoire si le site change de forme.
 4. Le navigateur lit `/api/ressources-211`, **derrière la connexion**, sans cache (`no-store`).
 
@@ -48,9 +63,9 @@ Sans ces secrets, le flux s’arrête proprement et Ressources montre seulement 
 ## Essayer en local
 
 ```bash
-node scripts/ressources-211/importer.mjs --categories BD --max 5 --minimum 1 --sortie /tmp/211
+node scripts/ressources-211/importer.mjs --categories BD-5000 --max 5 --minimum 1 --sortie /tmp/211
 ```
 
-Options : `--categories` (BD, BH, BM), `--rayon` en km (12), `--max` fiches lues, `--delai` en secondes (5 au minimum), `--minimum` (20), `--sortie`.
+Options : `--categories` (codes du tableau ci-dessus), `--rayon` en km (12), `--max` fiches lues, `--delai` en secondes (5 au minimum), `--minimum` (20), `--sortie`.
 
 Tests : `node --test test/repertoire-211.test.js` (pages fictives qui imitent OpenCIOC) et `node e2e/repertoire-211.mjs` (recherche, catégorie, Afficher plus, aucun débordement ni requête hors du domaine).

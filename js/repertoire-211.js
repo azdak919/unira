@@ -25,8 +25,12 @@ export function catalogue211() {
 }
 
 /** Les catégories qui existent dans les fiches, jamais une liste écrite à la main. */
+export function categoriesDe(r) {
+  return r.categories?.length ? r.categories : [r.categorie].filter(Boolean);
+}
+
 export function categories211(ressources) {
-  return [...new Set((ressources || []).map((r) => r.categorie).filter(Boolean))].sort((a, b) => a.localeCompare(b, "fr"));
+  return [...new Set((ressources || []).flatMap(categoriesDe))].sort((a, b) => a.localeCompare(b, "fr"));
 }
 
 function phraseHoraires(role) {
@@ -114,7 +118,7 @@ function sansAccents(texte) {
 export function filtrer211(ressources, recherche, categorie) {
   const mots = sansAccents(recherche).split(/\s+/).filter(Boolean);
   return ressources.filter((r) => {
-    if (categorie && r.categorie !== categorie) return false;
+    if (categorie && !categoriesDe(r).includes(categorie)) return false;
     if (!mots.length) return true;
     const texte = sansAccents([r.nom, r.lieu, r.public, r.secteurs, r.categorie, r.acces].join(" "));
     return mots.every((mot) => texte.includes(mot));

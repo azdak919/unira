@@ -11,6 +11,7 @@ import { onRequest } from "../functions/_middleware.js";
 import { lireRepertoire211 } from "../functions/lib/ressources-211.js";
 import {
   ATTRIBUTION_211,
+  CATEGORIES_211,
   dateIso,
   decoder,
   estPresDeQuebec,
@@ -249,4 +250,28 @@ test("le numéro est séparé de son libellé et de son poste", () => {
   assert.deepEqual(decouperTelephone("(418) 555-0100"), { libelle: "", numero: "418 555-0100", poste: "", href: "tel:+14185550100" });
   assert.equal(decouperTelephone("Par courriel seulement").numero, "");
 
+});
+
+test("les catégories du 211 sont peu nombreuses, en mots simples, et une fiche reste filtrable sous chacune", () => {
+  const puces = [...new Set(Object.values(CATEGORIES_211))];
+  assert.deepEqual(puces, ["Hébergement d’urgence", "Santé", "Droits et justice", "Repas", "Vêtements et articles de base", "Logement"]);
+  assert.ok(puces.length <= 7, "pas plus de sept puces");
+  for (const code of Object.keys(CATEGORIES_211)) assert.match(code, /^[A-Z]{2}(-\d{4})?$/);
+  const fiche = lireFiche("", "QBC0001", "Repas", "Café fictif", ["Repas", "Vêtements et articles de base"]);
+  assert.deepEqual(fiche.categories, ["Repas", "Vêtements et articles de base"]);
+  assert.equal(fiche.categorie, "Repas");
+  const ressources = [fiche, { nom: "Clinique fictive", categorie: "Santé", lieu: "", public: "", secteurs: "" }];
+  assert.deepEqual(filtrer211(ressources, "", "Vêtements et articles de base").map((r) => r.nom), ["Café fictif"]);
+  assert.deepEqual(filtrer211(ressources, "", "Santé").map((r) => r.nom), ["Clinique fictive"], "une ancienne fiche sans liste garde sa catégorie");
+  assert.deepEqual(categories211(ressources), ["Repas", "Santé", "Vêtements et articles de base"]);
+});
+
+test("le serveur garde la liste des catégories d’une fiche", async () => {
+  const db = new DatabaseSync(":memory:");
+  const fiche = lireFiche("", "QBC0001", "Repas", "Cuisine fictive", ["Repas", "Logement"]);
+  fiche.url = "https://www.211quebecregions.ca/record/QBC0001";
+  db.exec(sqlImport({ attribution: ATTRIBUTION_211, genere_le: "2026-12-07T08:00:00.000Z", ressources: [fiche] }));
+  const lu = await lireRepertoire211({ UNIRA_DB: emballerSqlite(db) });
+
+  assert.deepEqual(lu.ressources[0].categories, ["Repas", "Logement"]);
 });
