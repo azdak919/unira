@@ -326,3 +326,10 @@ test("Mon parcours : pas de texte explicatif, la pastille de proposition mène �
   assert.match(ui, /<a class="pill pill-recue pill-lien" href="#\/membre\/actions">Proposition à regarder · Voir<\/a>/);
   assert.doesNotMatch(ui, /Pas de note ni de pourcentage|parcours-note/);
 });
+
+test("grand texte (200 %) : le titre passe à la ligne et la barre du bas garde ses libellés entiers", () => {
+  const css = readFileSync(new URL("../css/unira.css", import.meta.url), "utf8");
+  assert.match(css, /html\.texte-agrandi #titre, html\.texte-agrandi #titre\.titre-comme-menu \{[^}]*white-space: normal;[^}]*text-overflow: clip;/);
+  assert.match(css, /html\.texte-agrandi \.barre-onglets \{ grid-auto-flow: row; grid-template-columns: repeat\(3, minmax\(0, 1fr\)\)/);
+  assert.match(css, /html\.texte-agrandi \.onglet-libelle \{ overflow: visible; text-overflow: clip; white-space: normal;/);
+});

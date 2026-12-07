@@ -7735,7 +7735,18 @@ html.dark .select-duree { --md-outlined-select-text-field-focus-outline-color: #
   html.texte-agrandi .quitter-rapidement .pilule-texte-court { display: none; }
   html.texte-agrandi .quitter-rapidement > :first-child,
   html.texte-agrandi .quitter-rapidement > :last-child { margin-inline: 0; }
-  html.texte-agrandi #titre, html.texte-agrandi #titre.titre-comme-menu { font-size: 0.8125rem; overflow-wrap: break-word; }
+  html.texte-agrandi #titre, html.texte-agrandi #titre.titre-comme-menu {
+    font-size: 0.8125rem;
+    overflow-wrap: break-word;
+    white-space: normal;
+    text-overflow: clip;
+    -webkit-line-clamp: 3;
+  }
+  /* Grand texte : la barre du bas passe sur deux rangées, chaque libellé reste entier. */
+  html.texte-agrandi { --hauteur-onglets: 7.5rem; }
+  html.texte-agrandi .barre-onglets { grid-auto-flow: row; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-columns: auto; align-content: stretch; }
+  html.texte-agrandi .onglet { padding-inline: 0; padding-block: 0.125rem; font-size: 0.6875rem; }
+  html.texte-agrandi .onglet-libelle { overflow: visible; text-overflow: clip; white-space: normal; text-align: center; overflow-wrap: normal; }
 }
 
 /* Démarches : barre d’outils, cartes en grille sur toute la largeur, mode modification. */
