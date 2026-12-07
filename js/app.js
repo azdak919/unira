@@ -966,7 +966,8 @@ function banniereADecider(personne) {
   const cible = autres === 1 && aSigner.length === 1 && cibleAcces ? `#/membre/acces/signer/${echapper(aSigner[0].id)}`
     : cibleAcces ? "#/membre/acces"
     : "#/membre/accueil";
-  const lien = autres ? `<div class="actions"><a class="btn primary" href="${cible}">Voir et décider</a></div>` : "";
+  // Un seul bouton plein par zone : avec des questions à répondre ici, « Voir et décider » passe en second.
+  const lien = autres ? `<div class="actions"><a class="btn${questions.length ? "" : " primary"}" href="${cible}">Voir et décider</a></div>` : "";
   const cartes = questions.length ? `<div class="pile a-decider-questions">${questions.map((question) => htmlQuestionMembre(question, personne)).join("")}</div>` : "";
   return `<section class="panel a-decider" aria-labelledby="a-decider-titre">
     <h2 id="a-decider-titre">${total === 1 ? "1 choix à faire" : `${total} choix à faire`}</h2>
