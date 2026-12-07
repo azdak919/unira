@@ -333,3 +333,10 @@ test("grand texte (200 %) : le titre passe à la ligne et la barre du bas garde 
   assert.match(css, /html\.texte-agrandi \.barre-onglets \{ grid-auto-flow: row; grid-template-columns: repeat\(3, minmax\(0, 1fr\)\)/);
   assert.match(css, /html\.texte-agrandi \.onglet-libelle \{ overflow: visible; text-overflow: clip; white-space: normal;/);
 });
+
+test("Démarches : le statut s’affiche en pastille, côté usager comme côté équipe", () => {
+  const app = readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
+  const resume = app.slice(app.indexOf("function htmlResumeDemarche"), app.indexOf("// Trace de la dernière modification"));
+  assert.match(resume, /class="pill \$\{classe\}" data-statut-demarche=/);
+  assert.match(resume, /termine: "pill-repondue"/);
+});

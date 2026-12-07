@@ -2233,7 +2233,9 @@ function htmlJauge(cours) {
 
 function htmlResumeDemarche(demarche, cours) {
   const echeance = demarche.echeance ? `Échéance ${echapper(formaterAvecArticle(demarche.echeance))}` : "Sans échéance";
-  return `<p class="meta">${echapper(demarche.organisme)} · ${echapper(STATUTS_DEMARCHE[demarche.statut] || demarche.statut)}</p><p class="meta">${echeance} · ${cours.faits} étape${cours.faits > 1 ? "s" : ""} sur ${cours.total}</p>`;
+  const classe = { "a-faire": "pill-recue", "en-cours": "pill-cours", "en-attente": "pill-cours", termine: "pill-repondue" }[demarche.statut] || "pill-cours";
+  const pastille = `<span class="pill ${classe}" data-statut-demarche="${echapper(demarche.statut)}">${echapper(STATUTS_DEMARCHE[demarche.statut] || demarche.statut)}</span>`;
+  return `<p class="meta">${echapper(demarche.organisme)}</p><p class="demarche-etat">${pastille}<span class="meta">${echeance} · ${cours.faits} étape${cours.faits > 1 ? "s" : ""} sur ${cours.total}</span></p>`;
 }
 
 // Trace de la dernière modification (équipe ou usager) : visible sur la carte et dans le journal.

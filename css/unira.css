@@ -7749,6 +7749,10 @@ html.dark .select-duree { --md-outlined-select-text-field-focus-outline-color: #
   html.texte-agrandi .onglet-libelle { overflow: visible; text-overflow: clip; white-space: normal; text-align: center; overflow-wrap: normal; }
 }
 
+/* Démarches : le statut est une pastille, suivie de l’échéance et des étapes. */
+.demarche-etat .meta { width: auto; }
+.demarche-etat { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.5rem; margin: 0; }
+
 /* Démarches : barre d’outils, cartes en grille sur toute la largeur, mode modification. */
 .demarches-barre {
   display: flex;
