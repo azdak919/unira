@@ -11,11 +11,9 @@ import {
   organismeRelais,
   personnelActif,
   personnesInitiales,
-  peutPoserPremiereCle,
-  peutValiderRecuperation,
-  poserDeuxiemeCle,
-  poserPremiereCle,
+  peutRetablirAcces,
   preparerRecuperation,
+  retablirAcces,
   trouverPersonne,
 } from "../js/store.js";
 
@@ -31,7 +29,7 @@ function equipePersonnel() {
   return structuredClone(COLLEGUES_DEMO);
 }
 
-test("seuls les intervenants actifs au dossier figurent parmi les candidats à la première clé", () => {
+test("seuls les intervenants actifs au dossier figurent parmi les candidats pour rétablir l’accès", () => {
   const { personne } = dossier();
   const liste = intervenantsActifs(personne, AUJOURDHUI);
   assert.deepEqual(new Set(liste.map((item) => item.nom)), new Set(["Samira Nguyen", "Marc-André Lavoie"]));
@@ -74,50 +72,59 @@ test("un employé parti est exclu, même si son accès n’a pas de fin", () => 
   assert.equal(intervenantsActifs(personne, AUJOURDHUI, personnel).some((item) => item.id === "col-marc"), true);
 });
 
-test("un intervenant actif peut poser la première clé", () => {
+test("un seul intervenant actif rétablit l’accès en un clic, inscrit au journal", () => {
   const { personnes, personne } = dossier();
   preparerRecuperation(personnes, "mathieu", "intervenant", moment);
-  assert.equal(peutPoserPremiereCle(personne, "Samira Nguyen", AUJOURDHUI), true);
-  assert.equal(poserPremiereCle(personnes, "mathieu", "Samira Nguyen", moment).ok, true);
-  assert.equal(personne.recuperation.etat, "premiere-cle");
-  assert.equal(personne.recuperation.premiereCle.nom, "Samira Nguyen");
+  assert.equal(peutRetablirAcces(personne, "Samira Nguyen", AUJOURDHUI), true);
+  assert.equal(retablirAcces(personnes, "mathieu", "Samira Nguyen", moment).ok, true);
+  assert.equal(personne.recuperation.etat, "confirmee");
+  assert.equal(personne.recuperation.par.nom, "Samira Nguyen");
+  assert.match(personne.accesEquipe.journal.map((entree) => entree.action).join("\n"), /Accès rétabli par Samira Nguyen, identité vérifiée en personne/);
+  assert.equal(retablirAcces(personnes, "mathieu", "Samira Nguyen", moment).erreur, "etat");
+});
+
+test("sans demande préparée, rien n’est rétabli", () => {
+  const { personnes } = dossier();
+  trouverPersonne(personnes, "mathieu").recuperation = null;
+  assert.equal(retablirAcces(personnes, "mathieu", "Samira Nguyen", moment).erreur, "etat");
 });
 
 test("un intervenant dont l’accès est expiré, ou un employé parti, est refusé", () => {
   const { personnes } = dossier();
   preparerRecuperation(personnes, "mathieu", "intervenant", moment);
-  assert.equal(poserPremiereCle(personnes, "mathieu", "Camille Bouchard", moment).erreur, "inactif");
-  assert.equal(poserPremiereCle(personnes, "mathieu", "Étienne Roy", moment).erreur, "inactif");
+  assert.equal(retablirAcces(personnes, "mathieu", "Camille Bouchard", moment).erreur, "inactif");
+  assert.equal(retablirAcces(personnes, "mathieu", "Étienne Roy", moment).erreur, "inactif");
   const personnel = equipePersonnel();
   personnel.find((membre) => membre.id === "col-marc").emploi = { actif: false };
-  assert.equal(poserPremiereCle(personnes, "mathieu", "Marc-André Lavoie", moment, personnel).erreur, "inactif");
+  assert.equal(retablirAcces(personnes, "mathieu", "Marc-André Lavoie", moment, personnel).erreur, "inactif");
 });
 
-test("sans intervenant actif, le personnel actif de l’organisme peut poser la première clé", () => {
+test("sans intervenant actif, le personnel actif de l’organisme peut rétablir l’accès", () => {
   const { personnes, personne } = dossier();
   accesEquipeSoins(personne).intervenants = [];
   assert.deepEqual(intervenantsActifs(personne, AUJOURDHUI), []);
   assert.ok(personnelActif(personne).some((item) => item.nom === "Julie Tremblay"));
   preparerRecuperation(personnes, "mathieu", "intervenant", moment);
-  assert.equal(peutPoserPremiereCle(personne, "Julie Tremblay", AUJOURDHUI), true);
-  assert.equal(poserPremiereCle(personnes, "mathieu", "Julie Tremblay", moment).ok, true);
-  assert.equal(poserDeuxiemeCle(personnes, "mathieu", { collegue: "col-marc", code: "730551" }, moment).ok, true);
+  assert.equal(peutRetablirAcces(personne, "Julie Tremblay", AUJOURDHUI), true);
+  assert.equal(retablirAcces(personnes, "mathieu", "Julie Tremblay", moment).ok, true);
 });
 
-test("tant qu’il reste un intervenant actif, un membre du personnel non désigné ne peut pas poser la première clé", () => {
+test("tant qu’il reste un intervenant actif, un membre du personnel non désigné ne peut pas rétablir l’accès", () => {
   const { personnes, personne } = dossier();
   preparerRecuperation(personnes, "mathieu", "intervenant", moment);
-  assert.equal(peutPoserPremiereCle(personne, "Julie Tremblay", AUJOURDHUI), false);
-  assert.equal(poserPremiereCle(personnes, "mathieu", "Julie Tremblay", moment).erreur, "inactif");
+  assert.equal(peutRetablirAcces(personne, "Julie Tremblay", AUJOURDHUI), false);
+  assert.equal(retablirAcces(personnes, "mathieu", "Julie Tremblay", moment).erreur, "inactif");
 });
 
-test("la deuxième clé reste ouverte au personnel actif, sauf à la même personne", () => {
-  const { personnes, personne } = dossier();
-  preparerRecuperation(personnes, "mathieu", "intervenant", moment);
-  poserPremiereCle(personnes, "mathieu", "Samira Nguyen", moment);
-  assert.equal(peutValiderRecuperation(personne, "Julie Tremblay"), true);
-  assert.equal(poserDeuxiemeCle(personnes, "mathieu", { collegue: "col-etienne", code: "397024" }, moment).erreur, "inactif");
-  assert.equal(poserDeuxiemeCle(personnes, "mathieu", { collegue: "col-julie", code: "482913" }, moment).ok, true);
+test("le mécanisme à deux employés n’existe plus, ni dans le code ni dans l’écran", async () => {
+  const store = await import("../js/store.js");
+  for (const nom of ["poserPremiereCle", "poserDeuxiemeCle", "peutPoserPremiereCle", "peutValiderRecuperation", "confirmerRecuperation"]) {
+    assert.equal(nom in store, false, nom);
+  }
+  const app = readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
+  assert.doesNotMatch(app, /double clé|deux clés|deuxième clé|première clé|Clé 1|Clé 2|deuxieme-cle|premiere-cle/i);
+  assert.match(app, /data-retablir-acces=/);
+  assert.match(app, />Rétablir l’accès</);
 });
 
 test("l’écran usager n’affiche aucun nom, ni de bouton d’organisme, et garde deux choix", () => {
@@ -156,9 +163,4 @@ test("le nom de l’organisme vient de relais.organisme", () => {
   preparerRecuperation(personnes, "mathieu", "intervenant", moment);
   assert.equal(organismeRelais(personne), "Lauberivière");
   assert.equal(personne.recuperation.organisme, "Lauberivière");
-});
-
-test("le raccourci de confirmation à une seule clé n’existe plus", async () => {
-  const store = await import("../js/store.js");
-  assert.equal("confirmerRecuperation" in store, false);
 });

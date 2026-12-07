@@ -2182,14 +2182,8 @@ export function reprendreCompte(personnes, personneId, membreId, moment, personn
   return { ok: true, personne };
 }
 
-// Qui peut poser la deuxième clé : un membre actif du personnel de l’organisme.
-export function peutValiderRecuperation(personne, nom, personnel = COLLEGUES_DEMO) {
-  const cherche = String(nom || "").trim();
-  return Boolean(cherche) && personnelActifDossier(personne, personnel).some((membre) => membre.nom === cherche);
-}
-
-// Première clé : un intervenant actif au dossier ; s’il n’y en a aucun, le personnel actif de l’organisme.
-export function peutPoserPremiereCle(personne, nom, aujourdhui, personnel = COLLEGUES_DEMO) {
+// Qui peut rétablir l’accès : un intervenant actif au dossier ; s’il n’y en a aucun, le personnel actif de l’organisme.
+export function peutRetablirAcces(personne, nom, aujourdhui, personnel = COLLEGUES_DEMO) {
   const cherche = String(nom || "").trim();
   if (!cherche) return false;
   const intervenants = intervenantsActifs(personne, aujourdhui, personnel);
@@ -2214,49 +2208,26 @@ export function preparerRecuperation(personnes, personneId, voie, moment) {
   return { ok: true, personne };
 }
 
-// Première clé : l’intervenant présent avec la personne confirme son identité.
-export function poserPremiereCle(personnes, personneId, intervenant, moment, personnel = COLLEGUES_DEMO) {
+// L’intervenant vérifie l’identité avec la personne devant lui, puis rétablit l’accès. Inscrit au journal.
+export function retablirAcces(personnes, personneId, intervenant, moment, personnel = COLLEGUES_DEMO) {
   const personne = trouverPersonne(personnes, personneId);
   const rec = personne?.recuperation;
   if (!rec || rec.etat === "confirmee") return { ok: false, erreur: "etat" };
   const nom = String(intervenant || "").trim();
   if (!nom) return { ok: false, erreur: "intervenant" };
-  if (!peutPoserPremiereCle(personne, nom, moment.date, personnel)) {
-    noterAcces(personne, moment, `Récupération : clé refusée, ${nom} n’est pas actif au dossier`);
+  if (!peutRetablirAcces(personne, nom, moment.date, personnel)) {
+    noterAcces(personne, moment, `Accès non rétabli : ${nom} n’est pas actif au dossier`);
     return { ok: false, erreur: "inactif" };
-  }
-  rec.etat = "premiere-cle";
-  rec.premiereCle = { nom, date: moment.date, heure: moment.heure };
-  noterAcces(personne, moment, `Récupération : première clé posée par ${nom}`);
-  return { ok: true, personne };
-}
-
-// Deuxième clé : un collègue du même organisme confirme avec son propre code.
-export function poserDeuxiemeCle(personnes, personneId, champs, moment, collegues = COLLEGUES_DEMO) {
-  const personne = trouverPersonne(personnes, personneId);
-  const rec = personne?.recuperation;
-  if (!rec || rec.etat !== "premiere-cle" || !rec.premiereCle) return { ok: false, erreur: "etat" };
-  const collegue = collegues.find((item) => item.id === champs?.collegue);
-  if (!collegue) return { ok: false, erreur: "collegue" };
-  if (collegue.nom === rec.premiereCle.nom) return { ok: false, erreur: "meme-personne" };
-  if (champs.organisme && collegue.organisme !== champs.organisme) return { ok: false, erreur: "organisme" };
-  if (!peutValiderRecuperation(personne, collegue.nom, collegues)) {
-    noterAcces(personne, moment, `Récupération : clé refusée, ${collegue.nom} n’est pas actif dans l’organisme`);
-    return { ok: false, erreur: "inactif" };
-  }
-  if (String(champs.code ?? "").replace(/\s/g, "") !== collegue.code) {
-    noterAcces(personne, moment, `Récupération : code refusé pour ${collegue.nom}`);
-    return { ok: false, erreur: "code" };
   }
   rec.etat = "confirmee";
-  rec.deuxiemeCle = { nom: collegue.nom, role: collegue.role, date: moment.date, heure: moment.heure };
+  rec.par = { nom, date: moment.date, heure: moment.heure };
   rec.date = moment.date;
   rec.heure = moment.heure;
-  noterAcces(personne, moment, `Récupération confirmée à deux clés : ${rec.premiereCle.nom} et ${collegue.nom}`);
-  // Un compte désactivé revient avec la récupération à deux clés. Une archive exige l’organisme.
+  noterAcces(personne, moment, `Accès rétabli par ${nom}, identité vérifiée en personne`);
+  // Un compte désactivé revient avec l’accès. Une archive exige l’organisme.
   if (personne.cycleVie?.etat === "desactive") {
-    restaurerCycle(personne, moment, `${rec.premiereCle.nom} et ${collegue.nom}`, "deux-cles");
-    envoyerAvis(personne, "restauration", { date: moment.date }, moment, {}, creerEnvoyeurDemo(), collegues);
+    restaurerCycle(personne, moment, nom, "recuperation");
+    envoyerAvis(personne, "restauration", { date: moment.date }, moment, {}, creerEnvoyeurDemo(), personnel);
   }
   return { ok: true, personne };
 }

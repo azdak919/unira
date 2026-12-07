@@ -54,6 +54,6 @@ test("un filtre actif se voit", () => {
   assert.match(css, /\.btn\[aria-pressed="true"\] \{ background: var\(--accent\)/);
 });
 
-test("la récupération à double clé n’a pas de titre répété sous son repli", () => {
+test("la récupération d’accès n’a pas de titre répété sous son repli", () => {
   assert.match(app, /panneauRecuperation\(personne, "intervenant", \{ sansTitre: true \}\)/);
 });
