@@ -192,9 +192,11 @@ import {
 import { blocSegments, prochainIndexOnglet } from "./segments.js";
 import { FORMULAIRES_QC, THEMES_FORMULAIRES } from "./formulaires.js";
 import { couleurNavigateur, libelleTheme, themeEnregistre, themeSombre } from "./theme.js";
+import { NAV } from "./modules-app.js";
 import {
   avisModule,
   chargerReglagesDemo,
+  moduleActif,
   navigationVisible,
   ongletsPapiersVisibles,
   reglagesDemoParDefaut,
@@ -355,30 +357,7 @@ const ICONES = {
   suivant: '<path d="M9 5l7 7-7 7"/>',
 };
 
-const NAV = {
-  membre: [
-    ["accueil", "Accueil", "accueil"],
-    // L’ordre est pédagogique : on part de son agenda, puis les trois services de base,
-    // chacun à portée d’un clic (Unira peut démarrer avec eux seuls).
-    ["agenda", "Agenda", "agenda"],
-    ["courriel", "Courriel", "courriel", "messages/courriel"],
-    ["textos", "Messagerie texte", "textos", "messages/textos"],
-    ["telephone", "Téléphone", "telephone", "messages/telephone"],
-    ["papiers", "Courrier et documents", "papiers"],
-    ["parcours", "Mon parcours", "parcours"],
-    ["acces", "Accès", "acces"],
-    ["pres", "Près d’ici", "pres"],
-    ["support", "Support", "support"],
-  ],
-  intervenant: [
-    ["tableau", "Usagers", "personnes"],
-    ["agenda", "Agenda", "agenda"],
-    ["acces", "Accès", "acces"],
-    ["papiers", "Courrier et documents", "papiers"],
-    ["pres", "Près d’ici", "pres"],
-    ["support", "Support", "support"],
-  ],
-};
+/* NAV vient de js/modules-app.js, registre unique des menus et des cases d’administration. */
 
 const CLASSES = { courrier: "Courrier", piece: "Pièce officielle", autre: "Autre" };
 const CATEGORIES = {
@@ -514,6 +493,7 @@ function intervenantCourant() {
 
 // Moteur d’autorisation : l’intervenant courant ne lit que les modules que la personne lui a accordés.
 function autorise(personne, module) {
+  if (!moduleActif(module, reglagesDemo)) return false;
   return moduleOuvert(personne, module, intervenantCourant(), scenario?.aujourdhui || "");
 }
 
@@ -924,8 +904,13 @@ function banniereADecider(personne) {
   const aSigner = classerAcces(personne).aSigner || [];
   const questions = questionsEnAttente(personne).length;
   // Seulement des questions du parcours : on va droit au parcours, où elles sont en tête.
-  const cible = total === 1 && aSigner.length === 1 ? `#/membre/acces/signer/${echapper(aSigner[0].id)}`
-    : questions === total ? "#/membre/parcours" : "#/membre/acces";
+  const cibleAcces = moduleActif("acces", reglagesDemo);
+  const cibleParcours = moduleActif("parcours", reglagesDemo);
+  const cible = total === 1 && aSigner.length === 1 && cibleAcces ? `#/membre/acces/signer/${echapper(aSigner[0].id)}`
+    : questions === total && cibleParcours ? "#/membre/parcours"
+    : cibleAcces ? "#/membre/acces"
+    : cibleParcours ? "#/membre/parcours"
+    : "#/membre/accueil";
   return `<section class="panel a-decider" aria-labelledby="a-decider-titre">
     <h2 id="a-decider-titre">${total === 1 ? "1 choix à faire" : `${total} choix à faire`}</h2>
     <div class="actions"><a class="btn primary" href="${cible}">Voir et décider</a></div>
@@ -938,32 +923,41 @@ function vueAccueil(personne) {
   const phraseRdv = prochain
     ? `${prochain.objet}, ${formaterAvecArticle(prochain.date, prochain.heure)}`
     : "Aucun rendez-vous à venir";
-  const carteDocuments = reglagesDemo.documents
+  const carteDocuments = moduleActif("documents", reglagesDemo)
     ? `<a class="carte-action" href="#/membre/papiers/documents"><strong>Mes documents</strong><small>Pièces d’identité et lettres, dans le coffre-fort</small></a>`
     : "";
-  const carteMessages = reglagesDemo.messagerie
-    ? `<a class="carte-action" href="#/membre/messages/courriel"><strong>Mes messages</strong><small>Courriel et messagerie texte</small></a>`
+  const carteMessages = moduleActif("courriel", reglagesDemo) || moduleActif("textos", reglagesDemo)
+    ? `<a class="carte-action" href="#/membre/${moduleActif("courriel", reglagesDemo) ? "messages/courriel" : "messages/textos"}"><strong>Mes messages</strong><small>Courriel et messagerie texte</small></a>`
+    : "";
+  const carteAgenda = moduleActif("agenda", reglagesDemo)
+    ? `<a class="carte-action" href="#/membre/agenda"><strong>Mon prochain rendez-vous</strong><small>${echapper(phraseRdv)}</small></a>`
+    : "";
+  const carteCourrier = moduleActif("courrier", reglagesDemo)
+    ? `<a class="carte-action" href="#/membre/papiers/courrier"><strong>Mon courrier</strong><small>${phraseEnveloppes(enveloppes)}</small></a>`
     : "";
   const banniere = banniereADecider(personne);
   // Colonne de droite : les choix à faire, puis l’aide, bien visible (sous la bannière sur un téléphone).
-  const aide = `<section class="panel accueil-aide" aria-labelledby="accueil-aide-titre">
+  const aide = moduleActif("support", reglagesDemo) ? `<section class="panel accueil-aide" aria-labelledby="accueil-aide-titre">
       <h2 id="accueil-aide-titre">Besoin d’aide&nbsp;?</h2>
       <p>Une personne de l’équipe vous répond. Quelques mots suffisent.</p>
       <a class="btn primary btn-aide" href="#/membre/support/nouvelle">${icone("support")}<span>Poser une question</span></a>
-    </section>`;
+    </section>` : "";
   const secondaire = `<div class="accueil-col accueil-col-secondaire">${banniere}${aide}</div>`;
-  return `<div class="accueil-grille">
-    <div class="accueil-calendrier">
-      ${htmlCalendrierApercu({
+  const calendrier = moduleActif("agenda", reglagesDemo)
+    ? htmlCalendrierApercu({
         rendezvous: personne.rendezvous,
         aujourdhui: scenario.aujourdhui,
         etat: apercuCal,
-      })}
+      })
+    : "";
+  return `<div class="accueil-grille">
+    <div class="accueil-calendrier">
+      ${calendrier}
       <div class="accueil-actions">
         <div class="cartes-action">
-          <a class="carte-action" href="#/membre/agenda"><strong>Mon prochain rendez-vous</strong><small>${echapper(phraseRdv)}</small></a>
+          ${carteAgenda}
           ${carteMessages}
-          <a class="carte-action" href="#/membre/papiers/courrier"><strong>Mon courrier</strong><small>${phraseEnveloppes(enveloppes)}</small></a>
+          ${carteCourrier}
           ${carteDocuments}
         </div>
       </div>
@@ -1709,6 +1703,7 @@ function zoneAcces(personne) {
       motifs: CHOIX["motifs-acces"],
       organisme: scenario.organisme.nom,
       icone,
+      reglages: reglagesDemo,
     });
   return `<section class="zone-usager zone-acces" aria-labelledby="${enCours ? "ecran-signature-titre" : "recueil-titre"}">
     ${formulaire}
@@ -2582,7 +2577,7 @@ function vuePapiers(role, sous) {
       ongletSegment("courriel", "Courriels", `${base}/courriel`, "courriel"),
     ];
   const onglets = ongletsPapiersVisibles(bruts, reglagesDemo);
-  if (!onglets.length) return `<p class="notice">Ces modules sont masqués pour cette démonstration.</p>`;
+  if (!onglets.length) return `<p class="notice">Ce module est masqué.</p>`;
   const courant = onglets.some((onglet) => onglet.id === sous) ? sous : onglets[0].id;
   let corps = "";
   if (courant === "formulaires") corps = vueFormulaires();
@@ -2597,7 +2592,7 @@ function vuePapiers(role, sous) {
 function vueSuivi(sous) {
   const onglets = [
     ongletSegment("personnes", "Personnes", "#/intervenant/personnes", "personnes"),
-    ongletSegment("demarches", "Démarches", "#/intervenant/personnes/demarches", "demarches"),
+    ...(moduleActif("demarches", reglagesDemo) ? [ongletSegment("demarches", "Démarches", "#/intervenant/personnes/demarches", "demarches")] : []),
   ];
   if (sous === "demarches") {
     return blocSegments({ libelle: "Personnes", onglets, actif: "demarches", panneauId: "panneau-personnes" }, vueDemarches());
@@ -2666,7 +2661,7 @@ function titreDe(route) {
 
 function corpsDe(route) {
   if (!routeValide(route)) return vueInconnue(route.role);
-  const masque = avisModule(route.vue, reglagesDemo);
+  const masque = avisModule(route.vue, reglagesDemo, route.sous || "");
   if (masque) return `<p class="notice">${masque}</p>`;
   if (route.role === "membre") {
     const personne = membreDemo();

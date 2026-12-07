@@ -21,7 +21,7 @@ export const BOUTONS_CONSENTEMENT = {
   deja: "Enregistrer le consentement",
 };
 
-export function htmlRecueilConsentement({ personneId, date, heure = "", durees, motifs, organisme = "", icone = null }) {
+export function htmlRecueilConsentement({ personneId, date, heure = "", durees, motifs, organisme = "", icone = null, reglages = null }) {
   const dureeOptions = durees.map(([id, libelle]) => (
     `<option value="${echapper(id)}"${id === "retrait" ? " selected" : ""}>${echapper(libelle)}</option>`
   )).join("");
@@ -33,7 +33,7 @@ export function htmlRecueilConsentement({ personneId, date, heure = "", durees, 
     <form class="recueil-carte" id="form-consentement" data-action="consentement" novalidate ${SANS_GESTIONNAIRE}>
       <h2 id="recueil-titre">Demander un consentement</h2>
       <input type="hidden" name="personne" value="${echapper(personneId)}">
-      ${htmlAccesCouverts({ nom: "acces", legende: "Modules", icone })}
+      ${htmlAccesCouverts({ nom: "acces", legende: "Modules", icone, reglages })}
       ${organisme ? htmlEquipeOrganisme({ organisme }) : ""}
       <div class="field">
         <label for="consentement-duree">Durée</label>

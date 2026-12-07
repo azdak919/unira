@@ -207,7 +207,7 @@ test("l’aperçu reste sur l’accueil sans nouveau module dans les réglages",
   assert.match(accueil, /accueil-col-secondaire/);
   assert.match(accueil, /etiquette">Courriel/);
   assert.match(accueil, /formaterAdresse\(personne\.courriel\)/);
-  assert.match(accueil, /#\/membre\/messages\/courriel/);
+  assert.match(accueil, /messages\/courriel/);
   assert.match(accueil, /banniereADecider\(personne\)/);
   assert.match(app, /classerAcces\(personne\)\.attente/);
   assert.doesNotMatch(accueil, /reglagesDemo\.calendrier/);
