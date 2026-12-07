@@ -41,11 +41,17 @@ test("la réserve des boutons flottants dégage le bas des pages", () => {
   );
   assert.match(css, /html \{[^}]*scroll-padding-bottom:\s*var\(--reserve-quitter\)/);
   assert.match(css, /\.admin-cadre \{[^}]*height:\s*100dvh/);
-  assert.match(css, /\.admin-cadre \{[^}]*scroll-padding-bottom:\s*var\(--reserve-quitter\)/);
+  assert.match(css, /--degagement-flotants:\s*calc\(var\(--hauteur-flotants\) \+ 0\.75rem \+ env\(safe-area-inset-bottom, 0px\)\)/);
+  assert.match(css, /\.admin-cadre \{[^}]*scroll-padding-bottom:\s*var\(--degagement-flotants\)/);
+  assert.match(css, /#admin-main \{[^}]*padding:[^;]*var\(--degagement-flotants\)/);
+  assert.doesNotMatch(css, /#admin-main \{[^}]*padding:[^;]*calc\(var\(--reserve-quitter\) \+ 0\.75rem\)/);
   assert.match(css, /#admin-main \{[^}]*padding:[^;]*var\(--reserve-quitter\)/);
   assert.match(css, /\.admin-sidebar-foot \{[^}]*padding:[^;]*var\(--reserve-quitter\)/);
   assert.doesNotMatch(css, /body:has\(\.admin-cadre\) \{[^}]*padding-bottom:\s*var\(--reserve-quitter\)/);
   assert.doesNotMatch(css, /height:\s*calc\(100dvh - var\(--reserve-quitter\)\)/);
+  const bureauMessages = blocMedia(css, "(min-width: 48rem)", "body[data-ecran=\"messages\"] #admin-main");
+  assert.match(bureauMessages, /body\[data-ecran="messages"\] #admin-main \{[^}]*padding-bottom:\s*0\.75rem/);
+  assert.doesNotMatch(bureauMessages, /body\[data-ecran="messages"\] #admin-main \{[^}]*padding-bottom:\s*var\(--reserve-quitter\)/);
 
   for (const [nom, source] of [
     ["connexion", pages],
