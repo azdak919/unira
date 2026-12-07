@@ -341,3 +341,10 @@ test("grand texte à 320 px : Quitter et Signaler gardent leur rangée, le titre
   assert.match(bloc.slice(0, 700), /html\.texte-agrandi \.titre-sous \{ white-space: normal; \}/);
   assert.ok(css.indexOf("@media (max-width: 22.5rem) {\n  html.texte-agrandi") < css.indexOf("/* Démarches : barre d’outils"), "le bloc Démarches reste en dernier");
 });
+
+test("Démarches : le statut s’affiche en pastille, côté usager comme côté équipe", () => {
+  const app = readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
+  const resume = app.slice(app.indexOf("function htmlResumeDemarche"), app.indexOf("// Trace de la dernière modification"));
+  assert.match(resume, /class="pill \$\{classe\}" data-statut-demarche=/);
+  assert.match(resume, /termine: "pill-repondue"/);
+});
