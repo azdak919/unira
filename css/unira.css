@@ -5463,10 +5463,9 @@ html.dark .btn[aria-pressed="true"] { border-color: var(--accent-foreground); bo
   border-left: 4px solid var(--prune);
   background: var(--accent);
 }
-.aide-question h2 { margin: 0 0 0.25rem; font-size: 1.125rem; }
-.aide-question p { margin: 0; }
+.aide-question h2 { margin: 0; font-size: 1.125rem; }
 .btn-question { min-height: 3rem; padding-inline: 1.5rem; font-size: 1rem; font-weight: 600; }
-.titre-liste-billets { margin: 1.5rem 0 0; font-size: 1rem; }
+.titre-liste-billets { margin: 0.75rem 0 0; font-size: 1rem; }
 .question-simple { max-width: 44rem; }
 .question-simple > .lede { margin-top: 0; }
 .etapes-question { counter-reset: etape; list-style: none; margin: 0; padding: 0; display: grid; gap: 1.25rem; }
