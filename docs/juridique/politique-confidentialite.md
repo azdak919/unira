@@ -44,6 +44,7 @@ Pendant la **phase pilote**, les renseignements de compte sont hébergés par :
 
 - **Cloudflare** : diffusion du site, base des comptes et adresse IP de chaque visite. L’emplacement de la base n’est pas fixé au Canada : les renseignements peuvent se trouver **hors du Québec**. **[À RECONFIRMER avant publication]**
 - **Resend** : envoi du courriel de confirmation des intervenants. L’entreprise et ses serveurs sont aux États-Unis. **[À RECONFIRMER : région d’envoi]**
+- **Photon** (komoot, Allemagne) et **OpenFreeMap** (Hongrie) : reçoivent, par Unira, le texte tapé dans « Chercher un lieu » et la zone de carte affichée. Ni adresse IP, ni cookie, ni nom ne leur est transmis.
 
 Avant tout transfert hors du Québec, Unira évalue les facteurs relatifs à la vie privée (art. 17 de la Loi). L’évaluation est en cours (voir l’évaluation des facteurs relatifs à la vie privée, brouillon). La production prévue héberge les données au Québec ; les renseignements de la phase pilote y seront déplacés, puis effacés chez ces fournisseurs.
 

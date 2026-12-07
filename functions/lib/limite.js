@@ -33,6 +33,8 @@ const REGLES = {
   reinit: { max: 5, fenetre: 60 * 60 },
   // Billet de support sans session : même rythme que la demande d’aide.
   support: { max: 3, fenetre: 60 * 60 },
+  // Recherche de lieux (mandataire vers Photon) : 40 par minute et par adresse, la frappe est déjà espacée.
+  lieux: { max: 40, fenetre: 60 },
 };
 
 function cacheParDefaut() {
