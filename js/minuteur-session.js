@@ -104,13 +104,11 @@ export function libelleRestant(ms) {
   return reste ? `${minutes} min ${reste} s` : `${minutes} min`;
 }
 
-// Annonce au lecteur d’écran : à l’ouverture de l’avertissement, puis à 10 secondes. Pas chaque seconde.
+// Annonce au lecteur d’écran : une seule fois, à l’ouverture de l’avertissement. Ni secondes ni décompte
+// (décision du 6 décembre 2026).
 export function annoncePalier(avant, apres) {
-  if (avant > SEUIL_AVERTIR_MS && apres <= SEUIL_AVERTIR_MS && apres > SEUIL_URGENT_MS) {
-    return "Toujours là ? Pour protéger vos informations, l’écran est masqué et la session se fermera dans 30 secondes si rien ne se passe. Choisissez Rester connecté pour continuer.";
-  }
-  if (avant > SEUIL_URGENT_MS && apres <= SEUIL_URGENT_MS && apres > 0) {
-    return "La session se fermera dans 10 secondes si rien ne se passe.";
+  if (avant > SEUIL_AVERTIR_MS && apres <= SEUIL_AVERTIR_MS && apres > 0) {
+    return "Toujours là ? Votre session va bientôt se fermer. Choisissez Je suis là pour continuer.";
   }
   return "";
 }
@@ -157,13 +155,8 @@ export function demarrerMinuteur({ toast = () => {}, avantDeconnexion = () => {}
   const garder = () => { try { avantDeconnexion(); } catch { /* la déconnexion continue */ } };
   const lirePause = () => { try { return raisonPause() || ""; } catch { return ""; } };
   const annonce = document.getElementById("minuteur-annonce");
-  // Application installée : les brouillons restent sur son téléphone. Navigateur : ils partent.
-  const noteBrouillons = document.getElementById("prolonger-brouillons");
-  if (noteBrouillons && estAppli()) noteBrouillons.textContent = "Ce que vous écriviez est gardé dans vos brouillons.";
   const dialogue = document.getElementById("prolonger-dialogue");
   const formulaire = document.getElementById("prolonger-form");
-  const restantDialogue = document.getElementById("prolonger-restant");
-  const quitter = document.getElementById("prolonger-deconnecter");
   let mode = "local";
   let pret = false;
   let fini = false;
@@ -251,10 +244,6 @@ export function demarrerMinuteur({ toast = () => {}, avantDeconnexion = () => {}
     // Une pause garde le serveur éveillé ; sinon il fermerait la session dans son coin.
     if (enPause) signaler();
     const etat = etatMinuteur(exp, maintenant);
-    if (restantDialogue) {
-      restantDialogue.textContent = libelleRestant(etat.restant);
-      restantDialogue.setAttribute("datetime", `PT${Math.ceil(etat.restant / 1000)}S`);
-    }
     if (!enPause) {
       const texte = annoncePalier(precedent, etat.restant);
       if (texte && annonce) annonce.textContent = texte;
@@ -302,7 +291,6 @@ export function demarrerMinuteur({ toast = () => {}, avantDeconnexion = () => {}
       : `Pour protéger vos informations, la session s’est fermée après un moment sans activité. ${brouillons} Reconnectez-vous pour continuer.`);
   };
 
-  quitter?.addEventListener("click", () => fermer("/connexion", "Vous êtes déconnecté", "La session est fermée. Reconnectez-vous pour continuer."));
   formulaire?.addEventListener("submit", (evenement) => {
     evenement.preventDefault();
     evenement.stopPropagation();

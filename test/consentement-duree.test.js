@@ -285,14 +285,15 @@ test("relance avec un document déjà signé : nouvel accès, ancien lié, journ
   assert.equal(lireJournalBrut(personne).some((entree) => entree.accesId === depot.acces.id && entree.action === "renouvellement" && entree.par === "intervenant"), true);
 });
 
-test("l’interface : Expire bientôt, Expiré, Renouveler, Relancer, lien du rappel dans le Courriel", () => {
+test("l’interface : Expire bientôt, Expiré, Renouveler, Demander l’accès, lien du rappel dans le Courriel", () => {
   const ui = lire("js/acces-ui.js");
   assert.match(ui, />Expiré<\/span>/);
   assert.match(ui, />Expire bientôt<\/span>/);
   assert.match(ui, /renouveler\/\$\{echapper\(acces\.id\)\}[^>]*>Renouveler</);
   const app = lire("js/app.js");
   assert.match(app, /data-relancer-acces/);
-  assert.match(app, />Relancer</);
+  assert.match(app, /data-relancer-acces="\$\{echapper\(acces\.id\)\}" data-personne="\$\{echapper\(personneId\)\}">Demander l’accès</);
+  assert.doesNotMatch(app, />Relancer</);
   assert.match(app, /evaluerEcheancesAcces\(personnes, moment\)/);
   assert.match(lire("js/ecrans.js"), /corps-courriel-action/);
   assert.doesNotMatch(app, /Redonner l’accès[^`]*expire/);

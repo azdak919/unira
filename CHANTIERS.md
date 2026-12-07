@@ -217,6 +217,8 @@ Tout le code passe par une interface, `js/brouillons-store.js` (`creerBrouillons
 
 En démo, le stockage est celui des données de la démo (`personne.brouillons`, `sessionStorage` dans un navigateur, `localStorage` dans l’application installée). Le journal local est sous la clé `unira-brouillons-courriel`, effacée avec les autres clés personnelles (`CLES_PERSONNELLES`, sortie rapide, page de connexion). `synchroniser(null)` ne fait rien : il n’y a pas de serveur.
 
+**« Toujours là ? » (décision du 6 décembre 2026)** : la boîte dit seulement « Votre session va bientôt se fermer. », avec un seul bouton « Je suis là » ; ni secondes, ni décompte, ni mention du texte effacé. Délai de réponse : 30 s (WCAG 2.2.1 en exige au moins 20). Le délai d’inactivité avant l’avertissement ne change pas. Le texte en cours passe par les brouillons existants (`test/session-brouillons-reprise.test.js`) : repris après la fermeture dans l’application installée, effacé dans un navigateur. À couvrir plus tard, sans stockage improvisé : les réponses du parcours, les contacts, les rappels et les formulaires de consentement n’ont pas de brouillon.
+
 **Cible de production**
 
 1. **Copie locale immédiate** après une pause de saisie d’environ 1 s (`DELAI_ENREGISTREMENT_MS`) : IndexedDB en production (même interface, remplace `stockage`).
