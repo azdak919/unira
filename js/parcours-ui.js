@@ -381,7 +381,6 @@ export function htmlPartage(personne) {
   return `<section class="panel parcours-reglage" aria-labelledby="parcours-partage-titre">
     <h2 id="parcours-partage-titre">Qui voit mon parcours</h2>
     ${lignes ? `<div class="choix-cases">${lignes}</div>` : `<p class="meta">Aucun organisme n’a d’accès actif. Votre parcours reste à vous.</p>`}
-    <p class="meta">Vous pouvez retirer un partage à tout moment. Ce qui a déjà été répondu reste dans votre dossier.</p>
   </section>`;
 }
 
@@ -394,7 +393,6 @@ export function htmlDomainesSuivis(personne) {
       <div class="choix-cases">${cases}</div>
       <p class="field-error" id="parcours-domaines-erreur" hidden></p>
       <div class="actions"><button type="submit" class="btn primary">Enregistrer</button></div>
-      <p class="meta">Un domaine retiré n’apparaît plus, ni pour vous ni pour l’équipe. Son historique est gardé.</p>
     </form>
   </details>`;
 }
