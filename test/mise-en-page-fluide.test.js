@@ -31,3 +31,9 @@ test("l’accueil et le calendrier se règlent sur la largeur du contenu (requê
   assert.match(css, /@container \(min-width: 31rem\) \{\s*\.accueil-actions \.cartes-action/);
   assert.match(css, /@container \(max-width: 28rem\) \{\s*\.calendrier-apercu \.calendrier-entete \{ flex-wrap: wrap; \}/);
 });
+
+test("Près d’ici : deux colonnes de ressources quand le contenu est assez large", () => {
+  assert.match(app, /class="pile pres-liste"/);
+  assert.match(css, /@container contenu \(min-width: 46rem\) \{\s*\.pres-liste \{/);
+  assert.match(css, /\.pres-liste \{[^}]*grid-template-columns:\s*repeat\(2, minmax\(0, 1fr\)\)/);
+});
