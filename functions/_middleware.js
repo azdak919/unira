@@ -27,6 +27,7 @@ import { deposerBilletSupport, lireDateCalendrier, lireIdentitePublique, listerB
 import { emettreCodeParIntervenant } from "./lib/code-reinitialisation.js";
 import { chercherSignalements, criteresSignalements, lireCapture, lireSignalements } from "./lib/signalements.js";
 import { COMPTES_PAR_PAGE, baseReliee, creerStockage, criteresComptes } from "./lib/stockage.js";
+import { traiterRessources211 } from "./lib/ressources-211.js";
 
 const NOM_COOKIE = "unira_session";
 const NOM_COOKIE_ADMIN = "unira_admin";
@@ -212,6 +213,10 @@ export async function onRequest(contexte) {
     if (!lecture.session) return reponseJson({ erreur: "Connexion requise." }, 401);
     if (chemin === "/api/code-reinitialisation") return traiterCodeReinitIntervenant(request, env, lecture);
     return traiterListeBilletsIntervenant(request, env, lecture);
+  }
+  if (chemin === "/api/ressources-211") {
+    if (!lecture.session) return reponseJson({ erreur: "Connexion requise." }, 401);
+    return proteger(await traiterRessources211(request, env));
   }
   if (lecture.session) return proteger(await next());
 

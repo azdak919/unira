@@ -138,6 +138,7 @@ import {
   noterActionEquipe,
   noterConnexion,
 } from "./cycle-vie.js";
+import { preparerRepertoire211, sectionRepertoire211 } from "./repertoire-211.js";
 import { htmlAvis, htmlCompteSuspendu, htmlEtapeConfiance, htmlZoneCompte, pastilleCycle } from "./cycle-vie-ui.js";
 import { htmlAttestation, htmlAttestationResidence, renduAttestation, renduAttestationResidence, renduSpecimen } from "./specimens.js";
 import * as pdfjs from "../vendor/pdfjs/pdf.min.js";
@@ -2249,7 +2250,7 @@ function vuePres(role, cible = null) {
   const cartes = ressources.map((ressource) => carteRessource(ressource, role === "intervenant")).join("");
   const lien = `<p class="notice">Pour toute autre ressource dans la région, composez le <a href="tel:211">211</a> (<a href="https://www.211quebecregions.ca/" rel="noopener noreferrer">211 Capitale-Nationale</a>).</p>`;
   if (role === "membre") {
-    return `<p class="lede">Une courte sélection à Québec : repas, répit, soins, aide juridique, logement. Les horaires changent.</p>${lien}<div class="pile">${cartes}</div>`;
+    return `<p class="lede">Une courte sélection à Québec : repas, répit, soins, aide juridique, logement. Les horaires changent.</p>${lien}<div class="pile">${cartes}</div>${sectionRepertoire211()}`;
   }
   return `<form data-action="mini-liste" novalidate ${SANS_GESTIONNAIRE}>
     ${lien}
@@ -2259,7 +2260,7 @@ function vuePres(role, cible = null) {
       <div class="actions"><button class="btn primary" type="submit">Envoyer la mini-liste par texto</button></div>
     </div>
     <div class="pile">${cartes}</div>
-  </form>`;
+  </form>${sectionRepertoire211()}`;
 }
 
 function vueInconnue(role) {
@@ -3330,6 +3331,7 @@ function afficher(options = {}) {
   majSousTitre(route);
   peindreBoutonClavier();
   preparerMessagerieMateriel();
+  preparerRepertoire211();
   if (route.sous === "telephone" && route.vocal) {
     const ligne = document.querySelector(`[data-vocal="${CSS.escape(route.vocal)}"]`);
     if (ligne) {
