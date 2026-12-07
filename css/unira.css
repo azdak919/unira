@@ -2420,7 +2420,8 @@ html.dark .fiche-champs dt { color: #f0c4e4; }
   border-bottom: 1px solid var(--border);
 }
 
-.canal-ligne strong { flex: 1 1 8rem; min-width: 0; }
+.canal-ligne strong { flex: 1 1 10rem; min-width: 0; }
+.canal-boutons { display: flex; flex-wrap: wrap; gap: 0.375rem; }
 
 .canaux-ajouter { margin-top: 0.375rem; }
 
@@ -7759,6 +7760,22 @@ html.dark .select-duree { --md-outlined-select-text-field-focus-outline-color: #
     row-gap: 0.25rem;
   }
   html.texte-agrandi .titre-sous { white-space: normal; }
+}
+
+/* Grand texte (200 %) : Téléphone. Les trois onglets gardent leur libellé entier, et le bouton Clavier prend sa place
+   dans la page, au-dessus des onglets, au lieu de flotter sur la liste. */
+@media (max-width: 47.99rem), (max-height: 31.99rem) {
+  html.texte-agrandi .tel-onglets, html.texte-agrandi .tel-onglet { --md-primary-tab-label-text-size: 0.625rem; --md-primary-tab-icon-size: 1.25rem; --md-primary-tab-container-height: 3.75rem; }
+  html.texte-agrandi .tel-onglet { height: auto; min-height: 3.75rem; flex: 1 1 0; min-width: 0; white-space: normal; overflow-wrap: break-word; }
+  html.texte-agrandi .tel-onglet-icone svg { width: 1.25rem; height: 1.25rem; }
+  html.texte-agrandi .tel-bouton-clavier {
+    position: static;
+    translate: none;
+    order: -1;
+    justify-self: center;
+    margin: 0.5rem 0;
+  }
+  html.texte-agrandi .tel-fin { display: none; }
 }
 
 /* Démarches : le statut est une pastille, suivie de l’échéance et des étapes. */

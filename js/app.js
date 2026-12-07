@@ -2799,7 +2799,7 @@ function panneauCanaux(personne) {
   const ordre = canauxContact(personne);
   const lignes = ordre.map((id, index) => {
     const nom = libelleCanalContact(id, nomOrganismeCourrier(), articleOrganismeCourrier());
-    return `<li class="canal-ligne"><strong>${index + 1}. ${echapper(nom)}</strong><button type="button" class="btn" data-canal="${echapper(id)}" data-canal-action="monter">Monter</button><button type="button" class="btn" data-canal="${echapper(id)}" data-canal-action="descendre">Descendre</button><button type="button" class="btn" data-canal="${echapper(id)}" data-canal-action="retirer">Retirer</button></li>`;
+    return `<li class="canal-ligne"><strong>${index + 1}. ${echapper(nom)}</strong><span class="canal-boutons"><button type="button" class="btn" data-canal="${echapper(id)}" data-canal-action="monter">Monter</button><button type="button" class="btn" data-canal="${echapper(id)}" data-canal-action="descendre">Descendre</button><button type="button" class="btn" data-canal="${echapper(id)}" data-canal-action="retirer">Retirer</button></span></li>`;
   }).join("");
   const restants = CANAUX_CONTACT.filter(([id]) => !ordre.includes(id));
   const ajouter = restants.map(([id]) => `<button type="button" class="btn" data-canal="${echapper(id)}" data-canal-action="ajouter">Ajouter ${echapper(libelleCanalContact(id, nomOrganismeCourrier(), articleOrganismeCourrier()))}</button>`).join("");
@@ -3363,7 +3363,8 @@ function peindreBoutonClavier(enDefilement = false) {
   const descend = enDefilement && y > dernierDefilement;
   dernierDefilement = y;
   const assezLarge = window.matchMedia("(min-width: 22.5rem)").matches;
-  const etendu = assezLarge && (y < 24 || !descend);
+  // Grand texte : le bouton est dans la page, il garde son libellé.
+  const etendu = document.documentElement.classList.contains("texte-agrandi") || (assezLarge && (y < 24 || !descend));
   const bouton = document.querySelector(".tel-bouton-clavier, .msg-bouton-nouveau");
   if (!bouton) return;
   if (etendu) bouton.setAttribute("label", bouton.dataset.libelle || "Clavier");
