@@ -234,8 +234,7 @@ async function mathieu(largeur, hauteur, tactile, appareil) {
     await touche("#depot-document button[type=submit]");
     await page.waitForTimeout(600);
     constat(`après dépôt : ${(await page.locator("#toast, .field-error:visible").first().innerText().catch(() => "")).slice(0, 100)}`);
-    // Partager un document déjà là : déplier « Partage et historique », cocher l’équipe.
-    await touche("summary", { texte: "Partage et historique" });
+    // Partager un document déjà là : la case « Partager avec mon équipe » est visible sur la carte.
     await touche("[data-partage-cible=equipe]");
     constat(`après partage : ${(await page.locator("dialog[open] h2, #toast").first().innerText().catch(() => "")).slice(0, 100)}`);
   });
@@ -390,7 +389,6 @@ async function croise() {
   await tache("Mathieu partage un document, Samira le voit", async ({ aller, touche, page, constat }) => {
     await aller("#/membre/papiers/documents");
     if (await page.locator("#coffre-form").filter({ visible: true }).count()) await touche("#coffre-form button[type=submit]");
-    await touche("summary", { texte: "Partage et historique" });
     await touche("[data-partage-cible=equipe]");
     await page.waitForTimeout(400);
     const dlg = page.locator("dialog[open]");
