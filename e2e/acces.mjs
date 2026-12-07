@@ -100,6 +100,7 @@ for (const [largeur, hauteur] of [[412, 4600], [320, 5600]]) {
   const { contexte, page } = await ouvrir(412, 4600, "dark", "membre/actions");
   await page.locator("#acces-acces-quai [data-equipe-acces]").uncheck();
   await page.locator("#acces-acces-quai [data-acces-action=autoriser]").click();
+  await page.evaluate(() => { location.hash = "#/membre/acces"; });
   await page.waitForSelector("#qui-voit-quoi-resume #acces-acces-quai");
   const carte = page.locator("#qui-voit-quoi-resume #acces-acces-quai");
   verifier(await carte.locator("[data-equipe-acces]").isChecked() === false, "accepter garde l’équipe décochée");
