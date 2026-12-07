@@ -286,13 +286,15 @@ export function htmlRecents(appels, { libelleJour = (date) => date, mobile = fal
       const etiquette = confiance ? htmlEtiquetteConfiance() : (organisme ? `<span class="tel-organisme">${echapper(organisme)}</span>` : "");
       const numerique = /^[\d\s+*#()-]+$/.test(nom);
       const nomAppel = numerique ? "" : nom;
+      // Le numéro, sous le nom, quand le nom n’est pas déjà le numéro.
+      const numeroSousNom = !numerique && appel.numero ? `<${mobile ? "span" : "p"} class="tel-detail tel-numero-ligne">${echapper(formaterNumeroNA(appel.numero))}</${mobile ? "span" : "p"}>` : "";
       const nomAffiche = numerique ? formaterNumeroNA(nom) : nom;
       const quand = `<span class="tel-sens">${iconeTelephone(sens.icone, "tel-sens-icone")}<span>${sens.libelle}</span></span>${appel.heure ? `<span class="tel-bloc">${echapper(formaterHeure(appel.heure))}</span>` : ""}${appel.duree ? `<span class="tel-bloc">${echapper(appel.duree)}</span>` : ""}`;
       if (mobile) {
         return `<md-list-item class="tel-item tel-recent${sens.classe}">
           <span slot="start">${avatar(nomAppel)}</span>
           <div slot="headline" class="tel-nom">${echapper(nomAffiche)}</div>
-          <div slot="supporting-text"><span class="tel-quand">${quand}</span>${etiquette}</div>
+          <div slot="supporting-text">${numeroSousNom}<span class="tel-quand">${quand}</span>${etiquette}</div>
           <md-filled-tonal-icon-button slot="end" class="tel-appeler-rond" data-composer-numero="${echapper(appel.numero)}" data-appel-nom="${echapper(nomAppel)}" aria-label="Rappeler ${echapper(nomAffiche)}">${iconeTelephone("appeler")}</md-filled-tonal-icon-button>
         </md-list-item>`;
       }
@@ -300,6 +302,7 @@ export function htmlRecents(appels, { libelleJour = (date) => date, mobile = fal
         ${avatar(nomAppel)}
         <div class="tel-texte">
           <p class="tel-nom">${echapper(nomAffiche)}</p>
+          ${numeroSousNom}
           <p class="tel-detail tel-quand">${quand}</p>
           ${etiquette ? `<p class="tel-detail">${etiquette}</p>` : ""}
         </div>
@@ -390,7 +393,8 @@ export function htmlFormulaireContact(contact = null, { mobile = false } = {}) {
   </form>`;
 }
 
-/** Fiche d’un contact : actions dans le menu ⋮, confirmation avant suppression. Le nom est dans l’en-tête. */
+/** Fiche d’un contact, carte compacte centrée : avatar, nom et étiquette en haut, numéro, deux actions
+ *  libellées « Appeler » (principale) et « Texto ». « Modifier » discret ; « Supprimer » dans le menu « … », avec confirmation. */
 export function htmlFicheContact(contact, { mobile = false, confirmerSuppression = false } = {}) {
   if (!contact) {
     return `<div class="tel-fiche"><p class="empty-state">Contact introuvable.</p><a class="btn" href="${hrefTelephone("contacts")}">Contacts</a></div>`;
@@ -400,11 +404,13 @@ export function htmlFicheContact(contact, { mobile = false, confirmerSuppression
     ? `<div class="tel-fiche-menu cm-menu-ancre">
         <md-icon-button id="contact-menu-bouton" data-ouvrir-menu="contact-menu" aria-label="Plus d’actions">${iconeTelephone("menu")}</md-icon-button>
         <md-menu id="contact-menu" class="cm-menu" anchor="contact-menu-bouton" positioning="popover" menu-corner="start-end" anchor-corner="end-end">
-          <md-menu-item href="${hrefContact(contact.id, true)}"><div slot="headline">Modifier</div></md-menu-item>
           <md-menu-item data-demander-supprimer-contact="${id}"><div slot="headline">Supprimer</div></md-menu-item>
         </md-menu>
       </div>`
-    : `<div class="tel-fiche-menu"><a class="btn" href="${hrefContact(contact.id, true)}">Modifier</a><button type="button" class="btn" data-demander-supprimer-contact="${id}">Supprimer</button></div>`;
+    : `<details class="tel-fiche-menu">
+        <summary class="btn btn-icone" aria-label="Plus d’actions" title="Plus d’actions">${iconeTelephone("menu")}</summary>
+        <div class="tel-fiche-menu-liste"><button type="button" class="reglage" data-demander-supprimer-contact="${id}">Supprimer</button></div>
+      </details>`;
   const confirmation = confirmerSuppression
     ? `<div class="tel-confirm" role="group" aria-labelledby="supprimer-contact-titre">
         <p id="supprimer-contact-titre"><strong>Supprimer ${echapper(contact.nom)}&nbsp;?</strong></p>
@@ -412,24 +418,25 @@ export function htmlFicheContact(contact, { mobile = false, confirmerSuppression
       </div>`
     : "";
   const appeler = contact.numero
-    ? (mobile
-      ? `<md-filled-tonal-icon-button class="tel-appeler-rond" data-appel="${id}" aria-label="Appeler ${echapper(contact.nom)}">${iconeTelephone("appeler")}</md-filled-tonal-icon-button>`
-      : `<button type="button" class="tel-rond" data-appel="${id}" aria-label="Appeler ${echapper(contact.nom)}">${iconeTelephone("appeler")}</button>`)
+    ? `<button type="button" class="btn primary btn-avec-icone tel-fiche-action" data-appel="${id}">${iconeTelephone("appeler")}<span>Appeler</span></button>`
     : "";
-  const texto = mobile
-    ? `<md-icon-button class="tel-texto-rond" data-texto-contact="${id}" aria-label="Écrire un texto à ${echapper(contact.nom)}">${iconeTelephone("texto")}</md-icon-button>`
-    : `<button type="button" class="tel-rond tel-rond-discret" data-texto-contact="${id}" aria-label="Écrire un texto à ${echapper(contact.nom)}">${iconeTelephone("texto")}</button>`;
+  const texto = `<button type="button" class="btn btn-avec-icone tel-fiche-action" data-texto-contact="${id}">${iconeTelephone("texto")}<span>Texto</span></button>`;
   const lien = contact.confiance ? htmlEtiquetteConfiance() : (contact.lien && contact.lien !== contact.nom ? echapper(contact.lien) : "");
-  return `<div class="tel-fiche${mobile ? " tel-fiche-materiel" : ""}">
-    ${menu}
-    <h2 class="titre-deja-en-tete">${echapper(contact.nom)}</h2>
-    <div class="tel-fiche-identite">${avatar(contact.nom)}${lien ? `<p class="tel-detail">${lien}</p>` : ""}</div>
-    <dl class="tel-fiche-faits">
-      ${contact.numero ? `<div><dt>Téléphone</dt><dd class="tel-numero-ligne">${echapper(formaterNumeroNA(contact.numero))}</dd></div>` : ""}
-      ${contact.courriel ? `<div><dt>Courriel</dt><dd>${echapper(contact.courriel)}</dd></div>` : ""}
-    </dl>
-    <div class="tel-fiche-boutons">${texto}${appeler}</div>
-    ${confirmation}
+  return `<div class="tel-fiche tel-fiche-carte${mobile ? " tel-fiche-materiel" : ""}">
+    <p class="fil tel-fiche-retour"><a href="${hrefTelephone("contacts")}">Contacts</a></p>
+    <article class="tel-fiche-bloc" aria-labelledby="contact-fiche-nom">
+      <div class="tel-fiche-haut">
+        ${menu}
+        ${avatar(contact.nom)}
+        <h2 class="tel-fiche-nom" id="contact-fiche-nom">${echapper(contact.nom)}</h2>
+        ${lien ? `<p class="tel-detail tel-fiche-etiquette">${lien}</p>` : ""}
+      </div>
+      ${contact.numero ? `<p class="tel-fiche-numero tel-numero-ligne">${echapper(formaterNumeroNA(contact.numero))}</p>` : ""}
+      ${contact.courriel ? `<p class="tel-detail">${echapper(contact.courriel)}</p>` : ""}
+      <div class="tel-fiche-boutons">${appeler}${texto}</div>
+      <a class="tel-fiche-modifier" href="${hrefContact(contact.id, true)}">Modifier</a>
+      ${confirmation}
+    </article>
   </div>`;
 }
 

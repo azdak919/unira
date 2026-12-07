@@ -483,7 +483,7 @@ try {
     verifier(true, `${nom} : connexion en deux étapes jusqu’à l’espace intervenant`);
     await page.waitForFunction(() => document.querySelector("#lien-compte") && !document.querySelector("#lien-compte").hidden, null, { timeout: 10000 }).catch(() => {});
     verifier(await page.locator("#lien-compte").evaluate((e) => !e.hidden), `${nom} : le lien Gérer votre compte est montré`);
-    verifier(await page.locator('[data-basculer="admin"]').evaluateAll((els) => els.length === 2 && els.every((e) => e.hidden)), `${nom} : pas de choix Administration sans le rôle`);
+    verifier(await page.locator('[data-basculer="admin"]').count() === 0, `${nom} : aucun choix Administration dans le sélecteur d’espace`);
     await page.goto(`${ORIGINE}/compte`, { waitUntil: "domcontentloaded" });
     verifier(/Gérer votre compte/.test(await page.locator("h1").innerText()), `${nom} : page Gérer votre compte`);
     verifier(await page.locator("body").innerText().then((t) => /Renseignements personnels/.test(t) && /Sécurité/.test(t) && /Activée/.test(t)), `${nom} : sections Renseignements personnels et Sécurité`);
@@ -525,12 +525,12 @@ try {
     await page.goto(`${ORIGINE}/compte/activite`, { waitUntil: "domcontentloaded" });
     verifier(/Changement de courriel demandé/.test(await page.locator("body").innerText()), `${nom} : le changement est consigné`);
     await creerStockage(env).fixerAdmin(compte.id, true);
-    // Compte administrateur : le sélecteur d’espace gagne « Administration » (feuille « Plus » sur mobile).
+    // Règle de Charles : le sélecteur d’espace de la démo n’a jamais « Administration », même pour un compte administrateur.
     await page.goto(`${ORIGINE}/#/intervenant/tableau`, { waitUntil: "domcontentloaded" });
-    await page.waitForFunction(() => [...document.querySelectorAll('[data-basculer="admin"]')].every((e) => !e.hidden), null, { timeout: 10000 });
-    verifier(true, `${nom} : le sélecteur montre Usager, Intervenant et Administration`);
+    await page.waitForSelector(".vue-switch [data-basculer]", { state: "attached", timeout: 10000 });
+    verifier(await page.locator('[data-basculer="admin"]').count() === 0, `${nom} : compte administrateur, le sélecteur n’a que Usager et Intervenant`);
     await page.goto(`${ORIGINE}/admin`, { waitUntil: "domcontentloaded" });
-    verifier(await page.locator("nav.vues a").allInnerTexts().then((t) => t.join() === "Usager,Intervenant,Administration"), `${nom} : l’administration montre le même sélecteur`);
+    verifier(await page.locator("nav.vues a").allInnerTexts().then((t) => t.join() === "Usager,Intervenant,Administration"), `${nom} : l’espace d’administration garde son sélecteur Usager, Intervenant, Administration`);
     verifier(await page.evaluate(() => document.documentElement.scrollWidth) <= 412, `${nom} : administration sans défilement horizontal`);
     await capture(page, `${nom}-admin-selecteur`);
     await page.click("nav.vues a[href='/#/membre/accueil']");

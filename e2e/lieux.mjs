@@ -93,8 +93,13 @@ for (const [largeur, hauteur] of [[1280, 900], [412, 915]]) {
   await page.waitForSelector(".ressource-carte");
   const fiche = page.locator(".ressource-carte", { hasText: "Clinique fictive de la Haute-Ville" }).first();
   verifier(await fiche.count() === 1, `${largeur} px : la fiche du 211 est là`);
-  verifier(await fiche.locator(".btn-copier").count() === 1 && await fiche.locator("[data-lieu-carte]").count() === 1, `${largeur} px : « Voir sur la carte », un « Copier » discret`);
-  verifier(await fiche.locator(".btn-copier").first().getAttribute("aria-label") === "Copier le numéro", `${largeur} px : le nom complet du bouton Copier est annoncé`);
+  verifier(await fiche.locator("[data-lieu-carte]").count() === 1 && await fiche.locator("[data-details-211]").count() === 1, `${largeur} px : « Voir sur la carte » et « Voir les détails »`);
+  // « Copier l’adresse », discret, est dans la fenêtre de détails, près de l’adresse.
+  await fiche.locator("[data-details-211]").click();
+  await page.waitForSelector("#details-211[open]", { state: "attached" });
+  verifier(await page.locator("#details-211 .detail-211-copier[data-copier]").count() === 1, `${largeur} px : « Copier l’adresse » discret dans les détails`);
+  await page.locator("#details-211 [data-feuille-fermer]").click();
+  await page.waitForSelector("#details-211[open]", { state: "detached", timeout: 5000 }).catch(() => {});
   const bouton = fiche.locator("[data-lieu-carte]");
   await bouton.scrollIntoViewIfNeeded();
   await bouton.click();

@@ -340,11 +340,14 @@ test("connexion : ?acces=admin garde la porte de secours, sans choix de type d�
   assert.match(htmlConnexion({ espace: "intervenant", erreur: "identifiants" }), /<input type="hidden" name="espace" value="membre">/);
 });
 
-test("en-tête : « Administration » est un choix du sélecteur d’espace, caché sauf pour un compte administrateur", () => {
+test("sélecteur d’espace : jamais d’« Administration », ni sur ordinateur ni dans le panneau du téléphone", () => {
   const index = readFileSync(new URL("../index.html", import.meta.url), "utf8");
-  const boutons = index.match(/<button type="button" role="radio" data-basculer="admin"[^>]*hidden>/g) || [];
-  assert.equal(boutons.length, 2, "en-tête et feuille mobile");
+  assert.doesNotMatch(index, /data-basculer="admin"/);
+  assert.doesNotMatch(index, /pilule-texte">Administration</);
   assert.doesNotMatch(index, /id="lien-admin/);
+  // Panneau « Toutes les applis » du téléphone : le sélecteur est tout en haut, avant la grille.
+  const feuille = index.slice(index.indexOf('id="feuille-plus"'));
+  assert.ok(feuille.indexOf("vue-switch-haut") > 0 && feuille.indexOf("vue-switch-haut") < feuille.indexOf('id="grille-applis"'));
   const script = readFileSync(new URL("../js/compte-lien.js", import.meta.url), "utf8");
-  assert.match(script, /if \(!etat\.admin\) return;\s*\/\/[^\n]*\n[^\n]*\n\s*for \(const bouton of document\.querySelectorAll\('\.vue-switch \[data-basculer="admin"\]'\)\)/);
+  assert.doesNotMatch(script, /data-basculer="admin"/);
 });
