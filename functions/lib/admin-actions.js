@@ -16,7 +16,8 @@ import {
   saisieReglagesCycle,
 } from "./reglages-cycle.js";
 import { libelleRole, roleAutorise } from "./roles.js";
-import { retirerSignalement } from "./signalements.js";
+import { lireSignalements, retirerSignalement } from "./signalements.js";
+import { noterAudit } from "./audit.js";
 import { creerStockage } from "./stockage.js";
 import { confirmationRequise, courrielConfirme, emettreCodeComptoir, emettreLien } from "./confirmation-courriel.js";
 import { courrielValide, envoyerCourriel, fournisseurCourriel, messageApprobation } from "./courriel.js";
@@ -182,7 +183,7 @@ async function actionCreerLien(env, formulaire, deps) {
   const url = `${deps.origine}/connexion?jeton=${encodeURIComponent(signe.jeton)}`;
   return {
     onglet: "liens",
-    lienCree: { url, libelle: libelle.libelle, expiration: signe.expiration },
+    lienCree: { id, url, libelle: libelle.libelle, expiration: signe.expiration },
   };
 }
 
@@ -283,10 +284,84 @@ async function actionReinitialiser(env, auteur = "") {
   return { onglet: "reglages" };
 }
 
+/* Ce que l’audit retient d’un compte : jamais de mot de passe, de secret ni de code. */
+export function instantaneCompte(compte) {
+  if (!compte) return null;
+  return {
+    nom: compte.nom,
+    identifiant: compte.identifiant,
+    role: libelleRole(compte.role),
+    statut: LIBELLES_STATUT[compte.statut] || compte.statut,
+    admin: Boolean(compte.admin),
+    double_authentification: Boolean(compte.totp_actif),
+    courriel_confirme: Boolean(compte.courriel_confirme_le),
+  };
+}
+
+const LIBELLES_STATUT = { en_attente: "En attente", approuve: "Approuvé", refuse: "Refusé", revoque: "Révoqué" };
+const ACTIONS_COMPTE = ["approuver", "refuser", "revoquer", "reapprouver", "reactiver", "role", "donner_admin", "retirer_admin", "reinitialiser_acces", "reinitialiser_comptoir", "supprimer_compte"];
+
+function instantaneReglages(reglages) {
+  return Object.fromEntries(Object.entries(reglages || {}).map(([cle, valeur]) => [cle, valeur === "1" ? true : valeur === "0" ? false : valeur]));
+}
+
+/* Chaque action réussie laisse une ligne d’audit : qui, quoi, quand, avant et après. */
 export async function appliquerActionAdmin(env, formulaire, deps) {
   const action = String(formulaire.get("action") ?? "");
   const auteur = deps?.auteur || "";
-  if (["approuver", "refuser", "revoquer", "reapprouver", "reactiver", "role", "donner_admin", "retirer_admin", "reinitialiser_acces", "reinitialiser_comptoir", "supprimer_compte"].includes(action)) {
+  const id = String(formulaire.get("id") ?? "");
+  let avant = null;
+  let libelle = "";
+  try {
+    if (ACTIONS_COMPTE.includes(action) && identifiantCompte(id)) {
+      const compte = await creerStockage(env).parId(id);
+      avant = instantaneCompte(compte);
+      libelle = compte ? (action === "supprimer_compte" ? libelleRole(compte.role) : `${compte.nom} (${compte.identifiant})`) : "";
+    } else if (action === "revoquer_lien" && identifiantCompte(id)) {
+      const lien = await (await stockLiens(env)).stock.parId(id);
+      if (lien) { avant = { etat: lien.revoque_le ? "Révoqué" : "Actif" }; libelle = lien.libelle || "Sans libellé"; }
+    } else if (action === "enregistrer_reglages" || action === "reinitialiser_reglages") {
+      avant = instantaneReglages(await lireReglages(env));
+      libelle = "Démonstration";
+    } else if (action === "supprimer_signalement") {
+      const entree = (await lireSignalements(env)).find((e) => e.id === id);
+      if (entree) { avant = { description: libelleSignalement(entree) }; libelle = entree.ecran || "Signalement"; }
+    }
+  } catch { /* l’audit suit l’action ; il ne la bloque pas */ }
+  const resultat = await executerAction(env, action, formulaire, deps, auteur);
+  if (resultat.erreur) return resultat;
+  try {
+    let apres = null;
+    let entite = "compte";
+    let entiteId = id;
+    if (ACTIONS_COMPTE.includes(action)) {
+      apres = action === "supprimer_compte" ? null : instantaneCompte(await creerStockage(env).parId(id));
+      // Suppression : ni nom ni courriel dans l’audit, seulement le rôle.
+      if (action === "supprimer_compte") avant = avant ? { role: avant.role, statut: avant.statut } : null;
+    } else if (action === "creer_lien" && resultat.lienCree) {
+      entite = "lien";
+      entiteId = resultat.lienCree.id || "";
+      libelle = resultat.lienCree.libelle || "Sans libellé";
+      apres = { libelle, expiration: new Date(resultat.lienCree.expiration).toISOString().slice(0, 16).replace("T", " ") + " UTC", etat: "Actif" };
+    } else if (action === "revoquer_lien") {
+      entite = "lien";
+      apres = avant ? { etat: "Révoqué" } : null;
+    } else if (action === "enregistrer_reglages" || action === "reinitialiser_reglages") {
+      entite = "reglages";
+      entiteId = "";
+      apres = instantaneReglages(await lireReglages(env));
+    } else if (action === "supprimer_signalement") {
+      entite = "signalement";
+    } else {
+      return resultat;
+    }
+    await noterAudit(env, { auteur: auteur || "Inconnu", action, entite, entiteId, libelle, avant, apres });
+  } catch { /* idem */ }
+  return resultat;
+}
+
+async function executerAction(env, action, formulaire, deps, auteur) {
+  if (ACTIONS_COMPTE.includes(action)) {
     const resultat = await actionCompte(env, action, formulaire, deps);
     return { onglet: "comptes", ...resultat };
   }

@@ -32,13 +32,6 @@ export const CHOIX = {
     ["acces", "Question sur les accès ou les documents"],
     ["aide", "Aide pour utiliser Unira"],
   ],
-  notes: [
-    ["rappel", "Rappel"],
-    ["rendez-vous", "Rendez-vous"],
-    ["courrier", "Courrier"],
-    ["demarche", "Démarche"],
-    ["personnel", "Note personnelle"],
-  ],
   rappels: [
     ["comptoir", "Passer au comptoir"],
     ["courrier", "Courrier à retirer"],

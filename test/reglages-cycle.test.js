@@ -358,7 +358,7 @@ test("D1 conserve les délais d’inactivité par organisme", async () => {
 
 test("le schéma d’administration documente la table des délais d’inactivité", () => {
   const fichier = readFileSync(new URL("../schema/002_admin.sql", import.meta.url), "utf8");
-  const increment = readFileSync(new URL("../schema/007_reglages_cycle.sql", import.meta.url), "utf8");
+  const increment = readFileSync(new URL("../schema/008_reglages_cycle.sql", import.meta.url), "utf8");
   assert.match(fichier, /CREATE TABLE IF NOT EXISTS reglages_cycle/);
   assert.match(increment, /CREATE TABLE IF NOT EXISTS reglages_cycle/);
   const compact = (sql) => sql.replace(/--[^\n]*/g, "").replace(/\s+/g, " ").trim();

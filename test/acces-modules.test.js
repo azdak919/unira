@@ -55,7 +55,7 @@ function accorder(personnes, champs = {}) {
 }
 
 test("les modules sont ceux de la navigation du site, dans l’ordre", () => {
-  assert.deepEqual(IDS_MODULES, ["courriel", "textos", "telephone", "coffre", "courrier", "agenda", "demarches", "notes"]);
+  assert.deepEqual(IDS_MODULES, ["courriel", "textos", "telephone", "coffre", "courrier", "agenda", "demarches"]);
   assert.equal(MODULES_ACCES.find(([id]) => id === "telephone")[1], "Téléphone et boîte vocale");
   assert.equal(phraseModules(IDS_MODULES), "Accès complet");
   assert.equal(phraseModules(["agenda", "courrier"]), "Courrier, Agenda");
@@ -87,7 +87,7 @@ test("le moteur n’ouvre que les modules accordés, à l’équipe de l’organ
   for (const membre of [gagnon, beaulieu]) {
     assert.equal(moduleOuvert(mathieu, "courrier", membre, moment.date), true, membre.nom);
     assert.equal(moduleOuvert(mathieu, "coffre", membre, moment.date), true, membre.nom);
-    for (const ferme of ["courriel", "textos", "telephone", "notes", "demarches"]) {
+    for (const ferme of ["courriel", "textos", "telephone", "demarches"]) {
       assert.equal(moduleOuvert(mathieu, ferme, membre, moment.date), false, `${membre.nom} ${ferme}`);
     }
   }
@@ -136,7 +136,7 @@ test("une demande en attente s’accepte avec ou sans l’équipe", () => {
     assert.equal(resultat.acces.parEquipe, equipe);
     assert.equal(moduleOuvert(mathieu, "agenda", gagnon, moment.date), true);
     assert.equal(moduleOuvert(mathieu, "agenda", beaulieu, moment.date), equipe);
-    assert.equal(moduleOuvert(mathieu, "notes", gagnon, moment.date), false);
+    assert.equal(moduleOuvert(mathieu, "demarches", gagnon, moment.date), false);
   }
 });
 
@@ -167,7 +167,7 @@ test("l’accès d’équipe d’accompagnement (hérité) couvre ses modules à
   const samira = { id: "col-samira", nom: "Samira Nguyen", organisme: "Maison des Berges", role: "" };
   const lien = mathieu.acces.find((a) => a.equipeSoins);
   assert.equal(lien.statut, "actif");
-  for (const module of ["courrier", "coffre", "agenda", "demarches", "notes"]) {
+  for (const module of ["courrier", "coffre", "agenda", "demarches"]) {
     assert.equal(moduleOuvert(mathieu, module, samira, moment.date), true, module);
   }
   assert.equal(moduleOuvert(mathieu, "telephone", samira, moment.date), false);
@@ -176,7 +176,7 @@ test("l’accès d’équipe d’accompagnement (hérité) couvre ses modules à
 test("consulter un module : refusé sans accès, sinon inscrit au nom de celui qui consulte", () => {
   const { personnes, mathieu } = dossier();
   accorder(personnes);
-  const refus = consulterModule(personnes, "mathieu", "notes", gagnon, moment);
+  const refus = consulterModule(personnes, "mathieu", "telephone", gagnon, moment);
   assert.equal(refus.ok, false);
   assert.equal(refus.erreur, "module");
   const avant = mathieu.journalAcces.length;
@@ -196,7 +196,7 @@ test("consulter un module : refusé sans accès, sinon inscrit au nom de celui q
 
 test("les écrans ne montrent que les modules accordés (la navigation de l’intervenant passe par le moteur)", () => {
   const app = readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
-  for (const garde of ["autorise(personne, \"courrier\")", "autorise(personne, \"coffre\")", "autorise(personne, \"notes\")", "autorise(personne, \"agenda\")", "autorise(personne, \"demarches\")", "autorise(personne, \"courriel\")", "autorise(personne, \"textos\")", "autorise(personne, \"telephone\")"]) {
+  for (const garde of ["autorise(personne, \"courrier\")", "autorise(personne, \"coffre\")", "autorise(personne, \"agenda\")", "autorise(personne, \"demarches\")", "autorise(personne, \"courriel\")", "autorise(personne, \"textos\")", "autorise(personne, \"telephone\")"]) {
     assert.ok(app.includes(garde), garde);
   }
   assert.ok(membresOrganisme(QUAI, PERSONNEL_PARTENAIRES).length >= 2);

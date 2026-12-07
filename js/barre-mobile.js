@@ -12,7 +12,7 @@ import { echapper } from "./texte.js";
 // Ordre de priorité des onglets du bas ; les autres vont dans « Plus ».
 export const ONGLETS_PRINCIPAUX = {
   membre: ["accueil", "courriel", "textos", "telephone"],
-  intervenant: ["tableau", "agenda", "notes", "papiers"],
+  intervenant: ["tableau", "agenda", "acces", "papiers"],
 };
 
 const LIBELLES_COURTS = {
@@ -23,7 +23,6 @@ const LIBELLES_COURTS = {
   papiers: "Documents",
   tableau: "Usagers",
   agenda: "Agenda",
-  notes: "Notes",
   acces: "Accès",
   pres: "Près d’ici",
   support: "Support",
