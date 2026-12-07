@@ -275,7 +275,7 @@ test("accueil : le calendrier d’abord, puis les cartes ; l’aide, le numéro 
   assert.match(accueil, /<div class="accueil-actions">/);
 });
 
-test("téléphone : l’aide passe sous les cartes, les choix à faire restent en haut", () => {
+test("téléphone : l’aide passe sous les cartes, les actions à prendre restent en haut", () => {
   const css = readFileSync(new URL("../css/unira.css", import.meta.url), "utf8");
   const regle = css.slice(css.lastIndexOf("@container contenu (max-width: 45.999rem)"));
   assert.match(regle, /grid-template-areas: "banniere" "calendrier" "actions" "aide" "faits" "note";/);

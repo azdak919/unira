@@ -109,6 +109,7 @@ export const ROUTES = [
   ["m-parcours", "#/membre/parcours"],
   ["m-parcours-echelle", "#/membre/parcours/echelle"],
   ["m-acces", "#/membre/acces"],
+  ["m-actions", "#/membre/actions"],
   ["m-acces-consentements", "#/membre/acces/consentements"],
   ["m-acces-journal", "#/membre/acces/journal"],
   ["m-pres", "#/membre/pres"],

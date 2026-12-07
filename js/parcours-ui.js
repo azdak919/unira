@@ -128,7 +128,7 @@ export function htmlCarteDomaine(personne, d, options) {
   const etapes = prochainesEtapes(d.id, n).map((texte) => `<li>${echapper(texte)}</li>`).join("");
   const titreId = `domaine-${options.role}-${d.id}`;
   const attenteMembre = options.role === "membre" && enAttente
-    ? `<p class="parcours-attente"><span class="pill pill-recue">Proposition à regarder</span> <a href="#question-${echapper(enAttente.id)}">Voir</a></p>`
+    ? `<p class="parcours-attente"><span class="pill pill-recue">Proposition à regarder</span> <a href="#/membre/actions">Voir</a></p>`
     : "";
   return `<article class="panel parcours-carte" aria-labelledby="${titreId}" data-domaine="${echapper(d.id)}">
     <h3 id="${titreId}">${echapper(d.nom)}</h3>
@@ -218,7 +218,7 @@ function enteteQuestion(question) {
     ${d ? `<p class="parcours-domaine-etiquette">${echapper(d.nom)}</p>` : ""}`;
 }
 
-/** Une question ou une proposition dans les choix à faire de la personne. */
+/** Une question ou une proposition dans les actions à prendre de la personne. */
 export function htmlQuestionMembre(question, personne) {
   const id = `question-${question.id}`;
   const erreur = `${id}-erreur`;
@@ -230,7 +230,6 @@ export function htmlQuestionMembre(question, personne) {
         <input type="hidden" name="question" value="${echapper(question.id)}">
         ${enteteQuestion(question)}
         <h3 id="${id}-titre">Passer à ${entreGuillemets(stade(p.vers).nom)} ?</h3>
-        <p class="meta">Aujourd’hui : ${entreGuillemets(stade(stadeActuel(personne, p.domaine).stade).nom)}. ${entreGuillemets(stade(p.vers).nom)} veut dire : ${echapper(texteSens(stade(p.vers), "membre").charAt(0).toLocaleLowerCase("fr-CA") + texteSens(stade(p.vers), "membre").slice(1))}</p>
         ${question.contexte ? `<p class="parcours-contexte">${echapper(question.contexte)}</p>` : ""}
         <fieldset class="choix-groupe" data-choix="decision-${echapper(question.id)}"><legend class="sr-only">Votre réponse</legend><div class="choix-cases">
           <label class="ligne-choix"><input type="radio" name="decision" value="oui"> Oui, c’est juste</label>
@@ -469,7 +468,7 @@ export function htmlEchelle(retour, role = "membre") {
     <section class="panel"><h2>Cinq stades, en mots simples</h2><ol class="parcours-legende-liste">${stades}</ol>
       <p class="meta">Un stade décrit la situation du moment, pas la personne. Il n’y a ni note ni pourcentage, et on n’additionne jamais les domaines.</p></section>
     <section class="panel"><h2>Quatre règles</h2><ul class="liste-claire">
-      <li>Rien ne change sans la personne. Une proposition de l’équipe attend son accord dans ses choix à faire.</li>
+      <li>Rien ne change sans la personne. Une proposition de l’équipe attend son accord dans ses actions à prendre.</li>
       <li>Un retour en arrière n’est pas un échec. Il reste dans la frise, sans couleur d’alerte.</li>
       <li>Aucun domaine n’en débloque un autre. Le logement, en particulier, ne dépend de rien (Logement d’abord).</li>
       <li>La personne choisit les domaines suivis et qui voit son parcours. Justice et consommation ne sont suivis que si elle les ajoute.</li>

@@ -6344,7 +6344,7 @@ html.dark .billet-carte h3 .nom-lien,
 @keyframes son-pulse { 50% { opacity: 0.25; } }
 @media (prefers-reduced-motion: reduce) { #audio-son-test.en-cours::before { animation: none; } }
 
-/* Une seule colonne (téléphone, fenêtre étroite) : les choix à faire en haut, puis le calendrier et
+/* Une seule colonne (téléphone, fenêtre étroite) : les actions à prendre en haut, puis le calendrier et
    les cartes, puis l’aide. La colonne de droite s’efface (display: contents) pour que ses deux
    panneaux se placent chacun à leur rang. */
 @container contenu (max-width: 45.999rem) {
@@ -6552,31 +6552,6 @@ html.dark .parcours-principes a { color: var(--md-sys-color-primary); }
 html.dark .parcours-segment { background: var(--muted); }
 .parcours-segment.atteint { background: var(--prune); }
 html.dark .parcours-segment.atteint { background: #d9a2c9; }
-/* Étape en cours : un reflet balaie le segment de gauche à droite, en boucle (transform seulement).
-   Les segments atteints restent pleins et fixes, ceux à venir restent gris. */
-.parcours-segment.actuel { position: relative; overflow: hidden; isolation: isolate; }
-.parcours-segment.actuel::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  background: linear-gradient(90deg, transparent 0%, rgb(255 255 255 / 0.55) 50%, transparent 100%);
-  transform: translateX(-100%);
-  animation: parcours-balayage 2.4s cubic-bezier(0.4, 0, 0.2, 1) infinite;
-  will-change: transform;
-  pointer-events: none;
-}
-html.dark .parcours-segment.actuel::after { background: linear-gradient(90deg, transparent 0%, rgb(255 255 255 / 0.7) 50%, transparent 100%); }
-@keyframes parcours-balayage {
-  0% { transform: translateX(-100%); }
-  70%, 100% { transform: translateX(100%); }
-}
-@media (prefers-reduced-motion: reduce) {
-  .parcours-segment.actuel::after { animation: none; display: none; }
-}
-@media (forced-colors: active) {
-  .parcours-segment.actuel::after { display: none; }
-}
 .parcours-sens { margin: 0; font-size: 0.9375rem; }
 .parcours-depuis { font-variant-numeric: tabular-nums; }
 .parcours-note { font-style: italic; }
@@ -7725,7 +7700,9 @@ html.dark .select-duree { --md-outlined-select-text-field-focus-outline-color: #
 .parcours-apercu { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.25rem 0.75rem; margin: -0.25rem 0 0.75rem; }
 .parcours-apercu[hidden], .parcours-detail[hidden] { display: none; }
 .parcours-apercu-choix { margin: 0; color: var(--muted-foreground); font-size: 0.875rem; flex: 1 1 16rem; }
-.a-decider-questions { margin-block: 0.75rem; }
+
+/* Actions à prendre : la liste commence sous l’en-tête, sans marge de section. */
+.actions-section { margin-top: 0; }
 
 /* Démarches : barre d’outils, cartes en grille sur toute la largeur, mode modification. */
 .demarches-barre {

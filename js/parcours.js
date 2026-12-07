@@ -464,7 +464,7 @@ function auteurValide(auteur) {
   return auteur && texte(auteur.nom, 80) && texte(auteur.organisme, 120);
 }
 
-/** L’intervenant envoie une question. Elle apparaît dans les choix à faire de la personne. */
+/** L’intervenant envoie une question. Elle apparaît dans les actions à prendre de la personne. */
 export function envoyerQuestion(personnes, personneId, champs, moment, auteur) {
   const personne = trouver(personnes, personneId);
   if (!personne) return { ok: false, erreur: "personne" };
