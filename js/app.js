@@ -237,6 +237,7 @@ import {
 } from "./sources-affichage.js";
 import { htmlReglageSources, htmlSourcesDocument } from "./sources-mention.js";
 import {
+  ajusterApercu,
   appliquerFiltreCalendrier,
   etatCalendrierInitial,
   heureActuelle,
@@ -1011,7 +1012,7 @@ function vueAccueil(personne) {
   const secondaire = `<div class="accueil-col accueil-col-secondaire">${banniere}${aide}${faits}</div>`;
   const calendrier = moduleActif("agenda", reglagesDemo)
     ? htmlCalendrierApercu({
-        rendezvous: personne.rendezvous,
+        evenements: evenementsAgenda(personne),
         aujourdhui: scenario.aujourdhui,
         etat: apercuCal,
         organisme: scenario.organisme,
@@ -2666,6 +2667,11 @@ function vueAgendaIntervenant(cible) {
 
 /* Fenêtre par-dessus la page : la fiche d’un élément ou « Planifier une rencontre ».
    Sur téléphone, elle s’ouvre en feuille du bas. */
+/** Accueil : la carte Calendrier ne fait pas défiler la page sur ordinateur et tablette. */
+function ajusterCalendrierAccueil() {
+  ajusterApercu(document, { actif: !window.matchMedia(MEDIA_PETIT_ECRAN).matches });
+}
+
 function routeAgenda(route = lireRoute()) {
   if (route.role === "membre" && route.vue === "agenda") return "membre";
   if (route.role === "intervenant" && route.vue === "personnes" && route.sous === "agenda") return "intervenant";
@@ -3643,6 +3649,7 @@ function afficher(options = {}) {
   ameliorerSelects(document.getElementById("admin-main"));
   placerMaconnerie(document.getElementById("admin-main"));
   peindreFenetreAgenda();
+  ajusterCalendrierAccueil();
   journaliserLectures(route);
   document.body.dataset.canal = route.role === "membre" && route.vue === "messages" ? (route.sous || "courriel") : "";
   remplirNavigation(route);
@@ -4347,6 +4354,11 @@ function gererCalendrier(event) {
     const idDetail = detail.dataset.calDetail;
     apercuCal = appliquerFiltreCalendrier(apercuCal, { type: "detail", id: idDetail });
     afficher({ focus: apercuCal.detail ? `cal-detail-${idDetail}` : `cal-rdv-${idDetail}` });
+    return true;
+  }
+  if (event.target.closest("[data-cal-plus]")) {
+    apercuCal = appliquerFiltreCalendrier(apercuCal, { type: "tout" });
+    afficher({ focus: "cal-plus" });
     return true;
   }
   if (event.target.closest("[data-cal-ajout]")) {
@@ -6989,6 +7001,12 @@ function demarrer() {
     document.getElementById("retirer-confirmer").disabled = !event.target.checked;
   });
   document.body.addEventListener("click", onClic);
+  let minuterieAjustement = 0;
+  window.addEventListener("resize", () => {
+    window.clearTimeout(minuterieAjustement);
+    minuterieAjustement = window.setTimeout(ajusterCalendrierAccueil, 150);
+  });
+  document.fonts?.ready?.then(ajusterCalendrierAccueil);
   document.getElementById("agenda-fenetre")?.addEventListener("close", () => {
     const fenetre = agenda.fenetre;
     agenda.fenetre = null;

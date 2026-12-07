@@ -128,6 +128,46 @@ for (const [largeur, hauteur] of [[1280, 900], [412, 915]]) {
   await contexte.close();
 }
 
+// Accueil : toute la semaine dans la carte Calendrier ; « Voir plus » si la page défilerait.
+async function ouvrirAccueil(largeur, hauteur) {
+  const contexte = await navigateur.newContext({ viewport: { width: largeur, height: hauteur }, hasTouch: largeur < 600, isMobile: largeur < 600 });
+  const page = await contexte.newPage();
+  page.on("pageerror", (erreur) => { echecs += 1; console.log("ERREUR DE PAGE", erreur.message); });
+  await page.goto(`${ORIGINE}/index.html#/membre/accueil`);
+  await page.waitForSelector("#calendrier-apercu .calendrier-groupes");
+  await page.waitForTimeout(300);
+  return { contexte, page };
+}
+{
+  const { contexte, page } = await ouvrirAccueil(1280, 800);
+  const total = await page.locator("#calendrier-apercu .calendrier-liste > li").count();
+  const visibles = () => page.locator("#calendrier-apercu .calendrier-liste > li:visible").count();
+  verifier(total >= 4, `accueil : toute la semaine est dans la carte (${total})`);
+  verifier(await visibles() < total, "accueil 1280 × 800 : seules les premières lignes tiennent sans défilement");
+  const bouton = page.locator("#cal-plus");
+  verifier(await bouton.isVisible(), "accueil : « Voir plus » apparaît");
+  verifier(/^Voir plus \(\d+\)$/.test(await bouton.innerText()), "accueil : « Voir plus » dit combien il en reste");
+  const basContenu = await page.evaluate(() => Math.max(...[...document.querySelector(".accueil-grille").children].map((el) => el.getBoundingClientRect().bottom)));
+  verifier(basContenu <= 800, `accueil : la page ne défile pas (${Math.round(basContenu)} px)`);
+  await bouton.click();
+  await page.waitForTimeout(150);
+  verifier(await visibles() === total, "accueil : « Voir plus » déplie toute la semaine sur place");
+  verifier(await page.locator("#cal-plus").getAttribute("aria-expanded") === "true" && (await page.locator("#cal-plus").innerText()) === "Voir moins", "accueil : le bouton devient « Voir moins »");
+  verifier(await page.evaluate(() => document.activeElement?.id) === "cal-plus", "accueil : le focus reste sur le bouton");
+  const heures = await page.locator("#calendrier-apercu .calendrier-heure").evaluateAll((els) => els.filter((el) => el.textContent.trim()).map((el) => Math.round(el.getBoundingClientRect().right)));
+  verifier(new Set(heures).size === 1, "accueil : les heures sont alignées à droite");
+  const marques = await page.locator("#calendrier-apercu .calendrier-ruban .calendrier-marque").count();
+  verifier(marques >= 3, "accueil : les jours occupés portent une marque dans la bande");
+  await contexte.close();
+}
+{
+  const { contexte, page } = await ouvrirAccueil(412, 915);
+  const total = await page.locator("#calendrier-apercu .calendrier-liste > li").count();
+  verifier(await page.locator("#calendrier-apercu .calendrier-liste > li:visible").count() === total, "accueil 412 : toute la semaine est visible");
+  verifier(await page.locator("#cal-plus").isHidden(), "accueil 412 : pas de « Voir plus »");
+  await contexte.close();
+}
+
 await navigateur.close();
 serveur.close();
 if (echecs) {

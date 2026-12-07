@@ -1,5 +1,7 @@
 /* Démo Unira — AGPL-3.0-or-later. Copyright (C) 2026 Charles Tison.
-   Aperçu compact du calendrier : ruban de la semaine et prochains rendez-vous. */
+   Aperçu compact du calendrier : ruban de la semaine et tout ce qui vient d’ici dimanche
+   (rendez-vous et échéances), groupé par jour. Sur ordinateur et tablette, « Voir plus »
+   déplie sur place ce qui ne tient pas sans faire défiler la page. */
 
 import { echapper, formaterHeure } from "./texte.js";
 import { CHOIX, choixRappels, htmlCases } from "./choix.js";
@@ -13,7 +15,7 @@ const STATUTS = { confirme: "Confirmé", "a-confirmer": "À confirmer", reporte:
 const NOMBRE_APERCU = 2;
 
 export function etatCalendrierInitial() {
-  return { portee: "prochains", jour: "", detail: "", ajout: false };
+  return { portee: "prochains", jour: "", detail: "", ajout: false, tout: false };
 }
 
 export function appliquerFiltreCalendrier(etat, action) {
@@ -31,6 +33,9 @@ export function appliquerFiltreCalendrier(etat, action) {
   }
   if (action?.type === "ajout") {
     return { ...actuel, ajout: !actuel.ajout, detail: "" };
+  }
+  if (action?.type === "tout") {
+    return { ...actuel, tout: !actuel.tout };
   }
   return actuel;
 }
@@ -61,10 +66,29 @@ export function rendezVousTries(rendezvous) {
   return [...(rendezvous || [])].sort((a, b) => `${a.date}T${a.heure || ""}`.localeCompare(`${b.date}T${b.heure || ""}`));
 }
 
+/** Jour choisi : ce jour-là. Sinon, tout ce qui vient d’ici dimanche ; une semaine vide montre les deux suivants. */
 export function selectionRendezVous(rendezvous, aujourdhui, etat) {
   const tries = rendezVousTries(rendezvous);
   if (etat?.portee === "jour" && etat?.jour) return tries.filter((rdv) => rdv.date === etat.jour);
-  return tries.filter((rdv) => rdv.date >= aujourdhui).slice(0, NOMBRE_APERCU);
+  const dimanche = semaineCivile(aujourdhui)[6] || aujourdhui;
+  const semaine = tries.filter((rdv) => rdv.date >= aujourdhui && rdv.date <= dimanche);
+  return semaine.length ? semaine : tries.filter((rdv) => rdv.date >= aujourdhui).slice(0, NOMBRE_APERCU);
+}
+
+/** Les éléments de l’agenda (rendez-vous et échéances) dans la forme de l’aperçu. */
+export function elementsApercu(evenements) {
+  return (evenements || []).map((evenement) => ({
+    id: evenement.id,
+    type: evenement.type === "echeance" ? "echeance" : "rendez-vous",
+    date: evenement.date,
+    heure: evenement.heure || "",
+    objet: evenement.objet || evenement.titre || "",
+    lieu: evenement.lieu || "",
+    organisme: evenement.organisme || "",
+    service: evenement.service || "",
+    statut: evenement.type === "echeance" ? "" : evenement.statut,
+    documentId: evenement.documentId || "",
+  }));
 }
 
 export function lieuCourt(lieu) {
@@ -97,7 +121,7 @@ function libelleDate(iso, court) {
   return `${date.jour} ${mois}${court ? "" : ` ${date.annee}`}`;
 }
 
-function libelleJour(iso, aujourdhui, nombre) {
+function libelleJour(iso, aujourdhui, nombre, echeances = 0) {
   const date = dateUtc(iso);
   if (!date) return String(iso || "");
   const index = date.utc.getUTCDay();
@@ -106,19 +130,30 @@ function libelleJour(iso, aujourdhui, nombre) {
   if (index === 0 || index === 6) morceaux.push("fin de semaine");
   if (nombre === 1) morceaux.push("1 rendez-vous");
   else if (nombre > 1) morceaux.push(`${nombre} rendez-vous`);
-  else morceaux.push("aucun rendez-vous");
+  if (echeances === 1) morceaux.push("1 échéance");
+  else if (echeances > 1) morceaux.push(`${echeances} échéances`);
+  if (!nombre && !echeances) morceaux.push("rien de prévu");
   return morceaux.join(", ");
 }
 
 function messageVide(portee) {
   if (portee === "jour") return "Rien à cette date.";
-  return "Aucun rendez-vous à venir.";
+  return "Rien de prévu cette semaine.";
+}
+
+// Titre d’un groupe : « Aujourd’hui », « Demain », puis « Mercredi 9 décembre ».
+function titreGroupe(iso, aujourdhui) {
+  const date = dateUtc(iso);
+  if (!date) return String(iso || "");
+  const demain = new Date(dateUtc(aujourdhui)?.utc || date.utc);
+  demain.setUTCDate(demain.getUTCDate() + 1);
+  const complet = `${JOURS_LONGS[date.utc.getUTCDay()]} ${date.jour === 1 ? "1er" : date.jour} ${MOIS_LONGS[date.mois - 1]}`;
+  if (iso === aujourdhui) return { principal: "Aujourd’hui", date: complet };
+  if (iso === demain.toISOString().slice(0, 10)) return { principal: "Demain", date: complet };
+  return { principal: complet.charAt(0).toLocaleUpperCase("fr-CA") + complet.slice(1), date: "" };
 }
 
 function ligneRendezVous(rdv, aujourdhui, ouvert) {
-  const date = dateUtc(rdv.date);
-  const index = date ? date.utc.getUTCDay() : 0;
-  const quand = date ? `${JOURS_COURTS[index]} ${date.jour} ${MOIS_COURTS[date.mois - 1]}` : echapper(rdv.date);
   const heure = rdv.heure ? formaterHeure(rdv.heure) : "";
   const lieu = lieuCourt(rdv.lieu);
   const passe = rdv.date < aujourdhui ? " passe" : "";
@@ -138,7 +173,7 @@ function ligneRendezVous(rdv, aujourdhui, ouvert) {
     <button type="button" class="calendrier-rdv${passe}" id="cal-rdv-${echapper(rdv.id)}" data-cal-detail="${echapper(rdv.id)}" aria-expanded="${ouvert ? "true" : "false"}"${ouvert ? ` aria-controls="cal-detail-${echapper(rdv.id)}"` : ""}>
       <span class="calendrier-objet">${echapper(rdv.objet)}</span>
       ${heure ? `<span class="calendrier-heure">${echapper(heure)}</span>` : `<span class="calendrier-heure"></span>`}
-      <span class="calendrier-sous"><span class="calendrier-quand">${echapper(quand)}</span>${lieu ? `<span class="calendrier-lieu">${echapper(lieu)}</span>` : ""}</span>
+      <span class="calendrier-sous">${rdv.type === "echeance" ? `<span class="calendrier-genre"><span class="calendrier-marque calendrier-marque-echeance" aria-hidden="true"></span>Échéance</span>` : ""}${lieu ? `<span class="calendrier-lieu">${echapper(lieu)}</span>` : ""}</span>
     </button>
     ${detail}
   </li>`;
@@ -167,26 +202,46 @@ export function heureActuelle(date = new Date()) {
   return formaterHeure(`${date.getHours()}:${String(date.getMinutes()).padStart(2, "0")}`);
 }
 
-export function htmlCalendrierApercu({ rendezvous, aujourdhui, etat, ancreAgenda = "#/membre/agenda", maintenant = new Date(), organisme } = {}) {
+export function htmlCalendrierApercu({ rendezvous, evenements, aujourdhui, etat, ancreAgenda = "#/membre/agenda", maintenant = new Date(), organisme } = {}) {
   const courant = { ...etatCalendrierInitial(), ...(etat || {}) };
   const jours = semaineCivile(aujourdhui);
+  const elements = evenements ? elementsApercu(evenements) : (rendezvous || []);
   const compte = new Map();
-  for (const rdv of rendezvous || []) compte.set(rdv.date, (compte.get(rdv.date) || 0) + 1);
+  const compteEcheances = new Map();
+  for (const element of elements) {
+    const table = element.type === "echeance" ? compteEcheances : compte;
+    table.set(element.date, (table.get(element.date) || 0) + 1);
+  }
   const debut = jours[0];
   const fin = jours[6];
   const ruban = jours.map((iso) => {
     const date = dateUtc(iso);
     const nombre = compte.get(iso) || 0;
+    const echeances = compteEcheances.get(iso) || 0;
     const classes = ["calendrier-jour"];
     if (iso === aujourdhui) classes.push("aujourdhui");
-    if (nombre) classes.push("a-rendez-vous");
+    if (nombre || echeances) classes.push("a-rendez-vous");
+    // Un jour occupé porte une marque sous le chiffre : rond (rendez-vous), carré (échéance).
+    const marques = `<span class="calendrier-jour-marques" aria-hidden="true">${nombre ? `<span class="calendrier-marque calendrier-marque-rdv"></span>` : ""}${echeances ? `<span class="calendrier-marque calendrier-marque-echeance"></span>` : ""}</span>`;
     const presse = courant.portee === "jour" && courant.jour === iso;
-    return `<button type="button" class="${classes.join(" ")}" id="cal-jour-${iso}" data-cal-jour="${iso}" aria-pressed="${presse ? "true" : "false"}"><span class="sr-only">${echapper(libelleJour(iso, aujourdhui, nombre))}</span><span class="calendrier-jour-nom" aria-hidden="true">${echapper(JOURS_COURTS[date.utc.getUTCDay()])}</span><span class="calendrier-jour-num" aria-hidden="true">${date.jour}</span></button>`;
+    return `<button type="button" class="${classes.join(" ")}" id="cal-jour-${iso}" data-cal-jour="${iso}" aria-pressed="${presse ? "true" : "false"}"><span class="sr-only">${echapper(libelleJour(iso, aujourdhui, nombre, echeances))}</span><span class="calendrier-jour-nom" aria-hidden="true">${echapper(JOURS_COURTS[date.utc.getUTCDay()])}</span><span class="calendrier-jour-num" aria-hidden="true">${date.jour}</span>${marques}</button>`;
   }).join("");
-  const liste = selectionRendezVous(rendezvous, aujourdhui, courant);
-  const lignes = liste.map((rdv) => ligneRendezVous(rdv, aujourdhui, courant.detail === rdv.id)).join("");
-  const corps = lignes
-    ? `<ul class="calendrier-liste">${lignes}</ul>`
+  const liste = selectionRendezVous(elements, aujourdhui, courant);
+  const groupes = [];
+  for (const element of liste) {
+    if (groupes.at(-1)?.date !== element.date) groupes.push({ date: element.date, elements: [] });
+    groupes.at(-1).elements.push(element);
+  }
+  const blocs = groupes.map(({ date, elements: duJour }) => {
+    const titre = titreGroupe(date, aujourdhui);
+    return `<li class="calendrier-groupe" data-cal-groupe="${echapper(date)}"><h3 class="calendrier-groupe-titre">${echapper(titre.principal)}${titre.date ? ` <span>${echapper(titre.date)}</span>` : ""}</h3><ul class="calendrier-liste">${duJour.map((rdv) => ligneRendezVous(rdv, aujourdhui, courant.detail === rdv.id)).join("")}</ul></li>`;
+  }).join("");
+  // « Voir plus » : affiché par ajusterApercu() seulement quand des lignes sont cachées.
+  const plus = liste.length > NOMBRE_APERCU
+    ? `<button type="button" class="btn calendrier-plus" id="cal-plus" data-cal-plus aria-expanded="${courant.tout ? "true" : "false"}" hidden>${courant.tout ? "Voir moins" : "Voir plus"}</button>`
+    : "";
+  const corps = blocs
+    ? `<ul class="calendrier-groupes" data-cal-tout="${courant.tout ? "1" : "0"}">${blocs}</ul>${plus}`
     : `<p class="empty-state">${messageVide(courant.portee)}</p>`;
   const jourCourant = dateUtc(aujourdhui);
   const enGros = jourCourant
@@ -211,4 +266,57 @@ export function htmlCalendrierApercu({ rendezvous, aujourdhui, etat, ancreAgenda
     ${corps}
     ${formulaireRappel(aujourdhui, courant.ajout, organisme)}
   </section>`;
+}
+
+/**
+ * Ordinateur et tablette : on cache les dernières lignes tant que la page défile ou que la carte
+ * dépasse l’écran, en gardant au moins NOMBRE_APERCU lignes. « Voir plus » montre combien il en reste.
+ * Téléphone (actif = false) ou liste dépliée : tout est visible.
+ */
+export function ajusterApercu(doc, { actif = true, marge = 16 } = {}) {
+  const carte = doc.getElementById("calendrier-apercu");
+  const groupes = carte?.querySelector(".calendrier-groupes");
+  const bouton = carte?.querySelector("[data-cal-plus]");
+  if (!carte || !groupes) return 0;
+  const lignes = [...groupes.querySelectorAll(".calendrier-liste > li")];
+  const montrer = () => {
+    for (const groupe of groupes.querySelectorAll(".calendrier-groupe")) {
+      groupe.hidden = ![...groupe.querySelectorAll(".calendrier-liste > li")].some((li) => !li.hidden);
+    }
+  };
+  for (const ligne of lignes) ligne.hidden = false;
+  montrer();
+  if (!bouton) return 0;
+  const tout = groupes.dataset.calTout === "1";
+  const vue = doc.defaultView;
+  // Bas du contenu de la page (la barre latérale ne compte pas), mesuré depuis le haut de la page.
+  const decalage = () => (vue.scrollY || 0) + (doc.querySelector(".admin-cadre")?.scrollTop || 0) + (doc.getElementById("admin-main")?.scrollTop || 0);
+  const bas = (el) => el.getBoundingClientRect().bottom + decalage();
+  const contenu = carte.closest(".accueil-grille");
+  const basContenu = () => (contenu ? Math.max(...[...contenu.children].filter((el) => el.getClientRects().length).map(bas)) : bas(carte));
+  const limite = vue.innerHeight - marge;
+  const pageDefile = () => basContenu() > limite;
+  const carteDepasse = () => bas(carte) > limite;
+  let caches = 0;
+  if (actif && !tout) {
+    bouton.hidden = false;
+    // Si la page défile même avec le minimum, ce n’est pas la carte : seul son bas compte alors.
+    lignes.forEach((ligne, i) => { ligne.hidden = i >= NOMBRE_APERCU; });
+    montrer();
+    const defileQuandMeme = pageDefile();
+    for (const ligne of lignes) ligne.hidden = false;
+    montrer();
+    const trop = () => (defileQuandMeme ? carteDepasse() : pageDefile() || carteDepasse());
+    let visibles = lignes.length;
+    // Une ligne dépliée par l’usager reste visible.
+    while (visibles > NOMBRE_APERCU && trop() && !lignes[visibles - 1].querySelector("[aria-expanded='true']")) {
+      visibles -= 1;
+      lignes[visibles].hidden = true;
+      caches += 1;
+      montrer();
+    }
+  }
+  bouton.hidden = !tout && caches === 0;
+  if (!tout) bouton.textContent = `Voir plus (${caches})`;
+  return caches;
 }
