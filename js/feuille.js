@@ -62,6 +62,9 @@ export function brancherFeuilles(doc, { charger, echec } = {}) {
     const ouvrir = event.target.closest?.("[data-feuille-ouvrir]");
     if (ouvrir) {
       event.preventDefault();
+      // Ouvrir une feuille depuis une autre : la première se ferme, pour ne jamais en empiler deux.
+      const parent = ouvrir.closest("md-dialog, dialog.feuille");
+      if (parent && parent.id !== ouvrir.dataset.feuilleOuvrir) fermerFeuille(parent);
       ouvrirFeuille(doc, ouvrir.dataset.feuilleOuvrir, charger).then((ok) => { if (!ok) echec?.(); });
       return;
     }
