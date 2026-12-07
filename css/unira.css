@@ -7749,6 +7749,20 @@ html.dark .select-duree { --md-outlined-select-text-field-focus-outline-color: #
   html.texte-agrandi .onglet-libelle { overflow: visible; text-overflow: clip; white-space: normal; text-align: center; overflow-wrap: normal; }
 }
 
+/* Grand texte (200 %) sur un écran étroit : Quitter et Signaler gardent la première rangée, le titre et le numéro passent dessous, sur toute la largeur. */
+@media (max-width: 22.5rem) {
+  html.texte-agrandi .admin-header,
+  html.texte-agrandi .admin-header:has(#titre-sous:not([hidden])) {
+    grid-template-columns: auto minmax(0, 1fr) minmax(0, max-content);
+    grid-template-areas:
+      "retour . actions"
+      "title title title"
+      "sous sous sous";
+    row-gap: 0.25rem;
+  }
+  html.texte-agrandi .titre-sous { white-space: normal; }
+}
+
 /* Démarches : barre d’outils, cartes en grille sur toute la largeur, mode modification. */
 .demarches-barre {
   display: flex;

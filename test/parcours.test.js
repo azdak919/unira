@@ -333,3 +333,11 @@ test("grand texte (200 %) : le titre passe à la ligne et la barre du bas garde 
   assert.match(css, /html\.texte-agrandi \.barre-onglets \{ grid-auto-flow: row; grid-template-columns: repeat\(3, minmax\(0, 1fr\)\)/);
   assert.match(css, /html\.texte-agrandi \.onglet-libelle \{ overflow: visible; text-overflow: clip; white-space: normal;/);
 });
+
+test("grand texte à 320 px : Quitter et Signaler gardent leur rangée, le titre et le numéro passent dessous", () => {
+  const css = readFileSync(new URL("../css/unira.css", import.meta.url), "utf8");
+  const bloc = css.slice(css.indexOf("@media (max-width: 22.5rem) {\n  html.texte-agrandi .admin-header,"));
+  assert.match(bloc.slice(0, 600), /"retour \. actions"\s+"title title title"\s+"sous sous sous"/);
+  assert.match(bloc.slice(0, 700), /html\.texte-agrandi \.titre-sous \{ white-space: normal; \}/);
+  assert.ok(css.indexOf("@media (max-width: 22.5rem) {\n  html.texte-agrandi") < css.indexOf("/* Démarches : barre d’outils"), "le bloc Démarches reste en dernier");
+});
