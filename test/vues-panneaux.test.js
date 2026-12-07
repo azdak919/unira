@@ -10,7 +10,8 @@ const ecrans = readFileSync(new URL("../js/ecrans.js", import.meta.url), "utf8")
 const scenario = readFileSync(new URL("../data/scenario.json", import.meta.url), "utf8");
 
 test("sur ordinateur, les vues à panneaux remplissent la hauteur sous l’en-tête", () => {
-  const messages = css.slice(css.indexOf("@media (min-width: 48rem) {\n  body[data-ecran=\"messages\"] .admin-cadre"));
+  const messages = css.slice(css.indexOf("@media (min-width: 48rem) {\n  html:has(body[data-ecran=\"messages\"])"));
+  assert.match(messages, /html:has\(body\[data-ecran="messages"\]\),\s*body\[data-ecran="messages"\] \{ overflow: hidden; height: 100dvh; \}/);
   assert.match(messages, /body\[data-ecran="messages"\] \.admin-cadre \{ overflow: hidden; \}/);
   assert.match(messages, /body\[data-ecran="messages"\] \.admin-app \{/);
   assert.match(messages, /height: 100%;/);
@@ -20,7 +21,7 @@ test("sur ordinateur, les vues à panneaux remplissent la hauteur sous l’en-t�
   assert.match(messages, /min-height: 0;/);
   assert.match(messages, /height: 100%;/);
 
-  const agenda = css.slice(css.indexOf("@media (min-width: 64rem) {\n  body[data-ecran=\"agenda\"] .admin-cadre"));
+  const agenda = css.slice(css.indexOf("@media (min-width: 64rem) {\n  html:has(body[data-ecran=\"agenda\"])"));
   assert.match(agenda, /body\[data-ecran="agenda"\] \.admin-cadre \{ overflow: hidden; \}/);
   assert.match(agenda, /grid-template-rows: auto auto minmax\(0, 1fr\);/);
   assert.match(agenda, /\.agenda-colonnes \{/);
