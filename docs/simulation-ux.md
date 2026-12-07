@@ -101,7 +101,9 @@ Corrigés et fusionnés (PR #148 puis #151), vérifiés par `e2e/simulation-ux.m
 - **27** « Toujours là ? » : une phrase, « Je suis là », ni secondes ni décompte ;
 - **28** grand texte à 200 % : rien de coupé (le titre d’en-tête reste tronqué, voir plus bas).
 
-Pas dans ce lot : **12** et **18** (Démarches et mise en page du dossier côté intervenant, autres chantiers), **24** et **25** (gardés tels quels), **32** (chargement différé, refusé pour l’instant). Restent ouverts : **8**, **15**, **16**, **26**, **29**, **30**, **31**, le titre d’en-tête tronqué à 200 % et le bouton flottant du Téléphone à 320.
+Lot suivant (7 décembre 2026, heure de Toronto) : **8, 15, 16, 29, 30** (étiquettes accessibles, noms qui contiennent le texte visible), **31** (transitions de la barre du bas sans mouvement si l’utilisateur le demande), cibles de 44 px dans les Démarches de l’équipe (l’exclusion du harnais est retirée ; une case ou un bouton radio dans une étiquette compte comme la cible de l’étiquette), titre d’en-tête à 200 % et bouton Téléphone à 320. **26** ne se reproduit plus : le dossier vide affiche « Choisissez un courriel. ».
+
+Pas dans ce lot : **12** et **18** (autres chantiers), **24** et **25** (gardés tels quels), **32** (chargement différé, décision de Charles).
 
 ## Les simplifications qui auraient le plus d’effet
 
