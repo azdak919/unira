@@ -114,6 +114,99 @@
     }
   }
 
-  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", brancher);
-  else brancher();
+  /* Menu latéral repliable (grand écran) : le choix reste sur cet appareil. */
+  function brancherMenu() {
+    var cadre = document.querySelector(".cadre.avec-menu");
+    var bouton = document.querySelector("[data-replier]");
+    if (!cadre || !bouton || bouton.dataset.branche) return;
+    bouton.dataset.branche = "1";
+    bouton.hidden = false;
+    function poser(replie) {
+      cadre.classList.toggle("menu-replie", replie);
+      bouton.setAttribute("aria-expanded", replie ? "false" : "true");
+      bouton.textContent = replie ? "Afficher le menu" : "Réduire le menu";
+    }
+    var enregistre = null;
+    try { enregistre = localStorage.getItem("unira-admin-menu"); } catch (e) { /* aucun stockage */ }
+    poser(enregistre === "replie");
+    bouton.addEventListener("click", function () {
+      var replie = !cadre.classList.contains("menu-replie");
+      try { localStorage.setItem("unira-admin-menu", replie ? "replie" : "ouvert"); } catch (e) { /* pour cette visite */ }
+      poser(replie);
+    });
+  }
+
+  /* Palette de commandes : Ctrl/⌘ + K, flèches, Entrée. Sans résultat, Entrée cherche dans les comptes. */
+  function brancherPalette() {
+    var dialogue = document.getElementById("palette");
+    var saisie = document.getElementById("palette-saisie");
+    var ouvrir = document.querySelector("[data-palette]");
+    if (!dialogue || !saisie || typeof dialogue.showModal !== "function" || dialogue.dataset.branche) return;
+    dialogue.dataset.branche = "1";
+    if (ouvrir) ouvrir.hidden = false;
+    var vide = dialogue.querySelector(".palette-vide");
+    var options = Array.prototype.slice.call(dialogue.querySelectorAll("[role=option]"));
+    var courant = 0;
+    function visibles() { return options.filter(function (o) { return !o.hidden; }); }
+    function marquer() {
+      var liste = visibles();
+      if (courant >= liste.length) courant = liste.length - 1;
+      if (courant < 0) courant = 0;
+      options.forEach(function (o) { o.setAttribute("aria-selected", "false"); });
+      if (liste[courant]) {
+        liste[courant].setAttribute("aria-selected", "true");
+        liste[courant].id = "palette-choix";
+        saisie.setAttribute("aria-activedescendant", "palette-choix");
+        if (liste[courant].scrollIntoView) liste[courant].scrollIntoView({ block: "nearest" });
+      } else {
+        saisie.removeAttribute("aria-activedescendant");
+      }
+      options.forEach(function (o) { if (o.getAttribute("aria-selected") !== "true" && o.id === "palette-choix") o.removeAttribute("id"); });
+      if (vide) vide.hidden = liste.length > 0;
+    }
+    function filtrer() {
+      var texte = saisie.value.trim().toLocaleLowerCase("fr-CA");
+      options.forEach(function (o) { o.hidden = Boolean(texte) && o.textContent.toLocaleLowerCase("fr-CA").indexOf(texte) === -1; });
+      courant = 0;
+      marquer();
+    }
+    function afficher() {
+      saisie.value = "";
+      filtrer();
+      dialogue.showModal();
+      saisie.focus();
+    }
+    function aller() {
+      var choix = visibles()[courant];
+      if (choix) { location.assign(choix.querySelector("a").getAttribute("href")); return; }
+      var texte = saisie.value.trim();
+      if (texte) location.assign("/admin?onglet=comptes&q=" + encodeURIComponent(texte.slice(0, 80)));
+    }
+    if (ouvrir) ouvrir.addEventListener("click", afficher);
+    document.addEventListener("keydown", function (e) {
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && (e.key === "k" || e.key === "K")) {
+        e.preventDefault();
+        if (dialogue.open) dialogue.close(); else afficher();
+      }
+    });
+    saisie.addEventListener("input", filtrer);
+    saisie.addEventListener("keydown", function (e) {
+      if (e.key === "ArrowDown") { e.preventDefault(); courant += 1; if (courant >= visibles().length) courant = 0; marquer(); }
+      else if (e.key === "ArrowUp") { e.preventDefault(); courant -= 1; if (courant < 0) courant = visibles().length - 1; marquer(); }
+      else if (e.key === "Enter") { e.preventDefault(); aller(); }
+      else if (e.key === "Escape") { e.preventDefault(); dialogue.close(); if (ouvrir) ouvrir.focus(); }
+    });
+    dialogue.addEventListener("click", function (e) {
+      if (e.target === dialogue) dialogue.close();
+    });
+  }
+
+  function toutBrancher() {
+    brancher();
+    brancherMenu();
+    brancherPalette();
+  }
+
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", toutBrancher);
+  else toutBrancher();
 })();

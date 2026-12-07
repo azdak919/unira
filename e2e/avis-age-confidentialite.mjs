@@ -131,6 +131,17 @@ async function sansDebordement(page, largeur, nom, ou) {
   verifier(w <= largeur, `${nom} : ${ou} sans défilement horizontal (${w} px)`);
 }
 
+/* Rythme du formulaire : 0,75 rem (12 px si la racine est à 16 px), sans collage ni double espace. */
+async function verifierEcart(page, nom, ou, haut, bas, { min = 11, max = 16 } = {}) {
+  const ecart = await page.evaluate(([h, b]) => {
+    const a = document.querySelector(h)?.getBoundingClientRect();
+    const c = document.querySelector(b)?.getBoundingClientRect();
+    if (!a || !c) return null;
+    return Math.round(c.top - a.bottom);
+  }, [haut, bas]);
+  verifier(ecart != null && ecart >= min && ecart <= max, `${nom} : ${ou} écart de 0,75 rem (${ecart} px)`);
+}
+
 async function parcoursDemande(largeur, sombre, nom) {
   const ctx = await contexte(largeur, sombre);
   const page = await ctx.newPage();
@@ -151,6 +162,7 @@ async function parcoursDemande(largeur, sombre, nom) {
   verifier((await etatAssistant(page)).visibles.join() === "naissance", `${nom} : usager, la date de naissance seule`);
   verifier(/14 ans et plus/.test(await page.locator("#panneau-demande [data-etape=naissance] .notice").innerText()), `${nom} : notice d’âge à la date de naissance`);
   verifier(await page.locator("#age14-demande").evaluate((e) => !e.getClientRects().length), `${nom} : usager, pas de case d’âge en plus`);
+  await verifierEcart(page, nom, "notice et champs de naissance", "#panneau-demande [data-etape=naissance] .notice", "#panneau-demande [data-etape=naissance] .date-naissance");
   await capture(page, `${nom}-naissance`);
   await page.fill("#naissance-jour", "15");
   await page.selectOption("#naissance-mois", "6");
@@ -178,6 +190,8 @@ async function parcoursDemande(largeur, sombre, nom) {
   verifier(/url\(/.test(iconeAge), `${nom} : l’icône info de la notice est visible`);
   const etiquette = await p2.locator("#panneau-demande [data-etape=age] label").boundingBox();
   verifier(etiquette && etiquette.height >= 44, `${nom} : la case d’âge a une cible d’au moins 44 px (${Math.round(etiquette?.height || 0)})`);
+  await verifierEcart(p2, nom, "case et notice d’âge", "#panneau-demande [data-etape=age] label.choix", "#panneau-demande [data-etape=age] .notice");
+  await verifierEcart(p2, nom, "notice d’âge et navigation", "#panneau-demande [data-etape=age] .notice", "#formulaire-demande .nav-etapes");
   await sansDebordement(p2, largeur, nom, "étape d’âge");
   await capture(p2, `${nom}-age`);
   await suivant(p2);
@@ -218,10 +232,31 @@ async function pageOubli(largeur, sombre, nom) {
   const page = await ctx.newPage();
   const reponse = await page.goto(`${ORIGINE}/connexion/oubli`, { waitUntil: "load" });
   verifier(reponse.status() === 200, `${nom} : /connexion/oubli se lit sans session`);
-  verifier(await page.locator(".notice").count() >= 1, `${nom} : notice sur mot de passe oublié`);
+  verifier(await page.locator(".notice").count() === 2, `${nom} : deux notices sur mot de passe oublié`);
+  await verifierEcart(page, nom, "notice et champ courriel", "main .notice", "form label.champ");
+  await verifierEcart(page, nom, "bouton et seconde notice", "form button[type=submit]", "form + .notice");
   await sansDebordement(page, largeur, nom, "/connexion/oubli");
   await capture(page, `${nom}-oubli`);
   await ctx.close();
+}
+
+async function pagesNotices(largeur, sombre, nom) {
+  for (const [chemin, court, selecteur] of [
+    ["/connexion/aide", "aide", "main .notice"],
+    ["/connexion/code-comptoir", "code-comptoir", "main .notice"],
+    ["/connexion?acces=admin", "acces-admin", ".notice.acces-secours"],
+  ]) {
+    const ctx = await contexte(largeur, sombre);
+    const page = await ctx.newPage();
+    const reponse = await page.goto(`${ORIGINE}${chemin}`, { waitUntil: "load" });
+    verifier(reponse.ok(), `${nom} : ${chemin} se lit`);
+    verifier(await page.locator(selecteur).count() >= 1, `${nom} : notice sur ${court}`);
+    const suivant = court === "acces-admin" ? "#formulaire-connexion label.champ" : "main form";
+    await verifierEcart(page, nom, `notice et suite sur ${court}`, selecteur, suivant);
+    await sansDebordement(page, largeur, nom, chemin);
+    await capture(page, `${nom}-${court}`);
+    await ctx.close();
+  }
 }
 
 try {
@@ -229,6 +264,7 @@ try {
     await parcoursDemande(largeur, sombre, nom);
     await pagesPubliques(largeur, sombre, nom);
     await pageOubli(largeur, sombre, nom);
+    await pagesNotices(largeur, sombre, nom);
   }
 } finally {
   await navigateur.close();

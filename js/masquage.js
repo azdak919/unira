@@ -17,9 +17,8 @@ export const SELECTEURS_PRIVES = [
   ".courriel-quand", ".courriel-entete", ".origine-courriel", ".bulles", ".fil",
   ".vocal-transcription", ".vocal-entete", ".passage-inaudible", ".mot-incertain",
   ".conversations-colonne", ".messagerie-cadre", ".telephone-corps", ".tel-mon-numero",
-  // Documents, courrier, pièces d’identité, notes, signature.
+  // Documents, courrier, pièces d’identité, signature.
   ".liste-docs", ".liste-preuves", ".liste-plis", ".pieces-jointes", ".vignette", ".vignette-cadre",
-  ".note-lecture", ".note-editeur", ".notes-liste", ".notes-detail", ".note-privee",
   ".identite-apercus", ".identite-qr", ".qr-code", ".recuperation-corps", ".numero-carte",
   // Personnes, numéros, adresses, rendez-vous.
   ".nom-lien", ".zone-usager", ".zones-usager", ".grille-usagers", ".puce-contact", ".pastilles-contacts",

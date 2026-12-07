@@ -34,7 +34,6 @@ const ROUTES_COMPLETES = [
   "#/membre/messages/textos",
   "#/membre/papiers",
   "#/membre/agenda",
-  "#/membre/notes",
   "#/membre/acces",
   "#/membre/pres",
   "#/membre/support",

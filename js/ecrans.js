@@ -1,5 +1,5 @@
 /* Démo Unira — AGPL-3.0-or-later. Copyright (C) 2026 Charles Tison.
-   Fragments d’interface : courriel, messagerie, notes, partage. */
+   Fragments d’interface : courriel, messagerie, partage. */
 
 import { echapper, extrait, formaterAdresse, formaterDateCourte, formaterDateLongue, formaterHeure, formaterMoment, htmlEtiquetteConfiance, typographierHtml } from "./texte.js";
 import { htmlTranscription } from "./boite-vocale.js";
@@ -708,43 +708,6 @@ export function htmlMessagerie(personne, etat) {
   }
   const ouvert = Boolean(active || nouveau);
   return `<div class="messagerie-cadre"><div class="messagerie-app${ouvert ? " est-lecture" : ""}"><div class="conversations-colonne"><div class="messagerie-outils"><button type="button" class="btn primary" data-nouveau-texto aria-pressed="${nouveau ? "true" : "false"}">Nouveau message</button></div><ul class="conversations" aria-label="Conversations">${lignes || `<li><p class="empty-state">Aucun message.</p></li>`}</ul></div><div class="fil-zone">${fil}</div></div></div>`;
-}
-
-const CONTEXTES_NOTE = {
-  "note-rappel": "À apporter à la convocation de la Clinique du Quai.",
-  "note-logement": "Dossier transmis à l’office. Aucune offre confirmée.",
-  "note-suivi": "Rencontre à la Maison des Berges, bureau 2.",
-};
-
-function contexteNote(note) {
-  const texte = note?.contexte || CONTEXTES_NOTE[note?.id] || "";
-  if (!texte) return "";
-  return `<p class="meta note-contexte">${echapper(texte)}</p>`;
-}
-
-export function htmlNotes({ personne, role, notes, privees, recherche, selection, brouillon, choixPersonne }) {
-  const question = String(recherche || "").trim().toLocaleLowerCase("fr");
-  const visibles = notes.filter((note) => {
-    if (!question) return true;
-    return `${note.titre} ${note.texte}`.toLocaleLowerCase("fr").includes(question);
-  });
-  const lignes = visibles.map((note) => `<li><button type="button" class="note-ligne${note.id === selection ? " active" : ""}" data-note="${echapper(note.id)}" aria-pressed="${note.id === selection ? "true" : "false"}"><strong>${echapper(note.titre || "Sans titre")}${note.epingle ? " · Épinglée" : ""}</strong><small>${echapper(formaterMoment(note.date, note.heure))}${note.categorie ? ` · ${echapper(note.categorie)}` : ""}</small><span>${echapper(extrait(note.texte, 80))}</span></button></li>`).join("");
-  const caches = role === "intervenant"
-    ? privees.map((note) => `<li class="note-privee"><span>Note privée · ${echapper(formaterMoment(note.date, note.heure))}</span><button type="button" class="btn" data-demander-acces="note" data-element-id="${echapper(note.id)}" data-personne="${echapper(personne.id)}">Demander l’accès</button></li>`).join("")
-    : "";
-  const note = notes.find((item) => item.id === selection) || null;
-  const lectureSeule = role === "intervenant" && note && note.auteur !== "intervenant";
-  const titre = brouillon ? "" : (note?.titre || "");
-  const texte = brouillon ? "" : (note?.texte || "");
-  const partage = role === "membre" && note && !brouillon ? htmlControlesPartage(personne, note, "note") : "";
-  const badge = lectureSeule ? htmlBadgesPartage(personne, note) : "";
-  const actions = lectureSeule || (!note && !brouillon)
-    ? ""
-    : `<div class="actions">${note && !brouillon ? `<button type="button" class="btn" data-epingler-note="${echapper(note.id)}" data-epingle="${note.epingle ? "non" : "oui"}">${note.epingle ? "Désépingler" : "Épingler"}</button><button type="button" class="btn" data-supprimer-note="${echapper(note.id)}">Supprimer</button>` : ""}<button class="btn primary" type="submit">Enregistrer</button></div>`;
-  const editeur = lectureSeule
-    ? `<article class="note-lecture"><h2>${echapper(note.titre || "Sans titre")}</h2>${badge}${contexteNote(note)}<p class="texte-libre">${echapper(note.texte)}</p><p class="meta">${echapper(formaterMoment(note.date, note.heure))}</p></article>`
-    : `<form class="note-editeur" data-action="note" novalidate ${SANS_GESTIONNAIRE}><input type="hidden" name="id" value="${brouillon ? "" : echapper(note?.id || "")}">${htmlCases({ nom: "categorie", legende: "Catégorie", options: CHOIX.notes })}${contexteNote(note)}<div class="field"><label for="note-titre">Titre <span class="meta">(facultatif)</span></label><input id="note-titre" name="titre" maxlength="120" value="${echapper(titre)}" ${SANS_GESTIONNAIRE}></div><div class="field"><label for="note-texte">Texte</label><textarea id="note-texte" name="texte" maxlength="4000" ${SANS_GESTIONNAIRE}>${echapper(texte)}</textarea><span class="field-error" id="erreur-note" hidden></span></div>${partage}${actions}</form>`;
-  return `<div class="notes-app"><div class="notes-liste">${choixPersonne || ""}<div class="notes-outils"><label class="sr-only" for="recherche-notes">Rechercher</label><input id="recherche-notes" type="search" value="${echapper(recherche || "")}" placeholder="Rechercher" ${SANS_GESTIONNAIRE}><button type="button" class="btn primary" data-nouvelle-note>Nouvelle note</button></div><ul>${lignes}${caches || (!lignes ? `<li><p class="empty-state">Aucune note.</p></li>` : "")}</ul></div><div class="notes-detail">${note || brouillon ? editeur : `<p class="empty-state">Choisissez une note.</p>`}</div></div>`;
 }
 
 export function htmlPlanifier(role, personneId = "") {

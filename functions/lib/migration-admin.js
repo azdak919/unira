@@ -50,6 +50,12 @@ export const ENONCES_ADMIN = [
 )`,
   // Qui a fait l’action d’administration : nom du compte administrateur, ou « Accès de secours ».
   `ALTER TABLE journal_activite ADD COLUMN auteur TEXT`,
+  `CREATE TABLE IF NOT EXISTS reglages_cycle (
+  organisme TEXT PRIMARY KEY,
+  rappel_jours INTEGER NOT NULL,
+  desactivation_jours INTEGER NOT NULL,
+  archivage_mois INTEGER NOT NULL
+)`,
 ];
 
 const MODES = new WeakMap();

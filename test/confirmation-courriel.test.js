@@ -580,3 +580,166 @@ for (const mode of ["memoire", "d1"]) {
     assert.ok(entree.lieu && !/connexion\?/.test(entree.lieu), `connexion acceptée (${entree.lieu} ${entree.statut})`);
   });
 }
+
+/* Administration : cadre (menu, fil d’Ariane, palette) et expiration de la session. */
+test("administration : 15 minutes sans activité ferment la session de secours, l’activité la prolonge, 8 h au plus", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: 1_800_000_000_000 });
+  const env = milieu();
+  const nav = navigateur(env);
+  await ouvrirAdmin(env, nav);
+  const MIN = 60 * 1000;
+  t.mock.timers.tick(10 * MIN);
+  assert.equal((await nav.appel("/admin")).statut, 200);
+  t.mock.timers.tick(10 * MIN);
+  assert.equal((await nav.appel("/admin")).statut, 200, "prolongée par l’activité");
+  t.mock.timers.tick(16 * MIN);
+  const expiree = await nav.appel("/admin");
+  assert.equal(expiree.lieu, "/connexion?acces=admin&session=expiree");
+  assert.ok(expiree.reponse.headers.getSetCookie().some((c) => /Max-Age=0/.test(c)), "cookie effacé");
+  assert.match((await nav.appel("/connexion?acces=admin&session=expiree")).texte, /déconnecté pour protéger vos informations/);
+
+  // Plafond de 8 heures, même avec de l’activité.
+  await ouvrirAdmin(env, nav);
+  let minutes = 0;
+  let lieu = null;
+  while (minutes < 9 * 60 && !lieu) {
+    t.mock.timers.tick(14 * MIN);
+    minutes += 14;
+    lieu = (await nav.appel("/admin")).lieu;
+  }
+  assert.equal(lieu, "/connexion?acces=admin&session=expiree");
+  assert.ok(minutes > 8 * 60 && minutes <= 8 * 60 + 14, `fermée à ${minutes} min`);
+});
+
+for (const mode of ["memoire", "d1"]) {
+  test(`[${mode}] administration ouverte par un compte : elle se ferme avec la session du compte`, async (t) => {
+    t.mock.timers.enable({ apis: ["Date"], now: 1_800_000_000_000 });
+    const { envois, effectuer } = boite();
+    const db = mode === "d1" ? new DatabaseSync(":memory:") : null;
+    const env = milieu({ ...(db ? { UNIRA_DB: emballerSqlite(db) } : {}), RESEND_API_KEY: "cle-de-test" });
+    const nav = navigateur(env, effectuer);
+    const { compte, cle } = await demander(env, nav, { identifiant: "samir@exemple.ca" });
+    await nav.appel("/confirmer-courriel", { method: "POST", champs: { jeton: lienDans(envois[envois.length - 1].corps.text) } });
+    const stockage = creerStockage(env);
+    await stockage.decider(compte.id, "approuve", Date.now());
+    await stockage.fixerAdmin(compte.id, true);
+    t.mock.timers.tick(30_000);
+    const sel = (await stockage.parId(compte.id)).sel;
+    await nav.appel("/connexion", { method: "POST", champs: { identifiant: "samir@exemple.ca", empreinte: await deriver(MOT, sel), derivation: "pbkdf2", espace: "intervenant", altcha: await solutionCaptcha(env) } });
+    await nav.appel("/connexion/code", { method: "POST", champs: { code: await codePour(cle) } });
+    assert.equal((await nav.appel("/admin")).lieu, "/admin", "cookie d’administration émis");
+    const page = await nav.appel("/admin");
+    assert.equal(page.statut, 200);
+    assert.match(page.texte, /<nav class="ariane" aria-label="Fil d’Ariane"><ol><li><a href="\/admin">Administration<\/a><\/li><li aria-current="page">Comptes<\/li><\/ol><\/nav>/);
+    assert.match(page.texte, /<dialog class="palette" id="palette"/);
+    assert.match(page.texte, /data-replier/);
+    // Chaque commande de la palette mène à un volet réel.
+    for (const [, lien] of page.texte.matchAll(/<li role="option"[^>]*><a href="([^"]+)"/g)) {
+      assert.match(lien.replaceAll("&amp;", "&"), /^\/admin\?onglet=(comptes|liens|journal|audit|signalements|reglages)(&|$)/);
+    }
+    // Déconnexion du compte : l’administration se ferme aussi.
+    await nav.appel("/deconnexion", { method: "POST" });
+    assert.equal((await nav.appel("/admin")).lieu, "/connexion?session=expiree");
+  });
+}
+
+/* Journal d’audit de l’administration. */
+import { lireAudit, noterAudit, CONSERVATION_AUDIT_MS } from "../functions/lib/audit.js";
+
+for (const mode of ["memoire", "d1"]) {
+  const fabrique = () => {
+    const db = mode === "d1" ? new DatabaseSync(":memory:") : null;
+    return { env: milieu({ ...(db ? { UNIRA_DB: emballerSqlite(db) } : {}), RESEND_API_KEY: "cle-de-test" }), db };
+  };
+
+  test(`[${mode}] audit : avant et après de chaque action, filtres, pages, CSV, effacement à la suppression`, async (t) => {
+    t.mock.timers.enable({ apis: ["Date"], now: 1_800_000_000_000 });
+    const { envois, effectuer } = boite();
+    const { env, db } = fabrique();
+    const nav = navigateur(env, effectuer);
+    const { compte } = await demander(env, nav, { identifiant: "samir@exemple.ca" });
+    await nav.appel("/confirmer-courriel", { method: "POST", champs: { jeton: lienDans(envois[envois.length - 1].corps.text) } });
+    const admin = navigateur(env, effectuer);
+    const jeton = await ouvrirAdmin(env, admin);
+    const agir = async (champs) => { t.mock.timers.tick(1000); return admin.appel("/admin", { method: "POST", champs: { jeton, ...champs } }); };
+    await agir({ onglet: "comptes", action: "approuver", id: compte.id });
+    await agir({ onglet: "comptes", action: "role", id: compte.id, role: "organisme" });
+    await agir({ onglet: "reglages", action: "enregistrer_reglages", inscriptions_ouvertes: "1", module_messagerie: "1", module_documents: "1", module_demandes: "1" });
+    await agir({ onglet: "liens", action: "creer_lien", duree: "4", libelle: "=SOMME(1;2)", espace: "membre" });
+    // Une action refusée ne laisse aucune trace.
+    await agir({ onglet: "comptes", action: "refuser", id: compte.id });
+
+    const page = await admin.appel("/admin?onglet=audit");
+    assert.equal(page.statut, 200);
+    const texte = page.texte;
+    assert.match(texte, /4 modifications · conservées 12 mois/);
+    assert.match(texte, /Compte approuvé/);
+    assert.match(texte, /<dt>Statut<\/dt><dd><span class="avant">En attente<\/span> → <span class="apres">Approuvé<\/span><\/dd>/);
+    assert.match(texte, /<dt>Rôle<\/dt><dd><span class="avant">[^<]+<\/span> → <span class="apres">[^<]+<\/span><\/dd>/);
+    assert.match(texte, /<dt>Module Formulaires<\/dt><dd><span class="avant">oui<\/span> → <span class="apres">non<\/span><\/dd>/);
+    assert.match(texte, /Lien temporaire créé/);
+    assert.match(texte, /Accès de secours/);
+    assert.doesNotMatch(texte, /passe_hmac|totp_secret|codes_secours|sel"/);
+
+    // Filtre par action.
+    const filtre = await admin.appel("/admin?onglet=audit&action=role");
+    assert.match(filtre.texte, /1 modification pour ces filtres/);
+    assert.match(filtre.texte, /Effacer les filtres/);
+    assert.match((await admin.appel("/admin?onglet=audit&action=inconnue")).texte, /4 modifications/, "filtre inconnu ignoré");
+    const vide = await admin.appel("/admin?onglet=audit&du=2099-01-01");
+    assert.match(vide.texte, /Aucune modification ne correspond/);
+
+    // Export CSV : en-têtes, BOM, aucune formule exécutable.
+    const csv = await admin.appel("/admin?onglet=audit&format=csv");
+    assert.equal(csv.statut, 200);
+    assert.match(csv.reponse.headers.get("content-type"), /text\/csv/);
+    assert.match(csv.reponse.headers.get("content-disposition"), /attachment; filename="audit-unira-\d{4}-\d{2}-\d{2}\.csv"/);
+    assert.match(csv.texte, /^\ufeff?Date,Auteur,Action/);
+    assert.match(csv.texte, /'=SOMME\(1;2\)/);
+    assert.doesNotMatch(csv.texte, /,=SOMME/);
+    // Sans session : pas d’export.
+    assert.match(String((await navigateur(env).appel("/admin?onglet=audit&format=csv")).lieu), /^\/connexion/);
+
+    // Pagination : 30 liens de plus → 2 pages.
+    for (let i = 0; i < 30; i += 1) await agir({ onglet: "liens", action: "creer_lien", duree: "4", libelle: `Lien ${i}`, espace: "membre" });
+    const p1 = await admin.appel("/admin?onglet=audit");
+    assert.match(p1.texte, /Page 1 sur 2/);
+    assert.equal((p1.texte.match(/<tr>/g) || []).length, 26, "25 lignes et l’en-tête");
+    const p2 = await admin.appel("/admin?onglet=audit&page=2");
+    assert.match(p2.texte, /Page 2 sur 2/);
+    assert.match((await admin.appel("/admin?onglet=audit&page=99")).texte, /Page 2 sur 2/, "page hors limite ramenée");
+
+    // Suppression : le nom et le courriel disparaissent de l’audit.
+    await agir({ onglet: "comptes", action: "revoquer", id: compte.id });
+    await agir({ onglet: "comptes", action: "supprimer_compte", id: compte.id });
+    const apres = (await admin.appel("/admin?onglet=audit&entite=compte")).texte + (await admin.appel("/admin?onglet=audit&format=csv&entite=compte")).texte;
+    assert.doesNotMatch(apres, /samir@exemple\.ca|Samir Benali/);
+    assert.match(apres, /Compte supprimé/);
+    if (db && db.prepare("SELECT name FROM sqlite_master WHERE name = 'audit_admin'").get()) {
+      assert.doesNotMatch(JSON.stringify(db.prepare("SELECT * FROM audit_admin").all()), /samir@exemple\.ca|Samir Benali/);
+    }
+  });
+
+  test(`[${mode}] audit : conservation de 12 mois`, async (t) => {
+    t.mock.timers.enable({ apis: ["Date"], now: 1_800_000_000_000 });
+    const { env, db } = fabrique();
+    await creerStockage(env).lister();
+    await noterAudit(env, { auteur: "A", action: "revoquer_lien", entite: "lien", entiteId: "x", avant: { etat: "Actif" }, apres: { etat: "Révoqué" } });
+    t.mock.timers.tick(CONSERVATION_AUDIT_MS + 1000);
+    await noterAudit(env, { auteur: "B", action: "revoquer_lien", entite: "lien", entiteId: "y", avant: { etat: "Actif" }, apres: { etat: "Révoqué" } });
+    const resultat = await lireAudit(env, new URLSearchParams());
+    assert.equal(resultat.total, 1);
+    assert.equal(resultat.lignes[0].auteur, "B");
+    if (db) assert.equal(db.prepare("SELECT COUNT(*) AS n FROM audit_admin").get().n, 1, "vraie table D1");
+    // Filtres et pages en SQL.
+    for (let i = 0; i < 30; i += 1) await noterAudit(env, { auteur: i % 2 ? "C" : "D", action: "creer_lien", entite: "lien", entiteId: `l${i}`, apres: { etat: "Actif" } });
+    const c = await lireAudit(env, new URLSearchParams({ auteur: "C", page: "1" }));
+    assert.equal(c.total, 15);
+    const p2 = await lireAudit(env, new URLSearchParams({ page: "2" }));
+    assert.equal(p2.pages, 2);
+    assert.equal(p2.lignes.length, 6);
+    assert.deepEqual(p2.auteurs, ["B", "C", "D"]);
+    // Rien ne change : rien n’est noté.
+    assert.equal(await noterAudit(env, { auteur: "C", action: "role", entite: "compte", avant: { role: "X" }, apres: { role: "X" } }), false);
+  });
+}

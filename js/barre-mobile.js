@@ -24,7 +24,6 @@ const LIBELLES_COURTS = {
   papiers: "Documents",
   tableau: "Usagers",
   agenda: "Agenda",
-  notes: "Notes",
   demarches: "Démarches",
   perte: "Perte ou vol",
   formulaires: "Formulaires",

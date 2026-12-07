@@ -132,18 +132,16 @@ import {
 } from "./store.js";
 import {
   REGLAGES_CYCLE_DEFAUT,
-  comptesFacturables,
   compteModifiable,
   etapeCycleVie,
   normaliserReglages,
   noterActionEquipe,
   noterConnexion,
 } from "./cycle-vie.js";
-import { htmlAvis, htmlCompteSuspendu, htmlEtapeConfiance, htmlReglagesCycle, htmlZoneCompte, pastilleCycle } from "./cycle-vie-ui.js";
+import { htmlAvis, htmlCompteSuspendu, htmlEtapeConfiance, htmlZoneCompte, pastilleCycle } from "./cycle-vie-ui.js";
 import { htmlAttestation, htmlAttestationResidence, renduAttestation, renduAttestationResidence, renduSpecimen } from "./specimens.js";
 import * as pdfjs from "../vendor/pdfjs/pdf.min.js";
 import {
-  ajouterNote,
   ajouterPieceIdentite,
   assurerConversations,
   dernierMessage,
@@ -161,7 +159,6 @@ import {
   demandesEnAttente,
   envoyerMessageTexte,
   preparerConversation,
-  epinglerNote,
   estPartageEquipe,
   jetonValide,
   marquerConversationLue,
@@ -169,13 +166,9 @@ import {
   marquerCourrielNonLu,
   placerCorbeille,
   marquerNotificationLue,
-  modifierNote,
-  notesPourRole,
-  notesPrivees,
   notificationsEquipe,
   reglerPartageElement,
   repondreDemandeElement,
-  supprimerNote,
   texteDecompte,
 } from "./boite.js";
 import {
@@ -185,7 +178,6 @@ import {
   htmlDemandes,
   htmlIdentite,
   htmlMessagerie,
-  htmlNotes,
   htmlNotifications,
   htmlPlanifier,
   htmlBadgesPartage,
@@ -335,7 +327,7 @@ import { SANS_GESTIONNAIRE, appliquerAuxChamps, appliquerAuDocument } from "./ge
 pdfjs.GlobalWorkerOptions.workerSrc = new URL("../vendor/pdfjs/pdf.worker.min.js", import.meta.url).href;
 const POLICE_PDF = new URL("../vendor/pdfjs/standard_fonts/", import.meta.url).href;
 
-const VUES_MEMBRE = ["accueil", "messages", "papiers", "agenda", "parcours", "notes", "acces", "pres", "support"];
+const VUES_MEMBRE = ["accueil", "messages", "papiers", "agenda", "parcours", "acces", "pres", "support"];
 const VUES_INTERVENANT = ["tableau", "personnes", "formulaires", "support", "parcours"];
 
 // Données personnelles : localStorage dans l’application installée, sessionStorage dans un
@@ -356,7 +348,6 @@ const ICONES = {
   personnes: '<path d="M16 20v-1.5a3.5 3.5 0 0 0-3.5-3.5h-5A3.5 3.5 0 0 0 4 18.5V20"/><circle cx="9.5" cy="8" r="3"/>',
   demarches: '<path d="M8 6h12M8 12h12M8 18h12"/><path d="m4 6 .8.8L6.5 5M4 12l.8.8L6.5 11M4 18l.8.8L6.5 17"/>',
   agenda: '<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M8 3v4M16 3v4M4 10h16"/>',
-  notes: '<path d="M6 3h9l3 3v15H6z"/><path d="M15 3v4h4M8 11h8M8 15h5"/>',
   acces: '<g transform="translate(12,12) rotate(-45) scale(0.92) translate(-12,-12)"><path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z"/><circle cx="16.5" cy="7.5" r=".5" fill="currentColor"/></g>',
   perte: '<path d="M12 4 3 19h18z"/><path d="M12 10v4M12 16h.01"/>',
   pres: '<path d="M12 21s7-6.2 7-11a7 7 0 1 0-14 0c0 4.8 7 11 7 11z"/><circle cx="12" cy="10" r="2.2"/>',
@@ -385,7 +376,6 @@ const NAV = {
     ["telephone", "Téléphone", "telephone", "messages/telephone"],
     ["papiers", "Courrier et documents", "papiers"],
     ["parcours", "Mon parcours", "parcours"],
-    ["notes", "Notes", "notes"],
     ["acces", "Accès", "acces"],
     ["pres", "Près d’ici", "pres"],
     ["support", "Support", "support"],
@@ -448,7 +438,6 @@ let minuterieEffacer = 0;
 let intervalleEffacer = 0;
 let ignorerClicApresEffacerLong = false;
 let focusDiffere = "";
-let notesUi = { recherche: "", selection: "", brouillon: false, personne: "" };
 // Le coffre-fort redemande le mot de passe à chaque entrée, des deux côtés ; rien n’est gardé hors de la mémoire.
 // coffreOuvert vaut "", "membre" ou "intervenant" : le côté qui l’a ouvert.
 let coffreOuvert = "";
@@ -543,6 +532,7 @@ function membreDemo() {
 }
 
 function normaliserRoute(role, vue, reste) {
+  if (vue === "notes") return { vue: role === "intervenant" ? "tableau" : "accueil", sous: null, id: null };
   if (vue === "rendezvous") return { vue: "agenda", sous: null, id: null };
   if (role === "membre") {
     if (vue === "courriel") return { vue: "messages", sous: "courriel", id: reste[0] || null };
@@ -614,7 +604,7 @@ function vueCorrespondante(roleCible, route) {
   if (route.vue === "formulaires") return "papiers/formulaires";
   if (route.vue === "papiers" && route.sous === "formulaires" && roleCible === "intervenant") return "formulaires";
   if (roleCible === "intervenant" && !["support", "formulaires"].includes(route.vue)) return "tableau";
-  if (route.vue === "agenda" || route.vue === "acces" || route.vue === "pres" || route.vue === "notes") return route.vue;
+  if (route.vue === "agenda" || route.vue === "acces" || route.vue === "pres") return route.vue;
   if (route.vue === "support") {
     if (roleCible === "membre") {
       const visible = route.sous && billetVisiblePour(personnes, route.sous, "membre", scenario.membreDemo);
@@ -1524,7 +1514,6 @@ function vueEntreeUsagers() {
     </div>
     ${formulaireAjoutUsager()}
     ${htmlListeUsagers()}
-    ${htmlReglagesCycle({ organisme: scenario.organisme.nom, reglages: reglagesCyclePour(reglagesCycle, { organismeCreateur: scenario.organisme.nom }), facturables: comptesFacturables(personnes), total: personnes.length })}
   </div>`;
 }
 
@@ -2640,35 +2629,6 @@ function vuePapiers(role, sous, cible = null) {
   return blocSegments({ libelle: "Courrier et documents", onglets, actif: courant, panneauId: "panneau-papiers" }, corps);
 }
 
-function vueNotes(role) {
-  const personne = role === "membre"
-    ? membreDemo()
-    : trouverPersonne(personnes, notesUi.personne || scenario.membreDemo) || personnes[0];
-  if (role === "intervenant" && personne) notesUi.personne = personne.id;
-  const notes = personne && (role === "membre" || autorise(personne, "notes")) ? notesPourRole(personne, role) : [];
-  const privees = role === "intervenant" && personne ? notesPrivees(personne) : [];
-  const choix = role === "intervenant"
-    ? `<div class="field"><label for="notes-personne">Personne</label><select id="notes-personne" ${SANS_GESTIONNAIRE}>${personnes.map((item) => `<option value="${echapper(item.id)}"${item.id === personne?.id ? " selected" : ""}>${echapper(nomComplet(item))}</option>`).join("")}</select></div>`
-    : "";
-  const demandes = role === "membre" && personne ? htmlDemandes(personne, "note", icone) : "";
-  const notifications = role === "intervenant"
-    ? htmlNotifications(notificationsEquipe(personnes), (id) => {
-      const qui = trouverPersonne(personnes, id);
-      return qui ? nomComplet(qui) : "";
-    })
-    : "";
-  return `${notifications}${demandes}${personne ? htmlNotes({
-    personne,
-    role,
-    notes,
-    privees,
-    recherche: notesUi.recherche,
-    selection: notesUi.brouillon ? "" : notesUi.selection,
-    brouillon: notesUi.brouillon,
-    choixPersonne: choix,
-  }) : ""}`;
-}
-
 // Petit écran : l’en-tête fait office de barre d’application. Nouveau message et conversation portent leur propre titre.
 function titreMobileTextos(route) {
   if (route.role !== "membre" || route.vue !== "messages" || route.sous !== "textos" || !route.id || !telephoneMateriel()) return "";
@@ -2705,7 +2665,6 @@ function titreDe(route) {
       papiers: "Courrier et documents",
       agenda: "Agenda",
       parcours: route.sous === "echelle" ? "Sur quoi repose cette échelle" : "Mon parcours",
-      notes: "Notes",
       acces: route.sous === "signer" ? "Lire et signer" : route.sous === "journal" ? "Journal" : "Accès",
       pres: "Près d’ici",
       support: route.sous === "nouvelle" ? "Poser une question" : route.sous && billetVisiblePour(personnes, route.sous, "membre", membreDemo().id) ? `Demande ${route.sous}` : "Support",
@@ -2740,7 +2699,6 @@ function corpsDe(route) {
     if (route.vue === "papiers") return vuePapiers("membre", route.sous);
     if (route.vue === "agenda") return vueAgendaMembre();
     if (route.vue === "parcours") return route.sous === "echelle" ? htmlEchelle("#/membre/parcours") : vueParcoursMembre(personne);
-    if (route.vue === "notes") return vueNotes("membre");
     if (route.vue === "acces") return vueAccesMembre(personne);
     if (route.vue === "pres") return vuePres("membre");
     if (route.vue === "support") return vueSupport("membre");
@@ -3241,7 +3199,6 @@ function lecturesDeLaRoute(route) {
     if (route.sous === "courrier") return tous("courrier");
   }
   if (route.vue === "agenda") return tous("agenda");
-  if (route.vue === "notes") return [[notesUi.personne || scenario.membreDemo, "notes"]];
   return [];
 }
 
@@ -3414,7 +3371,7 @@ function enregistrerBrouillonCourant() {
   return resultat;
 }
 
-/* ---------- Brouillons de saisie : notes, textos, Support (voir brouillons-saisie.js) ---------- */
+/* ---------- Brouillons de saisie : textos, Support (voir brouillons-saisie.js) ---------- */
 
 function formulairesSaisie() {
   return [...document.querySelectorAll("#admin-main form[data-action]")].filter((form) => CHAMPS_SAISIE[form.dataset.action]);
@@ -3441,13 +3398,13 @@ function etatSaisie(form, cle, texte) {
   etat.innerHTML = `${echapper(texte)} <button type="button" class="lien-texte" data-effacer-saisie="${echapper(cle)}">Effacer le brouillon</button>`;
 }
 
-// Garde ce qui est tapé dans les notes, les textos et le Support. Appelé à la frappe (avec un
+// Garde ce qui est tapé dans les textos et le Support. Appelé à la frappe (avec un
 // court délai), avant chaque changement d’écran, et avant toute déconnexion.
 function garderSaisies() {
   if (!scenario || posteOublie) return;
   const role = lireRoute().role;
   for (const form of formulairesSaisie()) {
-    // Seulement ce qui a été tapé : une note existante ouverte sans changement n’est pas un brouillon.
+    // Seulement ce qui a été tapé : un message ouvert sans changement n’est pas un brouillon.
     if (form.dataset.envoye || !form.dataset.modifie) continue;
     const cle = cleDeFormulaire(form, role);
     const resultat = garderBrouillon(stockage, cle, form.dataset.action, champsDe(form), heureMaintenant());
@@ -4541,36 +4498,6 @@ function gererClicInterface(event) {
     toast("Pièce ajoutée au coffre-fort. Jeton détruit.");
     return true;
   }
-  if (event.target.closest("[data-nouvelle-note]")) {
-    notesUi.brouillon = true;
-    notesUi.selection = "";
-    afficher();
-    document.getElementById("note-titre")?.focus();
-    return true;
-  }
-  const note = event.target.closest("[data-note]");
-  if (note) {
-    notesUi.selection = note.dataset.note;
-    notesUi.brouillon = false;
-    afficher();
-    return true;
-  }
-  const epingle = event.target.closest("[data-epingler-note]");
-  if (epingle) {
-    epinglerNote(personnes, epingle.dataset.epinglerNote, epingle.dataset.epingle === "oui", lireRoute().role);
-    sauvegarder();
-    afficher();
-    return true;
-  }
-  const suppression = event.target.closest("[data-supprimer-note]");
-  if (suppression) {
-    supprimerNote(personnes, suppression.dataset.supprimerNote, lireRoute().role);
-    notesUi.selection = "";
-    sauvegarder();
-    afficher();
-    toast("Note supprimée.");
-    return true;
-  }
   const demande = event.target.closest("[data-demander-acces]");
   if (demande) {
     const resultat = demanderAccesElement(personnes, demande.dataset.personne || scenario.membreDemo, {
@@ -5283,13 +5210,6 @@ function onChangement(event) {
     sauvegarder();
     return;
   }
-  if (event.target.id === "notes-personne") {
-    notesUi.personne = event.target.value;
-    notesUi.selection = "";
-    notesUi.brouillon = false;
-    afficher();
-    return;
-  }
   if (event.target.matches("input[type=file]")) {
     const nom = event.target.files?.[0]?.name;
     const zone = event.target.closest(".choix-fichier")?.querySelector("[data-nom-fichier]");
@@ -5679,7 +5599,7 @@ function envoyerParcours(form, donnees, moment) {
   }
 }
 
-const ACTIONS_CYCLE = ["personne-confiance", "pause-compte", "restaurer-compte", "reglages-cycle"];
+const ACTIONS_CYCLE = ["personne-confiance", "pause-compte", "restaurer-compte"];
 
 function onEnvoyer(event) {
   const form = event.target;
@@ -5866,19 +5786,6 @@ function onEnvoyer(event) {
     toast("Compte restauré.");
     return;
   }
-  if (form.dataset.action === "reglages-cycle") {
-    const organisme = String(donnees.get("organisme") || scenario.organisme.nom);
-    reglagesCycle = { ...reglagesCycle, [organisme]: normaliserReglages({
-      rappelJours: donnees.get("rappelJours"),
-      desactivationJours: donnees.get("desactivationJours"),
-      archivageMois: donnees.get("archivageMois"),
-    }) };
-    ecrireReglagesCycle();
-    evaluerCycle(true);
-    afficher({ focus: "reglages-cycle" });
-    toast("Délais enregistrés.");
-    return;
-  }
   if (form.dataset.action === "deuxieme-cle") {
     const personneId = String(donnees.get("personne") || "");
     const resultat = poserDeuxiemeCle(personnes, personneId, {
@@ -6033,33 +5940,6 @@ function onEnvoyer(event) {
     sauvegarder();
     afficher({ focus: "texte-message" });
     if (!telephoneMateriel()) toast("Message envoyé."); // petit écran : la bulle suffit
-    return;
-  }
-  if (form.dataset.action === "note") {
-    const route = lireRoute();
-    const personneId = route.role === "intervenant"
-      ? (notesUi.personne || String(donnees.get("personne") || scenario.membreDemo))
-      : scenario.membreDemo;
-    const id = String(donnees.get("id") || "");
-    const choix = choixOuVide(donnees, "categorie", CHOIX.notes);
-    if (choix.erreur === "precision") {
-      montrerErreur(form, "Précisez la catégorie.", "[name=categorie-precision]");
-      return;
-    }
-    if (choix.suggestion) noterSuggestion(choix.suggestion, "Notes");
-    const champs = { titre: donnees.get("titre"), texte: donnees.get("texte"), auteur: route.role, categorie: choix.texte };
-    const resultat = id
-      ? modifierNote(personnes, id, champs, moment, route.role)
-      : ajouterNote(personnes, personneId, champs, moment);
-    if (!resultat.ok) {
-      montrerErreur(form, "Écrivez le texte de la note.");
-      return;
-    }
-    notesUi.brouillon = false;
-    notesUi.selection = resultat.note.id;
-    sauvegarder();
-    afficher();
-    toast("Note enregistrée.");
     return;
   }
   if (form.dataset.action === "lier-organisme") {
@@ -6562,7 +6442,6 @@ function demarrer() {
     texteUi = { contactId: "" };
     appelUi = null;
     numeroCompose = "";
-    notesUi = { recherche: "", selection: "", brouillon: false, personne: "" };
     identiteUi = { ouvert: false, etape: 0, jeton: null, recto: "", verso: "" };
     afficher({ focus: "titre" });
     toast("Données de départ rétablies.");
@@ -6715,11 +6594,10 @@ function onSaisie(event) {
     if (zone) zone.outerHTML = htmlListeUsagers();
     return;
   }
-  if (event.target.id !== "recherche-courriel" && event.target.id !== "recherche-notes") return;
+  if (event.target.id !== "recherche-courriel") return;
   const pos = event.target.selectionStart;
   const id = event.target.id;
   if (id === "recherche-courriel") courrielUi.recherche = event.target.value;
-  else notesUi.recherche = event.target.value;
   afficher();
   const champ = document.getElementById(id);
   if (!champ) return;

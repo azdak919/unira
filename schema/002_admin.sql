@@ -62,3 +62,11 @@ CREATE TABLE IF NOT EXISTS signalements_pieces (
 -- Auteur des actions d’administration (nom du compte administrateur, ou « Accès de secours »).
 -- Le Worker vérifie la colonne avant de l’ajouter ; à la main, ne l’exécuter qu’une fois.
 ALTER TABLE journal_activite ADD COLUMN auteur TEXT;
+
+-- Délais d’inactivité et facturation, par organisme. Réservés à l’administration Unira.
+CREATE TABLE IF NOT EXISTS reglages_cycle (
+  organisme TEXT PRIMARY KEY,
+  rappel_jours INTEGER NOT NULL,
+  desactivation_jours INTEGER NOT NULL,
+  archivage_mois INTEGER NOT NULL
+);
