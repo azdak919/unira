@@ -267,3 +267,12 @@ test("écran : ligne de progression doublée d’un texte, sources réelles et l
   assert.match(app, /"#\/membre\/parcours\/echelle"/);
   assert.match(logique, /Aucun domaine n’en débloque un autre/);
 });
+
+test("l’écran du parcours va droit aux questions, sans phrase d’accompagnement", () => {
+  assert.doesNotMatch(app, /Où vous en êtes, domaine par domaine/);
+  assert.doesNotMatch(app, /Répondez quand vous voulez/);
+  assert.doesNotMatch(app, /Vos propositions attendent son accord/);
+  assert.match(app, /id="a-repondre-titre">À répondre/);
+  assert.match(app, /<h2 id="parcours-domaines-titre">Mes domaines</);
+});
+
