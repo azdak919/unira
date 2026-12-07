@@ -3244,7 +3244,7 @@ function groupesNavigationIntervenant(route) {
 // Barre de gauche : seulement les modules principaux, le reste sous « Plus ».
 // Ordre de priorité pour l’usager : ce qui demande une réponse (Actions à prendre), ses messages
 // (courriel, textos, téléphone), ses papiers, puis ses rendez-vous. Démarches, Parcours, Accès,
-// Près d’ici et Support passent sous Plus. Côté équipe : le dossier, ses papiers et ses démarches (l’agenda
+// Ressources et Support passent sous Plus. Côté équipe : le dossier, ses papiers et ses démarches (l’agenda
 // est en tête de la page Dossier) ; le reste du dossier sous Plus ; Usagers, Formulaires et Support restent.
 const MENU_PRINCIPAUX = {
   membre: ["accueil", "actions", "agenda", "courriel", "textos", "telephone", "papiers"],
