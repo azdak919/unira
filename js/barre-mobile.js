@@ -174,6 +174,8 @@ export function demarrerBarreMobile({ reduitMouvement = () => false } = {}) {
 
   // Clavier du téléphone ouvert : la barre du bas s’efface pour laisser la place à la saisie.
   document.addEventListener("focusin", (evenement) => {
+    // Le pavé du téléphone n’ouvre pas le clavier de l’appareil : la barre du bas reste là.
+    if (evenement.target.closest?.(".tel-clavier")) return;
     if (evenement.target.matches?.("input:not([type=checkbox]):not([type=radio]):not([type=button]), textarea, select, [contenteditable]")) {
       document.documentElement.classList.add("saisie-active");
     }
