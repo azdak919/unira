@@ -151,14 +151,11 @@ export function htmlCarteDomaine(personne, d, options) {
 }
 
 export function htmlLegende(role = "membre") {
-  const items = STADES.map((item) => `<li><span class="parcours-legende-marque" data-stade="${item.id}" aria-hidden="true"></span><span><strong>${echapper(item.nom)}</strong> <span class="meta">${echapper(texteSens(item, role))}</span></span></li>`).join("");
-  return `<details class="panel replie parcours-legende">
-    <summary>Les cinq stades</summary>
-    <div class="replie-corps">
-      <ol class="parcours-legende-liste">${items}</ol>
-      <p class="meta">Un stade décrit la situation du moment, pas la personne. Il peut avancer ou reculer : les deux font partie du chemin.</p>
-    </div>
-  </details>`;
+  const items = STADES.map((item) => `<li><span class="parcours-legende-marque" data-stade="${item.id}" aria-hidden="true"></span><strong>${echapper(item.nom)}</strong><span class="meta">${echapper(texteSens(item, role))}</span></li>`).join("");
+  return `<section class="parcours-legende" aria-labelledby="parcours-legende-titre">
+    <h3 id="parcours-legende-titre">Les cinq stades</h3>
+    <ol class="parcours-legende-liste parcours-legende-ligne">${items}</ol>
+  </section>`;
 }
 
 export function htmlFrise(personne, options = {}) {

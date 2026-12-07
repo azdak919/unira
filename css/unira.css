@@ -6587,7 +6587,12 @@ details.doc-details.parcours-modifier > summary { justify-content: flex-start; p
 .ligne-stade input:disabled + span { opacity: 0.7; }
 
 /* Légende des stades : une mini-ligne pleine pour chacun, et son nom écrit. */
-.parcours-legende { margin-top: 1rem; }
+.parcours-legende { margin-bottom: 1rem; }
+.parcours-legende h3 { margin: 0 0 0.75rem; font-size: 1rem; }
+.parcours-legende-ligne { grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: 1rem; }
+.parcours-legende-liste.parcours-legende-ligne li { display: grid; align-content: start; gap: 0.25rem; }
+.parcours-legende-liste.parcours-legende-ligne .meta { display: block; font-size: 0.875rem; }
+.parcours-legende-liste.parcours-legende-ligne .parcours-legende-marque { transform: none; margin-bottom: 0.25rem; }
 .parcours-legende-liste { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.75rem; }
 .parcours-legende-liste li { display: flex; align-items: baseline; gap: 0.75rem; }
 .parcours-legende-liste .meta { display: inline; }

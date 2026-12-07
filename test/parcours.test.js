@@ -358,3 +358,15 @@ test("grand texte : les onglets du Téléphone gardent leur libellé et le bouto
   const app = readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
   assert.match(app, /classList\.contains\("texte-agrandi"\) \|\| \(assezLarge/);
 });
+
+test("Mon parcours : « Les cinq stades » vient avant les cartes, visible, des deux côtés", async () => {
+  const app = readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
+  const membre = app.slice(app.indexOf("function vueParcoursMembre"), app.indexOf("function vueParcoursIntervenant"));
+  const equipe = app.slice(app.indexOf("function vueParcoursIntervenant"));
+  assert.ok(membre.indexOf("htmlLegende()") > -1 && membre.indexOf("htmlLegende()") < membre.indexOf("htmlCartes("));
+  assert.ok(equipe.indexOf("htmlLegende(\"intervenant\")") > -1 && equipe.indexOf("htmlLegende(\"intervenant\")") < equipe.indexOf("htmlCartes("));
+  const { htmlLegende } = await import("../js/parcours-ui.js");
+  const html = htmlLegende();
+  assert.doesNotMatch(html, /<details/);
+  assert.equal((html.match(/<li>/g) || []).length, 5);
+});
