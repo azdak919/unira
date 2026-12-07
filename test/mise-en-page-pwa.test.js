@@ -66,7 +66,7 @@ test("le contenu principal est fluide : largeur en min() ou 100 %, pas de conten
 test("les cibles tactiles de l’accueil et de la barre restent d’au moins 2,75 rem", () => {
   assert.match(css, /\.calendrier-entete \.lien-texte\s*\{[^}]*min-height:\s*2\.75rem/);
   assert.match(css, /\.calendrier-jour\s*\{[^}]*min-height:\s*3\.1rem/);
-  assert.match(css, /\.onglet\s*\{[^}]*min-width:\s*2\.75rem;[^}]*min-height:\s*2\.75rem/);
+  assert.match(css, /\.onglet\s*\{[^}]*min-width:\s*min\(2\.75rem, 100%\);[^}]*min-height:\s*2\.75rem/);
   assert.match(css, /\.signaler-bogue\s*\{[^}]*width:\s*2\.75rem;[^}]*height:\s*2\.75rem/);
   assert.match(css, /\.quitter-rapidement\s*\{[^}]*min-height:\s*2\.75rem/);
 });

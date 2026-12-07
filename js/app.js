@@ -973,18 +973,11 @@ function banniereADecider(personne) {
 
 function vueAccueil(personne) {
   const enveloppes = enveloppesARetirer(personne).length;
-  const prochain = prochainRendezVous(personne);
-  const phraseRdv = prochain
-    ? `${prochain.objet}, ${formaterAvecArticle(prochain.date, prochain.heure)}`
-    : "Aucun rendez-vous à venir";
   const carteDocuments = moduleActif("documents", reglagesDemo)
     ? `<a class="carte-action" href="#/membre/papiers/documents"><strong>Mes documents</strong><small>Pièces d’identité et lettres, dans le coffre-fort</small></a>`
     : "";
   const carteMessages = moduleActif("courriel", reglagesDemo) || moduleActif("textos", reglagesDemo)
     ? `<a class="carte-action" href="#/membre/${moduleActif("courriel", reglagesDemo) ? "messages/courriel" : "messages/textos"}"><strong>Mes messages</strong><small>Courriel et messagerie texte</small></a>`
-    : "";
-  const carteAgenda = moduleActif("agenda", reglagesDemo)
-    ? `<a class="carte-action" href="#/membre/agenda"><strong>Mon prochain rendez-vous</strong><small>${echapper(phraseRdv)}</small></a>`
     : "";
   const carteCourrier = moduleActif("courrier", reglagesDemo)
     ? `<a class="carte-action" href="#/membre/papiers/courrier"><strong>Mon courrier</strong><small>${phraseEnveloppes(enveloppes)}</small></a>`
@@ -1013,7 +1006,6 @@ function vueAccueil(personne) {
     <div class="accueil-calendrier">${calendrier}</div>
     <div class="accueil-actions">
       <div class="cartes-action">
-        ${carteAgenda}
         ${carteMessages}
         ${carteCourrier}
         ${carteDocuments}
@@ -1238,7 +1230,8 @@ function contactDuNumero(numero) {
 }
 
 // Petit écran : composants Material Web (onglets, liste à plat, bouton Clavier). Sans eux, la page garde sa mise en page de bureau.
-const MEDIA_PETIT_ECRAN = "(max-width: 47.99rem)";
+// Vue téléphone : écran étroit, ou écran bas (téléphone en paysage).
+const MEDIA_PETIT_ECRAN = "(max-width: 47.99rem), (max-height: 31.99rem)";
 function telephoneMateriel() {
   return window.matchMedia(MEDIA_PETIT_ECRAN).matches && Boolean(customElements.get("md-primary-tab"));
 }
@@ -4110,7 +4103,7 @@ function peindreAppel(maintenant = Date.now()) {
   corps.innerHTML = htmlAppelPlein(appelUi, maintenant);
   // Ordinateur : fenêtre d’appel flottante, non modale ; on garde la main sur le reste d’Unira.
   // Téléphone : plein écran, modal.
-  const flottant = window.matchMedia("(min-width: 48rem)").matches;
+  const flottant = window.matchMedia("(min-width: 48rem) and (min-height: 32rem)").matches;
   boite.classList.toggle("appel-flottant", flottant);
   if (!boite.open) {
     if (flottant) boite.show();

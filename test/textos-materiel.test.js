@@ -94,7 +94,7 @@ test("style : tout est limité au petit écran, jetons Material, bouton vert ron
   const debut = css.indexOf("Textos et clavier téléphonique, petit écran");
   assert.ok(debut > 0);
   const bloc = css.slice(debut, css.indexOf(".partage-controles { margin-top: 0.5rem;"));
-  assert.match(bloc, /@media \(max-width: 47\.99rem\) \{/);
+  assert.match(bloc, /@media \(max-width: 47\.99rem\), \(max-height: 31\.99rem\) \{/);
   assert.equal((bloc.match(/@media/g) || []).length, 1, "aucune règle hors du petit écran");
   assert.match(bloc, /\.messagerie-materiel \{ container-type: normal;/, "le conteneur de bureau couperait le bouton fixe");
   assert.match(bloc, /\.msg-bouton-nouveau \{[^}]*position: fixed;[^}]*right: calc\(1rem \+ env\(safe-area-inset-right, 0px\)\);[^}]*bottom: calc\(var\(--tel-bas\) \+ 1rem\)/s);

@@ -10,7 +10,7 @@ const app = readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
 const index = readFileSync(new URL("../index.html", import.meta.url), "utf8");
 
 test("de 48 à 75 rem, la barre latérale devient un rail d’icônes à libellés courts", () => {
-  const rail = css.slice(css.indexOf("@media (min-width: 48rem) and (max-width: 74.99rem) {\n  .admin-app {"));
+  const rail = css.slice(css.indexOf("@media (min-width: 48rem) and (min-height: 32rem) and (max-width: 74.99rem) {\n  .admin-app {"));
   assert.match(rail, /grid-template-columns: 5\.5rem minmax\(0, 1fr\);/);
   assert.match(rail, /\.admin-nav \.nav-libelle \{ display: none; \}/);
   assert.match(rail, /\.admin-nav \.nav-court \{ display: block;/);
