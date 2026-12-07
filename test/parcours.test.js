@@ -370,3 +370,28 @@ test("Mon parcours : « Les cinq stades » vient avant les cartes, visible, des 
   assert.doesNotMatch(html, /<details/);
   assert.equal((html.match(/<li>/g) || []).length, 5);
 });
+
+test("fenêtre Material Web : Mettre à jour s’ouvre au-dessus de la page, titre = domaine, même composante partout", async () => {
+  const { htmlFeuille } = await import("../js/feuille.js");
+  const html = htmlFeuille({ id: "essai", titre: "Logement", ouvrir: "Mettre à jour", action: "parcours-placer", corps: "<p>x</p>" });
+  assert.match(html, /<md-dialog class="feuille-materiel" id="essai"/);
+  assert.match(html, /slot="headline" id="essai-titre">Logement</);
+  assert.match(html, /<md-filled-button type="submit" form="essai-formulaire">Enregistrer</);
+  assert.match(html, /<md-text-button type="button" data-feuille-fermer>Annuler</);
+  assert.match(html, /id="essai-ouvrir" data-feuille-ouvrir="essai"/);
+  const ui = readFileSync(new URL("../js/parcours-ui.js", import.meta.url), "utf8");
+  assert.doesNotMatch(ui, /<details class="doc-details parcours-modifier">/);
+  assert.match(ui, /ouvrir: "Mettre à jour"/);
+  assert.match(ui, /ouvrir: "Proposer un changement"/);
+  assert.match(ui, /ouvrir: "Choisir les domaines suivis"/);
+  const entree = readFileSync(new URL("../vendor/material-web/entree.js", import.meta.url), "utf8");
+  assert.match(entree, /dialog\/dialog\.js/);
+  const css = readFileSync(new URL("../css/unira.css", import.meta.url), "utf8");
+  assert.match(css, /md-dialog:not\(:defined\) \{ display: none; \}/);
+  assert.match(css, /--md-dialog-container-shape: 1\.75rem 1\.75rem 0 0;/);
+  const maconnerie = readFileSync(new URL("../js/maconnerie.js", import.meta.url), "utf8");
+  assert.match(maconnerie, /for \(const carte of grille\.children\) observateur\.observe\(carte\)/);
+  const app = readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
+  assert.match(app, /md-dialog\[open\]/);
+  assert.match(app, /stade-membre-\$\{resultat\.repere\.domaine\}-ouvrir/);
+});
