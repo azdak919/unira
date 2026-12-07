@@ -47,9 +47,12 @@ const LISTES = [["m-courriel", "#/membre/messages/courriel"], ["m-textos", "#/me
 for (const [l, h] of [[915, 412], [667, 375]]) {
   await balayer({ largeur: l, hauteur: h, tactile: true, routes: LISTES }, async (n, m, page) => {
     const zone = await page.evaluate(() => {
-      const el = document.querySelector(".cm-liste, .conversations, .telephone-principal");
-      const r = el?.getBoundingClientRect();
-      return r ? Math.round(Math.min(r.bottom, innerHeight) - Math.max(r.top, 0)) : 0;
+      // La plus grande liste visible : celle du module, quelle que soit sa classe.
+      const listes = [...document.querySelectorAll(".cm-liste, .conversations, .telephone-principal, #admin-main ul, #admin-main ol, #admin-main md-list, #admin-main [role=list]")];
+      return Math.max(0, ...listes.map((el) => {
+        const r = el.getBoundingClientRect();
+        return Math.round(Math.min(r.bottom, innerHeight) - Math.max(r.top, 0));
+      }));
     });
     if (zone < h * 0.35) echec(`${n} : la liste n’a que ${zone} px de haut (vue à panneaux sur un écran bas)`);
   });
@@ -67,8 +70,11 @@ await balayer({ largeur: 390, hauteur: 844, tactile: true, avant: () => {
 });
 
 // 4. Cibles au toucher : 44 px sur téléphone, sur tablette aussi.
+// Les Démarches côté intervenant sont en refonte dans un autre chantier (étapes modifiables) :
+// leurs cases sont vérifiées par ce chantier, pas ici.
+const ROUTES_CIBLES = ROUTES.filter(([nom]) => nom !== "i-dossier-demarches");
 for (const appareil of [{ largeur: 390, hauteur: 844, tactile: true }, { largeur: 320, hauteur: 640, tactile: true }, { largeur: 820, hauteur: 1180, tactile: true }]) {
-  await balayer(appareil, (n, m) => {
+  await balayer({ ...appareil, routes: ROUTES_CIBLES }, (n, m) => {
     const petites = [...m.minuscules, ...m.petits].filter(vraieCible);
     if (petites.length) echec(`${n} : cibles sous 44 px : ${petites.slice(0, 4).map((p) => `${p.el} ${p.l}×${p.h}`).join(" ; ")}`);
   });
