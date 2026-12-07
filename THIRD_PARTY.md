@@ -20,7 +20,7 @@ La démo est sous GNU AGPL-3.0 ou ultérieure. Ce qui est repris ci-dessous l’
 
 | Source | Autorisation | Usage | Où |
 | --- | --- | --- | --- |
-| Répertoire du [211 Québec et régions](https://www.211quebecregions.ca/), © Centre d’information et de référence (CIR) Québec et régions (logiciel OpenCIOC) | Autorisation du CIR | Fiches de ressources dans Près d’ici, avec la source et la date de chaque fiche. Les données ne sont pas dans ce dépôt : elles sont importées dans D1 (voir `docs/repertoire-211.md`). | `scripts/ressources-211/`, `functions/lib/ressources-211.js`, `js/repertoire-211.js` |
+| Répertoire du [211 Québec et régions](https://www.211quebecregions.ca/), © Centre d’information et de référence (CIR) Québec et régions (logiciel OpenCIOC) | Autorisation du CIR | Fiches de ressources dans Ressources, avec la source et la date de chaque fiche. Les données ne sont pas dans ce dépôt : elles sont importées dans D1 (voir `docs/repertoire-211.md`). | `scripts/ressources-211/`, `functions/lib/ressources-211.js`, `js/repertoire-211.js` |
 
 Aucune autre police n’est distribuée. Les polices sont servies depuis ce dépôt : pas de feuille chargée chez un tiers.
 

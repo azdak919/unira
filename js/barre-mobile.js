@@ -29,7 +29,7 @@ const LIBELLES_COURTS = {
   perte: "Perte ou vol",
   formulaires: "Formulaires",
   acces: "Accès",
-  pres: "Près d’ici",
+  ressources: "Ressources",
   support: "Support",
 };
 

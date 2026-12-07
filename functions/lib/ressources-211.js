@@ -1,5 +1,5 @@
 /* Démo Unira — AGPL-3.0-or-later. Copyright (C) 2026 Charles Tison.
-   Répertoire du 211 (CIR Québec et régions) pour Près d’ici.
+   Répertoire du 211 (CIR Québec et régions) pour Ressources.
    Rempli chaque semaine dans D1 par scripts/ressources-211/importer.mjs.
    Le navigateur ne parle jamais au 211 : il lit /api/ressources-211, derrière la connexion. */
 

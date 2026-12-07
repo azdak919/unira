@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /* Démo Unira — AGPL-3.0-or-later. Copyright (C) 2026 Charles Tison.
-   Parcours : le répertoire du 211 dans Près d’ici (recherche, catégorie, Afficher plus,
+   Parcours : le répertoire du 211 dans Ressources (recherche, catégorie, Afficher plus,
    aucun débordement sur un téléphone), puis sa disparition quand le serveur n’en a pas.
    Les fiches sont fictives : /api/ressources-211 est simulée. Le 211 n’est jamais contacté.
    Usage : node e2e/repertoire-211.mjs [dossier-captures] */
@@ -64,7 +64,7 @@ const verifier = (condition, message) => {
   if (!condition) { echecs += 1; console.log("ÉCHEC", message); } else console.log("ok", message);
 };
 
-async function ouvrir(largeur, hauteur, theme, { api = true, route = "#/membre/pres" } = {}) {
+async function ouvrir(largeur, hauteur, theme, { api = true, route = "#/membre/ressources" } = {}) {
   const contexte = await navigateur.newContext({ viewport: { width: largeur, height: hauteur }, colorScheme: theme, hasTouch: largeur < 600, isMobile: largeur < 600 });
   const page = await contexte.newPage();
   const tiers = [];
@@ -115,26 +115,26 @@ for (const [largeur, hauteur, theme] of [[1440, 900, "light"], [390, 844, "dark"
 }
 
 {
-  const { page, contexte } = await ouvrir(1280, 800, "light", { route: "#/intervenant/personnes/mathieu/pres" });
+  const { page, contexte } = await ouvrir(1280, 800, "light", { route: "#/intervenant/personnes/mathieu/ressources" });
   await page.waitForSelector("[data-liste-211] .ressource-carte");
   verifier(await page.locator("form[data-action='mini-liste'] [data-repertoire-211]").count() === 0, "intervenant : le répertoire est hors du formulaire de la mini-liste");
   await contexte.close();
 }
 
 for (const [largeur, hauteur] of [[1280, 800], [390, 844]]) {
-  const { page, contexte } = await ouvrir(largeur, hauteur, "light", { route: "#/intervenant/pres" });
+  const { page, contexte } = await ouvrir(largeur, hauteur, "light", { route: "#/intervenant/ressources" });
   const etiquette = `intervenant ${largeur}px`;
   await page.waitForSelector("[data-liste-211] .ressource-carte");
-  verifier(page.url().endsWith("#/intervenant/pres"), `${etiquette} : Près d’ici s’ouvre sans choisir d’usager`);
-  verifier(await page.locator("#titre").textContent().then((t) => /Près d’ici/.test(t)), `${etiquette} : le titre est Près d’ici`);
+  verifier(page.url().endsWith("#/intervenant/ressources"), `${etiquette} : Ressources s’ouvre sans choisir d’usager`);
+  verifier(await page.locator("#titre").textContent().then((t) => /Ressources/.test(t)), `${etiquette} : le titre est Ressources`);
   verifier(await page.locator("input[name='ressource']").count() === 0, `${etiquette} : pas de cases de mini-liste sans usager`);
   verifier(await page.locator("a[href='#/intervenant/tableau']", { hasText: "dossier d’un usager" }).count() === 1, `${etiquette} : renvoi vers le dossier pour la mini-liste`);
   const deborde = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth + 1);
   verifier(!deborde, `${etiquette} : aucun débordement horizontal`);
   if (largeur > 600) {
-    verifier(await page.locator("nav a[href='#/intervenant/pres']").count() > 0, `${etiquette} : Près d’ici est dans le menu de l’intervenant`);
+    verifier(await page.locator("nav a[href='#/intervenant/ressources']").count() > 0, `${etiquette} : Ressources est dans le menu de l’intervenant`);
   }
-  if (CAPTURES) await page.screenshot({ path: join(CAPTURES, `intervenant-pres-${largeur}.png`) });
+  if (CAPTURES) await page.screenshot({ path: join(CAPTURES, `intervenant-ressources-${largeur}.png`) });
   await contexte.close();
 }
 
