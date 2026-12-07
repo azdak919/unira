@@ -222,10 +222,10 @@ async function actionReglagesCycle(env, formulaire, auteur = "") {
       sujet: resultat.organisme,
       detail: decrireReglagesCycle(resultat.reglages),
     });
+    return { onglet: "reglages", organisme: resultat.organisme };
   } catch {
     return { onglet: "reglages", erreur: "indisponible" };
   }
-  return { onglet: "reglages" };
 }
 
 async function actionReglages(env, formulaire, auteur = "") {
@@ -245,6 +245,11 @@ async function actionReglages(env, formulaire, auteur = "") {
     }
   } catch {
     return { onglet: "reglages", erreur: "indisponible" };
+  }
+  if (String(formulaire.get("organisme") ?? "").trim()) {
+    const cycle = await actionReglagesCycle(env, formulaire, auteur);
+    if (cycle.erreur) return cycle;
+    return { onglet: "reglages", organisme: cycle.organisme || formulaire.get("organisme") };
   }
   return { onglet: "reglages" };
 }

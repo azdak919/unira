@@ -3,7 +3,7 @@
 
 import { journalAUnContexte, texteContexteJournal, texteEntreesJournal } from "../../js/nettoyage-journal.js";
 import { DUREES_LIEN } from "./liens.js";
-import { libelleMode, precisionMode } from "./migration-admin.js";
+import { libelleMode } from "./migration-admin.js";
 import { MODULES_DESACTIVABLES, cleReglage } from "../../js/modules-app.js";
 import { REGLAGES_DEFAUT } from "./reglages.js";
 import { ORGANISME_DEMO } from "./reglages-cycle.js";
@@ -367,7 +367,7 @@ const STYLE = `
     }
     label.champ, .champ { display: grid; gap: 0.25rem; margin: 0 0 0.75rem; font-weight: 600; min-width: 0; }
     .aide { font-size: 0.8125rem; font-weight: 400; }
-    input[type="text"], input[type="password"], input[type="search"], input[type="date"], textarea, select {
+    input[type="text"], input[type="password"], input[type="search"], input[type="date"], input[type="number"], textarea, select {
       width: 100%;
       max-width: 100%;
       min-width: 0;
@@ -592,8 +592,39 @@ const STYLE = `
       .grille-cycle { grid-template-columns: 1fr; }
     }
     .grille-cycle .champ { margin: 0; }
-    .grille-cycle .champ .meta { font-weight: 400; color: var(--muted-foreground); }
+    .champ-libelle { font-weight: 600; }
+    .champ-saisie {
+      display: flex;
+      align-items: center;
+      min-height: 2.75rem;
+      padding: 0 0.75rem 0 0;
+      border: 1px solid var(--input);
+      border-radius: var(--rayon-champ);
+      background: var(--card);
+    }
+    .champ-saisie:focus-within { outline: 3px solid var(--ring); outline-offset: 2px; }
+    .champ-saisie input[type="number"] {
+      flex: 1 1 auto;
+      width: 100%;
+      min-width: 0;
+      min-height: 2.5rem;
+      margin: 0;
+      padding: 0.5rem 0.5rem 0.5rem 0.75rem;
+      border: 0;
+      border-radius: var(--rayon-champ);
+      background: transparent;
+      box-shadow: none;
+    }
+    .champ-saisie input[type="number"]:focus, .champ-saisie input[type="number"]:focus-visible { outline: none; }
+    .champ-saisie .suffixe {
+      flex: 0 0 auto;
+      color: var(--muted-foreground);
+      font-weight: 400;
+      font-variant-numeric: tabular-nums;
+    }
     .compte-facturation { margin: 0.75rem 0 0; font-variant-numeric: tabular-nums; }
+    .onglets-admin-cadre { position: relative; min-width: 0; }
+    .onglet-court { display: none; }
     .durees {
       display: grid;
       grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -683,6 +714,31 @@ const STYLE = `
     @media (max-width: 40rem) {
       body { padding: 0.75rem 0.75rem calc(var(--reserve-quitter) + 0.75rem); }
       .durees { grid-template-columns: 1fr 1fr; border-radius: var(--rayon-carte); }
+      .onglets-admin-cadre {
+        margin: 1rem -0.75rem 0;
+      }
+      .onglets-admin-cadre::before,
+      .onglets-admin-cadre::after {
+        content: "";
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        width: 1.75rem;
+        pointer-events: none;
+        opacity: 0;
+        z-index: 1;
+        transition: opacity 0.15s ease-out;
+      }
+      .onglets-admin-cadre::before {
+        left: 0;
+        background: linear-gradient(to right, var(--background) 35%, transparent);
+      }
+      .onglets-admin-cadre::after {
+        right: 0;
+        background: linear-gradient(to left, var(--background) 35%, transparent);
+      }
+      .onglets-admin-cadre.deborde-debut::before,
+      .onglets-admin-cadre.deborde-fin::after { opacity: 1; }
       .onglets-admin {
         display: flex;
         flex-wrap: nowrap;
@@ -692,9 +748,12 @@ const STYLE = `
         overflow-y: hidden;
         max-width: 100%;
         min-width: 0;
-        scrollbar-width: thin;
+        margin: 0;
+        padding: 0 0.75rem;
+        scrollbar-width: none;
         -webkit-overflow-scrolling: touch;
       }
+      .onglets-admin::-webkit-scrollbar { display: none; }
       .onglets-admin a {
         flex: 0 0 auto;
         height: var(--hauteur-pilule);
@@ -705,6 +764,8 @@ const STYLE = `
         overflow-wrap: normal;
         hyphens: manual;
       }
+      .onglet-long { display: none; }
+      .onglet-court { display: inline; }
       .entete-actions { width: 100%; }
       .entete-actions form { flex: 1 1 auto; }
       .entete-actions form button { width: 100%; }
@@ -819,11 +880,23 @@ function messageErreur(code) {
   return "";
 }
 
+const ONGLET_COURT = {
+  liens: "Liens",
+};
+
 function onglets(courant) {
-  return `<nav class="onglets-admin" id="menu-admin" aria-label="Volets de l’espace d’administration">${Object.entries(ONGLET).map(([id, libelle]) => {
+  const liens = Object.entries(ONGLET).map(([id, libelle]) => {
     const actuel = id === courant ? ` aria-current="page"` : "";
-    return `<a href="/admin?onglet=${id}"${actuel}>${libelle}</a>`;
-  }).join("")}</nav>`;
+    const court = ONGLET_COURT[id];
+    const texte = court
+      ? `<span class="onglet-long">${libelle}</span><span class="onglet-court">${court}</span>`
+      : libelle;
+    const titre = court ? ` title="${libelle}"` : "";
+    return `<a href="/admin?onglet=${id}"${actuel}${titre}>${texte}</a>`;
+  }).join("");
+  return `<div class="onglets-admin-cadre" data-onglets-cadre>
+    <nav class="onglets-admin" id="menu-admin" aria-label="Volets de l’espace d’administration">${liens}</nav>
+  </div>`;
 }
 
 /* Fil d’Ariane : Administration › volet (› élément, quand une fiche est ouverte). */
@@ -863,13 +936,11 @@ function palette() {
 }
 
 function etatSynthese({ mode, comptesActifs, liensActifs, comptesIndisponibles }) {
-  const precision = precisionMode(mode);
   return `<ul class="etat">
     <li><span>Données</span><strong>${echapper(libelleMode(mode))}</strong></li>
     <li><span>Comptes actifs</span><strong class="nombre">${echapper(comptesIndisponibles ? "—" : formaterNombre(comptesActifs))}</strong></li>
     <li><span>Liens temporaires actifs</span><strong class="nombre">${echapper(formaterNombre(liensActifs))}</strong></li>
-  </ul>
-  ${precision ? `<p class="precision">${echapper(precision)}</p>` : ""}`;
+  </ul>`;
 }
 
 function champsCaches(jeton, extra = "") {
@@ -1222,52 +1293,65 @@ function ancreOrganisme(nom) {
   return slug || "organisme";
 }
 
-function ficheCycle({ organisme, facturables, total, jeton, ...reglages }) {
-  const r = { ...REGLAGES_CYCLE_DEFAUT, ...reglages };
-  const ancre = ancreOrganisme(organisme);
-  const champ = (nom, libelle, unite) => {
-    const [min, max] = BORNES_CYCLE[nom];
-    return `<label class="champ" for="cycle-${nom}-${ancre}">${libelle} <span class="meta">(${unite})</span>
-      <input id="cycle-${nom}-${ancre}" name="${nom}" type="number" inputmode="numeric" min="${min}" max="${max}" value="${echapper(r[nom])}" ${SANS_GESTIONNAIRE}>
-    </label>`;
-  };
-  const decompte = Number.isFinite(facturables) && Number.isFinite(total)
-    ? `<p class="compte-facturation">Comptes facturés : <strong>${echapper(facturables)}</strong> sur ${echapper(total)}</p>`
-    : "";
-  return `<details class="repli reglages-cycle" id="reglages-cycle-${ancre}" open>
-    <summary>Inactivité des comptes · ${echapper(organisme)}</summary>
-    <div class="replie-corps">
-      <form method="post" action="/admin" ${SANS_GESTIONNAIRE}>
-        ${champsCaches(jeton, `<input type="hidden" name="onglet" value="reglages"><input type="hidden" name="action" value="enregistrer_cycle"><input type="hidden" name="organisme" value="${echapper(organisme)}">`)}
-        <div class="grille-cycle">
-          ${champ("desactivationJours", "Désactivation après", "jours sans activité")}
-          ${champ("rappelJours", "Rappel à l’équipe", "jours avant")}
-          ${champ("archivageMois", "Archivage après", "mois désactivé")}
-        </div>
-        <button type="submit">Enregistrer</button>
-      </form>
-      ${decompte}
-    </div>
-  </details>`;
+function champCycle(nom, libelle, unite, valeur, ancre) {
+  const [min, max] = BORNES_CYCLE[nom];
+  return `<label class="champ champ-suffixe" for="cycle-${nom}-${ancre}">
+    <span class="champ-libelle">${libelle}</span>
+    <span class="champ-saisie">
+      <input id="cycle-${nom}-${ancre}" name="${nom}" type="number" inputmode="numeric" min="${min}" max="${max}" value="${echapper(valeur)}" ${SANS_GESTIONNAIRE}>
+      <span class="suffixe">${unite}</span>
+    </span>
+  </label>`;
 }
 
-function panneauReglages({ reglages, jeton, cycle = [] }) {
-  const fiches = (cycle.length ? cycle : [{ organisme: ORGANISME_DEMO, ...REGLAGES_CYCLE_DEFAUT }])
-    .map((item) => ficheCycle({ ...item, jeton }))
-    .join("");
+function blocCycle({ cycle = [], organismeCourant = "" }) {
+  const liste = cycle.length ? cycle : [{ organisme: ORGANISME_DEMO, ...REGLAGES_CYCLE_DEFAUT }];
+  const choisi = liste.find((item) => item.organisme === organismeCourant) || liste[0];
+  const r = { ...REGLAGES_CYCLE_DEFAUT, ...choisi };
+  const ancre = ancreOrganisme(choisi.organisme);
+  const plusieurs = liste.length > 1;
+  const selecteur = plusieurs
+    ? `<form method="get" action="/admin" class="choix-organisme" ${SANS_GESTIONNAIRE}>
+        <input type="hidden" name="onglet" value="reglages">
+        <label class="champ" for="cycle-organisme">Organisme
+          <select id="cycle-organisme" name="organisme" data-cycle-organisme ${SANS_GESTIONNAIRE}>
+            ${liste.map((item) => `<option value="${echapper(item.organisme)}"${item.organisme === choisi.organisme ? " selected" : ""}>${echapper(item.organisme)}</option>`).join("")}
+          </select>
+        </label>
+      </form>`
+    : "";
+  const decompte = Number.isFinite(choisi.facturables) && Number.isFinite(choisi.total)
+    ? `<p class="compte-facturation">Comptes facturés : <strong>${echapper(choisi.facturables)}</strong> sur ${echapper(choisi.total)}</p>`
+    : "";
+  const titre = plusieurs ? "Inactivité des comptes" : `Inactivité des comptes · ${echapper(choisi.organisme)}`;
+  return `<fieldset class="reglages-cycle" id="reglages-cycle-${ancre}">
+    <legend>${titre}</legend>
+    ${selecteur}
+    <input type="hidden" name="organisme" value="${echapper(choisi.organisme)}">
+    <div class="grille-cycle">
+      ${champCycle("desactivationJours", "Désactivation après", "jours", r.desactivationJours, ancre)}
+      ${champCycle("rappelJours", "Rappel à l’équipe", "jours", r.rappelJours, ancre)}
+      ${champCycle("archivageMois", "Archivage après", "mois", r.archivageMois, ancre)}
+    </div>
+    ${decompte}
+  </fieldset>`;
+}
+
+function panneauReglages({ reglages, jeton, cycle = [], organismeCourant = "" }) {
   const source = { ...REGLAGES_DEFAUT, ...reglages };
-  return `${fiches}<form method="post" action="/admin" ${SANS_GESTIONNAIRE}>
+  return `<form method="post" action="/admin" ${SANS_GESTIONNAIRE}>
       ${champsCaches(jeton, `<input type="hidden" name="onglet" value="reglages"><input type="hidden" name="action" value="enregistrer_reglages">`)}
+      ${blocCycle({ cycle, organismeCourant })}
       <fieldset>
         <legend>Bandeau d’accueil</legend>
-        ${caseReglage("bandeau_actif", "Afficher un bandeau dans la démo", source.bandeau_actif === "1", "Texte court, en plus du rappel « données fictives ».")}
+        ${caseReglage("bandeau_actif", "Afficher un bandeau dans la démo", source.bandeau_actif === "1")}
         <label class="champ">Texte du bandeau
           <textarea name="bandeau_texte" maxlength="180" ${SANS_GESTIONNAIRE}>${echapper(source.bandeau_texte)}</textarea>
         </label>
       </fieldset>
       <fieldset>
         <legend>Demandes de compte</legend>
-        ${caseReglage("inscriptions_ouvertes", "Accepter les nouvelles demandes", source.inscriptions_ouvertes === "1", "Si la case est vide, l’onglet « Demander un compte » indique que les demandes sont fermées.")}
+        ${caseReglage("inscriptions_ouvertes", "Accepter les nouvelles demandes", source.inscriptions_ouvertes === "1")}
       </fieldset>
       <fieldset>
         <legend>Modules de démonstration</legend>
@@ -1302,6 +1386,7 @@ export function htmlEspaceAdmin({
   maintenant = Date.now(),
   vues = false,
   cycle = [],
+  organismeCourant = "",
 } = {}) {
   if (!session) {
     const texte = messageErreur(erreur);
@@ -1342,14 +1427,13 @@ export function htmlEspaceAdmin({
   else if (courant === "journal") panneau = panneauJournal({ journal, categorie });
   else if (courant === "audit") panneau = panneauAudit(audit);
   else if (courant === "signalements") panneau = panneauSignalements(signalements, session.csrf);
-  else if (courant === "reglages") panneau = panneauReglages({ reglages, jeton: session.csrf, cycle });
+  else if (courant === "reglages") panneau = panneauReglages({ reglages, jeton: session.csrf, cycle, organismeCourant });
   else panneau = panneauComptes({ comptes, jeton: session.csrf, filtre, comptesIndisponibles, liensCourriel });
   const corps = `<div class="cadre avec-menu">
     <header class="entete">
       <div>
         <p class="marque">Unira</p>
         <h1>Espace d’administration</h1>
-        <p class="mention">Les mots de passe et les jetons ne sont pas affichés. La révocation d’un lien est immédiate.</p>
       </div>
       <div class="entete-actions">
         ${vues ? selecteurVues() : ""}
