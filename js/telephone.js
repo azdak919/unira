@@ -487,12 +487,12 @@ function ligneVocaleMobile(vocal, { nom, inconnu, nouveau, secondes, moment, ouv
     : "";
   return `<div class="tel-vocal${nouveau ? " tel-vocal-nouveau" : ""}${classeCible}" data-vocal="${id}">
     <div class="tel-vocal-ligne">
-      <md-list-item type="button" class="tel-item tel-vocal-entete" data-deplier-vocal="${id}" data-ouvert="${ouvert ? "true" : "false"}" aria-expanded="${ouvert ? "true" : "false"}" aria-controls="vocal-corps-${id}">
+      <md-list class="tel-md-liste"><md-list-item type="button" class="tel-item tel-vocal-entete" data-deplier-vocal="${id}" data-ouvert="${ouvert ? "true" : "false"}" aria-expanded="${ouvert ? "true" : "false"}" aria-controls="vocal-corps-${id}">
         <span slot="start">${avatar(inconnu ? "" : vocal.de)}</span>
         ${nouveau ? `<span slot="overline" class="tel-nouveau">Nouveau</span>` : ""}
         <div slot="headline" class="tel-nom">${echapper(nom)}</div>
         <div slot="supporting-text"><span class="tel-organisme">${echapper(moment)}</span></div>
-      </md-list-item>
+      </md-list-item></md-list>
       ${appeler}
     </div>
     <div class="tel-vocal-corps" id="vocal-corps-${id}"${ouvert ? "" : " hidden"}>
@@ -519,12 +519,12 @@ export function htmlClavierTelephone({ numero = "", suspendu = false, mobile = f
   const bloque = suspendu ? " disabled" : "";
   const touches = TOUCHES_CLAVIER.map(({ touche, lettres }) => {
     if (touche === "1") {
-      return `<button type="button" class="tel-touche" data-touche="1" aria-label="1, boîte vocale"${bloque}><span class="tel-touche-chiffre">1</span><svg class="tel-touche-lettres" viewBox="0 0 24 12" aria-hidden="true"><circle cx="6" cy="6" r="4"/><circle cx="18" cy="6" r="4"/><path d="M6 10h12"/></svg></button>`;
+      return `<button type="button" class="tel-touche" data-touche="1" ${bloque}><span class="sr-only">1, boîte vocale</span><span class="tel-touche-chiffre" aria-hidden="true">1</span><svg class="tel-touche-lettres" viewBox="0 0 24 12" aria-hidden="true"><circle cx="6" cy="6" r="4"/><circle cx="18" cy="6" r="4"/><path d="M6 10h12"/></svg></button>`;
     }
     const libelle = lettres ? `${touche}, ${lettres.split("").join(" ")}` : touche === "*" ? "Étoile" : touche === "#" ? "Dièse" : mobile && touche === "0" ? "0, plus, appui long pour le plus" : touche;
     const plus = mobile && touche === "0" ? `<span class="tel-touche-plus" aria-hidden="true">+</span>` : "";
     const lettresHtml = lettres ? `<span class="tel-touche-lettres" aria-hidden="true">${lettres}</span>` : plus;
-    return `<button type="button" class="tel-touche" data-touche="${echapper(touche)}" aria-label="${echapper(libelle)}"${bloque}><span class="tel-touche-chiffre" aria-hidden="true">${echapper(touche)}</span>${lettresHtml}</button>`;
+    return `<button type="button" class="tel-touche" data-touche="${echapper(touche)}"${bloque}><span class="sr-only">${echapper(libelle)}</span><span class="tel-touche-chiffre" aria-hidden="true">${echapper(touche)}</span>${lettresHtml}</button>`;
   }).join("");
   if (mobile) {
     // Petit écran : suggestions en haut, pavé en pilules dans un panneau ancré en bas, bouton « Appeler » allongé.

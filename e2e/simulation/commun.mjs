@@ -183,7 +183,8 @@ export function mesurerPage() {
   const petits = [], minuscules = [], horsEcran = [], masques = [], liensEnLigne = [];
   for (const el of interactifs) {
     let cible = el;
-    if (el.matches("input[type=checkbox], input[type=radio]") && el.closest("label")) cible = el.closest("label");
+    // Une case dans son étiquette : c’est l’étiquette entière qui réagit au toucher (md-checkbox compris).
+    if (el.matches("input[type=checkbox], input[type=radio], md-checkbox, md-radio") && el.closest("label")) cible = el.closest("label");
     const r = cible.getBoundingClientRect();
     const enLigne = el.tagName === "A" && getComputedStyle(el).display === "inline" && el.parentElement && /^(P|LI|SPAN|SMALL|TD|DD|FIGCAPTION|LABEL)$/.test(el.parentElement.tagName);
     if (r.width < 44 || r.height < 44) {

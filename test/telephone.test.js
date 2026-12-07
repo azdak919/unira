@@ -99,11 +99,11 @@ test("clavier : 12 touches, lettres, étoile, dièse, effacer, appel vert, numé
   const html = htmlClavierTelephone({ numero: "4185550143" });
   assert.equal((html.match(/data-touche="/g) || []).length, 12);
   assert.match(html, /value="418 555-0143"/);
-  assert.match(html, /aria-label="2, A B C"/);
-  assert.match(html, /aria-label="7, P Q R S"/);
-  assert.match(html, /aria-label="Étoile"/);
-  assert.match(html, /aria-label="Dièse"/);
-  assert.match(html, /aria-label="1, boîte vocale"/);
+  assert.match(html, /<span class="sr-only">2, A B C<\/span>/);
+  assert.match(html, /<span class="sr-only">7, P Q R S<\/span>/);
+  assert.match(html, /<span class="sr-only">Étoile<\/span>/);
+  assert.match(html, /<span class="sr-only">Dièse<\/span>/);
+  assert.match(html, /<span class="sr-only">1, boîte vocale<\/span>/);
   assert.match(html, /data-effacer-touche aria-label="Effacer le dernier chiffre"/);
   assert.match(html, /<button type="button" class="tel-appeler" data-appeler-numero>.*<span>Appeler<\/span><\/button>/s);
   assert.match(html, /<label class="sr-only" for="numero-compose">Numéro à appeler<\/label>/);
