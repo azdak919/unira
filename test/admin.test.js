@@ -430,6 +430,7 @@ test("les réglages ferment les inscriptions et pilotent la démo", async () => 
       bandeau_texte: "Bienvenue à l’organisme",
       module_documents: "1",
       module_formulaires: "1",
+      module_courrier: "1",
     },
   });
   assert.equal(ferme.reponse.status, 303);
@@ -456,6 +457,10 @@ test("les réglages ferment les inscriptions et pilotent la démo", async () => 
   assert.equal(json.modules.messagerie, false);
   assert.equal(json.modules.demandes, false);
   assert.equal(json.modules.documents, true);
+  assert.equal(json.modules.courrier, true);
+  assert.equal(json.modules.telephone, false);
+  assert.equal(json.modules.agenda, false);
+  assert.equal(json.modules.acces, false);
   const sansSession = await appel("/demo/reglages", { env });
   assert.equal(sansSession.reponse.status, 401);
 
@@ -475,7 +480,8 @@ test("les réglages ferment les inscriptions et pilotent la démo", async () => 
 
   const journal = await appel("/admin?onglet=journal&categorie=reglages", { env, cookie });
   assert.match(journal.texte, /Inscriptions fermées/);
-  assert.match(journal.texte, /Messagerie masqué/);
+  assert.match(journal.texte, /Masqué : Téléphone/);
+  assert.match(journal.texte, /Masqué : Courriel/);
   assert.doesNotMatch(journal.texte, /Bienvenue à l’organisme/);
 
   const reset = await appel("/admin", {

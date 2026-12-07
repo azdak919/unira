@@ -71,7 +71,6 @@ export function htmlReglageSources(prefixe, prefs, aujourdHui) {
   const coche = (valeur) => (mode === valeur ? " checked" : "");
   return `<fieldset class="sources-reglage">
     <legend>Mentions de sources</legend>
-    <p class="meta">Pour les professionnelles et professionnels qui visitent la démo : d’où vient un document ou un stade. Sans choix de votre part, elles se masquent ${echapper(String(prefs.delaiJours))} jours après la première visite. Une icône d’information reste toujours là pour les lire.</p>
     <label class="ligne-choix"><input type="radio" name="${echapper(id("choix"))}" data-sources-choix="auto"${coche("auto")}> Automatique</label>
     <label class="ligne-choix"><input type="radio" name="${echapper(id("choix"))}" data-sources-choix="afficher"${coche("afficher")}> Toujours les afficher</label>
     <label class="ligne-choix"><input type="radio" name="${echapper(id("choix"))}" data-sources-choix="masquer"${coche("masquer")}> Les masquer</label>

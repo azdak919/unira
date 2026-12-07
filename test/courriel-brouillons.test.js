@@ -133,9 +133,11 @@ test("le texte d’une zone de saisie n’est jamais transformé en balises de d
 });
 
 test("Courriel, Messagerie texte et Téléphone sont des entrées directes du menu", () => {
-  assert.match(app, /\["courriel", "Courriel", "courriel", "messages\/courriel"\]/);
-  assert.match(app, /\["textos", "Messagerie texte", "textos", "messages\/textos"\]/);
-  assert.match(app, /\["telephone", "Téléphone", "telephone", "messages\/telephone"\]/);
+  const registre = readFileSync(new URL("../js/modules-app.js", import.meta.url), "utf8");
+  assert.match(app, /import \{ NAV \} from "\.\/modules-app\.js"/);
+  assert.match(registre, /chemin: "messages\/courriel"/);
+  assert.match(registre, /chemin: "messages\/textos"/);
+  assert.match(registre, /chemin: "messages\/telephone"/);
   assert.doesNotMatch(app, /\["messages", "Messages", "messages"\]/);
   const nav = [["accueil"], ["courriel"], ["textos"], ["telephone"], ["papiers"]];
   assert.deepEqual(navigationVisible(nav, { ...reglagesDemoParDefaut(), messagerie: false }).map(([v]) => v), ["accueil", "papiers"]);

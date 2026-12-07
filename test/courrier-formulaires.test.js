@@ -9,10 +9,13 @@ import test from "node:test";
 import { FORMULAIRES_QC, THEMES_FORMULAIRES } from "../js/formulaires.js";
 
 const app = readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
+const registre = readFileSync(new URL("../js/modules-app.js", import.meta.url), "utf8");
 
 test("la section s’appelle Courrier et documents", () => {
-  assert.match(app, /\["papiers", "Courrier et documents", "papiers"\]/);
+  assert.match(registre, /id: "papiers"/);
+  assert.match(registre, /libelle: "Courrier et documents"/);
   assert.doesNotMatch(app, /Courrier et papiers/);
+  assert.doesNotMatch(registre, /Courrier et papiers/);
 });
 
 test("le courrier répond dans l’ordre : comptoir, enveloppes, adresse, preuves, règles", () => {
