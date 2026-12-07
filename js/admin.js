@@ -201,8 +201,40 @@
     });
   }
 
+  /* Sélection groupée : « tout sélectionner », nombre annoncé, confirmation impossible sans sélection. */
+  function brancherGroupe() {
+    var form = document.querySelector("[data-groupe]");
+    if (!form || form.dataset.branche) return;
+    form.dataset.branche = "1";
+    var cases = Array.prototype.slice.call(document.querySelectorAll('input[name="ids"][form="' + form.id + '"]'));
+    var tout = document.querySelector("[data-tout]");
+    var annonce = form.querySelector("[data-selection]");
+    var nombre = form.querySelector("[data-nombre]");
+    var confirmer = form.querySelector(".confirmer-actions button.danger");
+    function maj() {
+      var n = cases.filter(function (c) { return c.checked; }).length;
+      if (annonce) annonce.textContent = n ? n + (n > 1 ? " comptes sélectionnés" : " compte sélectionné") : "Aucun compte sélectionné";
+      if (nombre) nombre.textContent = n ? "à " + n + (n > 1 ? " comptes" : " compte") : "à aucun compte : cochez-en d’abord";
+      if (confirmer) confirmer.disabled = n === 0;
+      if (tout) {
+        tout.checked = n > 0 && n === cases.length;
+        tout.indeterminate = n > 0 && n < cases.length;
+      }
+    }
+    if (tout) {
+      if (tout.closest(".case-tout")) tout.closest(".case-tout").hidden = false;
+      tout.addEventListener("change", function () {
+        cases.forEach(function (c) { c.checked = tout.checked; });
+        maj();
+      });
+    }
+    cases.forEach(function (c) { c.addEventListener("change", maj); });
+    maj();
+  }
+
   function toutBrancher() {
     brancher();
+    brancherGroupe();
     brancherMenu();
     brancherPalette();
   }

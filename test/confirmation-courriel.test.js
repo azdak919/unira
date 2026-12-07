@@ -551,13 +551,13 @@ for (const mode of ["memoire", "d1"]) {
     const admin = navigateur(env, effectuer);
     const jeton = await ouvrirAdmin(env, admin);
     await admin.appel("/admin", { method: "POST", champs: { jeton, onglet: "comptes", action: "approuver", id: compte.id } });
-    const liste = (await admin.appel("/admin?onglet=comptes")).texte;
-    assert.match(liste, /Obtenir le code de comptoir/);
+    const ficheCode = (await admin.appel(`/admin?onglet=comptes&compte=${compte.id}`)).texte;
+    assert.match(ficheCode, /Obtenir le code de comptoir/);
     const page = await admin.appel("/admin", { method: "POST", champs: { jeton, onglet: "comptes", action: "reinitialiser_acces", id: compte.id } });
     const code = page.texte.match(/class="code-remis"><strong>([A-Z0-9]{4}-[A-Z0-9]{4})<\/strong>/)?.[1];
     assert.ok(code, "le code est montré une fois à l’administration");
     assert.match(code, /^[23456789ABCDEFGHJKMNPQRSTUVWXYZ]{4}-[23456789ABCDEFGHJKMNPQRSTUVWXYZ]{4}$/);
-    assert.doesNotMatch((await admin.appel("/admin?onglet=comptes")).texte, new RegExp(code), "plus affiché ensuite");
+    assert.doesNotMatch((await admin.appel(`/admin?onglet=comptes&compte=${compte.id}`)).texte, new RegExp(code), "plus affiché ensuite");
 
     assert.match((await nav.appel("/connexion/oubli")).texte, /href="\/connexion\/code-comptoir">J’ai un code du comptoir/);
     const NOUVEAU = "phrase-du-comptoir-solide";
@@ -741,5 +741,146 @@ for (const mode of ["memoire", "d1"]) {
     assert.deepEqual(p2.auteurs, ["B", "C", "D"]);
     // Rien ne change : rien n’est noté.
     assert.equal(await noterAudit(env, { auteur: "C", action: "role", entite: "compte", avant: { role: "X" }, apres: { role: "X" } }), false);
+  });
+}
+
+/* Volet Comptes : tableau côté serveur, actions groupées, fiche modifiable. */
+import { criteresComptes } from "../functions/lib/stockage.js";
+
+for (const mode of ["memoire", "d1"]) {
+  const fabrique = () => {
+    const db = mode === "d1" ? new DatabaseSync(":memory:") : null;
+    return { env: milieu({ ...(db ? { UNIRA_DB: emballerSqlite(db) } : {}), RESEND_API_KEY: "cle-de-test" }), db };
+  };
+  const semer = async (env, n, base = {}) => {
+    const stockage = creerStockage(env);
+    const ids = [];
+    for (let i = 0; i < n; i += 1) {
+      const id = crypto.randomUUID();
+      const prenom = `Prénom${String(i).padStart(2, "0")}`;
+      await stockage.inserer({
+        id, nom: `${prenom} Test`, prenom, nom_famille: "Test", identifiant: `p${String(i).padStart(2, "0")}@exemple.ca`,
+        role: "intervenant", motif: "", sel: "c2Vs", iterations: 100000, passe_hmac: "x", statut: "approuve",
+        cree_le: 1_800_000_000_000 + i * 1000, decide_le: 1_800_000_000_000, date_naissance: "", ...(typeof base === "function" ? base(i) : base),
+      });
+      const confirme = (typeof base === "function" ? base(i) : base).courriel_confirme_le;
+      if (confirme) {
+        const ligne = await stockage.parId(id);
+        await stockage.confirmerCourriel(id, ligne.identifiant, confirme);
+      }
+      ids.push(id);
+    }
+    return ids;
+  };
+
+  test(`[${mode}] comptes : recherche, filtres, tri et pages côté serveur`, async () => {
+    const { env } = fabrique();
+    await semer(env, 30, (i) => (i === 7 ? { identifiant: "cent%pour_cent@exemple.ca", nom: "Zoé Pourcent", prenom: "Zoé", nom_famille: "Pourcent" } : i % 10 === 0 ? { role: "organisme" } : {}));
+    const stockage = creerStockage(env);
+    const c = (q) => criteresComptes(new URLSearchParams(q));
+    const p1 = await stockage.chercher(c("tri=ancien"));
+    assert.equal(p1.total, 30);
+    assert.equal(p1.comptes.length, 25);
+    assert.equal(p1.comptes[0].identifiant, "p00@exemple.ca");
+    assert.equal((await stockage.chercher(c("tri=ancien&page=2"))).comptes.length, 5);
+    assert.equal((await stockage.chercher(c("tri=recent"))).comptes[0].identifiant, "p29@exemple.ca");
+    assert.equal((await stockage.chercher(c("tri=nom"))).comptes.at(-1)?.nom === "Zoé Pourcent" || (await stockage.chercher(c("tri=nom&page=2"))).comptes.at(-1).nom === "Zoé Pourcent", true);
+    assert.equal((await stockage.chercher(c("role=organisme"))).total, 3);
+    // Les jokers de LIKE sont des caractères ordinaires.
+    assert.equal((await stockage.chercher(c("q=%"))).total, 1);
+    assert.equal((await stockage.chercher(c("q=_"))).total, 1);
+    assert.equal((await stockage.chercher(c("q=pourcent"))).total, 1);
+    // Tri inconnu : le tri par défaut, jamais une colonne choisie par la requête.
+    assert.equal(c("tri=passe_hmac").tri, "recent");
+
+    const admin = navigateur(env);
+    await ouvrirAdmin(env, admin);
+    const page = await admin.appel("/admin?onglet=comptes&tri=ancien");
+    assert.match(page.texte, /1 à 25 sur 30/);
+    assert.match(page.texte, /Page 1 sur 2/);
+    assert.match(page.texte, /aria-sort="none"><a href="\/admin\?onglet=comptes&amp;tri=nom">Nom/);
+    assert.match((await admin.appel("/admin?onglet=comptes&page=99")).texte, /Page 2 sur 2/, "page hors limite ramenée");
+    assert.match((await admin.appel("/admin?onglet=comptes&q=aucun-resultat")).texte, /Aucun compte ne correspond/);
+    assert.match((await admin.appel("/admin?onglet=comptes&compte=inexistant-0000")).texte, /Ce compte n’existe plus/);
+  });
+
+  test(`[${mode}] comptes : actions groupées avec bilan, administrateurs et statuts non applicables ignorés`, async () => {
+    const { env } = fabrique();
+    const ids = await semer(env, 4, (i) => ({ statut: i < 3 ? "en_attente" : "approuve", role: i === 0 ? "membre" : "intervenant", courriel_confirme_le: i === 1 ? 1_800_000_000_000 : null }));
+    const stockage = creerStockage(env);
+    const admin = navigateur(env);
+    const jeton = await ouvrirAdmin(env, admin);
+    const groupe = (operation, liste, retour = "/admin?onglet=comptes&statut=en_attente") => {
+      const corps = new URLSearchParams({ jeton, action: "groupe", operation, retour });
+      for (const id of liste) corps.append("ids", id);
+      return admin.appel("/admin", { method: "POST", champs: corps });
+    };
+    // Usager (sans courriel requis) et intervenant confirmé : approuvés ; intervenant non confirmé : ignoré ; approuvé : ignoré.
+    const r = await groupe("approuver", ids);
+    assert.equal(r.statut, 303);
+    assert.equal(r.lieu, "/admin?onglet=comptes&statut=en_attente&avis=groupe&op=approuver&faits=2&ignores=2&echecs=0");
+    assert.equal((await stockage.parId(ids[0])).statut, "approuve");
+    assert.equal((await stockage.parId(ids[1])).statut, "approuve");
+    assert.equal((await stockage.parId(ids[2])).statut, "en_attente");
+    assert.match((await admin.appel(r.lieu)).texte, /2 comptes approuvés · 2 ignorés/);
+    // L’audit garde une ligne par compte.
+    const audit = (await admin.appel("/admin?onglet=audit&action=approuver")).texte;
+    assert.match(audit, /2 modifications pour ces filtres/);
+    // Un administrateur n’est pas révoqué en lot.
+    await stockage.fixerAdmin(ids[3], true);
+    const rev = await groupe("revoquer", [ids[0], ids[3]], "/admin?onglet=comptes");
+    assert.match(rev.lieu, /faits=1&ignores=1/);
+    assert.equal((await stockage.parId(ids[3])).statut, "approuve");
+    // Sans sélection, opération inconnue, retour étranger : refusés proprement.
+    assert.equal((await groupe("approuver", [])).statut, 400);
+    assert.equal((await groupe("detruire_tout", [ids[2]])).statut, 400);
+    const ailleurs = await groupe("refuser", [ids[2]], "https://ailleurs.exemple/vol");
+    assert.match(ailleurs.lieu, /^\/admin\?onglet=comptes&avis=groupe/);
+  });
+
+  test(`[${mode}] fiche : modifier le nom et l’identifiant, erreurs champ par champ, courriel à confirmer`, async () => {
+    const { envois, effectuer } = boite();
+    const { env } = fabrique();
+    const [usager, intervenant, autre] = await semer(env, 3, (i) => ({ role: i === 0 ? "membre" : "intervenant", identifiant: ["louise.m", "samir@exemple.ca", "lea@exemple.ca"][i], courriel_confirme_le: i ? 1_800_000_000_000 : null }));
+    const stockage = creerStockage(env);
+    const admin = navigateur(env, effectuer);
+    const jeton = await ouvrirAdmin(env, admin);
+    const modifier = (id, champs) => admin.appel(`/admin?onglet=comptes&compte=${id}`, { method: "POST", champs: { jeton, action: "modifier_compte", id, retour: `/admin?onglet=comptes&compte=${id}`, ...champs } });
+
+    const fiche = await admin.appel(`/admin?onglet=comptes&compte=${intervenant}`);
+    assert.match(fiche.texte, /<nav class="ariane"[^>]*><ol><li><a href="\/admin">Administration<\/a><\/li><li><a href="\/admin\?onglet=comptes">Comptes<\/a><\/li><li aria-current="page">Prénom01 Test<\/li>/);
+    assert.match(fiche.texte, /data-modifier data-courriel-requis="1"/);
+    assert.match(fiche.texte, /<script type="module" src="\/js\/admin-compte\.js"><\/script>/);
+
+    // Erreurs par champ, la saisie est gardée.
+    const mauvais = await modifier(intervenant, { prenom: "S4mir", nom_famille: "", identifiant: "pas-un-courriel" });
+    assert.equal(mauvais.statut, 400);
+    assert.match(mauvais.texte, /name="prenom" type="text" value="S4mir"[^>]*aria-invalid="true" aria-describedby="erreur-prenom"/);
+    assert.match(mauvais.texte, /id="erreur-nom_famille">Entrez un nom de famille/);
+    assert.match(mauvais.texte, /id="erreur-identifiant">Ce compte doit avoir un courriel/);
+    // Identifiant déjà pris.
+    const pris = await modifier(intervenant, { prenom: "Samir", nom_famille: "Benali", identifiant: "lea@exemple.ca" });
+    assert.match(pris.texte, /id="erreur-identifiant">Cet identifiant est déjà utilisé/);
+    assert.equal((await stockage.parId(intervenant)).nom, "Prénom01 Test", "rien n’est enregistré en cas d’erreur");
+
+    // Nom : appliqué tout de suite.
+    const nom = await modifier(intervenant, { prenom: "Samir", nom_famille: "Benali", identifiant: "samir@exemple.ca" });
+    assert.equal(nom.lieu, `/admin?onglet=comptes&compte=${intervenant}&avis=modifie`);
+    assert.equal((await stockage.parId(intervenant)).nom, "Samir Benali");
+    // Courriel : un lien part à la nouvelle adresse ; l’ancienne reste l’identifiant.
+    const courriel = await modifier(intervenant, { prenom: "Samir", nom_famille: "Benali", identifiant: "S.Benali@Exemple.ca" });
+    assert.match(courriel.lieu, /avis=courriel$/);
+    assert.equal((await stockage.parId(intervenant)).identifiant, "samir@exemple.ca");
+    assert.equal((await stockage.parId(intervenant)).courriel_attente, "s.benali@exemple.ca");
+    assert.ok(envois.some((e) => e.corps.to.includes("s.benali@exemple.ca")));
+    assert.match((await admin.appel(courriel.lieu)).texte, /Un lien de confirmation est parti à la nouvelle adresse/);
+    // Usager : identifiant changé directement.
+    assert.match((await modifier(usager, { prenom: "Louise", nom_famille: "Martin", identifiant: "louise.martin" })).lieu, /avis=modifie$/);
+    assert.equal((await stockage.parId(usager)).identifiant, "louise.martin");
+    // L’audit montre l’avant et l’après.
+    const audit = (await admin.appel("/admin?onglet=audit&action=modifier_compte")).texte;
+    assert.match(audit, /<dt>Nom<\/dt><dd><span class="avant">Prénom01 Test<\/span> → <span class="apres">Samir Benali<\/span><\/dd>/);
+    assert.match(audit, /<dt>Nouveau courriel à confirmer<\/dt><dd><span class="avant">—<\/span> → <span class="apres">s\.benali@exemple\.ca<\/span><\/dd>/);
+    void autre;
   });
 }

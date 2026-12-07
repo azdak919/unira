@@ -13,6 +13,7 @@ export const AUDIT_PAR_PAGE = 25;
 export const VALEUR_EFFACEE = "(compte supprimé)";
 
 export const ACTIONS_AUDIT = {
+  modifier_compte: "Compte modifié",
   approuver: "Compte approuvé",
   refuser: "Demande refusée",
   revoquer: "Compte révoqué",
@@ -44,6 +45,7 @@ export const CHAMPS_AUDIT = {
   admin: "Administrateur",
   double_authentification: "Double authentification",
   courriel_confirme: "Courriel confirmé",
+  courriel_en_attente: "Nouveau courriel à confirmer",
   acces: "Accès",
   libelle: "Libellé",
   expiration: "Expiration",

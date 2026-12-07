@@ -11,6 +11,8 @@ import { BORNES_CYCLE, REGLAGES_CYCLE_DEFAUT } from "../../js/cycle-vie.js";
 import { libelleRole, ROLES_ASSIGNABLES } from "./roles.js";
 import { SANS_GESTIONNAIRE } from "../../js/gestionnaires.js";
 import { courrielValide } from "./courriel.js";
+import { EVENEMENTS_COMPTE } from "./journal-compte.js";
+import { COMPTES_PAR_PAGE } from "./stockage.js";
 import { ACTIONS_AUDIT, ENTITES_AUDIT, lignesChangements } from "./audit.js";
 import { LIBELLES_ETAT_COURRIEL, confirmationRequise, courrielConfirme, etatCourriel } from "./confirmation-courriel.js";
 
@@ -36,6 +38,7 @@ const LIBELLES_EVENEMENT = {
   demande_aide_acces: "Demande d’aide pour se connecter",
   desactivation_inactivite: "Désactivé faute d’utilisation",
   code_comptoir: "Code de comptoir remis",
+  compte_modifie: "Compte modifié",
 };
 
 const LIBELLES_CATEGORIE = {
@@ -290,6 +293,35 @@ const STYLE = `
     .pagination { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 1rem; margin: 1rem 0 0; font-size: 0.875rem; }
     .pagination a, .pagination span[aria-disabled] { display: inline-flex; align-items: center; min-height: 2.75rem; padding: 0 0.75rem; }
     .pagination span[aria-disabled] { color: var(--muted-foreground); }
+    .filtre-comptes { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 11rem), 1fr)); gap: 0 0.75rem; align-items: end; }
+    .filtre-comptes .champ-large { grid-column: span 2; }
+    .filtre-comptes .filtre-actions { grid-column: 1 / -1; }
+    .barre-groupe { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0.5rem 0.75rem; margin: 0.5rem 0; padding: 0.75rem; border: 1px solid var(--border); border-radius: var(--rayon-interne); background: var(--muted); }
+    .barre-groupe .mention { flex: 1 1 100%; margin: 0; }
+    .barre-groupe .champ { margin: 0; }
+    .barre-groupe .confirmer { flex: 1 1 16rem; }
+    .col-case { width: 2.75rem; }
+    .tableau-comptes td[data-libelle="2FA"], .tableau-comptes td[data-libelle="Statut"] { white-space: nowrap; }
+    .case-tout { display: inline-flex; align-items: center; gap: 0.5rem; min-height: 2.75rem; font-weight: 600; }
+    .case-tout[hidden] { display: none; }
+    .case-tout input { width: 1.25rem; height: 1.25rem; accent-color: var(--prune); }
+    .col-case input { width: 1.25rem; height: 1.25rem; accent-color: var(--prune); }
+    .tableau th a { color: inherit; text-decoration: none; }
+    .tableau th a:hover { text-decoration: underline; }
+    .pastille-statut { display: inline-block; padding: 0 0.5rem; border-radius: 999px; font-size: 0.8125rem; font-weight: 600; background: var(--muted); white-space: nowrap; }
+    .pastille-statut[data-statut="approuve"] { background: var(--succes-fond); color: var(--succes-texte); }
+    .pastille-statut[data-statut="en_attente"] { background: color-mix(in srgb, var(--prune) 12%, var(--card)); }
+    .pastille-statut[data-statut="refuse"], .pastille-statut[data-statut="revoque"] { background: var(--erreur-fond); color: var(--erreur-texte); }
+    .retour-liste { margin: 0 0 0.5rem; font-size: 0.875rem; }
+    .titre-fiche { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-top: 0; font-size: 1.125rem; }
+    .section-fiche { margin-top: 1.5rem; padding-top: 0.5rem; border-top: 1px solid var(--border); }
+    .form-modifier { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 14rem), 1fr)); gap: 0 0.75rem; align-items: start; }
+    .form-modifier .aide, .form-modifier button { grid-column: 1 / -1; justify-self: start; }
+    .erreur-champ { color: var(--erreur-texte); font-size: 0.8125rem; font-weight: 400; }
+    input[aria-invalid="true"] { border-color: var(--destructive); }
+    .journal-fiche { margin: 0; padding: 0; list-style: none; font-size: 0.875rem; }
+    .journal-fiche li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.25rem 1rem; padding: 0.375rem 0; border-bottom: 1px solid var(--border); }
+    .journal-fiche time { color: var(--muted-foreground); white-space: nowrap; }
     @media (max-width: 40rem) {
       .tableau-defilant { border: 0; }
       .tableau thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
@@ -298,6 +330,9 @@ const STYLE = `
       .tableau tr + tr { margin-top: 0.5rem; }
       .tableau td { display: grid; grid-template-columns: 6.5rem minmax(0, 1fr); gap: 0.5rem; padding: 0.25rem 0; border: 0; }
       .tableau td::before { content: attr(data-libelle); color: var(--muted-foreground); }
+      .tableau td.col-case { display: block; width: auto; }
+      .tableau td.col-case::before { content: none; }
+      .filtre-comptes .champ-large { grid-column: auto; }
       .changements { grid-template-columns: minmax(0, 1fr); }
       .changements dt { margin-top: 0.25rem; }
     }
@@ -773,7 +808,7 @@ function selecteurVues() {
         </nav>`;
 }
 
-function coquille({ titre, corps, porte = false }) {
+function coquille({ titre, corps, porte = false, scripts = "" }) {
   return `<!doctype html>
 <html lang="fr-CA">
 <head>
@@ -786,6 +821,7 @@ function coquille({ titre, corps, porte = false }) {
   <link rel="icon" href="/favicon.ico" sizes="48x48">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <script src="/js/admin.js"></script>
+  ${scripts}
   <style>${STYLE}</style>
 </head>
 <body class="${porte ? "porte" : ""}" ${SANS_GESTIONNAIRE}>
@@ -886,7 +922,7 @@ function ligneCourriel(compte, liensCourriel) {
       ${demo ? `<a class="lien-demo" href="${echapper(demo.lien)}" data-lien-demo>${demo.genre === "reinitialisation" || demo.genre === "oubli" ? "Lien de réinitialisation" : "Lien de confirmation"}</a>` : ""}`;
 }
 
-function ficheCompte(compte, jeton, corpsActions, liensCourriel) {
+function ficheCompte(compte, jeton, corpsActions, liensCourriel, cible = "/admin") {
   const motif = compte.motif ? ` · ${echapper(compte.motif)}` : "";
   const connexion = compte.derniere_connexion_le
     ? `Dernière connexion : ${echapper(formaterDate(compte.derniere_connexion_le))}`
@@ -900,7 +936,7 @@ function ficheCompte(compte, jeton, corpsActions, liensCourriel) {
       <span class="meta">${connexion}</span>
       ${ligneCourriel(compte, liensCourriel)}
     </div>
-    <form class="actions" method="post" action="/admin" ${SANS_GESTIONNAIRE}>
+    <form class="actions" method="post" action="${echapper(cible)}" ${SANS_GESTIONNAIRE}>
       ${champsCaches(jeton, `<input type="hidden" name="onglet" value="comptes"><input type="hidden" name="id" value="${echapper(compte.id)}">`)}
       ${corpsActions}
     </form>
@@ -920,45 +956,30 @@ function listeOuVide(comptes, rendu) {
   return comptes.map(rendu).join("");
 }
 
-function correspond(compte, texte) {
-  if (!texte) return true;
-  const cherche = texte.toLocaleLowerCase("fr-CA");
-  const brut = `${compte.nom} ${compte.identifiant} ${compte.motif} ${compte.role} ${libelleRole(compte.role)}`.toLocaleLowerCase("fr-CA");
-  return brut.includes(cherche);
+const LIBELLES_STATUT = { en_attente: "En attente", approuve: "Approuvé", refuse: "Refusé", revoque: "Révoqué" };
+const LIBELLES_TRI = { recent: "Plus récents", ancien: "Plus anciens", nom: "Nom (A à Z)", connexion: "Connexion récente", inactif: "Inactifs d’abord" };
+
+function urlComptes(criteres, change = {}) {
+  const c = { ...criteres, ...change };
+  const p = new URLSearchParams({ onglet: "comptes" });
+  for (const cle of ["q", "statut", "role", "admin", "dfa"]) if (c[cle]) p.set(cle, c[cle]);
+  if (c.tri && c.tri !== "recent") p.set("tri", c.tri);
+  if (c.page > 1) p.set("page", String(c.page));
+  return `/admin?${p}`;
 }
 
-function panneauComptes({ comptes, jeton, filtre, comptesIndisponibles, liensCourriel }) {
-  if (comptesIndisponibles) return `<p class="erreur" role="alert">${messageErreur("comptes")}</p>`;
-  const texte = String(filtre.q ?? "").trim().slice(0, 80);
-  const statut = ["en_attente", "approuve", "refuse", "revoque"].includes(filtre.statut) ? filtre.statut : "";
-  const gardes = comptes.filter((compte) => correspond(compte, texte));
-  const attente = gardes.filter((compte) => compte.statut === "en_attente");
-  const approuves = gardes.filter((compte) => compte.statut === "approuve");
-  const archives = gardes.filter((compte) => compte.statut === "refuse" || compte.statut === "revoque");
-  const voir = (id) => !statut || statut === id;
-  const option = (valeur, libelle) => `<option value="${valeur}"${statut === valeur ? " selected" : ""}>${libelle}</option>`;
-  return `<form class="filtre" method="get" action="/admin" ${SANS_GESTIONNAIRE}>
-      <input type="hidden" name="onglet" value="comptes">
-      <label class="champ">Recherche
-        <input name="q" type="search" value="${echapper(texte)}" maxlength="80" ${SANS_GESTIONNAIRE}>
-      </label>
-      <label class="champ">Statut
-        <select name="statut" ${SANS_GESTIONNAIRE}>
-          ${option("", "Tous")}
-          ${option("en_attente", "En attente")}
-          ${option("approuve", "Approuvés")}
-          ${option("refuse", "Refusés")}
-          ${option("revoque", "Révoqués")}
-        </select>
-      </label>
-      <button class="secondaire" type="submit">Filtrer</button>
-    </form>
-    ${voir("en_attente") ? `<h2>Demandes en attente</h2>${listeOuVide(attente, (compte) => ficheCompte(compte, jeton, `
-      <button type="submit" name="action" value="approuver"${confirmationRequise(compte) && !courrielConfirme(compte) ? " disabled" : ""}>Approuver</button>
-      <button class="secondaire" type="submit" name="action" value="refuser">Refuser</button>
-    `, liensCourriel))}` : ""}
-    ${voir("approuve") ? `<h2>Comptes approuvés</h2>${listeOuVide(approuves, (compte) => ficheCompte(compte, jeton, `
-      <label class="champ">Rôle
+function champRetour(retour) {
+  return `<input type="hidden" name="retour" value="${echapper(retour)}">`;
+}
+
+/* Boutons d’action selon le statut : la même garde côté serveur décide. */
+function actionsCompte(compte) {
+  if (compte.statut === "en_attente") {
+    return `<button type="submit" name="action" value="approuver"${confirmationRequise(compte) && !courrielConfirme(compte) ? " disabled" : ""}>Approuver</button>
+      <button class="secondaire" type="submit" name="action" value="refuser">Refuser</button>`;
+  }
+  if (compte.statut === "approuve") {
+    return `<label class="champ">Rôle
         <select name="role" ${SANS_GESTIONNAIRE}>${optionsRole(compte)}</select>
       </label>
       <button class="secondaire" type="submit" name="action" value="role">Enregistrer le rôle</button>
@@ -985,22 +1006,194 @@ function panneauComptes({ comptes, jeton, filtre, comptesIndisponibles, liensCou
           <button class="danger" type="submit" name="action" value="revoquer">Confirmer la révocation</button>
           <button class="secondaire" type="button" data-annuler>Annuler</button>
         </div>
+      </details>`;
+  }
+  return `<button type="submit" name="action" value="reactiver">Réactiver</button>
+    <details class="confirmer">
+      <summary>Supprimer</summary>
+      <p>Suppression définitive : le compte, son journal et ses liens. On ne peut pas l’annuler.</p>
+      <div class="confirmer-actions">
+        <button class="danger" type="submit" name="action" value="supprimer_compte">Supprimer définitivement</button>
+        <button class="secondaire" type="button" data-annuler>Annuler</button>
+      </div>
+    </details>`;
+}
+
+function avisComptes(avis) {
+  if (!avis) return "";
+  if (avis.code === "modifie") return `<p class="succes" role="status">Compte modifié.</p>`;
+  if (avis.code === "courriel") return `<p class="succes" role="status">Un lien de confirmation est parti à la nouvelle adresse. Le courriel changera quand la personne l’aura confirmé ; l’ancien reste actif d’ici là.</p>`;
+  const verbe = { approuver: "approuvé", refuser: "refusé", revoquer: "révoqué", reactiver: "réactivé", supprimer_compte: "supprimé" }[avis.operation] || "traité";
+  const morceaux = [`${avis.faits} compte${avis.faits > 1 ? "s" : ""} ${verbe}${avis.faits > 1 ? "s" : ""}`];
+  if (avis.ignores) morceaux.push(`${avis.ignores} ignoré${avis.ignores > 1 ? "s" : ""} (statut qui ne s’y prête pas, ou administrateur)`);
+  if (avis.echecs) morceaux.push(`${avis.echecs} en échec : réessayez`);
+  return `<p class="${avis.echecs ? "erreur" : "succes"}" role="${avis.echecs ? "alert" : "status"}">${echapper(morceaux.join(" · "))}.</p>`;
+}
+
+function filtresComptes(c) {
+  const option = (valeur, libelle, choisi) => `<option value="${valeur}"${valeur === choisi ? " selected" : ""}>${libelle}</option>`;
+  const actif = c.q || c.statut || c.role || c.admin || c.dfa || c.tri !== "recent";
+  return `<form class="filtre filtre-comptes" method="get" action="/admin" ${SANS_GESTIONNAIRE}>
+      <input type="hidden" name="onglet" value="comptes">
+      <label class="champ champ-large">Recherche
+        <input name="q" type="search" value="${echapper(c.q)}" maxlength="80" placeholder="Nom, identifiant ou courriel" ${SANS_GESTIONNAIRE}>
+      </label>
+      <label class="champ">Statut
+        <select name="statut" ${SANS_GESTIONNAIRE}>
+          ${option("", "Tous", c.statut)}${Object.entries(LIBELLES_STATUT).map(([v, l]) => option(v, l, c.statut)).join("")}
+        </select>
+      </label>
+      <label class="champ">Rôle
+        <select name="role" ${SANS_GESTIONNAIRE}>
+          ${option("", "Tous", c.role)}${["membre", "visiteur", "intervenant", "organisme"].map((r) => option(r, echapper(libelleRole(r)), c.role)).join("")}
+        </select>
+      </label>
+      <label class="champ">Administrateur
+        <select name="admin" ${SANS_GESTIONNAIRE}>${option("", "Tous", c.admin)}${option("oui", "Oui", c.admin)}${option("non", "Non", c.admin)}</select>
+      </label>
+      <label class="champ">Double authentification
+        <select name="dfa" ${SANS_GESTIONNAIRE}>${option("", "Tous", c.dfa)}${option("oui", "Active", c.dfa)}${option("non", "Inactive", c.dfa)}</select>
+      </label>
+      <label class="champ">Tri
+        <select name="tri" ${SANS_GESTIONNAIRE}>${Object.entries(LIBELLES_TRI).map(([v, l]) => option(v, l, c.tri)).join("")}</select>
+      </label>
+      <div class="filtre-actions">
+        <button class="secondaire" type="submit">Filtrer</button>
+        ${actif ? `<a class="lien-discret" href="/admin?onglet=comptes">Effacer les filtres</a>` : ""}
+      </div>
+    </form>`;
+}
+
+function enteteTri(c, libelle, croissant, decroissant) {
+  const actuel = c.tri === croissant ? "ascending" : c.tri === decroissant ? "descending" : "none";
+  const prochain = c.tri === decroissant ? croissant : decroissant;
+  const fleche = actuel === "ascending" ? " ↑" : actuel === "descending" ? " ↓" : "";
+  return `<th scope="col" aria-sort="${actuel}"><a href="${echapper(urlComptes(c, { tri: prochain, page: 1 }))}">${libelle}${fleche}</a></th>`;
+}
+
+function tableauComptes({ tableau, jeton, retour }) {
+  const c = tableau.criteres;
+  const titre = c.statut === "en_attente" ? "Demandes en attente" : "Comptes";
+  if (!tableau.comptes.length) {
+    const filtre = c.q || c.statut || c.role || c.admin || c.dfa;
+    return `<h2>${titre}</h2><p class="vide">${filtre
+      ? `Aucun compte ne correspond. <a href="/admin?onglet=comptes">Effacer les filtres</a>`
+      : `Aucun compte pour l’instant. Les demandes arrivent par la page <a href="/connexion">Demander un compte</a>, ou créez un <a href="/admin?onglet=liens">lien temporaire</a>.`}</p>`;
+  }
+  const debut = (c.page - 1) * COMPTES_PAR_PAGE + 1;
+  const fin = debut + tableau.comptes.length - 1;
+  const rangees = tableau.comptes.map((compte) => {
+    const lienFiche = `/admin?onglet=comptes&compte=${encodeURIComponent(compte.id)}`;
+    return `<tr>
+      <td class="col-case"><input type="checkbox" name="ids" value="${echapper(compte.id)}" form="groupe-comptes" aria-label="Sélectionner ${echapper(compte.nom)}" ${SANS_GESTIONNAIRE}></td>
+      <td data-libelle="Nom"><span><a href="${echapper(lienFiche)}">${echapper(compte.nom)}</a><br><span class="identifiant">${echapper(compte.identifiant)}</span></span></td>
+      <td data-libelle="Rôle"><span>${echapper(libelleRole(compte.role))}${compte.admin ? ` <span class="pastille">Admin</span>` : ""}</span></td>
+      <td data-libelle="Statut"><span class="pastille-statut" data-statut="${compte.statut}">${LIBELLES_STATUT[compte.statut] || echapper(compte.statut)}</span></td>
+      <td data-libelle="Courriel">${confirmationRequise(compte) ? `<span class="etat-courriel" data-etat="${etatCourriel(compte)}">${echapper(LIBELLES_ETAT_COURRIEL[etatCourriel(compte)])}</span>` : `<span class="meta">—</span>`}</td>
+      <td data-libelle="2FA">${compte.totp_actif ? "Active" : `<span class="meta">Inactive</span>`}</td>
+      <td data-libelle="Connexion">${compte.derniere_connexion_le ? `<time datetime="${new Date(compte.derniere_connexion_le).toISOString()}">${echapper(formaterDate(compte.derniere_connexion_le))}</time>` : `<span class="meta">Jamais</span>`}</td>
+    </tr>`;
+  }).join("");
+  const operations = c.statut === "en_attente"
+    ? [["approuver", "Approuver"], ["refuser", "Refuser"]]
+    : [["revoquer", "Révoquer"], ["reactiver", "Réactiver"], ["supprimer_compte", "Supprimer définitivement"]];
+  const pagination = tableau.pages > 1 ? `<nav class="pagination" aria-label="Pages des comptes">
+      ${c.page > 1 ? `<a href="${echapper(urlComptes(c, { page: c.page - 1 }))}" rel="prev">Précédent</a>` : `<span aria-disabled="true">Précédent</span>`}
+      <span>Page ${c.page} sur ${tableau.pages}</span>
+      ${c.page < tableau.pages ? `<a href="${echapper(urlComptes(c, { page: c.page + 1 }))}" rel="next">Suivant</a>` : `<span aria-disabled="true">Suivant</span>`}
+    </nav>` : "";
+  return `<h2>${titre}</h2>
+    <form class="barre-groupe" id="groupe-comptes" method="post" action="/admin" data-groupe ${SANS_GESTIONNAIRE}>
+      ${champsCaches(jeton, `<input type="hidden" name="action" value="groupe">${champRetour(retour)}`)}
+      <p class="mention" role="status"><span data-selection>Cochez des comptes</span> · ${debut} à ${fin} sur ${formaterNombre(tableau.total)}</p>
+      <label class="case-tout" hidden><input type="checkbox" data-tout ${SANS_GESTIONNAIRE}> Tout sélectionner sur cette page</label>
+      <label class="champ">Pour la sélection
+        <select name="operation" ${SANS_GESTIONNAIRE}>${operations.map(([v, l]) => `<option value="${v}">${l}</option>`).join("")}</select>
+      </label>
+      <details class="confirmer">
+        <summary>Appliquer</summary>
+        <p>L’action choisie s’applique <strong data-nombre>aux comptes cochés</strong>. Ceux dont le statut ne s’y prête pas, et les administrateurs pour une révocation ou une suppression, sont ignorés. Une suppression est définitive.</p>
+        <div class="confirmer-actions">
+          <button class="danger" type="submit">Confirmer</button>
+          <button class="secondaire" type="button" data-annuler>Annuler</button>
+        </div>
       </details>
-    `, liensCourriel))}` : ""}
-    ${voir("refuse") || voir("revoque") ? `<details class="repli" open>
-      <summary>Refusés ou révoqués <span class="compte-pastille">${(voir("refuse") && voir("revoque") ? archives : archives.filter((compte) => compte.statut === statut)).length}</span></summary>
-      ${listeOuVide(archives.filter((compte) => voir(compte.statut)), (compte) => ficheCompte(compte, jeton, `
-        <button type="submit" name="action" value="reactiver">Réactiver</button>
-        <details class="confirmer">
-          <summary>Supprimer</summary>
-          <p>Suppression définitive : le compte, son journal et ses liens. On ne peut pas l’annuler.</p>
-          <div class="confirmer-actions">
-            <button class="danger" type="submit" name="action" value="supprimer_compte">Supprimer définitivement</button>
-            <button class="secondaire" type="button" data-annuler>Annuler</button>
-          </div>
-        </details>
-      `))}
-    </details>` : ""}`;
+    </form>
+    <div class="tableau-defilant">
+      <table class="tableau tableau-comptes">
+        <caption class="sr-only">${titre}, ${formaterNombre(tableau.total)} au total, triés : ${LIBELLES_TRI[c.tri]}</caption>
+        <thead><tr>
+          <th scope="col" class="col-case"><span class="sr-only">Sélection</span></th>
+          ${enteteTri(c, "Nom", "nom", "nom")}
+          <th scope="col">Rôle</th><th scope="col">Statut</th><th scope="col">Courriel</th><th scope="col">2FA</th>
+          ${enteteTri(c, "Dernière connexion", "inactif", "connexion")}
+        </tr></thead>
+        <tbody>${rangees}</tbody>
+      </table>
+    </div>
+    ${pagination}`;
+}
+
+function panneauComptes({ comptes, tableau, fiche, jeton, comptesIndisponibles, liensCourriel, avis, erreursChamps, saisie }) {
+  if (comptesIndisponibles) {
+    return `<p class="erreur" role="alert">${messageErreur("comptes")}</p><p><a class="lien-bouton secondaire" href="/admin?onglet=comptes">Réessayer</a></p>`;
+  }
+  if (fiche) return panneauFiche({ fiche, jeton, liensCourriel, avis, erreursChamps, saisie });
+  if (!tableau) return "";
+  const c = tableau.criteres;
+  const retour = urlComptes(c);
+  // Demandes en attente : la file à traiter, en tête, avec les mêmes filtres (sauf quand on filtre déjà par statut).
+  const attente = c.statut ? [] : comptes.filter((compte) => compte.statut === "en_attente"
+    && (!c.role || compte.role === c.role)
+    && (!c.q || `${compte.nom} ${compte.identifiant} ${compte.motif}`.toLocaleLowerCase("fr-CA").includes(c.q.toLocaleLowerCase("fr-CA"))));
+  const file = c.statut ? "" : `<h2>Demandes en attente <span class="compte-pastille">${attente.length}</span></h2>
+    ${listeOuVide(attente, (compte) => ficheCompte(compte, jeton, `${champRetour(retour)}${actionsCompte(compte)}
+      <a class="lien-discret" href="/admin?onglet=comptes&amp;compte=${echapper(encodeURIComponent(compte.id))}">Ouvrir la fiche</a>`, liensCourriel))}`;
+  return `${avisComptes(avis)}${filtresComptes(c)}${file}${tableauComptes({ tableau, jeton, retour })}`;
+}
+
+function champModification(nom, libelle, valeur, erreur, extra = "") {
+  const idErreur = `erreur-${nom}`;
+  return `<label class="champ">${libelle}
+      <input name="${nom}" type="text" value="${echapper(valeur)}" required data-valider="${nom}"${erreur ? ` aria-invalid="true" aria-describedby="${idErreur}"` : ""} ${extra} ${SANS_GESTIONNAIRE}>
+      <span class="erreur-champ" id="${idErreur}"${erreur ? "" : " hidden"}>${echapper(erreur || "")}</span>
+    </label>`;
+}
+
+function panneauFiche({ fiche, jeton, liensCourriel, avis, erreursChamps, saisie }) {
+  if (fiche.introuvable) {
+    return `<p class="vide">Ce compte n’existe plus ou l’adresse est incomplète. <a href="/admin?onglet=comptes">Retour aux comptes</a></p>`;
+  }
+  const compte = fiche.compte;
+  const ici = `/admin?onglet=comptes&compte=${encodeURIComponent(compte.id)}`;
+  const [prenomDefaut, ...reste] = String(compte.nom).split(" ");
+  const valeurs = saisie || { prenom: compte.prenom || prenomDefaut, nom_famille: compte.nom_famille || reste.join(" "), identifiant: compte.identifiant };
+  const erreurs = erreursChamps || {};
+  const courrielRequis = confirmationRequise(compte);
+  const journal = fiche.journal.length
+    ? `<ul class="journal-fiche">${fiche.journal.map((e) => `<li><span>${echapper(EVENEMENTS_COMPTE[e.evenement] || e.evenement)}${e.detail ? ` · ${echapper(e.detail)}` : ""}</span><time datetime="${new Date(e.cree_le).toISOString()}">${echapper(formaterDate(e.cree_le))}</time></li>`).join("")}</ul>`
+    : `<p class="vide">Aucun événement pour ce compte.</p>`;
+  return `${avisComptes(avis)}
+    <p class="retour-liste"><a href="/admin?onglet=comptes">← Tous les comptes</a></p>
+    <h2 class="titre-fiche">${echapper(compte.nom)} <span class="pastille-statut" data-statut="${compte.statut}">${LIBELLES_STATUT[compte.statut] || ""}</span></h2>
+    ${ficheCompte(compte, jeton, `${champRetour(ici)}${actionsCompte(compte)}`, liensCourriel, ici)}
+    <section class="section-fiche" aria-labelledby="titre-modifier">
+      <h2 id="titre-modifier">Modifier</h2>
+      ${Object.keys(erreurs).length ? `<p class="erreur" role="alert">Corrigez les champs signalés.</p>` : ""}
+      <form class="form-modifier" method="post" action="${echapper(ici)}" novalidate data-modifier data-courriel-requis="${courrielRequis ? "1" : "0"}" ${SANS_GESTIONNAIRE}>
+        ${champsCaches(jeton, `<input type="hidden" name="action" value="modifier_compte"><input type="hidden" name="id" value="${echapper(compte.id)}">${champRetour(ici)}`)}
+        ${champModification("prenom", "Prénom", valeurs.prenom, erreurs.prenom, 'maxlength="50" autocomplete="off"')}
+        ${champModification("nom_famille", "Nom de famille", valeurs.nom_famille, erreurs.nom_famille, 'maxlength="50" autocomplete="off"')}
+        ${champModification(courrielRequis ? "identifiant" : "identifiant", courrielRequis ? "Courriel (identifiant)" : "Identifiant", valeurs.identifiant, erreurs.identifiant, `maxlength="120" autocapitalize="none" spellcheck="false" inputmode="${courrielRequis ? "email" : "text"}"`)}
+        <p class="aide">${courrielRequis ? "Un nouveau courriel reçoit un lien de confirmation ; l’ancien reste actif jusqu’à la confirmation." : "Changer l’identifiant ferme les sessions ouvertes de cette personne."}</p>
+        <button type="submit">Enregistrer les modifications</button>
+      </form>
+    </section>
+    <section class="section-fiche" aria-labelledby="titre-journal-compte">
+      <h2 id="titre-journal-compte">Journal du compte</h2>
+      ${journal}
+      <p><a href="/admin?onglet=audit&amp;entite=compte">Voir l’audit des comptes</a></p>
+    </section>`;
 }
 
 function ficheLien(lien, jeton, maintenant) {
@@ -1295,6 +1488,11 @@ export function htmlEspaceAdmin({
   succes = "",
   codeComptoir = "",
   audit = null,
+  tableau = null,
+  fiche = null,
+  avis = null,
+  erreursChamps = null,
+  saisie = null,
   mode = "memoire",
   comptesIndisponibles = false,
   liensCourriel = new Map(),
@@ -1343,7 +1541,7 @@ export function htmlEspaceAdmin({
   else if (courant === "audit") panneau = panneauAudit(audit);
   else if (courant === "signalements") panneau = panneauSignalements(signalements, session.csrf);
   else if (courant === "reglages") panneau = panneauReglages({ reglages, jeton: session.csrf, cycle });
-  else panneau = panneauComptes({ comptes, jeton: session.csrf, filtre, comptesIndisponibles, liensCourriel });
+  else panneau = panneauComptes({ comptes, tableau, fiche, jeton: session.csrf, comptesIndisponibles, liensCourriel, avis, erreursChamps, saisie });
   const corps = `<div class="cadre avec-menu">
     <header class="entete">
       <div>
@@ -1368,7 +1566,7 @@ export function htmlEspaceAdmin({
         ${onglets(courant)}
       </aside>
       <main class="contenu">
-        ${filAriane(courant)}
+        ${filAriane(courant, courant === "comptes" && fiche?.compte ? fiche.compte.nom : "")}
         <section class="carte" aria-label="${echapper(ONGLET[courant])}">
           ${alerte}
           ${panneau}
@@ -1377,5 +1575,10 @@ export function htmlEspaceAdmin({
     </div>
   </div>
   ${palette()}`;
-  return coquille({ titre: "Espace d’administration — Unira", corps });
+  return coquille({
+    titre: "Espace d’administration — Unira",
+    corps,
+    // Validation en direct de la fiche : mêmes règles que le serveur (js/regles-compte-admin.js).
+    scripts: courant === "comptes" ? `<script type="module" src="/js/admin-compte.js"></script>` : "",
+  });
 }

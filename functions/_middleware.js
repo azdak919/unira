@@ -24,7 +24,7 @@ import { enrichirDecompte, lireReglagesCycle, saisieReglagesCycle, enregistrerRe
 import { espaceDuRole } from "./lib/roles.js";
 import { CORPS_OCTETS_MAX, traiterBillet } from "./lib/billets.js";
 import { lireCapture, lireSignalements } from "./lib/signalements.js";
-import { baseReliee, creerStockage } from "./lib/stockage.js";
+import { COMPTES_PAR_PAGE, baseReliee, creerStockage, criteresComptes } from "./lib/stockage.js";
 
 const NOM_COOKIE = "unira_session";
 const NOM_COOKIE_ADMIN = "unira_admin";
@@ -1552,12 +1552,27 @@ async function traiterAdmin(contexte) {
     auteur,
     effectuer: typeof contexte.fetch === "function" ? contexte.fetch : globalThis.fetch,
   });
+  if (resultat.erreursChamps) return prolonger(await renduAdmin(env, session, url, { ...resultat, statut: 400, vues }));
   if (resultat.lienCree || resultat.erreur || resultat.reinitialise || resultat.supprime) {
     const statut = resultat.erreur && resultat.erreur !== "indisponible" ? 400 : 200;
-    return prolonger(await renduAdmin(env, session, url, { ...resultat, statut, vues }));
+    // Action sur un compte : le résultat (code de comptoir, lien, erreur) s’affiche sur sa fiche.
+    const idFormulaire = String(formulaire.get("id") ?? "");
+    const fiche = resultat.fiche || (resultat.onglet === "comptes" && !resultat.supprime && idFormulaire ? idFormulaire : "");
+    return prolonger(await renduAdmin(env, session, url, { ...resultat, fiche, statut, vues }));
   }
   const onglet = ["comptes", "liens", "journal", "audit", "reglages", "signalements"].includes(resultat.onglet) ? resultat.onglet : "comptes";
-  return prolonger(redirection(`/admin?onglet=${onglet}`, null, 303));
+  // Retour à la page d’où vient l’action (filtres, page, fiche), avec un avis de résultat.
+  const retourBrut = String(formulaire.get("retour") ?? "");
+  const retour = /^\/admin\?[^#\s]{0,600}$/.test(retourBrut) ? new URL(retourBrut, url.origin) : new URL(`/admin?onglet=${onglet}`, url.origin);
+  for (const cle of ["avis", "op", "faits", "ignores", "echecs"]) retour.searchParams.delete(cle);
+  if (resultat.groupe) {
+    const g = resultat.groupe;
+    for (const [cle, valeur] of [["avis", "groupe"], ["op", g.operation], ["faits", g.faits], ["ignores", g.ignores], ["echecs", g.echecs]]) retour.searchParams.set(cle, String(valeur));
+    // Supprimés : la page courante peut ne plus exister ; le rendu ramène à la dernière.
+  } else if (resultat.modifie === "fait" || resultat.modifie === "courriel") {
+    retour.searchParams.set("avis", resultat.modifie === "courriel" ? "courriel" : "modifie");
+  }
+  return prolonger(redirection(`${retour.pathname}${retour.search}`, null, 303));
 }
 
 async function reponseReglagesDemo(request, env) {
@@ -1680,6 +1695,35 @@ async function renduAdmin(env, session, url, extra = {}) {
     comptesIndisponibles = true;
   }
   const audit = onglet === "audit" ? await lireAudit(env, url.searchParams) : null;
+  // Volet Comptes : une fiche (?compte=), sinon le tableau paginé et trié côté serveur.
+  let tableau = null;
+  let fiche = null;
+  if (onglet === "comptes" && !comptesIndisponibles) {
+    const ficheId = extra.supprime ? "" : String(extra.fiche || url.searchParams.get("compte") || "");
+    try {
+      const stockage = creerStockage(env);
+      if (ficheId) {
+        const compte = /^[A-Za-z0-9-]{8,80}$/.test(ficheId) ? await stockage.parId(ficheId) : null;
+        fiche = compte ? { compte, journal: await lireCompte(env, compte.id, 20) } : { introuvable: true };
+      } else {
+        const criteres = criteresComptes(url.searchParams);
+        const options = { exclureAttente: !criteres.statut };
+        let resultat = await stockage.chercher(criteres, options);
+        const pages = Math.max(1, Math.ceil(resultat.total / COMPTES_PAR_PAGE));
+        if (criteres.page > pages) {
+          criteres.page = pages;
+          resultat = await stockage.chercher(criteres, options);
+        }
+        tableau = { ...resultat, criteres, pages };
+      }
+    } catch {
+      comptesIndisponibles = true;
+    }
+  }
+  const p = url.searchParams;
+  const avis = ["groupe", "modifie", "courriel"].includes(p.get("avis"))
+    ? { code: p.get("avis"), operation: p.get("op") || "", faits: Number(p.get("faits")) || 0, ignores: Number(p.get("ignores")) || 0, echecs: Number(p.get("echecs")) || 0 }
+    : null;
   const [liens, journal, reglages, mode, signalements, liensCourriel, cycleBrut] = await Promise.all([
     lireLiens(env),
     lireJournal(env, onglet === "journal" ? categorie : ""),
@@ -1709,6 +1753,11 @@ async function renduAdmin(env, session, url, extra = {}) {
     succes: extra.reinitialise || (extra.supprime ? "supprime" : ""),
     codeComptoir: extra.codeComptoir || "",
     audit,
+    tableau,
+    fiche,
+    avis,
+    erreursChamps: extra.erreursChamps || null,
+    saisie: extra.saisie || null,
     mode,
     comptesIndisponibles,
     liensCourriel,
