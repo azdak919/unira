@@ -79,7 +79,18 @@ Les changements sont enregistrés côté serveur (D1, repli mémoire sans base).
 | Changer le mot de passe | mot de passe actuel, mêmes règles de robustesse qu’à la création, code si double authentification active |
 | Activer, renouveler, désactiver la double authentification (usager) | mot de passe de la session ouverte, code pour désactiver |
 
-Un changement de courriel ou de mot de passe incrémente `version_session` : les autres sessions tombent, la session courante est reconduite. Le témoin d’appareil du NIP reste valable (il ne contient pas le mot de passe).
+Un changement de courriel ou de mot de passe incrémente `version_session` : les autres sessions tombent, la session courante est reconduite. Les appareils enregistrés pour le NIP sont révoqués (leur `version_session` ne correspond plus) : le mot de passe et le code reviennent.
+
+## NIP et double authentification
+
+| Compte | Appareil enregistré avec NIP | Code demandé à la réouverture par NIP |
+| --- | --- | --- |
+| Administrateur | oui ou non | **toujours** |
+| Intervenant, organisme | oui, valide (non révoqué, non expiré, `version_session` à jour) | **non** : l’appareil et le NIP sont les deux facteurs |
+| Intervenant, organisme | non, révoqué, expiré ou nouvel appareil | **oui** (mot de passe + code ; le NIP s’active ensuite sur cet appareil) |
+| Usager | peu importe | seulement si la double authentification est activée |
+
+Le NIP ne compte comme second facteur que s’il est vérifié avec le secret propre à l’appareil (`HMAC(HMAC(secret du serveur, jeton de l’appareil), NIP)`). Une session ouverte par NIP ne peut pas enregistrer un autre appareil. Les champs de code portent `inputmode="numeric"` et `autocomplete="one-time-code"`.
 
 Le mot de passe est dérivé dans le navigateur (PBKDF2-SHA256, 100 000 itérations) puis scellé par HMAC avec le poivre ; le serveur ne reçoit jamais le mot de passe en clair.
 

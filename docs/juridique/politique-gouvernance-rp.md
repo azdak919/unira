@@ -54,6 +54,8 @@ Seulement aux fins pour lesquelles le renseignement a été recueilli, sauf cons
 | Compte inactif | Rappel 30 jours avant ; désactivation à 180 jours d’inactivité ; archivage 12 mois après (modifiable par organisation) | Défini (démo) |
 | Dossier d’un usager | **[À COMPLÉTER]** | À définir |
 | Journal des accès | **[À COMPLÉTER]** | À définir |
+| Journal des appareils (NIP) | **12 mois**, puis purge automatique ; aucun renseignement d’usager | Défini (démo) |
+| Appareil enregistré (NIP) | Expire 30 jours après l’enregistrement ; révoqué à la demande de la personne ou de l’administration | Défini (démo) |
 | Signalements et captures | **[À COMPLÉTER]** (démo : 200 plus récents) | À définir |
 | Sauvegardes | **[À COMPLÉTER]** | À définir |
 | Registre des incidents | Au moins 5 ans après la prise de connaissance (règlement A-2.1, r. 3.1, art. 8) | Défini |
@@ -65,7 +67,7 @@ Seulement aux fins pour lesquelles le renseignement a été recueilli, sauf cons
 
 ## 4. Sécurité
 
-Mesures en place dans la démo (à étendre à la production) : empreintes de mots de passe, double authentification obligatoire pour tout compte sauf usager, sessions courtes, limitation des essais, antirobot, en-têtes de sécurité et politique de sécurité de contenu sans hôte tiers, aucune page de compte en cache, journal chaîné des accès, masquage des captures de signalement.
+Mesures en place dans la démo (à étendre à la production) : empreintes de mots de passe, double authentification obligatoire pour tout compte sauf usager (un intervenant sur un appareil enregistré avec NIP n’a pas à redonner le code ; un administrateur le redonne toujours), appareils révocables et journal des appareils en ajout seulement, sessions courtes, limitation des essais, antirobot, en-têtes de sécurité et politique de sécurité de contenu sans hôte tiers, aucune page de compte en cache, journal chaîné des accès, masquage des captures de signalement.
 
 À mettre en place à la bascule de production : chiffrement au repos, sauvegardes chiffrées au Canada, contrôle d’accès par ligne dans la base, hachage Argon2id, surveillance, test de restauration. Voir [CHANTIERS.md](../../CHANTIERS.md) et l’[audit](../audit-vie-privee.md).
 

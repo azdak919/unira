@@ -42,9 +42,9 @@ const STYLE_COMPTE = `
     .appareil { padding: 0.75rem 0.875rem; background: var(--card); border: 1px solid var(--border); border-radius: var(--rayon-controle); }
     .appareil.nouveau { border-color: var(--md-sys-color-primary); box-shadow: 0 0 0 1px var(--md-sys-color-primary); }
     .appareil h2 { margin: 0 0 0.25rem; font-size: 1rem; font-weight: 600; color: var(--foreground); letter-spacing: 0; }
-    .appareil dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 0.125rem 0.75rem; margin: 0.5rem 0; font-size: 0.9375rem; }
-    .appareil dt { color: var(--muted-foreground); }
-    .appareil dd { margin: 0; overflow-wrap: anywhere; }
+    .appareil dl { margin: 0.5rem 0; font-size: 0.9375rem; }
+    .appareil dt { color: var(--muted-foreground); font-size: 0.875rem; }
+    .appareil dd { margin: 0 0 0.5rem; overflow-wrap: anywhere; }
     .appareil form { margin: 0.5rem 0 0; }
     .lien-bouton.secondaire { background: transparent; color: var(--marque-couleur, var(--prune)); border: 1px solid var(--marque-couleur, var(--prune)); }
     .lien-bouton.secondaire:active { background: color-mix(in srgb, var(--prune) 8%, var(--card)); }

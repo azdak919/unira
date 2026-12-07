@@ -22,6 +22,8 @@ export const DUREE_APPAREIL_MS = 30 * 24 * 60 * 60 * 1000;
 // Conservation du journal : 12 mois, comme le journal d’audit de l’administration.
 export const CONSERVATION_JOURNAL_APPAREILS_MS = 365 * 24 * 60 * 60 * 1000;
 export const JOURNAL_APPAREILS_PAR_PAGE = 50;
+// Un appareil révoqué ou expiré reste visible 30 jours, puis il est supprimé (son journal reste 12 mois).
+export const GRACE_APPAREIL_MS = 30 * 24 * 60 * 60 * 1000;
 export const GENESE = "0".repeat(64);
 
 export const EVENEMENTS_APPAREIL = {
@@ -285,7 +287,7 @@ export async function lireJournalAppareils(env, filtres = {}, { limite = JOURNAL
   }
 }
 
-/** Efface les entrées plus vieilles que la conservation (12 mois). Seule suppression permise. */
+/** Efface les entrées du journal plus vieilles que la conservation (12 mois) et les appareils révoqués ou expirés depuis 30 jours. */
 export async function purgerJournalAppareils(env, maintenant = Date.now()) {
   const limite = maintenant - CONSERVATION_JOURNAL_APPAREILS_MS;
   try {
@@ -293,12 +295,15 @@ export async function purgerJournalAppareils(env, maintenant = Date.now()) {
       const db = env.UNIRA_DB;
       await assurer(db);
       await db.prepare("DELETE FROM journal_appareils WHERE cree_le < ?").bind(limite).run();
+      await db.prepare("DELETE FROM appareils WHERE COALESCE(revoque_le, expire_le) < ?").bind(maintenant - GRACE_APPAREIL_MS).run();
       return;
     }
     const liste = etatLocal(env).journalAppareils;
     const gardees = liste.filter((l) => l.cree_le >= limite);
     liste.length = 0;
     liste.push(...gardees);
+    const appareils = etatLocal(env).appareils;
+    for (const [id, a] of appareils) if ((a.revoque_le ?? a.expire_le) < maintenant - GRACE_APPAREIL_MS) appareils.delete(id);
   } catch {
     // La purge reprend à la prochaine écriture.
   }
@@ -309,10 +314,10 @@ const guillemets = (v) => `"${String(v ?? "").replaceAll('"', '""')}"`;
 const cellule = (v) => guillemets(/^[=+\-@\t\r]/.test(String(v ?? "")) ? `'${v}` : v);
 
 /** Export CSV du journal pour un audit : mêmes colonnes que l’écran, dates en heure du Québec. */
-export function csvJournalAppareils(entrees) {
-  const lignes = [["Date (heure du Québec)", "Événement", "Appareil", "Compte", "Organisme", "Acteur", "Détail"].map(guillemets).join(",")];
+export function csvJournalAppareils(entrees, noms = new Map()) {
+  const lignes = [["Date (heure du Québec)", "Événement", "Appareil", "Compte", "Nom du compte", "Organisme", "Acteur", "Détail"].map(guillemets).join(",")];
   for (const e of entrees) {
-    lignes.push([formaterQuebec(e.cree_le), EVENEMENTS_APPAREIL[e.evenement] || e.evenement, e.appareil_id, e.compte_id, e.organisme, e.acteur, e.detail].map(cellule).join(","));
+    lignes.push([formaterQuebec(e.cree_le), EVENEMENTS_APPAREIL[e.evenement] || e.evenement, e.appareil_id, e.compte_id, noms.get(e.compte_id) || "", e.organisme, e.acteur, e.detail].map(cellule).join(","));
   }
   return `\ufeff${lignes.join("\r\n")}\r\n`;
 }
@@ -353,6 +358,8 @@ export async function creerAppareil(env, { cleServeur, compte, espace, nip, user
     etatLocal(env).appareils.set(id, ligne);
   }
   await noterAppareil(env, "appareil_enregistre", { appareil: ligne, acteur: compte.id, detail: `${ligne.nom}${ville ? `, ${ville}` : ""}`, maintenant });
+  // Conservation : le ménage se fait ici, à chaque nouvel appareil, sans tâche planifiée.
+  await purgerJournalAppareils(env, maintenant);
   return { appareil: ligne, jeton };
 }
 

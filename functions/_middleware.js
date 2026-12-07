@@ -1986,8 +1986,14 @@ function filtresAppareils(parametres) {
 async function exporterAppareils(env, url) {
   const f = filtresAppareils(url.searchParams);
   const entrees = await lireJournalAppareils(env, f, { limite: 5000 });
+  let noms = new Map();
+  try {
+    noms = new Map((await creerStockage(env).lister()).map((c) => [c.id, c.nom]));
+  } catch {
+    // Sans les noms, le CSV garde les identifiants.
+  }
   const jour = new Date().toISOString().slice(0, 10);
-  return new Response(csvJournalAppareils(entrees), {
+  return new Response(csvJournalAppareils(entrees, noms), {
     status: 200,
     headers: entetes({
       "Content-Type": "text/csv; charset=utf-8",
@@ -2056,6 +2062,7 @@ async function renduAdmin(env, session, url, extra = {}) {
         confirmer: String(url.searchParams.get("revoquer") ?? ""),
         avis: String(url.searchParams.get("avis") ?? ""),
         maintenant: Date.now(),
+        noms: new Map(comptes.map((c) => [c.id, c.nom])),
       };
     } catch {
       appareils = { erreur: true };

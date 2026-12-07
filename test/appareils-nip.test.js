@@ -455,6 +455,18 @@ test("registre et journal : un organisme ne voit que ses intervenants", async ()
   assert.equal(vuParA[0].nom, "Téléphone iOS, Safari");
 });
 
+test("les appareils révoqués ou expirés depuis plus de 30 jours sont supprimés ; le journal reste 12 mois", async () => {
+  const env = milieu();
+  const cle = new TextEncoder().encode("cle");
+  const { appareil } = await creerAppareil(env, { cleServeur: cle, compte: { id: "compte-purge-1", role: "intervenant" }, espace: "intervenant", nip: NIP, maintenant: 1_800_000_000_000 });
+  await revoquerAppareil(env, appareil.id, "compte-purge-1", { maintenant: 1_800_000_000_000 });
+  await purgerJournalAppareils(env, 1_800_000_000_000 + 29 * 24 * 3600 * 1000);
+  assert.equal((await listerAppareils(env, { compte: "compte-purge-1" })).length, 1);
+  await purgerJournalAppareils(env, 1_800_000_000_000 + 31 * 24 * 3600 * 1000);
+  assert.equal((await listerAppareils(env, { compte: "compte-purge-1" })).length, 0);
+  assert.ok((await lireJournalAppareils(env)).some((e) => e.evenement === "appareil_revoque"));
+});
+
 test("nipRemplaceCode : seulement intervenant ou organisme, jamais administrateur, appareil valide et à jour", () => {
   const appareil = { compte_id: "c1", nip_actif: 1, revoque_le: null, version_session: 2 };
   assert.equal(nipRemplaceCode({ id: "c1", role: "intervenant", version_session: 2 }, appareil), true);

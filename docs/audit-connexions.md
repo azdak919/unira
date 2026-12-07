@@ -40,7 +40,9 @@ SAML n’est pas utilisé. Les attaques volumétriques (DDoS) sont absorbées pa
 3. **Connexion contestée d’un autre site** : un envoi de connexion dont Origin ou Sec-Fetch-Site dit
    « autre site » est refusé (403). Un client sans ces en-têtes passe par l’antirobot comme avant.
 4. **NIP de l’application** : le compteur de refus voyageait seulement dans le cookie, qu’on peut
-   rejouer à zéro. Les refus sont aussi comptés côté serveur, par appareil (5 par heure).
+   rejouer à zéro. Les refus sont aussi comptés côté serveur, par appareil (5 par heure). Pour un compte réel,
+   le NIP est maintenant lié à un appareil enregistré côté serveur (jeton secret, essais et révocation en base,
+   voir `docs/compte-2fa-admin.md`).
 5. **Clé de la session d’administration** : elle ne dépendait que d’`ADMIN_PASS` (un cookie observé
    permettait de deviner le mot de passe hors ligne). Avec `SESSION_SECRET`, la clé en dépend aussi.
 6. **Identifiant de la porte de secours** : réservé aussi à la demande de compte (déjà le cas au

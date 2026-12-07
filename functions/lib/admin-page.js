@@ -1645,7 +1645,8 @@ function panneauAppareils(donnees, jeton) {
     return `<p class="erreur" role="alert">Le registre des appareils ne peut pas être lu pour le moment.</p>
       <p><a class="lien-bouton secondaire" href="/admin?onglet=appareils">Réessayer</a></p>`;
   }
-  const { appareils, journal, filtres: f, confirmer, page, maintenant, avis } = donnees;
+  const { appareils, journal, filtres: f, confirmer, page, maintenant, avis, noms = new Map() } = donnees;
+  const compteLisible = (id) => `${noms.get(id) ? `${echapper(noms.get(id))}<br>` : ""}<span class="meta" title="${echapper(id)}">${echapper(String(id).slice(0, 8))}</span>`;
   const option = (valeur, libelle, choisi) => `<option value="${echapper(valeur)}"${valeur === choisi ? " selected" : ""}>${echapper(libelle)}</option>`;
   const etat = (a) => (a.revoque_le ? "Révoqué" : a.expire_le <= maintenant ? "Expiré" : "Actif");
   const cible = confirmer ? appareils.find((a) => a.id === confirmer && !a.revoque_le && a.expire_le > maintenant) : null;
@@ -1657,7 +1658,7 @@ function panneauAppareils(donnees, jeton) {
   const confirmation = cible
     ? `<section class="confirmation" aria-labelledby="revoquer-titre">
         <h3 id="revoquer-titre">Révoquer cet appareil ?</h3>
-        <p>${echapper(cible.nom)}, compte ${echapper(cible.compte_id)}. Cet appareil ne pourra plus ouvrir Unira avec un NIP ; la personne devra se reconnecter avec son mot de passe et son code.</p>
+        <p>${echapper(cible.nom)}, compte de ${echapper(noms.get(cible.compte_id) || cible.compte_id)}. Cet appareil ne pourra plus ouvrir Unira avec un NIP ; la personne devra se reconnecter avec son mot de passe et son code.</p>
         <form method="post" action="/admin" ${SANS_GESTIONNAIRE}>
           <input type="hidden" name="jeton" value="${echapper(jeton)}"><input type="hidden" name="action" value="revoquer_appareil"><input type="hidden" name="id" value="${echapper(cible.id)}">
           <button type="submit" class="danger">Révoquer l’appareil</button> <a class="lien-discret" href="/admin?onglet=appareils">Annuler</a>
@@ -1670,11 +1671,11 @@ function panneauAppareils(donnees, jeton) {
         <thead><tr><th scope="col">Appareil</th><th scope="col">Compte</th><th scope="col">Enregistré</th><th scope="col">Dernière ouverture</th><th scope="col">NIP</th><th scope="col">État</th><th scope="col"><span class="sr-only">Action</span></th></tr></thead>
         <tbody>${appareils.map((a) => `<tr>
           <td data-libelle="Appareil">${echapper(a.nom)}${a.ville ? `<br><span class="meta">${echapper(a.ville)}</span>` : ""}</td>
-          <td data-libelle="Compte"><span class="meta">${echapper(a.compte_id)}</span>${a.organisme ? `<br>${echapper(a.organisme)}` : ""}</td>
+          <td data-libelle="Compte">${compteLisible(a.compte_id)}${a.organisme ? `<br>${echapper(a.organisme)}` : ""}</td>
           <td data-libelle="Enregistré"><time datetime="${new Date(a.cree_le).toISOString()}">${echapper(formaterDate(a.cree_le))}</time></td>
           <td data-libelle="Dernière ouverture">${a.derniere_utilisation ? echapper(formaterDate(a.derniere_utilisation)) : "Jamais"}</td>
           <td data-libelle="NIP">${!a.revoque_le && a.nip_actif ? "Actif" : "Inactif"}</td>
-          <td data-libelle="État">${etat(a)}${a.revoque_le ? `<br><span class="meta">par ${echapper(a.revoque_par || "?")}, ${echapper(formaterDate(a.revoque_le))}</span>` : ""}</td>
+          <td data-libelle="État">${etat(a)}${a.revoque_le ? `<br><span class="meta">par ${echapper(noms.get(a.revoque_par) || a.revoque_par || "?")}, ${echapper(formaterDate(a.revoque_le))}</span>` : ""}</td>
           <td>${etat(a) === "Actif" ? `<a class="lien-bouton secondaire" href="/admin?onglet=appareils&amp;revoquer=${encodeURIComponent(a.id)}">Révoquer</a>` : ""}</td>
         </tr>`).join("")}</tbody></table></div>`
     : `<p class="vide">Aucun appareil enregistré. Un appareil apparaît ici quand une personne active le NIP dans l’application installée.</p>`;
@@ -1696,8 +1697,8 @@ function panneauAppareils(donnees, jeton) {
   const rangeesJournal = journal.map((e) => `<tr>
       <td data-libelle="Date"><time datetime="${new Date(e.cree_le).toISOString()}">${echapper(formaterDate(e.cree_le))}</time></td>
       <td data-libelle="Événement">${echapper(EVENEMENTS_APPAREIL[e.evenement] || e.evenement)}</td>
-      <td data-libelle="Compte"><span class="meta">${echapper(e.compte_id)}</span></td>
-      <td data-libelle="Acteur"><span class="meta">${echapper(e.acteur)}</span></td>
+      <td data-libelle="Compte">${compteLisible(e.compte_id)}</td>
+      <td data-libelle="Acteur">${echapper(noms.get(e.acteur) || e.acteur)}</td>
       <td data-libelle="Détail">${echapper(e.detail)}</td>
     </tr>`).join("");
   const pagination = page > 1 || journal.length >= JOURNAL_APPAREILS_PAR_PAGE
