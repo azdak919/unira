@@ -206,6 +206,9 @@ a.appli:active .appli-icone { background: var(--muted); }
 .admin-skip { min-height: 44px; display: inline-flex; align-items: center; }
 
 .admin-cadre {
+  /* Ancre les éléments absolus (dont .sr-only) dans le cadre qui défile :
+     sinon ils allongent le document et le défilement finit sur une page blanche. */
+  position: relative;
   height: 100dvh;
   overflow-x: clip;
   overflow-y: auto;
