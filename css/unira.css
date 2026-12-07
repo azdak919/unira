@@ -209,32 +209,6 @@ a.appli:active .appli-icone { background: var(--muted); }
   scroll-padding-bottom: var(--reserve-quitter);
 }
 
-/* Bureau : dégagement sous le défileur pour les boutons flottants.
-   « Quitter rapidement » ne bouge pas. Pas de hauteur magique en calc(100dvh − …).
-   Au téléphone, la réserve reste une marge dans la page, pour la barre d’onglets. */
-@media (min-width: 48rem) {
-  html:has(.admin-cadre) {
-    height: 100dvh;
-    overflow: hidden;
-  }
-  body:has(.admin-cadre) {
-    display: flex;
-    flex-direction: column;
-    height: 100dvh;
-    overflow: hidden;
-    padding-bottom: var(--reserve-quitter);
-  }
-  .admin-cadre {
-    flex: 1 1 auto;
-    min-height: 0;
-    height: auto;
-    overflow-x: clip;
-    overflow-y: auto;
-    scroll-padding-bottom: 0.75rem;
-  }
-  .admin-sidebar { height: 100%; }
-}
-
 .admin-app {
   display: grid;
   grid-template-columns: 15.5rem minmax(0, 1fr);
@@ -475,7 +449,7 @@ a.appli:active .appli-icone { background: var(--muted); }
   min-width: 0;
   width: min(72rem, 100%);
   max-width: 100%;
-  padding: 1.5rem clamp(0.75rem, 4vw, 2rem) 0.75rem;
+  padding: 1.5rem clamp(0.75rem, 4vw, 2rem) calc(var(--reserve-quitter) + 0.75rem);
 }
 
 body[data-ecran="messages"] #admin-main,
@@ -1530,7 +1504,7 @@ dialog p { margin: 0; }
   .cartes-action { grid-template-columns: 1fr 1fr; }
   .accueil-haut { grid-template-columns: minmax(0, 1.15fr) minmax(16rem, 0.85fr); }
   .panel { --remplissage-carte: 1.35rem; padding: var(--remplissage-carte) 1.5rem; }
-  #admin-main { padding: 1.75rem clamp(1rem, 4vw, 2rem) 0.75rem; }
+  #admin-main { padding: 1.75rem clamp(1rem, 4vw, 2rem) calc(var(--reserve-quitter) + 0.75rem); }
   .admin-header { padding-inline: clamp(1rem, 4vw, 2rem); }
 }
 
@@ -5613,7 +5587,7 @@ html.dark .coffre-cadenas { color: #f0c4e4; }
     min-height: 0;
     overflow: hidden;
     padding-top: 1rem;
-    padding-bottom: 0.75rem;
+    padding-bottom: var(--reserve-quitter);
   }
   body[data-ecran="messages"] :is(.courriel-app, .messagerie-cadre, .telephone-app) {
     flex: 1 1 auto;
@@ -5680,7 +5654,7 @@ html.dark .coffre-cadenas { color: #f0c4e4; }
     height: 100%;
     overflow: auto;
     padding-top: 1rem;
-    padding-bottom: 0.75rem;
+    padding-bottom: var(--reserve-quitter);
   }
   body[data-ecran="agenda"] .agenda-colonnes {
     flex: 1 1 auto;

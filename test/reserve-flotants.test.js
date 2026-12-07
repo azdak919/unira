@@ -40,9 +40,11 @@ test("la réserve des boutons flottants dégage le bas des pages", () => {
     /--reserve-quitter:\s*calc\(var\(--hauteur-flotants\) \+ var\(--marge-flotants\) \+ env\(safe-area-inset-bottom, 0px\)\)/,
   );
   assert.match(css, /html \{[^}]*scroll-padding-bottom:\s*var\(--reserve-quitter\)/);
-  assert.match(css, /body:has\(\.admin-cadre\) \{[^}]*padding-bottom:\s*var\(--reserve-quitter\)/);
-  assert.match(css, /\.admin-cadre \{[^}]*flex:\s*1 1 auto/);
-  assert.match(css, /\.admin-cadre \{[^}]*min-height:\s*0/);
+  assert.match(css, /\.admin-cadre \{[^}]*height:\s*100dvh/);
+  assert.match(css, /\.admin-cadre \{[^}]*scroll-padding-bottom:\s*var\(--reserve-quitter\)/);
+  assert.match(css, /#admin-main \{[^}]*padding:[^;]*var\(--reserve-quitter\)/);
+  assert.match(css, /\.admin-sidebar-foot \{[^}]*padding:[^;]*var\(--reserve-quitter\)/);
+  assert.doesNotMatch(css, /body:has\(\.admin-cadre\) \{[^}]*padding-bottom:\s*var\(--reserve-quitter\)/);
   assert.doesNotMatch(css, /height:\s*calc\(100dvh - var\(--reserve-quitter\)\)/);
 
   for (const [nom, source] of [
