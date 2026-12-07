@@ -115,6 +115,12 @@ for (const mode of ["memoire", "d1"]) {
     assert.doesNotMatch(page.texte, /<label class="champ">Prénom et nom/);
     assert.match(page.texte, /name="moyen"/);
     assert.match(page.texte, />Autre</);
+    assert.match(page.texte, /<label class="champ">Nom/);
+    assert.doesNotMatch(page.texte, /Nom de famille/);
+    assert.doesNotMatch(page.texte, /Coordonnées/);
+    assert.match(page.texte, /class="champ champ-joindre"/);
+    assert.match(page.texte, /data-libelle-joindre/);
+    assert.match(page.texte, /fieldset class="joindre"/);
 
     const sansCompte = await navigateur(env).appel("/connexion/support", {
       method: "POST",

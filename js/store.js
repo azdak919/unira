@@ -2409,14 +2409,13 @@ export function ajouterUsager(personnes, champs) {
   const prenom = String(champs.prenom ?? "").trim().slice(0, 80);
   const nom = String(champs.nom ?? "").trim().slice(0, 80);
   if (!prenom || !nom) return { ok: false, erreur: "vide" };
-  const note = String(champs.note ?? "").trim().slice(0, 400);
   const personne = squeletteUsager({
     id: identifiantUsager(prenom, nom, personnes),
     prenom,
     nom,
     telephone: "",
     courriel: "",
-    note,
+    note: "",
   });
   const date = /^\d{4}-\d{2}-\d{2}$/.test(String(champs.date || "")) ? champs.date : null;
   personne.organismeCreateur = String(champs.organisme || EQUIPE_SOINS.organisme).trim();

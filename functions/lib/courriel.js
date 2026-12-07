@@ -149,7 +149,7 @@ export function messageAideAcces({ nom, prenom, nom_famille, moyen, joindre, sit
   const sujet = "Unira : demande d’aide pour se connecter";
   const libelleMoyen = { telephone: "Téléphone", courriel: "Courriel", autre: "Autre" }[moyen] || "";
   const contact = [libelleMoyen, nettoyer(joindre)].filter(Boolean).join(" · ");
-  const lignes = [`Prénom : ${nettoyer(prenom || "")}`, `Nom de famille : ${nettoyer(nom_famille || "")}`, `Pour joindre la personne : ${contact}`, `Situation : ${SITUATIONS_AIDE[situation] || SITUATIONS_AIDE.autre}`];
+  const lignes = [`Prénom : ${nettoyer(prenom || "")}`, `Nom : ${nettoyer(nom_famille || "")}`, `Pour joindre la personne : ${contact}`, `Situation : ${SITUATIONS_AIDE[situation] || SITUATIONS_AIDE.autre}`];
   if (precision) lignes.push(`Précision : ${nettoyer(precision)}`);
   const texte = `${lignes.join("\n")}\n\nVérifiez l’identité avant d’agir (rappel au numéro connu, en personne). Puis, dans l’administration, « Réinitialiser l’accès » sur le bon compte :\n${lien}\n`;
   const html = `<p>${lignes.map(echapperHtml).join("<br>")}</p><p>Vérifiez l’identité avant d’agir (rappel au numéro connu, en personne). Puis, dans l’administration, « Réinitialiser l’accès » sur le bon compte.</p><p><a href="${echapperHtml(lien)}">${echapperHtml(lien)}</a></p>`;

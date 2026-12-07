@@ -144,7 +144,7 @@ function creerAssistant(form) {
   const VALIDER = {
     nom() {
       if (!partieNom(champ("#prenom-demande").value)) return erreur("Entrez votre prénom, en lettres.", "#prenom-demande");
-      if (!partieNom(champ("#nom-famille-demande").value)) return erreur("Entrez votre nom de famille, en lettres.", "#nom-famille-demande");
+      if (!partieNom(champ("#nom-famille-demande").value)) return erreur("Entrez votre nom, en lettres.", "#nom-famille-demande");
       return null;
     },
     type() {

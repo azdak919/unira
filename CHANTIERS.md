@@ -299,7 +299,7 @@ Décision de Charles, 6 décembre 2026 : le module Notes est retiré de l’inte
 
 Les données déjà enregistrées (notes du scénario de démo, demandes et notifications liées, entrées de journal) sont conservées. Il n’existait pas de table D1 ni de route d’API pour ce module : tout vivait dans le navigateur. Aucune migration destructive n’a été faite. Le code d’interface, les entrées de menu, les brouillons de saisie et les cases d’accès « Notes » sont retirés. Un ancien lien `#/membre/notes` ou `#/intervenant/notes` renvoie à l’accueil ou aux usagers.
 
-La « Note d’accueil » d’une fiche usager, les annotations d’une démarche du parcours, et les fonctions `noter*` du journal (consigner une entrée) ne font pas partie de ce module et restent en place.
+Décision de Charles, 6 décembre 2026 : la « Note d’accueil » d’une fiche usager est retirée (l’usager ne la voyait pas). Les données déjà enregistrées restent lisibles ; aucune migration destructive. Les annotations d’une démarche du parcours, et les fonctions `noter*` du journal (consigner une entrée) ne font pas partie du module Notes et restent en place.
 
 ## Compte, double authentification et administrateur
 Voir [docs/compte-2fa-admin.md](docs/compte-2fa-admin.md).

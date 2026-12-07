@@ -9,7 +9,7 @@ const MOTIF_COURRIEL = /^[^\s@<>"',;]+@[^\s@<>"',;]+\.[^\s@<>"',;]{2,}$/;
 
 export const MESSAGES_MODIFICATION = Object.freeze({
   prenom: "Entrez un prénom en lettres (traits d’union et apostrophes permis), 50 caractères au plus.",
-  nom_famille: "Entrez un nom de famille en lettres (traits d’union et apostrophes permis), 50 caractères au plus.",
+  nom_famille: "Entrez un nom en lettres (traits d’union et apostrophes permis), 50 caractères au plus.",
   identifiant: "De 3 à 120 caractères : lettres minuscules, chiffres, point, tiret, plus, arobase.",
   courriel: "Ce compte doit avoir un courriel comme identifiant (exemple : nom@organisme.ca).",
   pris: "Cet identifiant est déjà utilisé par un autre compte.",
