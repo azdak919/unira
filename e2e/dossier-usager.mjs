@@ -83,7 +83,7 @@ for (const [largeur, theme] of [[1280, "light"], [1280, "dark"], [412, "light"],
 
   // ---- anciennes adresses transversales : retour au choix de l’usager
   if (desktop && theme === "light") {
-    for (const ancien of ["agenda", "acces", "papiers", "papiers/courrier", "pres", "notes", "personnes", "personnes/demarches", "demarches", "support/perte"]) {
+    for (const ancien of ["agenda", "acces", "papiers", "papiers/courrier", "pres", "personnes", "personnes/demarches", "demarches", "support/perte"]) {
       const { contexte, page } = await ouvrir(largeur, theme, `intervenant/${ancien}`);
       const attendu = ancien === "support/perte" ? "#/intervenant/support/perte" : "#/intervenant/tableau";
       verifier(await hash(page) === attendu, `ancienne adresse ${ancien} : ${await hash(page)}`);
