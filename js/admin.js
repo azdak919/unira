@@ -94,36 +94,6 @@
         });
       }
     });
-    var navOnglets = document.querySelector(".onglets-admin");
-    var cadreOnglets = document.querySelector("[data-onglets-cadre]");
-    function afficherDebordement() {
-      if (!cadreOnglets || !navOnglets) return;
-      var debut = navOnglets.scrollLeft > 4;
-      var fin = navOnglets.scrollLeft + navOnglets.clientWidth < navOnglets.scrollWidth - 4;
-      cadreOnglets.classList.toggle("deborde-debut", debut);
-      cadreOnglets.classList.toggle("deborde-fin", fin);
-    }
-    if (navOnglets) {
-      var ongletActif = navOnglets.querySelector('a[aria-current="page"]');
-      if (ongletActif && ongletActif.scrollIntoView) {
-        ongletActif.scrollIntoView({ inline: "center", block: "nearest", behavior: "instant" });
-      }
-      var limite = navOnglets.getBoundingClientRect();
-      if (ongletActif) {
-        var boite = ongletActif.getBoundingClientRect();
-        if (boite.left < limite.left + 8) {
-          navOnglets.scrollLeft -= Math.ceil(limite.left - boite.left) + 16;
-        } else if (boite.right > limite.right - 8) {
-          navOnglets.scrollLeft += Math.ceil(boite.right - limite.right) + 16;
-        }
-      }
-      if (!navOnglets.dataset.debordeBranche) {
-        navOnglets.dataset.debordeBranche = "1";
-        navOnglets.addEventListener("scroll", afficherDebordement, { passive: true });
-        window.addEventListener("resize", afficherDebordement);
-      }
-      afficherDebordement();
-    }
     document.querySelectorAll("[data-cycle-organisme]").forEach(function (select) {
       if (select.dataset.branche) return;
       select.dataset.branche = "1";

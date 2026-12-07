@@ -89,6 +89,17 @@ const STYLE = `
       --prune: #6c2163;
       --prune-fonce: #581a52;
       --md-sys-color-primary: var(--prune);
+      --md-sys-color-on-primary: #ffffff;
+      --md-sys-color-primary-container: var(--prune);
+      --md-sys-color-on-primary-container: #ffffff;
+      --md-sys-color-on-surface: var(--foreground);
+      --md-sys-color-on-surface-variant: var(--muted-foreground);
+      --md-sys-color-outline: var(--muted-foreground);
+      --md-sys-color-outline-variant: var(--border);
+      --md-sys-color-surface: var(--background);
+      --md-sys-color-surface-container-highest: var(--muted);
+      --md-focus-ring-color: var(--ring);
+      --md-focus-ring-width: 3px;
       --secondaire: #6c2163;
       --marque: #6c2163;
       --background: #fffcfd;
@@ -138,6 +149,7 @@ const STYLE = `
         --secondaire: #f4d7ea;
         --marque: #f0c6e2;
         --md-sys-color-primary: #f0c4e4;
+        --md-sys-color-on-primary: #3a0f35;
       }
     }
     html.clair {
@@ -160,6 +172,7 @@ const STYLE = `
       --secondaire: #6c2163;
       --marque: #6c2163;
       --md-sys-color-primary: var(--prune);
+      --md-sys-color-on-primary: #ffffff;
     }
     html.dark {
       color-scheme: dark;
@@ -181,6 +194,7 @@ const STYLE = `
       --secondaire: #f4d7ea;
       --marque: #f0c6e2;
       --md-sys-color-primary: #f0c4e4;
+      --md-sys-color-on-primary: #3a0f35;
     }
     @font-face {
       font-family: Inter;
@@ -220,7 +234,7 @@ const STYLE = `
       align-items: center;
       justify-content: center;
     }
-    .cadre { width: min(72rem, 100%); margin: 0 auto; min-width: 0; }
+    .cadre { width: 100%; margin: 0 auto; min-width: 0; }
     .carte, .porte-carte {
       background: var(--card);
       border: 1px solid var(--border);
@@ -695,21 +709,29 @@ const STYLE = `
     .durees span { padding-inline: var(--compense-pilule); }
     .durees label:has(input:checked) { background: var(--prune); color: #fff; }
     .durees label:focus-within { outline: 3px solid var(--ring); outline-offset: 2px; }
-    .choix {
+    .grille-reglages {
       display: grid;
-      grid-template-columns: auto minmax(0, 1fr);
-      gap: 0.75rem;
-      align-items: center;
-      margin: 0 0 0.5rem;
-      padding: 0.75rem 0.75rem;
-      border: 1px solid var(--border);
-      border-radius: var(--rayon-interne);
-      background: var(--card);
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 0 1rem;
+      margin: 0 0 0.75rem;
     }
-    .choix:has(input:checked) { border-color: var(--prune); background: color-mix(in srgb, var(--prune) 8%, var(--card)); }
-    .choix span { min-width: 0; }
-    .choix strong, .choix .aide { display: block; }
-    .choix .aide { margin-top: 0.125rem; }
+    @media (max-width: 63.99rem) {
+      .grille-reglages { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (max-width: 40rem) {
+      .grille-reglages { grid-template-columns: 1fr; }
+    }
+    .reglage {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      min-height: 3rem;
+      margin: 0;
+      font-weight: 400;
+      cursor: pointer;
+    }
+    .reglage md-switch, .reglage md-checkbox { flex: none; }
+    .reglage span { min-width: 0; }
     fieldset { margin: 0 0 0.75rem; padding: 0; border: 0; min-width: 0; }
     legend { margin-bottom: 0.375rem; font-weight: 600; }
     .pistes { display: flex; flex-wrap: wrap; gap: 0.375rem; margin: 0 0 0.75rem; }
@@ -750,53 +772,19 @@ const STYLE = `
     @media (max-width: 40rem) {
       body { padding: 0.75rem 0.75rem calc(var(--reserve-quitter) + 0.75rem); }
       .durees { grid-template-columns: 1fr 1fr; border-radius: var(--rayon-carte); }
-      .onglets-admin-cadre {
-        margin: 1rem -0.75rem 0;
-      }
-      .onglets-admin-cadre::before,
-      .onglets-admin-cadre::after {
-        content: "";
-        position: absolute;
-        top: 0;
-        bottom: 0;
-        width: 1.75rem;
-        pointer-events: none;
-        opacity: 0;
-        z-index: 1;
-        transition: opacity 0.15s ease-out;
-      }
-      .onglets-admin-cadre::before {
-        left: 0;
-        background: linear-gradient(to right, var(--background) 35%, transparent);
-      }
-      .onglets-admin-cadre::after {
-        right: 0;
-        background: linear-gradient(to left, var(--background) 35%, transparent);
-      }
-      .onglets-admin-cadre.deborde-debut::before,
-      .onglets-admin-cadre.deborde-fin::after { opacity: 1; }
       .onglets-admin {
-        display: flex;
-        flex-wrap: nowrap;
-        align-items: stretch;
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
         gap: 0.375rem;
-        overflow-x: auto;
-        overflow-y: hidden;
-        max-width: 100%;
-        min-width: 0;
-        margin: 0;
-        padding: 0 0.75rem;
-        scrollbar-width: none;
-        -webkit-overflow-scrolling: touch;
+        margin: 1rem 0 0;
+        overflow: visible;
       }
-      .onglets-admin::-webkit-scrollbar { display: none; }
       .onglets-admin a {
-        flex: 0 0 auto;
-        height: var(--hauteur-pilule);
         min-height: var(--hauteur-pilule);
-        font-size: 0.875rem;
-        padding-inline: 0.75rem;
-        white-space: nowrap;
+        height: auto;
+        font-size: 0.8125rem;
+        padding-inline: 0.375rem;
+        white-space: normal;
         overflow-wrap: normal;
         hyphens: manual;
       }
@@ -1403,8 +1391,8 @@ function panneauJournal({ journal, categorie, billets = [] }) {
   const listeBillets = !categorie && billets.length
     ? `<h2>Billets de support</h2>
       <ol class="journal">${billets.map((billet) => `<li>
-        <span><strong>${echapper(billet.nom)}</strong></span>
-        <span>${echapper(billet.naissance)}${billet.joindre ? ` · ${echapper(billet.joindre)}` : ""}${billet.compte_id ? " · dossier rattaché" : ""} · ${echapper(billet.message)}</span>
+        <span><strong>${echapper((billet.prenom && billet.nom_famille) ? `${billet.prenom} ${billet.nom_famille}` : billet.nom)}</strong></span>
+        <span>${echapper(billet.naissance)}${billet.moyen || billet.joindre ? ` · ${echapper([{"telephone":"Téléphone","courriel":"Courriel","autre":"Autre"}[billet.moyen] || "", billet.joindre].filter(Boolean).join(" · "))}` : ""}${billet.compte_id ? " · dossier rattaché" : ""} · ${echapper(billet.message)}</span>
         <time class="meta" datetime="${Number.isFinite(billet.cree_le) ? new Date(billet.cree_le).toISOString() : ""}">${echapper(formaterDate(billet.cree_le))}</time>
       </li>`).join("")}</ol>`
     : "";
@@ -1486,8 +1474,8 @@ function panneauAudit(audit) {
     ${pagination}`;
 }
 
-function caseReglage(nom, libelle, coche, aide = "") {
-  return `<label class="choix"><input type="checkbox" name="${nom}" value="1"${coche ? " checked" : ""}><span><strong>${libelle}</strong>${aide ? `<small class="aide">${aide}</small>` : ""}</span></label>`;
+function caseReglage(nom, libelle, coche) {
+  return `<label class="reglage"><md-switch name="${nom}" value="1" touch-target="wrapper"${coche ? " selected" : ""}></md-switch><span>${libelle}</span></label>`;
 }
 
 function ancreOrganisme(nom) {
@@ -1506,7 +1494,7 @@ function champCycle(nom, libelle, unite, valeur, ancre) {
   </label>`;
 }
 
-function blocCycle({ cycle = [], organismeCourant = "" }) {
+function blocCycle({ cycle = [], organismeCourant = "", mode = "memoire" }) {
   const liste = cycle.length ? cycle : [{ organisme: ORGANISME_DEMO, ...REGLAGES_CYCLE_DEFAUT }];
   const choisi = liste.find((item) => item.organisme === organismeCourant) || liste[0];
   const r = { ...REGLAGES_CYCLE_DEFAUT, ...choisi };
@@ -1522,7 +1510,7 @@ function blocCycle({ cycle = [], organismeCourant = "" }) {
         </label>
       </form>`
     : "";
-  const decompte = Number.isFinite(choisi.facturables) && Number.isFinite(choisi.total)
+  const decompte = mode === "d1" && Number.isFinite(choisi.facturables) && Number.isFinite(choisi.total)
     ? `<p class="compte-facturation">Comptes facturés : <strong>${echapper(choisi.facturables)}</strong> sur ${echapper(choisi.total)}</p>`
     : "";
   const titre = plusieurs ? "Inactivité des comptes" : `Inactivité des comptes · ${echapper(choisi.organisme)}`;
@@ -1539,11 +1527,11 @@ function blocCycle({ cycle = [], organismeCourant = "" }) {
   </fieldset>`;
 }
 
-function panneauReglages({ reglages, jeton, cycle = [], organismeCourant = "" }) {
+function panneauReglages({ reglages, jeton, cycle = [], organismeCourant = "", mode = "memoire" }) {
   const source = { ...REGLAGES_DEFAUT, ...reglages };
   return `<form method="post" action="/admin" ${SANS_GESTIONNAIRE}>
       ${champsCaches(jeton, `<input type="hidden" name="onglet" value="reglages"><input type="hidden" name="action" value="enregistrer_reglages">`)}
-      ${blocCycle({ cycle, organismeCourant })}
+      ${blocCycle({ cycle, organismeCourant, mode })}
       <fieldset>
         <legend>Bandeau d’accueil</legend>
         ${caseReglage("bandeau_actif", "Afficher un bandeau dans la démo", source.bandeau_actif === "1")}
@@ -1557,7 +1545,9 @@ function panneauReglages({ reglages, jeton, cycle = [], organismeCourant = "" })
       </fieldset>
       <fieldset>
         <legend>Modules de démonstration</legend>
-        ${MODULES_DESACTIVABLES.map((module) => caseReglage(cleReglage(module.id), module.libelle, source[cleReglage(module.id)] === "1")).join("")}
+        <div class="grille-reglages">
+          ${MODULES_DESACTIVABLES.map((module) => caseReglage(cleReglage(module.id), module.libelle, source[cleReglage(module.id)] === "1")).join("")}
+        </div>
       </fieldset>
       <button type="submit">Enregistrer</button>
     </form>
@@ -1635,7 +1625,7 @@ export function htmlEspaceAdmin({
   else if (courant === "journal") panneau = panneauJournal({ journal, categorie, billets });
   else if (courant === "audit") panneau = panneauAudit(audit);
   else if (courant === "signalements") panneau = panneauSignalements(signalements, session.csrf);
-  else if (courant === "reglages") panneau = panneauReglages({ reglages, jeton: session.csrf, cycle, organismeCourant });
+  else if (courant === "reglages") panneau = panneauReglages({ reglages, jeton: session.csrf, cycle, organismeCourant, mode });
   else panneau = panneauComptes({ comptes, tableau, fiche, jeton: session.csrf, comptesIndisponibles, liensCourriel, avis, erreursChamps, saisie });
   const corps = `<div class="cadre avec-menu">
     <header class="entete">
@@ -1673,6 +1663,6 @@ export function htmlEspaceAdmin({
     titre: "Espace d’administration — Unira",
     corps,
     // Validation en direct de la fiche : mêmes règles que le serveur (js/regles-compte-admin.js).
-    scripts: courant === "comptes" ? `<script type="module" src="/js/admin-compte.js"></script>` : "",
+    scripts: `<script type="module" src="/vendor/material-web/material-web.js"></script>${courant === "comptes" ? `<script type="module" src="/js/admin-compte.js"></script>` : ""}`,
   });
 }

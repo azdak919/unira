@@ -34,7 +34,7 @@ test("créer un usager l’ajoute et le rend sélectionnable", () => {
   assert.equal(trouverPersonne(personnes, cree.personne.id), cree.personne);
   assert.equal(cree.personne.prenom, "Lina");
   assert.equal(cree.personne.nom, "Gagnon");
-  assert.equal(cree.personne.telephone, "418 555-0199");
+  assert.equal(cree.personne.telephone, "");
   assert.equal(cree.personne.courriel, "");
   assert.equal(cree.personne.noteAccueil, "Passe le matin.");
   assert.equal(cree.personne.ajoutDemo, true);
@@ -47,7 +47,7 @@ test("créer un usager l’ajoute et le rend sélectionnable", () => {
     contact: "noam@exemple.qc",
   });
   assert.equal(courriel.ok, true);
-  assert.equal(courriel.personne.courriel, "noam@exemple.qc");
+  assert.equal(courriel.personne.courriel, "");
   assert.equal(courriel.personne.telephone, "");
   assert.notEqual(courriel.personne.id, cree.personne.id);
 
@@ -158,6 +158,9 @@ test("un consentement déjà donné exige le lieu, la date et l’heure, puis se
 
 test("l’espace intervenant nomme le choix d’usager et le consentement déjà donné", () => {
   assert.match(app, /Ajouter un usager/);
+  assert.doesNotMatch(app, /usager-contact|Téléphone ou courriel/);
+  assert.doesNotMatch(app, /ligneContactAjout/);
+
   assert.match(app, /Changer d’usager/);
   const ui = readFileSync(new URL("../js/consentement-ui.js", import.meta.url), "utf8");
   assert.match(ui, /Déjà donné de vive voix/);

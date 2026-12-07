@@ -59,14 +59,21 @@ test("le padding asymétrique des boutons avec libellé n’atteint pas les bout
   assert.doesNotMatch(css, /\.btn:has\(svg\):not\(\.btn-theme\) \{/);
 });
 
-test("l’appli Accès utilise Lucide key-round, verticale, tête en haut", () => {
+test("l’appli Accès utilise Lucide key-round, verticale, tête en haut, sans rogner la tige", () => {
   const app = readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
+  const css = readFileSync(new URL("../css/unira.css", import.meta.url), "utf8");
   const morceau = app.match(/acces: '([^']+)'/);
   assert.ok(morceau, "pictogramme Accès introuvable");
   const svg = morceau[1];
   assert.match(svg, /rotate\(-45\)/);
+  assert.match(svg, /scale\(0\.84\)/);
+  const wrapper = app.match(/function icone\(nom\) \{[\s\S]*?return `([^`]+)`/);
+  assert.ok(wrapper, "fonction icone introuvable");
+  assert.match(wrapper[1], /overflow="visible"/);
+  assert.doesNotMatch(svg, /scale\(0\.92\)/);
   assert.match(svg, /M2\.586 17\.414/);
   assert.match(svg, /<circle cx="16\.5" cy="7\.5" r="\.5"/);
   assert.doesNotMatch(svg, /M11\.75 10\.5v9\.2/);
   assert.doesNotMatch(svg, /11\.4 12\.2 20 4\.5/);
+  assert.match(css, /\.admin-nav a svg \{[^}]*overflow: visible;/);
 });

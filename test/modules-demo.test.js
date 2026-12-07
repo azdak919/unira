@@ -70,13 +70,17 @@ test("la page d’administration construit les cases depuis le registre, sans te
   const html = htmlEspaceAdmin({ session: { csrf: "jeton-essai" }, onglet: "reglages", reglages: REGLAGES_DEFAUT });
   assert.match(html, /Modules de démonstration/);
   for (const libelle of LIBELLES_DESACTIVABLES) {
-    const motif = new RegExp(`name="${cleReglage(MODULES_DESACTIVABLES.find((module) => module.libelle === libelle).id)}"[^>]*>[\\s\\S]*?<strong>${libelle}</strong>`);
-    assert.match(html, motif);
+    const cle = cleReglage(MODULES_DESACTIVABLES.find((module) => module.libelle === libelle).id);
+    assert.match(html, new RegExp(`name="${cle}"`));
+    assert.match(html, new RegExp(`>${libelle}<`));
   }
   assert.match(html, /name="module_telephone"/);
-  assert.match(html, /<strong>Téléphone<\/strong>/);
-  assert.match(html, /<strong>Coffre-fort<\/strong>/);
-  assert.match(html, /<strong>Près d’ici<\/strong>/);
+  assert.match(html, /<md-switch name="module_telephone" value="1" touch-target="wrapper"/);
+  assert.match(html, />Téléphone</);
+  assert.match(html, />Coffre-fort</);
+  assert.match(html, />Près d’ici</);
+  assert.match(html, /class="grille-reglages"/);
+  assert.doesNotMatch(html, /<label class="choix"/);
   assert.doesNotMatch(html, /name="module_notes"/);
   assert.doesNotMatch(html, />Notes</);
   assert.doesNotMatch(html, /Courriel et messagerie texte/);

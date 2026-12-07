@@ -285,6 +285,7 @@ a.appli:active .appli-icone { background: var(--muted); }
   width: 1.05rem;
   height: 1.05rem;
   flex: none;
+  overflow: visible;
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -1205,7 +1206,9 @@ html.dark .btn-theme .icone-soleil { opacity: 1; transform: none; }
 .appli-icone svg,
 .btn-avec-icone svg,
 .segmente-piste svg,
-.agenda-nav svg {
+.agenda-nav svg,
+.module-icone svg,
+.journal-icone svg {
   display: block;
   flex: none;
   overflow: visible;
@@ -5490,6 +5493,8 @@ html.dark .coffre-cadenas { color: #f0c4e4; }
    la lecture et « À venir » défilent. On évite les hauteurs magiques
    (100dvh moins un nombre de rem) : flex ou grille, min-height: 0, dvh. */
 @media (min-width: 48rem) {
+  html:has(body[data-ecran="messages"]),
+  body[data-ecran="messages"] { overflow: hidden; height: 100dvh; }
   body[data-ecran="messages"] .admin-cadre { overflow: hidden; }
   body[data-ecran="messages"] .admin-app {
     height: 100%;
@@ -5509,6 +5514,7 @@ html.dark .coffre-cadenas { color: #f0c4e4; }
     flex: 1 1 auto;
     min-height: 0;
     height: 100%;
+    overflow: hidden;
   }
   body[data-ecran="messages"] :is(.courriel-corps, .messagerie-app, .telephone-corps) {
     flex: 1 1 auto;
@@ -5550,6 +5556,8 @@ html.dark .coffre-cadenas { color: #f0c4e4; }
 }
 
 @media (min-width: 64rem) {
+  html:has(body[data-ecran="agenda"]),
+  body[data-ecran="agenda"] { overflow: hidden; height: 100dvh; }
   body[data-ecran="agenda"] .admin-cadre { overflow: hidden; }
   body[data-ecran="agenda"] .admin-app {
     height: 100%;
