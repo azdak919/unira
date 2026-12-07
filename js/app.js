@@ -2713,7 +2713,10 @@ function vuePapiers(role, sous, cible = null) {
   else if (courant === "documents") corps = vueDocumentsIntervenant(cible);
   else if (courant === "courriel") corps = vueCourrielIntervenant(cible);
   else corps = vueCourrierIntervenant(cible);
-  return blocSegments({ libelle: "Courrier et documents", onglets, actif: courant, panneauId: "panneau-papiers" }, corps);
+  const avisCoffre = coffreOuvert === role
+    ? `<p class="notice coffre-statut" role="status">Coffre-fort ouvert. Il se referme dès que vous en sortez.</p>`
+    : "";
+  return blocSegments({ libelle: "Courrier et documents", onglets, actif: courant, panneauId: "panneau-papiers" }, `${avisCoffre}${corps}`);
 }
 
 // Petit écran : l’en-tête fait office de barre d’application. Nouveau message et conversation portent leur propre titre.
@@ -6184,7 +6187,6 @@ function onEnvoyer(event) {
     }
     coffreOuvert = lireRoute().role;
     afficher({ focus: "titre" });
-    toast("Coffre-fort ouvert. Il se referme dès que vous en sortez.");
     return;
   }
   if (form.dataset.action === "procuration") {

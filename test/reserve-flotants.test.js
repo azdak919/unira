@@ -94,3 +94,14 @@ test("sur téléphone, Quitter rapidement et Signaler remplacent Cacher l’écr
   assert.match(css, /\.pilule-texte-court \{ display: none; \}/);
   assert.match(css, /@media \(max-width: 22\.99rem\)/);
 });
+
+test("le toast de bureau reste à gauche, loin de Quitter rapidement et des actions à droite", () => {
+  const debut = css.indexOf("#toast {");
+  const bloc = css.slice(debut, css.indexOf("#toast.visible"));
+  assert.match(bloc, /left:\s*1\.25rem/);
+  assert.match(bloc, /right:\s*auto/);
+  assert.match(bloc, /max-width:\s*min\(24rem, calc\(100vw - 18rem\)\)/);
+  assert.doesNotMatch(bloc, /right:\s*1rem/);
+  assert.doesNotMatch(bloc, /bottom:\s*calc\(4\.6rem/);
+  assert.match(css, /@media \(min-width: 75rem\) \{\s*#toast \{ left: calc\(15\.5rem \+ 1\.5rem\)/);
+});

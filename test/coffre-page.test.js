@@ -42,3 +42,12 @@ test("une demande de partage nomme l’intervenant et le module, sans phrase exp
   assert.doesNotMatch(html, /Si vous acceptez|demande à voir/);
   assert.match(ecrans, /htmlCarteDemandeElement/);
 });
+
+test("le coffre ouvert s’annonce dans la page, sans recouvrir les actions", () => {
+  const papiers = app.slice(app.indexOf("function vuePapiers"), app.indexOf("function titreMobileTextos"));
+  assert.match(papiers, /class="notice coffre-statut" role="status"/);
+  assert.match(papiers, /Coffre-fort ouvert\. Il se referme dès que vous en sortez\./);
+  assert.match(papiers, /avisCoffre\}\$\{corps/);
+  const ouverture = app.slice(app.indexOf('form.dataset.action === "coffre"'), app.indexOf('form.dataset.action === "procuration"'));
+  assert.doesNotMatch(ouverture, /toast\(/);
+});
