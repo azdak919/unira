@@ -1935,7 +1935,7 @@ html.dark .segmente-piste [role="tab"][aria-selected="true"] {
   margin: 0 0 0.75rem;
 }
 
-.agenda-mois {
+.agenda-periode {
   margin: 0;
   font-weight: 600;
 }
@@ -1986,29 +1986,35 @@ html.dark .segmente-piste [role="tab"][aria-selected="true"] {
   color: var(--accent-foreground);
 }
 
-.agenda-points {
+/* Mois : rendez-vous = rond plein, échéance = carré vide. La forme distingue, pas seulement la couleur. */
+.agenda-marques {
   display: flex;
-  gap: 0.125rem;
-  min-height: 0.4rem;
+  gap: 0.25rem;
+  min-height: 0.5rem;
 }
 
-.agenda-point {
-  width: 0.4rem;
-  height: 0.4rem;
-  border-radius: 50%;
-  background: var(--prune);
+.agenda-marque {
+  display: inline-block;
+  flex: none;
+  width: 0.5rem;
+  height: 0.5rem;
 }
 
-.agenda-point.echeance { background: var(--muted-foreground); }
+.agenda-marque-rdv { border-radius: 50%; background: var(--prune); }
+.agenda-marque-echeance { border: 0.125rem solid var(--muted-foreground); border-radius: 1px; }
+html.dark .agenda-marque-rdv { background: var(--accent-foreground); }
+.agenda-jour.choisi .agenda-marque-rdv { background: currentColor; }
+.agenda-jour.choisi .agenda-marque-echeance { border-color: currentColor; }
 
 .agenda-legende {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 0.375rem;
   margin-top: 0.5rem;
 }
 
-.agenda-legende .agenda-point { display: inline-block; }
+.agenda-legende .agenda-marque + * { margin-inline-end: 0.5rem; }
 
 .calendrier-apercu {
   --remplissage-carte: 0.6rem;
@@ -5451,7 +5457,7 @@ html.dark .btn-retrait { color: #fda4af; }
 .zone-acces .recueil-carte { padding: 0; background: transparent; }
 .zone-acces .recueil-carte fieldset { background: transparent; }
 
-.agenda-mois { font-size: 1.125rem; }
+.agenda-periode { font-size: 1.125rem; }
 .agenda-nav { display: flex; flex-wrap: wrap; gap: 0.375rem; }
 .agenda-nav .btn { padding-inline: 0.75rem; }
 
@@ -5468,13 +5474,6 @@ form[data-action="mini-liste"] > * + * { margin-top: 0.75rem; }
 html.dark .btn[aria-pressed="true"] { border-color: var(--accent-foreground); box-shadow: inset 0 0 0 1px var(--accent-foreground); }
 @media (hover: hover) and (pointer: fine) { .calendrier-jour[aria-pressed="true"]:hover { background: var(--muted); } }
 
-/* Ordre de lecture : calendrier, détail du jour, puis à venir. En colonnes, « à venir » passe sous le calendrier. */
-@media (min-width: 64rem) {
-  .agenda-colonnes > .agenda-col:first-child { grid-column: 1; grid-row: 1; }
-  .agenda-colonnes > .agenda-col-detail { grid-column: 2; grid-row: 1 / span 2; }
-  .agenda-colonnes > .agenda-col-avenir { grid-column: 1; grid-row: 2; }
-}
-.agenda-col-avenir > .section { margin-top: 0.5rem; }
 
 /* En-tête : le titre à gauche, les actions à droite. Pas de compte à rebours (voir minuteur-session.js). */
 .admin-header {
@@ -5690,63 +5689,6 @@ html.dark .coffre-cadenas { color: #f0c4e4; }
   }
 }
 
-@media (min-width: 64rem) and (min-height: 32rem) {
-  html:has(body[data-ecran="agenda"]),
-  body[data-ecran="agenda"] { overflow: hidden; height: 100dvh; }
-  body[data-ecran="agenda"] .admin-cadre { overflow: hidden; }
-  body[data-ecran="agenda"] .admin-app {
-    height: 100%;
-    min-height: 0;
-    align-content: stretch;
-    grid-template-rows: auto auto minmax(0, 1fr);
-  }
-  body[data-ecran="agenda"] #admin-main {
-    display: flex;
-    flex-direction: column;
-    min-height: 0;
-    height: 100%;
-    overflow: auto;
-    padding-top: 1rem;
-    padding-bottom: var(--degagement-flotants);
-  }
-  body[data-ecran="agenda"] .agenda-colonnes {
-    flex: 1 1 auto;
-    min-height: 0;
-    height: 100%;
-    align-items: stretch;
-    grid-template-rows: auto minmax(0, 1fr);
-  }
-  body[data-ecran="agenda"] .agenda-col-detail {
-    position: static;
-    min-height: 0;
-    overflow: auto;
-    overscroll-behavior: contain;
-    scroll-padding-bottom: var(--reserve-quitter);
-    align-content: start;
-  }
-  body[data-ecran="agenda"] .agenda-col-avenir {
-    display: flex;
-    flex-direction: column;
-    min-height: 0;
-    overflow: hidden;
-    align-content: start;
-  }
-  body[data-ecran="agenda"] .agenda-col-avenir > .section {
-    display: flex;
-    flex-direction: column;
-    flex: 1 1 auto;
-    min-height: 0;
-    margin: 0;
-    overflow: hidden;
-  }
-  body[data-ecran="agenda"] .agenda-col-avenir .entity-list {
-    flex: 1 1 auto;
-    min-height: 0;
-    overflow: auto;
-    overscroll-behavior: contain;
-    scroll-padding-bottom: var(--reserve-quitter);
-  }
-}
 
 /* Lecture : les actions restent en haut du message, visibles pendant qu’on lit. */
 .courriel-retour { justify-content: space-between; }
@@ -7782,6 +7724,195 @@ html.dark .select-duree { --md-outlined-select-text-field-focus-outline-color: #
 .demarche-etat .meta { width: auto; }
 .demarche-etat { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.5rem; margin: 0; }
 
+/* Agenda : la liste par jour d’abord (comme la vue Planning de Google Agenda et la vue
+   Liste de Proton Calendar), puis la semaine et le mois. Les listes gardent une largeur de lecture. */
+.agenda-vue { container-type: inline-size; display: grid; gap: 1.25rem; min-width: 0; }
+.agenda-outils {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+.agenda-vue:is([data-mode="liste"], [data-mode="semaine"]) > :is(.agenda-outils, .agenda-barre),
+.agenda-liste { max-width: 46rem; }
+.agenda-modes {
+  --r-ext: var(--rayon-pilule);
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  padding: 0.25rem;
+  border: 1px solid var(--border);
+  border-radius: var(--rayon-pilule);
+  background: var(--card);
+}
+.agenda-mode {
+  min-height: 2.75rem;
+  min-width: 5.5rem;
+  padding: 0 1.125rem;
+  border: 0;
+  border-radius: var(--rayon-pilule);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 150ms ease-out;
+}
+.agenda-mode[aria-pressed="true"] { background: var(--accent); color: var(--accent-foreground); box-shadow: inset 0 0 0 1px var(--prune); }
+html.dark .agenda-mode[aria-pressed="true"] { box-shadow: inset 0 0 0 1px var(--accent-foreground); }
+@media (hover: hover) and (pointer: fine) {
+  .agenda-mode[aria-pressed="false"]:hover { background: var(--muted); }
+}
+.agenda-mode:focus-visible { outline: 2px solid var(--ring, var(--prune)); outline-offset: 2px; }
+.agenda-planifier { flex: 0 1 auto; max-width: 100%; white-space: normal; text-align: start; }
+
+.agenda-liste { display: grid; gap: 1.75rem; min-width: 0; }
+.agenda-groupe { display: grid; gap: 0.625rem; min-width: 0; }
+.agenda-jour-titre { margin: 0; font-size: 1.25rem; line-height: 1.3; }
+.agenda-jour-date { font-size: 1rem; font-weight: 400; color: var(--muted-foreground); }
+.agenda-groupe-aujourdhui .agenda-detail h3 { font-size: 1.25rem; line-height: 1.3; }
+.agenda-groupe-aujourdhui .visio-ligne .btn { min-height: 3rem; padding-inline: 1.5rem; font-size: 1.0625rem; }
+
+.agenda-rangees {
+  --r-ext: var(--rayon-carte);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--border);
+  border-radius: var(--rayon-carte);
+  background: var(--card);
+  overflow: hidden;
+}
+.agenda-rangees > li + li { border-top: 1px solid var(--border); }
+.agenda-rangee {
+  display: grid;
+  grid-template-columns: 6rem minmax(0, 1fr) auto;
+  grid-template-areas: "heure texte genre";
+  align-items: center;
+  gap: 0.25rem 1rem;
+  width: 100%;
+  min-height: 3.75rem;
+  padding: 0.75rem 1rem;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.agenda-heure { grid-area: heure; font-weight: 600; font-variant-numeric: tabular-nums; }
+.agenda-rangee-texte { grid-area: texte; display: grid; gap: 0.125rem; min-width: 0; }
+.agenda-rangee-texte strong { font-size: 1.0625rem; font-weight: 600; overflow-wrap: break-word; hyphens: auto; }
+.agenda-rangee-texte .meta { overflow-wrap: anywhere; }
+.agenda-rangee > .agenda-genre { grid-area: genre; justify-self: end; }
+.agenda-rangee.choisi { background: color-mix(in oklab, var(--accent) 55%, transparent); }
+.agenda-rangee:focus-visible { outline: 2px solid var(--ring, var(--prune)); outline-offset: -2px; }
+@media (hover: hover) and (pointer: fine) {
+  .agenda-rangee:hover { background: color-mix(in oklab, var(--muted) 70%, transparent); }
+}
+/* Étroit ou grand texte : l’heure et le genre en haut, le titre dessous. */
+@container (max-width: 34rem) {
+  .agenda-rangee {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: "heure genre" "texte texte";
+  }
+}
+
+.agenda-genre {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0.125rem 0.625rem 0.125rem 0.5rem;
+  border: 1px solid transparent;
+  border-radius: var(--rayon-pilule);
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+.agenda-genre svg { width: 1rem; height: 1rem; flex: none; }
+.agenda-genre-rdv { background: var(--accent); color: var(--accent-foreground); }
+.agenda-genre-echeance { border-color: var(--border); background: transparent; color: var(--foreground); }
+.agenda-detail-entete .agenda-genre { margin: 0; }
+
+.agenda-passes { max-width: 46rem; }
+.agenda-passes .agenda-jour-titre { font-size: 1.0625rem; }
+
+/* Semaine : du lundi au dimanche. Sept colonnes seulement quand la place le permet. */
+.agenda-semaine { display: grid; gap: 1rem; margin: 0; padding: 0; list-style: none; max-width: 46rem; }
+.agenda-semaine-jour { display: grid; align-content: start; gap: 0.5rem; min-width: 0; }
+.agenda-semaine-titre { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.5rem; margin: 0; font-size: 1.0625rem; }
+.agenda-semaine-jour.aujourdhui .agenda-semaine-titre { color: var(--accent-foreground); }
+.agenda-marque-jour { font-size: 0.8125rem; font-weight: 600; padding: 0 0.5rem; border-radius: var(--rayon-pilule); background: var(--accent); color: var(--accent-foreground); }
+.agenda-semaine-vide { margin: 0; color: var(--muted-foreground); }
+@container (min-width: 66rem) {
+  .agenda-semaine { grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 0.5rem; max-width: none; }
+  .agenda-vue[data-mode="semaine"] > :is(.agenda-outils, .agenda-barre) { max-width: none; }
+  .agenda-semaine-jour { padding-top: 0.5rem; border-top: 2px solid var(--border); }
+  .agenda-semaine-jour.aujourdhui { border-top-color: var(--prune); }
+  .agenda-semaine .agenda-rangee {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "heure" "texte" "genre";
+    gap: 0.25rem;
+    padding: 0.625rem;
+  }
+  .agenda-semaine .agenda-rangee > .agenda-genre { justify-self: start; padding: 0.25rem; }
+  /* Colonne étroite : l’icône reste, le mot passe au lecteur d’écran. */
+  .agenda-semaine .agenda-genre { position: relative; }
+  .agenda-semaine .agenda-genre > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .agenda-semaine .agenda-rangee-texte strong { font-size: 1rem; }
+}
+
+/* Fenêtre de l’agenda : boîte au centre sur ordinateur, feuille du bas sur téléphone. */
+dialog.agenda-fenetre {
+  width: min(36rem, calc(100vw - 2rem));
+  max-height: min(90dvh, 52rem);
+  padding: 0;
+  overflow: hidden;
+}
+dialog.agenda-fenetre[open] { display: flex; flex-direction: column; }
+.agenda-fenetre-poignee { display: none; }
+.agenda-fenetre-entete {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 1rem 1rem 0.5rem 1.25rem;
+}
+.agenda-fenetre-entete h2 { margin: 0.5rem 0 0; font-size: 1.25rem; line-height: 1.3; overflow-wrap: anywhere; }
+.agenda-fenetre-corps {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0.25rem 1.25rem 1.25rem;
+}
+.agenda-detail-fenetre { display: block; }
+.planifier-fenetre { display: grid; gap: 1rem; }
+.planifier-fenetre > .actions { justify-content: flex-end; margin: 0.25rem 0 0; }
+@media (max-width: 47.99rem), (max-height: 31.99rem) {
+  dialog.agenda-fenetre {
+    width: 100%;
+    max-width: 100%;
+    max-height: 92dvh;
+    margin: auto 0 0;
+    border-inline: 0;
+    border-bottom: 0;
+    border-radius: var(--rayon-dialogue) var(--rayon-dialogue) 0 0;
+  }
+  dialog.agenda-fenetre[open] { animation: agenda-feuille-entree 200ms ease-out; }
+  .agenda-fenetre-poignee { display: block; flex: none; width: 2.5rem; height: 0.3125rem; margin: 0.5rem auto 0; border-radius: var(--rayon-pilule); background: var(--border); }
+  .agenda-fenetre-entete { padding-top: 0.25rem; }
+  .agenda-fenetre-corps { padding-bottom: calc(1.25rem + env(safe-area-inset-bottom, 0px)); }
+  .planifier-fenetre > .actions { flex-direction: column-reverse; align-items: stretch; }
+  .planifier-fenetre > .actions > .btn { width: 100%; }
+}
+@keyframes agenda-feuille-entree { from { translate: 0 100%; } }
+@media (prefers-reduced-motion: reduce) {
+  dialog.agenda-fenetre[open] { animation: none; }
+}
+
 /* Démarches : barre d’outils, cartes en grille sur toute la largeur, mode modification. */
 .demarches-barre {
   display: flex;
@@ -7892,3 +8023,4 @@ html.dark .demarche-etape-lecture[data-fait="oui"] svg { color: #f0c4e4; }
 .parcours-grille { --maconnerie-min: 17rem; }
 .cartes-maconnerie.maconnerie-placee { display: block; }
 .cartes-maconnerie.maconnerie-placee > * { box-sizing: border-box; max-width: 100%; }
+

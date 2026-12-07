@@ -717,13 +717,14 @@ export function htmlMessagerie(personne, etat) {
   return `<div class="messagerie-cadre"><div class="messagerie-app${ouvert ? " est-lecture" : ""}"><div class="conversations-colonne"><div class="messagerie-outils"><button type="button" class="btn primary" data-nouveau-texto aria-pressed="${nouveau ? "true" : "false"}">Nouveau message</button></div><ul class="conversations" aria-label="Conversations">${lignes || `<li><p class="empty-state">Aucun message.</p></li>`}</ul></div><div class="fil-zone">${fil}</div></div></div>`;
 }
 
-export function htmlPlanifier(role, personneId = "") {
+export function htmlPlanifier(role, personneId = "", { fenetre = false } = {}) {
   // Côté intervenant, le rendez-vous vise toujours l’usager du dossier ouvert.
   const personne = role === "intervenant"
     ? `<input type="hidden" name="personne" value="${String(personneId).replace(/[^\w-]/g, "")}">`
     : "";
-  return `<form class="panel" id="planifier-rencontre" data-action="rendezvous" novalidate ${SANS_GESTIONNAIRE}>
-    <h2>Planifier une rencontre</h2>
+  // Dans la fenêtre de l’agenda, le titre est celui de la fenêtre.
+  return `<form class="${fenetre ? "planifier-fenetre" : "panel"}" id="planifier-rencontre" data-action="rendezvous" novalidate ${SANS_GESTIONNAIRE}>
+    ${fenetre ? "" : "<h2>Planifier une rencontre</h2>"}
     ${personne}
     ${htmlCases({ nom: "categorie", legende: "Type de rencontre", options: CHOIX.rencontres, obligatoire: false })}
     <div class="field"><label for="rdv-objet"><span class="intitule">Titre <span class="aide">Facultatif</span></span></label><input id="rdv-objet" name="objet" maxlength="120" ${SANS_GESTIONNAIRE}></div>
@@ -735,7 +736,7 @@ export function htmlPlanifier(role, personneId = "") {
     <div class="field"><label for="rdv-participant">Participant ou service</label><input id="rdv-participant" name="participant" maxlength="120" ${SANS_GESTIONNAIRE}></div>
     <label class="ligne-choix"><input type="checkbox" name="visio"> Ajouter une rencontre vidéo</label>
     <span class="field-error" id="erreur-rdv" hidden></span>
-    <div class="actions"><button class="btn primary" type="submit">Planifier une rencontre</button></div>
+    <div class="actions">${fenetre ? `<button class="btn" type="button" data-fermer-agenda>Annuler</button>` : ""}<button class="btn primary" type="submit">Planifier une rencontre</button></div>
   </form>`;
 }
 

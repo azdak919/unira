@@ -107,7 +107,7 @@ function corps(nom) {
 
 test("aucune vue d’un dossier ne lit la liste complète des usagers", () => {
   for (const nom of [
-    "vueAgendaIntervenant", "vueRendezVous", "vueDocumentsIntervenant", "vueCourrierIntervenant", "vueCourrielIntervenant",
+    "vueAgendaIntervenant", "vueAgenda", "actionsRendezVousIntervenant", "vueDocumentsIntervenant", "vueCourrierIntervenant", "vueCourrielIntervenant",
     "vueDemarches", "vuePerte", "vueAccesIntervenant", "vuePres", "vuePapiers", "personnesAgenda", "evenementsVisibles",
   ]) {
     const source = corps(nom);
@@ -116,7 +116,7 @@ test("aucune vue d’un dossier ne lit la liste complète des usagers", () => {
 });
 
 test("aucun sélecteur de personne ne mélange les usagers dans un module", () => {
-  for (const nom of ["vueAgendaIntervenant", "vueRendezVous", "vueDocumentsIntervenant", "vueDemarches", "vuePres", "formulaireDepot"]) {
+  for (const nom of ["vueAgendaIntervenant", "vueAgenda", "vueDocumentsIntervenant", "vueDemarches", "vuePres", "formulaireDepot"]) {
     const source = corps(nom);
     assert.doesNotMatch(source, /<select[^>]*name="personne"/, `${nom} sans choix de personne`);
     assert.doesNotMatch(source, /Toutes les personnes/, `${nom} sans « Toutes les personnes »`);

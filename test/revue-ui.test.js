@@ -21,10 +21,13 @@ test("tout repli ressemble à un bouton, avec un chevron", () => {
   assert.match(css, /details\.replie > summary,[\s\S]*?border: 1px solid var\(--input\)/);
 });
 
-test("l’agenda se lit en colonnes et la planification est repliée", () => {
+test("l’agenda s’ouvre en liste, le mois reste en colonnes, la planification s’ouvre par-dessus la page", () => {
+  assert.match(app, /mode: "liste", fenetre: null/);
   assert.match(app, /class="agenda-colonnes"/);
-  assert.match(app, /<details class="panel replie" id="planifier-replie"><summary>Planifier une rencontre<\/summary>/);
   assert.match(css, /\.agenda-colonnes \{ grid-template-columns:/);
+  assert.doesNotMatch(app, /id="planifier-replie"/);
+  assert.match(app, /ouvrirFenetreAgenda\(\{ type: "planifier"/);
+  assert.match(index, /<dialog id="agenda-fenetre" class="agenda-fenetre" aria-labelledby="agenda-fenetre-titre">/);
   assert.doesNotMatch(app, /Rien dans cette période/);
 });
 
@@ -40,7 +43,7 @@ test("le badge de partage ne dit pas « mon équipe » côté intervenant", () =
 });
 
 test("un rendez-vous confirmé est une pastille d’état, pas un faux bouton", () => {
-  const carte = app.slice(app.indexOf("function carteRendezVous"), app.indexOf("function vueRendezVous"));
+  const carte = app.slice(app.indexOf("function carteEvenement("), app.indexOf("function grilleAgenda("));
   assert.doesNotMatch(carte, /<span class="pill pill-repondue">Confirmé<\/span>/);
   assert.match(carte, /agenda-detail-entete/);
 });
