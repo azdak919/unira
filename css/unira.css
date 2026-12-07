@@ -1332,11 +1332,11 @@ html.dark .fil a { color: var(--md-sys-color-primary); }
 
 #toast {
   position: fixed;
-  right: 1rem;
-  bottom: calc(4.6rem + env(safe-area-inset-bottom));
-  left: auto;
+  left: 1.25rem;
+  right: auto;
+  bottom: max(0.75rem, env(safe-area-inset-bottom));
   z-index: 40;
-  max-width: min(24rem, calc(100vw - 2rem));
+  max-width: min(24rem, calc(100vw - 18rem));
   padding: 0.75rem 1rem;
   border-radius: var(--rayon-encart);
   background: var(--foreground);
@@ -1348,6 +1348,15 @@ html.dark .fil a { color: var(--md-sys-color-primary); }
 }
 
 #toast.visible { opacity: 1; }
+
+@media (min-width: 48rem) and (max-width: 74.99rem) {
+  #toast { left: calc(5.5rem + 1.25rem); }
+}
+@media (min-width: 75rem) {
+  #toast { left: calc(15.5rem + 1.5rem); }
+}
+
+.coffre-statut { margin: 0 0 1rem; }
 
 .quitter-rapidement {
   --hauteur-pilule: 2.75rem;
