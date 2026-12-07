@@ -6549,7 +6549,12 @@ details.doc-details.parcours-modifier > summary { justify-content: flex-start; p
 .ligne-stade input:disabled + span { opacity: 0.7; }
 
 /* Légende des stades : une mini-ligne pleine pour chacun, et son nom écrit. */
-.parcours-legende { margin-top: 1rem; }
+.parcours-legende { margin-bottom: 1rem; }
+.parcours-legende h3 { margin: 0 0 0.75rem; font-size: 1rem; }
+.parcours-legende-ligne { grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: 1rem; }
+.parcours-legende-liste.parcours-legende-ligne li { display: grid; align-content: start; gap: 0.25rem; }
+.parcours-legende-liste.parcours-legende-ligne .meta { display: block; font-size: 0.875rem; }
+.parcours-legende-liste.parcours-legende-ligne .parcours-legende-marque { transform: none; margin-bottom: 0.25rem; }
 .parcours-legende-liste { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.75rem; }
 .parcours-legende-liste li { display: flex; align-items: baseline; gap: 0.75rem; }
 .parcours-legende-liste .meta { display: inline; }
@@ -7738,6 +7743,32 @@ html.dark .select-duree { --md-outlined-select-text-field-focus-outline-color: #
     margin: 0.5rem 0;
   }
   html.texte-agrandi .tel-fin { display: none; }
+}
+
+/* Fenêtre Material Web (md-dialog) : au centre sur grand écran, feuille du bas sur téléphone. */
+md-dialog:not(:defined) { display: none; }
+md-dialog.feuille-materiel {
+  --md-dialog-container-color: var(--card);
+  --md-dialog-headline-color: var(--foreground);
+  --md-dialog-supporting-text-color: var(--foreground);
+  --md-dialog-container-shape: 1.25rem;
+  --md-dialog-headline-size: 1.25rem;
+  --md-dialog-headline-weight: 600;
+  --md-dialog-headline-line-height: 1.75rem;
+  width: min(32rem, calc(100% - 2rem));
+}
+md-dialog.feuille-materiel .feuille-formulaire { display: grid; gap: 1rem; }
+md-dialog.feuille-materiel .feuille-formulaire .choix-groupe { margin: 0; padding: 0; border: 0; }
+md-dialog.feuille-materiel .feuille-formulaire .ligne-stade { align-items: flex-start; }
+.btn-feuille { justify-self: start; }
+@media (max-width: 47.99rem), (max-height: 31.99rem) {
+  md-dialog.feuille-materiel {
+    --md-dialog-container-shape: 1.75rem 1.75rem 0 0;
+    width: 100%;
+    max-width: 100%;
+    max-height: calc(100% - 3rem);
+    margin: auto 0 0;
+  }
 }
 
 /* Démarches : le statut est une pastille, suivie de l’échéance et des étapes. */

@@ -4,6 +4,7 @@
 
 import "./journal-bogue-demarrage.js";
 import { ameliorerSelects } from "./select-materiel.js";
+import { brancherFeuilles } from "./feuille.js";
 import { placerMaconnerie, surveillerMaconnerie } from "./maconnerie.js";
 import {
   MODES_AGENDA,
@@ -1684,9 +1685,9 @@ function vueParcoursMembre(personne) {
   return `<div class="parcours-page">
     <section class="section parcours-section" aria-labelledby="parcours-domaines-titre">
       <h2 id="parcours-domaines-titre">Mes domaines</h2>
+      ${htmlLegende()}
       ${htmlPrincipes("#/membre/parcours/echelle")}
       ${htmlCartes(personne, { role: "membre", personneId: personne.id, prenom: personne.prenom, mentionsSources: mentionsSourcesActuelles() })}
-      ${htmlLegende()}
     </section>
     <section class="section parcours-section" aria-labelledby="parcours-frise-titre">
       <h2 id="parcours-frise-titre">Ce qui a changé</h2>
@@ -1714,9 +1715,9 @@ function vueParcoursIntervenant(personne) {
     ${retour}
     <section class="section parcours-section" aria-labelledby="parcours-domaines-titre">
       <h2 id="parcours-domaines-titre">Domaines</h2>
+      ${htmlLegende("intervenant")}
       ${htmlPrincipes("#/intervenant/parcours/echelle")}
       ${htmlCartes(personne, { role: "intervenant", personneId: personne.id, prenom: personne.prenom, mentionsSources: mentionsSourcesActuelles() })}
-      ${htmlLegende("intervenant")}
     </section>
     <div class="zone-equipe" role="region" aria-labelledby="zone-equipe-mention">
       <p class="zone-equipe-mention" id="zone-equipe-mention">${icone("visibilite-off")}<span>L’usager ne voit pas cette page</span></p>
@@ -3658,6 +3659,7 @@ function afficher(options = {}) {
   peindreBoutonClavier();
   preparerMessagerieMateriel();
   preparerSelectsMateriel();
+  if (document.querySelector("md-dialog") && !customElements.get("md-dialog")) chargerMateriel(true);
   precocherRelance();
   if (route.sous === "telephone" && route.vocal) {
     const ligne = document.querySelector(`[data-vocal="${CSS.escape(route.vocal)}"]`);
@@ -6175,7 +6177,7 @@ function envoyerParcours(form, donnees, moment) {
     }
     sauvegarder();
     const personne = trouverPersonne(personnes, personneId);
-    afficher({ focus: `domaine-intervenant-${resultat.question.domaine}` });
+    afficher({ focus: `stade-intervenant-${resultat.question.domaine}-ouvrir` });
     toast(`Proposition envoyée. Rien ne change tant que ${personne?.prenom || "la personne"} n’a pas dit oui.`);
     return;
   }
@@ -6210,7 +6212,7 @@ function envoyerParcours(form, donnees, moment) {
       return;
     }
     sauvegarder();
-    afficher({ focus: `domaine-membre-${resultat.repere.domaine}` });
+    afficher({ focus: `stade-membre-${resultat.repere.domaine}-ouvrir` });
     toast(`C’est noté : « ${stadeParcours(resultat.repere.stade).nom} ».`);
     return;
   }
@@ -6221,7 +6223,7 @@ function envoyerParcours(form, donnees, moment) {
       return;
     }
     sauvegarder();
-    afficher({ focus: "parcours-domaines-titre" });
+    afficher({ focus: "parcours-domaines-suivis-ouvrir" });
     toast("Domaines suivis enregistrés.");
   }
 }
@@ -6917,7 +6919,7 @@ function onEchap(event) {
   const decision = interpreterEchap({
     touche: event.key,
     repetition: event.repeat,
-    dialogueOuvert: Boolean(document.querySelector("dialog[open]")),
+    dialogueOuvert: Boolean(document.querySelector("dialog[open], md-dialog[open]")),
     ecranCache: sessionFermee(),
     dernier: dernierEchap,
     maintenant: Date.now(),
@@ -7296,6 +7298,10 @@ try {
   reglagesDemo = await chargerReglagesDemo(fetch);
   appliquerBandeauReglage();
   await chargerMateriel();
+  brancherFeuilles(document, {
+    charger: () => chargerMateriel(true),
+    echec: () => toast("La fenêtre n’a pas pu s’ouvrir. Recharge la page."),
+  });
   appliquerAuDocument(document);
   demarrer();
 } catch {
