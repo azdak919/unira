@@ -90,6 +90,57 @@ export const REQUETE_JOURNAL_COMPTE = `CREATE TABLE IF NOT EXISTS journal_compte
 )`;
 export const INDEX_JOURNAL_COMPTE = "CREATE INDEX IF NOT EXISTS idx_journal_compte ON journal_compte (compte_id, cree_le)";
 
+/* Recherche de comptes pour l’administration : critères validés, tri sur liste blanche. */
+export const TRIS_COMPTES = {
+  recent: ["cree_le", "DESC"],
+  ancien: ["cree_le", "ASC"],
+  nom: ["nom", "ASC"],
+  connexion: ["derniere_connexion_le", "DESC"],
+  inactif: ["derniere_connexion_le", "ASC"],
+};
+export const COMPTES_PAR_PAGE = 25;
+
+export function criteresComptes(params) {
+  const lire = (cle) => String(params?.get?.(cle) ?? "").trim();
+  const choix = (valeur, permis) => (permis.includes(valeur) ? valeur : "");
+  return {
+    q: lire("q").slice(0, 80),
+    statut: choix(lire("statut"), ["en_attente", "approuve", "refuse", "revoque"]),
+    role: choix(lire("role"), ["membre", "visiteur", "intervenant", "organisme"]),
+    admin: choix(lire("admin"), ["oui", "non"]),
+    dfa: choix(lire("dfa"), ["oui", "non"]),
+    tri: TRIS_COMPTES[lire("tri")] ? lire("tri") : "recent",
+    page: Math.max(1, Math.min(10_000, Number.parseInt(lire("page"), 10) || 1)),
+  };
+}
+
+function correspondCriteres(compte, c, exclureAttente) {
+  if (exclureAttente && compte.statut === "en_attente") return false;
+  if (c.statut && compte.statut !== c.statut) return false;
+  if (c.role && compte.role !== c.role) return false;
+  if (c.admin && Boolean(compte.admin) !== (c.admin === "oui")) return false;
+  if (c.dfa && Boolean(compte.totp_actif) !== (c.dfa === "oui")) return false;
+  if (c.q) {
+    const cherche = c.q.toLocaleLowerCase("fr-CA");
+    if (!`${compte.nom} ${compte.identifiant} ${compte.motif}`.toLocaleLowerCase("fr-CA").includes(cherche)) return false;
+  }
+  return true;
+}
+
+function comparer(tri) {
+  const [colonne, sens] = TRIS_COMPTES[tri];
+  const facteur = sens === "ASC" ? 1 : -1;
+  return (a, b) => {
+    const va = a[colonne];
+    const vb = b[colonne];
+    // Jamais connecté : toujours en dernier.
+    if (va == null && vb != null) return 1;
+    if (vb == null && va != null) return -1;
+    const ecart = typeof va === "string" ? va.localeCompare(vb, "fr-CA") : (va ?? 0) - (vb ?? 0);
+    return ecart * facteur || String(a.id).localeCompare(String(b.id));
+  };
+}
+
 function messageErreur(erreur) {
   return String(erreur?.message || erreur || "");
 }
@@ -163,6 +214,16 @@ function stockageMemoire(map, etat = {}) {
     },
     async lister() {
       return [...map.values()].map(normaliser).sort((a, b) => b.cree_le - a.cree_le);
+    },
+    async chercher(c, { exclureAttente = false, parPage = COMPTES_PAR_PAGE } = {}) {
+      const tous = [...map.values()].map(normaliser).filter((compte) => correspondCriteres(compte, c, exclureAttente)).sort(comparer(c.tri));
+      return { comptes: tous.slice((c.page - 1) * parPage, c.page * parPage), total: tous.length };
+    },
+    async changerNom(id, { prenom, nom_famille }) {
+      const ligne = map.get(id);
+      if (!ligne) return false;
+      Object.assign(ligne, { prenom, nom_famille, nom: `${prenom} ${nom_famille}` });
+      return true;
     },
     async changerIdentifiant(id, identifiant) {
       const ligne = map.get(id);
@@ -402,6 +463,33 @@ function stockageD1(db) {
     },
     async lister() {
       return lire("ORDER BY cree_le DESC", [], true);
+    },
+    async chercher(c, { exclureAttente = false, parPage = COMPTES_PAR_PAGE } = {}) {
+      const where = [];
+      const params = [];
+      if (exclureAttente) where.push("statut <> 'en_attente'");
+      if (c.statut) { where.push("statut = ?"); params.push(c.statut); }
+      if (c.role) { where.push("role = ?"); params.push(c.role); }
+      if (c.admin) where.push(c.admin === "oui" ? "admin = 1" : "COALESCE(admin, 0) = 0");
+      if (c.dfa) where.push(c.dfa === "oui" ? "totp_actif = 1" : "COALESCE(totp_actif, 0) = 0");
+      if (c.q) {
+        const motif = `%${c.q.toLowerCase().replace(/[\\%_]/g, (x) => `\\${x}`)}%`;
+        where.push("(LOWER(nom) LIKE ? ESCAPE '\\' OR LOWER(identifiant) LIKE ? ESCAPE '\\' OR LOWER(COALESCE(motif, '')) LIKE ? ESCAPE '\\')");
+        params.push(motif, motif, motif);
+      }
+      const clause = where.length ? `WHERE ${where.join(" AND ")}` : "";
+      const [colonne, sens] = TRIS_COMPTES[c.tri] || TRIS_COMPTES.recent;
+      // Liste blanche : colonne et sens viennent de TRIS_COMPTES, jamais de la requête.
+      const ordre = `ORDER BY ${colonne} IS NULL, ${colonne === "nom" ? "nom COLLATE NOCASE" : colonne} ${sens}, id`;
+      await assurer();
+      const total = await db.prepare(`SELECT COUNT(*) AS n FROM comptes ${clause}`).bind(...params).first();
+      const comptes = await lire(`${clause} ${ordre} LIMIT ? OFFSET ?`, [...params, parPage, (c.page - 1) * parPage], true);
+      return { comptes, total: Number(total?.n ?? 0) };
+    },
+    async changerNom(id, { prenom, nom_famille }) {
+      await assurer();
+      const r = await db.prepare("UPDATE comptes SET prenom = ?, nom_famille = ?, nom = ? WHERE id = ?").bind(prenom, nom_famille, `${prenom} ${nom_famille}`, id).run();
+      return (r?.meta?.changes ?? 1) > 0;
     },
     async changerIdentifiant(id, identifiant) {
       await assurer();

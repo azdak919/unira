@@ -308,7 +308,7 @@ for (const mode of ["memoire", "d1"]) {
     const agir = async (nav, action, id, extra = {}) => nav.appel("/admin", { method: "POST", champs: { jeton: await jetonDe(nav), onglet: "comptes", action, id, ...extra } });
 
     // 1. Rôle d’administrateur : donné, puis le dernier ne peut pas être retiré.
-    assert.match((await a.nav.appel("/admin")).texte, /value="donner_admin"/);
+    assert.match((await a.nav.appel(`/admin?onglet=comptes&compte=${samir.id}`)).texte, /value="donner_admin"/);
     assert.equal((await agir(a.nav, "donner_admin", samir.id)).statut, 303);
     assert.equal((await stockage.parId(samir.id)).admin, 1);
     assert.ok((await lireCompte(env, samir.id)).some((e) => e.evenement === "role_admin_accorde" && /Chef Admin/.test(e.detail)));

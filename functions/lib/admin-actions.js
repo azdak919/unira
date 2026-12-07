@@ -19,7 +19,8 @@ import { libelleRole, roleAutorise } from "./roles.js";
 import { lireSignalements, retirerSignalement } from "./signalements.js";
 import { noterAudit } from "./audit.js";
 import { creerStockage } from "./stockage.js";
-import { confirmationRequise, courrielConfirme, emettreCodeComptoir, emettreLien } from "./confirmation-courriel.js";
+import { confirmationRequise, courrielConfirme, demanderChangement, emettreCodeComptoir, emettreLien } from "./confirmation-courriel.js";
+import { MESSAGES_MODIFICATION, validerModificationCompte } from "../../js/regles-compte-admin.js";
 import { courrielValide, envoyerCourriel, fournisseurCourriel, messageApprobation } from "./courriel.js";
 import { noterCompte } from "./journal-compte.js";
 import { supprimerCompte } from "./cycle-comptes.js";
@@ -300,11 +301,102 @@ export function instantaneCompte(compte) {
     admin: Boolean(compte.admin),
     double_authentification: Boolean(compte.totp_actif),
     courriel_confirme: Boolean(compte.courriel_confirme_le),
+    courriel_en_attente: compte.courriel_attente || "",
   };
 }
 
+/* Actions groupées : chaque compte passe par la même action, la même garde et le même audit. */
+export const OPERATIONS_GROUPE = {
+  approuver: "Approuver",
+  refuser: "Refuser",
+  revoquer: "Révoquer",
+  reactiver: "Réactiver",
+  supprimer_compte: "Supprimer définitivement",
+};
+export const MAX_GROUPE = 100;
+
+function applicable(operation, compte) {
+  if (!compte) return false;
+  if (operation === "approuver") return compte.statut === "en_attente" && (!confirmationRequise(compte) || courrielConfirme(compte));
+  if (operation === "refuser") return compte.statut === "en_attente";
+  // Un administrateur ne se révoque ni ne se supprime en lot : geste un par un, depuis sa fiche.
+  if (operation === "revoquer") return compte.statut === "approuve" && !compte.admin;
+  if (operation === "reactiver") return compte.statut === "refuse" || compte.statut === "revoque";
+  if (operation === "supprimer_compte") return (compte.statut === "refuse" || compte.statut === "revoque") && !compte.admin;
+  return false;
+}
+
+async function actionGroupe(env, formulaire, deps) {
+  const operation = String(formulaire.get("operation") ?? "");
+  if (!OPERATIONS_GROUPE[operation]) return { onglet: "comptes", erreur: "operation" };
+  const ids = [...new Set(formulaire.getAll("ids").map(String).filter((id) => identifiantCompte(id)))];
+  if (!ids.length) return { onglet: "comptes", erreur: "selection" };
+  if (ids.length > MAX_GROUPE) return { onglet: "comptes", erreur: "selection_trop" };
+  const bilan = { operation, faits: 0, ignores: 0, echecs: 0 };
+  const stockage = creerStockage(env);
+  for (const id of ids) {
+    let compte = null;
+    try { compte = await stockage.parId(id); } catch { bilan.echecs += 1; continue; }
+    if (!applicable(operation, compte)) { bilan.ignores += 1; continue; }
+    const un = new FormData();
+    un.set("action", operation);
+    un.set("id", id);
+    const resultat = await appliquerActionAdmin(env, un, deps);
+    if (resultat.erreur) bilan.echecs += 1;
+    else bilan.faits += 1;
+  }
+  return { onglet: "comptes", groupe: bilan };
+}
+
+/* Modifier le nom et l’identifiant. Un courriel requis (tous sauf usager) passe par un lien de confirmation. */
+async function actionModifierCompte(env, formulaire, deps) {
+  const id = identifiantCompte(formulaire.get("id"));
+  if (!id) return { onglet: "comptes", erreur: "introuvable" };
+  const stockage = creerStockage(env);
+  let compte;
+  try { compte = await stockage.parId(id); } catch { return { onglet: "comptes", erreur: "indisponible", fiche: id }; }
+  if (!compte) return { onglet: "comptes", erreur: "introuvable" };
+  const courrielRequis = confirmationRequise(compte);
+  const saisie = { prenom: formulaire.get("prenom"), nom_famille: formulaire.get("nom_famille"), identifiant: formulaire.get("identifiant") };
+  const { valeurs, erreurs } = validerModificationCompte(saisie, { courrielRequis });
+  const echec = (champs) => ({ onglet: "comptes", fiche: id, erreursChamps: champs, saisie: valeurs, statut: 400 });
+  if (Object.keys(erreurs).length) return echec(erreurs);
+  const changeIdentifiant = valeurs.identifiant !== compte.identifiant;
+  if (changeIdentifiant) {
+    const autre = await stockage.parIdentifiant(valeurs.identifiant);
+    if (autre && autre.id !== id) return echec({ identifiant: MESSAGES_MODIFICATION.pris });
+  }
+  const changeNom = valeurs.prenom !== (compte.prenom || "") || valeurs.nom_famille !== (compte.nom_famille || "") || `${valeurs.prenom} ${valeurs.nom_famille}` !== compte.nom;
+  let modifie = "aucun";
+  try {
+    if (changeNom) {
+      await stockage.changerNom(id, valeurs);
+      modifie = "fait";
+    }
+    if (changeIdentifiant) {
+      if (courrielRequis) {
+        // La nouvelle adresse doit être confirmée par la personne : l’administration ne la confirme pas à sa place.
+        const resultat = await demanderChangement(env, { compte, nouvelle: valeurs.identifiant, origine: deps.origine, effectuer: deps.effectuer });
+        if (!resultat.ok) return resultat.erreur === "limite" ? { onglet: "comptes", fiche: id, erreur: "limite_courriel" } : echec({ identifiant: MESSAGES_MODIFICATION.courriel });
+        modifie = "courriel";
+      } else {
+        await stockage.changerIdentifiant(id, valeurs.identifiant);
+        await noterCompte(env, id, "courriel_modifie", `${compte.identifiant} → ${valeurs.identifiant} (administration)`);
+        modifie = "fait";
+      }
+    }
+  } catch (erreur) {
+    if (erreur?.code === "UNIQUE" || /UNIQUE/i.test(String(erreur?.message))) return echec({ identifiant: MESSAGES_MODIFICATION.pris });
+    return { onglet: "comptes", fiche: id, erreur: "indisponible" };
+  }
+  if (modifie !== "aucun") {
+    await noterJournal(env, { auteur: deps.auteur || "", categorie: "compte", evenement: "compte_modifie", sujet: compte.identifiant, detail: modifie === "courriel" ? `Nouveau courriel à confirmer : ${valeurs.identifiant}` : `${valeurs.prenom} ${valeurs.nom_famille}` });
+  }
+  return { onglet: "comptes", fiche: id, modifie };
+}
+
 const LIBELLES_STATUT = { en_attente: "En attente", approuve: "Approuvé", refuse: "Refusé", revoque: "Révoqué" };
-const ACTIONS_COMPTE = ["approuver", "refuser", "revoquer", "reapprouver", "reactiver", "role", "donner_admin", "retirer_admin", "reinitialiser_acces", "reinitialiser_comptoir", "supprimer_compte"];
+const ACTIONS_COMPTE = ["modifier_compte", "approuver", "refuser", "revoquer", "reapprouver", "reactiver", "role", "donner_admin", "retirer_admin", "reinitialiser_acces", "reinitialiser_comptoir", "supprimer_compte"];
 
 function instantaneReglages(reglages) {
   return Object.fromEntries(Object.entries(reglages || {}).map(([cle, valeur]) => [cle, valeur === "1" ? true : valeur === "0" ? false : valeur]));
@@ -366,6 +458,8 @@ export async function appliquerActionAdmin(env, formulaire, deps) {
 }
 
 async function executerAction(env, action, formulaire, deps, auteur) {
+  if (action === "groupe") return actionGroupe(env, formulaire, deps);
+  if (action === "modifier_compte") return actionModifierCompte(env, formulaire, deps);
   if (ACTIONS_COMPTE.includes(action)) {
     const resultat = await actionCompte(env, action, formulaire, deps);
     return { onglet: "comptes", ...resultat };

@@ -36,7 +36,17 @@ vers le serveur au Québec (PostgreSQL, application Unira ; voir CHANTIERS.md, �
 | Lecture | Volet « Audit » : filtres auteur, action, élément, période (dans l’adresse), 25 lignes par page côté serveur, export CSV des mêmes filtres (BOM UTF-8, aucune formule exécutée à l’ouverture). | Inchangé ; ajouter une recherche plein texte si le volume le demande. |
 | Journal d’activité | `journal_activite` reste (connexions, liens, signalements), plafonné à 300 lignes. | À fusionner ou à garder séparé : décider à la migration. L’audit est la trace des modifications ; le journal d’activité, celle des accès. |
 
+## Module 3 — Tableau et fiche des comptes (PR « Administration : tableau des comptes »)
+
+- **Recherche, filtres, tri, pages côté serveur** : `criteresComptes()` puis `chercher()` (`functions/lib/stockage.js`). Le tri n’accepte que les clés de `TRIS_COMPTES` (liste blanche, jamais un nom de colonne venu de la requête) ; filtres en SQL paramétré ; `LIKE … ESCAPE '\'` neutralise `%` et `_`. 25 comptes par page ; une page hors limite ramène à la dernière.
+  - *Migration :* passer en pagination par curseur (`cree_le, id`) au-delà de quelques milliers de comptes ; recherche plein texte (FTS5 ou PostgreSQL `tsvector`) avec index sur `identifiant` et `nom`. Ajouter un index composite `(statut, cree_le)`.
+- **Demandes en attente** : restent en cartes au-dessus du tableau (la file à traiter), filtrées par la recherche et le rôle.
+- **Actions groupées** : `action=groupe`, au plus 100 comptes (`MAX_GROUPE`). Chaque compte passe par `appliquerActionAdmin` : mêmes gardes que l’action unitaire, une ligne d’audit par compte. Les comptes inapplicables (statut, administrateur) sont ignorés et comptés ; le bilan revient par redirection (`avis=groupe&faits=&ignores=&echecs=`).
+  - *Migration :* exécuter les lots en tâche de fond (file d’attente) avec un identifiant de lot dans l’audit ; transaction par compte, pas pour le lot entier.
+- **Retour après action** : champ `retour` validé (`/admin?…` seulement, 600 caractères au plus) ; jamais d’URL externe.
+- **Fiche** (`?compte=<id>`) : toutes les actions du compte, modification du prénom, du nom de famille et de l’identifiant, journal du compte. Règles partagées navigateur/serveur dans `js/regles-compte-admin.js` ; le serveur revalide et renvoie les erreurs champ par champ (400, saisie conservée). Un courriel requis (intervenant, organisme) change seulement après confirmation par lien à la nouvelle adresse ; l’ancien reste actif d’ici là.
+  - *Migration :* verrou optimiste (`modifie_le` en champ caché) pour deux admins qui modifient la même fiche ; aviser l’ancienne adresse du changement.
+
 ## Modules à venir
 
-3. **Tableau des comptes** : pagination, tri et filtres côté serveur (SQL paramétré, liste blanche des colonnes de tri), actions groupées, fiche de compte avec modification du nom et du courriel.
 4. **Liens, signalements, réglages** : mêmes composants de tableau.

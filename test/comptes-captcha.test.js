@@ -500,8 +500,7 @@ test("le propriétaire approuve, refuse, révoque, et la session du compte suit 
   assert.match(consoleVide.texte, /Louise Martin/);
   assert.match(consoleVide.texte, /samir\.benali/);
   assert.match(consoleVide.texte, /Samir Benali/);
-  assert.match(consoleVide.texte, /Comptes approuvés/);
-  assert.match(consoleVide.texte, /Refusés ou révoqués/);
+  assert.match(consoleVide.texte, /<h2>Comptes<\/h2>|Aucun compte pour l’instant/);
   assert.doesNotMatch(consoleVide.texte, new RegExp(MOT));
   assert.doesNotMatch(consoleVide.texte, /passe_hmac|phrase-administration/);
   const jeton = decoderCookie(cookieAdmin).csrf;
@@ -514,7 +513,8 @@ test("le propriétaire approuve, refuse, révoque, et la session du compte suit 
   assert.match(avant.texte, /en attente d’approbation/);
 
   async function agir(id, action) {
-    const page = await appel("/admin", { env, cookie: cookieAdmin });
+    // Le formulaire de la fiche du compte porte le jeton juste avant l’identifiant.
+    const page = await appel(`/admin?onglet=comptes&compte=${id}`, { env, cookie: cookieAdmin });
     const ici = page.texte.indexOf(`value="${id}"`);
     const bloc = page.texte.slice(Math.max(0, ici - 240), ici + 40);
     assert.match(bloc, new RegExp(`value="${jeton}"`));
@@ -534,8 +534,8 @@ test("le propriétaire approuve, refuse, révoque, et la session du compte suit 
 
   const apres = await appel("/admin", { env, cookie: cookieAdmin });
   assert.match(apres.texte, /Louise Martin/);
-  assert.match(apres.texte, /Confirmer la révocation/);
-  assert.doesNotMatch(apres.texte.slice(apres.texte.indexOf("Demandes en attente"), apres.texte.indexOf("Comptes approuvés")), /louise\.martin/);
+  assert.doesNotMatch(apres.texte.slice(apres.texte.indexOf("Demandes en attente"), apres.texte.indexOf("<h2>Comptes</h2>")), /louise\.martin/);
+  assert.match((await appel(`/admin?onglet=comptes&compte=${idLouise}`, { env, cookie: cookieAdmin })).texte, /Confirmer la révocation/);
 
   const connexion = await appel("/connexion", {
     env,
