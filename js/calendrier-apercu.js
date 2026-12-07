@@ -112,7 +112,7 @@ function libelleJour(iso, aujourdhui, nombre) {
 
 function messageVide(portee) {
   if (portee === "jour") return "Rien à cette date.";
-  return "Aucun rendez-vous à venir.";
+  return "Rien de prévu pour l’instant.";
 }
 
 function ligneRendezVous(rdv, aujourdhui, ouvert) {

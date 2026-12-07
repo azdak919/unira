@@ -318,7 +318,7 @@ test("Actions à prendre : une page du menu avec compteur, un rappel compact sur
   assert.match(registre, /id: "actions",\s*libelle: "Actions à prendre"/);
   assert.match(app, /vue === "actions" \? nombreADecider\(membreDemo\(\)\)/, "compteur du menu et des onglets");
   assert.match(app, /VUES_MEMBRE = \[[^\]]*"actions"/);
-  assert.match(app, /Aucune action à prendre\./);
+  assert.match(app, /C’est tout pour aujourd’hui\u202f!/);
   assert.doesNotMatch(app, /veut dire : /, "pas de phrase explicative sur les propositions de stade");
   const accueil = app.slice(app.indexOf("function banniereADecider"), app.indexOf("function vueAccueil"));
   assert.doesNotMatch(accueil, /htmlQuestionMembre/);

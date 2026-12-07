@@ -275,7 +275,7 @@ export function grouperParJour(appels) {
 
 export function htmlRecents(appels, { libelleJour = (date) => date, mobile = false } = {}) {
   if (!Array.isArray(appels) || !appels.length) {
-    return `<p class="empty-state">Aucun appel pour le moment. Touchez Clavier pour appeler.</p>`;
+    return `<p class="empty-state">Aucun appel pour l’instant. Appuie sur Clavier pour appeler.</p>`;
   }
   return grouperParJour(appels).map((groupe) => {
     const lignes = groupe.appels.map((appel) => {
@@ -359,7 +359,7 @@ export function htmlContacts(contacts, { mobile = false } = {}) {
       </div>
     </li>`).join("");
   const creer = htmlCreerContact({ mobile });
-  const vide = tries.length ? "" : `<p class="empty-state">Aucun contact pour le moment.</p>`;
+  const vide = tries.length ? "" : `<p class="empty-state">Ton carnet est vide pour l’instant.</p>`;
   return mobile
     ? `<md-list class="tel-md-liste">${creer}${lignes}</md-list>${vide}`
     : `<ul class="tel-liste">${creer}${lignes}</ul>${vide}`;
@@ -477,7 +477,7 @@ export function htmlMessagerieVocale(vocaux, { formaterMoment = (date, heure) =>
   }).join("");
   const corps = lignes
     ? (mobile ? `<div class="tel-vocaux tel-vocaux-md">${lignes}</div>` : `<ul class="tel-vocaux">${lignes}</ul>`)
-    : `<p class="empty-state">Aucun message vocal pour le moment.</p>`;
+    : `<p class="empty-state">Pas de message vocal pour l’instant.</p>`;
   return corps;
 }
 

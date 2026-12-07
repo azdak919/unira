@@ -890,7 +890,7 @@ function vueActionsMembre(personne) {
     ...(comptes.aSigner || []).map((acces) => carteAcces(acces, personne, "membre")),
     ...comptes.attente.map((acces) => carteAcces(acces, personne, "membre")),
   ].join("") + htmlDemandes(personne, "", icone) + questionsEnAttente(personne).map((question) => htmlQuestionMembre(question, personne)).join("");
-  if (!cartes) return `<p class="empty-state">Aucune action à prendre.</p>`;
+  if (!cartes) return `<p class="empty-state">C’est tout pour aujourd’hui !</p>`;
   return `<section class="section actions-section" id="a-decider" aria-label="Actions à prendre"><div class="pile acces-liste cartes-maconnerie">${cartes}</div></section>`;
 }
 
@@ -940,7 +940,7 @@ function vueAccesIntervenant(personne) {
   const expires = cartes(comptes.expires || []);
   const passes = cartes(comptes.inactifs);
   const corps = !enAttente && !actifs && !expires && !passes
-    ? `<p class="empty-state">Aucun accès pour le moment.</p>`
+    ? `<p class="empty-state">Personne n’a accès pour l’instant.</p>`
     : `${enAttente ? sectionAcces("En attente", enAttente, "") : ""}
       ${actifs ? sectionAcces("En cours", actifs, "") : ""}
       ${expires ? sectionAcces("Expirés", expires, "", true) : ""}
@@ -1019,8 +1019,8 @@ function vueAccueil(personne) {
       <a class="btn primary btn-aide" href="#/membre/support/nouvelle">${icone("support")}<span>Poser une question</span></a>
     </section>` : "";
   const faits = `<div class="faits accueil-largeur">
-      <article class="panel fait"><p class="etiquette">Mon numéro</p><p class="fait-valeur">${echapper(personne.numero)}</p></article>
-      <article class="panel fait fait-courriel"><p class="etiquette">Courriel</p><p class="fait-valeur">${formaterAdresse(personne.courriel)}</p></article>
+      <article class="panel fait"><p class="etiquette">Ton numéro Unira</p><p class="fait-valeur">${echapper(personne.numero)}</p></article>
+      <article class="panel fait fait-courriel"><p class="etiquette">Ton courriel Unira</p><p class="fait-valeur">${formaterAdresse(personne.courriel)}</p></article>
     </div>`;
   const secondaire = `<div class="accueil-col accueil-col-secondaire">${banniere}${aide}${faits}</div>`;
   const calendrier = moduleActif("agenda", reglagesDemo)
@@ -1251,7 +1251,7 @@ function vueDocumentsMembre(personne) {
     <section class="section" aria-labelledby="coffre-docs-titre">
       <div class="coffre-entete"><h2 id="coffre-docs-titre">Mes documents <span class="meta">${documents.length}</span></h2></div>
       <details class="panel replie" id="depot-replie"><summary>Ajouter un document</summary><div class="replie-corps">${formulaireDepot("membre")}</div></details>
-      ${groupes || `<p class="empty-state">Aucun document pour le moment.</p>`}
+      ${groupes || `<p class="empty-state">Pas encore de document.</p>`}
     </section>
     <details class="panel replie" id="identite-replie"${identiteUi.ouvert || identiteUi.jeton ? " open" : ""}><summary>Montrer une pièce d’identité par code QR</summary><div class="replie-corps">${htmlIdentite(identiteUi, Date.now())}</div></details>
   </div>`;
@@ -1354,7 +1354,7 @@ function panneauRecuperation(personne, role, options = {}) {
   }
   let corps;
   if (!rec) {
-    corps = `<p>Aucune demande en cours.</p>`;
+    corps = `<p>Aucune demande pour l’instant.</p>`;
   } else if (rec.etat === "confirmee") {
     const par = rec.par?.nom ? `, par ${rec.par.nom}` : "";
     corps = `<p><span class="pill pill-repondue">Rétabli</span> ${echapper(formaterAvecArticle(rec.date, rec.heure))}${echapper(par)}.</p>`;
@@ -1424,7 +1424,7 @@ function vueCourrierMembre(personne) {
 
     <section class="section" aria-labelledby="courrier-plis-titre">
       <h2 id="courrier-plis-titre">Mes enveloppes</h2>
-      ${plis ? `<ul class="liste-plis">${plis}</ul>` : `<p class="empty-state">Aucune enveloppe pour le moment.</p>`}
+      ${plis ? `<ul class="liste-plis">${plis}</ul>` : `<p class="empty-state">Pas de courrier pour l’instant.</p>`}
     </section>
 
     <section class="section" aria-labelledby="courrier-adresse-titre">
@@ -1531,7 +1531,7 @@ function usagersFiltres() {
 
 function htmlListeUsagers() {
   const liste = usagersFiltres();
-  if (!liste.length) return `<p class="empty-state" id="liste-usagers">Aucun usager pour cette recherche.</p>`;
+  if (!liste.length) return `<p class="empty-state" id="liste-usagers">Personne ne correspond à cette recherche.</p>`;
   const cartes = liste.map((personne) => `<li><a class="carte-usager" href="#/intervenant/personnes/${echapper(personne.id)}">
       <span class="carte-usager-nom">${echapper(nomComplet(personne))}</span>
       <span class="pastilles-usager">${pastilleStatutUsager(personne)}${(personne.cycleVie?.etat || "actif") !== "actif" ? pastilleCycle(personne.cycleVie.etat) : ""}</span>
@@ -1661,7 +1661,7 @@ function zoneDocuments(personne) {
   const mention = caches > 0 ? `<p class="meta">${caches} document${caches > 1 ? "s" : ""} non partagé${caches > 1 ? "s" : ""}.</p>` : "";
   const corps = visibles.length
     ? `<ul class="liste-claire">${noms}${suite}</ul>${mention}`
-    : `<p>Aucun document partagé pour le moment.</p>${mention}`;
+    : `<p>Aucun document partagé pour l’instant.</p>${mention}`;
   return `<section class="zone-usager" aria-labelledby="zone-documents">
     <h2 id="zone-documents">Documents partagés</h2>
     ${corps}
@@ -1765,7 +1765,7 @@ function vueParcoursIntervenant(personne) {
 function zoneBillets(personne) {
   const ouverts = billetsPersonne(personne).filter((billet) => billet.statut !== "regle");
   const premier = ouverts[0];
-  const detail = premier ? `<p>${echapper(titreBillet(premier, "intervenant"))}</p>` : `<p>Aucun billet ouvert.</p>`;
+  const detail = premier ? `<p>${echapper(titreBillet(premier, "intervenant"))}</p>` : `<p>Tout est à jour.</p>`;
   return `<section class="zone-usager" aria-labelledby="zone-billets">
     <h2 id="zone-billets">Billets de support</h2>
     <p class="nombre">${ouverts.length} billet${ouverts.length > 1 ? "s" : ""} ouvert${ouverts.length > 1 ? "s" : ""}.</p>
@@ -1827,7 +1827,7 @@ function zoneAFaire(personne) {
         ? `<li><a href="${echapper(item.href)}">${texte}</a></li>`
         : `<li>${texte}</li>`;
     }).join("")}</ul>`
-    : "<p>Aucune action en attente.</p>";
+    : "<p>Tout est à jour.</p>";
   return `<section class="zone-usager zone-a-faire" aria-labelledby="zone-a-faire">
     <h2 id="zone-a-faire">À faire</h2>
     ${liste}
@@ -2381,7 +2381,7 @@ function vueDemarches(cible) {
       <button type="button" class="btn primary" id="ouvrir-ajout-demarche" aria-expanded="${ouvert}"${ajoutDemarcheOuvert ? ` aria-controls="ajout-demarche"` : ""}>Ajouter une démarche</button>
     </div>
     ${formulaireAjoutDemarche(cible)}
-    <div class="demarches-grille cartes-maconnerie">${cartes.join("") || `<p class="empty-state">Aucune démarche pour ce filtre.</p>`}</div>`;
+    <div class="demarches-grille cartes-maconnerie">${cartes.join("") || `<p class="empty-state">Aucune démarche dans ce filtre.</p>`}</div>`;
 }
 
 function vueDemarchesMembre(personne) {
@@ -2398,7 +2398,7 @@ function vueDemarchesMembre(personne) {
       </article>`;
     });
   return `<div class="demarches-barre">${filtreStatutHtml()}</div>
-    <div class="demarches-grille cartes-maconnerie">${cartes.join("") || `<p class="empty-state">Aucune démarche.</p>`}</div>`;
+    <div class="demarches-grille cartes-maconnerie">${cartes.join("") || `<p class="empty-state">Pas encore de démarche.</p>`}</div>`;
 }
 
 function carteRendezVous(personne, rdv) {
@@ -2821,7 +2821,7 @@ function listeBillets(role, source) {
       : "";
     return `<article class="panel billet-carte"><div class="billet-entete"><h3><a class="nom-lien" href="#/${role}/support/${echapper(billet.id)}">${echapper(titreBillet(billet, role))}</a></h3><p class="billet-pastilles">${pastilleBillet(billet, role)}</p></div>${qui}<p class="meta">${echapper(formaterMoment(billet.date, billet.heure))} · #${echapper(billet.id)}</p>${ligneDestinataire(billet)}${prendre}</article>`;
   }).join("");
-  const vide = role === "membre" ? "Aucune question ici pour l’instant." : "Aucun billet dans ce filtre.";
+  const vide = role === "membre" ? "Tu n’as posé aucune question." : "Aucun billet dans ce filtre.";
   return `<div class="actions">${filtres}</div><div class="pile">${cartes || `<p class="empty-state">${vide}</p>`}</div>`;
 }
 

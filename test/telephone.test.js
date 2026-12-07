@@ -225,7 +225,7 @@ test("Récents : par jour, avatar, nom, organisme, heure, manqué en couleur plu
   assert.match(html, /<span>Sortant<\/span>/);
   assert.match(html, /data-composer-numero="418 555-0108" data-appel-nom="Samira Nguyen" aria-label="Rappeler Samira Nguyen"/);
   // Plus de grand vide : une liste vide dit quoi faire.
-  assert.match(htmlRecents([]), /Aucun appel pour le moment\. Touchez Clavier pour appeler\./);
+  assert.match(htmlRecents([]), /Aucun appel pour l’instant\. Appuie sur Clavier pour appeler\./);
   // Un numéro composé sans nom s’affiche au format nord-américain, sans nom d’appel.
   const inconnu = htmlRecents([{ id: "x", sens: "sortant", nom: "4185550199", numero: "418 555-0199", date: "2026-12-03", heure: "10:00" }]);
   assert.match(inconnu, /<p class="tel-nom">418 555-0199<\/p>/);
@@ -250,7 +250,7 @@ test("Contacts : tri, appeler, texto, et une ligne pour créer un contact", () =
   assert.doesNotMatch(html, /Ce carnet vous appartient/);
   const vide = htmlContacts([]);
   assert.match(vide, /Créer un contact/);
-  assert.match(vide, /Aucun contact pour le moment\./);
+  assert.match(vide, /Ton carnet est vide pour l’instant\./);
 });
 
 test("Messagerie vocale : lecture, transcription, durée en minuterie", () => {

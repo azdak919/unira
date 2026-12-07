@@ -296,8 +296,8 @@ export function htmlCourriel(personne, etat) {
   const lignes = dossier === "brouillons"
     ? filtreBrouillons(personne.brouillons, etat.recherche).map((item) => ligneBrouillon(item, item.id === etat.composition?.brouillonId)).join("")
     : filtrerCourriels(courriels, dossier, etat.recherche).map((courriel) => ligneCourriel(courriel, courriel.id === choisi?.id && !etat.composition)).join("");
-  const vide = { brouillons: "Aucun brouillon.", corbeille: "La corbeille est vide.", envoyes: "Aucun courriel envoyé." }[dossier]
-    || (estDossierPerso(dossier) ? "Ce dossier est vide." : "Aucun courriel.");
+  const vide = { brouillons: "Aucun brouillon.", corbeille: "La corbeille est vide.", envoyes: "Rien d’envoyé pour l’instant." }[dossier]
+    || (estDossierPerso(dossier) ? "Ce dossier est vide." : "Rien de nouveau pour l’instant.");
   let panneau = `<p class="empty-state">Choisissez un courriel.</p>`;
   if (etat.composition) panneau = formulaireCourriel(personne, etat.composition, choisi);
   else if (etat.id && !choisi) panneau = `<p class="notice">Ce courriel n’est pas dans la démo.</p>`;
@@ -429,8 +429,8 @@ function listeCourrielMateriel(personne, etat) {
   const lignes = dossier === "brouillons"
     ? filtreBrouillons(personne.brouillons, etat.recherche).map(ligneBrouillonMateriel).join("")
     : filtrerCourriels(courriels, dossier, etat.recherche).map(ligneCourrielMateriel).join("");
-  const vide = { brouillons: "Aucun brouillon.", corbeille: "La corbeille est vide.", envoyes: "Aucun courriel envoyé." }[dossier]
-    || (estDossierPerso(dossier) ? "Ce dossier est vide." : "Aucun courriel.");
+  const vide = { brouillons: "Aucun brouillon.", corbeille: "La corbeille est vide.", envoyes: "Rien d’envoyé pour l’instant." }[dossier]
+    || (estDossierPerso(dossier) ? "Ce dossier est vide." : "Rien de nouveau pour l’instant.");
   return `<div class="courriel-materiel" data-vue="liste">
     <div class="cm-recherche">
       ${boutonIcone("menu", "Ouvrir les dossiers", 'data-ouvrir-tiroir aria-haspopup="dialog"', "cm-icone cm-menu-bouton")}
@@ -679,7 +679,7 @@ function htmlMessagerieMateriel({ conversations, active, nouveau, contacts }) {
   }).join("");
   const corps = lignes
     ? `<md-list class="tel-md-liste msg-liste" aria-label="Conversations">${lignes}</md-list>`
-    : `<p class="empty-state">Aucun message.</p>`;
+    : `<p class="empty-state">Pas encore de message.</p>`;
   return `<div class="messagerie-cadre messagerie-materiel" data-vue="liste">${corps}<div class="tel-fin" aria-hidden="true"></div>
     <md-fab class="msg-bouton-nouveau" data-libelle="Nouveau" variant="primary" label="Nouveau" aria-label="Nouveau message" data-nouveau-texto>${iconeMsg("crayon", ' slot="icon"')}</md-fab></div>`;
 }

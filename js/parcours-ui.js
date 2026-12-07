@@ -161,7 +161,7 @@ export function htmlLegende(role = "membre") {
 export function htmlFrise(personne, options = {}) {
   const { role = "membre", limite = 8 } = options;
   const entrees = frise(personne);
-  if (!entrees.length) return `<p class="empty-state">Aucun changement noté pour le moment.</p>`;
+  if (!entrees.length) return `<p class="empty-state">Rien n’a changé pour l’instant.</p>`;
   const ligne = (entree) => {
     const d = domaine(entree.domaine);
     const passage = entree.sens === "debut"
@@ -264,7 +264,7 @@ export function htmlQuestionMembre(question, personne) {
 export function htmlHistoriqueQuestions(personne, options = {}) {
   const { role = "membre", limite = 6 } = options;
   const liste = questionsTraitees(personne);
-  if (!liste.length) return `<p class="empty-state">Aucune réponse pour le moment.</p>`;
+  if (!liste.length) return `<p class="empty-state">Pas encore de réponse.</p>`;
   const ligne = (question) => {
     const d = domaine(question.domaine);
     const titre = question.type === "stade" ? `${d?.nom || ""} : « ${stade(question.proposition?.vers).nom} » ?` : question.titre;
