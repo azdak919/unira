@@ -26,6 +26,7 @@ import {
   titreElement,
 } from "./boite.js";
 import { SANS_GESTIONNAIRE } from "./gestionnaires.js";
+import { htmlChampsLieu } from "./lieu.js";
 
 // Icônes de la messagerie (petit écran), au même trait que le reste d’Unira.
 const ICONES_MSG = {
@@ -734,6 +735,7 @@ export function htmlPlanifier(role, personneId = "", { fenetre = false } = {}) {
       <div class="field"><label for="rdv-duree">Durée</label><select id="rdv-duree" name="duree" ${SANS_GESTIONNAIRE}><option value="30">30 min</option><option value="60" selected>60 min</option><option value="90">90 min</option></select></div>
     </div>
     <div class="field"><label for="rdv-participant">Participant ou service</label><input id="rdv-participant" name="participant" maxlength="120" ${SANS_GESTIONNAIRE}></div>
+    ${htmlChampsLieu({ prefixe: "rdv-lieu" })}
     <label class="ligne-choix"><input type="checkbox" name="visio"> Ajouter une rencontre vidéo</label>
     <span class="field-error" id="erreur-rdv" hidden></span>
     <div class="actions">${fenetre ? `<button class="btn" type="button" data-fermer-agenda>Annuler</button>` : ""}<button class="btn primary" type="submit">Planifier une rencontre</button></div>

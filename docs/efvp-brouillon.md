@@ -80,6 +80,7 @@ Décidé le 6 décembre 2026 : des intervenants créent un **vrai compte** sur l
 | Empreinte du mot de passe, secret de double authentification, empreintes des codes de secours | Cloudflare D1 | Oui | Aucun mot de passe en clair (HMAC poivré) ; secret TOTP chiffré ; codes de secours hachés |
 | Adresse IP, en-têtes | Cloudflare (façade) | Oui | Limitation de débit par empreinte HMAC tronquée, sans IP conservée |
 | Courriel de l’intervenant, lien de confirmation ; nom et rôle dans l’avis à l’administrateur | Resend (envoi des courriels) | Oui : entreprise et serveurs aux États-Unis **[À RECONFIRMER : région d’envoi]** | Le courriel ne contient ni mot de passe ni code ; le lien expire en 24 h et ne sert qu’une fois |
+| Texte tapé dans « Chercher un lieu » ; zone de carte affichée (coordonnées de tuiles) | Photon (komoot) et OpenFreeMap, par le relais d’Unira | Oui : Allemagne et Hongrie | Ni adresse IP, ni cookie, ni nom ; cache d’une heure (recherche) et d’un jour (tuiles) ; limite de 40 recherches par minute |
 
 **Évaluation (art. 17)** — éléments, sans conclusion :
 

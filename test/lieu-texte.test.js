@@ -51,7 +51,7 @@ test("le dossier, l’accueil, la fiche et le coup d’œil passent par le même
   const zone = app.slice(app.indexOf("function zoneRendezVous("), app.indexOf("function ajusterProchainsDossier("));
   assert.match(zone, /htmlProchainsAgenda\(/);
   assert.doesNotMatch(zone, /liste-claire/);
-  assert.match(app, /ligne\("Où", echapper\(ouEvenement\(evenement\)\)\)/);
+  assert.match(app, /ligne\("Où", ouEvenement\(evenement\)/);
   assert.match(app, /ouEvenement\(prochain, \{ court: true \}\)/);
   assert.match(apercu, /const lieu = ouEvenement\(rdv, \{ court: true \}\);/);
 });

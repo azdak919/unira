@@ -6,6 +6,7 @@ import "./journal-bogue-demarrage.js";
 import { ameliorerSelects } from "./select-materiel.js";
 import { brancherFeuilles } from "./feuille.js";
 import { ouEvenement } from "./lieu-texte.js";
+import { brancherLieux, composerLieu, htmlBoutonCarte, htmlBoutonCopier, htmlZoneAdresse, lieuCartographiable } from "./lieu.js";
 import { placerMaconnerie, surveillerMaconnerie } from "./maconnerie.js";
 import {
   MODES_AGENDA,
@@ -2482,9 +2483,9 @@ function carteRessource(ressource, choix) {
   const numero = TELEPHONES_RESSOURCE[ressource.id] || "";
   const tel = hrefTel(numero);
   const telephone = numero
-    ? `<a href="${echapper(tel)}">${echapper(numero)}</a> <button type="button" class="btn" data-copier="${echapper(numero)}">Copier le numéro</button>`
+    ? `<a class="zone-valeur" href="${echapper(tel)}">${echapper(numero)}</a><span class="zone-actions">${htmlBoutonCopier(numero, "le numéro")}</span>`
     : "Aucun numéro public";
-  return `<article class="panel ressource-carte"><div class="ressource-entete"><h3>${echapper(ressource.nom)}</h3><span class="pill pill-cours">${echapper(ressource.categorie)}</span></div><dl class="ressource-faits"><div><dt>Heures</dt><dd>${echapper(ressource.horaire)}</dd></div><div><dt>Téléphone</dt><dd class="actions">${telephone}</dd></div><div><dt>Adresse</dt><dd class="actions">${echapper(ressource.lieu)} <button type="button" class="btn" data-copier="${echapper(ressource.lieu)}">Copier l’adresse</button></dd></div><div><dt>S’y rendre</dt><dd>${echapper(ressource.acces)}</dd></div><div><dt>Public</dt><dd>${echapper(ressource.public)}</dd></div><div><dt>Apporter</dt><dd>${echapper(ressource.apporter)}</dd></div></dl>${caseChoix}</article>`;
+  return `<article class="panel ressource-carte"><div class="ressource-entete"><h3>${echapper(ressource.nom)}</h3><span class="pill pill-cours">${echapper(ressource.categorie)}</span></div><dl class="ressource-faits"><div><dt>Heures</dt><dd>${echapper(ressource.horaire)}</dd></div><div><dt>Téléphone</dt><dd class="actions">${telephone}</dd></div><div><dt>Adresse</dt><dd class="actions zone-adresse">${htmlZoneAdresse({ nom: ressource.nom, adresse: ressource.lieu })}</dd></div><div><dt>S’y rendre</dt><dd>${echapper(ressource.acces)}</dd></div><div><dt>Public</dt><dd>${echapper(ressource.public)}</dd></div><div><dt>Apporter</dt><dd>${echapper(ressource.apporter)}</dd></div></dl>${caseChoix}</article>`;
 }
 
 function vuePres(role, cible = null) {
@@ -2605,7 +2606,7 @@ function carteEvenement(evenement, role, { fenetre = false } = {}) {
     <dl class="agenda-faits" data-prive>
       ${ligne("Quand", `${echapper(quand)}${evenement.duree ? ` · ${evenement.duree} min` : ""}`)}
       ${ligne("Avec", `${echapper(evenement.organisme)}${service}`)}
-      ${ligne("Où", echapper(ouEvenement(evenement)))}
+      ${ligne("Où", ouEvenement(evenement) ? `<span class="zone-valeur">${echapper(ouEvenement(evenement))}</span>${lieuCartographiable(evenement.lieu) ? `<span class="zone-actions">${htmlBoutonCarte({ nom: evenement.organisme || evenement.titre, adresse: evenement.lieu })}</span>` : ""}` : "")}
       ${ligne("Rappels", echapper(rappels))}
     </dl>
     ${htmlVisio(evenement)}
@@ -6604,7 +6605,7 @@ function onEnvoyer(event) {
       date: donnees.get("date"),
       heure: donnees.get("heure"),
       duree: donnees.get("duree"),
-      lieu: donnees.get("lieu"),
+      lieu: composerLieu(donnees, "rdv-lieu"),
       visio: donnees.get("visio") === "on",
     });
     if (!resultat.ok) {
@@ -7377,6 +7378,7 @@ try {
   reglagesDemo = await chargerReglagesDemo(fetch);
   appliquerBandeauReglage();
   await chargerMateriel();
+  brancherLieux(document);
   brancherFeuilles(document, {
     charger: () => chargerMateriel(true),
     echec: () => toast("La fenêtre n’a pas pu s’ouvrir. Recharge la page."),

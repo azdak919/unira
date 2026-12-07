@@ -8018,6 +8018,62 @@ dialog.agenda-fenetre[open] { display: flex; flex-direction: column; }
   dialog.agenda-fenetre[open] { animation: none; }
 }
 
+/* Lieu : une zone = une valeur, une action principale, puis « Copier » discret. */
+.zone-adresse, .ressource-faits dd.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.5rem; }
+.zone-valeur { min-width: 0; overflow-wrap: anywhere; }
+.zone-actions { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0.25rem; }
+.zone-adresse .zone-valeur { flex-basis: 100%; }
+.agenda-faits dd .zone-actions { margin-top: 0.25rem; }
+.agenda-faits dd:has(.zone-actions) { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.5rem; }
+.agenda-faits dd:has(.zone-actions) .zone-valeur { flex-basis: 100%; }
+.btn-copier { min-height: 2.75rem; padding-inline: 0.75rem; }
+.btn-copier .icone, .btn-carte .icone { width: 1.125rem; height: 1.125rem; flex: none; }
+.btn-carte { min-height: 2.75rem; }
+
+/* Fenêtre « Voir sur la carte » : la même boîte que l’agenda (feuille du bas sur téléphone). */
+.lieu-fenetre-corps { display: grid; gap: 0.75rem; }
+.lieu-adresse { margin: 0; font-size: 1.0625rem; overflow-wrap: anywhere; }
+.lieu-carte-cadre { position: relative; border: 1px solid var(--border); border-radius: max(calc(1.25rem - 0.25rem), 0.625rem); overflow: hidden; background: var(--muted); }
+.lieu-carte { width: 100%; height: clamp(12rem, 42dvh, 22rem); }
+.lieu-carte[data-etat="chargement"] { background: repeating-linear-gradient(135deg, var(--muted) 0 0.75rem, color-mix(in oklab, var(--muted) 70%, var(--background)) 0.75rem 1.5rem); }
+.lieu-carte-repli { margin: 0; }
+.lieu-actions { margin: 0; }
+.lieu-carte .maplibregl-ctrl-attrib { font-size: 0.75rem; }
+.lieu-carte .maplibregl-ctrl-group button { width: 2.75rem; height: 2.75rem; }
+html.dark .lieu-carte .maplibregl-ctrl-attrib { background: color-mix(in oklab, var(--card) 85%, transparent); color: var(--foreground); }
+html.dark .lieu-carte .maplibregl-ctrl-attrib a { color: var(--foreground); }
+html.dark .lieu-carte .maplibregl-ctrl-group { background: var(--card); }
+html.dark .lieu-carte .maplibregl-ctrl-group button + button { border-top-color: var(--border); }
+html.dark .lieu-carte .maplibregl-ctrl-icon { filter: invert(1); }
+
+/* Champs d’un lieu : la recherche, puis un champ par valeur. */
+.lieu-champs { display: grid; gap: 0.75rem; min-width: 0; margin: 0; padding: 0; border: 0; }
+.lieu-champs legend { padding: 0; margin-bottom: 0.5rem; font-weight: 600; }
+.lieu-recherche { position: relative; margin: 0; }
+.lieu-grille { display: grid; gap: 0.75rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr)); }
+.lieu-grille .field { margin: 0; min-width: 0; }
+.lieu-champ-large { grid-column: 1 / -1; }
+.lieu-champ-code input { max-width: 9rem; }
+.lieu-suggestions {
+  margin: 0.25rem 0 0;
+  padding: 0.25rem;
+  list-style: none;
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+  background: var(--card);
+  box-shadow: 0 0.5rem 1.5rem rgb(0 0 0 / 12%);
+  max-height: 16rem;
+  overflow-y: auto;
+}
+.lieu-suggestions[hidden] { display: none; }
+.lieu-suggestions li { display: grid; gap: 0.125rem; min-height: 2.75rem; padding: 0.5rem 0.75rem; border-radius: 0.5rem; cursor: pointer; }
+.lieu-suggestions li[aria-selected="true"] { background: var(--accent); }
+@media (hover: hover) and (pointer: fine) {
+  .lieu-suggestions li:hover { background: var(--accent); }
+}
+.lieu-etat { margin: 0.25rem 0 0; }
+.lieu-etat:empty { display: none; }
+
 /* Démarches : barre d’outils, cartes en grille sur toute la largeur, mode modification. */
 .demarches-barre {
   display: flex;
@@ -8129,7 +8185,7 @@ html.dark .demarche-etape-lecture[data-fait="oui"] svg { color: #f0c4e4; }
 .cartes-maconnerie.maconnerie-placee { display: block; }
 .cartes-maconnerie.maconnerie-placee > * { box-sizing: border-box; max-width: 100%; }
 
-/* Répertoire du 211 dans Près d’ici */
+/* Répertoire du 211 dans Ressources */
 .repertoire-211 { display: grid; gap: 0.75rem; margin-top: 2rem; }
 .repertoire-211 h2 { margin: 0; }
 .repertoire-211-filtres { display: flex; flex-wrap: wrap; gap: 0.75rem 1rem; align-items: end; }

@@ -3,6 +3,7 @@
    le navigateur ne contacte jamais le 211, qui ne voit donc pas qui cherche quoi. */
 
 import { SANS_GESTIONNAIRE } from "./gestionnaires.js";
+import { htmlBoutonCopier, htmlZoneAdresse } from "./lieu.js";
 import { echapper } from "./texte.js";
 
 const PAR_PAGE = 20;
@@ -61,10 +62,10 @@ export function carte211(r) {
   const tel = decouperTelephone(r.telephone);
   const libelle = tel.libelle ? `${echapper(tel.libelle)} : ` : "";
   const telephone = tel.numero
-    ? `<div><dt>Téléphone</dt><dd class="actions"><span>${libelle}<a href="${echapper(tel.href)}">${echapper(tel.numero)}</a>${tel.poste ? ` ${echapper(tel.poste)}` : ""}</span> <button type="button" class="btn" data-copier="${echapper(tel.numero)}">Copier le numéro</button></dd></div>`
+    ? `<div><dt>Téléphone</dt><dd class="actions"><span class="zone-valeur">${libelle}<a href="${echapper(tel.href)}">${echapper(tel.numero)}</a>${tel.poste ? ` ${echapper(tel.poste)}` : ""}</span><span class="zone-actions">${htmlBoutonCopier(tel.numero, "le numéro")}</span></dd></div>`
     : ligne("Téléphone", tel.libelle);
   const adresse = r.lieu
-    ? `<div><dt>Adresse</dt><dd class="actions">${echapper(r.lieu)} <button type="button" class="btn" data-copier="${echapper(r.lieu)}">Copier l’adresse</button></dd></div>`
+    ? `<div><dt>Adresse</dt><dd class="actions zone-adresse">${htmlZoneAdresse({ nom: r.nom, adresse: r.lieu })}</dd></div>`
     : "";
   const maj = r.maj ? `Fiche du 211 à jour le ${echapper(r.maj)}. ` : "Fiche du 211. ";
   return `<article class="panel ressource-carte"><div class="ressource-entete"><h3>${echapper(r.nom)}</h3><span class="pill pill-cours">${echapper(r.categorie)}</span></div><dl class="ressource-faits">${ligne("À savoir", r.avis)}${ligne("Heures", r.horaire)}${telephone}${adresse}${ligne("S’y rendre", r.acces)}${ligne("Public", r.public)}${ligne("Comment faire", r.apporter)}${ligne("Frais", r.frais)}</dl><p class="meta">${maj}<a href="${echapper(r.url)}" rel="noopener noreferrer">Voir la fiche complète</a></p></article>`;
