@@ -616,7 +616,7 @@ export const STYLE_DF = `
     .date-naissance-champs { display: grid; grid-template-columns: minmax(0, 5rem) minmax(0, 1fr) minmax(0, 6rem); gap: 0.5rem; }
     .date-naissance .champ { margin: 0; font-weight: 400; }
     .date-naissance select { width: 100%; min-height: 2.75rem; }
-    .intitule { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.35rem 0.5rem; }
+    .intitule { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.5rem; }
     .codes-df { list-style: none; margin: 0 0 0.5rem; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 0.25rem 0.75rem; }
     .codes-df code { font: 400 0.9375rem/1.6 ui-monospace, SFMono-Regular, Menlo, monospace; }
     .choix-df { margin-top: 0.5rem; }
