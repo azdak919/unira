@@ -202,27 +202,37 @@ a.appli:active .appli-icone { background: var(--muted); }
 .admin-skip:focus { transform: none; }
 .admin-skip { min-height: 44px; display: inline-flex; align-items: center; }
 
-/* La réserve des boutons flottants (ou de la barre d’onglets) est un
-   dégagement sous le défileur, pas une hauteur magique en calc(100dvh − …).
-   « Quitter rapidement » ne bouge pas. */
-html:has(.admin-cadre) {
-  height: 100dvh;
-  overflow: hidden;
-}
-body:has(.admin-cadre) {
-  display: flex;
-  flex-direction: column;
-  height: 100dvh;
-  overflow: hidden;
-  padding-bottom: var(--reserve-quitter);
-}
 .admin-cadre {
-  flex: 1 1 auto;
-  min-height: 0;
-  height: auto;
+  height: 100dvh;
   overflow-x: clip;
   overflow-y: auto;
-  scroll-padding-bottom: 0.75rem;
+  scroll-padding-bottom: var(--reserve-quitter);
+}
+
+/* Bureau : dégagement sous le défileur pour les boutons flottants.
+   « Quitter rapidement » ne bouge pas. Pas de hauteur magique en calc(100dvh − …).
+   Au téléphone, la réserve reste une marge dans la page, pour la barre d’onglets. */
+@media (min-width: 48rem) {
+  html:has(.admin-cadre) {
+    height: 100dvh;
+    overflow: hidden;
+  }
+  body:has(.admin-cadre) {
+    display: flex;
+    flex-direction: column;
+    height: 100dvh;
+    overflow: hidden;
+    padding-bottom: var(--reserve-quitter);
+  }
+  .admin-cadre {
+    flex: 1 1 auto;
+    min-height: 0;
+    height: auto;
+    overflow-x: clip;
+    overflow-y: auto;
+    scroll-padding-bottom: 0.75rem;
+  }
+  .admin-sidebar { height: 100%; }
 }
 
 .admin-app {
@@ -1643,7 +1653,7 @@ dialog p { margin: 0; }
   .admin-sidebar-foot {
     grid-area: foot;
     margin: 0;
-    padding: 0.25rem 1rem 0.75rem;
+    padding: 0.25rem 1rem var(--reserve-quitter);
     text-align: start;
   }
 
@@ -1703,7 +1713,7 @@ dialog p { margin: 0; }
     gap: 0.75rem;
   }
 
-  #admin-main { padding: 1rem clamp(0.75rem, 3.5vw, 1.25rem) 0.75rem; }
+  #admin-main { padding: 1rem clamp(0.75rem, 3.5vw, 1.25rem) calc(var(--reserve-quitter) + 0.5rem); }
 
   #toast {
     right: 1rem;
@@ -2742,7 +2752,7 @@ html.dark .acces-attente { background: #4a3410; color: #fde68a; }
     padding-bottom: calc(0.5rem + 1px);
   }
   body[data-ecran="messages"] #admin-main {
-    padding-bottom: 0.75rem;
+    padding-bottom: var(--reserve-quitter);
   }
 }
 
@@ -6041,7 +6051,7 @@ html.dark .billet-carte h3 .nom-lien,
   html.saisie-active .quitter-rapidement,
   html.saisie-active .signaler-bogue { bottom: auto; }
   #toast { bottom: calc(var(--hauteur-onglets) + env(safe-area-inset-bottom) + 1rem); }
-  #admin-main { padding-bottom: 0.75rem; }
+  #admin-main { padding-bottom: var(--reserve-quitter); }
 
   /* Changer d’écran : un glissement court, comme sur un téléphone. */
   #admin-main.entree-avant { animation: entree-avant 200ms ease-out; }
