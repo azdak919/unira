@@ -142,13 +142,22 @@ test("réglages : les trois choix et la simulation du délai sont proposés", ()
   assert.match(html, /data-sources-delai/);
   assert.match(html, /value="15"/);
   assert.match(html, /data-sources-simuler/);
+  assert.match(html, /<legend>Mentions de sources<\/legend>/);
+  assert.doesNotMatch(html, /Pour les professionnelles et professionnels/);
+  assert.doesNotMatch(html, /Une icône d’information reste toujours là/);
 });
 
-test("l’interrupteur est dans Réglages et dans Affichage et démo", () => {
+test("l’interrupteur est dans Affichage et démo, pas dans les réglages de l’usager", () => {
   const index = readFileSync(new URL("../index.html", import.meta.url), "utf8");
   const app = readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
+  const mention = readFileSync(new URL("../js/sources-mention.js", import.meta.url), "utf8");
   assert.match(index, /id="sources-reglage-demo"/);
-  assert.match(index, /id="sources-reglage-feuille"/);
+  assert.match(index, /outils-demo[\s\S]*id="sources-reglage-demo"/);
+  assert.match(index, /<h3 class="feuille-sous-titre">Affichage et démo<\/h3>\s*<div id="sources-reglage-feuille"><\/div>/);
+  const feuilleReglages = index.slice(index.indexOf('<h3 class="feuille-sous-titre">Réglages</h3>'), index.indexOf('<h3 class="feuille-sous-titre">Affichage et démo</h3>'));
+  assert.doesNotMatch(feuilleReglages, /sources-reglage/);
   assert.match(app, /synchroniserReglageSources/);
   assert.match(app, /htmlSourcesDocument/);
+  assert.doesNotMatch(mention, /Pour les professionnelles et professionnels/);
+  assert.doesNotMatch(mention, /Une icône d’information reste toujours là/);
 });

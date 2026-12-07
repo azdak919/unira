@@ -2,6 +2,8 @@
    Cases à cocher et précision « Autre », pour les choix répétitifs. */
 
 import { MODULES_ACCES, libelleEquipe } from "./acces-modules.js";
+import { idDemoPourAcces } from "./modules-app.js";
+import { moduleActif, reglagesDemoParDefaut } from "./reglages-demo.js";
 import { echapper } from "./texte.js";
 import { SANS_GESTIONNAIRE } from "./gestionnaires.js";
 
@@ -109,9 +111,11 @@ export function basculerPrecision(caseAutre) {
   return zone;
 }
 
-export function htmlAccesCouverts({ nom, legende, classe = "", icone = null }) {
+export function htmlAccesCouverts({ nom, legende, classe = "", icone = null, reglages = null }) {
+  const actif = reglages || reglagesDemoParDefaut();
+  const visibles = MODULES_ACCES.filter(([id]) => moduleActif(idDemoPourAcces(id), actif));
   const complet = `<label class="ligne-choix ligne-acces-complet"><input type="checkbox" name="${echapper(nom)}" id="${echapper(nom)}-${ID_ACCES_COMPLET}" value="${ID_ACCES_COMPLET}" data-acces-complet> <span><strong>${LIBELLE_ACCES_COMPLET}</strong></span></label>`;
-  const cases = MODULES_ACCES.map(([id, libelle, symbole]) => `<label class="ligne-choix ligne-module"><input type="checkbox" name="${echapper(nom)}" id="${echapper(nom)}-${echapper(id)}" value="${echapper(id)}" data-acces-standard> ${icone ? `<span class="module-icone">${icone(symbole)}</span>` : ""}<span>${echapper(libelle)}</span></label>`).join("");
+  const cases = visibles.map(([id, libelle, symbole]) => `<label class="ligne-choix ligne-module"><input type="checkbox" name="${echapper(nom)}" id="${echapper(nom)}-${echapper(id)}" value="${echapper(id)}" data-acces-standard> ${icone ? `<span class="module-icone">${icone(symbole)}</span>` : ""}<span>${echapper(libelle)}</span></label>`).join("");
   const classes = ["choix-groupe", classe].filter(Boolean).join(" ");
   return `<fieldset class="${classes}" data-choix="${echapper(nom)}" data-acces-couverts>
     <legend>${echapper(legende)}</legend>

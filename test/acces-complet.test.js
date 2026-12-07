@@ -159,7 +159,7 @@ test("chaque formulaire d’accès couvert place Accès complet en tête", () =>
   ordre(page);
   const app = readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
   const ui = readFileSync(new URL("../js/consentement-ui.js", import.meta.url), "utf8");
-  assert.match(ui, /htmlAccesCouverts\(\{ nom: "acces", legende: "Modules", icone \}\)/);
+  assert.match(ui, /htmlAccesCouverts\(\{ nom: "acces", legende: "Modules", icone, reglages \}\)/);
   assert.match(app, /appliquerAccesComplet/);
   assert.match(app, /rendezVousVisible/);
   assert.doesNotMatch(`${page}\n${app}`, /tison\.pro/i);

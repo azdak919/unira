@@ -4,6 +4,7 @@
 import { journalAUnContexte, texteContexteJournal, texteEntreesJournal } from "../../js/nettoyage-journal.js";
 import { DUREES_LIEN } from "./liens.js";
 import { libelleMode, precisionMode } from "./migration-admin.js";
+import { MODULES_DESACTIVABLES, cleReglage } from "../../js/modules-app.js";
 import { REGLAGES_DEFAUT } from "./reglages.js";
 import { libelleRole, ROLES_ASSIGNABLES } from "./roles.js";
 import { SANS_GESTIONNAIRE } from "../../js/gestionnaires.js";
@@ -1106,16 +1107,12 @@ function panneauReglages({ reglages, jeton }) {
       </fieldset>
       <fieldset>
         <legend>Modules de démonstration</legend>
-        ${caseReglage("module_messagerie", "Messagerie", source.module_messagerie === "1", "Courriel et messagerie texte.")}
-        ${caseReglage("module_documents", "Documents", source.module_documents === "1")}
-        ${caseReglage("module_demandes", "Demandes d’accès", source.module_demandes === "1")}
-        ${caseReglage("module_formulaires", "Formulaires", source.module_formulaires === "1")}
+        ${MODULES_DESACTIVABLES.map((module) => caseReglage(cleReglage(module.id), module.libelle, source[cleReglage(module.id)] === "1")).join("")}
       </fieldset>
       <button type="submit">Enregistrer</button>
     </form>
     <form method="post" action="/admin" ${SANS_GESTIONNAIRE}>
       ${champsCaches(jeton, `<input type="hidden" name="onglet" value="reglages">`)}
-      <p class="notice" role="note">Le rétablissement efface le bandeau, rouvre les demandes et réaffiche les modules.</p>
       <button class="secondaire" type="submit" name="action" value="reinitialiser_reglages">Rétablir les valeurs par défaut</button>
     </form>`;
 }
