@@ -1001,8 +1001,9 @@ function calculerStatutDemarche(demarche) {
   const etapes = demarche.etapes || [];
   const faits = etapes.filter((etape) => etape.fait).length;
   if (etapes.length && faits === etapes.length) return "termine";
-  if (faits > 0) return "en-cours";
+  // Attendre la réponse d’un organisme ne se défait pas en cochant ou en changeant une étape.
   if (demarche.statut === "en-attente") return "en-attente";
+  if (faits > 0) return "en-cours";
   return "a-faire";
 }
 
@@ -1011,30 +1012,195 @@ function heureLisible(heure) {
   return `${Number(heures)}\u00a0h\u00a0${minutes}`;
 }
 
-export function basculerEtapeDemarche(personnes, demarcheId, etapeId) {
-  for (const personne of personnes) {
-    const demarche = (personne.demarches || []).find((item) => item.id === demarcheId);
-    if (!demarche) continue;
-    const etape = (demarche.etapes || []).find((item) => item.id === etapeId);
-    if (!etape) return { ok: false, erreur: "etape" };
-    etape.fait = !etape.fait;
-    demarche.statut = calculerStatutDemarche(demarche);
-    return { ok: true, demarche, personne };
-  }
-  return { ok: false, erreur: "introuvable" };
+export const STATUTS_DEMARCHE = {
+  "a-faire": "À faire",
+  "en-cours": "En cours",
+  "en-attente": "En attente d’un organisme",
+  termine: "Terminé",
+};
+
+export const MAX_ETAPES_DEMARCHE = 20;
+const MAX_LIBELLE_ETAPE = 160;
+
+function texteCourt(valeur, max) {
+  return String(valeur ?? "").replace(/\s+/g, " ").trim().slice(0, max);
 }
 
-export function ajouterDemarche(personnes, personneId, champs) {
-  const personne = trouverPersonne(personnes, personneId);
+/**
+ * Modifier les démarches d’un usager exige un accès actif qui couvre le module Démarches
+ * pour cet intervenant (ou son équipe), comme la lecture. Sans accès : refus, rien n’est écrit.
+ * `contexte` : { intervenant, moment: { date, heure } }.
+ */
+function ouvrirEditionDemarches(personnes, { personneId = "", demarcheId = "" }, contexte) {
+  const intervenant = contexte?.intervenant;
+  const moment = contexte?.moment;
+  if (!intervenant || !moment?.date) return { ok: false, erreur: "acteur" };
+  let personne = personneId ? trouverPersonne(personnes, personneId) : null;
+  let demarche = null;
+  if (demarcheId) {
+    for (const candidate of personneId ? [personne].filter(Boolean) : personnes) {
+      demarche = (candidate.demarches || []).find((item) => item.id === demarcheId) || null;
+      if (demarche) { personne = candidate; break; }
+    }
+    if (!demarche) return { ok: false, erreur: "introuvable" };
+  }
   if (!personne) return { ok: false, erreur: "personne" };
-  const titre = String(champs.titre ?? "").trim();
+  const options = { aujourdhui: moment.date, personnel: PERSONNEL_DEMO() };
+  const acces = accesPourModule(personne, "demarches", intervenant, options);
+  if (!acces || (personne.voirDemarches === false && !accesCompletActif(personne))) return { ok: false, erreur: "ferme", personne };
+  return { ok: true, personne, demarche, acces, options, intervenant, moment };
+}
+
+/** Une entrée du journal de l’usager et la trace « Modifié par… » de la démarche. */
+function journaliserModificationDemarche(edition, titre, resume, demarche = null) {
+  const { personne, acces, options, intervenant, moment } = edition;
+  const membre = trouverIntervenant(options.personnel, intervenant);
+  const qui = {
+    id: membre?.id || intervenant.id || "",
+    nom: membre?.nom || intervenant.nom || "",
+    organisme: membre?.organisme || intervenant.organisme || "",
+    role: membre?.role || intervenant.role || "",
+  };
+  const heure = moment.heure || "00:00";
+  const entree = ajouterEntree(personne, {
+    action: "modification",
+    par: "intervenant",
+    date: moment.date,
+    heure,
+    qui,
+    module: "demarches",
+    objet: `${titre} · ${resume}`,
+    accesId: acces.id,
+    nominatif: accesNominatif(acces, intervenant),
+  });
+  if (demarche) {
+    demarche.derniereModification = { ...qui, date: moment.date, heure, resume: texteCourt(resume, 160) };
+  }
+  return entree;
+}
+
+const ECHEANCE_VALIDE = /^\d{4}-\d{2}-\d{2}$/;
+
+function echeanceLisible(echeance) {
+  return echeance ? formaterDateLongue(echeance) : "aucune";
+}
+
+function resultatModification(edition, entree, extra = {}) {
+  return { ok: true, personne: edition.personne, demarche: edition.demarche, entree, ...extra };
+}
+
+export function basculerEtapeDemarche(personnes, demarcheId, etapeId, contexte) {
+  const edition = ouvrirEditionDemarches(personnes, { demarcheId, personneId: contexte?.personneId }, contexte);
+  if (!edition.ok) return edition;
+  const { demarche } = edition;
+  const etape = (demarche.etapes || []).find((item) => item.id === etapeId);
+  if (!etape) return { ok: false, erreur: "etape" };
+  etape.fait = !etape.fait;
+  demarche.statut = calculerStatutDemarche(demarche);
+  const entree = journaliserModificationDemarche(edition, demarche.titre, `${etape.fait ? "Étape cochée" : "Étape décochée"} : ${etape.libelle}`, demarche);
+  return resultatModification(edition, entree, { etape });
+}
+
+export function ajouterEtapeDemarche(personnes, demarcheId, libelle, contexte) {
+  const edition = ouvrirEditionDemarches(personnes, { demarcheId, personneId: contexte?.personneId }, contexte);
+  if (!edition.ok) return edition;
+  const { demarche } = edition;
+  const texte = texteCourt(libelle, MAX_LIBELLE_ETAPE);
+  if (!texte) return { ok: false, erreur: "vide" };
+  if (!demarche.etapes) demarche.etapes = [];
+  if (demarche.etapes.length >= MAX_ETAPES_DEMARCHE) return { ok: false, erreur: "limite" };
+  const etape = { id: nouvelId("etape"), libelle: texte, fait: false };
+  demarche.etapes.push(etape);
+  demarche.statut = calculerStatutDemarche(demarche);
+  const entree = journaliserModificationDemarche(edition, demarche.titre, `Étape ajoutée : ${texte}`, demarche);
+  return resultatModification(edition, entree, { etape });
+}
+
+export function renommerEtapeDemarche(personnes, demarcheId, etapeId, libelle, contexte) {
+  const edition = ouvrirEditionDemarches(personnes, { demarcheId, personneId: contexte?.personneId }, contexte);
+  if (!edition.ok) return edition;
+  const { demarche } = edition;
+  const etape = (demarche.etapes || []).find((item) => item.id === etapeId);
+  if (!etape) return { ok: false, erreur: "etape" };
+  const texte = texteCourt(libelle, MAX_LIBELLE_ETAPE);
+  if (!texte) return { ok: false, erreur: "vide", etape };
+  if (texte === etape.libelle) return resultatModification(edition, null, { etape, change: false });
+  const avant = etape.libelle;
+  etape.libelle = texte;
+  const entree = journaliserModificationDemarche(edition, demarche.titre, `Étape renommée : ${avant} → ${texte}`, demarche);
+  return resultatModification(edition, entree, { etape, change: true });
+}
+
+/** `sens` : -1 monte l’étape d’un rang, 1 la descend. */
+export function deplacerEtapeDemarche(personnes, demarcheId, etapeId, sens, contexte) {
+  const edition = ouvrirEditionDemarches(personnes, { demarcheId, personneId: contexte?.personneId }, contexte);
+  if (!edition.ok) return edition;
+  const { demarche } = edition;
+  const etapes = demarche.etapes || [];
+  const index = etapes.findIndex((item) => item.id === etapeId);
+  if (index < 0) return { ok: false, erreur: "etape" };
+  const cible = index + (Number(sens) < 0 ? -1 : 1);
+  if (cible < 0 || cible >= etapes.length) return resultatModification(edition, null, { etape: etapes[index], change: false });
+  const [etape] = etapes.splice(index, 1);
+  etapes.splice(cible, 0, etape);
+  const entree = journaliserModificationDemarche(edition, demarche.titre, `Étape déplacée : ${etape.libelle} (rang ${cible + 1} sur ${etapes.length})`, demarche);
+  return resultatModification(edition, entree, { etape, change: true });
+}
+
+export function supprimerEtapeDemarche(personnes, demarcheId, etapeId, contexte) {
+  const edition = ouvrirEditionDemarches(personnes, { demarcheId, personneId: contexte?.personneId }, contexte);
+  if (!edition.ok) return edition;
+  const { demarche } = edition;
+  const index = (demarche.etapes || []).findIndex((item) => item.id === etapeId);
+  if (index < 0) return { ok: false, erreur: "etape" };
+  const [etape] = demarche.etapes.splice(index, 1);
+  demarche.statut = calculerStatutDemarche(demarche);
+  const entree = journaliserModificationDemarche(edition, demarche.titre, `Étape retirée : ${etape.libelle}`, demarche);
+  return resultatModification(edition, entree, { etape });
+}
+
+/** Échéance (« » pour aucune) et état. Un champ inchangé n’écrit rien. */
+export function modifierDemarche(personnes, demarcheId, champs, contexte) {
+  const edition = ouvrirEditionDemarches(personnes, { demarcheId, personneId: contexte?.personneId }, contexte);
+  if (!edition.ok) return edition;
+  const { demarche } = edition;
+  const resumes = [];
+  if (champs.echeance !== undefined) {
+    const echeance = String(champs.echeance ?? "").trim();
+    if (echeance && !ECHEANCE_VALIDE.test(echeance)) return { ok: false, erreur: "echeance" };
+    if (echeance && Number.isNaN(Date.parse(`${echeance}T00:00:00Z`))) return { ok: false, erreur: "echeance" };
+    if (echeance !== (demarche.echeance || "")) {
+      resumes.push(`Échéance changée : ${echeanceLisible(demarche.echeance)} → ${echeanceLisible(echeance)}`);
+      demarche.echeance = echeance;
+    }
+  }
+  if (champs.statut !== undefined) {
+    const statut = String(champs.statut ?? "");
+    if (!STATUTS_DEMARCHE[statut]) return { ok: false, erreur: "statut" };
+    if (statut !== demarche.statut) {
+      resumes.push(`État changé : ${STATUTS_DEMARCHE[demarche.statut] || demarche.statut} → ${STATUTS_DEMARCHE[statut]}`);
+      demarche.statut = statut;
+    }
+  }
+  if (!resumes.length) return resultatModification(edition, null, { change: false });
+  const entrees = resumes.map((resume) => journaliserModificationDemarche(edition, demarche.titre, resume, demarche));
+  return resultatModification(edition, entrees[entrees.length - 1], { change: true });
+}
+
+export function ajouterDemarche(personnes, personneId, champs, contexte) {
+  const edition = ouvrirEditionDemarches(personnes, { personneId }, contexte);
+  if (!edition.ok) return edition;
+  const { personne } = edition;
+  const titre = texteCourt(champs.titre, 120);
   if (!titre) return { ok: false, erreur: "vide" };
+  const echeance = String(champs.echeance ?? "").trim();
+  if (echeance && (!ECHEANCE_VALIDE.test(echeance) || Number.isNaN(Date.parse(`${echeance}T00:00:00Z`)))) return { ok: false, erreur: "echeance" };
   if (!personne.demarches) personne.demarches = [];
   const demarche = {
     id: nouvelId("demarche"),
     titre,
-    organisme: String(champs.organisme ?? "Maison des Berges").trim() || "Maison des Berges",
-    echeance: String(champs.echeance ?? "").trim(),
+    organisme: texteCourt(champs.organisme, 120) || "Maison des Berges",
+    echeance,
     statut: "a-faire",
     documents: [],
     etapes: [
@@ -1044,7 +1210,17 @@ export function ajouterDemarche(personnes, personneId, champs) {
     ],
   };
   personne.demarches.unshift(demarche);
-  return { ok: true, demarche, personne };
+  const entree = journaliserModificationDemarche(edition, titre, "Démarche ajoutée", demarche);
+  return { ok: true, demarche, personne, entree };
+}
+
+export function retirerDemarche(personnes, demarcheId, contexte) {
+  const edition = ouvrirEditionDemarches(personnes, { demarcheId, personneId: contexte?.personneId }, contexte);
+  if (!edition.ok) return edition;
+  const { personne, demarche } = edition;
+  personne.demarches.splice(personne.demarches.indexOf(demarche), 1);
+  const entree = journaliserModificationDemarche(edition, demarche.titre, "Démarche retirée");
+  return { ok: true, personne, demarche, entree };
 }
 
 function trouverRendezVous(personnes, rdvId) {

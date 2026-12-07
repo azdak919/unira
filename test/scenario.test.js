@@ -52,6 +52,7 @@ import {
   repondreBillet,
   resumeCourriel,
   signalerPerte,
+  intervenantsDemo,
   trouverPersonne,
 } from "../js/store.js";
 
@@ -212,7 +213,9 @@ test("une démarche se coche et un rappel texto rejoint la personne", () => {
   const mathieu = trouverPersonne(personnes, "mathieu");
   assert.equal(mathieu.documents.some((document) => document.specimen === "ramq"), true);
   assert.equal(contenuDocumentVisible(mathieu, mathieu.documents.find((document) => document.id === "doc-piece"), "intervenant"), false);
-  const etape = basculerEtapeDemarche(personnes, "dem-sante", "et-sante-2");
+  const samira = intervenantsDemo().find((membre) => membre.nom === "Samira Nguyen" && membre.organisme === "Maison des Berges");
+  const contexte = { intervenant: { id: samira.id, nom: samira.nom, organisme: samira.organisme, role: samira.role }, moment, personneId: "mathieu" };
+  const etape = basculerEtapeDemarche(personnes, "dem-sante", "et-sante-2", contexte);
   assert.equal(etape.ok, true);
   assert.equal(etape.demarche.etapes.find((item) => item.id === "et-sante-2").fait, true);
   const avant = mathieu.alertes.length;
@@ -221,7 +224,7 @@ test("une démarche se coche et un rappel texto rejoint la personne", () => {
   assert.equal(mathieu.alertes.length, avant + 1);
   assert.match(mathieu.alertes[0].texte, /Convocation clinique/);
   assert.equal(confirmerRendezVous(personnes, "rdv-clinique").rdv.statut, "confirme");
-  const ajoutee = ajouterDemarche(personnes, "mathieu", { titre: "Renouvellement du permis", organisme: "SAAQ", echeance: "2026-12-20" });
+  const ajoutee = ajouterDemarche(personnes, "mathieu", { titre: "Renouvellement du permis", organisme: "SAAQ", echeance: "2026-12-20" }, contexte);
   assert.equal(ajoutee.ok, true);
   assert.equal(ajoutee.demarche.etapes.length, 3);
 });
