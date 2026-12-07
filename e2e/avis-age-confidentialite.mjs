@@ -261,7 +261,7 @@ async function pagesNotices(largeur, sombre, nom) {
     const suivant = court === "acces-admin" ? "#formulaire-connexion label.champ" : "main form";
     await verifierEcart(page, nom, `notice et suite sur ${court}`, selecteur, suivant);
     if (court === "support") {
-      await verifierEcart(page, nom, "groupe date et champ suivant", "form .date-naissance", "form .date-naissance + label.champ");
+      await verifierEcart(page, nom, "groupe date et champ suivant", "form .date-naissance", "form .date-naissance + fieldset");
     }
     await sansDebordement(page, largeur, nom, chemin);
     await capture(page, `${nom}-${court}`);

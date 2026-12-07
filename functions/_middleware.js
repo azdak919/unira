@@ -23,7 +23,7 @@ import { demandesOuvertes, reglagesPublics, lireReglages } from "./lib/reglages.
 import { enrichirDecompte, lireReglagesCycle, saisieReglagesCycle, enregistrerReglagesCycle, decrireReglagesCycle } from "./lib/reglages-cycle.js";
 import { espaceDuRole } from "./lib/roles.js";
 import { CORPS_OCTETS_MAX, traiterBillet } from "./lib/billets.js";
-import { deposerBilletSupport, lireDateCalendrier, listerBilletsPourIntervenant, listerBilletsSupport } from "./lib/billets-support.js";
+import { deposerBilletSupport, lireDateCalendrier, lireIdentitePublique, listerBilletsPourIntervenant, listerBilletsSupport } from "./lib/billets-support.js";
 import { emettreCodeParIntervenant } from "./lib/code-reinitialisation.js";
 import { lireCapture, lireSignalements } from "./lib/signalements.js";
 import { COMPTES_PAR_PAGE, baseReliee, creerStockage, criteresComptes } from "./lib/stockage.js";
@@ -846,9 +846,23 @@ async function traiterAideAcces(contexte) {
   if (request.method !== "POST") return reponseHtml(htmlAideAcces({ origine }), 405);
   const lu = await lireFormulairePublic(contexte, "aide");
   const brut = (nom, max) => String(lu.formulaire?.get(nom) ?? "").replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, max);
-  const valeurs = { nom: brut("nom", 101), joindre: brut("joindre", 120), precision: brut("precision", 120), situation: brut("situation", 20) };
+  const identite = lireIdentitePublique({
+    prenom: brut("prenom", 50),
+    nom_famille: brut("nom_famille", 50),
+    moyen: brut("moyen", 20),
+    joindre: brut("joindre", 120),
+  });
+  const valeurs = {
+    prenom: identite.prenom,
+    nom_famille: identite.nomFamille,
+    nom: identite.nom,
+    moyen: identite.moyen,
+    joindre: identite.joindre,
+    precision: brut("precision", 120),
+    situation: brut("situation", 20),
+  };
   if (lu.erreur) return reponseHtml(htmlAideAcces({ origine, erreur: lu.erreur, valeurs }), lu.statut);
-  if (valeurs.nom.length < 2 || valeurs.joindre.length < 3 || !SITUATIONS_AIDE[valeurs.situation]) {
+  if (!identite.ok || !identite.moyen || identite.joindre.length < 3 || !SITUATIONS_AIDE[valeurs.situation]) {
     return reponseHtml(htmlAideAcces({ origine, erreur: "champs", valeurs }), 400);
   }
   try {
@@ -910,9 +924,17 @@ async function traiterBilletSupport(contexte) {
   if (request.method !== "POST") return page({}, 405);
   const lu = await lireFormulairePublic(contexte, "support");
   const brut = (nom, max) => String(lu.formulaire?.get(nom) ?? "").replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, max);
-  const valeurs = {
-    nom: brut("nom", 101),
+  const identite = lireIdentitePublique({
+    prenom: brut("prenom", 50),
+    nom_famille: brut("nom_famille", 50),
+    moyen: brut("moyen", 20),
     joindre: brut("joindre", 120),
+  });
+  const valeurs = {
+    prenom: identite.prenom,
+    nom_famille: identite.nomFamille,
+    moyen: identite.moyen,
+    joindre: identite.joindre,
     message: brut("message", 1000),
     naissance: {
       jour: brut("naissance_jour", 2),
@@ -922,11 +944,18 @@ async function traiterBilletSupport(contexte) {
   };
   if (lu.erreur) return page({ erreur: lu.erreur, valeurs }, lu.statut);
   const date = lireDateCalendrier(valeurs.naissance);
-  if (valeurs.nom.length < 2 || date.erreur || valeurs.message.length < 3) {
+  if (!identite.ok || date.erreur || valeurs.message.length < 3 || (identite.joindre && !identite.moyen)) {
     return page({ erreur: "champs", valeurs }, 400);
   }
   try {
-    await deposerBilletSupport(env, { nom: valeurs.nom, naissance: date.iso, joindre: valeurs.joindre, message: valeurs.message });
+    await deposerBilletSupport(env, {
+      prenom: identite.prenom,
+      nom_famille: identite.nomFamille,
+      naissance: date.iso,
+      moyen: identite.moyen,
+      joindre: identite.joindre,
+      message: valeurs.message,
+    });
   } catch {
     // Même réponse, que le dépôt ait réussi ou non : rien ne dit si un compte existe.
   }
@@ -991,6 +1020,9 @@ async function traiterListeBilletsIntervenant(request, env, lecture) {
       id: billet.id,
       cree_le: billet.cree_le,
       nom: billet.nom,
+      prenom: billet.prenom || "",
+      nom_famille: billet.nom_famille || "",
+      moyen: billet.moyen || "",
       joindre: billet.joindre || "",
       message: billet.message,
     })),

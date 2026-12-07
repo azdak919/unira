@@ -5,7 +5,7 @@
 
 import { echapper, formaterDateLongue } from "./texte.js";
 import { BORNES_CYCLE, ETATS_CYCLE, MOTIFS_PAUSE } from "./cycle-vie.js";
-import { SANS_GESTIONNAIRE } from "./gestionnaires.js";
+import { CHAMP_NOM_FAMILLE, CHAMP_PRENOM, SANS_GESTIONNAIRE } from "./gestionnaires.js";
 
 const CLASSES_ETAT = { actif: "pill-repondue", pause: "pill-recue", desactive: "pill-expire", archive: "pill-cours" };
 
@@ -18,9 +18,31 @@ function date(iso) {
   return iso ? echapper(formaterDateLongue(iso)) : "—";
 }
 
-function champsConfiance(prefixe, { nom = "", joindre = "" } = {}) {
-  return `<div class="field"><label for="${prefixe}-nom">Nom</label><input id="${prefixe}-nom" name="nom" maxlength="80" value="${echapper(nom)}" ${SANS_GESTIONNAIRE}></div>
-    <div class="field"><label for="${prefixe}-joindre">Téléphone ou courriel</label><input id="${prefixe}-joindre" name="joindre" maxlength="120" value="${echapper(joindre)}" ${SANS_GESTIONNAIRE}></div>`;
+function partiesConfiance(relais = {}) {
+  if (relais.confiancePrenom || relais.confianceNom) {
+    return {
+      prenom: relais.confiancePrenom || "",
+      nom: relais.confianceNom || "",
+      telephone: relais.confianceTelephone || "",
+      courriel: relais.confianceCourriel || "",
+    };
+  }
+  const morceaux = String(relais.confiance || "").trim().split(/\s+/).filter(Boolean);
+  const joindre = String(relais.confianceJoindre || "").trim();
+  const courriel = joindre.includes("@") ? joindre : "";
+  return {
+    prenom: morceaux[0] || "",
+    nom: morceaux.slice(1).join(" "),
+    telephone: courriel ? "" : joindre,
+    courriel,
+  };
+}
+
+function champsConfiance(prefixe, { prenom = "", nom = "", telephone = "", courriel = "" } = {}) {
+  return `<div class="field"><label for="${prefixe}-prenom">Prénom</label><input id="${prefixe}-prenom" name="prenom" maxlength="50" value="${echapper(prenom)}" ${CHAMP_PRENOM}></div>
+    <div class="field"><label for="${prefixe}-nom">Nom</label><input id="${prefixe}-nom" name="nomFamille" maxlength="50" value="${echapper(nom)}" ${CHAMP_NOM_FAMILLE}></div>
+    <div class="field"><label for="${prefixe}-telephone">Téléphone</label><input id="${prefixe}-telephone" name="telephone" maxlength="20" inputmode="tel" value="${echapper(telephone)}" ${SANS_GESTIONNAIRE}></div>
+    <div class="field"><label for="${prefixe}-courriel">Courriel</label><input id="${prefixe}-courriel" name="courriel" maxlength="120" inputmode="email" value="${echapper(courriel)}" ${SANS_GESTIONNAIRE}></div>`;
 }
 
 /** Inscription, étape 2 : la personne de confiance, qu’on peut passer. */
@@ -42,7 +64,7 @@ function formConfiance(personne) {
   const relais = personne.relais || {};
   return `<form class="sous-form" data-action="personne-confiance" novalidate ${SANS_GESTIONNAIRE}>
     <input type="hidden" name="personne" value="${echapper(personne.id)}">
-    <div class="grille-identite">${champsConfiance(`confiance-${personne.id}`, { nom: relais.confiance, joindre: relais.confianceJoindre })}</div>
+    <div class="grille-identite">${champsConfiance(`confiance-${personne.id}`, partiesConfiance(relais))}</div>
     <span class="field-error" id="erreur-confiance-${echapper(personne.id)}" hidden></span>
     <div class="actions"><button type="button" class="btn" data-compte-fermer>Annuler</button>${relais.confiance ? `<button type="button" class="btn" data-retirer-confiance="${echapper(personne.id)}">Retirer</button>` : ""}<button class="btn primary" type="submit">Enregistrer</button></div>
   </form>`;

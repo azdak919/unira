@@ -35,8 +35,19 @@ export const ATTRIBUTS_GESTIONNAIRES = {
   "data-form-type": "other",
 };
 
+const ATTRIBUTS_IGNORE = `data-bwignore="true" data-1p-ignore data-op-ignore data-lpignore="true" data-form-type="other"`;
+
+/** Attributs d’un champ, avec un autocomplete précis (prénom, nom de famille) ou « off ». */
+export function attributsChamp(autocomplete = "off") {
+  return `autocomplete="${autocomplete}" ${ATTRIBUTS_IGNORE}`;
+}
+
 /** À interpoler dans un champ, une zone de texte, une liste ou un formulaire des gabarits. */
-export const SANS_GESTIONNAIRE = `autocomplete="off" data-bwignore="true" data-1p-ignore data-op-ignore data-lpignore="true" data-form-type="other"`;
+export const SANS_GESTIONNAIRE = attributsChamp("off");
+export const CHAMP_PRENOM = attributsChamp("given-name");
+export const CHAMP_NOM_FAMILLE = attributsChamp("family-name");
+
+const AUTOCOMPLETE_CONSERVES = new Set(["given-name", "family-name"]);
 
 /** Types d’input que les gestionnaires ne traitent pas (et que le test ignore). */
 export const TYPES_HORS_CHAMP = new Set([
@@ -60,7 +71,8 @@ export function champAProteger(element) {
 
 export function appliquerAuChamp(element) {
   if (!champAProteger(element)) return false;
-  element.setAttribute("autocomplete", "off");
+  const actuel = (element.getAttribute("autocomplete") || "").trim();
+  if (!AUTOCOMPLETE_CONSERVES.has(actuel)) element.setAttribute("autocomplete", "off");
   element.setAttribute("data-bwignore", "true");
   element.setAttribute("data-1p-ignore", "");
   element.setAttribute("data-op-ignore", "");

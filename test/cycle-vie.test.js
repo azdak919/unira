@@ -273,7 +273,11 @@ test("inscription : organisme créateur, cycle actif, étape « Personne de conf
   const html = htmlEtapeConfiance({ personneId: personne.id });
   assert.match(html, /Personne de confiance/);
   assert.match(html, /Plus tard/);
-  assert.match(html, /Téléphone ou courriel/);
+  assert.match(html, />Téléphone</);
+  assert.match(html, />Courriel</);
+  assert.match(html, /name="prenom"/);
+  assert.match(html, /name="nomFamille"/);
+  assert.doesNotMatch(html, /Téléphone ou courriel/);
   assert.equal((html.match(/<h2/g) || []).length, 1);
 });
 
