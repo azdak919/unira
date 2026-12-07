@@ -20,3 +20,28 @@ export function ouEvenement(evenement, { court = false } = {}) {
   if (/^(en ligne|en visio|visioconf)/i.test(lieu) || (!lieu && evenement?.visio)) return "En ligne";
   return court ? lieuCourt(lieu) : lieu;
 }
+
+/**
+ * Mode de rencontre : « personne », « mixte » (en personne, virtuel possible) ou « virtuel ».
+ * Déduit du lieu et du lien vidéo ; un champ `mode` enregistré a priorité.
+ */
+export const MODES_RENCONTRE = [
+  ["personne", "En personne"],
+  ["mixte", "En personne, virtuel possible"],
+  ["virtuel", "Virtuel"],
+];
+
+export function modeRencontre(evenement) {
+  const enregistre = evenement?.mode;
+  if (MODES_RENCONTRE.some(([id]) => id === enregistre)) return enregistre;
+  const lieu = String(evenement?.lieu || "").trim();
+  if (/^(au|par) t[ée]l[ée]phone/i.test(lieu)) return "telephone";
+  if (/^(en ligne|en visio|visioconf)/i.test(lieu)) return "virtuel";
+  if (!lieu && evenement?.visio) return "virtuel";
+  return evenement?.visio ? "mixte" : "personne";
+}
+
+export function libelleModeRencontre(evenement) {
+  const mode = modeRencontre(evenement);
+  return MODES_RENCONTRE.find(([id]) => id === mode)?.[1] || "";
+}

@@ -5,7 +5,7 @@
 import "./journal-bogue-demarrage.js";
 import { ameliorerSelects } from "./select-materiel.js";
 import { brancherFeuilles, fermerFeuille } from "./feuille.js";
-import { ouEvenement } from "./lieu-texte.js";
+import { libelleModeRencontre, ouEvenement } from "./lieu-texte.js";
 import { brancherLieux, composerLieu, htmlBoutonCarte, htmlBoutonCopier, htmlZoneAdresse, lieuCartographiable } from "./lieu.js";
 import { placerMaconnerie, surveillerMaconnerie } from "./maconnerie.js";
 import {
@@ -2189,7 +2189,7 @@ function resumeCoupOeil(personne) {
   const prochain = prochainRendezVous(personne);
   const piece = (personne.documents || []).find((document) => document.validite === "bientot" || document.validite === "expire");
   const rdv = prochain
-    ? [`${prochain.objet}, ${formaterAvecArticle(prochain.date, prochain.heure)}`, ouEvenement(prochain, { court: true })].filter(Boolean).join(" · ")
+    ? [`${prochain.objet}, ${formaterAvecArticle(prochain.date, prochain.heure)}`, ouEvenement(prochain)].filter(Boolean).join(" · ")
     : "Aucun rendez-vous à venir";
   return `<section class="panel coup-oeil" aria-label="Résumé"><h2>En un coup d’œil</h2><ul class="coup-oeil-liste"><li>Prochain rendez-vous : ${echapper(rdv)}</li><li>${phraseEnveloppes(enveloppesARetirer(personne).length)}</li><li>Pièce qui expire bientôt : ${piece ? echapper(piece.nom) : "Aucune"}</li><li>Accès actif</li></ul></section>`;
 }
@@ -2566,6 +2566,17 @@ function evenementsCourants(role) {
   return source.flatMap((personne) => evenementsAgenda(personne).map((evenement) => ({ ...evenement, personne })));
 }
 
+// « Avec » ne répète pas le nom du lieu s’il est déjà dans l’adresse (« Où »).
+function avecSansRepetition(evenement) {
+  const organisme = String(evenement.organisme || "").trim();
+  const adresse = ouEvenement(evenement).toLocaleLowerCase("fr-CA");
+  const morceaux = [];
+  if (organisme && !adresse.includes(organisme.toLocaleLowerCase("fr-CA"))) morceaux.push(echapper(organisme));
+  const service = String(evenement.service || "").trim();
+  if (service && !adresse.includes(service.toLocaleLowerCase("fr-CA"))) morceaux.push(echapper(service));
+  return morceaux.join(" · ");
+}
+
 function carteEvenement(evenement, role, { fenetre = false } = {}) {
   if (!evenement) return "";
   const personne = evenement.personne;
@@ -2573,7 +2584,6 @@ function carteEvenement(evenement, role, { fenetre = false } = {}) {
     ? `<span class="pill ${evenement.statut === "confirme" ? "pill-repondue" : "pill-recue"}">${echapper(STATUTS_RDV[evenement.statut] || evenement.statut)}</span>`
     : "";
   const quand = evenement.heure ? formaterMoment(evenement.date, evenement.heure) : formaterMoment(evenement.date);
-  const service = evenement.service ? ` · ${echapper(evenement.service)}` : "";
   let voir = "";
   if (evenement.documentId && role === "membre" && !depotVerrouille(personne)) {
     voir = `<button type="button" class="btn" data-voir="${echapper(evenement.documentId)}">Voir le spécimen</button>`;
@@ -2586,9 +2596,8 @@ function carteEvenement(evenement, role, { fenetre = false } = {}) {
   const source = evenement.type === "rendez-vous"
     ? (personne.rendezvous || []).find((rdv) => rdv.id === evenement.id) || evenement
     : null;
-  const partage = source && role === "membre"
-    ? htmlControlesPartage(personne, source, "rendez-vous")
-    : source && role === "intervenant"
+  // Le partage d’un rendez-vous se gère seulement dans Accès (retrait avec confirmation).
+  const partage = source && role === "intervenant"
       ? htmlBadgesPartage(personne, source)
       : "";
   const actionsEquipe = role === "intervenant" && evenement.type === "rendez-vous"
@@ -2602,11 +2611,11 @@ function carteEvenement(evenement, role, { fenetre = false } = {}) {
   const boutons = [voir, actionsEquipe].filter(Boolean).join("");
   const titre = fenetre ? "" : `<h3>${echapper(evenement.titre)}</h3>`;
   return `<article class="${fenetre ? "agenda-detail agenda-detail-fenetre" : "panel agenda-detail"}" data-agenda-fiche="${echapper(evenement.id)}">
-    <p class="agenda-detail-entete">${htmlGenre(evenement.type, icone)}${statut}</p>
+    <p class="agenda-detail-entete">${htmlGenre(evenement.type, icone)}${evenement.type === "rendez-vous" && libelleModeRencontre(evenement) ? `<span class="mode-rencontre">${echapper(libelleModeRencontre(evenement))}</span>` : ""}${statut}</p>
     ${titre}
     <dl class="agenda-faits" data-prive>
       ${ligne("Quand", `${echapper(quand)}${evenement.duree ? ` · ${evenement.duree} min` : ""}`)}
-      ${ligne("Avec", `${echapper(evenement.organisme)}${service}`)}
+      ${ligne("Avec", avecSansRepetition(evenement))}
       ${ligne("Où", ouEvenement(evenement) ? `<span class="zone-valeur">${echapper(ouEvenement(evenement))}</span>${lieuCartographiable(evenement.lieu) ? `<span class="zone-actions">${htmlBoutonCarte({ nom: evenement.organisme || evenement.titre, adresse: evenement.lieu })}</span>` : ""}` : "")}
       ${ligne("Rappels", echapper(rappels))}
     </dl>
@@ -5340,13 +5349,16 @@ function onClic(event) {
   }
   if (event.target.closest("#retirer-mon-confirmer")) {
     if (!retraitEquipe) return;
-    const resultat = changerAcces(personnes, retraitEquipe.personneId, retraitEquipe.accesId, "retirer-equipe", momentDemo(scenario), "Retiré par l’équipe d’accompagnement");
+    const parLaPersonne = retraitEquipe.action === "retirer";
+    const resultat = parLaPersonne
+      ? changerAcces(personnes, retraitEquipe.personneId, retraitEquipe.accesId, "retirer", momentDemo(scenario), `Retiré par ${trouverPersonne(personnes, retraitEquipe.personneId)?.prenom || "la personne"}`)
+      : changerAcces(personnes, retraitEquipe.personneId, retraitEquipe.accesId, "retirer-equipe", momentDemo(scenario), "Retiré par l’équipe d’accompagnement");
     retraitEquipe = null;
     document.getElementById("retirer-mon-acces")?.close();
     if (resultat.ok) {
       sauvegarder();
       afficher();
-      toast("Accès retiré. Il est maintenant dans les accès passés.");
+      toast(parLaPersonne ? "Accès retiré. Il passe dans les accès inactifs." : "Accès retiré. Il est maintenant dans les accès passés.");
     }
     return;
   }
@@ -5494,8 +5506,23 @@ function onClic(event) {
     if (action === "retirer-equipe") {
       retraitEquipe = { personneId, accesId: acces.dataset.accesId };
       const qui = trouverPersonne(personnes, personneId);
+      const titreEquipe = document.getElementById("retirer-mon-titre");
+      if (titreEquipe) titreEquipe.textContent = "Retirer mon accès ?";
+      const boutonEquipe = document.getElementById("retirer-mon-confirmer");
+      if (boutonEquipe) boutonEquipe.textContent = "Retirer mon accès";
       const texte = document.getElementById("retirer-mon-texte");
       if (texte) texte.textContent = `Vous ne verrez plus cet accès pour ${qui ? nomComplet(qui) : "cette personne"}. Il passera dans les accès passés, des deux côtés.`;
+      document.getElementById("retirer-mon-acces")?.showModal();
+      return;
+    }
+    if (action === "retirer" && lireRoute().role === "membre") {
+      retraitEquipe = { personneId, accesId: acces.dataset.accesId, action: "retirer" };
+      const titre = document.getElementById("retirer-mon-titre");
+      if (titre) titre.textContent = "Retirer cet accès ?";
+      const texte = document.getElementById("retirer-mon-texte");
+      if (texte) texte.textContent = "Ton équipe d’accompagnement ne verra plus ce que cet accès lui permet de voir. Tu pourras le redonner plus tard.";
+      const bouton = document.getElementById("retirer-mon-confirmer");
+      if (bouton) bouton.textContent = "Retirer cet accès";
       document.getElementById("retirer-mon-acces")?.showModal();
       return;
     }
@@ -6672,6 +6699,8 @@ function onEnvoyer(event) {
     const titre = String(donnees.get("objet") || "").trim();
     const objet = [choix.texte, titre].filter(Boolean).join(" — ");
     const participant = String(donnees.get("participant") || donnees.get("organisme") || "").trim();
+    const modeBrut = String(donnees.get("mode") || "");
+    const modeChoisi = ["personne", "mixte", "virtuel"].includes(modeBrut) ? modeBrut : "";
     const resultat = ajouterRendezVous(personnes, String(donnees.get("personne") || scenario.membreDemo), {
       objet,
       organisme: participant,
@@ -6679,8 +6708,9 @@ function onEnvoyer(event) {
       date: donnees.get("date"),
       heure: donnees.get("heure"),
       duree: donnees.get("duree"),
-      lieu: composerLieu(donnees, "rdv-lieu"),
-      visio: donnees.get("visio") === "on",
+      lieu: modeChoisi === "virtuel" && !composerLieu(donnees, "rdv-lieu") ? "En ligne" : composerLieu(donnees, "rdv-lieu"),
+      visio: modeChoisi ? modeChoisi !== "personne" : donnees.get("visio") === "on",
+      mode: modeChoisi,
     });
     if (!resultat.ok) {
       montrerErreur(form, "Indiquez le titre, la date et l’heure.");

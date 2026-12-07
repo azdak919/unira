@@ -2205,9 +2205,19 @@ html.dark .agenda-marque-rdv { background: var(--accent-foreground); }
 
 .calendrier-lieu {
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  overflow-wrap: anywhere;
+}
+
+/* Mode de rencontre : un mot et une forme (bordure), jamais la couleur seule. */
+.mode-rencontre {
+  display: inline-block;
+  padding: 0 0.375rem;
+  border: 1px solid var(--border, currentColor);
+  border-radius: 999px;
+  font-size: 0.75rem;
+  line-height: 1.4;
   white-space: nowrap;
+  color: var(--foreground);
 }
 
 .calendrier-sous > * + *::before {
