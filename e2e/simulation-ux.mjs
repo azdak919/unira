@@ -70,11 +70,8 @@ await balayer({ largeur: 390, hauteur: 844, tactile: true, avant: () => {
 });
 
 // 4. Cibles au toucher : 44 px sur téléphone, sur tablette aussi.
-// Les Démarches côté intervenant sont en refonte dans un autre chantier (étapes modifiables) :
-// leurs cases sont vérifiées par ce chantier, pas ici.
-const ROUTES_CIBLES = ROUTES.filter(([nom]) => nom !== "i-dossier-demarches");
 for (const appareil of [{ largeur: 390, hauteur: 844, tactile: true }, { largeur: 320, hauteur: 640, tactile: true }, { largeur: 820, hauteur: 1180, tactile: true }]) {
-  await balayer({ ...appareil, routes: ROUTES_CIBLES }, (n, m) => {
+  await balayer({ ...appareil, routes: ROUTES }, (n, m) => {
     const petites = [...m.minuscules, ...m.petits].filter(vraieCible);
     if (petites.length) echec(`${n} : cibles sous 44 px : ${petites.slice(0, 4).map((p) => `${p.el} ${p.l}×${p.h}`).join(" ; ")}`);
   });

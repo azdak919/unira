@@ -295,13 +295,17 @@ import { estAppliDocument, stockageDonnees } from "./stockage-poste.js";
 import { arreterSonnerie, debloquerAudio, demarrerSonnerie, jouerFinAppel, jouerTouche, reglerHautParleur } from "./sons-appel.js";
 import {
   CHAMPS_SAISIE,
+  FORMULAIRES_COMPLETS,
   brouillonDe,
   champsDe,
   cleDeFormulaire,
+  cleFormulaireComplet,
   effacerBrouillonSaisie,
   effacerTousBrouillonsSaisie,
   garderBrouillon,
+  garderFormulaire,
   reprendreBrouillon,
+  reprendreFormulaire,
 } from "./brouillons-saisie.js";
 import { coffreResteOuvert, htmlCoffreVerrouille, motFourni } from "./coffre.js";
 import { brancherCanevas, remplacerApercuFichier } from "./canevas-signature.js";
@@ -3715,6 +3719,11 @@ function formulairesSaisie() {
   return [...document.querySelectorAll("#admin-main form[data-action]")].filter((form) => CHAMPS_SAISIE[form.dataset.action]);
 }
 
+// Formulaires dont on garde chaque champ changé (réponse du parcours, contact, rappel, consentement), en silence.
+function formulairesComplets() {
+  return [...document.querySelectorAll("#admin-main form[data-action]")].filter((form) => FORMULAIRES_COMPLETS.includes(form.dataset.action));
+}
+
 function heureMaintenant() {
   const maintenant = new Date();
   return `${String(maintenant.getHours()).padStart(2, "0")}:${String(maintenant.getMinutes()).padStart(2, "0")}`;
@@ -3749,6 +3758,10 @@ function garderSaisies() {
     if (!resultat.change) continue;
     etatSaisie(form, cle, resultat.brouillon ? `Brouillon enregistré à ${formaterHeure(resultat.brouillon.heure)}.` : "");
   }
+  for (const form of formulairesComplets()) {
+    if (form.dataset.envoye || !form.dataset.modifie) continue;
+    garderFormulaire(stockage, cleFormulaireComplet(form, role), form, heureMaintenant());
+  }
 }
 
 // Après un rendu : le brouillon revient dans le formulaire qui lui correspond.
@@ -3761,6 +3774,13 @@ function reprendreSaisies() {
     reprendreBrouillon(form, brouillon);
     form.dataset.modifie = "1";
     etatSaisie(form, cle, `Brouillon repris (enregistré à ${formaterHeure(brouillon.heure)}).`);
+  }
+  for (const form of formulairesComplets()) {
+    const touches = reprendreFormulaire(form, brouillonDe(stockage, cleFormulaireComplet(form, role)));
+    if (!touches.length) continue;
+    form.dataset.modifie = "1";
+    // « Autre », panneaux du consentement : l’écran réagit comme si la personne venait de choisir.
+    for (const champ of touches) if (champ.type === "checkbox" || champ.type === "radio") champ.dispatchEvent(new Event("change", { bubbles: true }));
   }
 }
 
@@ -5063,10 +5083,17 @@ function onClic(event) {
     form?.elements.namedItem("titre")?.focus();
     return;
   }
+  const annulerContact = event.target.closest(".tel-contact-form .tel-form-barre a.btn");
+  if (annulerContact) {
+    const formContact = annulerContact.closest("form");
+    effacerBrouillonSaisie(stockage, cleFormulaireComplet(formContact, lireRoute().role));
+    delete formContact.dataset.modifie;
+  }
   const decliner = event.target.closest("[data-parcours-decliner]");
   if (decliner) {
     const resultat = declinerQuestion(personnes, scenario.membreDemo, decliner.dataset.parcoursDecliner, momentDemo(scenario));
     if (resultat.ok) {
+      effacerBrouillonSaisie(stockage, `membre:question:${decliner.dataset.parcoursDecliner}`);
       sauvegarder();
       afficher({ focus: "titre" });
       toast("C’est noté.");
@@ -6915,8 +6942,8 @@ function demarrer() {
   document.addEventListener("submit", gardeDossier, true);
   document.body.addEventListener("submit", (event) => {
     const form = event.target;
-    if (!(form instanceof HTMLFormElement) || !CHAMPS_SAISIE[form.dataset.action]) return;
-    effacerBrouillonSaisie(stockage, cleDeFormulaire(form, lireRoute().role));
+    if (!(form instanceof HTMLFormElement) || !(CHAMPS_SAISIE[form.dataset.action] || FORMULAIRES_COMPLETS.includes(form.dataset.action))) return;
+    effacerBrouillonSaisie(stockage, cleDeFormulaire(form, lireRoute().role) || cleFormulaireComplet(form, lireRoute().role));
     form.dataset.envoye = "1";
     window.setTimeout(() => {
       // Seule une erreur affichée garde le formulaire : alors seulement, on regarde le brouillon.
@@ -6966,6 +6993,12 @@ function demarrer() {
     new ResizeObserver(mesurer).observe(entete);
     mesurer();
   }
+  // Grand texte (200 %) : « Quitter » passe en icône seule pour laisser sa place au titre.
+  const racine = document.documentElement;
+  const suivreTailleTexte = () => racine.classList.toggle("texte-agrandi", parseFloat(getComputedStyle(racine).fontSize) >= 20);
+  suivreTailleTexte();
+  window.addEventListener("resize", suivreTailleTexte);
+  window.addEventListener("load", suivreTailleTexte);
   window.matchMedia(MEDIA_PETIT_ECRAN).addEventListener("change", async () => {
     await chargerMateriel();
     if (["telephone", "textos", "courriel"].includes(lireRoute().sous)) afficher();
@@ -7107,6 +7140,10 @@ function onSaisie(event) {
   const formSaisie = event.target.closest?.("form[data-action]");
   if (formSaisie && CHAMPS_SAISIE[formSaisie.dataset.action]) formSaisie.dataset.modifie = "1";
   if (event.target.closest?.("#courriel-composer") || (formSaisie && CHAMPS_SAISIE[formSaisie.dataset.action])) brouillonDiffere();
+  else if (formSaisie && FORMULAIRES_COMPLETS.includes(formSaisie.dataset.action)) {
+    formSaisie.dataset.modifie = "1";
+    brouillonDiffere();
+  }
   if (event.target.id === "signature-nom") {
     majBoutonSignature();
     return;

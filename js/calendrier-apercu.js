@@ -181,7 +181,7 @@ export function htmlCalendrierApercu({ rendezvous, aujourdhui, etat, ancreAgenda
     if (iso === aujourdhui) classes.push("aujourdhui");
     if (nombre) classes.push("a-rendez-vous");
     const presse = courant.portee === "jour" && courant.jour === iso;
-    return `<button type="button" class="${classes.join(" ")}" id="cal-jour-${iso}" data-cal-jour="${iso}" aria-pressed="${presse ? "true" : "false"}" aria-label="${echapper(libelleJour(iso, aujourdhui, nombre))}"><span class="calendrier-jour-nom">${echapper(JOURS_COURTS[date.utc.getUTCDay()])}</span><span class="calendrier-jour-num">${date.jour}</span></button>`;
+    return `<button type="button" class="${classes.join(" ")}" id="cal-jour-${iso}" data-cal-jour="${iso}" aria-pressed="${presse ? "true" : "false"}"><span class="sr-only">${echapper(libelleJour(iso, aujourdhui, nombre))}</span><span class="calendrier-jour-nom" aria-hidden="true">${echapper(JOURS_COURTS[date.utc.getUTCDay()])}</span><span class="calendrier-jour-num" aria-hidden="true">${date.jour}</span></button>`;
   }).join("");
   const liste = selectionRendezVous(rendezvous, aujourdhui, courant);
   const lignes = liste.map((rdv) => ligneRendezVous(rdv, aujourdhui, courant.detail === rdv.id)).join("");
