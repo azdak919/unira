@@ -5836,8 +5836,6 @@ html.dark .billet-carte h3 .nom-lien,
 .courrier-procuration .replie-corps > .panel { margin: 0.5rem 0 0; box-shadow: none; }
 
 /* Formulaires : une démarche par ligne, nommée simplement ; le détail s’ouvre au clic. */
-.formulaires-intro p { margin: 0 0 0.5rem; }
-.formulaires-intro p:last-child { margin: 0; }
 .fiche-formulaire { padding: 0; }
 .fiche-formulaire > summary { display: flex; align-items: center; justify-content: space-between; gap: 1rem; min-height: 2.75rem; padding: 1rem 1.25rem; cursor: pointer; list-style: none; }
 .fiche-formulaire > summary::-webkit-details-marker { display: none; }

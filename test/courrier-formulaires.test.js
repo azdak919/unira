@@ -27,7 +27,8 @@ test("le courrier répond dans l’ordre : organisme, enveloppes, adresse, preuv
   assert.match(vue, /data-copier-adresse/);
   assert.match(vue, /data-attestation>Voir/);
   assert.match(vue, /data-attestation-residence>Voir/);
-  assert.match(vue, /href="#\/membre\/acces\/consentements">Changer ce choix/);
+  assert.match(vue, /data-ouvrir-courrier/);
+  assert.doesNotMatch(vue, /Seule la personne responsable|ne dit à personne où vous vivez/);
   assert.match(app, /const ORDRE_PLI = \{ "a-retirer": 0,/);
 });
 

@@ -810,7 +810,6 @@ function formulaireFiche(personne) {
   const fiche = personne.ficheVolontaire || {};
   return `<form class="panel" id="fiche-volontaire" data-action="fiche-volontaire" ${SANS_GESTIONNAIRE}>
     <h2>Ce que je veux qu’on sache</h2>
-    <p class="meta">Note volontaire : langue, moment pour vous joindre, accessibilité, démarches déjà en cours. Ce n’est pas un dossier clinique.</p>
     <label class="ligne-choix"><input type="checkbox" name="partagee"${fiche.partagee ? " checked" : ""}> Partager cette note avec mon équipe</label>
     <div class="field"><label for="fiche-langue">Langue préférée</label><input id="fiche-langue" name="langue" maxlength="80" value="${echapper(fiche.langue || "")}" ${SANS_GESTIONNAIRE}></div>
     <div class="field"><label for="fiche-moment">Meilleur moment</label><input id="fiche-moment" name="moment" maxlength="160" value="${echapper(fiche.moment || (!fiche.canal ? fiche.joindre : "") || "")}" ${SANS_GESTIONNAIRE}></div>
@@ -1419,8 +1418,8 @@ function vueCourrierMembre(personne) {
     <section class="section" aria-labelledby="courrier-regles-titre">
       <h2 id="courrier-regles-titre">Qui touche à mon courrier</h2>
       <div class="panel courrier-regles">
-        <p><strong>${ouvre ? "Unira peut ouvrir vos lettres ordinaires pour les mettre dans le coffre-fort." : "Vos lettres vous sont remises fermées, en main propre."}</strong> ${ouvre ? "Seule la personne responsable du courrier les ouvre, pas votre équipe d’accompagnement." : ""} <a href="#/membre/acces/consentements">Changer ce choix</a></p>
-        <label class="ligne-choix choix-protection"><input type="checkbox" data-protection${protection}> <span><strong>Mode protection</strong><span class="meta">L’équipe ne dit à personne où vous vivez.</span></span></label>
+        <label class="ligne-choix choix-ouvrir"><input type="checkbox" data-ouvrir-courrier${ouvre ? " checked" : ""}> <span><strong>Ouvrir et numériser mes lettres</strong></span></label>
+        <label class="ligne-choix choix-protection"><input type="checkbox" data-protection${protection}> <span><strong>Mode protection</strong></span></label>
         <details class="replie courrier-procuration"><summary>Quelqu’un d’autre peut récupérer mon courrier</summary><div class="replie-corps">${blocProcuration(personne)}</div></details>
       </div>
     </section>
@@ -2478,7 +2477,7 @@ function vuePres(role, cible = null) {
   const cartes = ressources.map((ressource) => carteRessource(ressource, role === "intervenant")).join("");
   const lien = `<p class="notice">Pour toute autre ressource dans la région, composez le <a href="tel:211">211</a> (<a href="https://www.211quebecregions.ca/" rel="noopener noreferrer">211 Capitale-Nationale</a>).</p>`;
   if (role === "membre") {
-    return `<p class="lede">Une courte sélection à Québec : repas, répit, soins, aide juridique, logement. Les horaires changent.</p>${lien}<div class="pile pres-liste">${cartes}</div>`;
+    return `${lien}<div class="pile pres-liste">${cartes}</div>`;
   }
   return `<form data-action="mini-liste" novalidate ${SANS_GESTIONNAIRE}>
     ${lien}
@@ -2802,11 +2801,11 @@ function panneauCanaux(personne) {
   }).join("");
   const restants = CANAUX_CONTACT.filter(([id]) => !ordre.includes(id));
   const ajouter = restants.map(([id]) => `<button type="button" class="btn" data-canal="${echapper(id)}" data-canal-action="ajouter">Ajouter ${echapper(libelleCanalContact(id, nomOrganismeCourrier(), articleOrganismeCourrier()))}</button>`).join("");
-  return `<section class="panel" id="comment-me-joindre"><h2>Comment me joindre</h2><p>Aucun canal n’est obligatoire. Le téléphone et l’adresse civique ne sont pas exigés. Classez seulement les canaux que vous voulez.</p><ol class="canaux-liste">${lignes || `<li><p class="empty-state">Aucun canal choisi.</p></li>`}</ol>${ajouter ? `<div class="actions canaux-ajouter">${ajouter}</div>` : ""}</section>`;
+  return `<section class="panel" id="comment-me-joindre"><h2>Comment me joindre</h2><ol class="canaux-liste">${lignes || `<li><p class="empty-state">Aucun canal choisi.</p></li>`}</ol>${ajouter ? `<div class="actions canaux-ajouter">${ajouter}</div>` : ""}</section>`;
 }
 
 function panneauAttestationResidence() {
-  return `<article class="panel"><h2>Attestation de résidence</h2><p>Spécimen à imprimer ou à montrer au comptoir de Services Québec ou de l’Office municipal d’habitation. La voie papier existe toujours.</p><div class="actions"><button type="button" class="btn primary" data-attestation-residence>Voir l’attestation de résidence</button></div></article>`;
+  return `<article class="panel"><h2>Attestation de résidence</h2><p>Spécimen à imprimer ou à montrer au comptoir de Services Québec ou de l’Office municipal d’habitation.</p><div class="actions"><button type="button" class="btn primary" data-attestation-residence>Voir l’attestation de résidence</button></div></article>`;
 }
 
 function ficheFormulaire(fiche) {
@@ -2832,10 +2831,6 @@ function vueFormulaires() {
     return `<section class="section groupe-formulaires" aria-labelledby="theme-${theme}"><h2 id="theme-${theme}">${echapper(titre)}</h2><div class="pile">${fiches.map(ficheFormulaire).join("")}</div></section>`;
   }).join("");
   return `<div class="formulaires-page">
-    <div class="panel formulaires-intro">
-      <p><strong>Les démarches les plus courantes, expliquées simplement.</strong></p>
-      <p class="meta">Ouvrez une démarche pour savoir comment la faire sans adresse fixe. Unira ne fait pas la demande à votre place : vous la faites sur le site officiel ou au comptoir. Votre intervenante peut vous aider.</p>
-    </div>
     ${groupes}
   </div>`;
 }
@@ -5764,6 +5759,13 @@ function onChangement(event) {
     reglerOriginaux(personnes, scenario.membreDemo, event.target.value);
     sauvegarder();
     toast("Choix sur les originaux mis à jour.");
+    return;
+  }
+  if (event.target.matches("[data-ouvrir-courrier]")) {
+    reglerConsentement(personnes, scenario.membreDemo, "ouvrirCourrier", event.target.checked);
+    sauvegarder();
+    afficher();
+    toast("Choix sur le courrier mis à jour.");
     return;
   }
   if (event.target.matches("[data-protection]")) {

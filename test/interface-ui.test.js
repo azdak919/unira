@@ -124,7 +124,7 @@ test("les formulaires québécois vérifiés et les demandes d’accès sont en 
   assert.match(FORMULAIRES_QC.map((fiche) => `${fiche.delai} ${fiche.sansAdresse}`).join("\n"), /45 jours/);
   assert.match(FORMULAIRES_QC.map((fiche) => fiche.delai).join("\n"), /38,50 \$/);
   assert.match(app, /rel="noopener noreferrer"/);
-  assert.match(app, /Aucun canal n’est obligatoire/);
+  assert.doesNotMatch(app, /Aucun canal n’est obligatoire/);
   const mathieu = trouverPersonne(personnesInitiales(scenario), "mathieu");
   const attente = mathieu.acces.filter((acces) => acces.statut === "en-attente");
   assert.equal(attente.length, 2);

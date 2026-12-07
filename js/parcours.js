@@ -127,7 +127,7 @@ export const DOMAINES = [
   {
     id: "consommation",
     nom: "Consommation",
-    couvre: "Alcool, drogues, jeu. Seulement si vous voulez en parler.",
+    couvre: "Alcool, drogues, jeu.",
     note: "Aucune étape ici n’est demandée pour un logement ou une aide.",
     etapes: {
       1: ["Réduire les risques tout de suite : matériel neuf, naloxone, ne pas consommer seul."],
