@@ -155,5 +155,9 @@ export function observerGrillesMaconnerie(racine = document) {
     surveillerMaconnerie();
   }
   if (!observateur) return;
-  for (const grille of racine.querySelectorAll?.(".cartes-maconnerie") || []) observateur.observe(grille);
+  for (const grille of racine.querySelectorAll?.(".cartes-maconnerie") || []) {
+    observateur.observe(grille);
+    // Une carte qui grandit (un volet qui s’ouvre) repousse les cartes du dessous.
+    for (const carte of grille.children) observateur.observe(carte);
+  }
 }

@@ -25,6 +25,7 @@ import {
   texteSens,
 } from "./parcours.js";
 import { SANS_GESTIONNAIRE } from "./gestionnaires.js";
+import { htmlFeuille } from "./feuille.js";
 
 const SENS = {
   debut: "Premier repère",
@@ -95,29 +96,30 @@ function formulaireStade(d, actuel, options) {
   const id = `stade-${role}-${d.id}`;
   if (role === "intervenant") {
     if (enAttente) return `<p class="parcours-attente"><span class="pill pill-recue">Proposition envoyée</span> <span class="meta">${echapper(prenom)} n’a pas encore répondu : ${entreGuillemets(stade(enAttente.proposition.vers).nom)}.</span></p>`;
-    return `<details class="doc-details parcours-modifier">
-      <summary>Proposer un changement</summary>
-      <form class="parcours-form" data-action="parcours-proposer" novalidate ${SANS_GESTIONNAIRE}>
-        <input type="hidden" name="personne" value="${echapper(personneId)}">
+    return htmlFeuille({
+      id,
+      titre: d.nom,
+      ouvrir: "Proposer un changement",
+      action: "parcours-proposer",
+      valider: "Envoyer pour accord",
+      corps: `<input type="hidden" name="personne" value="${echapper(personneId)}">
         <input type="hidden" name="domaine" value="${echapper(d.id)}">
         <fieldset class="choix-groupe"><legend>Nouveau stade</legend><div class="choix-cases">${radiosStades("stade", actuel, id, false)}</div></fieldset>
         <div class="field"><label for="${id}-motif">Pourquoi <span class="indice">(${echapper(prenom)} le lira)</span></label><input id="${id}-motif" name="motif" maxlength="${LONGUEURS.contexte}" ${SANS_GESTIONNAIRE}></div>
         <p class="field-error" id="${id}-erreur" hidden></p>
-        <div class="actions"><button type="submit" class="btn primary">Envoyer pour accord</button></div>
-        <p class="meta">Rien ne change tant que ${echapper(prenom)} n’a pas dit oui.</p>
-      </form>
-    </details>`;
+        <p class="meta">Rien ne change tant que ${echapper(prenom)} n’a pas dit oui.</p>`,
+    });
   }
-  return `<details class="doc-details parcours-modifier">
-    <summary>Mettre à jour</summary>
-    <form class="parcours-form" data-action="parcours-placer" novalidate ${SANS_GESTIONNAIRE}>
-      <input type="hidden" name="domaine" value="${echapper(d.id)}">
-      <fieldset class="choix-groupe"><legend>Où en êtes-vous ?</legend><div class="choix-cases">${radiosStades("stade", actuel, id)}</div></fieldset>
-      <div class="field"><label for="${id}-note"><span class="intitule">Un mot, si vous voulez <span class="aide">Facultatif</span></span></label><input id="${id}-note" name="note" maxlength="${LONGUEURS.note}" ${SANS_GESTIONNAIRE}></div>
-      <p class="field-error" id="${id}-erreur" hidden></p>
-      <div class="actions"><button type="submit" class="btn primary">Enregistrer</button></div>
-    </form>
-  </details>`;
+  return htmlFeuille({
+    id,
+    titre: d.nom,
+    ouvrir: "Mettre à jour",
+    action: "parcours-placer",
+    corps: `<input type="hidden" name="domaine" value="${echapper(d.id)}">
+      <fieldset class="choix-groupe"><legend>Où en es-tu ?</legend><div class="choix-cases">${radiosStades("stade", actuel, id)}</div></fieldset>
+      <div class="field"><label for="${id}-note"><span class="intitule">Un mot, si tu veux <span class="aide">Facultatif</span></span></label><input id="${id}-note" name="note" maxlength="${LONGUEURS.note}" ${SANS_GESTIONNAIRE}></div>
+      <p class="field-error" id="${id}-erreur" hidden></p>`,
+  });
 }
 
 export function htmlCarteDomaine(personne, d, options) {
@@ -387,14 +389,14 @@ export function htmlPartage(personne) {
 export function htmlDomainesSuivis(personne) {
   const suivis = (personne.parcours?.domainesSuivis) || domainesSuivis(personne).map((d) => d.id);
   const cases = DOMAINES.map((d) => `<label class="ligne-choix"><input type="checkbox" name="domaines" value="${echapper(d.id)}"${suivis.includes(d.id) ? " checked" : ""}> <span>${echapper(d.nom)}<span class="meta">${echapper(d.couvre)}</span></span></label>`).join("");
-  return `<details class="panel replie parcours-reglage">
-    <summary>Choisir les domaines suivis</summary>
-    <form class="replie-corps parcours-form" data-action="parcours-domaines" novalidate ${SANS_GESTIONNAIRE}>
-      <div class="choix-cases">${cases}</div>
-      <p class="field-error" id="parcours-domaines-erreur" hidden></p>
-      <div class="actions"><button type="submit" class="btn primary">Enregistrer</button></div>
-    </form>
-  </details>`;
+  return `<section class="panel parcours-reglage" aria-label="Domaines suivis">${htmlFeuille({
+    id: "parcours-domaines-suivis",
+    titre: "Domaines suivis",
+    ouvrir: "Choisir les domaines suivis",
+    action: "parcours-domaines",
+    corps: `<div class="choix-cases">${cases}</div>
+      <p class="field-error" id="parcours-domaines-erreur" hidden></p>`,
+  })}</section>`;
 }
 
 export function htmlCartes(personne, options) {
