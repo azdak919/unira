@@ -27,11 +27,10 @@ import {
 import { SANS_GESTIONNAIRE } from "./gestionnaires.js";
 import { htmlFeuille } from "./feuille.js";
 
+// Un changement de stade n’est jamais un échec : des mots neutres, et doux pour la personne.
 const SENS = {
-  debut: "Premier repère",
-  avance: "Avance",
-  recul: "Retour en arrière",
-  pareil: "Même stade",
+  membre: { debut: "Premier repère", avance: "Un pas de plus", recul: "On reprend cette étape", pareil: "Même stade" },
+  intervenant: { debut: "Premier repère", avance: "Avance", recul: "Étape à reprendre", pareil: "Même stade" },
 };
 
 export const ROUTE_ECHELLE = "parcours/echelle";
@@ -67,10 +66,10 @@ function phraseValidation(entree, role) {
   const source = entree.source?.type;
   const auteur = entree.par || {};
   if (role === "membre") {
-    if (source === "proposition") return `Proposé par ${auteur.nom}, accepté par vous`;
+    if (source === "proposition") return `Proposé par ${auteur.nom} · tu as dit oui`;
     if (source === "bilan") return `Fait avec ${auteur.nom}`;
-    if (source === "reponse") return "À partir de votre réponse";
-    return "Noté par vous";
+    if (source === "reponse") return "D’après ta réponse";
+    return "Tu l’as noté toi-même";
   }
   if (source === "proposition") return `Proposé par ${auteur.nom}, accepté par ${entree.validePar}`;
   if (source === "bilan") return `Bilan avec ${auteur.nom}, validé par ${entree.validePar}`;
@@ -82,8 +81,7 @@ function changementRecent(liste) {
   const derniere = liste[liste.length - 1];
   if (!derniere) return "";
   if (derniere.sens === "debut") return `<p class="meta parcours-depuis">Depuis ${echapper(formaterAvecArticle(derniere.date))}</p>`;
-  const verbe = derniere.sens === "recul" ? "Retour depuis" : "Avant";
-  return `<p class="meta parcours-depuis">Depuis ${echapper(formaterAvecArticle(derniere.date))} · ${verbe} ${entreGuillemets(stade(derniere.de).nom)}</p>`;
+  return `<p class="meta parcours-depuis">Depuis ${echapper(formaterAvecArticle(derniere.date))} · Avant ${entreGuillemets(stade(derniere.de).nom)}</p>`;
 }
 
 function radiosStades(nom, actuel, prefixe, avecSens = true) {
@@ -173,7 +171,7 @@ export function htmlFrise(personne, options = {}) {
       <span class="frise-marque" aria-hidden="true"></span>
       <div class="frise-corps">
         <p class="frise-quand">${echapper(formaterDateLongue(entree.date))}</p>
-        <p class="frise-quoi"><strong>${echapper(d?.nom || "")}</strong> · <span class="frise-sens">${SENS[entree.sens]}</span></p>
+        <p class="frise-quoi"><strong>${echapper(d?.nom || "")}</strong> · <span class="frise-sens">${SENS[role === "membre" ? "membre" : "intervenant"][entree.sens]}</span></p>
         <p class="frise-passage">${passage}</p>
         ${entree.note ? `<p class="frise-note">${echapper(entree.note)}</p>` : ""}
         <p class="meta">${echapper(phraseValidation(entree, role))}</p>
@@ -191,7 +189,7 @@ export function htmlFrise(personne, options = {}) {
 function champsReponse(question) {
   const nom = `q-${question.id}`;
   if (question.type === "texte") {
-    return `<div class="field"><label for="${nom}-texte">Votre réponse</label><input id="${nom}-texte" name="texte" maxlength="${LONGUEURS.texte}" ${SANS_GESTIONNAIRE}></div>`;
+    return `<div class="field"><label for="${nom}-texte">Ta réponse</label><input id="${nom}-texte" name="texte" maxlength="${LONGUEURS.texte}" ${SANS_GESTIONNAIRE}></div>`;
   }
   if (question.type === "echelle") {
     const points = question.options.map((option) => `<label class="echelle-point"><input type="radio" name="${nom}" value="${echapper(option.id)}"><span>${echapper(option.libelle)}</span></label>`).join("");
@@ -200,12 +198,12 @@ function champsReponse(question) {
   const genre = question.type === "multiple" ? "checkbox" : "radio";
   const cases = question.options.map((option) => `<label class="ligne-choix"><input type="${genre}" name="${nom}" value="${echapper(option.id)}" ${SANS_GESTIONNAIRE}> ${echapper(option.libelle)}</label>`).join("");
   const autre = question.autre
-    ? `<label class="ligne-choix"><input type="${genre}" name="${nom}" value="autre" data-choix-autre="${nom}" ${SANS_GESTIONNAIRE}> Autre</label>`
+    ? `<label class="ligne-choix"><input type="${genre}" name="${nom}" value="autre" data-choix-autre="${nom}" ${SANS_GESTIONNAIRE}> Autre chose</label>`
     : "";
   const precision = question.autre
     ? `<div class="field choix-precision" data-precision-pour="${nom}" hidden><label for="${nom}-precision">Précision</label><input id="${nom}-precision" name="${nom}-precision" maxlength="${LONGUEURS.precision}" ${SANS_GESTIONNAIRE}></div>`
     : "";
-  const consigne = question.type === "multiple" ? "Cochez tout ce qui s’applique." : "Un seul choix.";
+  const consigne = question.type === "multiple" ? "Tu peux en choisir plusieurs." : "Choisis une réponse.";
   return `<fieldset class="choix-groupe" data-choix="${nom}"><legend class="sr-only">${echapper(question.titre)}</legend><p class="meta">${consigne}</p><div class="choix-cases">${cases}${autre}</div>${precision}</fieldset>`;
 }
 
@@ -229,12 +227,12 @@ export function htmlQuestionMembre(question, personne) {
         ${enteteQuestion(question)}
         <h3 id="${id}-titre">Passer à ${entreGuillemets(stade(p.vers).nom)} ?</h3>
         ${question.contexte ? `<p class="parcours-contexte">${echapper(question.contexte)}</p>` : ""}
-        <fieldset class="choix-groupe" data-choix="decision-${echapper(question.id)}"><legend class="sr-only">Votre réponse</legend><div class="choix-cases">
-          <label class="ligne-choix"><input type="radio" name="decision" value="oui"> Oui, c’est juste</label>
-          <label class="ligne-choix"><input type="radio" name="decision" value="autre" data-choix-autre="decision-${echapper(question.id)}"> Pas tout à fait</label>
-          <label class="ligne-choix"><input type="radio" name="decision" value="non"> Non, pas pour le moment</label>
+        <fieldset class="choix-groupe" data-choix="decision-${echapper(question.id)}"><legend class="sr-only">Ta réponse</legend><div class="choix-cases">
+          <label class="ligne-choix"><input type="radio" name="decision" value="oui"> Oui, je passe à ${entreGuillemets(stade(p.vers).nom)}</label>
+          <label class="ligne-choix"><input type="radio" name="decision" value="non"> Non, pas maintenant</label>
+          <label class="ligne-choix"><input type="radio" name="decision" value="autre" data-choix-autre="decision-${echapper(question.id)}"> Je choisis un autre stade</label>
         </div>
-        <div class="choix-precision" data-precision-pour="decision-${echapper(question.id)}" hidden><fieldset class="choix-groupe"><legend>Plutôt</legend><div class="choix-cases">${radios}</div></fieldset></div>
+        <div class="choix-precision" data-precision-pour="decision-${echapper(question.id)}" hidden><fieldset class="choix-groupe"><legend>Quel stade te va mieux ?</legend><div class="choix-cases">${radios}</div></fieldset></div>
         </fieldset>
         <p class="field-error" id="${erreur}" hidden></p>
         <div class="actions"><button type="submit" class="btn primary">Envoyer ma réponse</button></div>
@@ -276,7 +274,7 @@ export function htmlHistoriqueQuestions(personne, options = {}) {
       ? `, ${deLOrganisme(question.auteur.organisme)}` : "";
     const auteur = `${question.auteur?.nom || "L’équipe"}${organisme}`;
     const libelles = Array.isArray(question.reponse?.libelles) && question.reponse.libelles.length > 1 ? question.reponse.libelles.join(" · ") : "";
-    const texteReponse = sans ? (role === "membre" ? "Vous avez préféré ne pas répondre." : "A préféré ne pas répondre.") : (libelles || question.reponse?.texte || "");
+    const texteReponse = sans ? (role === "membre" ? "Tu as préféré ne pas répondre." : "A préféré ne pas répondre.") : (libelles || question.reponse?.texte || "");
     return `<li class="qr-ligne">
       <p class="qr-titre"><strong>${echapper(titre)}</strong></p>
       <p class="qr-reponse${sans ? " qr-sans" : ""}">${sans ? "" : `<span class="sr-only">Réponse : </span>`}${echapper(texteReponse)}</p>
@@ -376,10 +374,10 @@ export function basculerTypeComposer(form) {
 export function htmlPartage(personne) {
   const organismes = organismesPartageables(personne);
   const partage = personne.parcours?.partage || [];
-  const lignes = organismes.map((nom) => `<label class="ligne-choix"><input type="checkbox" data-parcours-partage="${echapper(nom)}"${partage.includes(nom) ? " checked" : ""}> <span><strong>${echapper(nom)}</strong><span class="meta">Peut voir votre parcours et vous poser des questions.</span></span></label>`).join("");
+  const lignes = organismes.map((nom) => `<label class="ligne-choix"><input type="checkbox" data-parcours-partage="${echapper(nom)}"${partage.includes(nom) ? " checked" : ""}> <span><strong>${echapper(nom)}</strong><span class="meta">Peut voir ton parcours et te poser des questions.</span></span></label>`).join("");
   return `<section class="panel parcours-reglage" aria-labelledby="parcours-partage-titre">
     <h2 id="parcours-partage-titre">Qui voit mon parcours</h2>
-    ${lignes ? `<div class="choix-cases">${lignes}</div>` : `<p class="meta">Aucun organisme n’a d’accès actif. Votre parcours reste à vous.</p>`}
+    ${lignes ? `<div class="choix-cases">${lignes}</div>` : `<p class="meta">Aucun organisme n’a d’accès actif. Ton parcours reste à toi.</p>`}
   </section>`;
 }
 

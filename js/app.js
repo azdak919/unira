@@ -5659,7 +5659,7 @@ function onChangement(event) {
       return;
     }
     sauvegarder();
-    toast(event.target.checked ? `Parcours partagé avec ${event.target.dataset.parcoursPartage}.` : `${event.target.dataset.parcoursPartage} ne voit plus votre parcours.`);
+    toast(event.target.checked ? `Parcours partagé avec ${event.target.dataset.parcoursPartage}.` : `${event.target.dataset.parcoursPartage} ne voit plus ton parcours.`);
     return;
   }
   if (event.target.matches("md-tabs.tel-onglets")) {

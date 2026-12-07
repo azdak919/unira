@@ -59,11 +59,13 @@ test("échelle : cinq stades en mots, jamais de pourcentage ni de score", () => 
   const emploi = DOMAINES.find((item) => item.id === "emploi");
   const vuePersonne = htmlCarteDomaine(personne, emploi, { role: "membre", personneId: "mathieu", prenom: "Mathieu" });
   const vueEquipe = htmlCarteDomaine(personne, emploi, { role: "intervenant", personneId: "mathieu", prenom: "Mathieu" });
-  assert.match(vuePersonne, /à votre rythme/);
-  assert.doesNotMatch(vueEquipe, /à votre rythme|si vous le voulez/);
+  assert.match(vuePersonne, /à ton rythme/);
+  assert.doesNotMatch(vuePersonne, /\b(vous|votre|vos)\b/i);
+  assert.doesNotMatch(vueEquipe, /à ton rythme|si tu le veux|\b(tu|ton|ta|tes)\b/);
   assert.match(vueEquipe, /au rythme de la personne/);
   const revenu = htmlCarteDomaine(personne, DOMAINES.find((item) => item.id === "revenu"), { role: "membre", personneId: "mathieu", prenom: "Mathieu" });
-  assert.match(revenu, /Retour depuis «\u00A0Ça avance\u00A0»/);
+  assert.match(revenu, /Avant «\u00A0Ça avance\u00A0»/);
+  assert.doesNotMatch(revenu, /Retour depuis/);
   assert.doesNotMatch(revenu, /depuis « /);
 });
 
@@ -97,7 +99,9 @@ test("stade actuel et historique : reculs reconnus, mais jamais marqués comme �
   assert.equal(sensChangement(3, 3), "pareil");
   const html = htmlFrise(personne, { role: "membre", limite: 50 });
   assert.match(html, /data-sens="recul"/);
-  assert.match(html, /Retour en arrière/);
+  assert.match(html, /On reprend cette étape/);
+  assert.doesNotMatch(html, /Retour en arrière/);
+  assert.match(htmlFrise(personne, { role: "intervenant", limite: 50 }), /Étape à reprendre/);
   assert.doesNotMatch(html, /échec|régression|en baisse/i);
   // Le recul garde la couleur du parcours : pas de rouge d’alerte dans les styles de la frise.
   const styles = css.slice(css.indexOf("/* Frise"), css.indexOf("/* Questions tracées"));
@@ -202,7 +206,10 @@ test("proposition de stade : rien ne change sans l’accord de la personne", () 
   const proposition = proposerStade(personnes, "mathieu", { domaine: "papiers", stade: 4, motif: "Carte reçue." }, MOMENT, SAMIRA);
   assert.ok(proposition.ok);
   assert.equal(stadeActuel(mathieu, "papiers").stade, 3, "toujours le même stade tant que la personne n’a pas répondu");
-  assert.match(htmlQuestionMembre(proposition.question, mathieu), /Oui, c’est juste/);
+  assert.match(htmlQuestionMembre(proposition.question, mathieu), /Oui, je passe à/);
+  assert.match(htmlQuestionMembre(proposition.question, mathieu), /Non, pas maintenant/);
+  assert.match(htmlQuestionMembre(proposition.question, mathieu), /Je choisis un autre stade/);
+  assert.doesNotMatch(htmlQuestionMembre(proposition.question, mathieu), /c’est juste|Pas tout à fait|pas pour le moment/);
   const oui = repondreQuestion(personnes, "mathieu", proposition.question.id, { decision: "oui" }, { date: "2026-12-04", heure: "08:00" });
   assert.equal(oui.repere.stade, 4);
   assert.equal(oui.repere.validePar, "Mathieu Bérubé");
