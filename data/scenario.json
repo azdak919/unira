@@ -1326,7 +1326,9 @@
         {
           "id": "ct-samira",
           "nom": "Samira Nguyen",
-          "lien": "Intervenante, Maison des Berges",
+          "lien": "Intervenant ou intervenante, Maison des Berges",
+          "etiquette": "intervenant",
+          "organisme": "Maison des Berges",
           "numero": "418 555-0108"
         },
         {
@@ -1339,7 +1341,9 @@
         {
           "id": "ct-atelier",
           "nom": "Atelier du Quai",
-          "lien": "Travail",
+          "lien": "Atelier du Quai",
+          "etiquette": "organisme",
+          "organisme": "Atelier du Quai",
           "numero": "418 555-0133"
         }
       ],
@@ -2137,7 +2141,9 @@
           "nom": "Samira Nguyen",
           "contactId": "ct-samira",
           "numero": "418 555-0108",
-          "lien": "Intervenante, Maison des Berges",
+          "lien": "Intervenant ou intervenante, Maison des Berges",
+          "etiquette": "intervenant",
+          "organisme": "Maison des Berges",
           "messages": [
             {
               "id": "msg-suivi-1",
@@ -2239,7 +2245,9 @@
           "nom": "Atelier du Quai",
           "contactId": "ct-atelier",
           "numero": "418 555-0133",
-          "lien": "Travail",
+          "lien": "Atelier du Quai",
+          "etiquette": "organisme",
+          "organisme": "Atelier du Quai",
           "messages": [
             {
               "id": "msg-atelier-1",

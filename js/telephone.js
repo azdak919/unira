@@ -12,6 +12,8 @@ import { initialesAppel } from "./appel.js";
 import { segmenteHtml } from "./segments.js";
 import { htmlTranscription, texteTranscription } from "./boite-vocale.js";
 import { SANS_GESTIONNAIRE } from "./gestionnaires.js";
+import { htmlPiedAssistant, htmlQuestions } from "./assistant.js";
+import { ETIQUETTES_AVEC_ORGANISME, ETIQUETTES_CONTACT } from "./etiquettes-contact.js";
 
 export const ROUTE_TELEPHONE = "#/membre/messages/telephone";
 export const ONGLETS_TELEPHONE = ["recents", "contacts", "messagerie"];
@@ -363,28 +365,28 @@ export function htmlContacts(contacts, { mobile = false } = {}) {
     : `<ul class="tel-liste">${creer}${lignes}</ul>${vide}`;
 }
 
-/** Formulaire plein écran, barre Annuler / Enregistrer, sans titre (il est dans l’en-tête). */
+/** Formulaire d’un contact : un assistant, une question à la fois, actions groupées en bas (Annuler, puis le bouton principal). */
 export function htmlFormulaireContact(contact = null, { mobile = false } = {}) {
   const edition = Boolean(contact?.id);
   const parties = partiesNomContact(contact?.nom);
   const retour = edition ? hrefContact(contact.id) : hrefTelephone("contacts");
   const action = edition ? "modifier-contact" : "contact";
-  return `<form class="tel-contact-form${mobile ? " tel-contact-form-materiel" : ""}" data-action="${action}" novalidate ${SANS_GESTIONNAIRE}>
+  const champ = (id, nom, etiquette, valeur, extra = "") => `<div class="field"><label for="contact-${id}">${etiquette}</label><input id="contact-${id}" name="${nom}" maxlength="${nom === "courriel" ? 120 : nom === "numero" ? 20 : 80}" value="${echapper(valeur)}"${extra} ${SANS_GESTIONNAIRE}></div>`;
+  const questions = htmlQuestions("contact", [
+    { id: "nomContact", question: "Comment s’appelle cette personne ?", mode: "unique", options: [],
+      corps: `${champ("prenom", "prenom", "Prénom", parties.prenom)}${champ("nom", "nomFamille", "Nom", parties.nomFamille)}` },
+    { id: "joindre", question: "Comment la joindre ?", mode: "unique", options: [],
+      corps: `${champ("numero", "numero", "Téléphone", contact?.numero || "", ' inputmode="tel"')}${champ("courriel", "courriel", "Courriel", contact?.courriel || "", ' inputmode="email"')}` },
+    { id: "etiquette", question: "Qui est cette personne pour toi ?", mode: "unique", options: ETIQUETTES_CONTACT, valeur: contact?.etiquette || "",
+      autre: { nom: "organisme", etiquette: "Quel organisme ?", valeur: contact?.organisme || "", max: 60, valeurs: ETIQUETTES_AVEC_ORGANISME } },
+    { id: "confiance", question: "Est-ce une personne de confiance ?", mode: "unique", valeur: contact?.confiance ? "oui" : "non",
+      options: [["oui", "Oui"], ["non", "Non"]] },
+  ]);
+  return `<form class="tel-contact-form${mobile ? " tel-contact-form-materiel" : ""}" data-assistant data-action="${action}" novalidate ${SANS_GESTIONNAIRE}>
     ${edition ? `<input type="hidden" name="id" value="${echapper(contact.id)}">` : ""}
     <h2 class="titre-deja-en-tete">${edition ? "Modifier le contact" : "Créer un contact"}</h2>
-    <div class="tel-form-barre">
-      <a class="btn" href="${retour}">Annuler</a>
-      <button class="btn primary" type="submit">Enregistrer</button>
-    </div>
-    <div class="tel-form-champs">
-      <div class="field"><label for="contact-prenom">Prénom</label><input id="contact-prenom" name="prenom" maxlength="80" value="${echapper(parties.prenom)}" ${SANS_GESTIONNAIRE}></div>
-      <div class="field"><label for="contact-nom">Nom</label><input id="contact-nom" name="nomFamille" maxlength="80" value="${echapper(parties.nomFamille)}" ${SANS_GESTIONNAIRE}></div>
-      <div class="field"><label for="contact-numero">Téléphone</label><input id="contact-numero" name="numero" maxlength="20" inputmode="tel" value="${echapper(contact?.numero || "")}" ${SANS_GESTIONNAIRE}></div>
-      <div class="field"><label for="contact-courriel">Courriel</label><input id="contact-courriel" name="courriel" maxlength="120" inputmode="email" value="${echapper(contact?.courriel || "")}" ${SANS_GESTIONNAIRE}></div>
-      <div class="field"><label for="contact-lien">Étiquette ou organisme</label><input id="contact-lien" name="lien" maxlength="80" value="${echapper(contact?.lien || "")}" ${SANS_GESTIONNAIRE}></div>
-      <label class="ligne-choix"><input type="checkbox" name="confiance"${contact?.confiance ? " checked" : ""}> Personne de confiance</label>
-      <span class="field-error" id="erreur-contact" hidden></span>
-    </div>
+    <div class="tel-form-champs">${questions}<span class="field-error" id="erreur-contact" hidden></span></div>
+    ${htmlPiedAssistant({ retour })}
   </form>`;
 }
 

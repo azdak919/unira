@@ -407,7 +407,7 @@ test("fenêtre Material Web : Mettre à jour s’ouvre au-dessus de la page, tit
 test("largeur de lecture : une variable partagée, des questions au féminin côté usager", () => {
   const css = readFileSync(new URL("../css/unira.css", import.meta.url), "utf8");
   const app = readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
-  assert.match(css, /:root \{ --largeur-lecture: 44rem; --largeur-tableau: 80rem; \}/);
+  assert.match(css, /:root \{ --largeur-lecture: 44rem; --largeur-tableau: 80rem; --largeur-formulaire: 32rem; \}/);
   assert.match(css, /\.colonne-lecture,[^{]*\{ max-width: var\(--largeur-lecture\); \}/);
   assert.match(css, /\.espace-usager,[^{]*\.grille-usagers \{ max-width: var\(--largeur-tableau\); \}/);
   assert.match(app, /colonneLecture\(vueSupport\("membre"\)\)/);

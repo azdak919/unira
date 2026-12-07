@@ -17,16 +17,17 @@ export function htmlQuestions(id, etapes) {
   const corps = etapes.map((etape, index) => {
     const valeurs = new Set([].concat(etape.valeur ?? []));
     const type = etape.mode === "multiple" ? "checkbox" : "radio";
-    const puces = etape.options.map(([valeur, libelle]) => {
-      const attributs = `${valeurs.has(valeur) ? " checked" : ""}${valeur === "autre" ? " data-autre" : ""}`;
+    const declencheurs = new Set(etape.autre?.valeurs || ["autre"]);
+    const puces = (etape.options || []).map(([valeur, libelle]) => {
+      const attributs = `${valeurs.has(valeur) ? " checked" : ""}${declencheurs.has(valeur) ? " data-declencheur" : ""}`;
       return `<label class="choix-puce"><input type="${type}" name="${echapper(etape.id)}" value="${echapper(valeur)}"${attributs} ${SANS_GESTIONNAIRE}><span>${echapper(libelle)}</span></label>`;
     }).join("");
     const autre = etape.autre
-      ? `<div class="field assistant-autre" data-autre-champ${valeurs.has("autre") ? "" : " hidden"}><label for="${echapper(id)}-${echapper(etape.autre.nom)}">${echapper(etape.autre.etiquette)}</label><input id="${echapper(id)}-${echapper(etape.autre.nom)}" name="${echapper(etape.autre.nom)}" maxlength="${etape.autre.max || 40}" value="${echapper(etape.autre.valeur || "")}" autocomplete="off" ${SANS_GESTIONNAIRE}></div>`
+      ? `<div class="field assistant-autre" data-autre-champ${[...valeurs].some((v) => declencheurs.has(v)) ? "" : " hidden"}><label for="${echapper(id)}-${echapper(etape.autre.nom)}">${echapper(etape.autre.etiquette)}</label><input id="${echapper(id)}-${echapper(etape.autre.nom)}" name="${echapper(etape.autre.nom)}" maxlength="${etape.autre.max || 40}" value="${echapper(etape.autre.valeur || "")}" autocomplete="off" ${SANS_GESTIONNAIRE}></div>`
       : "";
     return `<fieldset class="assistant-etape" data-question="${index}"${index ? " hidden" : ""}>
       <legend tabindex="-1">${echapper(etape.question)}</legend>
-      <div class="choix-puces choix-puces-${etape.mode}">${puces}</div>${autre}
+      ${etape.corps ? `<div class="assistant-champs">${etape.corps}</div>` : ""}${puces ? `<div class="choix-puces choix-puces-${etape.mode}">${puces}</div>` : ""}${autre}
     </fieldset>`;
   }).join("");
   return `<p class="assistant-progres" data-assistant-progres aria-live="polite">Question 1 sur ${total}</p>
@@ -49,6 +50,18 @@ function montrer(fenetre, index) {
   etapes[courant]?.querySelector("legend")?.focus();
 }
 
+/** Pied d’un assistant posé dans une page (pas dans une fenêtre) : actions groupées en bas, à droite. */
+export function htmlPiedAssistant({ retour, valider = "Enregistrer", annuler = "Annuler" }) {
+  return `<div class="assistant-pied">
+    <a class="btn" href="${echapper(retour)}">${echapper(annuler)}</a>
+    <span class="assistant-pied-actions">
+      <button type="button" class="btn" data-assistant-precedent hidden>Précédent</button>
+      <button type="button" class="btn primary" data-assistant-suivant>Suivant</button>
+      <button type="submit" class="btn primary" data-assistant-fin hidden>${echapper(valider)}</button>
+    </span>
+  </div>`;
+}
+
 /** Remet l’assistant à la première question à chaque ouverture. */
 export function reinitialiserAssistant(fenetre) {
   if (fenetre?.matches?.("[data-assistant]")) montrer(fenetre, 0);
@@ -69,9 +82,9 @@ export function brancherAssistants(doc) {
     if (!etape) return;
     const champ = etape.querySelector("[data-autre-champ]");
     if (!champ) return;
-    const autre = etape.querySelector("input[data-autre]");
-    champ.hidden = !autre?.checked;
-    if (!champ.hidden && event.target === autre) champ.querySelector("input")?.focus();
+    const declencheur = etape.querySelector("input[data-declencheur]:checked");
+    champ.hidden = !declencheur;
+    if (!champ.hidden && event.target.matches("[data-declencheur]")) champ.querySelector("input")?.focus();
   });
   doc.addEventListener("open", (event) => reinitialiserAssistant(event.target), true);
 }

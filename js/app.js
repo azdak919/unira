@@ -5106,7 +5106,7 @@ function onClic(event) {
     form?.elements.namedItem("titre")?.focus();
     return;
   }
-  const annulerContact = event.target.closest(".tel-contact-form .tel-form-barre a.btn");
+  const annulerContact = event.target.closest(".tel-contact-form .assistant-pied a.btn");
   if (annulerContact) {
     const formContact = annulerContact.closest("form");
     effacerBrouillonSaisie(stockage, cleFormulaireComplet(formContact, lireRoute().role));
@@ -6583,21 +6583,22 @@ function onEnvoyer(event) {
     const champs = {
       prenom: donnees.get("prenom"),
       nomFamille: donnees.get("nomFamille"),
-      lien: donnees.get("lien"),
+      etiquette: donnees.get("etiquette") || "",
+      organisme: donnees.get("organisme") || "",
       numero: donnees.get("numero"),
       courriel: donnees.get("courriel"),
-      confiance: donnees.get("confiance") === "on",
+      confiance: donnees.get("confiance") === "oui",
     };
     const resultat = form.dataset.action === "modifier-contact"
       ? modifierContact(personnes, scenario.membreDemo, String(donnees.get("id") || ""), champs)
       : ajouterContact(personnes, scenario.membreDemo, champs);
     if (!resultat.ok) {
-      montrerErreur(form, resultat.erreur === "introuvable" ? "Contact introuvable." : "Indiquez un nom et un numéro ou un courriel.", "#contact-prenom");
+      montrerErreur(form, resultat.erreur === "introuvable" ? "Contact introuvable." : "Ajoute un nom, puis un téléphone ou un courriel.", "#contact-prenom");
       return;
     }
     sauvegarder();
     location.hash = hrefContact(resultat.contact.id);
-    toast(form.dataset.action === "modifier-contact" || !resultat.cree ? "Contact mis à jour." : "Contact ajouté à votre carnet.");
+    toast(form.dataset.action === "modifier-contact" || !resultat.cree ? "Contact mis à jour." : "Contact ajouté à ton carnet.");
     return;
   }
   if (form.dataset.action === "coffre") {

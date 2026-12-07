@@ -3400,17 +3400,9 @@ html.dark .acces-attente { background: #4a3410; color: #fde68a; }
 .tel-avatar-creer svg { width: 1.5rem; height: 1.5rem; }
 
 /* Formulaire et fiche d’un contact. */
-.tel-contact-form { display: grid; min-width: 0; }
-.tel-form-barre {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem;
-  min-height: 3.5rem;
-  padding: 0.5rem 0;
-}
-.tel-form-barre .btn { margin: 0; }
-.tel-form-champs { display: grid; gap: 0.75rem; }
+.tel-contact-form { display: grid; align-content: start; gap: 1rem; min-width: 0; max-width: var(--largeur-formulaire); }
+.tel-contact-form .titre-deja-en-tete { display: none; }
+.tel-form-champs { display: grid; align-content: start; gap: 1rem; }
 .tel-fiche { display: grid; gap: 1rem; min-width: 0; }
 .tel-fiche-menu { justify-self: end; display: flex; flex-wrap: wrap; gap: 0.5rem; }
 .tel-fiche-identite { display: grid; justify-items: center; gap: 0.5rem; text-align: center; }
@@ -3821,19 +3813,9 @@ html.dark {
   .tel-vocal .vocal-transcription { margin: 0; }
   .tel-vocal [data-ouvert="true"] { --md-list-item-container-color: color-mix(in oklab, var(--accent) 45%, transparent); }
 
-  /* Formulaire et fiche : pleine largeur, barre Annuler / Enregistrer collée sous l’en-tête. */
-  .tel-contact-form-materiel .tel-form-barre,
+  /* Formulaire et fiche : marges latérales, actions collées en bas. */
+  .tel-contact-form-materiel,
   .tel-fiche-materiel { padding-inline: 1rem; }
-  .tel-contact-form-materiel .tel-form-barre {
-    position: sticky;
-    top: var(--hauteur-entete, 0px);
-    z-index: 4;
-    margin-inline: -1rem;
-    padding-inline: 1rem;
-    background: var(--background);
-    border-bottom: 1px solid var(--border);
-  }
-  .tel-contact-form-materiel .tel-form-barre { min-height: 3rem; }
   .tel-contact-form-materiel .tel-form-champs { padding: 0.5rem 0 1.5rem; gap: 0.5rem; }
   .tel-contact-form-materiel .field { gap: 0.25rem; }
   .tel-fiche-materiel { padding-block: 0 1.5rem; }
@@ -7811,7 +7793,7 @@ md-dialog.feuille-materiel .feuille-formulaire .ligne-stade { align-items: flex-
 }
 
 /* Largeur de lecture : toutes les listes et pages d’une seule colonne gardent la même largeur maximale. */
-:root { --largeur-lecture: 44rem; --largeur-tableau: 80rem; }
+:root { --largeur-lecture: 44rem; --largeur-tableau: 80rem; --largeur-formulaire: 32rem; }
 .colonne-lecture,
 .courrier-page,
 .formulaires-page,
@@ -7852,6 +7834,16 @@ md-dialog.feuille-assistant { --md-dialog-container-min-width: min(28rem, calc(1
 .panneau-preferences .ressource-faits div { grid-template-columns: 12rem minmax(0, 1fr); }
 @media (max-width: 47.99rem), (max-height: 31.99rem) { .panneau-preferences .ressource-faits div { grid-template-columns: minmax(0, 1fr); } }
 @media (prefers-reduced-motion: reduce) { .assistant-barre span { transition: none; } }
+
+/* Un champ de formulaire ne dépasse jamais la largeur commune des formulaires, même sur grand écran. */
+#admin-main form .field > input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+#admin-main form .field > textarea,
+#admin-main form .field > select,
+#admin-main form md-outlined-select { max-width: var(--largeur-formulaire); }
+.assistant-champs { display: grid; gap: 0.75rem; }
+.assistant-pied { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; flex-wrap: wrap; position: sticky; bottom: 0; padding: 0.75rem 0; background: var(--background); }
+.assistant-pied .btn { margin: 0; min-height: 3rem; }
+.assistant-pied-actions { display: flex; gap: 0.5rem; margin-left: auto; }
 
 /* Démarches : le statut est une pastille, suivie de l’échéance et des étapes. */
 .demarche-etat .meta { width: auto; }

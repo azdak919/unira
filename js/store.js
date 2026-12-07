@@ -2,6 +2,7 @@
    Les deux écrans lisent les mêmes personnes. Le contenu d’un courriel
    ou d’un message vocal ne sort jamais vers l’équipe d’accompagnement. */
 
+import { ETIQUETTES_AVEC_ORGANISME, ETIQUETTES_CONTACT } from "./etiquettes-contact.js";
 import { ACCES_STANDARDS } from "./choix.js";
 import { assurerTextosVocaux } from "./vocal-textos.js";
 import {
@@ -1688,6 +1689,15 @@ function appliquerChampsContact(contact, champs) {
   const nom = nomComposeContact(champs);
   if (nom) contact.nom = nom.slice(0, 80);
   if ("lien" in champs) contact.lien = String(champs.lien ?? "").trim().slice(0, 80);
+  if ("etiquette" in champs || "organisme" in champs) {
+    const etiquette = ETIQUETTES_CONTACT.some(([id]) => id === champs.etiquette) ? champs.etiquette : (contact.etiquette || "");
+    const organisme = ETIQUETTES_AVEC_ORGANISME.includes(etiquette) ? String(champs.organisme ?? "").replace(/\s+/g, " ").trim().slice(0, 60) : "";
+    if (etiquette) contact.etiquette = etiquette; else delete contact.etiquette;
+    if (organisme) contact.organisme = organisme; else delete contact.organisme;
+    const libelle = ETIQUETTES_CONTACT.find(([id]) => id === etiquette)?.[1] || "";
+    // « lien » reste le texte court affiché dans les listes : dérivé, jamais saisi.
+    contact.lien = etiquette === "organisme" ? (organisme || libelle) : etiquette === "autre" ? "" : [libelle, organisme].filter(Boolean).join(", ");
+  }
   if ("numero" in champs) {
     const numero = String(champs.numero ?? "").trim().slice(0, 20);
     if (numero) contact.numero = numero;
@@ -3216,3 +3226,5 @@ export async function signerConsentement(personnes, personneId, accesId, champs,
   }
   return { ok: true, personne, acces, document, empreinte: pdf.empreinte };
 }
+
+export { ETIQUETTES_AVEC_ORGANISME, ETIQUETTES_CONTACT };
