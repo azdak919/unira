@@ -6,9 +6,12 @@ import { DUREES_LIEN } from "./liens.js";
 import { libelleMode, precisionMode } from "./migration-admin.js";
 import { MODULES_DESACTIVABLES, cleReglage } from "../../js/modules-app.js";
 import { REGLAGES_DEFAUT } from "./reglages.js";
+import { ORGANISME_DEMO } from "./reglages-cycle.js";
+import { BORNES_CYCLE, REGLAGES_CYCLE_DEFAUT } from "../../js/cycle-vie.js";
 import { libelleRole, ROLES_ASSIGNABLES } from "./roles.js";
 import { SANS_GESTIONNAIRE } from "../../js/gestionnaires.js";
 import { courrielValide } from "./courriel.js";
+import { ACTIONS_AUDIT, ENTITES_AUDIT, lignesChangements } from "./audit.js";
 import { LIBELLES_ETAT_COURRIEL, confirmationRequise, courrielConfirme, etatCourriel } from "./confirmation-courriel.js";
 
 const LIBELLES_EVENEMENT = {
@@ -23,6 +26,7 @@ const LIBELLES_EVENEMENT = {
   reactivation: "Compte réactivé",
   changement_role: "Rôle modifié",
   reglages_modifies: "Réglages modifiés",
+  reglages_cycle_modifies: "Délais d’inactivité modifiés",
   reglages_reinitialises: "Réglages rétablis",
   signalement_retire: "Signalement retiré",
   role_admin_accorde: "Rôle d’administrateur accordé",
@@ -46,6 +50,7 @@ const ONGLET = {
   comptes: "Comptes",
   liens: "Liens temporaires",
   journal: "Journal",
+  audit: "Audit",
   signalements: "Signalements",
   reglages: "Réglages",
 };
@@ -266,6 +271,36 @@ const STYLE = `
     .etat strong, .nombre, time, .compte-pastille { font-variant-numeric: tabular-nums; }
     .etat strong { margin-top: 0.125rem; font-size: 1.125rem; overflow-wrap: anywhere; }
     .precision { margin: 0.5rem 0 0; font-size: 0.875rem; }
+    .barre-tableau { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; margin: 0.5rem 0; }
+    .barre-tableau .mention { margin: 0; }
+    .filtre-audit { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 10rem), 1fr)); gap: 0 0.75rem; align-items: end; }
+    .filtre-audit .filtre-actions { grid-column: 1 / -1; }
+    .filtre-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; margin-bottom: 0.75rem; }
+    .lien-discret { color: var(--muted-foreground); font-size: 0.875rem; }
+    .tableau-defilant { max-width: 100%; overflow-x: auto; border: 1px solid var(--border); border-radius: var(--rayon-interne); }
+    .tableau { width: 100%; border-collapse: collapse; font-size: 0.875rem; }
+    .tableau th, .tableau td { padding: 0.5rem 0.75rem; border-bottom: 1px solid var(--border); text-align: left; vertical-align: top; }
+    .tableau thead th { background: var(--muted); font-weight: 600; white-space: nowrap; }
+    .tableau tbody tr:last-child td { border-bottom: 0; }
+    .tableau time { white-space: nowrap; }
+    .changements { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0.125rem 0.5rem; margin: 0; }
+    .changements dt { color: var(--muted-foreground); }
+    .changements dd { margin: 0; overflow-wrap: anywhere; }
+    .changements .avant { text-decoration: line-through; color: var(--muted-foreground); }
+    .pagination { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 1rem; margin: 1rem 0 0; font-size: 0.875rem; }
+    .pagination a, .pagination span[aria-disabled] { display: inline-flex; align-items: center; min-height: 2.75rem; padding: 0 0.75rem; }
+    .pagination span[aria-disabled] { color: var(--muted-foreground); }
+    @media (max-width: 40rem) {
+      .tableau-defilant { border: 0; }
+      .tableau thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+      .tableau, .tableau tbody, .tableau tr, .tableau td { display: block; }
+      .tableau tr { padding: 0.5rem 0.75rem; border: 1px solid var(--border); border-radius: var(--rayon-interne); }
+      .tableau tr + tr { margin-top: 0.5rem; }
+      .tableau td { display: grid; grid-template-columns: 6.5rem minmax(0, 1fr); gap: 0.5rem; padding: 0.25rem 0; border: 0; }
+      .tableau td::before { content: attr(data-libelle); color: var(--muted-foreground); }
+      .changements { grid-template-columns: minmax(0, 1fr); }
+      .changements dt { margin-top: 0.25rem; }
+    }
     .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
     .disposition { min-width: 0; }
     .contenu { min-width: 0; }
@@ -332,7 +367,7 @@ const STYLE = `
     }
     label.champ, .champ { display: grid; gap: 0.25rem; margin: 0 0 0.75rem; font-weight: 600; min-width: 0; }
     .aide { font-size: 0.8125rem; font-weight: 400; }
-    input[type="text"], input[type="password"], input[type="search"], textarea, select {
+    input[type="text"], input[type="password"], input[type="search"], input[type="date"], textarea, select {
       width: 100%;
       max-width: 100%;
       min-width: 0;
@@ -361,13 +396,13 @@ const STYLE = `
       text-decoration: none;
     }
     button:hover, .lien-bouton:hover { background: var(--prune-fonce); }
-    button.secondaire, button.danger, .pilule {
+    button.secondaire, a.lien-bouton.secondaire, button.danger, .pilule {
       background: transparent;
       color: var(--secondaire);
       border: 1px solid var(--secondaire);
     }
     button.danger { color: var(--destructive); border-color: var(--destructive); }
-    button.secondaire:hover, .pilule:hover { background: color-mix(in srgb, var(--prune) 8%, var(--card)); }
+    button.secondaire:hover, a.lien-bouton.secondaire:hover, .pilule:hover { background: color-mix(in srgb, var(--prune) 8%, var(--card)); }
     button.danger:hover { background: var(--erreur-fond); }
     button.icone {
       width: var(--hauteur-pilule);
@@ -545,6 +580,20 @@ const STYLE = `
     }
     .repli summary::-webkit-details-marker { display: none; }
     .repli summary::marker { content: ""; }
+    .reglages-cycle { margin: 0 0 1.5rem; }
+    .reglages-cycle .replie-corps { padding: 0 0 1rem; }
+    .grille-cycle {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 1rem;
+      margin: 0 0 1rem;
+    }
+    @media (max-width: 40rem) {
+      .grille-cycle { grid-template-columns: 1fr; }
+    }
+    .grille-cycle .champ { margin: 0; }
+    .grille-cycle .champ .meta { font-weight: 400; color: var(--muted-foreground); }
+    .compte-facturation { margin: 0.75rem 0 0; font-variant-numeric: tabular-nums; }
     .durees {
       display: grid;
       grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -765,6 +814,7 @@ function messageErreur(code) {
   if (code === "admin_courriel") return "Un administrateur doit avoir un courriel confirmé comme identifiant.";
   if (code === "dernier_admin") return "C’est le dernier compte administrateur : donnez d’abord le rôle à une autre personne.";
   if (code === "reinit_courriel") return "Ce compte n’a pas de courriel : la réinitialisation se fait au comptoir, avec un intervenant.";
+  if (code === "organisme") return "Indiquez l’organisme.";
   if (code === "admin_suppression") return "Retirez d’abord le rôle d’administrateur.";
   return "";
 }
@@ -795,6 +845,8 @@ function palette() {
     ["/admin?onglet=comptes&statut=revoque", "Comptes révoqués", "Comptes"],
     ["/admin?onglet=journal&categorie=compte", "Journal des comptes", "Journal"],
     ["/admin?onglet=journal&categorie=connexion", "Journal des connexions", "Journal"],
+    ["/admin?onglet=audit&entite=compte", "Audit des comptes", "Audit"],
+    ["/admin?onglet=audit&entite=reglages", "Audit des réglages", "Audit"],
   ];
   return `<dialog class="palette" id="palette" aria-label="Palette de commandes">
     <form method="dialog" class="palette-cadre" ${SANS_GESTIONNAIRE}>
@@ -1086,13 +1138,125 @@ function panneauJournal({ journal, categorie }) {
   return `<nav class="pistes" aria-label="Catégorie d’événement">${pistes}</nav>${lignes}`;
 }
 
+/* Audit : qui a modifié quoi et quand, avec les valeurs avant et après. Filtres et pages dans l’adresse. */
+function panneauAudit(audit) {
+  if (!audit) return "";
+  if (audit.erreur) {
+    return `<p class="erreur" role="alert">Le journal d’audit ne peut pas être lu pour le moment.</p>
+      <p><a class="lien-bouton secondaire" href="/admin?onglet=audit">Réessayer</a></p>`;
+  }
+  const f = audit.filtres;
+  const option = (valeur, libelle, choisi) => `<option value="${echapper(valeur)}"${valeur === choisi ? " selected" : ""}>${echapper(libelle)}</option>`;
+  const params = new URLSearchParams({ onglet: "audit" });
+  if (f.auteur) params.set("auteur", f.auteur);
+  if (f.action) params.set("action", f.action);
+  if (f.entite) params.set("entite", f.entite);
+  if (f.duTexte) params.set("du", f.duTexte);
+  if (f.auTexte) params.set("au", f.auTexte);
+  const filtre = f.auteur || f.action || f.entite || f.duTexte || f.auTexte;
+  const lien = (page) => { const p = new URLSearchParams(params); if (page > 1) p.set("page", String(page)); return `/admin?${p}`; };
+  const csv = new URLSearchParams(params); csv.set("format", "csv");
+  const formulaire = `<form class="filtre filtre-audit" method="get" action="/admin" ${SANS_GESTIONNAIRE}>
+      <input type="hidden" name="onglet" value="audit">
+      <label class="champ">Auteur
+        <select name="auteur" ${SANS_GESTIONNAIRE}>${option("", "Tous", f.auteur)}${audit.auteurs.map((a) => option(a, a, f.auteur)).join("")}</select>
+      </label>
+      <label class="champ">Action
+        <select name="action" ${SANS_GESTIONNAIRE}>${option("", "Toutes", f.action)}${Object.entries(ACTIONS_AUDIT).map(([v, l]) => option(v, l, f.action)).join("")}</select>
+      </label>
+      <label class="champ">Élément
+        <select name="entite" ${SANS_GESTIONNAIRE}>${option("", "Tous", f.entite)}${Object.entries(ENTITES_AUDIT).map(([v, l]) => option(v, l, f.entite)).join("")}</select>
+      </label>
+      <label class="champ">Du
+        <input type="date" name="du" value="${echapper(f.duTexte)}" ${SANS_GESTIONNAIRE}>
+      </label>
+      <label class="champ">Au
+        <input type="date" name="au" value="${echapper(f.auTexte)}" ${SANS_GESTIONNAIRE}>
+      </label>
+      <div class="filtre-actions">
+        <button class="secondaire" type="submit">Filtrer</button>
+        ${filtre ? `<a class="lien-discret" href="/admin?onglet=audit">Effacer les filtres</a>` : ""}
+      </div>
+    </form>`;
+  const entete = `<div class="barre-tableau">
+      <p class="mention" role="status">${audit.total ? `${formaterNombre(audit.total)} modification${audit.total > 1 ? "s" : ""}` : "Aucune modification"}${filtre ? " pour ces filtres" : ""} · conservées 12 mois</p>
+      ${audit.total ? `<a class="lien-bouton secondaire" href="${echapper(`/admin?${csv}`)}" download>Exporter en CSV</a>` : ""}
+    </div>`;
+  if (!audit.lignes.length) {
+    return `${formulaire}${entete}<p class="vide">${filtre
+      ? `Aucune modification ne correspond. <a href="/admin?onglet=audit">Effacer les filtres</a>`
+      : "Aucune modification enregistrée. Chaque action faite dans l’administration apparaîtra ici."}</p>`;
+  }
+  const rangees = audit.lignes.map((ligne) => {
+    const changements = lignesChangements(ligne);
+    return `<tr>
+      <td data-libelle="Date"><time datetime="${new Date(ligne.cree_le).toISOString()}">${echapper(formaterDate(ligne.cree_le))}</time></td>
+      <td data-libelle="Auteur">${echapper(ligne.auteur)}</td>
+      <td data-libelle="Action">${echapper(ACTIONS_AUDIT[ligne.action] || ligne.action)}</td>
+      <td data-libelle="Élément"><span>${echapper(ENTITES_AUDIT[ligne.entite] || ligne.entite)}${ligne.libelle ? `<br><span class="meta">${echapper(ligne.libelle)}</span>` : ""}</span></td>
+      <td data-libelle="Changements">${changements.length ? `<dl class="changements">${changements.map((c) => `<dt>${echapper(c.champ)}</dt><dd><span class="avant">${echapper(c.avant)}</span> → <span class="apres">${echapper(c.apres)}</span></dd>`).join("")}</dl>` : "<span>—</span>"}</td>
+    </tr>`;
+  }).join("");
+  const pagination = audit.pages > 1 ? `<nav class="pagination" aria-label="Pages de l’audit">
+      ${audit.page > 1 ? `<a href="${echapper(lien(audit.page - 1))}" rel="prev">Précédent</a>` : `<span aria-disabled="true">Précédent</span>`}
+      <span>Page ${audit.page} sur ${audit.pages}</span>
+      ${audit.page < audit.pages ? `<a href="${echapper(lien(audit.page + 1))}" rel="next">Suivant</a>` : `<span aria-disabled="true">Suivant</span>`}
+    </nav>` : "";
+  return `${formulaire}${entete}
+    <div class="tableau-defilant">
+      <table class="tableau">
+        <caption class="sr-only">Modifications faites dans l’administration, des plus récentes aux plus anciennes</caption>
+        <thead><tr><th scope="col">Date</th><th scope="col">Auteur</th><th scope="col">Action</th><th scope="col">Élément</th><th scope="col">Changements</th></tr></thead>
+        <tbody>${rangees}</tbody>
+      </table>
+    </div>
+    ${pagination}`;
+}
+
 function caseReglage(nom, libelle, coche, aide = "") {
   return `<label class="choix"><input type="checkbox" name="${nom}" value="1"${coche ? " checked" : ""}><span><strong>${libelle}</strong>${aide ? `<small class="aide">${aide}</small>` : ""}</span></label>`;
 }
 
-function panneauReglages({ reglages, jeton }) {
+function ancreOrganisme(nom) {
+  const slug = String(nom || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-zA-Z0-9]+/g, "-").replace(/^-|-$/g, "");
+  return slug || "organisme";
+}
+
+function ficheCycle({ organisme, facturables, total, jeton, ...reglages }) {
+  const r = { ...REGLAGES_CYCLE_DEFAUT, ...reglages };
+  const ancre = ancreOrganisme(organisme);
+  const champ = (nom, libelle, unite) => {
+    const [min, max] = BORNES_CYCLE[nom];
+    return `<label class="champ" for="cycle-${nom}-${ancre}">${libelle} <span class="meta">(${unite})</span>
+      <input id="cycle-${nom}-${ancre}" name="${nom}" type="number" inputmode="numeric" min="${min}" max="${max}" value="${echapper(r[nom])}" ${SANS_GESTIONNAIRE}>
+    </label>`;
+  };
+  const decompte = Number.isFinite(facturables) && Number.isFinite(total)
+    ? `<p class="compte-facturation">Comptes facturés : <strong>${echapper(facturables)}</strong> sur ${echapper(total)}</p>`
+    : "";
+  return `<details class="repli reglages-cycle" id="reglages-cycle-${ancre}" open>
+    <summary>Inactivité des comptes · ${echapper(organisme)}</summary>
+    <div class="replie-corps">
+      <form method="post" action="/admin" ${SANS_GESTIONNAIRE}>
+        ${champsCaches(jeton, `<input type="hidden" name="onglet" value="reglages"><input type="hidden" name="action" value="enregistrer_cycle"><input type="hidden" name="organisme" value="${echapper(organisme)}">`)}
+        <div class="grille-cycle">
+          ${champ("desactivationJours", "Désactivation après", "jours sans activité")}
+          ${champ("rappelJours", "Rappel à l’équipe", "jours avant")}
+          ${champ("archivageMois", "Archivage après", "mois désactivé")}
+        </div>
+        <button type="submit">Enregistrer</button>
+      </form>
+      ${decompte}
+    </div>
+  </details>`;
+}
+
+function panneauReglages({ reglages, jeton, cycle = [] }) {
+  const fiches = (cycle.length ? cycle : [{ organisme: ORGANISME_DEMO, ...REGLAGES_CYCLE_DEFAUT }])
+    .map((item) => ficheCycle({ ...item, jeton }))
+    .join("");
   const source = { ...REGLAGES_DEFAUT, ...reglages };
-  return `<form method="post" action="/admin" ${SANS_GESTIONNAIRE}>
+  return `${fiches}<form method="post" action="/admin" ${SANS_GESTIONNAIRE}>
       ${champsCaches(jeton, `<input type="hidden" name="onglet" value="reglages"><input type="hidden" name="action" value="enregistrer_reglages">`)}
       <fieldset>
         <legend>Bandeau d’accueil</legend>
@@ -1130,12 +1294,14 @@ export function htmlEspaceAdmin({
   lienCree = null,
   succes = "",
   codeComptoir = "",
+  audit = null,
   mode = "memoire",
   comptesIndisponibles = false,
   liensCourriel = new Map(),
   categorie = "",
   maintenant = Date.now(),
   vues = false,
+  cycle = [],
 } = {}) {
   if (!session) {
     const texte = messageErreur(erreur);
@@ -1174,8 +1340,9 @@ export function htmlEspaceAdmin({
   let panneau = "";
   if (courant === "liens") panneau = panneauLiens({ liens, jeton: session.csrf, lienCree, maintenant });
   else if (courant === "journal") panneau = panneauJournal({ journal, categorie });
+  else if (courant === "audit") panneau = panneauAudit(audit);
   else if (courant === "signalements") panneau = panneauSignalements(signalements, session.csrf);
-  else if (courant === "reglages") panneau = panneauReglages({ reglages, jeton: session.csrf });
+  else if (courant === "reglages") panneau = panneauReglages({ reglages, jeton: session.csrf, cycle });
   else panneau = panneauComptes({ comptes, jeton: session.csrf, filtre, comptesIndisponibles, liensCourriel });
   const corps = `<div class="cadre avec-menu">
     <header class="entete">

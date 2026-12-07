@@ -111,10 +111,9 @@ export const MODULES_APP = [
     id: "notes",
     libelle: "Notes",
     symbole: "notes",
-    menus: { membre: 80, intervenant: 30 },
     desactivable: false,
     retireEnCours: true,
-    motif: "retrait en cours ; les données déjà enregistrées sont conservées",
+    motif: "retiré de l’interface ; les données déjà enregistrées sont conservées",
   },
   {
     id: "acces",

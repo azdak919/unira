@@ -8,6 +8,7 @@ Fichier de passation entre IA (Claude Code, Codex, Cursor, OpenCode…). Détail
 - [Brouillons de courriel : du stockage de démo à l’API du serveur au Québec](#brouillons-de-courriel--du-stockage-de-démo-à-lapi-du-serveur-au-québec)
 - [Conformité Loi 25 et sécurité](#conformité-loi-25-et-sécurité) ([#89](https://github.com/azdak919/unira/issues/89))
 - [Accès par module et journal des accès](#accès-par-module-et-journal-des-accès)
+- [Module Notes (retiré)](#module-notes-retiré)
 - [Téléphone de la démo (Web/PWA) et future appli officielle](docs/telephone-demo.md)
 - [Gestionnaires de mots de passe](docs/gestionnaires.md)
 - [Compte, double authentification et administrateur](docs/compte-2fa-admin.md)
@@ -169,7 +170,7 @@ Aucun montant n’est inscrit ici : les tarifs changent, et ils doivent être lu
 
 - **États** : Actif, En pause, Désactivé, Archivé. La logique est dans `js/cycle-vie.js`, un module pur et testé (`etapeCycleVie(compte, maintenant, reglages)`, `transitionsAFaire`, `appliquerTransition`, `poserPause`, `leverPause`, `restaurerCycle`). L’orchestration (permissions, destinataires, avis) est dans `js/store.js` (`evaluerCycleVie`, `restaurerCompte`, `mettreEnPause`, `reprendreCompte`).
 - **Activité** : toute connexion de l’usager, toute action d’un intervenant ou du personnel actif au dossier, tout rendez-vous passé et toute note de suivi remettent le compteur à zéro. Une date future ne compte pas.
-- **Délais par défaut**, réglables par organisme (liste des usagers, « Inactivité des comptes ») :
+- **Délais par défaut**, réglables par l’administration Unira, par organisme (volet Réglages, « Inactivité des comptes ») :
   - rappel à l’équipe active 30 jours avant la désactivation ;
   - désactivation après 180 jours sans aucune activité ;
   - archivage 12 mois après la désactivation.
@@ -274,7 +275,7 @@ Détails et références : [docs/journal-acces.md](docs/journal-acces.md).
 
 ### Fait (démo)
 
-- Un accès vient d’un intervenant nommé (nom, rôle, organisme) et couvre un ou plusieurs des huit modules de la navigation : Courriel, Messagerie texte, Téléphone et boîte vocale, Coffre-fort, Courrier, Agenda, Démarches, Notes. L’intervenant choisit les modules en faisant la demande.
+- Un accès vient d’un intervenant nommé (nom, rôle, organisme) et couvre un ou plusieurs des sept modules de la navigation : Courriel, Messagerie texte, Téléphone et boîte vocale, Coffre-fort, Courrier, Agenda, Démarches. L’intervenant choisit les modules en faisant la demande.
 - L’option « Équipe de [organisme] » est cochée par défaut ; l’usager la change à l’acceptation et peut la retirer plus tard. Le demandeur reste le responsable nommé.
 - Le moteur (`js/acces-modules.js`) ne laisse voir à un intervenant que les modules accordés ; les écrans de l’intervenant passent par lui.
 - Journal des accès de l’usager (`js/journal-acces.js`) : chronologique inverse, filtrable, chaîné par empreintes SHA-256, entrées figées, accès inhabituels marqués. Test de détection d’altération : `test/journal-acces.test.js`.
@@ -285,6 +286,16 @@ Détails et références : [docs/journal-acces.md](docs/journal-acces.md).
 - Le journal de la démo s’écrit dans le navigateur. En production, l’écriture se fait côté serveur, au Québec, à chaque lecture, dans une table où l’application ne peut qu’ajouter (aucun `UPDATE` ni `DELETE` pour le rôle applicatif), et l’empreinte de la dernière entrée est ancrée hors de la base (la chaîne seule ne révèle pas le retrait des dernières entrées).
 - Heures : la démo inscrit l’heure locale ; la production inscrira aussi l’heure UTC.
 - Exportation du journal pour l’usager, durée de conservation à fixer et à faire valider.
+
+
+
+## Module Notes (retiré)
+
+Décision de Charles, 6 décembre 2026 : le module Notes est retiré de l’interface, pour les usagers et pour les intervenants. Il prêtait à confusion.
+
+Les données déjà enregistrées (notes du scénario de démo, demandes et notifications liées, entrées de journal) sont conservées. Il n’existait pas de table D1 ni de route d’API pour ce module : tout vivait dans le navigateur. Aucune migration destructive n’a été faite. Le code d’interface, les entrées de menu, les brouillons de saisie et les cases d’accès « Notes » sont retirés. Un ancien lien `#/membre/notes` ou `#/intervenant/notes` renvoie à l’accueil ou aux usagers.
+
+La « Note d’accueil » d’une fiche usager, les annotations d’une démarche du parcours, et les fonctions `noter*` du journal (consigner une entrée) ne font pas partie de ce module et restent en place.
 
 ## Compte, double authentification et administrateur
 Voir [docs/compte-2fa-admin.md](docs/compte-2fa-admin.md).

@@ -67,7 +67,8 @@ const nbAvis = () => page.evaluate(() => {
 // Données de départ : une pastille par état
 const pastilles = await page.$$eval(".carte-usager", (cartes) => Object.fromEntries(cartes.map((c) => [c.querySelector(".carte-usager-nom").textContent, c.querySelector(".pastille-cycle")?.textContent || "Actif"])));
 verifier(pastilles["Noémie Côté"] === "Désactivé" && pastilles["Jean-Marc Pelletier"] === "Archivé" && pastilles["Aïcha Diallo"] === "En pause" && pastilles["Mathieu Bérubé"] === "Actif", `pastilles de la liste : ${JSON.stringify(pastilles)}`);
-verifier(/Comptes facturés : 4 sur 5/.test(await page.textContent("#reglages-cycle")), "l’archive n’est plus facturée (4 sur 5)");
+const zoneEntree = await page.textContent(".entree-usagers");
+verifier(!await page.$("#reglages-cycle") && !/Inactivité des comptes|Comptes facturés/.test(zoneEntree), "les délais d’inactivité et la facturation restent hors de l’espace de l’organisme");
 
 // Inscription : étape « Personne de confiance », qu’on peut passer
 await page.click("#ouvrir-ajout-usager");

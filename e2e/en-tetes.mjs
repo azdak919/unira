@@ -102,8 +102,8 @@ const verifier = (condition, message) => {
 
 
 const ROUTES = {
-  membre: ["accueil", "agenda", "messages/courriel", "messages/textos", "messages/telephone", "papiers", "parcours", "notes", "acces", "pres", "support"],
-  intervenant: ["tableau", "agenda", "notes", "acces", "papiers", "pres", "support"],
+  membre: ["accueil", "agenda", "messages/courriel", "messages/textos", "messages/telephone", "papiers", "parcours", "acces", "pres", "support"],
+  intervenant: ["tableau", "agenda", "acces", "papiers", "pres", "support"],
 };
 
 async function parcours(espace) {

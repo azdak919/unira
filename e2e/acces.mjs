@@ -120,7 +120,7 @@ for (const [largeur, hauteur] of [[412, 4600], [320, 5600]]) {
   const form = page.locator("#form-consentement");
   verifier(await form.locator("[data-acces-equipe]").isChecked(), "intervenant : équipe cochée par défaut");
   verifier(/Équipe de Maison des Berges/.test(await form.innerText()), "intervenant : libellé de l’équipe");
-  verifier(await form.locator("input[data-acces-standard]").count() === 8, "intervenant : huit modules");
+  verifier(await form.locator("input[data-acces-standard]").count() === 7, "intervenant : sept modules");
   await capture(page, "intervenant-demande-412-sombre");
   await contexte.close();
 }

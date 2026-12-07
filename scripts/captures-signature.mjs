@@ -48,7 +48,7 @@ function formulaireEnAttente() {
 async function formulaireSigne() {
   const personnes = personnesInitiales(scenario);
   const envoi = envoyerFormulaireConsentement(personnes, "mathieu", {
-    elements: ["courrier", "notes"],
+    elements: ["courrier", "agenda"],
     duree: "retrait",
     motif: "Suivi administratif",
     organisme: "Maison des Berges",

@@ -20,6 +20,7 @@ const EVENEMENTS = new Set([
   "reactivation",
   "changement_role",
   "reglages_modifies",
+  "reglages_cycle_modifies",
   "reglages_reinitialises",
   "signalement_retire",
   "role_admin_accorde",

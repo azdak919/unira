@@ -59,10 +59,10 @@ test("le registre alimente les menus et les cases d’administration", () => {
     assert.ok(exclus.motif, `${exclus.id} exclu sans motif`);
   }
   assert.deepEqual(NAV.membre.map(([id]) => id), [
-    "accueil", "agenda", "courriel", "textos", "telephone", "papiers", "parcours", "notes", "acces", "pres", "support",
+    "accueil", "agenda", "courriel", "textos", "telephone", "papiers", "parcours", "acces", "pres", "support",
   ]);
   assert.deepEqual(NAV.intervenant.map(([id]) => id), [
-    "tableau", "agenda", "notes", "acces", "papiers", "pres", "support",
+    "tableau", "agenda", "acces", "papiers", "pres", "support",
   ]);
 });
 
@@ -100,7 +100,7 @@ test("décocher un module le masque dans les menus, les onglets, l’accueil et 
   const sansMessagerie = { ...reglagesDemoParDefaut(), messagerie: false };
   assert.deepEqual(
     navigationVisible(NAV.membre, sansMessagerie).map(([vue]) => vue),
-    ["accueil", "agenda", "papiers", "parcours", "notes", "acces", "pres", "support"],
+    ["accueil", "agenda", "papiers", "parcours", "acces", "pres", "support"],
   );
 
   const sansPapiers = { ...reglagesDemoParDefaut(), documents: false, courrier: false, formulaires: false };
@@ -183,5 +183,5 @@ test("les modules exclus ne sont pas désactivables, avec un motif", () => {
   assert.ok(ids.includes("notes"));
   assert.ok(ids.includes("papiers"));
   assert.match(MODULES_EXCLUS.find((module) => module.id === "accueil").motif, /point d’entrée/);
-  assert.match(MODULES_EXCLUS.find((module) => module.id === "notes").motif, /retrait en cours/);
+  assert.match(MODULES_EXCLUS.find((module) => module.id === "notes").motif, /retiré de l’interface/);
 });

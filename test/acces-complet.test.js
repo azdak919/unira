@@ -74,7 +74,6 @@ function ordre(html) {
     'value="courrier"',
     'value="agenda"',
     'value="demarches"',
-    'value="notes"',
   ];
   let dernier = -1;
   for (const marque of marques) {
@@ -135,7 +134,7 @@ test("chaque formulaire d’accès couvert place Accès complet en tête", () =>
     assert.match(html, new RegExp(`<legend>${legende}</legend>`));
     ordre(html);
     assert.match(html, /Accès complet/);
-    for (const libelle of ["Courriel", "Messagerie texte", "Téléphone et boîte vocale", "Coffre-fort", "Courrier", "Agenda", "Démarches", "Notes"]) {
+    for (const libelle of ["Courriel", "Messagerie texte", "Téléphone et boîte vocale", "Coffre-fort", "Courrier", "Agenda", "Démarches"]) {
       assert.match(html, new RegExp(`<span>${libelle}</span>`));
     }
     assert.doesNotMatch(html, /Autre|Précision|y compris/);
