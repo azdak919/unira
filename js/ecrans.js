@@ -710,9 +710,10 @@ export function htmlMessagerie(personne, etat) {
   return `<div class="messagerie-cadre"><div class="messagerie-app${ouvert ? " est-lecture" : ""}"><div class="conversations-colonne"><div class="messagerie-outils"><button type="button" class="btn primary" data-nouveau-texto aria-pressed="${nouveau ? "true" : "false"}">Nouveau message</button></div><ul class="conversations" aria-label="Conversations">${lignes || `<li><p class="empty-state">Aucun message.</p></li>`}</ul></div><div class="fil-zone">${fil}</div></div></div>`;
 }
 
-export function htmlPlanifier(role, personnesHtml) {
+export function htmlPlanifier(role, personneId = "") {
+  // Côté intervenant, le rendez-vous vise toujours l’usager du dossier ouvert.
   const personne = role === "intervenant"
-    ? `<div class="field"><label for="rdv-personne">Personne</label><select id="rdv-personne" name="personne" ${SANS_GESTIONNAIRE}>${personnesHtml}</select></div>`
+    ? `<input type="hidden" name="personne" value="${String(personneId).replace(/[^\w-]/g, "")}">`
     : "";
   return `<form class="panel" id="planifier-rencontre" data-action="rendezvous" novalidate ${SANS_GESTIONNAIRE}>
     <h2>Planifier une rencontre</h2>

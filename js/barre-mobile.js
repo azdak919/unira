@@ -12,7 +12,8 @@ import { echapper } from "./texte.js";
 // Ordre de priorité des onglets du bas ; les autres vont dans « Plus ».
 export const ONGLETS_PRINCIPAUX = {
   membre: ["accueil", "courriel", "textos", "telephone"],
-  intervenant: ["tableau", "agenda", "acces", "papiers"],
+  // Dossier ouvert : Usagers (pour changer), puis le dossier, son agenda et son courrier.
+  intervenant: ["tableau", "dossier", "agenda", "papiers"],
 };
 
 const LIBELLES_COURTS = {
@@ -23,6 +24,9 @@ const LIBELLES_COURTS = {
   papiers: "Documents",
   tableau: "Usagers",
   agenda: "Agenda",
+  demarches: "Démarches",
+  perte: "Perte ou vol",
+  formulaires: "Formulaires",
   acces: "Accès",
   pres: "Près d’ici",
   support: "Support",
@@ -86,9 +90,15 @@ export function htmlBarre({ principaux, reste }, icone) {
 }
 
 export function htmlGrille(elements, icone) {
+  let groupe = "";
   return elements.map((element) => {
     const actuel = element.actuel ? ' aria-current="page"' : "";
-    return `<a class="appli" href="#/${element.role}/${element.chemin}"${actuel}>
+    // Dossier de l’usager, puis organisme : un titre de section à chaque changement de groupe.
+    const titre = element.groupe && element.groupe !== groupe
+      ? `<p class="appli-groupe${element.dossier ? " appli-groupe-dossier" : ""}">${element.dossier ? icone("personnes") : icone("organisme")}<span>${echapper(element.groupe)}</span></p>`
+      : "";
+    groupe = element.groupe || groupe;
+    return `${titre}<a class="appli" href="#/${element.role}/${element.chemin}"${actuel}>
       <span class="appli-icone">${icone(element.symbole)}${badge(element, "appli-badge")}</span>
       <span class="appli-nom">${echapper(libelleCourt(element.vue, element.libelle))}</span>
     </a>`;
