@@ -38,7 +38,7 @@ test("le scénario donne le nom et l’article de l’organisme, et les vues ne 
 
 test("les libellés du courrier, des avis et des rappels viennent de l’organisme du dossier", () => {
   assert.match(app, /À retirer \$\{aLOrganismeCourrier\(\)\}/);
-  assert.match(app, /Elle vous attend \$\{aLOrganismeCourrier\(\)\}/);
+  assert.doesNotMatch(app, /Elle vous attend \$\{aLOrganismeCourrier\(\)\}, du lundi/);
   assert.match(app, /en chemin \$\{aLOrganismeCourrier\(\{ preposition: "vers" \}\)\}/);
   assert.match(app, /aLOrganismeCourrier\(\{ capitale: true \}\)/);
   assert.match(store, /Arrivée \$\{aLOrganisme\(lieuCourrierPersonne\(personne\)\)\}/);

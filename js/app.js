@@ -477,10 +477,8 @@ function suitePli() {
   return {
     numerise: "La copie est dans le coffre-fort.",
     "non-ouvert": "Personne ne l’ouvre. Elle se remet fermée, en main propre.",
-    "a-retirer": `Elle vous attend ${aLOrganismeCourrier()}, du lundi au vendredi, de 9 h à 16 h.`,
     "scelle-casier": "Elle reste au casier, non ouverte, jusqu’à la date indiquée.",
     "en-transit": `Elle est en chemin ${aLOrganismeCourrier({ preposition: "vers" })}.`,
-    remis: "La remise est confirmée.",
   };
 }
 const ETAPES_PERTE = [
@@ -1374,7 +1372,7 @@ function lignePli(pli) {
   const texto = ligneTextoPli(pli);
   return `<li class="pli-ligne${action ? " a-faire" : ""}">
     <div class="pli-tete"><strong>${echapper(pli.description)}</strong>${pastille}</div>
-    <p>${suite}</p>
+    ${suite ? `<p>${suite}</p>` : ""}
     <p class="meta">Arrivée ${echapper(formaterAvecArticle(pli.date))}${texto ? ` · ${echapper(texto.replace(/\.$/, ""))}` : ""}</p>
   </li>`;
 }
@@ -1405,7 +1403,6 @@ function vueCourrierMembre(personne) {
       <h2 id="courrier-adresse-titre">Mon adresse postale</h2>
       <div class="panel courrier-adresse">
         <p class="adresse-bloc">${carteAdresse(personne)}</p>
-        <p>Donnez cette adresse pour recevoir votre courrier. Elle ne montre pas où vous vivez et reste la même si vous déménagez.</p>
         ${rappel ? `<p class="meta">À renouveler ${echapper(formaterAvecArticle(personne.domiciliation.echeance))}. Un rappel vous sera envoyé ${echapper(formaterAvecArticle(rappel))}.</p>` : ""}
         <div class="actions"><button type="button" class="btn" data-copier-adresse>Copier l’adresse</button></div>
       </div>
@@ -1414,8 +1411,8 @@ function vueCourrierMembre(personne) {
     <section class="section" aria-labelledby="courrier-preuve-titre">
       <h2 id="courrier-preuve-titre">Prouver mon adresse</h2>
       <ul class="liste-preuves">
-        <li class="panel"><div><strong>Attestation de domiciliation</strong><p class="meta">Prouve que votre courrier arrive chez Unira.</p></div><button type="button" class="btn" data-attestation>Voir</button></li>
-        <li class="panel"><div><strong>Attestation de résidence</strong><p class="meta">À montrer à Services Québec ou à l’Office municipal d’habitation. Elle existe aussi sur papier.</p></div><button type="button" class="btn" data-attestation-residence>Voir</button></li>
+        <li class="panel"><div><strong>Attestation de domiciliation</strong></div><button type="button" class="btn" data-attestation>Voir</button></li>
+        <li class="panel"><div><strong>Attestation de résidence</strong><p class="meta">À montrer à Services Québec ou à l’Office municipal d’habitation.</p></div><button type="button" class="btn" data-attestation-residence>Voir</button></li>
       </ul>
     </section>
 
