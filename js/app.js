@@ -1617,7 +1617,7 @@ function vueDossier(route) {
   if (route.sous === "demarches") return vueDemarches(personne);
   if (route.sous === "acces") return vueAccesIntervenant(personne);
   if (route.sous === "pres") return vuePres("intervenant", personne);
-  if (route.sous === "perte") return vuePerte(personne);
+  if (route.sous === "perte") return colonneLecture(vuePerte(personne));
   return vueFiche(personne);
 }
 

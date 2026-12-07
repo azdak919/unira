@@ -362,8 +362,9 @@ test("grand texte : les onglets du Téléphone gardent leur libellé et le bouto
 test("largeur de lecture : une variable partagée, des questions au féminin côté usager", () => {
   const css = readFileSync(new URL("../css/unira.css", import.meta.url), "utf8");
   const app = readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
-  assert.match(css, /:root \{ --largeur-lecture: 44rem; \}/);
+  assert.match(css, /:root \{ --largeur-lecture: 44rem; --largeur-tableau: 80rem; \}/);
   assert.match(css, /\.colonne-lecture,[^{]*\{ max-width: var\(--largeur-lecture\); \}/);
+  assert.match(css, /\.espace-usager,[^{]*\.grille-usagers \{ max-width: var\(--largeur-tableau\); \}/);
   assert.match(app, /colonneLecture\(vueSupport\("membre"\)\)/);
   assert.match(app, /\["tous", "Toutes"\], \["actifs", "Ouvertes"\], \["regles", "Réglées"\]/);
   assert.match(app, /STATUTS_QUESTION = \{ ouvert: "Ouverte", "en-cours": "En cours", regle: "Réglée" \}/);

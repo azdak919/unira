@@ -7780,11 +7780,24 @@ html.dark .select-duree { --md-outlined-select-text-field-focus-outline-color: #
 }
 
 /* Largeur de lecture : toutes les listes et pages d’une seule colonne gardent la même largeur maximale. */
-:root { --largeur-lecture: 44rem; }
+:root { --largeur-lecture: 44rem; --largeur-tableau: 80rem; }
 .colonne-lecture,
 .courrier-page,
 .formulaires-page,
-.segmente-panneau > .pile { max-width: var(--largeur-lecture); }
+.segmente-panneau > .pile,
+.aide-generale,
+.plus-reglages,
+.notice,
+form:has(> .pres-liste) > .panel { max-width: var(--largeur-lecture); }
+/* Pages en grille de cartes : elles s’adaptent à la fenêtre, jusqu’à une largeur maximale. */
+.espace-usager,
+.accueil-grille,
+.parcours-page,
+.acces-usager,
+.acces-section,
+.actions-section,
+.demarches-grille,
+.grille-usagers { max-width: var(--largeur-tableau); }
 .colonne-lecture > .actions + .pile { margin-top: 1rem; }
 
 /* Démarches : le statut est une pastille, suivie de l’échéance et des étapes. */
