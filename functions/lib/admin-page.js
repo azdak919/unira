@@ -36,8 +36,9 @@ const LIBELLES_EVENEMENT = {
   acces_reinitialise: "Accès réinitialisé",
   compte_supprime: "Compte supprimé",
   demande_aide_acces: "Demande d’aide pour se connecter",
+  demande_billet_support: "Billet de support ouvert",
   desactivation_inactivite: "Désactivé faute d’utilisation",
-  code_comptoir: "Code de comptoir remis",
+  code_comptoir: "Code de réinitialisation remis",
   compte_modifie: "Compte modifié",
 };
 
@@ -466,7 +467,7 @@ const STYLE = `
     }
     .erreur { background: var(--erreur-fond); color: var(--erreur-texte); font-weight: 600; }
     .succes { background: var(--succes-fond); color: var(--succes-texte); }
-    .code-comptoir p { margin: 0 0 0.5rem; }
+    .code-remis-bloc p { margin: 0 0 0.5rem; }
     .code-remis strong { font-size: 1.75rem; letter-spacing: 0.12em; font-variant-numeric: tabular-nums; }
     .avis { background: var(--muted); }
     .lien-brut {
@@ -849,7 +850,7 @@ function messageErreur(code) {
   if (code === "courriel") return "Le courriel de ce compte n’est pas encore confirmé.";
   if (code === "admin_courriel") return "Un administrateur doit avoir un courriel confirmé comme identifiant.";
   if (code === "dernier_admin") return "C’est le dernier compte administrateur : donnez d’abord le rôle à une autre personne.";
-  if (code === "reinit_courriel") return "Ce compte n’a pas de courriel : la réinitialisation se fait au comptoir, avec un intervenant.";
+  if (code === "reinit_courriel") return "Ce compte n’a pas de courriel : la réinitialisation se fait avec un code remis en personne.";
   if (code === "organisme") return "Indiquez l’organisme.";
   if (code === "admin_suppression") return "Retirez d’abord le rôle d’administrateur.";
   return "";
@@ -989,13 +990,13 @@ function actionsCompte(compte) {
       <details class="confirmer">
         <summary>Réinitialiser l’accès</summary>
         <p>Le mot de passe et la double authentification sont remis à zéro, et les sessions se ferment. ${courrielValide(compte.identifiant)
-          ? "La personne reçoit un lien valable 24 h pour choisir un nouveau mot de passe, ou vous lui remettez un code au comptoir"
+          ? "La personne reçoit un lien valable 24 h pour choisir un nouveau mot de passe, ou vous lui remettez un code de réinitialisation"
           : "Ce compte n’a pas de courriel : vous obtenez un code de 8 caractères à remettre en personne"} ; elle reconfigure la double authentification à la connexion.</p>
         <div class="confirmer-actions">
           ${courrielValide(compte.identifiant)
             ? `<button class="danger" type="submit" name="action" value="reinitialiser_acces">Envoyer le lien par courriel</button>
-          <button class="danger" type="submit" name="action" value="reinitialiser_comptoir">Code au comptoir</button>`
-            : `<button class="danger" type="submit" name="action" value="reinitialiser_acces">Obtenir le code de comptoir</button>`}
+          <button class="danger" type="submit" name="action" value="reinitialiser_comptoir">Code de réinitialisation</button>`
+            : `<button class="danger" type="submit" name="action" value="reinitialiser_acces">Obtenir le code de réinitialisation</button>`}
           <button class="secondaire" type="button" data-annuler>Annuler</button>
         </div>
       </details>
@@ -1316,7 +1317,7 @@ function panneauSignalements(signalements, jeton) {
     ${bloc("Suggestions « Autre »", autres, "Aucune suggestion « Autre » pour le moment.")}`;
 }
 
-function panneauJournal({ journal, categorie }) {
+function panneauJournal({ journal, categorie, billets = [] }) {
   const liens = [["", "Toutes"], ...Object.entries(LIBELLES_CATEGORIE)];
   const pistes = liens.map(([id, libelle]) => {
     const href = id ? `/admin?onglet=journal&categorie=${id}` : "/admin?onglet=journal";
@@ -1328,7 +1329,15 @@ function panneauJournal({ journal, categorie }) {
       <span>${echapper(entree.sujet)}${entree.detail ? ` · ${echapper(entree.detail)}` : ""}${entree.auteur ? ` <span class="auteur">· par ${echapper(entree.auteur)}</span>` : ""}</span>
       <time class="meta" datetime="${Number.isFinite(entree.cree_le) ? new Date(entree.cree_le).toISOString() : ""}">${echapper(formaterDate(entree.cree_le))}</time>
     </li>`).join("")}</ol>` : `<p class="vide">Aucun événement dans cette catégorie.</p>`;
-  return `<nav class="pistes" aria-label="Catégorie d’événement">${pistes}</nav>${lignes}`;
+  const listeBillets = !categorie && billets.length
+    ? `<h2>Billets de support</h2>
+      <ol class="journal">${billets.map((billet) => `<li>
+        <span><strong>${echapper(billet.nom)}</strong></span>
+        <span>${echapper(billet.naissance)}${billet.joindre ? ` · ${echapper(billet.joindre)}` : ""}${billet.compte_id ? " · dossier rattaché" : ""} · ${echapper(billet.message)}</span>
+        <time class="meta" datetime="${Number.isFinite(billet.cree_le) ? new Date(billet.cree_le).toISOString() : ""}">${echapper(formaterDate(billet.cree_le))}</time>
+      </li>`).join("")}</ol>`
+    : "";
+  return `${listeBillets}<nav class="pistes" aria-label="Catégorie d’événement">${pistes}</nav>${lignes}`;
 }
 
 /* Audit : qui a modifié quoi et quand, avec les valeurs avant et après. Filtres et pages dans l’adresse. */
@@ -1482,6 +1491,7 @@ export function htmlEspaceAdmin({
   liens = [],
   journal = [],
   signalements = [],
+  billets = [],
   reglages = REGLAGES_DEFAUT,
   filtre = {},
   lienCree = null,
@@ -1530,14 +1540,14 @@ export function htmlEspaceAdmin({
     supprime: "Compte supprimé définitivement. Le journal garde seulement le rôle et la date de la demande.",
   }[succes] || "";
   const blocCode = succes === "comptoir" && codeComptoir
-    ? `<div class="succes code-comptoir" role="status"><p>Accès réinitialisé. Remettez ce code à la personne, en main propre ou au téléphone après vérification de son identité :</p>
+    ? `<div class="succes code-remis-bloc" role="status"><p>Accès réinitialisé. Remettez ce code à la personne, en main propre ou au téléphone après vérification de son identité :</p>
       <p class="code-remis"><strong>${echapper(codeComptoir)}</strong></p>
-      <p>Valable 24 h, une seule fois. Elle l’entre à <strong>Connexion → Mot de passe oublié → J’ai un code du comptoir</strong>, avec son identifiant. Ce code ne sera plus affiché.</p></div>`
+      <p>Valable 24 h, une seule fois. Elle l’entre à <strong>Connexion → Mot de passe oublié</strong>, avec son identifiant. Ce code ne sera plus affiché.</p></div>`
     : "";
   const alerte = texte ? `<p class="erreur" role="alert">${texte}</p>` : blocCode || (reussite ? `<p class="succes" role="status">${reussite}</p>` : "");
   let panneau = "";
   if (courant === "liens") panneau = panneauLiens({ liens, jeton: session.csrf, lienCree, maintenant });
-  else if (courant === "journal") panneau = panneauJournal({ journal, categorie });
+  else if (courant === "journal") panneau = panneauJournal({ journal, categorie, billets });
   else if (courant === "audit") panneau = panneauAudit(audit);
   else if (courant === "signalements") panneau = panneauSignalements(signalements, session.csrf);
   else if (courant === "reglages") panneau = panneauReglages({ reglages, jeton: session.csrf, cycle });

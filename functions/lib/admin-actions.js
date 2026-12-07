@@ -100,7 +100,7 @@ async function actionCompte(env, action, formulaire, deps = {}) {
         const fixe = await stockage.parId(id);
         await stockage.changerMotDePasse(id, { sel: fixe.sel, iterations: fixe.iterations, passe_hmac: `reinitialise:${crypto.randomUUID()}` });
         await noterCompte(env, id, "code_comptoir", auteur ? `Par ${auteur}` : "", maintenant);
-        await noterJournal(env, { auteur, categorie: "compte", evenement: "acces_reinitialise", sujet, detail: "Code de comptoir remis en personne" });
+        await noterJournal(env, { auteur, categorie: "compte", evenement: "acces_reinitialise", sujet, detail: "Code de réinitialisation remis en personne" });
         return { reinitialise: "comptoir", codeComptoir: code };
       }
       // Double authentification remise à zéro et sessions fermées ; le lien choisit le mot de passe.

@@ -79,7 +79,7 @@ export function validerDemande(champs) {
   const naissance = role === "membre"
     ? lireNaissance({ jour: champs.naissance_jour, mois: champs.naissance_mois, annee: champs.naissance_annee }, champs.aujourdhui)
     : role === "intervenant" && champs.age14 !== "oui"
-      ? { iso: "", erreur: "age" }
+      ? { iso: "", erreur: "case" }
       : { iso: "", erreur: "" };
   const motif = String(champs.motif ?? "").trim().replace(/\s+/g, " ");
   const empreinte = String(champs.empreinte ?? "").trim().toLowerCase();
