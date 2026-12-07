@@ -168,6 +168,40 @@ async function ouvrirAccueil(largeur, hauteur) {
   await contexte.close();
 }
 
+// Le « où » partout : liste de l’agenda, carte de l’accueil, et « Prochains rendez-vous » du dossier.
+{
+  const { contexte, page } = await ouvrir(1280, 900, "light", "#/membre/agenda");
+  const sansLieu = await page.locator(".agenda-liste .agenda-rangee:not(.agenda-rangee-echeance)").evaluateAll((els) => els.filter((el) => !el.querySelector(".agenda-ou")?.textContent.trim()).length);
+  verifier(sansLieu === 0, "agenda : chaque rendez-vous dit où");
+  await contexte.close();
+}
+{
+  const contexte = await navigateur.newContext({ viewport: { width: 1280, height: 700 } });
+  const page = await contexte.newPage();
+  page.on("pageerror", (erreur) => { echecs += 1; console.log("ERREUR DE PAGE", erreur.message); });
+  await page.goto(`${ORIGINE}/index.html#/intervenant/personnes/mathieu`);
+  await page.waitForSelector("#prochains-rdv");
+  await page.waitForTimeout(300);
+  verifier(await page.locator(".zone-rendez-vous .liste-claire").count() === 0, "dossier : plus de liste à puces pour les rendez-vous");
+  verifier(await page.locator("#prochains-rdv [data-apercu-groupe] h3").count() >= 2, "dossier : un groupe par jour");
+  const lignes = page.locator("#prochains-rdv .agenda-rangee");
+  const total = await lignes.count();
+  const ou = await lignes.evaluateAll((els) => els.map((el) => [el.querySelector(".agenda-heure")?.textContent.trim(), el.querySelector(".agenda-ou")?.textContent.trim()]));
+  verifier(total >= 4 && ou.every(([heure, lieu]) => heure && lieu), `dossier : chaque ligne a l’heure et le lieu (${ou.map((x) => x.join(" · ")).join(" | ")})`);
+  const visibles = await page.locator("#prochains-rdv .agenda-rangee:visible").count();
+  const plus = page.locator("#prochains-rdv-plus");
+  verifier(visibles < total && await plus.isVisible(), `dossier 1280 × 700 : ${visibles} sur ${total}, puis « Voir plus »`);
+  await plus.click();
+  await page.waitForTimeout(150);
+  verifier(await page.locator("#prochains-rdv .agenda-rangee:visible").count() === total, "dossier : « Voir plus » déplie la liste sur place");
+  verifier(await page.locator("#prochains-rdv-plus").innerText() === "Voir moins" && await page.evaluate(() => document.activeElement?.id) === "prochains-rdv-plus", "dossier : « Voir moins », le focus reste sur le bouton");
+  await page.locator("#prochains-rdv .agenda-rangee").nth(1).click();
+  await page.waitForSelector("#agenda-fenetre[open]");
+  verifier(/agenda$/.test(page.url()) && await page.locator("#agenda-fenetre .agenda-faits").count() === 1, "dossier : une ligne ouvre la fiche dans l’agenda");
+  verifier(/Où/.test(await page.locator("#agenda-fenetre .agenda-faits").innerText()), "fiche : la ligne « Où » est là");
+  await contexte.close();
+}
+
 await navigateur.close();
 serveur.close();
 if (echecs) {

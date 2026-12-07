@@ -5,6 +5,7 @@
 import "./journal-bogue-demarrage.js";
 import { ameliorerSelects } from "./select-materiel.js";
 import { brancherFeuilles } from "./feuille.js";
+import { ouEvenement } from "./lieu-texte.js";
 import { placerMaconnerie, surveillerMaconnerie } from "./maconnerie.js";
 import {
   MODES_AGENDA,
@@ -13,6 +14,7 @@ import {
   htmlListeAgenda,
   htmlModesAgenda,
   htmlNavAgenda,
+  htmlProchainsAgenda,
   htmlSemaineAgenda,
   htmlGenre,
   idRangee,
@@ -239,6 +241,7 @@ import {
 import { htmlReglageSources, htmlSourcesDocument } from "./sources-mention.js";
 import {
   ajusterApercu,
+  ajusterDebordement,
   appliquerFiltreCalendrier,
   etatCalendrierInitial,
   heureActuelle,
@@ -443,6 +446,7 @@ let perteAConfirmer = null;
 let filtreBillet = "tous";
 let filtreDocument = "tous";
 let agenda = { mois: "", jour: "", evenement: "", personne: "", mode: "liste", fenetre: null };
+let ficheAOuvrir = "";
 let dossierPrecedent = "";
 let apercuCal = etatCalendrierInitial();
 let courrielUi = { dossier: "reception", recherche: "", composition: null, gestion: null };
@@ -1812,19 +1816,42 @@ function zoneAFaire(personne) {
   </section>`;
 }
 
+// « Prochains rendez-vous » du dossier : même liste que l’agenda (groupes par jour ; heure, titre, lieu).
+const prochainsTout = new Set();
+
 function zoneRendezVous(personne) {
   if (!autorise(personne, "agenda")) return "";
-  const prochains = (personne.rendezvous || [])
-    .filter((rdv) => rdv.date >= scenario.aujourdhui && rendezVousVisible(personne, rdv))
-    .sort((a, b) => `${a.date}T${a.heure}`.localeCompare(`${b.date}T${b.heure}`));
-  const liste = prochains.length
-    ? `<ul class="liste-claire">${prochains.map((rdv) => `<li>${echapper(rdv.objet)} <span class="meta">${echapper(formaterAvecArticle(rdv.date, rdv.heure))}</span></li>`).join("")}</ul>`
-    : "<p>Aucun rendez-vous partagé à venir.</p>";
+  const prochains = evenementsAgenda(personne).filter((evenement) => {
+    if (evenement.type !== "rendez-vous" || evenement.date < scenario.aujourdhui) return false;
+    return rendezVousVisible(personne, personne.rendezvous?.find((rdv) => rdv.id === evenement.id));
+  });
+  const liste = htmlProchainsAgenda({
+    evenements: prochains,
+    reference: scenario.aujourdhui,
+    icone,
+    id: "prochains-rdv",
+    tout: prochainsTout.has(personne.id),
+    href: () => lienDossier(personne, "agenda"),
+    vide: "Aucun rendez-vous partagé à venir.",
+  }).replace(/<a class="agenda-rangee([^"]*)" id="agenda-ev-([\w-]+)-apercu"/g, (tout, classes, id) => `${tout} data-agenda-suivre="${id}"`);
   return `<section class="zone-usager zone-rendez-vous" aria-labelledby="zone-rendez-vous">
     <h2 id="zone-rendez-vous">Prochains rendez-vous</h2>
     ${liste}
     <div class="actions"><a class="btn primary" href="${lienDossier(personne, "agenda")}">Voir l’agenda</a></div>
   </section>`;
+}
+
+function ajusterProchainsDossier() {
+  const liste = document.getElementById("prochains-rdv");
+  if (!liste) return;
+  ajusterDebordement(document, {
+    carte: liste.closest(".zone-rendez-vous"),
+    lignes: [...liste.querySelectorAll(".agenda-rangees > li")],
+    groupes: [...liste.querySelectorAll("[data-apercu-groupe]")],
+    bouton: document.getElementById("prochains-rdv-plus"),
+    tout: liste.dataset.tout === "1",
+    minimum: 3,
+  });
 }
 
 // Relance d’un accès expiré : le formulaire « Demander un consentement », prérempli, sans nouveau parcours.
@@ -2153,7 +2180,7 @@ function resumeCoupOeil(personne) {
   const prochain = prochainRendezVous(personne);
   const piece = (personne.documents || []).find((document) => document.validite === "bientot" || document.validite === "expire");
   const rdv = prochain
-    ? `${prochain.objet}, ${formaterAvecArticle(prochain.date, prochain.heure)}`
+    ? [`${prochain.objet}, ${formaterAvecArticle(prochain.date, prochain.heure)}`, ouEvenement(prochain, { court: true })].filter(Boolean).join(" · ")
     : "Aucun rendez-vous à venir";
   return `<section class="panel coup-oeil" aria-label="Résumé"><h2>En un coup d’œil</h2><ul class="coup-oeil-liste"><li>Prochain rendez-vous : ${echapper(rdv)}</li><li>${phraseEnveloppes(enveloppesARetirer(personne).length)}</li><li>Pièce qui expire bientôt : ${piece ? echapper(piece.nom) : "Aucune"}</li><li>Accès actif</li></ul></section>`;
 }
@@ -2566,7 +2593,7 @@ function carteEvenement(evenement, role, { fenetre = false } = {}) {
     <dl class="agenda-faits" data-prive>
       ${ligne("Quand", `${echapper(quand)}${evenement.duree ? ` · ${evenement.duree} min` : ""}`)}
       ${ligne("Avec", `${echapper(evenement.organisme)}${service}`)}
-      ${ligne("Où", evenement.lieu ? echapper(evenement.lieu) : "")}
+      ${ligne("Où", echapper(ouEvenement(evenement)))}
       ${ligne("Rappels", echapper(rappels))}
     </dl>
     ${htmlVisio(evenement)}
@@ -2671,6 +2698,7 @@ function vueAgendaIntervenant(cible) {
 /** Accueil : la carte Calendrier ne fait pas défiler la page sur ordinateur et tablette. */
 function ajusterCalendrierAccueil() {
   ajusterApercu(document, { actif: !window.matchMedia(MEDIA_PETIT_ECRAN).matches });
+  ajusterProchainsDossier();
 }
 
 function routeAgenda(route = lireRoute()) {
@@ -3649,7 +3677,14 @@ function afficher(options = {}) {
   reprendreSaisies();
   ameliorerSelects(document.getElementById("admin-main"));
   placerMaconnerie(document.getElementById("admin-main"));
-  peindreFenetreAgenda();
+  if (ficheAOuvrir && routeAgenda()) {
+    const id = ficheAOuvrir;
+    ficheAOuvrir = "";
+    ouvrirFenetreAgenda({ type: "evenement", id });
+  } else {
+    ficheAOuvrir = "";
+    peindreFenetreAgenda();
+  }
   ajusterCalendrierAccueil();
   journaliserLectures(route);
   document.body.dataset.canal = route.role === "membre" && route.vue === "messages" ? (route.sous || "courriel") : "";
@@ -4356,6 +4391,27 @@ function gererCalendrier(event) {
     const idDetail = detail.dataset.calDetail;
     apercuCal = appliquerFiltreCalendrier(apercuCal, { type: "detail", id: idDetail });
     afficher({ focus: apercuCal.detail ? `cal-detail-${idDetail}` : `cal-rdv-${idDetail}` });
+    return true;
+  }
+  const plusApercu = event.target.closest("[data-apercu-plus]");
+  if (plusApercu) {
+    const id = lireRoute().id;
+    if (prochainsTout.has(id)) prochainsTout.delete(id);
+    else prochainsTout.add(id);
+    afficher({ focus: plusApercu.id });
+    return true;
+  }
+  const suivre = event.target.closest("[data-agenda-suivre]");
+  if (suivre) {
+    // La ligne mène à l’agenda et y ouvre la fiche du rendez-vous.
+    const evenement = evenementsAgenda(trouverPersonne(personnes, lireRoute().id) || {}).find((item) => idRangee(item) === `agenda-ev-${suivre.dataset.agendaSuivre}`);
+    if (evenement) {
+      agenda.mode = "liste";
+      agenda.jour = evenement.date;
+      agenda.mois = evenement.date.slice(0, 7);
+      agenda.evenement = evenement.id;
+      ficheAOuvrir = evenement.id;
+    }
     return true;
   }
   if (event.target.closest("[data-cal-plus]")) {

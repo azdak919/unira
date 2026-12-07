@@ -6,6 +6,9 @@
 import { echapper, formaterHeure } from "./texte.js";
 import { CHOIX, choixRappels, htmlCases } from "./choix.js";
 import { SANS_GESTIONNAIRE } from "./gestionnaires.js";
+import { lieuCourt, ouEvenement } from "./lieu-texte.js";
+
+export { lieuCourt };
 
 const JOURS_LONGS = ["dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"];
 const JOURS_COURTS = ["dim.", "lun.", "mar.", "mer.", "jeu.", "ven.", "sam."];
@@ -84,18 +87,12 @@ export function elementsApercu(evenements) {
     heure: evenement.heure || "",
     objet: evenement.objet || evenement.titre || "",
     lieu: evenement.lieu || "",
+    visio: evenement.visio || "",
     organisme: evenement.organisme || "",
     service: evenement.service || "",
     statut: evenement.type === "echeance" ? "" : evenement.statut,
     documentId: evenement.documentId || "",
   }));
-}
-
-export function lieuCourt(lieu) {
-  const texte = String(lieu || "").split(",")[0].trim();
-  if (texte.length <= 36) return texte;
-  const coupe = texte.slice(0, 36).replace(/\s+\S*$/, "").replace(/[.,;:]+$/, "");
-  return `${coupe}…`;
 }
 
 export function destinationRendezVous(rdv) {
@@ -155,7 +152,7 @@ function titreGroupe(iso, aujourdhui) {
 
 function ligneRendezVous(rdv, aujourdhui, ouvert) {
   const heure = rdv.heure ? formaterHeure(rdv.heure) : "";
-  const lieu = lieuCourt(rdv.lieu);
+  const lieu = ouEvenement(rdv, { court: true });
   const passe = rdv.date < aujourdhui ? " passe" : "";
   const destination = destinationRendezVous(rdv);
   const attrs = destination.jour
@@ -164,7 +161,7 @@ function ligneRendezVous(rdv, aujourdhui, ouvert) {
   const statut = STATUTS[rdv.statut] || "";
   const detail = ouvert
     ? `<div class="calendrier-detail" id="cal-detail-${echapper(rdv.id)}">
-        ${rdv.lieu ? `<p>${echapper(rdv.lieu)}</p>` : ""}
+        ${ouEvenement(rdv) ? `<p>${echapper(ouEvenement(rdv))}</p>` : ""}
         <p class="calendrier-meta"><span>${echapper([rdv.organisme, rdv.service].filter(Boolean).join(" · "))}</span>${statut ? `<span class="pill ${rdv.statut === "confirme" ? "pill-repondue" : "pill-recue"}">${echapper(statut)}</span>` : ""}</p>
         <p><a href="${echapper(destination.href)}"${attrs}>${echapper(destination.libelle)}</a></p>
       </div>`
@@ -269,30 +266,22 @@ export function htmlCalendrierApercu({ rendezvous, evenements, aujourdhui, etat,
 }
 
 /**
- * Ordinateur et tablette : on cache les dernières lignes tant que la page défile ou que la carte
- * dépasse l’écran, en gardant au moins NOMBRE_APERCU lignes. « Voir plus » montre combien il en reste.
- * Téléphone (actif = false) ou liste dépliée : tout est visible.
+ * Cache les dernières lignes d’une liste tant qu’elle ferait défiler la page, et montre « Voir plus (N) ».
+ * `contenu` : le bloc dont le bas compte (sans lui, seul le bas de `carte` compte).
+ * Si la page défile même avec le minimum, ce n’est pas la liste : seul le bas de `carte` compte alors.
+ * Une ligne dépliée par l’usager reste visible.
  */
-export function ajusterApercu(doc, { actif = true, marge = 16 } = {}) {
-  const carte = doc.getElementById("calendrier-apercu");
-  const groupes = carte?.querySelector(".calendrier-groupes");
-  const bouton = carte?.querySelector("[data-cal-plus]");
-  if (!carte || !groupes) return 0;
-  const lignes = [...groupes.querySelectorAll(".calendrier-liste > li")];
+export function ajusterDebordement(doc, { carte, lignes, groupes = [], bouton, contenu = null, tout = false, actif = true, minimum = NOMBRE_APERCU, marge = 16 }) {
   const montrer = () => {
-    for (const groupe of groupes.querySelectorAll(".calendrier-groupe")) {
-      groupe.hidden = ![...groupe.querySelectorAll(".calendrier-liste > li")].some((li) => !li.hidden);
-    }
+    for (const groupe of groupes) groupe.hidden = ![...groupe.querySelectorAll("li")].some((li) => !li.hidden);
   };
   for (const ligne of lignes) ligne.hidden = false;
   montrer();
-  if (!bouton) return 0;
-  const tout = groupes.dataset.calTout === "1";
+  if (!bouton || !carte) return 0;
   const vue = doc.defaultView;
-  // Bas du contenu de la page (la barre latérale ne compte pas), mesuré depuis le haut de la page.
+  // Bas mesuré depuis le haut de la page (la barre latérale ne compte pas).
   const decalage = () => (vue.scrollY || 0) + (doc.querySelector(".admin-cadre")?.scrollTop || 0) + (doc.getElementById("admin-main")?.scrollTop || 0);
   const bas = (el) => el.getBoundingClientRect().bottom + decalage();
-  const contenu = carte.closest(".accueil-grille");
   const basContenu = () => (contenu ? Math.max(...[...contenu.children].filter((el) => el.getClientRects().length).map(bas)) : bas(carte));
   const limite = vue.innerHeight - marge;
   const pageDefile = () => basContenu() > limite;
@@ -300,16 +289,14 @@ export function ajusterApercu(doc, { actif = true, marge = 16 } = {}) {
   let caches = 0;
   if (actif && !tout) {
     bouton.hidden = false;
-    // Si la page défile même avec le minimum, ce n’est pas la carte : seul son bas compte alors.
-    lignes.forEach((ligne, i) => { ligne.hidden = i >= NOMBRE_APERCU; });
+    lignes.forEach((ligne, i) => { ligne.hidden = i >= minimum; });
     montrer();
     const defileQuandMeme = pageDefile();
     for (const ligne of lignes) ligne.hidden = false;
     montrer();
     const trop = () => (defileQuandMeme ? carteDepasse() : pageDefile() || carteDepasse());
     let visibles = lignes.length;
-    // Une ligne dépliée par l’usager reste visible.
-    while (visibles > NOMBRE_APERCU && trop() && !lignes[visibles - 1].querySelector("[aria-expanded='true']")) {
+    while (visibles > minimum && trop() && !lignes[visibles - 1].querySelector("[aria-expanded='true']")) {
       visibles -= 1;
       lignes[visibles].hidden = true;
       caches += 1;
@@ -319,4 +306,21 @@ export function ajusterApercu(doc, { actif = true, marge = 16 } = {}) {
   bouton.hidden = !tout && caches === 0;
   if (!tout) bouton.textContent = `Voir plus (${caches})`;
   return caches;
+}
+
+/** Carte Calendrier de l’accueil. */
+export function ajusterApercu(doc, { actif = true, marge = 16 } = {}) {
+  const carte = doc.getElementById("calendrier-apercu");
+  const groupes = carte?.querySelector(".calendrier-groupes");
+  if (!carte || !groupes) return 0;
+  return ajusterDebordement(doc, {
+    carte,
+    lignes: [...groupes.querySelectorAll(".calendrier-liste > li")],
+    groupes: [...groupes.querySelectorAll(".calendrier-groupe")],
+    bouton: carte.querySelector("[data-cal-plus]"),
+    contenu: carte.closest(".accueil-grille"),
+    tout: groupes.dataset.calTout === "1",
+    actif,
+    marge,
+  });
 }

@@ -83,7 +83,7 @@ test("une ligne ouvre la fiche, et le lieu n’est pas répété", () => {
   const html = htmlRangee({ id: "x", type: "rendez-vous", date: AUJ, heure: "09:15", titre: "Clinique", organisme: "CLSC", lieu: "CLSC, local 2" }, { icone });
   assert.match(html, /data-agenda-ouvrir="x"/);
   assert.match(html, /9\u00a0h\u00a015/);
-  assert.match(html, /<span class="meta" data-prive>CLSC, local 2<\/span>/);
+  assert.match(html, /<span class="meta agenda-ou" data-prive>CLSC, local 2<\/span>/);
   assert.match(htmlRangee({ id: "e", type: "echeance", date: AUJ, heure: "", titre: "Carte", organisme: "", lieu: "" }, { icone }), /Toute la journée/);
 });
 
