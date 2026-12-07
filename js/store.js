@@ -19,7 +19,7 @@ import {
   trouverIntervenant,
 } from "./acces-modules.js";
 import { ajouterEntree, sceller } from "./journal-acces.js";
-import { aLOrganisme, formaterDateLongue } from "./texte.js";
+import { aLOrganisme, formaterDateLongue, formaterHeure } from "./texte.js";
 import { genererPdfConsentement } from "./pdf-consentement.js";
 import {
   REGLAGES_CYCLE_DEFAUT,
@@ -1008,8 +1008,7 @@ function calculerStatutDemarche(demarche) {
 }
 
 function heureLisible(heure) {
-  const [heures, minutes] = String(heure).split(":");
-  return `${Number(heures)}\u00a0h\u00a0${minutes}`;
+  return formaterHeure(heure);
 }
 
 export const STATUTS_DEMARCHE = {
@@ -1352,7 +1351,7 @@ export function preparerRenouvellement(personnes, personneId, documentId, moment
       objet: "Rappel de renouvellement",
       date: moment.date,
       heure: moment.heure,
-      texte: `Rappel : renouvellement de ${document.nom}, le ${dateRdv} à 10 h 00.`,
+      texte: `Rappel : renouvellement de ${document.nom}, le ${dateRdv} à 10 h.`,
       envoye: true,
       marque,
     });

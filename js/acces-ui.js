@@ -2,7 +2,7 @@
    Écran Accès : une carte par intervenant nommé, des modules, et le journal des accès.
    Aucun texte explicatif : l’intervenant, l’organisme, les modules, la durée, une action. */
 
-import { echapper, formaterJusqua, formaterMoment } from "./texte.js";
+import { echapper, formaterAvecArticle, formaterJusqua, formaterMoment } from "./texte.js";
 import { IDS_MODULES, MODULES_ACCES, etatEcheance, libelleEquipe, libelleModule, modulesDeAcces, symboleModule } from "./acces-modules.js";
 import { ACTIONS_JOURNAL, entreesJournal, intervenantsDuJournal, lireJournalBrut, verifierJournal } from "./journal-acces.js";
 import { SANS_GESTIONNAIRE } from "./gestionnaires.js";
@@ -29,8 +29,8 @@ export function htmlModules(modules, icone, retrait = null) {
 export function dureeAcces(acces) {
   if (acces.statut === "actif") return acces.dateFin ? formaterJusqua(acces.dateFin).replace(/^./, (c) => c.toLocaleUpperCase("fr-CA")) : "";
   if (acces.statut === "en-attente" || acces.statut === "a-signer") return acces.duree || "";
-  if (acces.dateActivation && acces.dateFin) return `Du ${formaterMoment(acces.dateActivation)} au ${formaterMoment(acces.dateFin)}`;
-  if (acces.dateFin) return `Terminé ${formaterMoment(acces.dateFin)}`;
+  // Un seul format : « Jusqu’au mar. 30 nov. 2027 », « Expiré le sam. 21 nov. », « Terminé le … ».
+  if (acces.dateFin) return `${acces.motif === "expire" ? "Expiré" : "Terminé"} ${formaterAvecArticle(acces.dateFin)}`;
   return "";
 }
 
@@ -75,10 +75,11 @@ export function htmlCarteAccesMembre(acces, personne, { icone, piece = "", aujou
       ? `<a class="btn primary acces-bouton" href="#/membre/acces/renouveler/${echapper(acces.id)}">Renouveler</a>`
       : "";
     actions = `${renouveler}<button type="button" class="btn acces-bouton" data-acces-action="retirer" ${base}>Tout retirer</button>`;
-  } else if (etatEcheance(acces, aujourdhui) === "expire") {
-    actions = "";
   } else {
-    actions = `<button type="button" class="btn primary acces-bouton" data-acces-action="reactiver" ${base}>Redonner l’accès</button>`;
+    const action = etatEcheance(acces, aujourdhui) === "expire"
+      ? ""
+      : `<button type="button" class="btn btn-discret acces-bouton" data-acces-action="reactiver" ${base}>Redonner l’accès</button>`;
+    return htmlCartePassee(acces, action);
   }
   const lien = acces.statut === "actif" ? lienJournal(acces, icone) : "";
   return `<article class="panel demande-carte acces-carte acces-carte-modules" id="acces-${echapper(acces.id)}" data-statut="${echapper(acces.statut)}">
@@ -105,14 +106,26 @@ export function htmlCarteDemandeElement(demande, { icone }) {
   </article>`;
 }
 
+/** Accès passé ou expiré : une ligne d’historique, sans la liste des modules. */
+export function htmlCartePassee(acces, actions = "") {
+  const modules = modulesDeAcces(acces).map((id) => libelleModule(id)).join(", ");
+  const ligne = [modules, dureeAcces(acces)].filter(Boolean).join(" · ");
+  return `<article class="panel acces-carte acces-carte-passee" id="acces-${echapper(acces.id)}" data-statut="${echapper(acces.statut)}">
+    <div class="acces-passee-texte"><h3>${echapper(qui(acces))}</h3><p class="meta acces-duree">${echapper(ligne)}</p></div>
+    ${actions ? `<div class="actions">${actions}</div>` : ""}
+  </article>`;
+}
+
 /** Carte de l’intervenant, dans le bloc de l’usager : le demandeur, les modules, l’état. */
 export function htmlCarteAccesIntervenant(acces, { icone, actions = "", aujourdhui = "" }) {
+  if (acces.statut === "inactif") return htmlCartePassee(acces, actions);
   const modules = modulesDeAcces(acces);
-  const equipe = acces.parEquipe && acces.organisme && !acces.equipeSoins ? libelleEquipe(acces.organisme) : "";
+  const equipe = acces.parEquipe && acces.organisme && !acces.equipeSoins ? `<p class="meta acces-equipe">Avec toute l’${echapper(libelleEquipe(acces.organisme).replace(/^É/, "é"))}</p>` : "";
   return `<article class="panel demande-carte acces-carte acces-carte-modules acces-carte-intervenant" id="acces-${echapper(acces.id)}" data-statut="${echapper(acces.statut)}">
     ${enTete(qui(acces), acces.intervenantRole, acces.organisme)}
     ${htmlModules(modules, icone)}
-    ${ligneDuree(acces, aujourdhui, equipe)}
+    ${ligneDuree(acces, aujourdhui)}
+    ${equipe}
     ${actions ? `<div class="actions">${actions}</div>` : ""}
   </article>`;
 }

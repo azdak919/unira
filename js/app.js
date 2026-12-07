@@ -326,6 +326,7 @@ import {
 import {
   appliquerModele,
   basculerTypeComposer,
+  montrerDetailComposer,
   htmlAttenteIntervenant,
   htmlCartes,
   htmlComposer,
@@ -376,6 +377,7 @@ const ICONES = {
   alerte: '<path d="M12 4 3 19h18z"/><path d="M12 10v4M12 16h.01"/>',
   organisme: '<path d="M5 21V4h9v17"/><path d="M14 9h5v12"/><path d="M3 21h18"/><path d="M8 8h3M8 12h3M8 16h3"/>',
   fermer: '<path d="M6 6l12 12M18 6 6 18"/>',
+  "visibilite-off": '<path d="M3 3l18 18"/><path d="M10.6 6.1A9.8 9.8 0 0 1 12 6c5 0 8.5 4 9.5 6a12 12 0 0 1-2.6 3.4M6.4 7.6A12.6 12.6 0 0 0 2.5 12c1 2 4.5 6 9.5 6a9.6 9.6 0 0 0 4.2-1"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/>',
   ajouter: '<path d="M12 6v12M6 12h12"/>',
   precedent: '<path d="M15 5l-7 7 7 7"/>',
   suivant: '<path d="M9 5l7 7-7 7"/>',
@@ -687,19 +689,19 @@ function boutonsAcces(acces, personneId, role) {
       return `<button type="button" class="btn primary acces-bouton" data-acces-action="autoriser" ${base}>Accepter</button><button type="button" class="btn acces-bouton" data-acces-action="refuser" ${base}>Refuser</button>`;
     }
     if (etatEcheance(acces, scenario.aujourdhui) === "expire") return "";
-    return `<button type="button" class="btn primary acces-bouton" data-acces-action="reactiver" ${base}>Redonner l’accès</button>`;
+    return `<button type="button" class="btn btn-discret acces-bouton" data-acces-action="reactiver" ${base}>Redonner l’accès</button>`;
   }
   if (acces.statut === "actif" && (acces.equipeSoins || acces.elements || acces.consentement)) {
-    return `<button type="button" class="btn acces-bouton" data-acces-action="retirer-equipe" ${base}>Me retirer cet accès</button>`;
+    return `<button type="button" class="btn btn-discret acces-bouton" data-acces-action="retirer-equipe" ${base}>Me retirer cet accès</button>`;
   }
   if (acces.statut === "en-attente") {
     return `<button type="button" class="btn acces-bouton" data-acces-action="annuler" ${base}>Annuler la demande</button>`;
   }
   if (etatEcheance(acces, scenario.aujourdhui) === "expire") {
-    return `<button type="button" class="btn primary acces-bouton" data-relancer-acces="${echapper(acces.id)}" data-personne="${echapper(personneId)}">Relancer</button>`;
+    return `<button type="button" class="btn btn-discret acces-bouton" data-relancer-acces="${echapper(acces.id)}" data-personne="${echapper(personneId)}">Demander l’accès</button>`;
   }
   if (acces.statut === "inactif") {
-    return `<button type="button" class="btn primary acces-bouton" data-acces-action="demander" ${base}>Demander l’accès</button>`;
+    return `<button type="button" class="btn btn-discret acces-bouton" data-acces-action="demander" ${base}>Demander l’accès</button>`;
   }
   return "";
 }
@@ -858,7 +860,7 @@ function vueAccesMembre(personne) {
     ...comptes.attente.map((acces) => carteAcces(acces, personne, "membre")),
   ].join("") + htmlDemandes(personne, "", icone) + questionsEnAttente(personne).map((question) => htmlQuestionMembre(question, personne)).join("");
   const blocDecider = aDecider
-    ? `<section class="section acces-section" id="a-decider"><h2>À décider</h2><div class="pile acces-liste cartes-maconnerie">${aDecider}</div></section>`
+    ? `<section class="section acces-section" id="a-decider"><h2>Choix à faire</h2><div class="pile acces-liste cartes-maconnerie">${aDecider}</div></section>`
     : "";
   const actifs = [...comptes.actifs, ...(comptes.expires || [])].map((acces) => carteAcces(acces, personne, "membre")).join("");
   const quiVoit = `<section class="section acces-section" id="qui-voit-quoi-resume"><h2>Qui voit quoi</h2><div class="pile acces-liste cartes-maconnerie">${actifs || `<p class="empty-state">Aucun accès en cours.</p>`}</div>${actifs ? barreRetrait() : ""}</section>`;
@@ -903,9 +905,9 @@ function vueAccesIntervenant(personne) {
   const passes = cartes(comptes.inactifs);
   const corps = !enAttente && !actifs && !expires && !passes
     ? `<p class="empty-state">Aucun accès pour le moment.</p>`
-    : `${enAttente ? `<h2>En attente</h2><div class="pile acces-liste cartes-maconnerie">${enAttente}</div>` : ""}
-      ${actifs ? `<h2>En cours</h2><div class="pile acces-liste cartes-maconnerie">${actifs}</div>` : ""}
-      ${expires ? `<h2>Expirés</h2><div class="pile acces-liste cartes-maconnerie">${expires}</div>` : ""}
+    : `${enAttente ? sectionAcces("En attente", enAttente, "") : ""}
+      ${actifs ? sectionAcces("En cours", actifs, "") : ""}
+      ${expires ? sectionAcces("Expirés", expires, "", true) : ""}
       ${passes ? `<details class="replie"><summary>Accès passés</summary><div class="replie-corps"><div class="pile acces-liste cartes-maconnerie">${passes}</div></div></details>` : ""}`;
   return `<section class="panel acces-usager">${corps}</section>`;
 }
@@ -957,18 +959,19 @@ function banniereADecider(personne) {
   const total = nombreADecider(personne);
   if (!total) return "";
   const aSigner = classerAcces(personne).aSigner || [];
-  const questions = questionsEnAttente(personne).length;
-  // Seulement des questions du parcours : on va droit au parcours, où elles sont en tête.
+  // Les questions de l’équipe se répondent ici même ; le reste (accès, signatures) s’ouvre dans Accès.
+  const questions = questionsEnAttente(personne);
+  const autres = total - questions.length;
   const cibleAcces = moduleActif("acces", reglagesDemo);
-  const cibleParcours = moduleActif("parcours", reglagesDemo);
-  const cible = total === 1 && aSigner.length === 1 && cibleAcces ? `#/membre/acces/signer/${echapper(aSigner[0].id)}`
-    : questions === total && cibleParcours ? "#/membre/parcours"
+  const cible = autres === 1 && aSigner.length === 1 && cibleAcces ? `#/membre/acces/signer/${echapper(aSigner[0].id)}`
     : cibleAcces ? "#/membre/acces"
-    : cibleParcours ? "#/membre/parcours"
     : "#/membre/accueil";
+  const lien = autres ? `<div class="actions"><a class="btn primary" href="${cible}">Voir et décider</a></div>` : "";
+  const cartes = questions.length ? `<div class="pile a-decider-questions">${questions.map((question) => htmlQuestionMembre(question, personne)).join("")}</div>` : "";
   return `<section class="panel a-decider" aria-labelledby="a-decider-titre">
     <h2 id="a-decider-titre">${total === 1 ? "1 choix à faire" : `${total} choix à faire`}</h2>
-    <div class="actions"><a class="btn primary" href="${cible}">Voir et décider</a></div>
+    ${cartes}
+    ${lien}
   </section>`;
 }
 
@@ -1706,16 +1709,19 @@ function vueParcoursIntervenant(personne) {
       ${htmlCartes(personne, { role: "intervenant", personneId: personne.id, prenom: personne.prenom, mentionsSources: mentionsSourcesActuelles() })}
       ${htmlLegende("intervenant")}
     </section>
-    <div class="parcours-duo">
-      <section class="section parcours-section" aria-labelledby="parcours-questions-titre">
-        <h2 id="parcours-questions-titre">Poser une question à ${echapper(personne.prenom)}</h2>
-        ${htmlComposer(personne)}
-        ${attente ? `<div class="panel parcours-envoyees"><h3>En attente de réponse</h3>${attente}</div>` : ""}
-      </section>
-      <section class="section parcours-section" aria-labelledby="parcours-qr-titre">
-        <h2 id="parcours-qr-titre">Questions et réponses</h2>
-        <div class="panel">${htmlHistoriqueQuestions(personne, { role: "intervenant" })}</div>
-      </section>
+    <div class="zone-equipe" role="region" aria-labelledby="zone-equipe-mention">
+      <p class="zone-equipe-mention" id="zone-equipe-mention">${icone("visibilite-off")}<span>Réservé à l’équipe</span></p>
+      <div class="parcours-duo">
+        <section class="section parcours-section" aria-labelledby="parcours-questions-titre">
+          <h2 id="parcours-questions-titre">Poser une question à ${echapper(personne.prenom)}</h2>
+          ${htmlComposer(personne)}
+          ${attente ? `<div class="panel parcours-envoyees"><h3>En attente de réponse</h3>${attente}</div>` : ""}
+        </section>
+        <section class="section parcours-section" aria-labelledby="parcours-qr-titre">
+          <h2 id="parcours-qr-titre">Questions et réponses</h2>
+          <div class="panel">${htmlHistoriqueQuestions(personne, { role: "intervenant", organisme: scenario.organisme.nom })}</div>
+        </section>
+      </div>
     </div>
     <section class="section parcours-section" aria-labelledby="parcours-frise-titre">
       <h2 id="parcours-frise-titre">Ce qui a changé</h2>
@@ -1770,7 +1776,7 @@ function elementsAFaire(personne) {
     items.push({ texte: "Un formulaire de consentement attend une signature.", recueil: true });
   }
   if (personne.recuperation && personne.recuperation.etat !== "confirmee") {
-    items.push({ texte: "Récupération à double clé en cours", href: "#zone-conformite" });
+    items.push({ texte: "Récupération d’accès en cours", href: "#zone-conformite" });
   }
   const etat = etatCompte(personne);
   if (etat.rappel && etat.dateDesactivation) {
@@ -5053,13 +5059,20 @@ function onClic(event) {
     return;
   }
   if (event.target.closest("#admin-main") && clicDemarche(event)) return;
+  const modifierQuestion = event.target.closest("[data-parcours-modifier]");
+  if (modifierQuestion) {
+    const form = modifierQuestion.closest("form");
+    montrerDetailComposer(form, true);
+    form?.elements.namedItem("titre")?.focus();
+    return;
+  }
   const decliner = event.target.closest("[data-parcours-decliner]");
   if (decliner) {
     const resultat = declinerQuestion(personnes, scenario.membreDemo, decliner.dataset.parcoursDecliner, momentDemo(scenario));
     if (resultat.ok) {
       sauvegarder();
       afficher({ focus: "titre" });
-      toast("C’est noté. Personne ne vous le redemandera sans raison.");
+      toast("C’est noté.");
     }
     return;
   }
@@ -6035,13 +6048,14 @@ function envoyerParcours(form, donnees, moment) {
       contexte: donnees.get("contexte"),
     }, moment, auteurIntervenant());
     if (!resultat.ok) {
+      montrerDetailComposer(form, true);
       erreur(resultat.erreur, resultat.erreur === "options" ? "#parcours-options" : "#parcours-titre");
       return;
     }
     sauvegarder();
     const personne = trouverPersonne(personnes, personneId);
     afficher({ focus: "parcours-questions-titre" });
-    toast(`Question envoyée à ${personne?.prenom || "la personne"}. Elle est dans ses choix à faire.`);
+    toast(`Question envoyée à ${personne?.prenom || "la personne"}, dans ses choix à faire.`);
     return;
   }
   if (action === "parcours-proposer") {
@@ -6078,7 +6092,7 @@ function envoyerParcours(form, donnees, moment) {
     }
     sauvegarder();
     afficher({ focus: "titre" });
-    toast(resultat.repere ? `Réponse envoyée. Votre parcours est à jour : « ${stadeParcours(resultat.repere.stade).nom} ».` : "Réponse envoyée. Elle est gardée dans votre dossier.");
+    toast(resultat.repere ? `Réponse envoyée. Parcours à jour : « ${stadeParcours(resultat.repere.stade).nom} ».` : "Réponse envoyée.");
     return;
   }
   if (action === "parcours-placer") {

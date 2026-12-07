@@ -64,10 +64,10 @@ test("les modules sont ceux de la navigation du site, dans l’ordre", () => {
 });
 
 test("le libellé de l’équipe suit le nom de l’organisme", () => {
-  assert.equal(libelleEquipe("Clinique du Quai"), "Équipe de Clinique du Quai");
-  assert.equal(libelleEquipe("Aide juridique de Québec"), "Équipe d’Aide juridique de Québec");
-  assert.equal(libelleEquipe("Office municipal d’habitation de Québec"), "Équipe d’Office municipal d’habitation de Québec");
-  assert.equal(libelleEquipe("Maison des Berges"), "Équipe de Maison des Berges");
+  assert.equal(libelleEquipe("Clinique du Quai"), "Équipe de la Clinique du Quai");
+  assert.equal(libelleEquipe("Aide juridique de Québec"), "Équipe de l’Aide juridique de Québec");
+  assert.equal(libelleEquipe("Office municipal d’habitation de Québec"), "Équipe de l’Office municipal d’habitation de Québec");
+  assert.equal(libelleEquipe("Maison des Berges"), "Équipe de la Maison des Berges");
 });
 
 test("la démo donne un intervenant nommé à chaque accès, et des modules seulement", () => {

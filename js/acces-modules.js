@@ -6,6 +6,8 @@
    Le module Notes a été retiré de l’interface (décision de Charles, 6 décembre 2026) ;
    les données déjà enregistrées sont conservées. */
 
+import { deLOrganisme } from "./texte.js";
+
 // [identifiant, libellé, icône de l’app]
 export const MODULES_ACCES = [
   ["courriel", "Courriel", "courriel"],
@@ -87,10 +89,9 @@ export const PERSONNEL_PARTENAIRES = [
   { id: "ext-juridique-tardif", nom: "Isabelle Tardif", role: "Avocate", organisme: "Aide juridique de Québec", emploi: { actif: true } },
 ];
 
-/** « Équipe de Clinique du Quai », « Équipe d’Aide juridique de Québec » : l’élision suit le nom. */
+/** « Équipe de la Maison des Berges », « Équipe de l’Aide juridique de Québec » : l’article suit le nom. */
 export function libelleEquipe(organisme) {
-  const nom = String(organisme || "").trim();
-  return /^[aeiouyàâäéèêëîïôöùûüh]/i.test(nom) ? `Équipe d’${nom}` : `Équipe de ${nom}`;
+  return `Équipe ${deLOrganisme(organisme)}`;
 }
 
 export function membresOrganisme(organisme, personnel) {
