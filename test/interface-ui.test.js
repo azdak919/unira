@@ -248,7 +248,7 @@ test("le survol est réservé aux pointeurs précis et les transitions restent c
   assert.match(css, /\.faits \{[^}]*grid-template-columns:\s*repeat\(2,\s*minmax\(0,\s*1fr\)\)/);
   assert.match(css, /@media \(min-width: 60rem\) \{[\s\S]*\.faits \{[^}]*grid-template-columns:\s*repeat\(2,\s*minmax\(0,\s*1fr\)\)/);
   assert.match(css, /\.accueil-grille > \.acces-apercu \{[^}]*grid-column:\s*1 \/ -1/);
-  assert.match(css, /@media \(min-width: 48rem\) and \(min-height: 32rem\) \{[\s\S]*\.telephone-corps \{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\)\s*minmax\(16rem,\s*22rem\)/);
+  assert.match(css, /@media \(min-width: 48rem\) and \(min-height: 32rem\) \{[\s\S]*\.telephone-corps \{[^}]*grid-template-columns:\s*minmax\(0,\s*var\(--largeur-lecture\)\)\s*minmax\(16rem,\s*22rem\)/);
   assert.doesNotMatch(css, /\.telephone-haut/);
   assert.match(css, /\.vue-switch button \{[\s\S]*border-radius: var\(--rayon-pilule\)/);
   assert.match(css, /\.vue-switch \{[\s\S]*overflow: hidden/);

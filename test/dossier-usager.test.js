@@ -126,8 +126,9 @@ test("aucun sélecteur de personne ne mélange les usagers dans un module", () =
 
 test("l’espace intervenant n’a plus de menu qui mélange des dossiers", () => {
   const ids = NAV.intervenant.map(([id]) => id);
-  assert.deepEqual(ids, ["tableau", "formulaires", "support"]);
-  for (const vue of ["agenda", "acces", "papiers", "pres"]) {
+  // Près d’ici ne lit aucun dossier : ressources publiques et répertoire du 211, consultables sans usager.
+  assert.deepEqual(ids, ["tableau", "formulaires", "pres", "support"]);
+  for (const vue of ["agenda", "acces", "papiers"]) {
     assert.equal(ids.includes(vue), false, `${vue} n’est plus dans le menu de l’organisme`);
   }
 });

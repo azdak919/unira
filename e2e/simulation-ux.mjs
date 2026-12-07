@@ -77,13 +77,13 @@ for (const appareil of [{ largeur: 390, hauteur: 844, tactile: true }, { largeur
   });
 }
 
-// 5. Ordinateur : la Boîte vocale ne fait pas défiler la page ; les grands écrans sont occupés.
+// 5. Ordinateur : la Boîte vocale ne fait pas défiler la page ; les grands écrans sont occupés, jusqu’à la largeur maximale commune (--largeur-tableau, 80 rem).
 await balayer({ largeur: 1280, hauteur: 720, tactile: false, routes: [["m-telephone-vocale", "#/membre/messages/telephone/boite-vocale"]] }, async (n, m, page) => {
   const cadre = await page.evaluate(() => { const c = document.querySelector(".admin-cadre"); return c.scrollHeight - c.clientHeight; });
   if (cadre > 1) echec(`${n} : la page défile de ${cadre} px (la liste doit défiler dans sa colonne)`);
 });
 await balayer({ largeur: 1920, hauteur: 1080, tactile: false, routes: [["m-accueil", "#/membre/accueil"], ["m-acces", "#/membre/acces"], ["i-usagers", "#/intervenant/tableau"], ["i-dossier", "#/intervenant/personnes/mathieu"]] }, (n, m) => {
-  if ((m.espace?.largeurContenu || 0) < 66) echec(`${n} : le contenu n’occupe que ${m.espace?.largeurContenu} % de la largeur`);
+  if ((m.espace?.largeurContenu || 0) < 60) echec(`${n} : le contenu n’occupe que ${m.espace?.largeurContenu} % de la largeur`);
 });
 
 await nav.close();

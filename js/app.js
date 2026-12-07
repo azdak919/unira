@@ -152,6 +152,7 @@ import {
   noterActionEquipe,
   noterConnexion,
 } from "./cycle-vie.js";
+import { preparerRepertoire211, sectionRepertoire211 } from "./repertoire-211.js";
 import { htmlAvis, htmlCompteSuspendu, htmlEtapeConfiance, htmlZoneCompte, pastilleCycle } from "./cycle-vie-ui.js";
 import { htmlAttestation, htmlAttestationResidence, renduAttestation, renduAttestationResidence, renduSpecimen } from "./specimens.js";
 import * as pdfjs from "../vendor/pdfjs/pdf.min.js";
@@ -350,7 +351,7 @@ pdfjs.GlobalWorkerOptions.workerSrc = new URL("../vendor/pdfjs/pdf.worker.min.js
 const POLICE_PDF = new URL("../vendor/pdfjs/standard_fonts/", import.meta.url).href;
 
 const VUES_MEMBRE = ["accueil", "messages", "papiers", "agenda", "parcours", "acces", "pres", "support", "demarches", "actions"];
-const VUES_INTERVENANT = ["tableau", "personnes", "formulaires", "support", "parcours"];
+const VUES_INTERVENANT = ["tableau", "personnes", "formulaires", "support", "parcours", "pres"];
 
 // Données personnelles : localStorage dans l’application installée, sessionStorage dans un
 // navigateur (ordinateur public possible). Voir stockage-poste.js.
@@ -625,7 +626,7 @@ function vueCorrespondante(roleCible, route) {
   }
   if (route.vue === "formulaires") return "papiers/formulaires";
   if (route.vue === "papiers" && route.sous === "formulaires" && roleCible === "intervenant") return "formulaires";
-  if (roleCible === "intervenant" && !["support", "formulaires"].includes(route.vue)) return "tableau";
+  if (roleCible === "intervenant" && !["support", "formulaires", "pres"].includes(route.vue)) return "tableau";
   if (route.vue === "agenda" || route.vue === "acces" || route.vue === "pres") return route.vue;
   if (route.vue === "support") {
     if (roleCible === "membre") {
@@ -1619,7 +1620,7 @@ function vueDossier(route) {
   if (route.sous === "demarches") return vueDemarches(personne);
   if (route.sous === "acces") return vueAccesIntervenant(personne);
   if (route.sous === "pres") return vuePres("intervenant", personne);
-  if (route.sous === "perte") return vuePerte(personne);
+  if (route.sous === "perte") return colonneLecture(vuePerte(personne));
   return vueFiche(personne);
 }
 
@@ -2478,10 +2479,15 @@ function carteRessource(ressource, choix) {
 
 function vuePres(role, cible = null) {
   const ressources = scenario.ressources || [];
-  const cartes = ressources.map((ressource) => carteRessource(ressource, role === "intervenant")).join("");
+  const cartes = ressources.map((ressource) => carteRessource(ressource, role === "intervenant" && Boolean(cible))).join("");
   const lien = `<p class="notice">Pour toute autre ressource dans la région, composez le <a href="tel:211">211</a> (<a href="https://www.211quebecregions.ca/" rel="noopener noreferrer">211 Capitale-Nationale</a>).</p>`;
   if (role === "membre") {
-    return `${lien}<div class="pile pres-liste">${cartes}</div>`;
+    return `${lien}<div class="pile pres-liste">${cartes}</div>${sectionRepertoire211()}`;
+  }
+  // Outil de l’intervenant, sans usager choisi : consulter seulement. La mini-liste part du dossier.
+  if (!cible) {
+    const versDossier = `<p class="notice">Pour envoyer une mini-liste par texto, ouvrez Près d’ici dans le <a href="#/intervenant/tableau">dossier d’un usager</a>.</p>`;
+    return `${lien}${versDossier}<div class="pile pres-liste">${cartes}</div>${sectionRepertoire211()}`;
   }
   return `<form data-action="mini-liste" novalidate ${SANS_GESTIONNAIRE}>
     ${lien}
@@ -2491,7 +2497,7 @@ function vuePres(role, cible = null) {
       <div class="actions"><button class="btn primary" type="submit">Envoyer la mini-liste par texto</button></div>
     </div>
     <div class="pile pres-liste">${cartes}</div>
-  </form>`;
+  </form>${sectionRepertoire211()}`;
 }
 
 function vueInconnue(role) {
@@ -2681,6 +2687,8 @@ function vueAgendaIntervenant(cible) {
 }
 
 const STATUTS_BILLET = { ouvert: "Ouvert", "en-cours": "En cours", regle: "Réglé" };
+// Côté usager, ce sont des questions : les mots s’accordent au féminin.
+const STATUTS_QUESTION = { ouvert: "Ouverte", "en-cours": "En cours", regle: "Réglée" };
 
 function nombreBilletsOuverts(role) {
   const source = role === "membre" ? [membreDemo()] : personnes;
@@ -2689,9 +2697,10 @@ function nombreBilletsOuverts(role) {
   )).length, 0);
 }
 
-function pastilleBillet(billet) {
+function pastilleBillet(billet, role = "intervenant") {
+  const statuts = role === "membre" ? STATUTS_QUESTION : STATUTS_BILLET;
   const classe = billet.statut === "regle" ? "pill-repondue" : billet.urgent ? "pill-expire" : billet.statut === "en-cours" ? "pill-recue" : "pill-cours";
-  return `<span class="pill ${classe}">${echapper(STATUTS_BILLET[billet.statut] || billet.statut)}</span>${billet.urgent ? ` <span class="pill pill-expire">Urgent</span>` : ""}`;
+  return `<span class="pill ${classe}">${echapper(statuts[billet.statut] || billet.statut)}</span>${billet.urgent ? ` <span class="pill pill-expire">Urgent</span>` : ""}`;
 }
 
 function titreBillet(billet, role) {
@@ -2714,13 +2723,13 @@ function filBillet(billet, role) {
     return `<article class="panel"><p class="meta">${echapper(libelle)} · ${echapper(formaterMoment(message.date, message.heure))}</p><p class="texte-libre">${echapper(message.texte)}</p></article>`;
   }).join("");
   const actions = role === "membre"
-    ? `<button type="button" class="btn" data-statut-billet="${echapper(billet.id)}" data-statut="${billet.statut === "regle" ? "ouvert" : "regle"}">${billet.statut === "regle" ? "Rouvrir la demande" : "Marquer comme réglée"}</button>`
+    ? `<button type="button" class="btn" data-statut-billet="${echapper(billet.id)}" data-statut="${billet.statut === "regle" ? "ouvert" : "regle"}">${billet.statut === "regle" ? "Rouvrir la question" : "Marquer comme réglée"}</button>`
     : `<button type="button" class="btn" data-statut-billet="${echapper(billet.id)}" data-statut="ouvert">Marquer ouvert</button><button type="button" class="btn" data-statut-billet="${echapper(billet.id)}" data-statut="en-cours">Marquer en cours</button><button type="button" class="btn" data-statut-billet="${echapper(billet.id)}" data-statut="regle">Marquer réglé</button>`;
   const prendre = role === "intervenant" && billet.statut === "ouvert"
     ? `<button type="button" class="btn primary" data-prendre-billet="${echapper(billet.id)}">Prendre en charge</button>`
     : "";
-  return `<p class="fil"><a href="#/${role}/support">${role === "membre" ? "Toutes mes demandes" : "Tous les billets"}</a></p>
-    <p>${pastilleBillet(billet)} <span class="meta">#${echapper(billet.id)} · ${echapper(formaterMoment(billet.date, billet.heure))}</span></p>
+  return `<p class="fil"><a href="#/${role}/support">${role === "membre" ? "Toutes mes questions" : "Tous les billets"}</a></p>
+    <p>${pastilleBillet(billet, role)} <span class="meta">#${echapper(billet.id)} · ${echapper(formaterMoment(billet.date, billet.heure))}</span></p>
     <h2>${echapper(titreBillet(billet, role))}</h2>
     ${ligneDestinataire(billet)}
     <div class="pile">${messages}</div>
@@ -2777,14 +2786,14 @@ function listeBillets(role, source) {
   const conserves = source.filter(({ billet }) => passeFiltreBillet(billet, filtre));
   const boutons = role === "intervenant"
     ? [["tous", "Tous"], ["ouverts", "Ouverts"], ["cours", "En cours"], ["regles", "Réglés"]]
-    : [["tous", "Tous"], ["actifs", "Ouverts"], ["regles", "Réglés"]];
+    : [["tous", "Toutes"], ["actifs", "Ouvertes"], ["regles", "Réglées"]];
   const filtres = boutons.map(([id, libelle]) => `<button type="button" class="btn" data-filtre-billet="${id}" aria-pressed="${filtre === id ? "true" : "false"}">${libelle}</button>`).join("");
   const cartes = conserves.map(({ personne, billet }) => {
     const qui = role === "intervenant" ? `<p><a class="nom-lien" href="#/intervenant/personnes/${echapper(personne.id)}">${echapper(nomComplet(personne))}</a></p>` : "";
     const prendre = role === "intervenant" && billet.statut === "ouvert"
       ? `<div class="actions"><button type="button" class="btn primary" data-prendre-billet="${echapper(billet.id)}">Prendre en charge</button></div>`
       : "";
-    return `<article class="panel billet-carte"><div class="billet-entete"><h3><a class="nom-lien" href="#/${role}/support/${echapper(billet.id)}">${echapper(titreBillet(billet, role))}</a></h3><p class="billet-pastilles">${pastilleBillet(billet)}</p></div>${qui}<p class="meta">${echapper(formaterMoment(billet.date, billet.heure))} · #${echapper(billet.id)}</p>${ligneDestinataire(billet)}${prendre}</article>`;
+    return `<article class="panel billet-carte"><div class="billet-entete"><h3><a class="nom-lien" href="#/${role}/support/${echapper(billet.id)}">${echapper(titreBillet(billet, role))}</a></h3><p class="billet-pastilles">${pastilleBillet(billet, role)}</p></div>${qui}<p class="meta">${echapper(formaterMoment(billet.date, billet.heure))} · #${echapper(billet.id)}</p>${ligneDestinataire(billet)}${prendre}</article>`;
   }).join("");
   const vide = role === "membre" ? "Aucune question ici pour l’instant." : "Aucun billet dans ce filtre.";
   return `<div class="actions">${filtres}</div><div class="pile">${cartes || `<p class="empty-state">${vide}</p>`}</div>`;
@@ -2839,6 +2848,11 @@ function vueFormulaires() {
   </div>`;
 }
 
+// Une colonne de lecture : la même largeur maximale pour toutes les pages d’une seule colonne.
+function colonneLecture(html) {
+  return `<div class="colonne-lecture">${html}</div>`;
+}
+
 function vueSupport(role) {
   const route = lireRoute();
   if (role === "membre" && route.sous === "nouvelle") return formulaireBillet("membre");
@@ -2846,7 +2860,7 @@ function vueSupport(role) {
     const trouve = billetVisiblePour(personnes, route.sous, role, scenario.membreDemo);
     if (trouve) return filBillet(trouve.billet, role);
     if (role === "membre") {
-      return `<p class="notice">Cette demande est introuvable.</p><p class="fil"><a href="#/membre/support">Retour à mes demandes</a></p>`;
+      return `<p class="notice">Cette question est introuvable.</p><p class="fil"><a href="#/membre/support">Retour à mes questions</a></p>`;
     }
   }
   const source = [];
@@ -2972,6 +2986,7 @@ function titreDe(route) {
   return {
     tableau: "Usagers",
     formulaires: "Formulaires",
+    pres: "Près d’ici",
     parcours: "Sur quoi repose cette échelle",
     support: route.sous && trouverBillet(personnes, route.sous) ? `Billet ${route.sous}` : "Support",
   }[route.vue];
@@ -2996,13 +3011,14 @@ function corpsDe(route) {
     if (route.vue === "parcours") return route.sous === "echelle" ? htmlEchelle("#/membre/parcours") : vueParcoursMembre(personne);
     if (route.vue === "acces") return vueAccesMembre(personne);
     if (route.vue === "pres") return vuePres("membre");
-    if (route.vue === "support") return vueSupport("membre");
+    if (route.vue === "support") return colonneLecture(vueSupport("membre"));
     return vueInconnue("membre");
   }
   if (route.vue === "tableau") return vueTableau();
   if (route.vue === "personnes") return vueDossier(route);
   if (route.vue === "formulaires") return vueFormulaires();
-  if (route.vue === "support") return vueSupport("intervenant");
+  if (route.vue === "pres") return vuePres("intervenant");
+  if (route.vue === "support") return colonneLecture(vueSupport("intervenant"));
   if (route.vue === "parcours") return htmlEchelle("#/intervenant/tableau", "intervenant");
   return vueInconnue("intervenant");
 }
@@ -3679,6 +3695,7 @@ function afficher(options = {}) {
   preparerSelectsMateriel();
   if (document.querySelector("md-dialog") && !customElements.get("md-dialog")) chargerMateriel(true);
   precocherRelance();
+  preparerRepertoire211();
   if (route.sous === "telephone" && route.vocal) {
     const ligne = document.querySelector(`[data-vocal="${CSS.escape(route.vocal)}"]`);
     if (ligne) {
