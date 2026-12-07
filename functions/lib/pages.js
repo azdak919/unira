@@ -611,10 +611,12 @@ export const STYLE_DF = `
     .qr svg { width: min(12rem, 60vw); height: auto; border-radius: 0.5rem; }
     .cle-df { display: grid; gap: 0.25rem; justify-items: center; margin: 0.75rem 0 0; }
     .cle-df code { font: 600 1rem/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: 0.06em; overflow-wrap: anywhere; text-align: center; }
-    .date-naissance { display: grid; grid-template-columns: minmax(0, 5rem) minmax(0, 1fr) minmax(0, 6rem); gap: 0.5rem; margin: 0; padding: 0; border: 0; min-width: 0; }
+    .date-naissance { margin: 0 0 0.75rem; padding: 0; border: 0; min-width: 0; }
     .date-naissance legend { padding: 0; margin: 0 0 0.25rem; font-weight: 600; }
+    .date-naissance-champs { display: grid; grid-template-columns: minmax(0, 5rem) minmax(0, 1fr) minmax(0, 6rem); gap: 0.5rem; }
     .date-naissance .champ { margin: 0; font-weight: 400; }
     .date-naissance select { width: 100%; min-height: 2.75rem; }
+    .intitule { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.35rem 0.5rem; }
     .codes-df { list-style: none; margin: 0 0 0.5rem; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 0.25rem 0.75rem; }
     .codes-df code { font: 400 0.9375rem/1.6 ui-monospace, SFMono-Regular, Menlo, monospace; }
     .choix-df { margin-top: 0.5rem; }
@@ -887,6 +889,7 @@ export function htmlConnexion({
           <p class="notice" role="note">Sous 14 ans, la loi exige l’accord d’un parent.</p>
           <fieldset class="date-naissance">
             <legend class="sr-only">Date de naissance</legend>
+            <div class="date-naissance-champs">
             <label class="champ">Jour
               <input id="naissance-jour" name="naissance_jour" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="2" value="${echapper(naissance.jour)}" ${SANS_GESTIONNAIRE}>
             </label>
@@ -899,6 +902,7 @@ export function htmlConnexion({
             <label class="champ">Année
               <input id="naissance-annee" name="naissance_annee" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="4" value="${echapper(naissance.annee)}" ${SANS_GESTIONNAIRE}>
             </label>
+            </div>
           </fieldset>
         </section>
         <section class="etape" data-etape="age" data-intervenant aria-labelledby="titre-etape-age">
@@ -1314,6 +1318,7 @@ export function htmlBilletSupport({ envoye = false, erreur = "", origine = "", v
       </label>
       <fieldset class="date-naissance">
         <legend>Date de naissance</legend>
+        <div class="date-naissance-champs">
         <label class="champ">Jour
           <input name="naissance_jour" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="2" value="${echapper(naissance.jour ?? "")}" required ${SANS_GESTIONNAIRE}>
         </label>
@@ -1326,8 +1331,9 @@ export function htmlBilletSupport({ envoye = false, erreur = "", origine = "", v
         <label class="champ">Année
           <input name="naissance_annee" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="4" value="${echapper(naissance.annee ?? "")}" required ${SANS_GESTIONNAIRE}>
         </label>
+        </div>
       </fieldset>
-      <label class="champ"><span>Comment vous joindre <span class="aide">Facultatif</span></span>
+      <label class="champ"><span class="intitule">Comment vous joindre <span class="aide">Facultatif</span></span>
         <input name="joindre" type="text" maxlength="120" value="${v("joindre")}" ${SANS_GESTIONNAIRE}>
       </label>
       <label class="champ">Message
