@@ -19,7 +19,7 @@ import {
   lireListe,
   sqlImport,
 } from "../scripts/ressources-211/analyse.js";
-import { carte211, decouperTelephone, filtrer211 } from "../js/repertoire-211.js";
+import { carte211, categories211, decouperTelephone, filtrer211 } from "../js/repertoire-211.js";
 import { avecCaptcha } from "./aide-captcha.js";
 
 const ORIGINE = "https://unira.exemple";
@@ -179,22 +179,56 @@ test("/api/ressources-211 demande une connexion, puis sert le répertoire en JSO
   assert.equal(ecriture.status, 405);
 });
 
-test("la carte du 211 échappe tout, cite la source et garde les boutons Copier", () => {
+test("la fiche du 211 échappe tout, appelle en action principale et n’invente aucune rubrique", () => {
   const html = carte211({
     nom: "<img src=x onerror=alert(1)>", categorie: "Logement", horaire: "Lun 9 h", telephone: "418-555-0100 poste 2",
     lieu: "1, rue Fictive, Québec", acces: "Autobus 800", avis: "Fermé le 25 décembre", public: "Adultes", apporter: "", frais: "", maj: "2026-12-03",
     url: "https://www.211quebecregions.ca/record/QBC0001",
   });
   assert.doesNotMatch(html, /<img/);
-  assert.match(html, /href="tel:\+14185550100"/);
-  assert.match(html, />418 555-0100<\/a> poste 2/);
+  // Le numéro qui appelle est l’action principale.
+  assert.match(html, /class="btn primary btn-avec-icone btn-appeler" href="tel:\+14185550100"/);
+  assert.match(html, /Appeler le 418 555-0100/);
   assert.match(html, /data-copier="418 555-0100"/);
-  assert.match(html, /data-copier="1, rue Fictive, Québec"/);
-  assert.match(html, /Fiche du 211 à jour le 2026-12-03/);
-  assert.match(html, /href="https:\/\/www\.211quebecregions\.ca\/record\/QBC0001" rel="noopener noreferrer"/);
-  assert.doesNotMatch(html, /Comment faire/);
+  assert.match(html, /data-lieu-carte/);
+  assert.match(html, /Voir sur la carte/);
+  // Rubriques claires, seulement avec une donnée du 211.
+  assert.match(html, /<dt>Heures<\/dt><dd>Lun 9 h<\/dd>/);
   assert.match(html, /<dt>S’y rendre<\/dt><dd>Autobus 800<\/dd>/);
+  assert.match(html, /<dt>Public<\/dt><dd>Adultes<\/dd>/);
+  assert.doesNotMatch(html, /<dt>Apporter<\/dt>/, "rubrique absente sans donnée");
+  assert.doesNotMatch(html, /<dt>Frais<\/dt>/);
   assert.match(html, /<dt>À savoir<\/dt><dd>Fermé le 25 décembre<\/dd>/);
+  // Aucune mention de source par fiche.
+  assert.doesNotMatch(html, /Fiche du 211|à jour le|211quebecregions|Voir la fiche complète/);
+  assert.match(html, /<details class="ressource-details">/);
+});
+
+test("la fiche sans numéro, sans heures utiles ni adresse reste honnête", () => {
+  const html = carte211({ nom: "X", categorie: "Logement", horaire: "Voir la fiche du 211", telephone: "Par courriel seulement", lieu: "", url: "https://www.211quebecregions.ca/record/QBC0001" });
+  assert.match(html, /<dt>Téléphone<\/dt><dd>Par courriel seulement<\/dd>/);
+  assert.doesNotMatch(html, /<dt>Heures<\/dt>|btn-appeler|data-lieu-carte|<details/);
+  const mini = carte211({ id: "211-A", nom: "Y", categorie: "Logement", telephone: "418-555-0100" }, { choix: true });
+  assert.match(mini, /name="ressource" value="211-A" form="mini-liste"/);
+});
+
+test("les catégories des puces viennent des fiches, sans liste écrite à la main", () => {
+  assert.deepEqual(categories211([{ categorie: "Logement" }, { categorie: "Aide alimentaire" }, { categorie: "Logement" }]), ["Aide alimentaire", "Logement"]);
+  assert.deepEqual(categories211([]), []);
+  const src = readFileSync(new URL("../js/repertoire-211.js", import.meta.url), "utf8");
+  assert.match(src, /md-filter-chip/);
+  assert.match(src, /Voir plus/);
+  assert.doesNotMatch(src, /<select|ressources, \$\{affichees\} affichées|Afficher plus/);
+  assert.doesNotMatch(src, /Répertoire du 211<\/h2>/);
+});
+
+test("Ressources n’a plus de fiche écrite à la main et appelle le 211 par un bouton discret", () => {
+  const app = readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
+  assert.doesNotMatch(app, /TELEPHONES_RESSOURCE|carteRessource|scenario\.ressources/);
+  const src = readFileSync(new URL("../js/repertoire-211.js", import.meta.url), "utf8");
+  assert.match(src, /href="tel:211"[^>]*>.*Appeler le 211/s);
+  assert.match(src, /appelle avant d’y aller/);
+  assert.match(src, /formaterDateLongue/);
 });
 
 test("la recherche ignore accents et majuscules, et filtre par catégorie", () => {
@@ -214,5 +248,5 @@ test("le numéro est séparé de son libellé et de son poste", () => {
   });
   assert.deepEqual(decouperTelephone("(418) 555-0100"), { libelle: "", numero: "418 555-0100", poste: "", href: "tel:+14185550100" });
   assert.equal(decouperTelephone("Par courriel seulement").numero, "");
-  assert.match(carte211({ nom: "X", categorie: "Logement", telephone: "Par courriel seulement", url: "https://www.211quebecregions.ca/record/QBC0001" }), /<dt>Téléphone<\/dt><dd>Par courriel seulement<\/dd>/);
+
 });
