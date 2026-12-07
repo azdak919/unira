@@ -1413,6 +1413,26 @@ export function htmlMessage({ titre, message, lien, libelleLien }) {
   return coquille({ titre: `${titre} — Unira`, corps });
 }
 
+/* Page d’entrée d’un lien d’invitation : un seul bouton, qui ouvre la session par un POST.
+   Lien expiré ou invalide : un message clair, jamais une page blanche. */
+export function htmlInvitation({ jeton = "", invalide = false } = {}) {
+  const corps = invalide
+    ? `<main class="carte">
+    ${htmlEnteteCarte()}
+    <h1>Lien expiré ou invalide</h1>
+    <p class="erreur" role="alert">Ce lien d’accès n’est plus valide. Demandez-en un nouveau.</p>
+  </main>`
+    : `<main class="carte">
+    ${htmlEnteteCarte()}
+    <h1>Démonstration Unira</h1>
+    <form method="post" action="/connexion/invitation" ${SANS_GESTIONNAIRE}>
+      <input type="hidden" name="jeton" value="${echapper(jeton)}">
+      <button type="submit">Entrer dans la démo</button>
+    </form>
+  </main>`;
+  return coquille({ titre: "Démonstration — Unira", corps });
+}
+
 /* Écran de déverrouillage de l’application installée : 6 points, un pavé numérique, comme un
    téléphone. Sans JavaScript, le champ suffit. */
 const STYLE_NIP = `

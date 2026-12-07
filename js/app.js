@@ -7126,7 +7126,7 @@ function onToucheSelecteur(event) {
 function afficherErreurLecture() {
   document.getElementById("titre").textContent = "Démo Unira";
   document.title = "Démo Unira";
-  document.getElementById("admin-main").innerHTML = `<div class="panel lecture-impossible" role="alert"><h2>Votre espace n’a pas pu s’afficher.</h2><p>Rechargez la page. Si ça continue, demandez de l’aide à un intervenant.</p><div class="actions"><a class="btn primary" href="${echapper(location.pathname + location.search)}">Recharger</a></div><details class="replie"><summary>Détail technique</summary><p class="meta">Les données de démonstration n’ont pas pu être lues. Ouvrez la démo avec un petit serveur, par exemple <code>python3 -m http.server 8765</code>.</p></details></div>`;
+  document.getElementById("admin-main").innerHTML = `<div class="panel lecture-impossible" role="alert"><h2>Votre espace n’a pas pu s’afficher.</h2><p>Rechargez la page. Si ça continue, demandez de l’aide à un intervenant.</p><div class="actions"><a class="btn primary" href="${echapper(location.pathname + location.search)}">Réessayer</a></div><details class="replie"><summary>Détail technique</summary><p class="meta">Les données de démonstration n’ont pas pu être lues.</p></details></div>`;
 }
 
 function appliquerBandeauReglage() {
@@ -7453,7 +7453,11 @@ try {
     echec: () => toast("La fenêtre n’a pas pu s’ouvrir. Recharge la page."),
   });
   appliquerAuDocument(document);
-  demarrer();
+  try {
+    demarrer();
+  } catch {
+    afficherErreurLecture();
+  }
 } catch {
   afficherErreurLecture();
 }

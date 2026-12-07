@@ -66,6 +66,19 @@ async function appel(chemin, brutes = {}) {
   return { reponse, texte: await reponse.text(), aSuivi: prepare.aSuivi(), env: options.env || milieu() };
 }
 
+/* Lien d’invitation : le GET montre le bouton sans ouvrir de session ; le POST ouvre la session. */
+async function entrer(jeton, options = {}) {
+  const vue = await appel(`/connexion?jeton=${encodeURIComponent(jeton)}`, options);
+  assert.equal(vue.reponse.status, 200);
+  assert.equal(vue.reponse.headers.get("set-cookie"), null);
+  return appel("/connexion/invitation", {
+    ...options,
+    method: "POST",
+    headers: { Origin: "https://unira.exemple", ...(options.headers || {}) },
+    champs: { jeton },
+  });
+}
+
 function cookieEmis(reponse, nom = "") {
   const tous = reponse.headers.getSetCookie?.() ?? [reponse.headers.get("set-cookie") || ""];
   const brut = nom ? tous.find((ligne) => ligne.startsWith(`${nom}=`)) : tous[0];
@@ -346,8 +359,8 @@ test("un lien temporaire se crée, se révoque, et les anciens jetons restent va
   assert.equal(typeof charge.jti, "string");
   assert.doesNotMatch(JSON.stringify(etatLocal(env).liens), new RegExp(jetonLien.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
 
-  const ouvre = await appel(`/connexion?jeton=${encodeURIComponent(jetonLien)}`, { env });
-  assert.equal(ouvre.reponse.status, 302);
+  const ouvre = await entrer(jetonLien, { env });
+  assert.equal(ouvre.reponse.status, 303);
   assert.equal(ouvre.reponse.headers.get("location"), "/#/membre/accueil");
 
   const journal = await appel("/admin?onglet=journal&categorie=lien", { env, cookie });
@@ -364,14 +377,14 @@ test("un lien temporaire se crée, se révoque, et les anciens jetons restent va
     env, method: "POST", cookie, champs: { jeton, id: idLien, action: "revoquer_lien", onglet: "liens" },
   });
   assert.equal(revoque.reponse.status, 303);
-  const ferme = await appel(`/connexion?jeton=${encodeURIComponent(jetonLien)}`, { env });
-  assert.equal(ferme.reponse.status, 302);
-  assert.equal(ferme.reponse.headers.get("location"), "/connexion?lien=expire");
+  const ferme = await entrer(jetonLien, { env });
+  assert.equal(ferme.reponse.status, 200);
+  assert.match(ferme.texte, /Lien expiré ou invalide/);
 
   const ancien = await genererJetonAcces(env, { heures: 2, espace: "membre" });
   assert.equal(JSON.parse(Buffer.from(ancien.jeton.slice(0, ancien.jeton.indexOf(".")), "base64url").toString()).jti, undefined);
-  const toujours = await appel(`/connexion?jeton=${encodeURIComponent(ancien.jeton)}`, { env });
-  assert.equal(toujours.reponse.status, 302);
+  const toujours = await entrer(ancien.jeton, { env });
+  assert.equal(toujours.reponse.status, 303);
   assert.equal(toujours.reponse.headers.get("location"), "/#/membre/accueil");
   assert.equal((await verifierJetonAcces(ancien.jeton, env, Date.now())).jti, null);
 
@@ -517,8 +530,22 @@ test("D1 conserve les métadonnées sans le jeton, et un repli reste lisible", a
   assert.equal(journal.some((entree) => entree.sujet === "Halte"), true);
   assert.doesNotMatch(JSON.stringify(journal), /jeton|phrase-administration/);
 
-  await appel(`/connexion?jeton=${encodeURIComponent(jetonLien)}`, { env });
+  // Un filtre de courriel qui ouvre le lien (GET ou HEAD) ne compte rien et n’ouvre aucune session.
+  for (let i = 0; i < 3; i += 1) {
+    const filtre = await appel(`/connexion?jeton=${encodeURIComponent(jetonLien)}`, { env });
+    assert.equal(filtre.reponse.status, 200);
+    assert.match(filtre.texte, /Entrer dans la démo/);
+    assert.equal(filtre.reponse.headers.get("set-cookie"), null);
+  }
+  await appel(`/connexion?jeton=${encodeURIComponent(jetonLien)}`, { env, method: "HEAD" });
+  assert.equal(db.prepare("SELECT utilisations FROM liens_temporaires").get().utilisations, 0);
+  await entrer(jetonLien, { env });
   assert.equal(db.prepare("SELECT utilisations FROM liens_temporaires").get().utilisations, 1);
+  // Le lien reste réutilisable jusqu’à son expiration.
+  const deuxieme = await entrer(jetonLien, { env });
+  assert.equal(deuxieme.reponse.status, 303);
+  assert.match(deuxieme.reponse.headers.get("set-cookie"), /unira_session=/);
+  assert.equal(db.prepare("SELECT utilisations FROM liens_temporaires").get().utilisations, 2);
 
   const compte = await demander(env, { nom: "Noémie Gagnon", identifiant: "noemie.gagnon", role: "membre" });
   assert.equal(compte.reponse.status, 200);
