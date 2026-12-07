@@ -37,3 +37,8 @@ test("Près d’ici : deux colonnes de ressources quand le contenu est assez lar
   assert.match(css, /@container contenu \(min-width: 46rem\) \{\s*\.pres-liste \{/);
   assert.match(css, /\.pres-liste \{[^}]*grid-template-columns:\s*repeat\(2, minmax\(0, 1fr\)\)/);
 });
+
+test("Usagers : deux colonnes de fiches quand le contenu est assez large", () => {
+  assert.match(css, /@container contenu \(min-width: 46rem\) \{\s*\.grille-usagers \{/);
+  assert.match(css, /\.grille-usagers \{[^}]*grid-template-columns:\s*repeat\(2, minmax\(0, 1fr\)\)/);
+});

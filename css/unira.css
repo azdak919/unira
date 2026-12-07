@@ -4753,10 +4753,16 @@ dialog.appel-plein::backdrop { background: #140c12; }
 .grille-usagers {
   list-style: none;
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr));
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.75rem;
   margin: 0;
   padding: 0;
+}
+
+@container contenu (min-width: 46rem) {
+  .grille-usagers {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 .carte-usager {
