@@ -2209,10 +2209,18 @@ html.dark .agenda-marque-rdv { background: var(--accent-foreground); }
 }
 
 /* Mode de rencontre : un mot et une forme (bordure), jamais la couleur seule. */
+/* Pastille ajustée à son contenu, même dans une grille (qui étire ses enfants).
+   Pilule : le remplissage horizontal compense les bouts arrondis
+   (≈ 0,21 × demi-hauteur ≈ 0,125rem) pour un équilibre optique. */
 .mode-rencontre {
-  display: inline-block;
-  padding: 0 0.375rem;
-  border: 1px solid var(--border, currentColor);
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  align-self: start;
+  width: fit-content;
+  max-width: 100%;
+  padding: 0 0.5rem;
+  border: 1px solid var(--border);
   border-radius: 999px;
   font-size: 0.75rem;
   line-height: 1.4;

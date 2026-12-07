@@ -1592,7 +1592,7 @@
           "service": "Pièce d’identité",
           "date": "2026-12-04",
           "heure": "11:00",
-          "lieu": "Point de service, Québec",
+          "lieu": "Régie de l’assurance maladie du Québec, 1125, Grande Allée Ouest, Québec",
           "statut": "a-confirmer",
           "documentId": "doc-piece",
           "rappelTexto": {
@@ -1636,7 +1636,7 @@
           "service": "CIUSSS de la Capitale-Nationale",
           "date": "2026-12-02",
           "heure": "14:30",
-          "lieu": "Clinique du Quai, local 12, Québec",
+          "lieu": "Clinique du Quai, local 12, 45, rue du Quai, Québec",
           "statut": "a-confirmer",
           "documentId": "doc-convocation",
           "rappelTexto": {
@@ -1715,11 +1715,11 @@
         {
           "id": "rdv-pacam",
           "objet": "Authentification au point de service PACAM",
-          "organisme": "CLSC — point de service d’authentification",
+          "organisme": "CLSC de la Haute-Ville",
           "service": "RAMQ",
           "date": "2026-12-16",
           "heure": "13:30",
-          "lieu": "Point de service, Québec",
+          "lieu": "CLSC de la Haute-Ville, 55, chemin Sainte-Foy, Québec",
           "statut": "a-confirmer",
           "documentId": "doc-pacam",
           "rappelTexto": {
@@ -3022,7 +3022,7 @@
           "service": "",
           "date": "2026-12-04",
           "heure": "10:00",
-          "lieu": "120, rue des Berges, bureau 2",
+          "lieu": "Maison des Berges, bureau 2, 120, rue des Berges, Québec",
           "statut": "confirme",
           "documentId": null,
           "rappelTexto": {
