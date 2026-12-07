@@ -2659,7 +2659,6 @@ function vueSupport(role) {
     ? `<section class="panel aide-question" aria-labelledby="aide-question-titre">
         <div>
           <h2 id="aide-question-titre">Une question ?</h2>
-          <p>Une démarche, le courrier, un accès ou l’appareil. La personne choisie vous répond ici.</p>
         </div>
         <a class="btn primary btn-question" href="#/membre/support/nouvelle">Poser une question</a>
       </section>

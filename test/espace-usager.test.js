@@ -69,6 +69,7 @@ test("côté usager, on pose une question en trois étapes, sans parler de bille
   assert.match(formulaire, /choixDestinataire/);
   assert.match(app, /<legend>Qui doit répondre \?<\/legend>/);
   assert.match(app, /class="btn primary btn-question" href="#\/membre\/support\/nouvelle">Poser une question</);
+  assert.doesNotMatch(app, /Une démarche, le courrier, un accès ou l’appareil/);
   assert.doesNotMatch(app, /id="nouvelle-demande"/);
   assert.doesNotMatch(formulaire, /billet</i);
 });
