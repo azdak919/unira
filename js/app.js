@@ -59,6 +59,10 @@ import {
   STATUTS_DEMARCHE,
   ajouterDemarche,
   ajouterEtapeDemarche,
+  proposerSurDemarche,
+  propositionsEnAttente,
+  SOURCES_PROPOSITION,
+  traiterPropositionDemarche,
   ajouterRendezVous,
   basculerEtapeDemarche,
   deplacerEtapeDemarche,
@@ -77,6 +81,10 @@ import {
   repartirExpires,
   cloreAppelRecent,
   confirmerRendezVous,
+  confirmerAutomatiquement,
+  confirmerParCourriel,
+  confirmerSoiMeme,
+  contactPourConfirmer,
   demanderAccesEquipe,
   enregistrerConsentementDeja,
   ajouterContact,
@@ -215,6 +223,7 @@ import {
   htmlNotifications,
   htmlPlanifier,
   htmlBadgesPartage,
+  corpsSansSignature,
   htmlVisio,
 } from "./ecrans.js";
 import {
@@ -290,7 +299,7 @@ import { demarrerMinuteur } from "./minuteur-session.js";
 import { demarrerBarreMobile, libelleCourt, rendreBarreMobile } from "./barre-mobile.js";
 import { CADENCE_SYNCHRO_MS, DELAI_ENREGISTREMENT_MS, creerBrouillonsStore } from "./brouillons-store.js";
 import { demarrerAppli, destinationFermeture } from "./appli.js";
-import { demarrerTestAudio } from "./test-audio.js";
+import { demarrerTestAudio, lireEtatAudio } from "./test-audio.js";
 import { composeBoiteVocale } from "./boite-vocale.js";
 import {
   ROUTE_TELEPHONE,
@@ -944,8 +953,10 @@ function vueAccesMembre(personne) {
   const quiVoit = `<section class="section acces-section" id="qui-voit-quoi-resume"><div class="acces-titre"><h2>Qui voit quoi</h2><a class="btn lien-journal" href="#/membre/acces/journal">${icone("journal")}<span>Journal</span></a></div><div class="pile acces-liste cartes-maconnerie">${actifs || `<p class="empty-state">Aucun accès en cours.</p>`}</div>${actifs ? barreRetrait() : ""}</section>`;
   const passes = comptes.inactifs.map((acces) => carteAcces(acces, personne, "membre")).join("");
   const principal = quiVoit;
+  // Qui voit le parcours : un réglage de visibilité, donc ici, dans Accès (pas dans Mon parcours).
   return pageDuo("acces-page", principal, `${blocAideGenerale(personne)}
     ${panneauPreferences(personne)}
+    ${htmlPartage(personne)}
     <details class="panel replie plus-reglages"${route.sous === "consentements" ? " open" : ""}>
       <summary>Plus de réglages</summary>
       <div class="replie-corps">
@@ -1768,7 +1779,6 @@ function vueParcoursMembre(personne) {
       <div class="panel">${htmlHistoriqueQuestions(personne, { role: "membre" })}</div>
     </section>
     <div class="parcours-reglages">
-      ${htmlPartage(personne)}
       ${htmlDomainesSuivis(personne)}
     </div>
   </div>`;
@@ -2386,6 +2396,7 @@ function carteDemarcheIntervenant(personne, demarche) {
       <h2>${echapper(demarche.titre)}</h2>
       ${htmlResumeDemarche(demarche, cours)}
       ${htmlJauge(cours)}
+      ${htmlPropositionsDemarche(personne, demarche)}
       <ul class="demarche-etapes">${etapes.map((etape) => htmlEtapeCochable(demarche, etape)).join("")}</ul>
       <div class="demarche-pieces">${piecesLiees(personne, demarche)}</div>
       ${htmlTraceDemarche(demarche, "intervenant")}
@@ -2465,6 +2476,7 @@ function vueDemarchesMembre(personne) {
         ${htmlJauge(cours)}
         <ul class="demarche-etapes">${(demarche.etapes || []).map((etape) => htmlEtapeCochable(demarche, etape)).join("")}</ul>
         ${htmlTraceDemarche(demarche, "membre")}
+        ${htmlDemandeRevision(demarche)}
       </article>`;
     });
   return `<div class="demarches-barre">${filtreStatutHtml()}</div>
@@ -2484,6 +2496,49 @@ function actionsRendezVousIntervenant(personne, rdv) {
     ? `<button type="button" class="btn" data-reporter-rdv="${echapper(rdv.id)}">Reporter d’une semaine</button>`
     : "";
   return [texto, confirmation, reporter].join("");
+}
+
+// Côté usager : l’usager ne modifie pas les étapes ; il demande à l’équipe de les revoir (note facultative).
+function htmlDemandeRevision(demarche) {
+  const did = echapper(demarche.id);
+  const attente = propositionsEnAttente(demarche).find((item) => item.source === "usager" && item.type === "revoir-etapes");
+  const etat = attente ? `<span class="pill pill-recue">Demande envoyée à l’équipe</span>` : "";
+  return `<div class="demarche-revision">${etat}<button type="button" class="btn" data-ouvrir-dialogue="revoir-${did}" aria-haspopup="dialog">${attente ? "Ajouter une précision" : "Demander de revoir les étapes"}</button>
+    <dialog class="fenetre-modale" id="revoir-${did}" aria-labelledby="revoir-${did}-titre">
+      <div class="fenetre-modale-entete"><button type="button" class="btn btn-icone" data-fermer-dialogue aria-label="Fermer">${icone("fermer")}</button></div>
+      <form class="parcours-form" data-action="revoir-etapes" data-demarche="${did}" novalidate ${SANS_GESTIONNAIRE}>
+        <h2 id="revoir-${did}-titre">Revoir les étapes</h2>
+        <p class="meta">${echapper(demarche.titre)}. L’équipe reçoit ta demande et ajuste les étapes avec toi.</p>
+        <div class="field"><label for="revoir-${did}-note"><span class="intitule">Qu’est-ce qui ne colle pas ? <span class="aide">Facultatif</span></span></label><textarea id="revoir-${did}-note" name="note" maxlength="500" rows="3" ${SANS_GESTIONNAIRE}>${echapper(attente?.note || "")}</textarea></div>
+        <div class="actions"><button type="button" class="btn" data-fermer-dialogue>Annuler</button><button type="submit" class="btn primary">Envoyer la demande</button></div>
+      </form>
+    </dialog></div>`;
+}
+
+// Côté intervenant : les propositions en attente (demande de l’usager aujourd’hui ; plus tard, assistant local).
+function htmlPropositionsDemarche(personne, demarche) {
+  const liste = propositionsEnAttente(demarche);
+  if (!liste.length) return "";
+  const lignes = liste.map((item) => {
+    const qui = item.source === "usager" ? `${echapper(personne.prenom)} demande de revoir les étapes` : echapper(SOURCES_PROPOSITION[item.source] || "Proposition");
+    return `<li><p><strong>${qui}</strong> <span class="meta">${echapper(formaterMoment(item.date, item.heure))}</span></p>${item.note ? `<p class="texte-libre">${echapper(item.note)}</p>` : ""}
+      <div class="actions"><button type="button" class="btn primary" data-demarche-modifier="${echapper(demarche.id)}">Modifier les étapes</button><button type="button" class="btn" data-proposition-faite="${echapper(item.id)}" data-demarche="${echapper(demarche.id)}" data-personne="${echapper(personne.id)}">C’est fait</button></div></li>`;
+  }).join("");
+  return `<ul class="demarche-propositions" aria-label="Demandes en attente">${lignes}</ul>`;
+}
+
+// Côté usager : confirmer un rendez-vous « À confirmer ». Par courriel si l’organisme est dans
+// ses contacts avec une adresse ; sinon, retirer « À confirmer » soi-même. Option automatique.
+function htmlConfirmationUsager(personne, rdv) {
+  const contact = contactPourConfirmer(personne, rdv);
+  const bouton = contact
+    ? `<button type="button" class="btn primary" data-confirmer-courriel="${echapper(rdv.id)}">Confirmer par courriel</button>`
+    : `<button type="button" class="btn" data-confirmer-soi="${echapper(rdv.id)}">Marquer comme confirmé</button>`;
+  const explication = contact
+    ? `Un courriel tout prêt part de ton adresse Unira à ${echapper(contact.nom)} (${echapper(contact.courriel)}). Tu le retrouves dans Envoyés.`
+    : `${echapper(rdv.organisme || "Cet organisme")} n’a pas de courriel dans tes contacts. Tu peux quand même retirer « À confirmer ».`;
+  const auto = `<label class="ligne-choix confirmation-auto"><input type="checkbox" data-confirmation-auto${personne.confirmationAuto ? " checked" : ""}> Confirmer automatiquement par courriel quand c’est possible</label>`;
+  return `<section class="confirmation-usager" aria-label="Confirmer ce rendez-vous"><p class="meta">${explication}</p><div class="actions">${bouton}</div>${auto}</section>`;
 }
 
 function vueCourrierIntervenant(cible) {
@@ -2629,6 +2684,12 @@ function carteEvenement(evenement, role, { fenetre = false } = {}) {
   const actionsEquipe = role === "intervenant" && evenement.type === "rendez-vous"
     ? actionsRendezVousIntervenant(personne, (personne.rendezvous || []).find((rdv) => rdv.id === evenement.id))
     : "";
+  const confirmationUsager = role === "membre" && source && source.statut === "a-confirmer" ? htmlConfirmationUsager(personne, source) : "";
+  const confirmee = source?.confirmation
+    ? source.confirmation.moyen === "courriel"
+      ? `Confirmé par courriel à ${echapper(source.confirmation.nom || source.confirmation.a)}${source.confirmation.auto ? " (automatique)" : ""}`
+      : "Confirmé par toi"
+    : "";
   const rappels = [
     evenement.rappelTexto ? `Texto ${retirerPrefixe("Texto", evenement.rappelTexto)}` : "",
     evenement.rappelVocal ? `boîte vocale ${retirerPrefixe("Boîte vocale", evenement.rappelVocal)}` : "",
@@ -2644,8 +2705,10 @@ function carteEvenement(evenement, role, { fenetre = false } = {}) {
       ${ligne("Avec", avecSansRepetition(evenement))}
       ${ligne("Où", ouEvenement(evenement) ? `<span class="zone-valeur">${echapper(ouEvenement(evenement))}</span>${lieuCartographiable(evenement.lieu) ? `<span class="zone-actions">${htmlBoutonCarte({ nom: evenement.organisme || evenement.titre, adresse: evenement.lieu })}</span>` : ""}` : "")}
       ${ligne("Rappels", echapper(rappels))}
+      ${ligne("Confirmation", confirmee)}
     </dl>
     ${htmlVisio(evenement)}
+    ${confirmationUsager}
     ${boutons ? `<div class="actions">${boutons}</div>` : ""}
     ${partage ? `<div class="agenda-partage">${partage}</div>` : ""}
   </article>`;
@@ -2851,7 +2914,8 @@ function auteurMessage(message, personne, role) {
     const nom = billetEquipeNom();
     return { nom, role: "intervenant" };
   }
-  if (role === "membre") return { nom: "Toi", role: "" };
+  // Le nom de l’usager, même dans son propre espace (pas « Toi ») : le fil se lit pareil des deux côtés.
+  if (role === "membre") return { nom: personne ? nomComplet(personne) : "Usager", role: "" };
   return { nom: personne ? nomComplet(personne) : "Usager", role: "usager" };
 }
 
@@ -2901,15 +2965,16 @@ function filBillet(billet, role, { integre = false } = {}) {
     ? `<p class="fil billet-retour billet-retour-telephone">${lienTous}</p>`
     : `<p class="fil billet-retour">${lienTous}</p>`;
   let pied = "";
-  if (role === "membre") {
-    const action = `<button type="button" class="btn" data-statut-billet="${echapper(billet.id)}" data-statut="${billet.statut === "regle" ? "ouvert" : "regle"}">${billet.statut === "regle" ? "Rouvrir la question" : "Marquer comme réglée"}</button>`;
+  // Réglé, c’est réglé : pas de réouverture (une nouvelle question au besoin), pour éviter les imbroglios.
+  if (billet.statut === "regle") {
+    pied = `<p class="meta billet-regle">Question réglée. ${role === "membre" ? `Besoin d’autre chose ? <a href="#/membre/support/nouvelle">Pose une nouvelle question</a>.` : "Pour une suite, ouvrir un nouveau billet."}</p>`;
+  } else if (role === "membre") {
+    const action = `<button type="button" class="btn" data-statut-billet="${echapper(billet.id)}" data-statut="regle">Marquer comme réglée</button>`;
     pied = `<form class="panel billet-reponse" data-action="reponse-billet" novalidate ${SANS_GESTIONNAIRE}>
       <input type="hidden" name="billet" value="${echapper(billet.id)}">
       <div class="field"><label for="reponse-billet">Ton message</label><textarea id="reponse-billet" name="texte" maxlength="2000" ${SANS_GESTIONNAIRE}></textarea><span class="field-error" id="erreur-reponse" hidden></span></div>
       <div class="actions"><button class="btn primary" type="submit">Ajouter un message</button>${action}</div>
     </form>`;
-  } else if (billet.statut === "regle") {
-    pied = `<div class="actions billet-actions"><button type="button" class="btn" data-statut-billet="${echapper(billet.id)}" data-statut="en-cours">Rouvrir le billet</button></div>`;
   } else if (!nomResponsableBillet(billet)) {
     pied = `<div class="actions billet-actions"><button type="button" class="btn primary" data-prendre-billet="${echapper(billet.id)}">Prendre en charge</button></div>`;
   } else {
@@ -2941,17 +3006,45 @@ function choixDestinataire(personne) {
   return `<fieldset class="choix-groupe destinataires-billet"><legend>Qui doit répondre ?</legend><div class="choix-cases">${options}</div></fieldset>`;
 }
 
+let etapeQuestionMembre = 0;
+function changerEtapeQuestion(form, sens) {
+  const etapes = [...form.querySelectorAll("[data-etape-question]")];
+  const courante = etapes.findIndex((li) => !li.hidden);
+  if (sens > 0 && courante === 0 && !form.querySelector("[name=sujet]:checked")) {
+    montrerErreur(form, "Choisis un sujet.", "[name=sujet]");
+    return;
+  }
+  if (sens > 0 && courante === 0 && form.querySelector("[name=sujet][value=autre]:checked") && !form.querySelector("[name=sujet-precision]")?.value.trim()) {
+    montrerErreur(form, "Précise le sujet.", "[name=sujet-precision]");
+    return;
+  }
+  const erreur = form.querySelector("#erreur-billet");
+  if (erreur) erreur.hidden = true;
+  const suivante = Math.max(0, Math.min(etapes.length - 1, courante + sens));
+  etapeQuestionMembre = suivante;
+  etapes.forEach((li, i) => { li.hidden = i !== suivante; });
+  const derniere = suivante === etapes.length - 1;
+  form.querySelector("[data-etape-retour]").hidden = suivante === 0;
+  form.querySelector("[data-etape-suivante]").hidden = derniere;
+  form.querySelector("button[type=submit]").hidden = !derniere;
+  form.querySelector("[data-etape-numero]").textContent = String(suivante + 1);
+  (etapes[suivante].querySelector("input:checked, textarea, input") || etapes[suivante]).focus();
+}
+
 function formulaireBillet(role) {
   if (role === "membre") {
+    // L’étape en cours survit à un nouveau rendu (sortie d’un champ, brouillon gardé).
+    const e = etapeQuestionMembre;
     return `<p class="fil"><a href="#/membre/support">Retour à mes questions</a></p>
-  <form class="panel question-simple" id="ouvrir-billet" data-action="billet" novalidate ${SANS_GESTIONNAIRE}>
-    <p class="lede">Trois étapes. La personne choisie vous répond ici, dans Support.</p>
+  <form class="panel question-simple" id="ouvrir-billet" data-action="billet" data-une-etape novalidate ${SANS_GESTIONNAIRE}>
+    <p class="meta assistant-progression" aria-live="polite">Étape <span data-etape-numero>${e + 1}</span> sur 3 · la personne choisie te répond ici, dans Support.</p>
     <ol class="etapes-question">
-      <li>${htmlCases({ nom: "sujet", legende: "C’est à propos de quoi ?", options: CHOIX.billets, type: "radio" })}</li>
-      <li>${choixDestinataire(membreDemo())}</li>
-      <li><div class="field"><label for="billet-texte">Votre question</label><p class="meta" id="billet-aide">Quelques mots suffisent. Pas besoin de tout expliquer.</p><textarea id="billet-texte" name="texte" maxlength="2000" rows="5" aria-describedby="billet-aide" ${SANS_GESTIONNAIRE}></textarea><span class="field-error" id="erreur-billet" hidden></span></div></li>
+      <li data-etape-question="1"${e === 0 ? "" : " hidden"}>${htmlCases({ nom: "sujet", legende: "C’est à propos de quoi ?", options: CHOIX.billets, type: "radio" })}</li>
+      <li data-etape-question="2"${e === 1 ? "" : " hidden"}>${choixDestinataire(membreDemo())}</li>
+      <li data-etape-question="3"${e === 2 ? "" : " hidden"}><div class="field"><label for="billet-texte">Ta question</label><p class="meta" id="billet-aide">Quelques mots suffisent. Pas besoin de tout expliquer.</p><textarea id="billet-texte" name="texte" maxlength="2000" rows="5" aria-describedby="billet-aide" ${SANS_GESTIONNAIRE}></textarea></div></li>
     </ol>
-    <div class="actions"><button class="btn primary" type="submit">Envoyer ma question</button><a class="btn" href="#/membre/support">Annuler</a></div>
+    <span class="field-error" id="erreur-billet" hidden></span>
+    <div class="actions"><button type="button" class="btn" data-etape-retour${e === 0 ? " hidden" : ""}>Retour</button><button type="button" class="btn primary" data-etape-suivante${e === 2 ? " hidden" : ""}>Continuer</button><button class="btn primary" type="submit"${e === 2 ? "" : " hidden"}>Envoyer ma question</button><a class="btn" href="#/membre/support">Annuler</a></div>
   </form>`;
   }
   return assistantBilletIntervenant();
@@ -3100,15 +3193,17 @@ function sourceBillets(role) {
 function vueSupport(role) {
   const route = lireRoute();
   if (role === "membre" && route.sous === "nouvelle") return colonneLecture(formulaireBillet("membre"));
+  if (role === "membre") etapeQuestionMembre = 0;
   const source = sourceBillets(role);
   if (role === "membre") {
     // Demi-écran : la liste, ou la question ouverte. Avec la place : la liste à gauche, la question à droite.
     const trouve = route.sous ? billetVisiblePour(personnes, route.sous, role, scenario.membreDemo) : null;
     const valide = trouve && trouve.billet.pour !== "moi" ? trouve : null;
     if (route.sous && !valide) return colonneLecture(`<p class="notice">Cette question est introuvable.</p><p class="fil"><a href="#/membre/support">Retour à mes questions</a></p>`);
-    const choisi = valide || source.find(({ billet }) => billet.statut !== "regle") || source[0] || null;
+    // Rien de choisi, rien à droite (sur tout appareil) : pas de question ouverte d’office.
+    const choisi = valide;
     billetSelectionne = choisi?.billet.id || "";
-    const droite = choisi ? filBillet(choisi.billet, role, { integre: true }) : `<p class="empty-state">Tu n’as posé aucune question.</p>`;
+    const droite = choisi ? filBillet(choisi.billet, role, { integre: true }) : (source.length ? "" : `<p class="empty-state">Tu n’as posé aucune question.</p>`);
     return `<div class="support-equipe support-membre" data-billet-ouvert="${valide ? "true" : "false"}">
       <div class="support-equipe-tete"><section class="panel aide-question" aria-labelledby="aide-question-titre">
         <div>
@@ -3124,11 +3219,11 @@ function vueSupport(role) {
   }
   // Intervenant : la liste d’abord ; à l’ordinateur, la liste à gauche et le billet choisi à droite.
   const trouve = route.sous ? source.find(({ billet }) => billet.id === route.sous) : null;
-  const choisi = trouve || (!route.sous ? source.find(({ billet }) => passeFiltreBillet(billet, filtreBillet)) || source[0] : null);
+  const choisi = trouve;
   billetSelectionne = choisi?.billet.id || "";
   const droite = choisi
     ? filBillet(choisi.billet, role, { integre: true })
-    : `<p class="empty-state">${route.sous ? "Ce billet est introuvable." : "Aucun billet à afficher."}</p>`;
+    : (route.sous ? `<p class="empty-state">Ce billet est introuvable.</p>` : "");
   return `<div class="support-equipe" data-billet-ouvert="${trouve ? "true" : "false"}">
     <div class="support-equipe-colonnes">
       <div class="support-equipe-liste">${listeBillets(role, source, assistantBilletIntervenant())}</div>
@@ -3497,14 +3592,6 @@ function preparerMenuPlus() {
     if (menu?.matches?.("md-menu[anchor]")) document.getElementById(menu.getAttribute("anchor"))?.setAttribute("aria-expanded", "false");
   }, true);
 }
-
-// Menu du compte (largeur moyenne) : chaque ligne déclenche le bouton de l’en-tête qu’elle remplace.
-document.addEventListener("click", (event) => {
-  const ligne = event.target.closest?.("[data-compte-relais]");
-  if (!ligne) return;
-  const cible = document.querySelector(ligne.dataset.compteRelais);
-  cible?.click();
-});
 
 function remplirNavigation(route) {
   let courant = route.role === "intervenant" && (route.vue === "tableau" || route.vue === "personnes")
@@ -3973,6 +4060,16 @@ function afficher(options = {}) {
     ficheAOuvrir = "";
     peindreFenetreAgenda();
   }
+  // Rappel de l’accueil : la fenêtre s’ouvre par-dessus ; à sa fermeture, l’état suit.
+  const fenetreRappel = document.getElementById("rappel-fenetre");
+  if (fenetreRappel && !fenetreRappel.open) {
+    fenetreRappel.showModal();
+    fenetreRappel.addEventListener("close", () => {
+      if (!apercuCal.ajout) return;
+      apercuCal = { ...apercuCal, ajout: false };
+      afficher({ focus: "cal-ajout" });
+    }, { once: true });
+  }
   ajusterCalendrierAccueil();
   journaliserLectures(route);
   document.body.dataset.canal = route.role === "membre" && route.vue === "messages" ? (route.sous || "courriel") : "";
@@ -3997,7 +4094,22 @@ function afficher(options = {}) {
   preparerCanevasSignature();
   const bulles = document.querySelector(".bulles");
   if (bulles) bulles.scrollTop = bulles.scrollHeight;
-  // Courriel en demi-écran : le tiroir des dossiers reste ouvert pendant qu’on crée ou renomme un dossier.
+  majPuceAudio();
+  // Courriel : le curseur attend au-dessus de la signature (la sélection reste quand le champ prend le focus).
+  const corpsCourriel = document.getElementById("texte-courriel");
+  if (corpsCourriel && corpsCourriel.value.startsWith("\n\n-- \n") && document.activeElement !== corpsCourriel) corpsCourriel.setSelectionRange(0, 0);
+  // Courriel en demi-écran : le tiroir des dossiers s’aligne sur la boîte de courriel (même haut, même bas).
+  document.getElementById("courriel-dossiers")?.addEventListener("beforetoggle", (event) => {
+    if (event.newState !== "open") return;
+    const boite = document.querySelector(".courriel-app")?.getBoundingClientRect();
+    if (!boite) return;
+    const haut = Math.max(8, boite.top);
+    const bas = Math.min(window.innerHeight - 8, boite.bottom);
+    event.target.style.setProperty("--tiroir-haut", `${Math.round(haut)}px`);
+    event.target.style.setProperty("--tiroir-hauteur", `${Math.round(Math.max(240, bas - haut))}px`);
+    event.target.style.setProperty("--tiroir-gauche", `${Math.round(Math.max(8, boite.left))}px`);
+  });
+  // Le tiroir reste ouvert pendant qu’on crée ou renomme un dossier.
   const tiroirCourriel = document.querySelector("#courriel-dossiers[popover][data-garder-ouvert]");
   if (tiroirCourriel && !window.matchMedia("(min-width: 75rem)").matches) {
     try { tiroirCourriel.showPopover(); } catch { /* déjà ouvert */ }
@@ -4068,7 +4180,8 @@ function enregistrerBrouillonCourant() {
     id: donnees.get("brouillon"),
     destinataire: donnees.get("destinataire"),
     objet: donnees.get("objet"),
-    texte: donnees.get("texte"),
+    // La signature seule n’est pas un brouillon.
+    texte: corpsSansSignature(donnees.get("texte"), membreDemo()) ? donnees.get("texte") : "",
     fil: donnees.get("fil"),
     enReponseA: donnees.get("enReponseA"),
     mode: donnees.get("mode"),
@@ -4172,7 +4285,7 @@ function brouillonDiffere() {
     form.dataset.modifie = "1";
     // Petit écran : « Enregistrement… » pendant la pause, puis « Brouillon enregistré ».
     const etat = form.querySelector("#brouillon-etat");
-    const rempli = ["destinataire", "objet", "texte"].some((nom) => String(form.elements[nom]?.value || "").trim());
+    const rempli = ["destinataire", "objet"].some((nom) => String(form.elements[nom]?.value || "").trim()) || Boolean(corpsSansSignature(form.elements.texte?.value, membreDemo()));
     if (etat) etat.textContent = rempli ? "Enregistrement…" : etat.textContent;
     minuterieBrouillon = window.setTimeout(enregistrerBrouillonCourant, DELAI_ENREGISTREMENT_MS);
     return;
@@ -4308,11 +4421,11 @@ async function demanderVerificationEnvoi(form) {
 }
 
 function messageErreurCourriel(erreur) {
-  if (erreur === "adresse") return "Indiquez une adresse de courriel valide. Séparez les adresses par une virgule.";
+  if (erreur === "adresse") return "Indique une adresse de courriel valide. Sépare les adresses par une virgule.";
   if (erreur === "destinataires") return `Maximum ${QUOTA_DESTINATAIRES} destinataires par courriel.`;
-  if (erreur === "plafond") return `Limite du jour atteinte (${PLAFOND_ENVOIS} destinataires). Pour protéger votre adresse, les envois reprennent demain. Vous pouvez encore recevoir des courriels et écrire à votre intervenante.`;
-  if (erreur === "verification") return "Pour protéger votre adresse, confirmez cet envoi ci-dessous.";
-  return "Écrivez un objet et un message.";
+  if (erreur === "plafond") return `Limite du jour atteinte (${PLAFOND_ENVOIS} destinataires). Pour protéger ton adresse, les envois reprennent demain. Tu peux encore recevoir des courriels et écrire à ton intervenante.`;
+  if (erreur === "verification") return "Pour protéger ton adresse, confirme cet envoi ci-dessous.";
+  return "Écris un objet et un message.";
 }
 
 // Dans un navigateur (ordinateur public possible), rien de personnel ne reste après la session.
@@ -4616,11 +4729,40 @@ function basculerLectureVocale(bouton) {
   }, 250);
 }
 
-function lancerAppel(nom, numero) {
+// À l’ordinateur, l’appel passe par le micro et le casque de l’ordinateur.
+const surOrdinateur = () => window.matchMedia?.("(min-width: 48rem) and (pointer: fine)").matches === true;
+
+// La puce « casque » du Téléphone dit ce que l’ordinateur trouve ; elle se met à jour au branchement.
+async function majPuceAudio() {
+  const puce = document.querySelector("[data-etat-audio]");
+  if (!puce) return;
+  const etat = await lireEtatAudio();
+  if (!etat || !puce.isConnected) return;
+  puce.dataset.etatAudio = etat.etat;
+  const texte = puce.querySelector("[data-etat-audio-texte]");
+  if (texte) texte.textContent = etat.libelle;
+}
+navigator.mediaDevices?.addEventListener?.("devicechange", () => { majPuceAudio(); });
+document.getElementById("audio-dialogue")?.addEventListener("close", () => { majPuceAudio(); });
+
+function lancerAppel(nom, numero, { audioVerifie = false } = {}) {
   const propre = String(numero || "").trim();
   if (!propre) {
-    toast("Indiquez un numéro.");
+    toast("Indique un numéro.");
     document.getElementById("numero-compose")?.focus();
+    return;
+  }
+  // Avant d’appeler depuis l’ordinateur : pas de micro, pas d’appel (sinon personne ne t’entend).
+  if (!audioVerifie && surOrdinateur()) {
+    lireEtatAudio().then((etat) => {
+      if (etat?.etat === "aucun-micro") {
+        toast("Aucun micro détecté. Branche ton casque, puis vérifie l’audio.");
+        document.querySelector("[data-tester-audio]")?.click();
+        majPuceAudio();
+        return;
+      }
+      lancerAppel(nom, numero, { audioVerifie: true });
+    });
     return;
   }
   const personne = membreDemo();
@@ -4714,9 +4856,32 @@ function gererCalendrier(event) {
     return true;
   }
   if (event.target.closest("[data-cal-ajout]")) {
-    const ouvre = !apercuCal.ajout;
-    apercuCal = appliquerFiltreCalendrier(apercuCal, { type: "ajout" });
-    afficher({ focus: ouvre ? "rappel-objet" : "cal-ajout" });
+    if (!apercuCal.ajout) apercuCal = appliquerFiltreCalendrier(apercuCal, { type: "ajout" });
+    afficher();
+    return true;
+  }
+  const faite = event.target.closest("[data-proposition-faite]");
+  if (faite) {
+    const resultat = traiterPropositionDemarche(personnes, faite.dataset.personne, faite.dataset.demarche, faite.dataset.propositionFaite, "faite", momentDemo(scenario));
+    if (resultat.ok) {
+      sauvegarder();
+      afficher();
+      toast("Demande traitée.");
+    }
+    return true;
+  }
+  const ouvrirDialogue = event.target.closest("[data-ouvrir-dialogue]");
+  if (ouvrirDialogue) {
+    document.getElementById(ouvrirDialogue.dataset.ouvrirDialogue)?.showModal();
+    return true;
+  }
+  const fermerDialogue = event.target.closest("[data-fermer-dialogue]");
+  if (fermerDialogue) {
+    fermerDialogue.closest("dialog")?.close();
+    return true;
+  }
+  if (event.target.closest("[data-fermer-rappel]")) {
+    document.getElementById("rappel-fenetre")?.close();
     return true;
   }
   return false;
@@ -4831,6 +4996,14 @@ function gererCourrielMateriel(event) {
 }
 
 function gererDossiersCourriel(event) {
+  // Depuis un courriel ouvert : le tiroir s’ouvre sur « Nouveau dossier » sans quitter le courriel ;
+  // à la création, le courriel y est rangé.
+  const ranger = event.target.closest("[data-ranger-nouveau-dossier]");
+  if (ranger) {
+    courrielUi.gestion = { type: "nouveau", ranger: ranger.dataset.rangerNouveauDossier };
+    afficher({ focus: "nom-dossier" });
+    return true;
+  }
   if (event.target.closest("[data-nouveau-dossier]")) {
     const ouvre = courrielUi.gestion?.type !== "nouveau";
     courrielUi.gestion = ouvre ? { type: "nouveau" } : null;
@@ -5787,6 +5960,32 @@ function onClic(event) {
     ouvrirApercu(voir.dataset.personne || scenario.membreDemo, voir.dataset.voir);
     return;
   }
+  // « Poser une question » : une étape à la fois, sans défilement.
+  const etapeBouton = event.target.closest("[data-une-etape] [data-etape-suivante], [data-une-etape] [data-etape-retour]");
+  if (etapeBouton) {
+    changerEtapeQuestion(etapeBouton.closest("form"), etapeBouton.hasAttribute("data-etape-suivante") ? 1 : -1);
+    return;
+  }
+  const parCourriel = event.target.closest("[data-confirmer-courriel]");
+  if (parCourriel) {
+    const resultat = confirmerParCourriel(personnes, scenario.membreDemo, parCourriel.dataset.confirmerCourriel, momentCycle());
+    if (!resultat.ok) {
+      toast(resultat.erreur === "verification" || resultat.erreur === "plafond" ? "Limite d’envois atteinte pour aujourd’hui. Marque-le comme confirmé, ou réessaie demain." : "La confirmation n’a pas pu partir.");
+      return;
+    }
+    sauvegarder();
+    afficher();
+    toast(`Confirmation envoyée à ${resultat.contact.nom}.`);
+    return;
+  }
+  const soiMeme = event.target.closest("[data-confirmer-soi]");
+  if (soiMeme) {
+    if (!confirmerSoiMeme(personnes, scenario.membreDemo, soiMeme.dataset.confirmerSoi, momentCycle()).ok) return;
+    sauvegarder();
+    afficher();
+    toast("Rendez-vous marqué comme confirmé.");
+    return;
+  }
   const confirmer = event.target.closest("[data-confirmer-rdv]");
   if (confirmer) {
     const resultat = confirmerRendezVous(personnes, confirmer.dataset.confirmerRdv);
@@ -6095,7 +6294,80 @@ function onClic(event) {
   }
 }
 
+/* Courriel : glisser une ligne sur un dossier pour l’y ranger. Boîte de réception ou Envoyés :
+   le courriel quitte son dossier et revient d’où il vient. Même règle que « Déplacer vers ». */
+const TYPE_GLISSER_COURRIEL = "application/x-unira-courriel";
+function cibleDepotCourriel(element) {
+  const bouton = element?.closest?.("[data-dossier-courriel]");
+  if (!bouton) return null;
+  const id = bouton.dataset.dossierCourriel;
+  if (id === "reception" || id === "envoyes") return { bouton, cible: "" };
+  if (id.startsWith(PREFIXE_DOSSIER_PERSO)) return { bouton, cible: id.slice(PREFIXE_DOSSIER_PERSO.length) };
+  return null;
+}
+function brancherGlisserCourriel() {
+  let enCours = "";
+  const nettoyer = () => {
+    for (const el of document.querySelectorAll(".cible-depot")) el.classList.remove("cible-depot");
+    document.body.classList.remove("glisse-courriel");
+  };
+  document.addEventListener("dragstart", (event) => {
+    const ligne = event.target.closest?.("[data-courriel-glisser]");
+    if (!ligne) return;
+    enCours = ligne.dataset.courrielGlisser;
+    event.dataTransfer.effectAllowed = "move";
+    event.dataTransfer.setData(TYPE_GLISSER_COURRIEL, enCours);
+    document.body.classList.add("glisse-courriel");
+  });
+  document.addEventListener("dragend", () => { enCours = ""; nettoyer(); });
+  document.addEventListener("dragover", (event) => {
+    if (!enCours) return;
+    const depot = cibleDepotCourriel(event.target);
+    if (!depot) return;
+    event.preventDefault();
+    event.dataTransfer.dropEffect = "move";
+    if (!depot.bouton.classList.contains("cible-depot")) {
+      nettoyer();
+      document.body.classList.add("glisse-courriel");
+      depot.bouton.classList.add("cible-depot");
+    }
+  });
+  document.addEventListener("dragleave", (event) => {
+    const depot = cibleDepotCourriel(event.target);
+    if (depot && !depot.bouton.contains(event.relatedTarget)) depot.bouton.classList.remove("cible-depot");
+  });
+  document.addEventListener("drop", (event) => {
+    const depot = cibleDepotCourriel(event.target);
+    const id = event.dataTransfer.getData(TYPE_GLISSER_COURRIEL) || enCours;
+    if (!depot || !id) return;
+    event.preventDefault();
+    enCours = "";
+    nettoyer();
+    const resultat = deplacerCourriel(personnes, scenario.membreDemo, id, depot.cible);
+    if (!resultat.ok) return;
+    sauvegarder();
+    const personne = personnes.find((item) => item.id === scenario.membreDemo);
+    const nom = depot.cible
+      ? (personne?.dossiersCourriel || []).find((item) => item.id === depot.cible)?.nom
+      : (resultat.courriel.dossier === "envoyes" ? "Envoyés" : "Boîte de réception");
+    afficher();
+    toast(`Courriel déplacé dans « ${nom} ».`);
+  });
+}
+
 function onChangement(event) {
+  if (event.target.matches("[data-confirmation-auto]")) {
+    const moi = trouverPersonne(personnes, scenario.membreDemo);
+    if (!moi) return;
+    moi.confirmationAuto = event.target.checked;
+    const faits = confirmerAutomatiquement(personnes, scenario.membreDemo, momentCycle());
+    sauvegarder();
+    afficher();
+    toast(!moi.confirmationAuto ? "Confirmation automatique désactivée."
+      : faits.length ? `Confirmation automatique activée : ${faits.length} courriel${faits.length > 1 ? "s" : ""} envoyé${faits.length > 1 ? "s" : ""}.`
+      : "Confirmation automatique activée.");
+    return;
+  }
   if (event.target.matches("[data-sources-choix]")) {
     reglerChoixSources(localStorage, aujourdHuiSources(), event.target.dataset.sourcesChoix);
     afficher();
@@ -6670,6 +6942,14 @@ function onEnvoyer(event) {
       montrerErreur(form, messageErreurDossier(resultat.erreur), "#nom-dossier");
       return;
     }
+    const aRanger = creation ? courrielUi.gestion?.ranger : "";
+    if (aRanger && deplacerCourriel(personnes, scenario.membreDemo, aRanger, resultat.dossier.id).ok) {
+      sauvegarder();
+      courrielUi.gestion = null;
+      afficher({ focus: "deplacer-cible" });
+      toast(`Dossier « ${resultat.dossier.nom} » créé ; le courriel y est rangé.`);
+      return;
+    }
     sauvegarder();
     courrielUi.gestion = null;
     if (creation) courrielUi.dossier = `${PREFIXE_DOSSIER_PERSO}${resultat.dossier.id}`;
@@ -6692,7 +6972,24 @@ function onEnvoyer(event) {
     toast(`Courriel déplacé dans « ${nom} ».`);
     return;
   }
+  if (form.dataset.action === "revoir-etapes") {
+    const resultat = proposerSurDemarche(personnes, scenario.membreDemo, form.dataset.demarche, { source: "usager", type: "revoir-etapes", note: donnees.get("note") }, moment);
+    if (!resultat.ok) {
+      montrerErreur(form, "La demande n’a pas pu partir. Réessaie.");
+      return;
+    }
+    form.closest("dialog")?.close();
+    sauvegarder();
+    afficher();
+    toast(resultat.deja ? "Précision ajoutée à ta demande." : "Demande envoyée. L’équipe va revoir les étapes avec toi.");
+    return;
+  }
   if (form.dataset.action === "courriel") {
+    // La signature seule ne fait pas un message.
+    if (!corpsSansSignature(donnees.get("texte"), membreDemo())) {
+      montrerErreur(form, "Écris un message avant d’envoyer.");
+      return;
+    }
     const resultat = ajouterCourriel(personnes, scenario.membreDemo, {
       destinataire: donnees.get("destinataire"),
       objet: donnees.get("objet"),
@@ -6881,7 +7178,7 @@ function onEnvoyer(event) {
   if (form.dataset.action === "rappel-accueil") {
     const choix = lireChoix(donnees, "categorie", choixRappels(nomOrganismeCourrier(), articleOrganismeCourrier()));
     if (!choix.ok) {
-      montrerErreur(form, choix.erreur === "precision" ? "Précisez le rappel." : "Cochez un rappel.", "[name=categorie]");
+      montrerErreur(form, choix.erreur === "precision" ? "Précise le rappel." : "Choisis un rappel.", "[name=categorie]");
       return;
     }
     if (choix.suggestion) noterSuggestion(choix.suggestion, "Accueil");
@@ -6895,7 +7192,7 @@ function onEnvoyer(event) {
       duree: 30,
     });
     if (!resultat.ok) {
-      montrerErreur(form, "Indiquez le rappel, la date et l’heure.", "[name=categorie]");
+      montrerErreur(form, "Indique le rappel, la date et l’heure.", "[name=categorie]");
       return;
     }
     apercuCal = {
@@ -6920,6 +7217,11 @@ function onEnvoyer(event) {
     }
     if (choix.suggestion) noterSuggestion(choix.suggestion, "Agenda");
     const titre = String(donnees.get("objet") || "").trim();
+    // Le titre est obligatoire ; le type est facultatif et le précède seulement s’il est choisi.
+    if (!titre) {
+      montrerErreur(form, "Ajoute un titre.", "#rdv-objet");
+      return;
+    }
     const objet = [choix.texte, titre].filter(Boolean).join(" — ");
     const participant = String(donnees.get("participant") || donnees.get("organisme") || "").trim();
     const modeBrut = String(donnees.get("mode") || "");
@@ -6952,7 +7254,7 @@ function onEnvoyer(event) {
   if (form.dataset.action === "texto-nouveau") {
     const texte = String(donnees.get("texte") || "");
     if (!texte.trim()) {
-      montrerErreur(form, "Écrivez un message.", "#texte-nouveau");
+      montrerErreur(form, "Écris un message.", "#texte-nouveau");
       return;
     }
     const prep = preparerConversation(personnes, scenario.membreDemo, {
@@ -6965,7 +7267,7 @@ function onEnvoyer(event) {
     }
     const resultat = envoyerMessageTexte(personnes, scenario.membreDemo, prep.conversation.id, texte, moment);
     if (!resultat.ok) {
-      montrerErreur(form, "Écrivez un message.", "#texte-nouveau");
+      montrerErreur(form, "Écris un message.", "#texte-nouveau");
       return;
     }
     texteUi.contactId = "";
@@ -6982,7 +7284,7 @@ function onEnvoyer(event) {
   if (form.dataset.action === "texto") {
     const resultat = envoyerMessageTexte(personnes, scenario.membreDemo, String(donnees.get("conversation") || ""), donnees.get("texte"), moment);
     if (!resultat.ok) {
-      montrerErreur(form, "Écrivez un message.", "#texte-message");
+      montrerErreur(form, "Écris un message.", "#texte-message");
       return;
     }
     sauvegarder();
@@ -7125,7 +7427,7 @@ function onEnvoyer(event) {
     const route = lireRoute();
     const choix = lireChoix(donnees, "sujet", CHOIX.billets);
     if (!choix.ok) {
-      montrerErreur(form, choix.erreur === "precision" ? "Précisez le sujet." : "Cochez un sujet.", "[name=sujet]");
+      montrerErreur(form, choix.erreur === "precision" ? "Précise le sujet." : "Choisis un sujet.", "[name=sujet]");
       return;
     }
     if (choix.suggestion) noterSuggestion(choix.suggestion, "Support");
@@ -7139,10 +7441,12 @@ function onEnvoyer(event) {
       de: route.role === "intervenant" ? "intervenant" : "membre",
     }, momentDemo(scenario));
     if (!resultat.ok) {
-      montrerErreur(form, resultat.erreur === "sujet" ? "Cochez un sujet." : "Écrivez votre message.");
+      const membre = route.role === "membre";
+      montrerErreur(form, resultat.erreur === "sujet" ? (membre ? "Choisis un sujet." : "Cochez un sujet.") : (membre ? "Écris ton message." : "Écrivez votre message."));
       return;
     }
     sauvegarder();
+    etapeQuestionMembre = 0;
     location.hash = `#/${route.role}/support/${resultat.billet.id}`;
     const membre = route.role === "membre";
     toast(resultat.billet.sujet === "perte"
@@ -7594,6 +7898,7 @@ function demarrer() {
   document.addEventListener("focusin", majClavierVirtuel);
 
   document.addEventListener("focusout", () => window.setTimeout(majClavierVirtuel, 0));
+
   window.visualViewport?.addEventListener("resize", majClavierVirtuel);
   window.visualViewport?.addEventListener("scroll", majClavierVirtuel);
   window.addEventListener("resize", majClavierVirtuel);
@@ -7733,6 +8038,7 @@ async function chargerScenarioEtDemarrer() {
     brancherAssistants(document);
     brancherLieux(document);
     brancherChampsDate(document);
+    brancherGlisserCourriel();
     brancherFeuilles(document, {
       charger: () => chargerMateriel(true),
       echec: () => toast("La fenêtre n’a pas pu s’ouvrir. Recharge la page."),

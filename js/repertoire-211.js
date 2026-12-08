@@ -22,6 +22,53 @@ let affichees = PAR_PAGE;
 let ecouteurs = false;
 let recherche = "";
 let categorie = "";
+let precis = new Set();
+
+/**
+ * Filtres fins, lus dans le texte des fiches du 211 (heures, commentaires, clientèle, frais) :
+ * jamais une étiquette inventée. Une puce n’apparaît que si au moins une fiche y répond.
+ * Au Québec : déjeuner = matin, dîner = midi, souper = soir. Les groupes se combinent (ET),
+ * les puces d’un même groupe s’additionnent (OU), comme sur les répertoires de type 211 ou findhelp.
+ */
+export const FILTRES_PRECIS_211 = Object.freeze([
+  { id: "dejeuner", groupe: "Repas", libelle: "Déjeuner", motif: /\b(petits?[- ])?d[eé]jeuners?\b/i },
+  { id: "diner", groupe: "Repas", libelle: "Dîner", motif: /\bd[iî]ners?\b/i },
+  { id: "souper", groupe: "Repas", libelle: "Souper", motif: /\bsoupers?\b/i },
+  { id: "depannage", groupe: "Repas", libelle: "Dépannage et paniers", motif: /d[eé]pannage|paniers?|[eé]picerie|comptoir alimentaire|banque alimentaire/i },
+  { id: "fin-semaine", groupe: "Quand", libelle: "Fin de semaine", motif: /\b(sam|samedi|dim|dimanche)\b|7 jours|fin de semaine|lun-dim|lundi au dimanche/i, champs: ["horaire"] },
+  { id: "soir", groupe: "Quand", libelle: "Soir ou nuit", motif: /\bsoir|\bnuit|24 ?h|\b(1[89]|2[0-3]) ?h/i, champs: ["horaire"] },
+  { id: "sans-rdv", groupe: "Accès", libelle: "Sans rendez-vous", motif: /sans rendez-vous|sans rdv|accueil libre/i },
+  { id: "gratuit", groupe: "Accès", libelle: "Gratuit", motif: /gratuit|aucuns? frais|sans frais/i, champs: ["frais", "avis", "apporter"] },
+  { id: "femmes", groupe: "Pour qui", libelle: "Femmes", motif: /\bfemmes?\b/i, champs: ["public", "nom"] },
+  { id: "familles", groupe: "Pour qui", libelle: "Familles et enfants", motif: /famille|enfants?|parents?/i, champs: ["public", "nom"] },
+  { id: "jeunes", groupe: "Pour qui", libelle: "Jeunes", motif: /\bjeunes?\b|adolescent|\b1[2-8] ?(à|-) ?(2[0-9]|3[0-5]) ans/i, champs: ["public", "nom"] },
+  { id: "aines", groupe: "Pour qui", libelle: "Aînés", motif: /a[iî]n[eé]s?|65 ans|personnes [aâ]g[eé]es/i, champs: ["public", "nom"] },
+]);
+
+const CHAMPS_PRECIS = ["nom", "horaire", "avis", "public", "apporter", "frais"];
+
+export function repond211(r, filtre) {
+  const champs = filtre.champs || CHAMPS_PRECIS;
+  return filtre.motif.test(champs.map((champ) => r?.[champ] || "").join(" \n "));
+}
+
+/** Les filtres fins qui ont au moins une fiche, avec leur nombre. */
+export function filtresPrecisPresents(ressources) {
+  return FILTRES_PRECIS_211
+    .map((filtre) => ({ ...filtre, nombre: (ressources || []).filter((r) => repond211(r, filtre)).length }))
+    .filter((filtre) => filtre.nombre > 0);
+}
+
+function passePrecis(r, choisis) {
+  if (!choisis?.size) return true;
+  const groupes = new Map();
+  for (const filtre of FILTRES_PRECIS_211) {
+    if (!choisis.has(filtre.id)) continue;
+    if (!groupes.has(filtre.groupe)) groupes.set(filtre.groupe, []);
+    groupes.get(filtre.groupe).push(filtre);
+  }
+  return [...groupes.values()].every((liste) => liste.some((filtre) => repond211(r, filtre)));
+}
 
 /** Les fiches chargées : la mini-liste par texto s’y réfère. */
 export function catalogue211() {
@@ -64,12 +111,33 @@ function contenu(role) {
       <div class="field"><label class="sr-only" for="recherche-211">Chercher une ressource</label><input id="recherche-211" type="search" data-filtre-211 placeholder="Nom, quartier, service" value="${echapper(recherche)}" autocomplete="off" ${SANS_GESTIONNAIRE}></div>
     </div>
     <div class="ressources-puces"><md-chip-set aria-label="Catégorie">${puces}</md-chip-set></div>
+    ${htmlFiltresPrecis()}
   </div>
   <div class="ressources-ligne"><p class="meta ressources-compte" role="status" aria-live="polite" data-compte-211></p>${boutonAppel211()}</div>
   <p class="meta">${phraseHoraires(role)}</p>
   <div class="pile pres-liste cartes-maconnerie" data-liste-211></div>
   <div class="actions"><button type="button" class="btn" data-plus-211 hidden>Voir plus</button></div>
   <p class="meta ressources-credit">${echapper(phraseCredit())}</p>`;
+}
+
+// Le compte de filtres actifs et « Effacer » suivent les choix, sans repeindre les puces (le focus reste).
+function majAffiner(section) {
+  const resume = section.querySelector(".ressources-affiner > summary");
+  if (resume) resume.innerHTML = `Affiner${precis.size ? ` <span class="pill pill-recue">${precis.size}</span>` : ""}`;
+  const corps = section.querySelector(".affiner-corps");
+  const effacer = corps?.querySelector("[data-precis-effacer]");
+  if (precis.size && !effacer) corps?.insertAdjacentHTML("beforeend", `<button type="button" class="btn btn-discret" data-precis-effacer>Effacer les filtres</button>`);
+  if (!precis.size) effacer?.remove();
+}
+
+// « Affiner » : les filtres fins, rangés par groupe, repliés par défaut pour ne pas pousser la liste.
+function htmlFiltresPrecis() {
+  const presents = filtresPrecisPresents(repertoire?.ressources);
+  if (!presents.length) return "";
+  const groupes = [...new Set(presents.map((filtre) => filtre.groupe))];
+  const lignes = groupes.map((groupe) => `<div class="affiner-groupe"><p class="affiner-titre" id="affiner-${sansAccents(groupe).replace(/\W+/g, "-")}">${echapper(groupe)}</p><md-chip-set aria-labelledby="affiner-${sansAccents(groupe).replace(/\W+/g, "-")}">${presents.filter((filtre) => filtre.groupe === groupe).map((filtre) => `<md-filter-chip label="${echapper(filtre.libelle)} (${filtre.nombre})" data-precis="${echapper(filtre.id)}"${precis.has(filtre.id) ? " selected" : ""}></md-filter-chip>`).join("")}</md-chip-set></div>`).join("");
+  const actifs = precis.size ? ` <span class="pill pill-recue">${precis.size}</span>` : "";
+  return `<details class="ressources-affiner"${precis.size ? " open" : ""}><summary>Affiner${actifs}</summary><div class="affiner-corps">${lignes}${precis.size ? `<button type="button" class="btn btn-discret" data-precis-effacer>Effacer les filtres</button>` : ""}</div></details>`;
 }
 
 function phraseCredit() {
@@ -145,7 +213,8 @@ function listeLignes(texte) {
 
 function boutonAppelerInterne(r, tel, classe = "btn primary") {
   if (!tel.numero) return "";
-  return `<button type="button" class="${classe} btn-avec-icone btn-appeler" data-composer-numero="${echapper(tel.numero)}" data-appel-nom="${echapper(r.nom)}">${ICONE_TEL}<span>Appeler</span></button>`;
+  // Le numéro reste visible : on peut aussi le composer d’un autre téléphone que celui d’Unira.
+  return `<button type="button" class="${classe} btn-avec-icone btn-appeler" data-composer-numero="${echapper(tel.numero)}" data-appel-nom="${echapper(r.nom)}" aria-label="Appeler ${echapper(r.nom)} au ${echapper(tel.numero)}${tel.poste ? `, ${echapper(tel.poste)}` : ""}">${ICONE_TEL}<span>${echapper(tel.numero)}${tel.poste ? ` <span class="poste-211">${echapper(tel.poste)}</span>` : ""}</span></button>`;
 }
 
 const ICONE_TEL = '<svg class="icone" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6.6 3.5 9 3l1.7 4.2-1.9 1.4a11 11 0 0 0 5.6 5.6l1.4-1.9L20 13.9l-.5 2.4a2.5 2.5 0 0 1-2.5 2c-7.2 0-13-5.8-13-13a2.5 2.5 0 0 1 2.6-1.8Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>';
@@ -196,10 +265,11 @@ function sansAccents(texte) {
   return String(texte || "").normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 }
 
-export function filtrer211(ressources, recherche, categorie) {
+export function filtrer211(ressources, recherche, categorie, choisis = new Set()) {
   const mots = sansAccents(recherche).split(/\s+/).filter(Boolean);
   return ressources.filter((r) => {
     if (categorie && !categoriesDe(r).includes(categorie)) return false;
+    if (!passePrecis(r, choisis)) return false;
     if (!mots.length) return true;
     const texte = sansAccents([r.nom, r.lieu, r.public, r.secteurs, r.categorie, r.acces].join(" "));
     return mots.every((mot) => texte.includes(mot));
@@ -210,7 +280,7 @@ function peindreListe(section) {
   const liste = section.querySelector("[data-liste-211]");
   if (!liste) return;
   const role = section.dataset.role || "membre";
-  const trouvees = filtrer211(repertoire.ressources, recherche, categorie);
+  const trouvees = filtrer211(repertoire.ressources, recherche, categorie, precis);
   liste.innerHTML = trouvees.slice(0, affichees).map((r) => carte211(r, { choix: section.hasAttribute("data-mini-liste") })).join("")
     || `<p class="empty-state">${role === "intervenant" ? "Aucune ressource ne correspond. Essayez un autre mot, ou composez le 211." : "Aucune ressource ne correspond. Essaie un autre mot, ou appelle le 211."}</p>`;
   // Large : les détails sont ouverts. Petit écran : fiche résumée, détails au toucher.
@@ -255,6 +325,23 @@ function brancherEcouteurs() {
       section.querySelectorAll("md-filter-chip[data-categorie]").forEach((p) => { p.selected = p.dataset.categorie === categorie; });
       affichees = PAR_PAGE;
       peindreListe(section);
+      return;
+    }
+    const fin = event.target.closest?.("md-filter-chip[data-precis]");
+    if (fin && section) {
+      if (fin.selected) precis.add(fin.dataset.precis);
+      else precis.delete(fin.dataset.precis);
+      affichees = PAR_PAGE;
+      peindreListe(section);
+      majAffiner(section);
+      return;
+    }
+    if (event.target.closest?.("[data-precis-effacer]") && section) {
+      precis = new Set();
+      section.querySelectorAll("md-filter-chip[data-precis]").forEach((p) => { p.selected = false; });
+      affichees = PAR_PAGE;
+      peindreListe(section);
+      majAffiner(section);
       return;
     }
     const details = event.target.closest?.("[data-details-211]");

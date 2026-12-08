@@ -26,6 +26,20 @@ Le 211 classe ses fiches par codes. L’importateur lit ceux-ci et leur donne un
 
 Une fiche trouvée sous plusieurs codes garde la première catégorie de ce tableau comme étiquette et reste filtrable sous toutes les autres (`categories` dans la fiche).
 
+## Affiner (filtres fins)
+
+Sous les catégories, « Affiner » (replié par défaut) range des puces par groupe : **Repas** (déjeuner,
+dîner, souper, dépannage et paniers), **Quand** (fin de semaine, soir ou nuit), **Accès** (sans rendez-vous,
+gratuit), **Pour qui** (femmes, familles et enfants, jeunes, aînés). Chaque puce montre son nombre de fiches.
+
+- Les filtres sont **lus dans le texte des fiches** (heures, commentaires publics, clientèle, frais) : rien d’inventé.
+  Une puce n’apparaît que si au moins une fiche y répond. Au Québec : déjeuner = matin, dîner = midi, souper = soir ;
+  « midi » dans des heures n’est pas un dîner.
+- Même groupe : l’un **ou** l’autre ; groupes différents : l’un **et** l’autre (comme les répertoires 211 et findhelp).
+- **À vérifier avec les vraies fiches** (session ouverte) : la page lit des motifs (`FILTRES_PRECIS_211`,
+  `js/repertoire-211.js`). Si un motif attrape trop ou trop peu, on l’ajuste là ; si le 211 donne un jour un champ
+  structuré (repas, clientèle), l’importateur devra le préférer au texte.
+
 ## Ce que le 211 n’a pas (vérifié le 7 décembre 2026)
 
 Après lecture des listes réelles à 12 km du centre-ville de Québec, ces anciennes fiches locales sont **dans** le 211 : Lauberivière (soupe populaire, La Halte, centre de jour, hébergements), Café Rencontre du Centre-ville, Maison Dauphine (« Dauphine (La) »), Clinique SPOT, Office municipal d’habitation de Québec. **Manquent encore** : le Centre de justice de proximité de Québec (seul celui du Nunavik y figure ; Info Justice Capitale-Nationale est là) et la ligne SOS violence conjugale. La friperie du Café Rencontre n’a pas de fiche propre (le Café Rencontre est classé sous Repas et sous Vêtements). Rien n’est inventé à leur place.

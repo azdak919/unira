@@ -81,7 +81,9 @@ function ligneCourriel(courriel, actif) {
   const qui = courriel.dossier === "envoyes" ? courriel.destinataire : courriel.auteurNom;
   const piece = courriel.pieces?.length ? TROMBONE : "";
   const point = nonLu ? `<span class="point-non-lu" aria-hidden="true"></span>` : "";
-  return `<li><a class="courriel-ligne${nonLu ? " non-lu" : ""}${actif ? " active" : ""}" href="#/membre/messages/courriel/${echapper(courriel.id)}"${actif ? ` aria-current="page"` : ""}><span class="courriel-entete">${point}<span class="courriel-qui">${echapper(qui)}</span><span class="courriel-quand">${piece}${echapper(formaterDateCourte(courriel.date))}</span></span><span class="courriel-objet">${echapper(courriel.objet)}</span><span class="courriel-apercu">${echapper(extrait(courriel.apercu || courriel.texte, 120))}</span>${nonLu ? `<span class="sr-only">Non lu</span>` : ""}</a></li>`;
+  // Glisser un courriel sur un dossier le range (à la souris ; « Déplacer vers » reste pour le clavier).
+  const glisser = courriel.corbeille ? "" : ` draggable="true" data-courriel-glisser="${echapper(courriel.id)}"`;
+  return `<li><a class="courriel-ligne${nonLu ? " non-lu" : ""}${actif ? " active" : ""}" href="#/membre/messages/courriel/${echapper(courriel.id)}"${actif ? ` aria-current="page"` : ""}${glisser}><span class="courriel-entete">${point}<span class="courriel-qui">${echapper(qui)}</span><span class="courriel-quand">${piece}${echapper(formaterDateCourte(courriel.date))}</span></span><span class="courriel-objet">${echapper(courriel.objet)}</span><span class="courriel-apercu">${echapper(extrait(courriel.apercu || courriel.texte, 120))}</span>${nonLu ? `<span class="sr-only">Non lu</span>` : ""}</a></li>`;
 }
 
 function piecesJointes(pieces) {
@@ -109,6 +111,29 @@ function champCourriel(libelle, valeur) {
 }
 
 // Ce que le formulaire affiche : un brouillon repris, une réponse, un transfert ou un nouveau courriel.
+/**
+ * Signature par défaut : le séparateur d’usage « -- » (tiret, tiret, espace), puis le nom,
+ * l’adresse Unira et le numéro. Le minimum, en texte brut, que les logiciels de courriel reconnaissent.
+ */
+export function signatureCourriel(personne) {
+  const nom = [personne?.prenom, personne?.nom].filter(Boolean).join(" ");
+  const lignes = [nom, personne?.courriel, personne?.numero].filter(Boolean);
+  return lignes.length ? `-- \n${lignes.join("\n")}` : "";
+}
+
+function avecSignature(texte, personne) {
+  const signature = signatureCourriel(personne);
+  return signature ? `${texte}\n\n${signature}` : texte;
+}
+
+/** Un corps qui ne contient que la signature (ou rien) est vide : rien à envoyer. */
+export function corpsSansSignature(texte, personne) {
+  const brut = String(texte || "");
+  const signature = signatureCourriel(personne);
+  const sans = signature && brut.includes(signature) ? brut.replace(signature, "") : brut;
+  return sans.trim();
+}
+
 export function valeursComposition(personne, composition, courriel) {
   const brouillon = composition?.brouillonId
     ? (personne.brouillons || []).find((item) => item.id === composition.brouillonId) || null
@@ -133,7 +158,7 @@ export function valeursComposition(personne, composition, courriel) {
       source: courriel.id,
       destinataire: courriel.dossier === "envoyes" ? courriel.destinataire : courriel.expediteur,
       objet: /^re\s*:/i.test(courriel.objet || "") ? courriel.objet : `Re : ${courriel.objet || ""}`,
-      texte: "",
+      texte: avecSignature("", personne),
       fil: courriel.fil || courriel.id,
       enReponseA: courriel.id,
       brouillonId: "",
@@ -156,14 +181,14 @@ export function valeursComposition(personne, composition, courriel) {
       source: courriel.id,
       destinataire: "",
       objet: `Tr : ${courriel.objet || ""}`,
-      texte: `${entete}${courriel.texte || ""}`.slice(0, 2000),
+      texte: `${avecSignature("", personne)}${entete}${courriel.texte || ""}`.slice(0, 2000),
       fil: "",
       enReponseA: "",
       brouillonId: "",
       enregistre: "",
     };
   }
-  return { mode: "nouveau", source: "", destinataire: "", objet: "", texte: "", fil: "", enReponseA: "", brouillonId: "", enregistre: "" };
+  return { mode: "nouveau", source: "", destinataire: "", objet: "", texte: avecSignature("", personne), fil: "", enReponseA: "", brouillonId: "", enregistre: "" };
 }
 
 function formulaireCourriel(personne, composition, courriel) {
@@ -187,7 +212,7 @@ function formulaireCourriel(personne, composition, courriel) {
     <input type="hidden" name="source" value="${echapper(valeurs.source)}">
     <div class="field field-ligne"><label for="destinataire">À</label><input id="destinataire" name="destinataire" type="text" inputmode="email" value="${echapper(valeurs.destinataire)}" placeholder="adresse@exemple" ${SANS_GESTIONNAIRE}></div>
     <div class="field field-ligne"><label for="objet">Objet</label><input id="objet" name="objet" value="${echapper(valeurs.objet)}" placeholder="Sujet du courriel" ${SANS_GESTIONNAIRE}></div>
-    <div class="field field-corps"><label class="sr-only" for="texte-courriel">Message</label><textarea id="texte-courriel" name="texte" maxlength="2000" placeholder="Écrire votre courriel" ${SANS_GESTIONNAIRE}>${echapper(valeurs.texte)}</textarea><span class="field-error" id="erreur-courriel" hidden></span></div>
+    <div class="field field-corps"><label class="sr-only" for="texte-courriel">Message</label><textarea id="texte-courriel" name="texte" maxlength="2000" placeholder="Écris ton courriel" ${SANS_GESTIONNAIRE}>${echapper(valeurs.texte)}</textarea><span class="field-error" id="erreur-courriel" hidden></span></div>
     ${origine}
   </form>`;
 }
@@ -225,7 +250,9 @@ function actionsLecture(choisi) {
 // « Déplacer vers » : un menu et un bouton (pas de changement au simple choix, WCAG 3.2.2).
 function formulaireDeplacer(personne, choisi) {
   const dossiers = personne.dossiersCourriel || [];
-  if (choisi.corbeille || !dossiers.length) return "";
+  if (choisi.corbeille) return "";
+  // Aucun dossier encore : le chemin pour en créer un reste visible, à toute largeur.
+  if (!dossiers.length) return `<p class="deplacer-courriel"><button type="button" class="btn" data-ranger-nouveau-dossier="${echapper(choisi.id)}">Ranger dans un nouveau dossier</button></p>`;
   const origine = choisi.dossier === "envoyes" ? "Envoyés" : "Boîte de réception";
   const options = [`<option value=""${choisi.classement ? "" : " selected"}>${origine}</option>`]
     .concat(dossiers.map((dossier) => `<option value="${echapper(dossier.id)}"${choisi.classement === dossier.id ? " selected" : ""}>${echapper(dossier.nom)}</option>`))
@@ -301,7 +328,7 @@ export function htmlCourriel(personne, etat) {
     : filtrerCourriels(courriels, dossier, etat.recherche).map((courriel) => ligneCourriel(courriel, courriel.id === choisi?.id && !etat.composition)).join("");
   const vide = { brouillons: "Aucun brouillon.", corbeille: "La corbeille est vide.", envoyes: "Rien d’envoyé pour l’instant." }[dossier]
     || (estDossierPerso(dossier) ? "Ce dossier est vide." : "Rien de nouveau pour l’instant.");
-  let panneau = `<p class="empty-state">Choisissez un courriel.</p>`;
+  let panneau = `<p class="empty-state">Choisis un courriel.</p>`;
   if (etat.composition) panneau = formulaireCourriel(personne, etat.composition, choisi);
   else if (etat.id && !choisi) panneau = `<p class="notice">Ce courriel n’est pas dans la démo.</p>`;
   else if (choisi) {
@@ -309,7 +336,7 @@ export function htmlCourriel(personne, etat) {
       const titre = courriel.id === choisi.id ? "h2" : "h3";
       const de = `<strong>${echapper(courriel.auteurNom)}</strong> ${formaterAdresse(courriel.expediteur)}`;
       const quand = formaterDateLongue(courriel.date, courriel.heure) || formaterMoment(courriel.date, courriel.heure);
-      return `<article class="courriel-message" id="courriel-${echapper(courriel.id)}"><header class="entete-courriel"><${titre}><span class="champ-libelle">Objet</span> <span class="champ-valeur">${echapper(courriel.objet)}</span></${titre}>${champCourriel("De", de)}${champCourriel("À", formaterAdresse(courriel.destinataire))}${champCourriel("Date", `<time datetime="${echapper(courriel.date)}T${echapper(courriel.heure)}">${echapper(quand)}</time>`)}</header>${corpsCourriel(courriel.texte)}${lienCourriel(courriel)}${piecesJointes(courriel.pieces)}</article>`;
+      return `<article class="courriel-message" id="courriel-${echapper(courriel.id)}"><header class="entete-courriel"><${titre}><span class="champ-libelle">Objet</span> <span class="champ-valeur">${echapper(courriel.objet)}</span></${titre}>${champCourriel("De", de)}${champCourriel("À", formaterAdresse(courriel.destinataire))}${champCourriel("Date", `<time datetime="${echapper(courriel.date)}T${echapper(courriel.heure)}">${echapper(quand)}</time>`)}${courriel.envoiAutomatique ? `<p class="meta envoi-automatique">Envoyé automatiquement en ton nom (confirmation de rendez-vous).</p>` : ""}</header>${corpsCourriel(courriel.texte)}${lienCourriel(courriel)}${piecesJointes(courriel.pieces)}</article>`;
     }).join("");
     const avisCorbeille = choisi.corbeille ? `<p class="notice">Ce courriel est dans la corbeille.</p>` : "";
     panneau = `<div class="courriel-fil"><div class="courriel-retour"><a href="#/membre/messages/courriel">Retour aux courriels</a><div class="actions courriel-actions">${actionsLecture(choisi)}</div>${formulaireDeplacer(personne, choisi)}</div>${avisCorbeille}${fil}</div>`;
@@ -476,7 +503,7 @@ function messageMateriel(personne, courriel) {
         </details>
       </div>
     </header>
-    ${corpsCourriel(courriel.texte)}${lienCourriel(courriel)}${piecesMateriel(courriel.pieces)}
+    ${courriel.envoiAutomatique ? `<p class="meta envoi-automatique">Envoyé automatiquement en ton nom (confirmation de rendez-vous).</p>` : ""}${corpsCourriel(courriel.texte)}${lienCourriel(courriel)}${piecesMateriel(courriel.pieces)}
   </article>`;
 }
 
@@ -554,7 +581,7 @@ function redactionCourrielMateriel(personne, etat, choisi) {
     <div class="cm-champ"><label for="destinataire">À</label><input id="destinataire" name="destinataire" type="text" inputmode="email" value="${echapper(valeurs.destinataire)}" enterkeyhint="next" ${SANS_GESTIONNAIRE}></div>
     <div class="cm-champ"><label class="sr-only" for="objet">Objet</label><input id="objet" name="objet" value="${echapper(valeurs.objet)}" placeholder="Objet" enterkeyhint="next" ${SANS_GESTIONNAIRE}></div>
     ${origine}
-    <div class="cm-corps"><label class="sr-only" for="texte-courriel">Message</label><textarea id="texte-courriel" name="texte" maxlength="2000" placeholder="Rédiger un courriel" ${SANS_GESTIONNAIRE}>${echapper(valeurs.texte)}</textarea><span class="field-error" id="erreur-courriel" hidden></span></div>
+    <div class="cm-corps"><label class="sr-only" for="texte-courriel">Message</label><textarea id="texte-courriel" name="texte" maxlength="2000" placeholder="Écris ton courriel" ${SANS_GESTIONNAIRE}>${echapper(valeurs.texte)}</textarea><span class="field-error" id="erreur-courriel" hidden></span></div>
   </form></div>`;
 }
 
@@ -746,7 +773,7 @@ export function htmlPlanifier(role, personneId = "", { fenetre = false, jour = "
     ? `<input type="hidden" name="personne" value="${String(personneId).replace(/[^\w-]/g, "")}">`
     : "";
   const types = `<fieldset class="choix-groupe planif-types" data-choix="categorie">
-      <legend class="sr-only">Type de rencontre (facultatif)</legend>
+      <legend class="planif-legende">Type <span class="aide">Facultatif</span></legend>
       <div class="choix-cases puces-choix">${[...CHOIX.rencontres, ["autre", "Autre"]].map(([id, libelle]) => `<label class="puce-choix"><input type="radio" name="categorie" value="${echapper(id)}"${id === "autre" ? ` data-choix-autre="categorie"` : ""} ${SANS_GESTIONNAIRE}><span>${echapper(libelle)}</span></label>`).join("")}</div>
       <div class="field choix-precision" data-precision-pour="categorie" hidden>
         <label for="categorie-precision">Précision</label>
@@ -763,7 +790,7 @@ export function htmlPlanifier(role, personneId = "", { fenetre = false, jour = "
   return `<form class="${fenetre ? "planifier-fenetre" : "panel"} planifier" id="planifier-rencontre" data-action="rendezvous" novalidate ${SANS_GESTIONNAIRE}>
     ${fenetre ? "" : "<h2>Planifier une rencontre</h2>"}
     ${personne}
-    <div class="field planif-titre"><label for="rdv-objet" class="sr-only">Titre</label><input id="rdv-objet" name="objet" maxlength="120" placeholder="Ajouter un titre" ${SANS_GESTIONNAIRE}></div>
+    <div class="field planif-titre"><label for="rdv-objet" class="sr-only">Titre (obligatoire)</label><input id="rdv-objet" name="objet" maxlength="120" placeholder="Ajouter un titre" required aria-required="true" aria-describedby="erreur-rdv" ${SANS_GESTIONNAIRE}></div>
     ${lignePlanifier("type", types)}
     ${lignePlanifier("quand", `<div class="planif-quand">
       ${htmlChampDate({ id: "rdv-date", nom: "date", valeur: jour || aujourdhui, aujourdhui, libelle: "Date" })}

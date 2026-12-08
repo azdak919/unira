@@ -12,7 +12,7 @@ async function afficherLiens() {
     return;
   }
   if (!etat?.compte) return;
-  for (const id of ["lien-compte", "lien-compte-feuille", "lien-compte-menu"]) {
+  for (const id of ["lien-compte", "lien-compte-feuille"]) {
     const lien = document.getElementById(id);
     if (lien) lien.hidden = false;
   }

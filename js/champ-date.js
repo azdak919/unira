@@ -264,6 +264,19 @@ export function brancherChampsDate(doc) {
     if (iso && iso !== champ.value) poser(champ, iso);
   });
 
+  // Pastilles à choix facultatif (type de rencontre) : toucher la pastille choisie la retire.
+  doc.addEventListener("pointerdown", (event) => {
+    const radio = event.target.closest?.(".planif-types .puce-choix")?.querySelector("input[type=radio]");
+    if (radio) radio.dataset.etaitCoche = radio.checked ? "1" : "";
+  }, true);
+  doc.addEventListener("click", (event) => {
+    const radio = event.target.closest?.(".planif-types .puce-choix input[type=radio]");
+    if (!radio || radio.dataset.etaitCoche !== "1") return;
+    radio.dataset.etaitCoche = "";
+    radio.checked = false;
+    radio.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+
   // Début changé : les libellés de fin suivent (« 15 h 30 (1 h) »).
   doc.addEventListener("change", (event) => {
     const debut = event.target.closest?.("[data-heure-debut]");

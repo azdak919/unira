@@ -1189,6 +1189,84 @@ export function ajouterEtapeDemarche(personnes, demarcheId, libelle, contexte) {
   return resultatModification(edition, entree, { etape });
 }
 
+/**
+ * Propositions sur une démarche : une demande qui attend l’équipe, jamais un changement direct.
+ * Aujourd’hui l’usager demande de revoir les étapes (source « usager »). Plus tard, une IA locale
+ * qui lit un courriel ou un texto pourra proposer une étape, une échéance ou un rendez-vous
+ * (source « ia-locale », « courriel », « texto ») par la même voie : l’équipe accepte ou écarte.
+ */
+export const SOURCES_PROPOSITION = Object.freeze({
+  usager: "Demande de l’usager",
+  courriel: "Repéré dans un courriel",
+  texto: "Repéré dans un texto",
+  "ia-locale": "Suggestion de l’assistant local (à vérifier)",
+});
+export const TYPES_PROPOSITION = Object.freeze(["revoir-etapes", "etape", "echeance", "rendez-vous"]);
+
+export function proposerSurDemarche(personnes, personneId, demarcheId, { source = "usager", type = "revoir-etapes", note = "", contenu = null } = {}, moment = {}) {
+  const personne = (personnes || []).find((item) => item.id === personneId);
+  const demarche = personne?.demarches?.find((item) => item.id === demarcheId);
+  if (!demarche) return { ok: false, erreur: "demarche" };
+  if (!SOURCES_PROPOSITION[source] || !TYPES_PROPOSITION.includes(type)) return { ok: false, erreur: "type" };
+  if (!demarche.propositions) demarche.propositions = [];
+  // Une seule demande « revoir les étapes » en attente à la fois : la deuxième met la note à jour.
+  const existante = demarche.propositions.find((item) => item.statut === "en-attente" && item.type === type && item.source === source && type === "revoir-etapes");
+  const texte = texteCourt(note, 500);
+  if (existante) {
+    if (texte) existante.note = texte;
+    return { ok: true, proposition: existante, deja: true };
+  }
+  const proposition = {
+    id: nouvelId("prop"),
+    source,
+    type,
+    note: texte,
+    contenu,
+    date: moment.date || "",
+    heure: moment.heure || "",
+    statut: "en-attente",
+  };
+  demarche.propositions.push(proposition);
+  return { ok: true, proposition };
+}
+
+export function propositionsEnAttente(demarche) {
+  return (demarche?.propositions || []).filter((item) => item.statut === "en-attente");
+}
+
+export function traiterPropositionDemarche(personnes, personneId, demarcheId, propositionId, decision = "faite", moment = {}) {
+  const personne = (personnes || []).find((item) => item.id === personneId);
+  const demarche = personne?.demarches?.find((item) => item.id === demarcheId);
+  const proposition = demarche?.propositions?.find((item) => item.id === propositionId);
+  if (!proposition) return { ok: false, erreur: "proposition" };
+  if (!["faite", "ecartee"].includes(decision)) return { ok: false, erreur: "decision" };
+  proposition.statut = decision;
+  proposition.traiteeLe = moment.date || "";
+  // La boucle se ferme : l’usager qui a demandé reçoit un avis d’Unira, avec un lien vers ses démarches.
+  if (proposition.source === "usager" && decision === "faite") {
+    const texte = [`Bonjour ${personne.prenom || ""},`.replace(" ,", ","), `L’équipe a revu les étapes de « ${demarche.titre} ».`, "Tu peux les regarder dans Démarches."].join("\n\n");
+    if (!Array.isArray(personne.courriels)) personne.courriels = [];
+    personne.courriels.unshift({
+      id: nouvelId("courriel"),
+      dossier: "recus",
+      auteurNom: "Unira",
+      expediteur: "avis@unira.ca",
+      destinataire: personne.courriel || "",
+      objet: `Étapes revues : ${demarche.titre}`,
+      texte,
+      apercu: texte.replace(/\s+/g, " ").slice(0, 140),
+      date: moment.date || "",
+      heure: moment.heure || "00:00",
+      lu: false,
+      fil: nouvelId("fil"),
+      enReponseA: null,
+      pieces: [],
+      lien: { libelle: "Voir mes démarches", href: "#/membre/demarches" },
+    });
+  }
+  return { ok: true, proposition };
+}
+
 export function renommerEtapeDemarche(personnes, demarcheId, etapeId, libelle, contexte) {
   const edition = ouvrirEditionDemarches(personnes, { demarcheId, personneId: contexte?.personneId }, contexte);
   if (!edition.ok) return edition;
@@ -1304,11 +1382,75 @@ function trouverRendezVous(personnes, rdvId) {
   return null;
 }
 
-export function confirmerRendezVous(personnes, rdvId) {
+export function confirmerRendezVous(personnes, rdvId, confirmation = null) {
   const trouve = trouverRendezVous(personnes, rdvId);
   if (!trouve) return { ok: false, erreur: "introuvable" };
   trouve.rdv.statut = "confirme";
+  if (confirmation) trouve.rdv.confirmation = confirmation;
   return { ok: true, ...trouve };
+}
+
+/* Confirmation d’un rendez-vous par l’usager.
+   - Si l’organisme (ou la personne) du rendez-vous est dans ses contacts avec un courriel :
+     un courriel tout prêt part de son adresse Unira, et le rendez-vous passe à « Confirmé ».
+   - Sinon, l’usager peut retirer « À confirmer » lui-même.
+   - Option : le faire automatiquement pour chaque rendez-vous à confirmer (personne.confirmationAuto). */
+function cleNom(texte) {
+  return String(texte || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase("fr-CA").replace(/\s+/g, " ").trim();
+}
+
+export function contactPourConfirmer(personne, rdv) {
+  if (!personne || !rdv) return null;
+  const cibles = [rdv.organisme, rdv.participant, rdv.service].map(cleNom).filter(Boolean);
+  return (personne.contacts || []).find((contact) => contact.courriel
+    && [contact.organisme, contact.nom].map(cleNom).some((nom) => nom && cibles.includes(nom))) || null;
+}
+
+export function courrielConfirmation(personne, rdv) {
+  const quand = `${formaterDateLongue(rdv.date)} à ${formaterHeure(rdv.heure)}`;
+  const titre = rdv.objet || "Rendez-vous";
+  return {
+    objet: `Confirmation : ${titre}, ${quand}`,
+    texte: `Bonjour,\n\nJe confirme ma présence au rendez-vous « ${titre} » le ${quand}${rdv.lieu ? `, ${rdv.lieu}` : ""}.\n\nMerci,\n${personne.prenom} ${personne.nom}`,
+  };
+}
+
+export function confirmerParCourriel(personnes, personneId, rdvId, moment, options = {}) {
+  const personne = trouverPersonne(personnes, personneId);
+  const rdv = (personne?.rendezvous || []).find((item) => item.id === rdvId);
+  if (!rdv) return { ok: false, erreur: "introuvable" };
+  if (rdv.statut !== "a-confirmer") return { ok: false, erreur: "deja" };
+  const contact = contactPourConfirmer(personne, rdv);
+  if (!contact) return { ok: false, erreur: "contact" };
+  const envoi = ajouterCourriel(personnes, personneId, { destinataire: contact.courriel, ...courrielConfirmation(personne, rdv) }, moment, options);
+  if (!envoi.ok) return envoi;
+  // Envoyé au nom de l’usager sans clic de sa part : la trace le dit, dans Envoyés.
+  if (options.auto === true && envoi.courriel) envoi.courriel.envoiAutomatique = true;
+  rdv.statut = "confirme";
+  rdv.confirmation = { moyen: "courriel", a: contact.courriel, nom: contact.nom, date: moment.date, heure: moment.heure, auto: options.auto === true };
+  return { ok: true, rdv, contact, courriel: envoi.courriel };
+}
+
+export function confirmerSoiMeme(personnes, personneId, rdvId, moment) {
+  const personne = trouverPersonne(personnes, personneId);
+  const rdv = (personne?.rendezvous || []).find((item) => item.id === rdvId);
+  if (!rdv) return { ok: false, erreur: "introuvable" };
+  rdv.statut = "confirme";
+  rdv.confirmation = { moyen: "usager", date: moment.date, heure: moment.heure };
+  return { ok: true, rdv };
+}
+
+/** Confirme par courriel chaque rendez-vous à venir encore « À confirmer », si un contact le permet. */
+export function confirmerAutomatiquement(personnes, personneId, moment, options = {}) {
+  const personne = trouverPersonne(personnes, personneId);
+  if (!personne?.confirmationAuto) return [];
+  const faits = [];
+  for (const rdv of personne.rendezvous || []) {
+    if (rdv.statut !== "a-confirmer" || String(rdv.date) < moment.date || !contactPourConfirmer(personne, rdv)) continue;
+    const resultat = confirmerParCourriel(personnes, personneId, rdv.id, moment, { ...options, auto: true });
+    if (resultat.ok) faits.push(resultat);
+  }
+  return faits;
 }
 
 function decalerTexteDate(texte, ancienne, nouvelle) {

@@ -244,6 +244,9 @@ test("les documents liés et leurs mentions de confidentialité ne changent jama
   const membre = app.slice(app.indexOf("function vueDemarchesMembre("), app.indexOf("function actionsRendezVousIntervenant("));
   assert.doesNotMatch(membre, /piecesLiees|data-demarche-modifier|data-etape-renommer|Ajouter l’étape|Retirer la démarche|<input|<textarea|<select|<form|<button/);
   assert.match(membre, /htmlEtapeCochable/);
+  // L’usager ne modifie rien : il peut seulement demander à l’équipe de revoir les étapes.
+  assert.match(membre, /htmlDemandeRevision\(demarche\)/);
+  assert.match(app, /function htmlDemandeRevision[\s\S]*?Demander de revoir les étapes[\s\S]*?data-action="revoir-etapes"/);
 });
 
 test("l’usager lit la modification dans son journal, sous Démarches, avec le nom et le moment", () => {

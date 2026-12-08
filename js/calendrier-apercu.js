@@ -181,16 +181,20 @@ const ICONE_FERMER = `<svg class="icone-fermer" viewBox="0 0 24 24" aria-hidden=
 function formulaireRappel(aujourdhui, ouvert, organisme) {
   if (!ouvert) return "";
   const rappels = choixRappels(organisme?.nom, organisme?.article);
-  return `<form class="calendrier-ajout" id="rappel-accueil" data-action="rappel-accueil" novalidate ${SANS_GESTIONNAIRE}>
-    ${htmlCases({ nom: "categorie", legende: "Rappel", options: rappels })}
+  // Par-dessus la page (fenêtre modale), pas déployé sous le calendrier.
+  return `<dialog class="fenetre-rappel" id="rappel-fenetre" aria-labelledby="rappel-titre">
+  <div class="fenetre-rappel-entete"><h2 id="rappel-titre">Ajouter un rappel</h2><button type="button" class="btn btn-icone" data-fermer-rappel aria-label="Fermer">${ICONE_FERMER}</button></div>
+  <form class="calendrier-ajout" id="rappel-accueil" data-action="rappel-accueil" novalidate ${SANS_GESTIONNAIRE}>
+    ${htmlCases({ nom: "categorie", legende: "Quoi ?", options: rappels, type: "radio" })}
     <div class="calendrier-ajout-ligne">
       ${htmlChampDate({ id: "rappel-date", nom: "date", valeur: aujourdhui, aujourdhui })}
       ${htmlChampHeure({ id: "rappel-heure", valeur: "10:00", libelle: "Heure" })}
     </div>
     <div class="field"><label for="rappel-lieu">Lieu</label><input id="rappel-lieu" name="lieu" maxlength="80" placeholder="Comptoir, CLSC…" ${SANS_GESTIONNAIRE}></div>
     <span class="field-error" id="erreur-rappel" hidden></span>
-    <div class="actions"><button class="btn primary" type="submit">Enregistrer le rappel</button></div>
-  </form>`;
+    <div class="actions"><button type="button" class="btn" data-fermer-rappel>Annuler</button><button class="btn primary" type="submit">Enregistrer le rappel</button></div>
+  </form>
+  </dialog>`;
 }
 
 // L’heure qui s’affiche sous la date du jour, en français (« 11 h 05 »).
@@ -243,10 +247,8 @@ export function htmlCalendrierApercu({ rendezvous, evenements, aujourdhui, etat,
   const enGros = jourCourant
     ? `<p class="calendrier-date-jour" aria-label="Aujourd’hui : ${echapper(libelleDate(aujourdhui, false))}"><span class="calendrier-gros-chiffre" aria-hidden="true">${jourCourant.jour}</span><span class="calendrier-gros-texte" aria-hidden="true"><strong>${echapper(JOURS_LONGS[jourCourant.utc.getUTCDay()])}</strong><span>${echapper(MOIS_LONGS[jourCourant.mois - 1])} ${jourCourant.annee}</span></span><time class="calendrier-horloge" data-horloge aria-label="Heure : ${echapper(heureActuelle(maintenant))}">${echapper(heureActuelle(maintenant))}</time></p>`
     : "";
-  const libelleAjout = courant.ajout
-    ? `${ICONE_FERMER}<span class="pilule-texte">Fermer</span>`
-    : `${ICONE_AJOUTER}<span class="pilule-texte">Rappel</span>`;
-  const ariaAjout = courant.ajout ? "Fermer le formulaire" : "Ajouter un rappel";
+  const libelleAjout = `${ICONE_AJOUTER}<span class="pilule-texte">Rappel</span>`;
+  const ariaAjout = "Ajouter un rappel";
   return `<section class="panel calendrier-apercu" id="calendrier-apercu" aria-labelledby="calendrier-titre">
     <header class="calendrier-entete">
       <div class="calendrier-titre-bloc">
@@ -255,7 +257,7 @@ export function htmlCalendrierApercu({ rendezvous, evenements, aujourdhui, etat,
       </div>
       <p class="calendrier-actions">
         <a class="lien-texte" href="${echapper(ancreAgenda)}">Voir l’agenda</a>
-        <button type="button" class="lien-texte btn-avec-icone" id="cal-ajout" data-cal-ajout aria-expanded="${courant.ajout ? "true" : "false"}" aria-label="${ariaAjout}"${courant.ajout ? ` aria-controls="rappel-accueil"` : ""}>${libelleAjout}</button>
+        <button type="button" class="lien-texte btn-avec-icone" id="cal-ajout" data-cal-ajout aria-haspopup="dialog" aria-label="${ariaAjout}">${libelleAjout}</button>
       </p>
     </header>
     <div class="calendrier-ruban" role="group" aria-label="Semaine du ${echapper(libelleDate(debut, false))} au ${echapper(libelleDate(fin, false))}">${ruban}</div>

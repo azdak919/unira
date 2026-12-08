@@ -135,7 +135,7 @@ for (const theme of ["light", "dark"]) {
   verifier(await page.textContent("#titre") === "Nouveau message", `${theme} : l’en-tête porte le titre « Nouveau message »`);
   verifier(await page.evaluate(() => !document.querySelector(".composer-barre, [data-fermer-texto]")), `${theme} : plus de boutons Annuler et Envoyer en haut`);
   verifier(await page.evaluate(() => document.activeElement?.id === "dest-texte"), `${theme} : le champ « À » a le focus`);
-  verifier(await page.locator("md-list-item.msg-contact").count() === 3, `${theme} : les suggestions sont une liste de contacts avec avatar`);
+  verifier(await page.locator("md-list-item.msg-contact").count() === 4, `${theme} : les suggestions sont une liste de contacts avec avatar`);
   verifier(!await envoiActif(page), `${theme} : envoi inactif sans destinataire ni texte`);
   await page.keyboard.type("Atelier");
   verifier(await page.evaluate(() => [...document.querySelectorAll(".msg-contact")].filter((l) => !l.hidden).length) === 1, `${theme} : la liste se filtre à la frappe`);
@@ -334,7 +334,7 @@ for (const [largeur, hauteur] of [[320, 640], [360, 640], [360, 740], [390, 844]
   await page.click("[data-effacer-touche]");
   for (const touche of "418") await page.click(`[data-touche="${touche}"]`);
   const parNumero = await noms();
-  verifier(parNumero.every((nom) => ["Samira Nguyen", "Sophie Tremblay", "Atelier du Quai", "Clinique du Quai"].includes(nom)) && parNumero.length >= 3, `418 filtre sur le numéro (${parNumero.join(", ")})`);
+  verifier(parNumero.every((nom) => ["Samira Nguyen", "Sophie Tremblay", "Atelier du Quai", "Clinique du Quai", "CLSC de la Haute-Ville"].includes(nom)) && parNumero.length >= 3, `418 filtre sur le numéro (${parNumero.join(", ")})`);
   // Effacer pour revenir à la liste, puis appel direct.
   for (let i = 0; i < 3; i += 1) await page.click("[data-effacer-touche]");
   await page.click('.tel-suggere-appel[data-appel-nom="Samira Nguyen"]');

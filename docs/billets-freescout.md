@@ -42,3 +42,22 @@ Dès que ces trois secrets sont présents, c’est l’API qui est utilisée, av
 1. API FreeScout, si les trois secrets sont présents.
 2. Courriel vers la boîte, si le rattachement et les deux adresses sont présents.
 3. Onglet Signalements de l’administration, sinon, ou si l’envoi échoue.
+
+## États du Support d’Unira et ceux de FreeScout
+
+L’interface du Support d’Unira reste une façade : le vrai suivi vivra dans FreeScout.
+On garde donc nos règles alignées sur ce que FreeScout sait faire, sans en inventer d’autres.
+
+| Unira (usager et équipe) | FreeScout | Remarque |
+|---|---|---|
+| Ouverte | Active, non assignée | Une nouvelle question arrive ici. |
+| En cours | Active, assignée (ou En attente) | « Prendre en charge » = s’assigner la conversation. |
+| Réglée | Fermée | **Réglé, c’est réglé** : pas de bouton « Rouvrir » dans Unira. |
+
+**À vérifier au branchement :** par défaut, FreeScout rouvre une conversation fermée quand
+le client y répond par courriel. Pour tenir « réglé, c’est réglé », il faudra soit le régler
+dans FreeScout (option ou module), soit qu’Unira crée une **nouvelle** conversation
+pour toute suite (c’est déjà ce que montre l’interface : « Pose une nouvelle question »).
+Ne pas recréer dans Unira un état que FreeScout gère autrement.
+
+Dans le fil, chaque message porte le nom de la personne (jamais « Toi »), comme dans FreeScout.

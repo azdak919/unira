@@ -324,13 +324,15 @@ test("Actions à prendre : une page du menu avec compteur, un rappel compact sur
   assert.doesNotMatch(accueil, /htmlQuestionMembre/);
 });
 
-test("Mon parcours : pas de texte explicatif, la pastille de proposition mène à Actions à prendre", async () => {
+test("Mon parcours : pas de texte explicatif, la proposition s’ouvre par-dessus, sans quitter la page", async () => {
   const { htmlPrincipes } = await import("../js/parcours-ui.js");
   const html = htmlPrincipes("#/membre/parcours/echelle");
   assert.match(html, /^<p class="parcours-principes"><a href="#\/membre\/parcours\/echelle">Sur quoi repose cette échelle<\/a><\/p>$/);
   const { readFileSync } = await import("node:fs");
   const ui = readFileSync(new URL("../js/parcours-ui.js", import.meta.url), "utf8");
-  assert.match(ui, /<a class="pill pill-recue pill-lien" href="#\/membre\/actions">Proposition à regarder · Voir<\/a>/);
+  assert.match(ui, /data-ouvrir-dialogue="\$\{echapper\(dialogueId\)\}" aria-haspopup="dialog">Voir la proposition<\/button>/);
+  assert.match(ui, /<dialog class="fenetre-modale"[\s\S]*?\$\{htmlQuestionMembre\(enAttente, personne\)\}/);
+  assert.doesNotMatch(ui, /href="#\/membre\/actions">Proposition à regarder/);
   assert.doesNotMatch(ui, /Pas de note ni de pourcentage|parcours-note/);
 });
 
@@ -429,9 +431,11 @@ test("barre de gauche : modules principaux, le reste sous Plus (menu Material av
   assert.match(css, /\.nav-plus-menu \{[^}]*--md-menu-container-color: var\(--card\)/);
   assert.doesNotMatch(index, /<details class="outils-demo"/);
   assert.match(index, /<md-dialog class="feuille-materiel" id="outils-demo-fenetre"/);
-  assert.match(index, /<md-menu class="menu-compte-liste" id="menu-compte-liste"/);
+  // En demi-écran, l’en-tête garde ses actions en pictogrammes (nom lu, infobulle) : pas de menu « … ».
+  assert.doesNotMatch(index, /menu-compte-liste/);
+  assert.match(index, /id="quitter" title="Cacher l’écran"><svg class="icone-entete"/);
   assert.doesNotMatch(index, /Gérer votre compte/);
-  assert.match(css, /\.admin-header-actions \.outils \{ display: none; \}/);
+  assert.match(css, /\.admin-header-actions \.outils \.texte-entete \{ position: absolute;/);
   const mobile = readFileSync(new URL("../js/barre-mobile.js", import.meta.url), "utf8");
   assert.match(mobile, /parcours: "Parcours"/);
 });

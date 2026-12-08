@@ -238,6 +238,7 @@ const ICONES = {
   texto: '<path d="M5 6h14v9H8l-3 3z"/>',
   corbeille: '<path d="M5 7h14M10 7V4.5h4V7M7 7l1 13h8l1-13"/>',
   info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.5h.01"/>',
+  casque: '<path d="M4 14v-2a8 8 0 0 1 16 0v2"/><path d="M4 14h3v6H5a1 1 0 0 1-1-1v-5ZM20 14h-3v6h2a1 1 0 0 0 1-1v-5Z"/>',
   precedent: '<path d="M15 5l-7 7 7 7"/>',
   "ajouter-contact": '<circle cx="9" cy="8" r="3.5"/><path d="M3.5 20a5.5 5.5 0 0 1 11 0"/><path d="M17 7v6M14 10h6"/>',
   menu: '<circle cx="12" cy="5.5" r="1.8" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.8" fill="currentColor" stroke="none"/><circle cx="12" cy="18.5" r="1.8" fill="currentColor" stroke="none"/>',
@@ -652,7 +653,7 @@ export function htmlPageTelephone({ segment = null, suite = [], numero = "", sus
     ${suspension}
     <div class="telephone-corps">
       <div class="telephone-principal">
-        <a class="tel-chip-numero" href="${ROUTE_TELEPHONE}/numero"><span class="tel-chip-icone">${iconeTelephone("info")}</span><span class="tel-chip-texte">Mon numéro</span><span class="tel-numero-ligne">${echapper(formaterNumeroNA(numero))}</span></a>
+        <div class="tel-chips"><a class="tel-chip-numero" href="${ROUTE_TELEPHONE}/numero"><span class="tel-chip-icone">${iconeTelephone("info")}</span><span class="tel-chip-texte">Mon numéro</span><span class="tel-numero-ligne">${echapper(formaterNumeroNA(numero))}</span></a><button type="button" class="tel-chip-numero tel-chip-audio" data-tester-audio data-etat-audio="inconnu" aria-describedby="tel-audio-aide"><span class="tel-chip-icone">${iconeTelephone("casque")}</span><span class="tel-chip-texte" data-etat-audio-texte>Tester l’audio</span></button><span class="sr-only" id="tel-audio-aide">Vérifie le micro et le casque avant d’appeler.</span></div>
         ${onglets}
         <div id="panneau-telephone" class="segmente-panneau tel-panneau" role="tabpanel" aria-labelledby="onglet-panneau-telephone-${etat.onglet}" tabindex="0">${panneaux[etat.onglet]}</div>
       </div>

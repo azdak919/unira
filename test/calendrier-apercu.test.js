@@ -196,8 +196,9 @@ test("un rappel ajouté dans la démo reste dans l’état local et réapparaît
   const formulaire = apercu(ajout);
   assert.match(formulaire, /id="rappel-accueil"/);
   assert.match(formulaire, /Enregistrer le rappel/);
-  assert.match(formulaire, />Fermer</);
-  assert.match(formulaire, /aria-label="Fermer le formulaire"/);
+  // Par-dessus la page : une fenêtre modale, avec Annuler et un bouton Fermer.
+  assert.match(formulaire, /<dialog class="fenetre-rappel" id="rappel-fenetre"/);
+  assert.match(formulaire, /data-fermer-rappel aria-label="Fermer"/);
   assert.match(formulaire, /value="2026-12-03"/);
   assert.equal(appliquerFiltreCalendrier(ajout, { type: "ajout" }).ajout, false);
   assert.equal(ajouterRendezVous(personnes, "mathieu", { objet: "", date: "2026-12-06", heure: "11:00" }).ok, false);
