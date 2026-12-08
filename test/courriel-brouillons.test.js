@@ -95,7 +95,8 @@ test("transférer, répondre et reprendre un brouillon remplissent le formulaire
   assert.equal(repris.enregistre, "12 h 15");
   const ecran = htmlCourriel(personne, { dossier: "brouillons", composition: { mode: "brouillon", brouillonId: b.brouillon.id }, quota: 0, plafond: 15 });
   assert.match(ecran, /data-ouvrir-brouillon="/);
-  assert.match(ecran, /<textarea id="texte-courriel"[^>]*>Brouillon<\/textarea>/);
+  // Un saut de ligne de tête : le HTML le retire, le corps garde ainsi ses lignes vides du début.
+  assert.match(ecran, /<textarea id="texte-courriel"[^>]*>\nBrouillon<\/textarea>/);
   assert.match(ecran, /data-supprimer-brouillon="/);
   assert.match(ecran, /name="brouillon" value="/);
 });

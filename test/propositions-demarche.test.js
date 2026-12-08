@@ -36,3 +36,20 @@ test("prévu pour l’assistant local : mêmes propositions, source déclarée, 
   assert.equal(proposerSurDemarche(personnes, "u1", "d1", { source: "inconnue" }, moment).ok, false);
   assert.equal(proposerSurDemarche(personnes, "u1", "d1", { type: "effacer-tout" }, moment).ok, false);
 });
+
+test("suggestions d’agenda : repérées, jamais ajoutées sans « Ajouter » ; ignorer les retire", async () => {
+  const { suggererRendezVous, suggestionsAgendaEnAttente, traiterSuggestionAgenda } = await import("../js/store.js");
+  const personnes = [{ id: "u1", prenom: "Léa", rendezvous: [] }];
+  const r = suggererRendezVous(personnes, "u1", { source: "courriel", objet: "Convocation CLSC", date: "2026-12-15", heure: "14:30", lieu: "CLSC", origine: { type: "courriel", objet: "Convocation" } }, moment);
+  assert.equal(r.ok, true);
+  assert.equal(personnes[0].rendezvous.length, 0, "rien n’entre seul à l’agenda");
+  assert.equal(suggererRendezVous(personnes, "u1", { source: "courriel", objet: "Convocation CLSC", date: "2026-12-15" }, moment).deja, true);
+  assert.equal(suggererRendezVous(personnes, "u1", { source: "usager", objet: "X", date: "2026-12-15" }, moment).ok, false);
+  const ajout = traiterSuggestionAgenda(personnes, "u1", r.suggestion.id, "ajouter");
+  assert.equal(ajout.ok, true);
+  assert.equal(personnes[0].rendezvous.length, 1);
+  assert.equal(suggestionsAgendaEnAttente(personnes[0]).length, 0);
+  const autre = suggererRendezVous(personnes, "u1", { source: "ia-locale", objet: "Rappel impôt", date: "2027-03-01" }, moment);
+  assert.equal(traiterSuggestionAgenda(personnes, "u1", autre.suggestion.id, "ecarter").ok, true);
+  assert.equal(personnes[0].rendezvous.length, 1);
+});

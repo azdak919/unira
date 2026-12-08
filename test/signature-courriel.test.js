@@ -23,3 +23,9 @@ test("CSS : aucune liste de sélecteurs orpheline (une virgule suivie d’une li
   assert.doesNotMatch(css, /,\n\s*\n/);
   assert.doesNotMatch(css, /,\n\s*\/\*/);
 });
+
+test("signature modifiable : choisie, vide (pas de signature) ou par défaut", () => {
+  assert.equal(signatureCourriel({ ...personne, signature: "Mathieu B." }), "-- \nMathieu B.");
+  assert.equal(signatureCourriel({ ...personne, signature: "" }), "");
+  assert.equal(signatureCourriel({ ...personne, signature: undefined }), signatureCourriel(personne));
+});
