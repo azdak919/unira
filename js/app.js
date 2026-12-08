@@ -2894,7 +2894,7 @@ function filBillet(billet, role, { integre = false } = {}) {
     const auteur = auteurMessage(message, personne, role);
     // Côté intervenant : ses propres messages et ceux de l’équipe, visuellement distincts de ceux de l’usager.
     const mien = message.de === "intervenant";
-    return `<article class="billet-message${mien ? " billet-message-mien" : ""}"><p class="billet-message-auteur"><strong>${echapper(auteur.nom)}</strong>${auteur.role ? ` <span class="meta">· ${echapper(auteur.role)}</span>` : ""} <time class="meta">${echapper(formaterMoment(message.date, message.heure))}</time></p><p class="texte-libre">${echapper(message.texte)}</p></article>`;
+    return `<article class="billet-message${mien ? " billet-message-mien" : ""}"><p class="billet-message-auteur"><span><strong>${echapper(auteur.nom)}</strong>${auteur.role ? ` <span class="billet-auteur-role">· ${echapper(auteur.role)}</span>` : ""}</span> <time class="meta">${echapper(formaterMoment(message.date, message.heure))}</time></p><p class="texte-libre">${echapper(message.texte)}</p></article>`;
   }).join("");
   const lienTous = `<a href="#/${role}/support">${role === "membre" ? "Toutes mes questions" : "Tous les billets"}</a>`;
   const retour = integre
@@ -3006,7 +3006,7 @@ function majEtapesBilletEquipe(focus = true) {
   if (focus) zone.querySelector("input:checked, input, select, textarea")?.focus();
 }
 
-function listeBillets(role, source) {
+function listeBillets(role, source, outil = "") {
   const filtre = filtreBillet;
   const conserves = source.filter(({ billet }) => passeFiltreBillet(billet, filtre));
   const boutons = role === "intervenant"
@@ -3019,7 +3019,7 @@ function listeBillets(role, source) {
     return `<article class="panel billet-carte"${choisi}><div class="billet-entete"><h3><a class="nom-lien" href="#/${role}/support/${echapper(billet.id)}">${echapper(titreBillet(billet, role))}</a></h3><p class="billet-pastilles">${pastilleBillet(billet, role)}</p></div>${qui}<p class="meta">${echapper(formaterMoment(billet.date, billet.heure))} · #${echapper(billet.id)}</p></article>`;
   }).join("");
   const vide = role === "membre" ? "Tu n’as posé aucune question." : "Aucun billet dans ce filtre.";
-  return `<div class="actions">${filtres}</div><div class="pile">${cartes || `<p class="empty-state">${vide}</p>`}</div>`;
+  return `<div class="actions billets-outils">${filtres}${outil ? `<div class="billets-nouveau">${outil}</div>` : ""}</div><div class="pile">${cartes || `<p class="empty-state">${vide}</p>`}</div>`;
 }
 
 function pourQuiBillet(billet, personne) {
@@ -3130,9 +3130,8 @@ function vueSupport(role) {
     ? filBillet(choisi.billet, role, { integre: true })
     : `<p class="empty-state">${route.sous ? "Ce billet est introuvable." : "Aucun billet à afficher."}</p>`;
   return `<div class="support-equipe" data-billet-ouvert="${trouve ? "true" : "false"}">
-    <div class="support-equipe-tete">${assistantBilletIntervenant()}</div>
     <div class="support-equipe-colonnes">
-      <div class="support-equipe-liste">${listeBillets(role, source)}</div>
+      <div class="support-equipe-liste">${listeBillets(role, source, assistantBilletIntervenant())}</div>
       <div class="support-equipe-billet">${droite}</div>
     </div>
   </div>`;
