@@ -145,7 +145,8 @@ function listeLignes(texte) {
 
 function boutonAppelerInterne(r, tel, classe = "btn primary") {
   if (!tel.numero) return "";
-  return `<button type="button" class="${classe} btn-avec-icone btn-appeler" data-composer-numero="${echapper(tel.numero)}" data-appel-nom="${echapper(r.nom)}">${ICONE_TEL}<span>Appeler</span></button>`;
+  // Le numéro reste visible : on peut aussi le composer d’un autre téléphone que celui d’Unira.
+  return `<button type="button" class="${classe} btn-avec-icone btn-appeler" data-composer-numero="${echapper(tel.numero)}" data-appel-nom="${echapper(r.nom)}" aria-label="Appeler ${echapper(r.nom)} au ${echapper(tel.numero)}${tel.poste ? `, ${echapper(tel.poste)}` : ""}">${ICONE_TEL}<span>${echapper(tel.numero)}${tel.poste ? ` <span class="poste-211">${echapper(tel.poste)}</span>` : ""}</span></button>`;
 }
 
 const ICONE_TEL = '<svg class="icone" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6.6 3.5 9 3l1.7 4.2-1.9 1.4a11 11 0 0 0 5.6 5.6l1.4-1.9L20 13.9l-.5 2.4a2.5 2.5 0 0 1-2.5 2c-7.2 0-13-5.8-13-13a2.5 2.5 0 0 1 2.6-1.8Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>';

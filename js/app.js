@@ -59,6 +59,10 @@ import {
   STATUTS_DEMARCHE,
   ajouterDemarche,
   ajouterEtapeDemarche,
+  proposerSurDemarche,
+  propositionsEnAttente,
+  SOURCES_PROPOSITION,
+  traiterPropositionDemarche,
   ajouterRendezVous,
   basculerEtapeDemarche,
   deplacerEtapeDemarche,
@@ -2392,6 +2396,7 @@ function carteDemarcheIntervenant(personne, demarche) {
       <h2>${echapper(demarche.titre)}</h2>
       ${htmlResumeDemarche(demarche, cours)}
       ${htmlJauge(cours)}
+      ${htmlPropositionsDemarche(personne, demarche)}
       <ul class="demarche-etapes">${etapes.map((etape) => htmlEtapeCochable(demarche, etape)).join("")}</ul>
       <div class="demarche-pieces">${piecesLiees(personne, demarche)}</div>
       ${htmlTraceDemarche(demarche, "intervenant")}
@@ -2471,6 +2476,7 @@ function vueDemarchesMembre(personne) {
         ${htmlJauge(cours)}
         <ul class="demarche-etapes">${(demarche.etapes || []).map((etape) => htmlEtapeCochable(demarche, etape)).join("")}</ul>
         ${htmlTraceDemarche(demarche, "membre")}
+        ${htmlDemandeRevision(demarche)}
       </article>`;
     });
   return `<div class="demarches-barre">${filtreStatutHtml()}</div>
@@ -2490,6 +2496,35 @@ function actionsRendezVousIntervenant(personne, rdv) {
     ? `<button type="button" class="btn" data-reporter-rdv="${echapper(rdv.id)}">Reporter d’une semaine</button>`
     : "";
   return [texto, confirmation, reporter].join("");
+}
+
+// Côté usager : l’usager ne modifie pas les étapes ; il demande à l’équipe de les revoir (note facultative).
+function htmlDemandeRevision(demarche) {
+  const did = echapper(demarche.id);
+  const attente = propositionsEnAttente(demarche).find((item) => item.source === "usager" && item.type === "revoir-etapes");
+  const etat = attente ? `<span class="pill pill-recue">Demande envoyée à l’équipe</span>` : "";
+  return `<div class="demarche-revision">${etat}<button type="button" class="btn" data-ouvrir-dialogue="revoir-${did}" aria-haspopup="dialog">${attente ? "Ajouter une précision" : "Demander de revoir les étapes"}</button>
+    <dialog class="fenetre-modale" id="revoir-${did}" aria-labelledby="revoir-${did}-titre">
+      <div class="fenetre-modale-entete"><button type="button" class="btn btn-icone" data-fermer-dialogue aria-label="Fermer">${icone("fermer")}</button></div>
+      <form class="parcours-form" data-action="revoir-etapes" data-demarche="${did}" novalidate ${SANS_GESTIONNAIRE}>
+        <h2 id="revoir-${did}-titre">Revoir les étapes</h2>
+        <p class="meta">${echapper(demarche.titre)}. L’équipe reçoit ta demande et ajuste les étapes avec toi.</p>
+        <div class="field"><label for="revoir-${did}-note"><span class="intitule">Qu’est-ce qui ne colle pas ? <span class="aide">Facultatif</span></span></label><textarea id="revoir-${did}-note" name="note" maxlength="500" rows="3" ${SANS_GESTIONNAIRE}>${echapper(attente?.note || "")}</textarea></div>
+        <div class="actions"><button type="button" class="btn" data-fermer-dialogue>Annuler</button><button type="submit" class="btn primary">Envoyer la demande</button></div>
+      </form>
+    </dialog></div>`;
+}
+
+// Côté intervenant : les propositions en attente (demande de l’usager aujourd’hui ; plus tard, assistant local).
+function htmlPropositionsDemarche(personne, demarche) {
+  const liste = propositionsEnAttente(demarche);
+  if (!liste.length) return "";
+  const lignes = liste.map((item) => {
+    const qui = item.source === "usager" ? `${echapper(personne.prenom)} demande de revoir les étapes` : echapper(SOURCES_PROPOSITION[item.source] || "Proposition");
+    return `<li><p><strong>${qui}</strong> <span class="meta">${echapper(formaterMoment(item.date, item.heure))}</span></p>${item.note ? `<p class="texte-libre">${echapper(item.note)}</p>` : ""}
+      <div class="actions"><button type="button" class="btn primary" data-demarche-modifier="${echapper(demarche.id)}">Modifier les étapes</button><button type="button" class="btn" data-proposition-faite="${echapper(item.id)}" data-demarche="${echapper(demarche.id)}" data-personne="${echapper(personne.id)}">C’est fait</button></div></li>`;
+  }).join("");
+  return `<ul class="demarche-propositions" aria-label="Demandes en attente">${lignes}</ul>`;
 }
 
 // Côté usager : confirmer un rendez-vous « À confirmer ». Par courriel si l’organisme est dans
@@ -2879,7 +2914,8 @@ function auteurMessage(message, personne, role) {
     const nom = billetEquipeNom();
     return { nom, role: "intervenant" };
   }
-  if (role === "membre") return { nom: "Toi", role: "" };
+  // Le nom de l’usager, même dans son propre espace (pas « Toi ») : le fil se lit pareil des deux côtés.
+  if (role === "membre") return { nom: personne ? nomComplet(personne) : "Usager", role: "" };
   return { nom: personne ? nomComplet(personne) : "Usager", role: "usager" };
 }
 
@@ -2929,15 +2965,16 @@ function filBillet(billet, role, { integre = false } = {}) {
     ? `<p class="fil billet-retour billet-retour-telephone">${lienTous}</p>`
     : `<p class="fil billet-retour">${lienTous}</p>`;
   let pied = "";
-  if (role === "membre") {
-    const action = `<button type="button" class="btn" data-statut-billet="${echapper(billet.id)}" data-statut="${billet.statut === "regle" ? "ouvert" : "regle"}">${billet.statut === "regle" ? "Rouvrir la question" : "Marquer comme réglée"}</button>`;
+  // Réglé, c’est réglé : pas de réouverture (une nouvelle question au besoin), pour éviter les imbroglios.
+  if (billet.statut === "regle") {
+    pied = `<p class="meta billet-regle">Question réglée. ${role === "membre" ? `Besoin d’autre chose ? <a href="#/membre/support/nouvelle">Pose une nouvelle question</a>.` : "Pour une suite, ouvrir un nouveau billet."}</p>`;
+  } else if (role === "membre") {
+    const action = `<button type="button" class="btn" data-statut-billet="${echapper(billet.id)}" data-statut="regle">Marquer comme réglée</button>`;
     pied = `<form class="panel billet-reponse" data-action="reponse-billet" novalidate ${SANS_GESTIONNAIRE}>
       <input type="hidden" name="billet" value="${echapper(billet.id)}">
       <div class="field"><label for="reponse-billet">Ton message</label><textarea id="reponse-billet" name="texte" maxlength="2000" ${SANS_GESTIONNAIRE}></textarea><span class="field-error" id="erreur-reponse" hidden></span></div>
       <div class="actions"><button class="btn primary" type="submit">Ajouter un message</button>${action}</div>
     </form>`;
-  } else if (billet.statut === "regle") {
-    pied = `<div class="actions billet-actions"><button type="button" class="btn" data-statut-billet="${echapper(billet.id)}" data-statut="en-cours">Rouvrir le billet</button></div>`;
   } else if (!nomResponsableBillet(billet)) {
     pied = `<div class="actions billet-actions"><button type="button" class="btn primary" data-prendre-billet="${echapper(billet.id)}">Prendre en charge</button></div>`;
   } else {
@@ -3163,9 +3200,10 @@ function vueSupport(role) {
     const trouve = route.sous ? billetVisiblePour(personnes, route.sous, role, scenario.membreDemo) : null;
     const valide = trouve && trouve.billet.pour !== "moi" ? trouve : null;
     if (route.sous && !valide) return colonneLecture(`<p class="notice">Cette question est introuvable.</p><p class="fil"><a href="#/membre/support">Retour à mes questions</a></p>`);
-    const choisi = valide || source.find(({ billet }) => billet.statut !== "regle") || source[0] || null;
+    // Rien de choisi, rien à droite (sur tout appareil) : pas de question ouverte d’office.
+    const choisi = valide;
     billetSelectionne = choisi?.billet.id || "";
-    const droite = choisi ? filBillet(choisi.billet, role, { integre: true }) : `<p class="empty-state">Tu n’as posé aucune question.</p>`;
+    const droite = choisi ? filBillet(choisi.billet, role, { integre: true }) : (source.length ? "" : `<p class="empty-state">Tu n’as posé aucune question.</p>`);
     return `<div class="support-equipe support-membre" data-billet-ouvert="${valide ? "true" : "false"}">
       <div class="support-equipe-tete"><section class="panel aide-question" aria-labelledby="aide-question-titre">
         <div>
@@ -3181,11 +3219,11 @@ function vueSupport(role) {
   }
   // Intervenant : la liste d’abord ; à l’ordinateur, la liste à gauche et le billet choisi à droite.
   const trouve = route.sous ? source.find(({ billet }) => billet.id === route.sous) : null;
-  const choisi = trouve || (!route.sous ? source.find(({ billet }) => passeFiltreBillet(billet, filtreBillet)) || source[0] : null);
+  const choisi = trouve;
   billetSelectionne = choisi?.billet.id || "";
   const droite = choisi
     ? filBillet(choisi.billet, role, { integre: true })
-    : `<p class="empty-state">${route.sous ? "Ce billet est introuvable." : "Aucun billet à afficher."}</p>`;
+    : (route.sous ? `<p class="empty-state">Ce billet est introuvable.</p>` : "");
   return `<div class="support-equipe" data-billet-ouvert="${trouve ? "true" : "false"}">
     <div class="support-equipe-colonnes">
       <div class="support-equipe-liste">${listeBillets(role, source, assistantBilletIntervenant())}</div>
@@ -4792,6 +4830,16 @@ function gererCalendrier(event) {
     afficher();
     return true;
   }
+  const faite = event.target.closest("[data-proposition-faite]");
+  if (faite) {
+    const resultat = traiterPropositionDemarche(personnes, faite.dataset.personne, faite.dataset.demarche, faite.dataset.propositionFaite, "faite", momentDemo(scenario));
+    if (resultat.ok) {
+      sauvegarder();
+      afficher();
+      toast("Demande traitée.");
+    }
+    return true;
+  }
   const ouvrirDialogue = event.target.closest("[data-ouvrir-dialogue]");
   if (ouvrirDialogue) {
     document.getElementById(ouvrirDialogue.dataset.ouvrirDialogue)?.showModal();
@@ -4918,6 +4966,14 @@ function gererCourrielMateriel(event) {
 }
 
 function gererDossiersCourriel(event) {
+  // Depuis un courriel ouvert : le tiroir s’ouvre sur « Nouveau dossier » sans quitter le courriel ;
+  // à la création, le courriel y est rangé.
+  const ranger = event.target.closest("[data-ranger-nouveau-dossier]");
+  if (ranger) {
+    courrielUi.gestion = { type: "nouveau", ranger: ranger.dataset.rangerNouveauDossier };
+    afficher({ focus: "nom-dossier" });
+    return true;
+  }
   if (event.target.closest("[data-nouveau-dossier]")) {
     const ouvre = courrielUi.gestion?.type !== "nouveau";
     courrielUi.gestion = ouvre ? { type: "nouveau" } : null;
@@ -6856,6 +6912,14 @@ function onEnvoyer(event) {
       montrerErreur(form, messageErreurDossier(resultat.erreur), "#nom-dossier");
       return;
     }
+    const aRanger = creation ? courrielUi.gestion?.ranger : "";
+    if (aRanger && deplacerCourriel(personnes, scenario.membreDemo, aRanger, resultat.dossier.id).ok) {
+      sauvegarder();
+      courrielUi.gestion = null;
+      afficher({ focus: "deplacer-cible" });
+      toast(`Dossier « ${resultat.dossier.nom} » créé ; le courriel y est rangé.`);
+      return;
+    }
     sauvegarder();
     courrielUi.gestion = null;
     if (creation) courrielUi.dossier = `${PREFIXE_DOSSIER_PERSO}${resultat.dossier.id}`;
@@ -6876,6 +6940,18 @@ function onEnvoyer(event) {
       : (resultat.courriel.dossier === "envoyes" ? "Envoyés" : "Boîte de réception");
     afficher({ focus: "deplacer-cible" });
     toast(`Courriel déplacé dans « ${nom} ».`);
+    return;
+  }
+  if (form.dataset.action === "revoir-etapes") {
+    const resultat = proposerSurDemarche(personnes, scenario.membreDemo, form.dataset.demarche, { source: "usager", type: "revoir-etapes", note: donnees.get("note") }, moment);
+    if (!resultat.ok) {
+      montrerErreur(form, "La demande n’a pas pu partir. Réessaie.");
+      return;
+    }
+    form.closest("dialog")?.close();
+    sauvegarder();
+    afficher();
+    toast(resultat.deja ? "Précision ajoutée à ta demande." : "Demande envoyée. L’équipe va revoir les étapes avec toi.");
     return;
   }
   if (form.dataset.action === "courriel") {

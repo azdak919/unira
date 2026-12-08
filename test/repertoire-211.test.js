@@ -190,7 +190,8 @@ test("la fiche compacte du 211 échappe tout, appelle dans le Téléphone d’Un
   assert.doesNotMatch(html, /<img/);
   // Fiche compacte : nom, étiquette, adresse, heures courtes, « Appeler » (module Téléphone), « Voir sur la carte », « Voir les détails ».
   assert.match(html, /class="btn primary btn-avec-icone btn-appeler" data-composer-numero="418 555-0100"/);
-  assert.match(html, /<span>Appeler<\/span>/);
+  // Le numéro reste visible sur le bouton (au cas où le téléphone d’Unira ne sert pas).
+  assert.match(html, /<span>418 555-0100 <span class="poste-211">poste 2<\/span><\/span>/);
   assert.match(html, /data-lieu-carte/);
   assert.match(html, /data-details-211="211-X"/);
   assert.doesNotMatch(html, /href="tel:/);

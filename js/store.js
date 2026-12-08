@@ -1189,6 +1189,62 @@ export function ajouterEtapeDemarche(personnes, demarcheId, libelle, contexte) {
   return resultatModification(edition, entree, { etape });
 }
 
+/**
+ * Propositions sur une démarche : une demande qui attend l’équipe, jamais un changement direct.
+ * Aujourd’hui l’usager demande de revoir les étapes (source « usager »). Plus tard, une IA locale
+ * qui lit un courriel ou un texto pourra proposer une étape, une échéance ou un rendez-vous
+ * (source « ia-locale », « courriel », « texto ») par la même voie : l’équipe accepte ou écarte.
+ */
+export const SOURCES_PROPOSITION = Object.freeze({
+  usager: "Demande de l’usager",
+  courriel: "Repéré dans un courriel",
+  texto: "Repéré dans un texto",
+  "ia-locale": "Suggestion de l’assistant local (à vérifier)",
+});
+export const TYPES_PROPOSITION = Object.freeze(["revoir-etapes", "etape", "echeance", "rendez-vous"]);
+
+export function proposerSurDemarche(personnes, personneId, demarcheId, { source = "usager", type = "revoir-etapes", note = "", contenu = null } = {}, moment = {}) {
+  const personne = (personnes || []).find((item) => item.id === personneId);
+  const demarche = personne?.demarches?.find((item) => item.id === demarcheId);
+  if (!demarche) return { ok: false, erreur: "demarche" };
+  if (!SOURCES_PROPOSITION[source] || !TYPES_PROPOSITION.includes(type)) return { ok: false, erreur: "type" };
+  if (!demarche.propositions) demarche.propositions = [];
+  // Une seule demande « revoir les étapes » en attente à la fois : la deuxième met la note à jour.
+  const existante = demarche.propositions.find((item) => item.statut === "en-attente" && item.type === type && item.source === source && type === "revoir-etapes");
+  const texte = texteCourt(note, 500);
+  if (existante) {
+    if (texte) existante.note = texte;
+    return { ok: true, proposition: existante, deja: true };
+  }
+  const proposition = {
+    id: nouvelId("prop"),
+    source,
+    type,
+    note: texte,
+    contenu,
+    date: moment.date || "",
+    heure: moment.heure || "",
+    statut: "en-attente",
+  };
+  demarche.propositions.push(proposition);
+  return { ok: true, proposition };
+}
+
+export function propositionsEnAttente(demarche) {
+  return (demarche?.propositions || []).filter((item) => item.statut === "en-attente");
+}
+
+export function traiterPropositionDemarche(personnes, personneId, demarcheId, propositionId, decision = "faite", moment = {}) {
+  const personne = (personnes || []).find((item) => item.id === personneId);
+  const demarche = personne?.demarches?.find((item) => item.id === demarcheId);
+  const proposition = demarche?.propositions?.find((item) => item.id === propositionId);
+  if (!proposition) return { ok: false, erreur: "proposition" };
+  if (!["faite", "ecartee"].includes(decision)) return { ok: false, erreur: "decision" };
+  proposition.statut = decision;
+  proposition.traiteeLe = moment.date || "";
+  return { ok: true, proposition };
+}
+
 export function renommerEtapeDemarche(personnes, demarcheId, etapeId, libelle, contexte) {
   const edition = ouvrirEditionDemarches(personnes, { demarcheId, personneId: contexte?.personneId }, contexte);
   if (!edition.ok) return edition;

@@ -8489,7 +8489,7 @@ html.dark .demarche-etape-lecture[data-fait="oui"] svg { color: #f0c4e4; }
 .ecran-cache { display: grid; place-items: center; min-height: min(60vh, 28rem); }
 .ecran-cache .btn { min-width: 10rem; min-height: 3rem; }
 body[data-vue="fermee"] #quitter,
-body[data-vue="fermee"] [data-relais="quitter"],
+body[data-vue="fermee"] [data-relais="quitter"] { display: none; }
 
 /* Panneau « Toutes les applis » : le même sélecteur d’espace qu’à l’ordinateur, tout en haut. */
 .feuille .vue-switch-haut { display: flex; margin: 0 0 1rem; width: 100%; }
@@ -8631,3 +8631,14 @@ body[data-vue="fermee"] #quitter-rapidement { display: none !important; }
 @media (prefers-reduced-motion: reduce) {
   .courriel-app .courriel-barre[popover]:popover-open { transition: none; }
 }
+
+/* Ressources : le numéro sur le bouton d’appel, en chiffres tabulaires. */
+.btn-appeler > span { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.btn-appeler .poste-211 { font-weight: 400; }
+
+/* Démarches : demande de révision côté usager, demandes en attente côté équipe. */
+.demarche-revision { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-top: 0.75rem; }
+.demarche-propositions { list-style: none; margin: 0 0 0.75rem; padding: 0.75rem; border-radius: var(--rayon-menu); background: var(--accent, #f6eef4); display: grid; gap: 0.75rem; }
+.demarche-propositions p { margin: 0; }
+.demarche-propositions .actions { margin-top: 0.5rem; }
+.fenetre-modale h2 { margin: 0 3rem 0.5rem 0; font-size: 1.25rem; }

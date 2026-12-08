@@ -250,7 +250,9 @@ function actionsLecture(choisi) {
 // « Déplacer vers » : un menu et un bouton (pas de changement au simple choix, WCAG 3.2.2).
 function formulaireDeplacer(personne, choisi) {
   const dossiers = personne.dossiersCourriel || [];
-  if (choisi.corbeille || !dossiers.length) return "";
+  if (choisi.corbeille) return "";
+  // Aucun dossier encore : le chemin pour en créer un reste visible, à toute largeur.
+  if (!dossiers.length) return `<p class="deplacer-courriel"><button type="button" class="btn" data-ranger-nouveau-dossier="${echapper(choisi.id)}">Ranger dans un nouveau dossier</button></p>`;
   const origine = choisi.dossier === "envoyes" ? "Envoyés" : "Boîte de réception";
   const options = [`<option value=""${choisi.classement ? "" : " selected"}>${origine}</option>`]
     .concat(dossiers.map((dossier) => `<option value="${echapper(dossier.id)}"${choisi.classement === dossier.id ? " selected" : ""}>${echapper(dossier.nom)}</option>`))

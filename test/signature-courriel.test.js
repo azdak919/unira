@@ -16,3 +16,10 @@ test("un nouveau courriel commence par deux lignes vides puis la signature ; la 
   assert.equal(corpsSansSignature(valeurs.texte, personne), "");
   assert.equal(corpsSansSignature(`Bonjour\n\n${signatureCourriel(personne)}`, personne), "Bonjour");
 });
+
+test("CSS : aucune liste de sélecteurs orpheline (une virgule suivie d’une ligne vide ou d’un commentaire)", async () => {
+  const { readFileSync } = await import("node:fs");
+  const css = readFileSync(new URL("../css/unira.css", import.meta.url), "utf8");
+  assert.doesNotMatch(css, /,\n\s*\n/);
+  assert.doesNotMatch(css, /,\n\s*\/\*/);
+});
