@@ -69,3 +69,25 @@ test("la fiche aligne les faits du compte et ne les étire pas à la carte voisi
   assert.match(css, /\.compte-faits dd \{[^}]*font-variant-numeric:\s*tabular-nums/);
   assert.match(css, /\.zones-usager \{[^}]*align-items:\s*start/);
 });
+
+test("demi-écran d’abord : une colonne de lecture, puis une colonne d’appoint quand le contenu atteint 68 rem", () => {
+  const app = readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
+  assert.match(css, /\.page-duo \{ display: grid; gap: 1\.5rem; max-width: var\(--largeur-lecture\); min-width: 0; \}/);
+  assert.match(css, /@container contenu \(min-width: 68rem\) \{\s*\.page-duo \{\s*grid-template-columns: minmax\(0, 1fr\) minmax\(18rem, 30rem\);/);
+  assert.match(css, /@container contenu \(min-width: 68rem\) \{\s*\.flux-duo \{/);
+  for (const page of ["courrier-page", "coffre-page", "acces-page", "perte-page", "courrier-intervenant", "agenda-liste-page"]) {
+    assert.match(app, new RegExp(`pageDuo\\("${page}"`), page);
+  }
+  assert.match(app, /<div class="formulaires-page flux-duo">/);
+  // Les cinq stades tiennent sur une ligne en demi-écran.
+  assert.match(css, /@container contenu \(min-width: 40rem\) \{\s*\.parcours-legende-ligne \{ grid-template-columns: repeat\(5, minmax\(0, 1fr\)\);/);
+});
+
+test("courriel en demi-écran : les dossiers dans un tiroir (☰), comme au téléphone ; colonne de gauche au-delà de 75 rem", () => {
+  const ecrans = readFileSync(new URL("../js/ecrans.js", import.meta.url), "utf8");
+  assert.match(ecrans, /<div class="courriel-barre" id="courriel-dossiers" popover/);
+  assert.match(ecrans, /class="courriel-menu" popovertarget="courriel-dossiers" aria-label="Ouvrir les dossiers"/);
+  assert.match(ecrans, /class="courriel-ecrire" data-nouveau-courriel aria-label="Écrire un courriel"/);
+  assert.match(css, /@media \(max-width: 74\.99rem\) \{\s*\.courriel-app \.courriel-barre\[popover\]:not\(:popover-open\) \{ display: none; \}/);
+  assert.match(css, /\.courriel-menu, \.courriel-ecrire, \.courriel-dossier-titre \{ display: none; \}/);
+});

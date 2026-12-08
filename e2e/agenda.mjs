@@ -87,7 +87,7 @@ for (const [largeur, hauteur] of [[1280, 900], [412, 915]]) {
   verifier(await page.locator("#agenda-fenetre #planifier-rencontre h2").count() === 0, `${titre} un seul titre dans la fenêtre`);
   await page.fill("#rdv-objet", "Rencontre de test agenda");
   await page.fill("#rdv-date", "2026-12-10");
-  await page.fill("#rdv-heure", "14:00");
+  await page.selectOption("#rdv-heure", "14:00");
   await page.locator("#planifier-rencontre button[type=submit]").click();
   await page.waitForSelector("#agenda-fenetre:not([open])", { state: "attached" });
   const nouvelle = page.locator(".agenda-rangee", { hasText: "Rencontre de test agenda" });

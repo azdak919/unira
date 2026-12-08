@@ -2206,7 +2206,7 @@ function envoyerAvis(personne, type, transition, moment, reglages, envoyeur, per
     type,
     date: moment.date,
     heure: moment.heure,
-    de: "avis@unira.exemple",
+    de: "avis@unira.ca",
     a: destinataires,
     objet,
     corps,
@@ -2698,6 +2698,30 @@ function squeletteUsager({ id, prenom, nom, telephone, courriel, note }) {
   };
 }
 
+/** Domaine des adresses Unira des usagers. */
+export const DOMAINE_UNIRA = "unira.ca";
+
+/** « Éloïse » → « eloise » ; « St-Pierre » → « st-pierre » ; « D’Amours » → « d-amours ». */
+function partieAdresse(texte) {
+  return String(texte ?? "")
+    .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+    .toLocaleLowerCase("fr-CA")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+}
+
+/**
+ * Adresse Unira d’un nouvel usager : prenom.nom@unira.ca. Comme à l’Université Laval, un homonyme
+ * reçoit prenom.nom.1@unira.ca, le suivant .2, et ainsi de suite. Une adresse prise ne se réattribue pas.
+ */
+export function adresseUnira(prenom, nom, personnes = []) {
+  const base = [partieAdresse(prenom), partieAdresse(nom)].filter(Boolean).join(".") || "usager";
+  const prises = new Set((personnes || []).map((personne) => String(personne?.courriel || "").toLocaleLowerCase("fr-CA")));
+  let adresse = `${base}@${DOMAINE_UNIRA}`;
+  for (let n = 1; prises.has(adresse); n += 1) adresse = `${base}.${n}@${DOMAINE_UNIRA}`;
+  return adresse;
+}
+
 export function ajouterUsager(personnes, champs) {
   const prenom = String(champs.prenom ?? "").trim().slice(0, 80);
   const nom = String(champs.nom ?? "").trim().slice(0, 80);
@@ -2707,7 +2731,7 @@ export function ajouterUsager(personnes, champs) {
     prenom,
     nom,
     telephone: "",
-    courriel: "",
+    courriel: adresseUnira(prenom, nom, personnes),
     note: "",
   });
   const date = /^\d{4}-\d{2}-\d{2}$/.test(String(champs.date || "")) ? champs.date : null;
@@ -3142,7 +3166,7 @@ function deposerRappelEcheance(personne, acces, restants, moment) {
     id: nouvelId("courriel"),
     dossier: "recus",
     auteurNom: "Unira",
-    expediteur: "avis@unira.exemple",
+    expediteur: "avis@unira.ca",
     destinataire: personne.courriel || "",
     objet: `Un accès se termine ${phraseDelai(restants)}`,
     texte,

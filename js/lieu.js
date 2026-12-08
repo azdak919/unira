@@ -51,7 +51,10 @@ export function lienItineraire({ adresse = "", nom = "", lat = null, lon = null 
   const texte = encodeURIComponent(adresse || nom);
   if (/Android/i.test(agent)) return coords ? `geo:${a},${o}?q=${a},${o}(${encodeURIComponent(nom || adresse)})` : `geo:0,0?q=${texte}`;
   if (/iPhone|iPad|iPod/i.test(agent)) return coords ? `https://maps.apple.com/?daddr=${a},${o}&q=${encodeURIComponent(nom || adresse)}` : `https://maps.apple.com/?daddr=${texte}`;
-  return coords ? `https://www.openstreetmap.org/directions?route=%3B${a}%2C${o}#map=17/${a}/${o}` : `https://www.openstreetmap.org/search?query=${texte}`;
+  // Ordinateur : Google Maps, que les gens connaissent ; il trace l’itinéraire depuis leur position.
+  return coords
+    ? `https://www.google.com/maps/dir/?api=1&destination=${a}%2C${o}`
+    : `https://www.google.com/maps/dir/?api=1&destination=${texte}`;
 }
 
 /** Le bouton qui ouvre la carte par-dessus la page. Rien n’est chargé avant le clic. */
@@ -66,22 +69,28 @@ export function htmlBoutonCarte({ nom = "", adresse = "", lat = "", lon = "", cl
  * Les champs d’un lieu : une recherche (Photon, par Unira), puis un champ par valeur.
  * La saisie à la main reste possible ; le choix d’une suggestion remplit les champs.
  */
-export function htmlChampsLieu({ prefixe = "lieu", legende = "Lieu", valeurs = {} } = {}) {
+export function htmlChampsLieu({ prefixe = "lieu", legende = "Lieu", valeurs = {}, compact = false } = {}) {
   const p = echapper(prefixe);
   const champs = CHAMPS_LIEU.map(([cle, libelle, max, auto]) => {
     const id = `${p}-${cle}`;
     const large = cle === "nom" || cle === "adresse" ? " lieu-champ-large" : "";
     return `<div class="field lieu-champ lieu-champ-${cle}${large}"><label for="${id}">${libelle}</label><input id="${id}" name="${id}" maxlength="${max}" autocomplete="${auto}" value="${echapper(valeurs[cle] || "")}" ${SANS_GESTIONNAIRE}></div>`;
   }).join("");
-  return `<fieldset class="choix-groupe lieu-champs" data-lieu-champs="${p}">
-    <legend>${echapper(legende)} <span class="aide">Facultatif</span></legend>
+  // Compact (fenêtre « Planifier », à la Google Agenda) : une seule ligne « Ajouter un lieu » ;
+  // les champs détaillés se déplient au choix d’une suggestion ou à la demande.
+  const rempli = CHAMPS_LIEU.some(([cle]) => valeurs[cle]);
+  const grille = compact
+    ? `<details class="lieu-manuel"${rempli ? " open" : ""}><summary>Saisir l’adresse à la main</summary><div class="lieu-grille">${champs}</div></details>`
+    : `<div class="lieu-grille">${champs}</div>`;
+  return `<fieldset class="choix-groupe lieu-champs${compact ? " lieu-compact" : ""}" data-lieu-champs="${p}">
+    <legend${compact ? ' class="sr-only"' : ""}>${echapper(legende)} <span class="aide">Facultatif</span></legend>
     <div class="field lieu-recherche">
-      <label for="${p}-recherche">Chercher un lieu</label>
-      <input id="${p}-recherche" type="search" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="${p}-suggestions" autocomplete="off" enterkeyhint="search" maxlength="120" data-lieu-recherche="${p}" placeholder="Nom ou adresse" ${SANS_GESTIONNAIRE}>
+      <label for="${p}-recherche"${compact ? ' class="sr-only"' : ""}>Chercher un lieu</label>
+      <input id="${p}-recherche" type="search" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="${p}-suggestions" autocomplete="off" enterkeyhint="search" maxlength="120" data-lieu-recherche="${p}" placeholder="${compact ? "Ajouter un lieu" : "Nom ou adresse"}" ${SANS_GESTIONNAIRE}>
       <ul class="lieu-suggestions" id="${p}-suggestions" role="listbox" aria-label="Lieux trouvés" hidden></ul>
       <p class="meta lieu-etat" id="${p}-etat" aria-live="polite"></p>
     </div>
-    <div class="lieu-grille">${champs}</div>
+    ${grille}
   </fieldset>`;
 }
 

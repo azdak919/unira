@@ -130,6 +130,9 @@ body {
 
 body[data-vue="membre"] { font-size: 1rem; }
 
+/* Barres de défilement : partout pareilles, fines et discrètes, sur une piste transparente. */
+* { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--foreground) 24%, transparent) transparent; }
+
 html, body, .admin-cadre, .admin-app {
   width: 100%;
   max-width: 100%;
@@ -2229,8 +2232,13 @@ html.dark .agenda-marque-rdv { background: var(--accent-foreground); }
   white-space: nowrap;
   color: var(--foreground);
 }
-/* « Virtuel » et « Virtuel possible » : bordure pointillée, pour les distinguer sans la couleur. */
-.mode-rencontre[data-mode^="virtuel"] { border-style: dashed; }
+/* Couleur par mode : prune pour « En personne », bleu pour le virtuel.
+   La bordure pointillée du virtuel le distingue aussi sans la couleur. */
+.mode-rencontre[data-mode="personne"] { border-color: #dcbdd5; background: var(--accent); color: var(--accent-foreground); }
+.mode-rencontre[data-mode^="virtuel"] { border-style: dashed; border-color: #8fb5e3; background: #e8f1fc; color: #1e3a72; }
+html.dark .mode-rencontre[data-mode="personne"] { border-color: #6b4a66; }
+html.dark .mode-rencontre[data-mode^="virtuel"] { border-color: #4f73a8; background: #1c2a40; color: #d3e3fa; }
+.modes-rencontre .pill { padding: 0 0.5rem; border: 1px solid transparent; font-size: 0.75rem; line-height: 1.5; }
 
 .calendrier-sous > * + *::before {
   content: "· ";
@@ -5318,7 +5326,26 @@ h3 > a.nom-lien {
 .outils-demo-corps.feuille-formulaire { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-areas: none; justify-items: stretch; gap: 0.75rem; min-width: min(20rem, 100%); }
 .outils-demo-corps > * { grid-area: auto; }
 .outils-demo-corps .vue-switch-feuille { margin: 0; }
-.outils-demo-corps .reglage { width: 100%; min-height: 3rem; text-align: left; }
+/* Les réglages de la fenêtre Affichage et démo : des rangées nettes, à l’ordinateur comme au téléphone. */
+.outils-demo-corps .reglage {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: 3rem;
+  padding: 0.5rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: var(--rayon-menu);
+  background: var(--card);
+  color: var(--foreground);
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+@media (hover: hover) and (pointer: fine) {
+  .outils-demo-corps .reglage:hover { background: var(--muted); }
+}
+.outils-demo-corps .reglage:focus-visible { outline: 3px solid var(--ring); outline-offset: 2px; }
 .outils-demo-corps .vue-switch { width: 100%; }
 .outils-demo-corps .vue-switch button { flex: 1 1 0; }
 .outils-demo-corps .lien-texte { min-height: 44px; }
@@ -5872,7 +5899,7 @@ html.dark .billet-carte h3 .nom-lien,
 .a-faire-ligne { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin: 0; }
 .a-faire-ligne p { margin: 0.25rem 0 0; }
 .a-faire-ligne .btn { flex: 0 0 auto; }
-.coffre-page #depot-replie { margin: 0 0 1rem; }
+.coffre-page #depot-replie { margin: 0; }
 .doc-groupe { margin: 0 0 1.25rem; }
 .doc-groupe h3 { margin: 0 0 0.5rem; font-size: 1rem; }
 .doc-groupe > .meta { margin: -0.25rem 0 0.5rem; }
@@ -6403,6 +6430,84 @@ html.dark .billet-carte h3 .nom-lien,
 .verif-envoi p { margin: 0; }
 .verif-envoi altcha-widget { display: block; max-width: 22rem; }
 
+/* Courriel : en demi-écran et sur tablette, les dossiers passent dans un tiroir (☰ dans la recherche),
+   comme au téléphone. Au-delà de 75 rem, la même barre redevient la colonne de gauche. */
+.courriel-recherche { display: flex; align-items: center; gap: 0.5rem; }
+.courriel-recherche input { flex: 1 1 auto; min-width: 0; }
+.courriel-menu,
+.courriel-ecrire {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 2.75rem;
+  height: 2.75rem;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--rayon-pilule);
+  background: var(--card);
+  color: var(--foreground);
+  cursor: pointer;
+}
+.courriel-menu svg, .courriel-ecrire svg { width: 1.25rem; height: 1.25rem; }
+.courriel-ecrire { border-color: var(--prune); background: var(--prune); color: #fff; }
+.courriel-dossier-titre { margin: 0.75rem 0 0.25rem; color: var(--muted-foreground); font-size: 0.875rem; font-weight: 600; }
+
+@media (max-width: 74.99rem) {
+  .courriel-app .courriel-barre[popover]:not(:popover-open) { display: none; }
+  .courriel-app .courriel-barre[popover]:popover-open {
+    position: fixed;
+    inset: 0 auto 0 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    width: min(20rem, 85vw);
+    height: 100dvh;
+    max-height: none;
+    margin: 0;
+    padding: 1rem 0.75rem;
+    border: 0;
+    border-right: 1px solid var(--border);
+    border-radius: 0 var(--rayon-surface) var(--rayon-surface) 0;
+    background: var(--card);
+    color: var(--foreground);
+    box-shadow: 0 0.5rem 2rem rgb(0 0 0 / 0.2);
+    overflow: auto;
+    overscroll-behavior: contain;
+  }
+  .courriel-app .courriel-barre[popover]::backdrop { background: rgb(0 0 0 / 0.32); }
+  .courriel-app .courriel-barre[popover] > .btn.primary { width: 100%; }
+  .courriel-app .courriel-barre[popover] .courriel-filtres { display: flex; flex-direction: column; gap: 0.125rem; width: 100%; }
+  .courriel-app .courriel-barre[popover] .courriel-filtres button {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    width: 100%;
+    min-height: 2.75rem;
+    margin: 0;
+    padding: 0.375rem 0.75rem;
+    border: 0;
+    border-radius: var(--rayon-menu);
+    font-size: 0.9375rem;
+    text-align: left;
+    white-space: normal;
+  }
+  .courriel-app .courriel-barre[popover] .courriel-filtres button > * { margin-inline: 0; }
+  .courriel-app .courriel-barre[popover] .courriel-quota { margin: auto 0 0; padding-top: 0.5rem; font-size: 0.8125rem; }
+}
+
+@media (min-width: 75rem) {
+  .courriel-app .courriel-barre[popover] {
+    position: static;
+    inset: auto;
+    width: auto;
+    height: auto;
+    margin: 0;
+    color: inherit;
+  }
+  .courriel-menu, .courriel-ecrire, .courriel-dossier-titre { display: none; }
+}
+
 /* Grand écran : les dossiers dans une colonne à gauche, comme un logiciel de courriel.
    Trois colonnes (dossiers, liste, lecture) qui tiennent dans la fenêtre : la page ne défile pas,
    chaque colonne défile seule. Plus étroit, la barre du haut reste. */
@@ -6575,6 +6680,10 @@ details.doc-details.parcours-modifier > summary { justify-content: flex-start; p
 .parcours-legende { margin-bottom: 1rem; }
 .parcours-legende h3 { margin: 0 0 0.75rem; font-size: 1rem; }
 .parcours-legende-ligne { grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: 1rem; }
+/* Les cinq stades tiennent sur une ligne dès le demi-écran : cinq colonnes égales. */
+@container contenu (min-width: 40rem) {
+  .parcours-legende-ligne { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0.75rem; }
+}
 .parcours-legende-liste.parcours-legende-ligne li { display: grid; align-content: start; gap: 0.25rem; }
 .parcours-legende-liste.parcours-legende-ligne .meta { display: block; font-size: 0.875rem; }
 .parcours-legende-liste.parcours-legende-ligne .parcours-legende-marque { transform: none; margin-bottom: 0.25rem; }
@@ -6693,7 +6802,8 @@ html.dark .qr-reponse { border-left-color: #d9a2c9; }
 .parcours-reglage h2 { font-size: 1.125rem; }
 .parcours-reglage .choix-cases .ligne-choix { flex: 1 0 100%; align-items: flex-start; }
 .parcours-reglage .ligne-choix input { margin-top: 0.25rem; }
-.parcours-echelle { display: grid; gap: 1rem; max-width: 52rem; }
+.parcours-echelle { display: grid; gap: 1rem; }
+.parcours-echelle .page-duo, .parcours-echelle .duo-principal, .parcours-echelle .duo-secondaire { gap: 1rem; }
 .parcours-echelle .panel h2 { font-size: 1.125rem; }
 .sources { list-style: none; margin: 0; padding: 0; display: grid; gap: 1rem; }
 .source p { margin: 0; }
@@ -7328,8 +7438,9 @@ html.dark .source a { color: var(--md-sys-color-primary); }
   align-items: center;
   padding-inline: calc(1rem + (2.75rem / 2) * (1 - 3.1416 / 4));
 }
-#admin-main .msg-fil .bulle.bulle-vocale.entrante a.bulle-vocale-ecouter:link,
-#admin-main .msg-fil .bulle.bulle-vocale.entrante a.bulle-vocale-ecouter:visited {
+/* « Écouter » reste lisible (blanc sur prune) à l’ordinateur comme au téléphone. */
+#admin-main .bulle.bulle-vocale.entrante a.bulle-vocale-ecouter:link,
+#admin-main .bulle.bulle-vocale.entrante a.bulle-vocale-ecouter:visited {
   color: var(--md-sys-color-on-primary, #fff);
 }
 @media (hover: hover) {
@@ -7339,10 +7450,14 @@ html.dark .source a { color: var(--md-sys-color-primary); }
 
 /* Accès par module : carte d’un intervenant, liste des modules, journal des accès. */
 .acces-haut { display: flex; justify-content: flex-end; margin: 0 0 0.5rem; }
+.acces-titre { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; margin: 0 0 0.75rem; }
+.acces-titre h2 { margin: 0; }
 
+.acces-titre .lien-journal,
 .acces-haut .lien-journal,
 .lien-journal-acces { gap: 0.5rem; }
 
+.acces-titre .lien-journal svg,
 .acces-haut .lien-journal svg,
 .lien-journal-acces svg { width: 1.25rem; height: 1.25rem; flex: none; }
 
@@ -7770,7 +7885,6 @@ md-dialog.feuille-materiel .feuille-formulaire .ligne-stade { align-items: flex-
 /* Largeur de lecture : toutes les listes et pages d’une seule colonne gardent la même largeur maximale. */
 :root { --largeur-lecture: 44rem; --largeur-tableau: 80rem; --largeur-formulaire: 32rem; }
 .colonne-lecture,
-.courrier-page,
 .formulaires-page,
 .segmente-panneau > .pile,
 .aide-generale,
@@ -7787,6 +7901,41 @@ form.mini-liste-barre { max-width: var(--largeur-lecture); }
 .demarches-grille,
 .grille-usagers { max-width: var(--largeur-tableau); }
 .colonne-lecture > .actions + .pile { margin-top: 1rem; }
+
+/* Demi-écran d’abord : une colonne de lecture (44 rem), celle qui tient dans une moitié d’écran.
+   Quand la place le permet (contenu ≥ 68 rem), une colonne s’ajoute à droite avec ce qui accompagne
+   la page (adresse, réglages, détails). Plus étroit, cette colonne passe simplement dessous. */
+.page-duo { display: grid; gap: 1.5rem; max-width: var(--largeur-lecture); min-width: 0; }
+.duo-principal,
+.duo-secondaire { display: grid; gap: 1.5rem; align-content: start; min-width: 0; }
+/* Liste homogène (formulaires, questions…) : elle continue dans une deuxième colonne quand il y a la place. */
+@container contenu (min-width: 68rem) {
+  .flux-duo {
+    display: block;
+    columns: 2;
+    column-gap: 2rem;
+    max-width: calc(var(--largeur-lecture) * 2 + 2rem);
+  }
+  .flux-duo > *, .flux-duo > .section { break-inside: avoid; margin: 0 0 1.5rem; }
+}
+.duo-large-seulement { display: none; }
+/* duo-dessus : la colonne d’appoint (des filtres) passe au-dessus quand elle ne tient pas à côté. */
+.duo-dessus > .duo-secondaire { order: -1; }
+@container contenu (min-width: 68rem) {
+  .duo-dessus > .duo-secondaire { order: 0; }
+  .duo-dessus .journal-filtres { grid-template-columns: minmax(0, 1fr); }
+}
+@container contenu (min-width: 68rem) {
+  .duo-large-seulement { display: grid; }
+}
+@container contenu (min-width: 68rem) {
+  .page-duo {
+    grid-template-columns: minmax(0, 1fr) minmax(18rem, 30rem);
+    gap: 1.5rem 2rem;
+    align-items: start;
+    max-width: calc(var(--largeur-lecture) + 2rem + 30rem);
+  }
+}
 
 /* Assistant : une question à la fois, des puces à choisir (Mes préférences, Support…). */
 .assistant-progres { margin: 0; color: var(--muted-foreground); font-size: 0.875rem; }
@@ -8130,6 +8279,62 @@ html.dark .lieu-carte .maplibregl-ctrl-icon { filter: invert(1); }
 .lieu-etat { margin: 0.25rem 0 0; }
 .lieu-etat:empty { display: none; }
 
+/* Dates à la québécoise (js/champ-date.js) : AAAA-MM-JJ, la date en lettres dessous,
+   un petit calendrier qui commence le lundi. Ne dépend pas de la langue du navigateur. */
+.champ-date-saisie { position: relative; display: flex; }
+#admin-main .champ-date-saisie input, #agenda-fenetre .champ-date-saisie input, .champ-date-saisie input { flex: 1; min-width: 0; padding-right: 3rem; font-family: inherit; letter-spacing: normal; }
+.champ-heure select { height: 2.75rem; min-height: 2.75rem; padding-block: 0; }
+.champ-date-ouvrir { position: absolute; top: 50%; right: 0.25rem; display: grid; place-items: center; width: 2.5rem; height: 2.5rem; padding: 0; border: 0; border-radius: var(--rayon-pilule, 999px); background: transparent; color: var(--muted-foreground); transform: translateY(-50%); cursor: pointer; }
+.champ-date-ouvrir svg { width: 1.25rem; height: 1.25rem; }
+.champ-date-lisible { margin: 0.25rem 0 0; }
+.champ-date-calendrier { position: fixed; inset: auto; width: 18rem; margin: 0; padding: 0.75rem; border: 1px solid var(--border); border-radius: var(--rayon-menu, 12px); background: var(--card); color: var(--foreground); box-shadow: 0 8px 24px rgb(0 0 0 / 0.16); }
+.cal-entete { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; margin-bottom: 0.5rem; }
+.cal-titre { margin: 0; font-weight: 600; }
+.cal-nav { display: grid; place-items: center; width: 2.5rem; height: 2.5rem; padding: 0; border: 0; border-radius: var(--rayon-pilule, 999px); background: transparent; color: inherit; font-size: 1.25rem; cursor: pointer; }
+.cal-semaine, .cal-jours { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 0.25rem; text-align: center; }
+.cal-semaine span { padding-block: 0.25rem; color: var(--muted-foreground); font-size: 0.75rem; }
+.cal-jour { aspect-ratio: 1; min-width: 0; padding: 0; border: 0; border-radius: var(--rayon-pilule, 999px); background: transparent; color: inherit; font: inherit; font-variant-numeric: tabular-nums; cursor: pointer; }
+.cal-jour[aria-current="date"] { box-shadow: inset 0 0 0 1px var(--prune); color: var(--prune); font-weight: 600; }
+.cal-jour[aria-pressed="true"] { background: var(--md-sys-color-primary, var(--prune)); color: var(--md-sys-color-on-primary, #fff); font-weight: 600; }
+.cal-jour:disabled { opacity: 0.35; cursor: default; }
+.cal-pied { display: flex; justify-content: space-between; gap: 0.5rem; margin-top: 0.5rem; }
+.cal-pied .btn { min-height: 2.5rem; }
+html.dark .cal-jour[aria-current="date"] { box-shadow: inset 0 0 0 1px var(--md-sys-color-primary); color: var(--md-sys-color-primary); }
+@media (hover: hover) and (pointer: fine) {
+  .champ-date-ouvrir:hover, .cal-nav:hover, .cal-jour:not(:disabled):not([aria-pressed="true"]):hover { background: color-mix(in srgb, var(--foreground) 8%, transparent); color: var(--foreground); }
+}
+
+/* Planifier une rencontre, à la Google Agenda : le titre en grand, puis une ligne par question
+   avec son icône (quand, type, avec qui, où, comment). */
+.planifier .planif-titre { margin: 0 0 0.5rem; }
+.planifier .planif-titre input { padding-inline: 0; border: 0; border-bottom: 1px solid var(--border); border-radius: 0; background: transparent; font-size: 1.375rem; }
+.planifier .planif-titre input:focus-visible { outline: none; border-bottom: 2px solid var(--prune); }
+.planif-ligne { display: grid; grid-template-columns: 1.5rem minmax(0, 1fr); align-items: start; gap: 1rem; padding-block: 0.5rem; }
+.planif-icone { width: 1.5rem; height: 1.5rem; margin-top: 0.75rem; color: var(--muted-foreground); }
+.planif-contenu > .field, .planif-contenu > .choix-groupe, .planif-contenu > .ligne-choix { margin: 0; }
+.planif-contenu .choix-groupe { padding: 0; border: 0; }
+.planif-quand { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 0.5rem 0.75rem; }
+.planif-quand > .field { align-content: start; }
+.planif-quand > .field { margin: 0; }
+.planif-quand > .champ-date { flex: 1 1 12rem; }
+.planif-quand > .champ-heure { flex: 1 1 8rem; }
+.planif-quand label { color: var(--muted-foreground); font-size: 0.875rem; font-weight: 400; }
+.puces-choix { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.puce-choix { position: relative; display: inline-flex; }
+.puce-choix input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.puce-choix span { display: inline-flex; align-items: center; min-height: 2.75rem; padding: 0 1rem; border: 1px solid var(--border); border-radius: var(--rayon-pilule, 999px); font-size: 0.875rem; }
+.puce-choix input:checked + span { border-color: var(--prune); background: var(--accent); color: var(--prune); font-weight: 600; }
+.puce-choix input:focus-visible + span { outline: 2px solid var(--prune); outline-offset: 2px; }
+html.dark .puce-choix input:checked + span { border-color: var(--md-sys-color-primary); color: var(--md-sys-color-primary); }
+.planif-types .choix-precision { margin: 0.5rem 0 0; }
+.lieu-compact { gap: 0.5rem; }
+.lieu-manuel > summary { width: fit-content; min-height: 2.75rem; display: flex; align-items: center; color: var(--muted-foreground); font-size: 0.875rem; cursor: pointer; }
+.lieu-manuel[open] > summary { margin-bottom: 0.5rem; }
+@media (hover: hover) and (pointer: fine) {
+  .puce-choix input:not(:checked):hover + span { background: color-mix(in srgb, var(--foreground) 6%, transparent); }
+  .lieu-manuel > summary:hover { color: var(--foreground); }
+}
+
 /* Démarches : barre d’outils, cartes en grille sur toute la largeur, mode modification. */
 .demarches-barre {
   display: flex;
@@ -8229,8 +8434,6 @@ html.dark .demarche-etape-lecture[data-fait="oui"] svg { color: #f0c4e4; }
 }
 .demarche-carte .piece-privee { margin: 0; }
 .demarche-etape-edition textarea { min-height: 2.75rem; resize: none; field-sizing: content; overflow-wrap: anywhere; }
-.demarche-echeance-affiche { margin: 0; }
-.demarche-echeance-affiche:empty, .demarche-echeance-affiche[hidden] { display: none; }
 
 /* Maçonnerie partagée : les cartes s’emboîtent sans trou ; l’ordre du DOM reste celui de la lecture. */
 .cartes-maconnerie {
@@ -8254,18 +8457,30 @@ body[data-vue="fermee"] [data-compte-relais="#quitter"] { display: none; }
 .feuille .vue-switch-haut { display: flex; margin: 0 0 1rem; width: 100%; }
 .feuille .vue-switch-haut button { flex: 1 1 0; min-width: 0; }
 
-/* Support intervenant : liste d’abord, « Nouveau billet » dans une fenêtre ; deux colonnes à l’ordinateur. */
+/* Support (usager et intervenant) : demi-écran = la liste, ou la question ouverte ;
+   avec la place (contenu ≥ 68 rem), la liste à gauche et la question choisie à droite. */
+.support-equipe { max-width: var(--largeur-tableau); }
+.support-membre { max-width: var(--largeur-lecture); }
 .support-equipe-tete { display: flex; justify-content: flex-end; margin-block-end: 1rem; }
+.support-membre .support-equipe-tete { display: block; }
+.support-membre .aide-question { margin: 0; }
 .support-equipe-colonnes { display: grid; gap: 1.5rem; align-items: start; }
-@media (min-width: 64rem) {
-  .support-equipe-colonnes { grid-template-columns: minmax(18rem, 22rem) minmax(0, 1fr); }
+.support-equipe[data-billet-ouvert="true"] .support-equipe-liste,
+.support-equipe[data-billet-ouvert="false"] .support-equipe-billet { display: none; }
+.support-membre[data-billet-ouvert="true"] .support-equipe-tete { display: none; }
+@container contenu (min-width: 68rem) {
+  .support-membre[data-billet-ouvert="true"] .support-equipe-tete { display: block; }
+  .support-equipe[data-billet-ouvert="false"] .billet-carte[aria-current="true"] { border-color: var(--prune); box-shadow: inset 0 0 0 1px var(--prune); }
+  .support-membre { max-width: var(--largeur-tableau); }
+  .support-equipe-colonnes { grid-template-columns: minmax(20rem, 35rem) minmax(0, 1fr); }
+  .support-equipe[data-billet-ouvert] .support-equipe-liste,
+  .support-equipe[data-billet-ouvert] .support-equipe-billet { display: block; }
   .billet-retour-telephone { display: none; }
 }
-@media not all and (min-width: 64rem) {
-  .support-equipe[data-billet-ouvert="true"] .support-equipe-liste,
-  .support-equipe[data-billet-ouvert="false"] .support-equipe-billet { display: none; }
-}
-.billet-carte[aria-current="true"] { border-color: var(--prune); box-shadow: inset 0 0 0 1px var(--prune); }
+.support-equipe[data-billet-ouvert="true"] .billet-carte[aria-current="true"] { border-color: var(--prune); box-shadow: inset 0 0 0 1px var(--prune); }
+/* « Nouveau billet » au bout de la rangée des filtres, pas seul sur sa ligne. */
+.billets-outils { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-bottom: 1rem; }
+.billets-outils .billets-nouveau { margin-inline-start: auto; }
 .billet-pour { margin: 0.25rem 0 0; font-weight: 600; }
 .billet-tete-titre { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; }
 .billet-tete-titre h2 { margin: 0; }
@@ -8278,6 +8493,7 @@ body[data-vue="fermee"] [data-compte-relais="#quitter"] { display: none; }
 .billet-message p { margin: 0; }
 .billet-message-auteur { display: flex; flex-wrap: wrap; gap: 0.25rem 0.375rem; align-items: baseline; margin-block-end: 0.375rem !important; }
 .billet-message-auteur time { margin-inline-start: auto; }
+.billet-auteur-role { color: var(--muted-foreground); font-size: 0.875rem; }
 .billet-message-mien { justify-self: end; border-start-start-radius: 1rem; border-start-end-radius: 0.25rem; background: var(--muted); }
 #nouveau-billet .assistant-progression { margin-block-start: 0; }
 #nouveau-billet .assistant-actions { justify-content: flex-end; }
@@ -8304,7 +8520,7 @@ body[data-vue="fermee"] [data-compte-relais="#quitter"] { display: none; }
 .tel-numero-ligne { font-variant-numeric: tabular-nums; }
 span.tel-numero-ligne { display: block; }
 /* Séparateur entre la liste et le clavier : barre de défilement discrète. */
-body[data-ecran="messages"] .telephone-principal { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--foreground) 18%, transparent) transparent; }
+
 
 /* Barre de gauche, ordinateur : tous les modules, séparateur discret entre principaux et secondaires. */
 .nav-tout, .nav-replie { display: contents; }
@@ -8336,3 +8552,4 @@ body[data-vue="fermee"] .btn-deconnexion,
 body[data-vue="fermee"] [data-deconnecter],
 body[data-vue="fermee"] .quitter-rapidement,
 body[data-vue="fermee"] #quitter-rapidement { display: none !important; }
+

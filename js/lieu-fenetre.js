@@ -6,6 +6,23 @@
 import { echapper } from "./texte.js";
 import { lienItineraire } from "./lieu.js";
 
+/**
+ * Adresse à chercher pour la carte : le géocodeur (Photon) échoue sur un nom d’organisme ou un
+ * « bureau 210 ». On garde le numéro, la rue, la ville et le code postal.
+ * « Centre Frédéric Back, 870, avenue De Salaberry, bureau 210, Québec, QC G1R 2T9 »
+ * → « 870 avenue De Salaberry, Québec, QC G1R 2T9 ».
+ */
+export function adresseACartographier(adresse) {
+  const morceaux = String(adresse || "").split(",").map((m) => m.trim()).filter(Boolean);
+  const debut = morceaux.findIndex((m) => /^\d/.test(m));
+  if (debut < 0) return morceaux.join(", ");
+  const interieur = /^(bureau|local|salle|suite|app\.?|appartement|porte|étage|unité|pièce)\b/i;
+  const reste = morceaux.slice(debut).filter((m) => !interieur.test(m));
+  // « 870 » seul, puis « avenue De Salaberry » : une seule ligne « 870 avenue De Salaberry ».
+  if (/^\d+[a-z]?$/i.test(reste[0] || "") && reste[1]) reste.splice(0, 2, `${reste[0]} ${reste[1]}`);
+  return reste.join(", ");
+}
+
 const DELAI_CARTE_MS = 12000;
 const ICONE_FERMER = `<svg class="icone-fermer" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>`;
 
@@ -57,7 +74,7 @@ async function coordonnees(doc, lieu) {
   const controle = new vue.AbortController();
   const minuterie = vue.setTimeout(() => controle.abort(), 8000);
   try {
-    const reponse = await vue.fetch(`/api/lieux?q=${encodeURIComponent(lieu.adresse)}&limite=1`, { credentials: "same-origin", signal: controle.signal });
+    const reponse = await vue.fetch(`/api/lieux?q=${encodeURIComponent(adresseACartographier(lieu.adresse))}&limite=1`, { credentials: "same-origin", signal: controle.signal });
     if (!reponse.ok) return null;
     const { lieux } = await reponse.json();
     const premier = lieux?.[0];

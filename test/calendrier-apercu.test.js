@@ -101,7 +101,7 @@ test("l’accueil montre tout ce qui vient d’ici dimanche, groupé par jour, e
   const prochains = selectionRendezVous(personne.rendezvous, scenario.aujourdhui, etatCalendrierInitial());
   assert.deepEqual(prochains.map((rdv) => rdv.id), ["rdv-samira", "rdv-clsc", "rdv-identite", "rdv-comptoir"]);
   const html = apercu(etatCalendrierInitial());
-  assert.equal(html.match(/data-cal-detail="/g).length, 4);
+  assert.equal(html.match(/class="calendrier-rdv/g).length, 4);
   assert.deepEqual([...html.matchAll(/data-cal-groupe="([^"]+)"/g)].map((m) => m[1]), ["2026-12-03", "2026-12-04", "2026-12-05"]);
   assert.match(html, /<h3 class="calendrier-groupe-titre">Aujourd’hui <span>jeudi 3 décembre<\/span><\/h3>/);
   assert.match(html, /<h3 class="calendrier-groupe-titre">Demain <span>vendredi 4 décembre<\/span><\/h3>/);
@@ -139,7 +139,7 @@ test("l’accueil montre tout ce qui vient d’ici dimanche, groupé par jour, e
   const samedi = apercu(etat);
   assert.match(samedi, /Récupération du courrier à la Maison des Berges/);
   assert.match(samedi, /Maison des Berges/);
-  assert.equal(samedi.match(/data-cal-detail="/g).length, 1);
+  assert.equal(samedi.match(/class="calendrier-rdv/g).length, 1);
 
   const passe = apercu(appliquerFiltreCalendrier(etatCalendrierInitial(), { type: "jour", jour: "2026-11-30" }));
   assert.match(passe, /Appel de suivi/);
@@ -149,34 +149,29 @@ test("l’accueil montre tout ce qui vient d’ici dimanche, groupé par jour, e
   assert.match(vide, /Rien à cette date/);
 });
 
-test("le détail s’ouvre au clic et mène à la section pertinente", () => {
+test("toucher un rendez-vous l’ouvre sur place ; son statut est rangé avec les pastilles de mode", () => {
   const personne = mathieu();
   const clsc = personne.rendezvous.find((rdv) => rdv.id === "rdv-clsc");
   const identite = personne.rendezvous.find((rdv) => rdv.id === "rdv-identite");
   const comptoir = personne.rendezvous.find((rdv) => rdv.id === "rdv-comptoir");
-  assert.equal(destinationRendezVous(clsc).libelle, "Ouvrir dans l’agenda");
   assert.equal(destinationRendezVous(clsc).jour, "2026-12-04");
   assert.equal(destinationRendezVous(identite).href, "#/membre/papiers/documents");
   assert.equal(destinationRendezVous(comptoir).href, "#/membre/papiers/courrier");
 
-  let etat = appliquerFiltreCalendrier(etatCalendrierInitial(), { type: "detail", id: "rdv-clsc" });
-  let html = apercu(etat);
-  assert.match(html, /id="cal-rdv-rdv-clsc"[^>]*aria-expanded="true"/);
-  assert.match(html, /CLSC de la Haute-Ville, local 2, 55, chemin Sainte-Foy, Québec/);
-  assert.match(html, /data-cal-ouvrir="2026-12-04"/);
-  assert.match(html, /À confirmer/);
-  etat = appliquerFiltreCalendrier(etat, { type: "detail", id: "rdv-clsc" });
-  assert.equal(etat.detail, "");
-  assert.doesNotMatch(apercu(etat), /aria-expanded="true"/);
+  const html = apercu(etatCalendrierInitial());
+  // Plus de volet déplié ni de lien « Ouvrir dans l’agenda » : la ligne ouvre la fiche.
+  assert.doesNotMatch(html, /aria-expanded="(true|false)"[^>]*data-cal|calendrier-detail|Ouvrir dans l’agenda/);
+  assert.match(html, /id="cal-rdv-rdv-clsc" data-cal-fiche="rdv-clsc" data-cal-href="#\/membre\/agenda" aria-haspopup="dialog"/);
+  const ligne = html.slice(html.indexOf('id="cal-rdv-rdv-clsc"'), html.indexOf("</li>", html.indexOf('id="cal-rdv-rdv-clsc"')));
+  assert.match(ligne, /<span class="modes-rencontre">[^]*?<span class="pill pill-recue">À confirmer<\/span><\/span>/);
 
-  etat = appliquerFiltreCalendrier(
-    appliquerFiltreCalendrier(etatCalendrierInitial(), { type: "jour", jour: "2026-12-05" }),
-    { type: "detail", id: "rdv-comptoir" },
-  );
-  html = apercu(etat);
-  assert.match(html, /href="#\/membre\/papiers\/courrier"/);
-  assert.match(html, /Voir le courrier/);
-  assert.match(html, /Confirmé/);
+  const samedi = apercu(appliquerFiltreCalendrier(etatCalendrierInitial(), { type: "jour", jour: "2026-12-05" }));
+  assert.match(samedi, /id="cal-rdv-rdv-comptoir" data-cal-href="#\/membre\/papiers\/courrier" aria-haspopup="false"/);
+  assert.match(samedi, /<span class="pill pill-repondue">Confirmé<\/span>/);
+
+  const app = readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
+  assert.match(app, /closest\("\[data-cal-fiche\], \[data-cal-href\]"\)/);
+  assert.match(app, /route\.vue === "agenda" \|\| route\.vue === "accueil"\)\) return "membre"/);
 });
 
 test("un rappel ajouté dans la démo reste dans l’état local et réapparaît dans l’aperçu", () => {

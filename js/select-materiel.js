@@ -4,7 +4,8 @@
 
 import { chargerMaterialWebClassique } from "./bibliotheques.js";
 
-const IGNORES = new Set(["consentement-duree", "audio-micro", "audio-sortie"]);
+// Heures et fin d’une rencontre : listes natives (les libellés de fin suivent le début).
+const IGNORES = new Set(["consentement-duree", "audio-micro", "audio-sortie", "rdv-heure", "rdv-duree", "rappel-heure"]);
 
 let pret = null;
 

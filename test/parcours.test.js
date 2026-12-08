@@ -410,7 +410,9 @@ test("largeur de lecture : une variable partagée, des questions au féminin cô
   assert.match(css, /:root \{ --largeur-lecture: 44rem; --largeur-tableau: 80rem; --largeur-formulaire: 32rem; \}/);
   assert.match(css, /\.colonne-lecture,[^{]*\{ max-width: var\(--largeur-lecture\); \}/);
   assert.match(css, /\.espace-usager,[^{]*\.grille-usagers \{ max-width: var\(--largeur-tableau\); \}/);
-  assert.match(app, /colonneLecture\(vueSupport\("membre"\)\)/);
+  // Support : la liste en demi-écran ; avec la place, la liste et la question ouverte côte à côte.
+  assert.match(app, /if \(route\.vue === "support"\) return vueSupport\("membre"\);/);
+  assert.match(css, /\.support-membre \{ max-width: var\(--largeur-lecture\); \}/);
   assert.match(app, /\["tous", "Toutes"\], \["actifs", "Ouvertes"\], \["regles", "Réglées"\]/);
   assert.match(app, /STATUTS_QUESTION = \{ ouvert: "Ouverte", "en-cours": "En cours", regle: "Réglée" \}/);
   assert.doesNotMatch(app, /Toutes mes demandes|Retour à mes demandes|Rouvrir la demande/);

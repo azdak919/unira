@@ -144,8 +144,9 @@ test("Itinéraire : geo: sur Android, Plans sur iPhone, OpenStreetMap ailleurs",
   const lieu = { nom: "CLSC", adresse: "55, chemin Sainte-Foy", lat: 46.8, lon: -71.2 };
   assert.equal(lienItineraire(lieu, "Mozilla/5.0 (Linux; Android 14)"), "geo:46.8,-71.2?q=46.8,-71.2(CLSC)");
   assert.match(lienItineraire(lieu, "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0)"), /^https:\/\/maps\.apple\.com\/\?daddr=46\.8,-71\.2/);
-  assert.equal(lienItineraire(lieu, "Mozilla/5.0 (X11; Linux x86_64)"), "https://www.openstreetmap.org/directions?route=%3B46.8%2C-71.2#map=17/46.8/-71.2");
-  assert.equal(lienItineraire({ adresse: "55, chemin Sainte-Foy" }, "X11"), "https://www.openstreetmap.org/search?query=55%2C%20chemin%20Sainte-Foy");
+  // Ordinateur : Google Maps, itinéraire vers le lieu.
+  assert.equal(lienItineraire(lieu, "Mozilla/5.0 (X11; Linux x86_64)"), "https://www.google.com/maps/dir/?api=1&destination=46.8%2C-71.2");
+  assert.equal(lienItineraire({ adresse: "55, chemin Sainte-Foy" }, "X11"), "https://www.google.com/maps/dir/?api=1&destination=55%2C%20chemin%20Sainte-Foy");
   assert.equal(lienItineraire({ adresse: "55, chemin Sainte-Foy" }, "Android"), "geo:0,0?q=55%2C%20chemin%20Sainte-Foy");
 });
 

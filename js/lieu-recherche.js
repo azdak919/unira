@@ -15,6 +15,7 @@ function libelle(lieu) {
 
 /** Remplit Nom du lieu, Adresse, Ville et Code postal à partir d’une suggestion. */
 export function remplirChamps(doc, prefixe, lieu) {
+  ouvrirSaisieManuelle(doc, prefixe);
   const poser = (cle, valeur) => {
     const champ = doc.getElementById(`${prefixe}-${cle}`);
     if (champ) champ.value = valeur || "";
@@ -23,6 +24,12 @@ export function remplirChamps(doc, prefixe, lieu) {
   poser("adresse", lieu.adresse);
   poser("ville", lieu.ville);
   poser("code", lieu.codePostal);
+}
+
+/** Version compacte : les champs détaillés sont repliés ; on les déplie quand il faut y écrire. */
+export function ouvrirSaisieManuelle(doc, prefixe) {
+  const details = doc.querySelector(`[data-lieu-champs="${prefixe}"] details.lieu-manuel`);
+  if (details) details.open = true;
 }
 
 export function activerRecherche(doc, champ, saisieEnCours = false) {
@@ -92,6 +99,7 @@ export function activerRecherche(doc, champ, saisieEnCours = false) {
       lieux = [];
       fermer();
       if (etat) etat.textContent = "Recherche indisponible.";
+      ouvrirSaisieManuelle(doc, prefixe);
     }
   };
 
