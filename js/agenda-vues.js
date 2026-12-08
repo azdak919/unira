@@ -4,7 +4,7 @@
    voir docs/agenda.md (poids sur 3G, lecteur d’écran, Material Web). */
 
 import { echapper, formaterHeure } from "./texte.js";
-import { libelleModeRencontre, ouEvenement } from "./lieu-texte.js";
+import { htmlModeRencontre, ouEvenement } from "./lieu-texte.js";
 
 export const MODES_AGENDA = [
   ["liste", "Liste"],
@@ -123,12 +123,12 @@ export function htmlRangee(evenement, { icone, choisi = "", href = "", court = f
   const endroit = ouEvenement(evenement, { court });
   const distance = endroit === "En ligne" || endroit === "Au téléphone";
   const lieu = !organisme || distance || endroit.startsWith(organisme) ? endroit : [organisme, endroit].filter(Boolean).join(" · ");
-  const mode = evenement.type === "echeance" ? "" : libelleModeRencontre(evenement);
+  const mode = htmlModeRencontre(evenement);
   const classes = ["agenda-rangee"];
   if (evenement.type === "echeance") classes.push("agenda-rangee-echeance");
   if (choisi && choisi === evenement.id) classes.push("choisi");
   const contenu = `<span class="agenda-heure">${echapper(heureOuJournee(evenement))}</span>
-    <span class="agenda-rangee-texte"><strong>${echapper(evenement.titre)}</strong>${lieu ? `<span class="meta agenda-ou" data-prive>${echapper(lieu)}</span>` : ""}${mode ? `<span class="mode-rencontre">${echapper(mode)}</span>` : ""}</span>
+    <span class="agenda-rangee-texte"><strong>${echapper(evenement.titre)}</strong>${lieu ? `<span class="meta agenda-ou" data-prive>${echapper(lieu)}</span>` : ""}${mode}</span>
     ${htmlGenre(evenement.type, icone)}`;
   if (href) return `<li><a class="${classes.join(" ")}" id="${idRangee(evenement)}-apercu" href="${echapper(href)}">${contenu}</a></li>`;
   return `<li><button type="button" class="${classes.join(" ")}" id="${idRangee(evenement)}" data-agenda-ouvrir="${echapper(evenement.id)}" data-agenda-date="${echapper(evenement.date)}">

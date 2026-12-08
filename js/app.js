@@ -6,7 +6,7 @@ import "./journal-bogue-demarrage.js";
 import { ameliorerSelects } from "./select-materiel.js";
 import { brancherFeuilles, fermerFeuille, htmlFeuille } from "./feuille.js";
 import { brancherAssistants, htmlQuestions } from "./assistant.js";
-import { libelleModeRencontre, ouEvenement } from "./lieu-texte.js";
+import { htmlModeRencontre, ouEvenement } from "./lieu-texte.js";
 import { brancherLieux, composerLieu, htmlBoutonCarte, htmlBoutonCopier, htmlZoneAdresse, lieuCartographiable } from "./lieu.js";
 import { placerMaconnerie, surveillerMaconnerie } from "./maconnerie.js";
 import {
@@ -607,7 +607,8 @@ function normaliserRoute(role, vue, reste) {
       return { vue, sous, id, vocal, suite };
     }
     if (vue === "papiers") {
-      const sous = ["documents", "courrier", "formulaires"].includes(reste[0]) ? reste[0] : "documents";
+      // Le courrier d’abord : c’est lui qui attend la personne au comptoir.
+      const sous = ["documents", "courrier", "formulaires"].includes(reste[0]) ? reste[0] : "courrier";
       return { vue, sous, id: null };
     }
     if (vue === "acces" && reste[0] === "signer") return { vue, sous: "signer", id: reste[1] || null };
@@ -672,7 +673,7 @@ function vueCorrespondante(roleCible, route) {
     if (route.sous && route.sous !== "perte") return `support/${route.sous}`;
     return "support";
   }
-  if (route.vue === "papiers") return `papiers/${route.sous || (roleCible === "membre" ? "documents" : "courrier")}`;
+  if (route.vue === "papiers") return `papiers/${route.sous || "courrier"}`;
   if (route.vue === "messages") {
     if (route.sous === "courriel") return "papiers/courriel";
     return roleCible === "intervenant" ? "tableau" : "messages/courriel";
@@ -1043,6 +1044,18 @@ function nombreADecider(personne) {
   return comptes.attente.length + (comptes.aSigner?.length || 0) + demandesEnAttente(personne, "").length + questionsEnAttente(personne).length;
 }
 
+/** Ce qui attend la personne dans « Courrier et documents » : enveloppes à retirer, pièces à renouveler. */
+function aVoirPapiers(personne) {
+  const enveloppes = moduleActif("courrier", reglagesDemo) ? enveloppesARetirer(personne).length : 0;
+  const pieces = moduleActif("documents", reglagesDemo)
+    ? (personne?.documents || []).filter((document) => document.validite === "bientot" || document.validite === "expire").length
+    : 0;
+  const parties = [];
+  if (enveloppes) parties.push(phraseEnveloppes(enveloppes));
+  if (pieces) parties.push(pieces === 1 ? "1 pièce à renouveler" : `${pieces} pièces à renouveler`);
+  return { total: enveloppes + pieces, etiquette: parties.join(", ") };
+}
+
 function banniereADecider(personne) {
   const total = nombreADecider(personne);
   if (!total) return "";
@@ -1053,16 +1066,6 @@ function banniereADecider(personne) {
 }
 
 function vueAccueil(personne) {
-  const enveloppes = enveloppesARetirer(personne).length;
-  const carteDocuments = moduleActif("documents", reglagesDemo)
-    ? `<a class="carte-action" href="#/membre/papiers/documents"><strong>Mes documents</strong><small>Pièces d’identité et lettres, dans le coffre-fort</small></a>`
-    : "";
-  const carteMessages = moduleActif("courriel", reglagesDemo) || moduleActif("textos", reglagesDemo)
-    ? `<a class="carte-action" href="#/membre/${moduleActif("courriel", reglagesDemo) ? "messages/courriel" : "messages/textos"}"><strong>Mes messages</strong><small>Courriel et messagerie texte</small></a>`
-    : "";
-  const carteCourrier = moduleActif("courrier", reglagesDemo)
-    ? `<a class="carte-action" href="#/membre/papiers/courrier"><strong>Mon courrier</strong><small>${phraseEnveloppes(enveloppes)}</small></a>`
-    : "";
   const banniere = banniereADecider(personne);
   // Colonne de droite : les actions à prendre, l’aide, puis le numéro et le courriel
   // (sous les cartes d’action sur un téléphone).
@@ -1085,13 +1088,6 @@ function vueAccueil(personne) {
     : "";
   return `<div class="accueil-grille">
     <div class="accueil-calendrier">${calendrier}</div>
-    <div class="accueil-actions">
-      <div class="cartes-action">
-        ${carteMessages}
-        ${carteCourrier}
-        ${carteDocuments}
-      </div>
-    </div>
     ${secondaire}
     ${avisVerrou(personne)}
   </div>`;
@@ -2627,7 +2623,7 @@ function carteEvenement(evenement, role, { fenetre = false } = {}) {
   const boutons = [voir, actionsEquipe].filter(Boolean).join("");
   const titre = fenetre ? "" : `<h3>${echapper(evenement.titre)}</h3>`;
   return `<article class="${fenetre ? "agenda-detail agenda-detail-fenetre" : "panel agenda-detail"}" data-agenda-fiche="${echapper(evenement.id)}">
-    <p class="agenda-detail-entete">${htmlGenre(evenement.type, icone)}${evenement.type === "rendez-vous" && libelleModeRencontre(evenement) ? `<span class="mode-rencontre">${echapper(libelleModeRencontre(evenement))}</span>` : ""}${statut}</p>
+    <p class="agenda-detail-entete">${htmlGenre(evenement.type, icone)}${evenement.type === "rendez-vous" ? htmlModeRencontre(evenement) : ""}${statut}</p>
     ${titre}
     <dl class="agenda-faits" data-prive>
       ${ligne("Quand", `${echapper(quand)}${evenement.duree ? ` · ${evenement.duree} min` : ""}`)}
@@ -3140,8 +3136,8 @@ function vuePapiers(role, sous, cible = null) {
   const base = role === "membre" ? "#/membre/papiers" : `#/intervenant/personnes/${cible?.id || ""}/papiers`;
   const bruts = role === "membre"
     ? [
-      ongletSegment("documents", "Coffre-fort", `${base}/documents`, "documents"),
       ongletSegment("courrier", "Courrier", `${base}/courrier`, "courrier"),
+      ongletSegment("documents", "Coffre-fort", `${base}/documents`, "documents"),
       ongletSegment("formulaires", "Formulaires", `${base}/formulaires`, "demarches"),
     ]
     : [
@@ -3426,11 +3422,11 @@ function lienNavigation(role, entree) {
   return `<a href="#/${role}/${entree.chemin}"${actuel} title="${echapper(libelle)}">${icone(entree.symbole)}<span class="nav-libelle">${echapper(libelle)}</span><span class="nav-court">${echapper(court)}</span>${badge}</a>`;
 }
 
-// Ordinateur : tous les modules visibles, principaux d’abord, séparateur discret, puis secondaires.
+// Ordinateur : tous les modules visibles, principaux d’abord, puis secondaires, sans séparateur.
 // « Plus » seulement si la hauteur manque (mesure après le rendu). Le téléphone garde « Plus » dans sa barre.
 function htmlMenuBureau(principaux, reste, role, identifiant) {
   if (!reste.length) return principaux.map((entree) => lienNavigation(role, entree)).join("");
-  return `<div class="nav-tout">${principaux.map((entree) => lienNavigation(role, entree)).join("")}<span class="nav-separateur" aria-hidden="true"></span>${reste.map((entree) => lienNavigation(role, entree)).join("")}</div>`
+  return `<div class="nav-tout">${principaux.map((entree) => lienNavigation(role, entree)).join("")}${reste.map((entree) => lienNavigation(role, entree)).join("")}</div>`
     + `<div class="nav-replie">${principaux.map((entree) => lienNavigation(role, entree)).join("")}${htmlMenuPlus(role, identifiant, reste)}</div>`;
 }
 
@@ -3510,9 +3506,12 @@ function remplirNavigation(route) {
   } else {
     const entreesMembre = navigationVisible(NAV[route.role], reglagesDemo).map(([vue, libelle, symbole, chemin]) => {
       const canal = CANAUX_NAV[vue];
-      const attente = canal ? (nonLus[vue] || 0) : vue === "actions" ? nombreADecider(membreDemo()) : vue === "support" ? nombreBilletsOuverts(route.role) : 0;
+      const papiers = vue === "papiers" && route.role === "membre" ? aVoirPapiers(membreDemo()) : null;
+      const attente = canal ? (nonLus[vue] || 0) : papiers ? papiers.total : vue === "actions" ? nombreADecider(membreDemo()) : vue === "support" ? nombreBilletsOuverts(route.role) : 0;
       const etiquette = canal
         ? ` ${attente > 1 ? canal[1] : canal[0]}`
+        : papiers
+        ? ` à voir (${papiers.etiquette})`
         : vue === "support"
         ? ` demande${attente > 1 ? "s" : ""} ouverte${attente > 1 ? "s" : ""}`
         : ` action${attente > 1 ? "s" : ""} à prendre`;

@@ -28,7 +28,7 @@ test("l’en-tête passe à la ligne au lieu d’écraser le titre", () => {
 test("l’accueil et le calendrier se règlent sur la largeur du contenu (requêtes de conteneur)", () => {
   assert.match(css, /#admin-main \{ container: contenu \/ inline-size; \}/);
   assert.match(css, /@container contenu \(min-width: 46rem\) \{\s*\.accueil-grille/);
-  assert.match(css, /@container \(min-width: 31rem\) \{\s*\.accueil-actions \.cartes-action/);
+  assert.doesNotMatch(css, /accueil-actions/);
   assert.match(css, /@container \(max-width: 28rem\) \{\s*\.calendrier-apercu \.calendrier-entete \{ flex-wrap: wrap; \}/);
 });
 
