@@ -1801,7 +1801,7 @@ function vueParcoursIntervenant(personne) {
 }
 
 function zoneBillets(personne) {
-  const ouverts = billetsPersonne(personne).filter((billet) => billet.statut !== "regle");
+  const ouverts = billetsPersonne(personne).filter((billet) => billet.statut !== "regle" && billet.pour !== "moi");
   const premier = ouverts[0];
   const detail = premier ? `<p>${echapper(titreBillet(premier, "intervenant"))}</p>` : `<p>Tout est à jour.</p>`;
   return `<section class="zone-usager" aria-labelledby="zone-billets">
@@ -1824,7 +1824,7 @@ function elementsAFaire(personne) {
       items.push({ texte: `${document.nom} : ${etat}`, href: lienDossier(personne, "papiers/documents") });
     }
   }
-  for (const billet of billetsPersonne(personne).filter((item) => item.statut !== "regle")) {
+  for (const billet of billetsPersonne(personne).filter((item) => item.statut !== "regle" && item.pour !== "moi")) {
     items.push({ texte: titreBillet(billet, "intervenant"), href: `#/intervenant/support/${billet.id}` });
   }
   if (peutVoirParcours(personne, "intervenant", scenario.organisme.nom)) {
@@ -2799,11 +2799,10 @@ const STATUTS_BILLET = { ouvert: "Ouvert", "en-cours": "En cours", regle: "Régl
 // Côté usager, ce sont des questions : les mots s’accordent au féminin.
 const STATUTS_QUESTION = { ouvert: "Ouverte", "en-cours": "En cours", regle: "Réglée" };
 
+// Même source que la liste « Mes questions » : le compteur ne compte que ce que la liste montre
+// (côté usager, jamais le billet « Pour moi » d’un intervenant rangé sur sa fiche).
 function nombreBilletsOuverts(role) {
-  const source = role === "membre" ? [membreDemo()] : personnes;
-  return source.reduce((total, personne) => total + billetsPersonne(personne).filter((billet) => (
-    billet.statut !== "regle" && (role === "membre" || billetPourOrganisme(billet, scenario.organisme.nom))
-  )).length, 0);
+  return sourceBillets(role).filter(({ billet }) => billet.statut !== "regle").length;
 }
 
 function pastilleBillet(billet, role = "intervenant") {

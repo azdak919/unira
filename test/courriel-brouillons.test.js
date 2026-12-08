@@ -146,7 +146,7 @@ test("Courriel, Messagerie texte et Téléphone sont des entrées directes du me
 test("le courriel tient dans l’écran ; le contenu grandit avec un grand écran, sans s’étirer sans fin", () => {
   assert.match(css, /body\[data-ecran="messages"\] \.admin-cadre \{ overflow: hidden; \}/);
   assert.match(css, /body\[data-ecran="messages"\] :is\(\.courriel-liste, \.courriel-lecture\) \{[^}]*overflow: auto;/);
-  assert.match(css, /#admin-main \{ width: min\(clamp\(72rem, 72rem \+ \(100vw - 90rem\) \* 0\.85, 112rem\), 100%\); max-width: 100%; justify-self: center;/);
+  assert.match(css, /#admin-main \{ width: min\(clamp\(72rem, 72rem \+ \(100vw - 90rem\) \* 0\.85, 112rem\), 100%\); max-width: 100%; justify-self: start;/);
   assert.match(css, /\.courriel-app \{ align-items: stretch; \}/);
   assert.doesNotMatch(css, /body\[data-ecran="messages"\] #admin-main \{\s*width: 100%;/);
 });
