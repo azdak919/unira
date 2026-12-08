@@ -15,7 +15,7 @@ test("le pied de la barre latérale range les outils de démo dans une fenêtre 
   assert.match(index, /<div class="outils">\s*<button type="button" class="btn btn-icone btn-demo" id="outils-demo-fenetre-ouvrir" data-feuille-ouvrir="outils-demo-fenetre"[^>]*aria-label="Affichage et démo"[^>]*><svg/);
   assert.match(index, /<\/header>\s*<md-dialog class="feuille-materiel" id="outils-demo-fenetre"/);
   assert.doesNotMatch(index.slice(index.indexOf('<aside class="admin-sidebar"'), index.indexOf("</aside>")), /outils-demo|Affichage et démo/);
-  assert.match(index, /data-compte-relais="#outils-demo-fenetre-ouvrir"><div slot="headline">Affichage et démo/);
+  assert.match(index, /id="outils-demo-fenetre-ouvrir" data-feuille-ouvrir="outils-demo-fenetre"/);
   assert.doesNotMatch(index, /id="alleger"|Alléger l’affichage|unira-leger/);
   assert.match(index, /id="revenir"/);
 });

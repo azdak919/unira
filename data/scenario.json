@@ -1253,6 +1253,15 @@
           "etiquette": "organisme",
           "organisme": "Atelier du Quai",
           "numero": "418 555-0133"
+        },
+        {
+          "id": "ct-clsc",
+          "nom": "CLSC de la Haute-Ville",
+          "lien": "CLSC de la Haute-Ville",
+          "etiquette": "organisme",
+          "organisme": "CLSC de la Haute-Ville",
+          "numero": "418 555-0170",
+          "courriel": "accueil@clsc-haute-ville.exemple"
         }
       ],
       "appelsRecents": [

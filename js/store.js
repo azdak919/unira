@@ -1304,11 +1304,73 @@ function trouverRendezVous(personnes, rdvId) {
   return null;
 }
 
-export function confirmerRendezVous(personnes, rdvId) {
+export function confirmerRendezVous(personnes, rdvId, confirmation = null) {
   const trouve = trouverRendezVous(personnes, rdvId);
   if (!trouve) return { ok: false, erreur: "introuvable" };
   trouve.rdv.statut = "confirme";
+  if (confirmation) trouve.rdv.confirmation = confirmation;
   return { ok: true, ...trouve };
+}
+
+/* Confirmation d’un rendez-vous par l’usager.
+   - Si l’organisme (ou la personne) du rendez-vous est dans ses contacts avec un courriel :
+     un courriel tout prêt part de son adresse Unira, et le rendez-vous passe à « Confirmé ».
+   - Sinon, l’usager peut retirer « À confirmer » lui-même.
+   - Option : le faire automatiquement pour chaque rendez-vous à confirmer (personne.confirmationAuto). */
+function cleNom(texte) {
+  return String(texte || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase("fr-CA").replace(/\s+/g, " ").trim();
+}
+
+export function contactPourConfirmer(personne, rdv) {
+  if (!personne || !rdv) return null;
+  const cibles = [rdv.organisme, rdv.participant, rdv.service].map(cleNom).filter(Boolean);
+  return (personne.contacts || []).find((contact) => contact.courriel
+    && [contact.organisme, contact.nom].map(cleNom).some((nom) => nom && cibles.includes(nom))) || null;
+}
+
+export function courrielConfirmation(personne, rdv) {
+  const quand = `${formaterDateLongue(rdv.date)} à ${formaterHeure(rdv.heure)}`;
+  const titre = rdv.objet || "Rendez-vous";
+  return {
+    objet: `Confirmation : ${titre}, ${quand}`,
+    texte: `Bonjour,\n\nJe confirme ma présence au rendez-vous « ${titre} » le ${quand}${rdv.lieu ? `, ${rdv.lieu}` : ""}.\n\nMerci,\n${personne.prenom} ${personne.nom}`,
+  };
+}
+
+export function confirmerParCourriel(personnes, personneId, rdvId, moment, options = {}) {
+  const personne = trouverPersonne(personnes, personneId);
+  const rdv = (personne?.rendezvous || []).find((item) => item.id === rdvId);
+  if (!rdv) return { ok: false, erreur: "introuvable" };
+  if (rdv.statut !== "a-confirmer") return { ok: false, erreur: "deja" };
+  const contact = contactPourConfirmer(personne, rdv);
+  if (!contact) return { ok: false, erreur: "contact" };
+  const envoi = ajouterCourriel(personnes, personneId, { destinataire: contact.courriel, ...courrielConfirmation(personne, rdv) }, moment, options);
+  if (!envoi.ok) return envoi;
+  rdv.statut = "confirme";
+  rdv.confirmation = { moyen: "courriel", a: contact.courriel, nom: contact.nom, date: moment.date, heure: moment.heure, auto: options.auto === true };
+  return { ok: true, rdv, contact, courriel: envoi.courriel };
+}
+
+export function confirmerSoiMeme(personnes, personneId, rdvId, moment) {
+  const personne = trouverPersonne(personnes, personneId);
+  const rdv = (personne?.rendezvous || []).find((item) => item.id === rdvId);
+  if (!rdv) return { ok: false, erreur: "introuvable" };
+  rdv.statut = "confirme";
+  rdv.confirmation = { moyen: "usager", date: moment.date, heure: moment.heure };
+  return { ok: true, rdv };
+}
+
+/** Confirme par courriel chaque rendez-vous à venir encore « À confirmer », si un contact le permet. */
+export function confirmerAutomatiquement(personnes, personneId, moment, options = {}) {
+  const personne = trouverPersonne(personnes, personneId);
+  if (!personne?.confirmationAuto) return [];
+  const faits = [];
+  for (const rdv of personne.rendezvous || []) {
+    if (rdv.statut !== "a-confirmer" || String(rdv.date) < moment.date || !contactPourConfirmer(personne, rdv)) continue;
+    const resultat = confirmerParCourriel(personnes, personneId, rdv.id, moment, { ...options, auto: true });
+    if (resultat.ok) faits.push(resultat);
+  }
+  return faits;
 }
 
 function decalerTexteDate(texte, ancienne, nouvelle) {

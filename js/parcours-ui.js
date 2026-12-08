@@ -120,6 +120,8 @@ function formulaireStade(d, actuel, options) {
   });
 }
 
+const ICONE_FERMER_DIALOGUE = `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>`;
+
 export function htmlCarteDomaine(personne, d, options) {
   const { stade: n } = stadeActuel(personne, d.id);
   const liste = historiqueDomaine(personne, d.id);
@@ -127,8 +129,14 @@ export function htmlCarteDomaine(personne, d, options) {
   const enAttente = propositionEnAttente(personne, d.id);
   const etapes = prochainesEtapes(d.id, n).map((texte) => `<li>${echapper(texte)}</li>`).join("");
   const titreId = `domaine-${options.role}-${d.id}`;
+  // La proposition s’ouvre par-dessus la carte : on reste dans Mon parcours.
+  const dialogueId = enAttente ? `proposition-${enAttente.id}` : "";
   const attenteMembre = options.role === "membre" && enAttente
-    ? `<p class="parcours-attente"><a class="pill pill-recue pill-lien" href="#/membre/actions">Proposition à regarder · Voir</a></p>`
+    ? `<p class="parcours-attente"><span class="pill pill-recue">Proposition à regarder</span><button type="button" class="btn" data-ouvrir-dialogue="${echapper(dialogueId)}" aria-haspopup="dialog">Voir la proposition</button></p>
+    <dialog class="fenetre-modale" id="${echapper(dialogueId)}" aria-label="Proposition : ${echapper(d.nom)}">
+      <div class="fenetre-modale-entete"><button type="button" class="btn btn-icone" data-fermer-dialogue aria-label="Fermer">${ICONE_FERMER_DIALOGUE}</button></div>
+      ${htmlQuestionMembre(enAttente, personne)}
+    </dialog>`
     : "";
   return `<article class="panel parcours-carte" aria-labelledby="${titreId}" data-domaine="${echapper(d.id)}">
     <h3 id="${titreId}">${echapper(d.nom)}</h3>

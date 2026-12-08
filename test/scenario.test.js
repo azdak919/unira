@@ -372,7 +372,7 @@ test("les cinq ajouts restent portables, privés et synchronisés", () => {
   assert.equal(fichePourRole(mathieu, "membre").langue, "francais");
 
   assert.equal(contactsPourRole(mathieu, "intervenant").length, 0);
-  assert.equal(contactsPourRole(mathieu, "membre").length, 3);
+  assert.equal(contactsPourRole(mathieu, "membre").length, 4);
   assert.equal(ajouterContact(personnes, "mathieu", { nom: "Nadia Pelletier", lien: "Proche", numero: "418 555-0101" }).ok, true);
   assert.equal(contactsPourRole(mathieu, "membre").some((contact) => contact.nom === "Nadia Pelletier"), true);
   assert.equal(contactsPourRole(mathieu, "intervenant").length, 0);
@@ -572,4 +572,31 @@ test("adresse Unira, comme à l’Université Laval : prenom.nom.1@unira.ca, pui
   assert.deepEqual(vieux.map((p) => p.courriel), ["mathieu.berube.1@unira.ca", "mathieu.berube.2@unira.ca", "noemie.cote.1@unira.ca"]);
   assert.equal(vieux[0].courriels[0].destinataire, "mathieu.berube.1@unira.ca");
   assert.deepEqual(attribuerAdressesUnira(vieux), [], "idempotent");
+});
+
+test("confirmer un rendez-vous : par courriel si l’organisme est dans les contacts, sinon soi-même ; option automatique", async () => {
+  const { confirmerParCourriel, confirmerSoiMeme, confirmerAutomatiquement, contactPourConfirmer } = await import("../js/store.js");
+  const moment = { date: "2026-12-01", heure: "08:00" };
+  const personnes = personnesInitiales(scenario);
+  const mathieu = personnes.find((p) => p.id === "mathieu");
+  const clsc = mathieu.rendezvous.find((r) => r.id === "rdv-clsc");
+  const ramq = mathieu.rendezvous.find((r) => r.id === "rdv-identite");
+  assert.equal(contactPourConfirmer(mathieu, clsc)?.courriel, "accueil@clsc-haute-ville.exemple");
+  assert.equal(contactPourConfirmer(mathieu, ramq), null);
+  assert.equal(confirmerParCourriel(personnes, "mathieu", "rdv-identite", moment).erreur, "contact");
+  const envoi = confirmerParCourriel(personnes, "mathieu", "rdv-clsc", moment);
+  assert.equal(envoi.ok, true);
+  assert.equal(clsc.statut, "confirme");
+  assert.equal(envoi.courriel.dossier, "envoyes");
+  assert.equal(envoi.courriel.expediteur, "mathieu.berube.1@unira.ca");
+  assert.match(envoi.courriel.texte, /Je confirme ma présence au rendez-vous « Rendez-vous en clinique de proximité »/);
+  assert.equal(confirmerSoiMeme(personnes, "mathieu", "rdv-identite", moment).ok, true);
+  assert.equal(ramq.confirmation.moyen, "usager");
+  // Automatique : seulement si l’option est choisie, et seulement quand un contact a un courriel.
+  const autres = personnesInitiales(scenario);
+  assert.equal(confirmerAutomatiquement(autres, "mathieu", moment).length, 0);
+  autres.find((p) => p.id === "mathieu").confirmationAuto = true;
+  const faits = confirmerAutomatiquement(autres, "mathieu", moment);
+  assert.ok(faits.length >= 1 && faits.every((f) => f.rdv.confirmation.auto === true));
+  assert.equal(autres.find((p) => p.id === "mathieu").rendezvous.find((r) => r.id === "rdv-identite").statut, "a-confirmer");
 });
