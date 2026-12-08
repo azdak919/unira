@@ -3694,10 +3694,10 @@ html.dark #admin-main a.tel-rond:link, html.dark #admin-main a.tel-rond:visited 
   .tel-cote .tel-fiche-retour, .tel-cote .tel-retour { display: none; }
   /* La fiche commence à la hauteur de la liste (« Créer un contact »), pas de « Mon numéro ». */
   body[data-ecran] .telephone-corps:has(> .tel-cote) { grid-template-rows: auto auto minmax(0, 1fr) !important; row-gap: 0.75rem; align-items: start; }
-  .telephone-corps:has(> .tel-cote) > .telephone-principal > .tel-chip-numero { align-self: start; }
+  .telephone-corps:has(> .tel-cote) > .telephone-principal > .tel-chips { align-self: start; }
   .telephone-corps:has(> .tel-cote) > .telephone-principal { display: contents; }
   .telephone-corps:has(> .tel-cote) > .telephone-principal > * { grid-column: 1; }
-  .telephone-corps:has(> .tel-cote) > .telephone-principal > .tel-chip-numero,
+  .telephone-corps:has(> .tel-cote) > .telephone-principal > .tel-chips,
   .telephone-corps:has(> .tel-cote) > .telephone-principal > .segmente { justify-self: start; }
   .telephone-corps:has(> .tel-cote) > .tel-cote { grid-column: 2; grid-row: 3; }
 }
@@ -8644,3 +8644,13 @@ body[data-vue="fermee"] #quitter-rapidement { display: none !important; }
 .fenetre-modale h2 { margin: 0 3rem 0.5rem 0; font-size: 1.25rem; }
 /* La fenêtre de proposition vit dans la carte du domaine : son titre garde la couleur du texte, pas celle de la carte. */
 .parcours-carte .fenetre-modale .parcours-question h3 { color: var(--foreground); font-size: 1.125rem; }
+
+/* Téléphone à l’ordinateur : l’état du casque à côté de « Mon numéro » ; un clic ouvre le test audio. */
+.tel-chips { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
+.tel-chip-audio { display: none; font: inherit; cursor: pointer; }
+@media (min-width: 48rem) and (pointer: fine) {
+  .tel-chip-audio { display: inline-flex; }
+}
+.tel-chip-audio[data-etat-audio="casque"] { border-color: var(--succes, #1b7a3d); }
+.tel-chip-audio[data-etat-audio="casque"] .tel-chip-icone { color: var(--succes, #1b7a3d); }
+.tel-chip-audio[data-etat-audio="aucun-micro"] { border-color: var(--danger, #b3261e); color: var(--danger, #b3261e); }

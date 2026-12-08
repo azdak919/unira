@@ -17,6 +17,31 @@ import { arreterSonTest, choisirSortie, contexteAudio, debloquerAudio, demarrerS
 
 export const CLE_AUDIO = "unira-audio";
 
+// Casques et écouteurs reconnus par leur nom (le nom n’est donné qu’après l’autorisation du micro).
+const NOM_CASQUE = /casque|headset|headphone|écouteur|ecouteur|earbud|airpods|buds|jabra|plantronics|\bpoly\b|logitech|sennheiser|epos|bose|hands-?free|mains libres/i;
+
+/**
+ * État audio de l’ordinateur, à partir de la liste des appareils (enumerateDevices).
+ * - « aucun-micro » : rien pour parler, l’appel ne marcherait pas ;
+ * - « casque » : un casque est reconnu par son nom ;
+ * - « micro » : un micro existe, sans casque reconnu (micro intégré ou nom pas encore autorisé).
+ */
+export function etatAppareilsAudio(appareils = []) {
+  const entrees = appareils.filter((appareil) => appareil.kind === "audioinput");
+  const sorties = appareils.filter((appareil) => appareil.kind === "audiooutput");
+  if (!entrees.length) return { etat: "aucun-micro", libelle: "Aucun micro détecté" };
+  const casque = [...entrees, ...sorties].find((appareil) => NOM_CASQUE.test(appareil.label || ""));
+  if (casque) return { etat: "casque", libelle: `Casque : ${casque.label.replace(/\s*\([0-9a-f]{4}:[0-9a-f]{4}\)\s*$/i, "").replace(/^(Par défaut|Default) - /i, "")}` };
+  return { etat: "micro", libelle: "Micro détecté, casque conseillé" };
+}
+
+/** Lit les appareils ; null si le navigateur ne permet pas de les lister (on ne bloque rien alors). */
+export async function lireEtatAudio(medias = globalThis.navigator?.mediaDevices) {
+  if (!medias?.enumerateDevices) return null;
+  const appareils = await medias.enumerateDevices().catch(() => null);
+  return appareils ? etatAppareilsAudio(appareils) : null;
+}
+
 export function lirePreferencesAudio(stockage) {
   try {
     const lu = JSON.parse(stockage?.getItem(CLE_AUDIO) || "{}");

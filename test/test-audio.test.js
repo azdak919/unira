@@ -64,11 +64,31 @@ test("la boîte : bouton dans Mon numéro, micro ouvert dès le clic, coupé à 
   // Le bouton vit dans « Mon numéro », une fois, avec les explications du micro.
   const telephone = readFileSync(new URL("../js/telephone.js", import.meta.url), "utf8");
   assert.match(telephone, /<button type="button" class="btn" data-tester-audio>Tester l’audio<\/button>/);
-  assert.equal((telephone.match(/data-tester-audio/g) || []).length, 1);
+  // Et une puce « casque » à l’ordinateur, sur la page du Téléphone : deux entrées vers la même boîte.
+  assert.equal((telephone.match(/data-tester-audio/g) || []).length, 2);
+  assert.match(telephone, /class="tel-chip-numero tel-chip-audio" data-tester-audio data-etat-audio="inconnu"/);
   assert.match(module, /autoriser\.addEventListener\("click", ouvrirMicro\)/);
   assert.match(module, /dialogue\.addEventListener\("close", \(\) => \{\s*couperMicro\(\);/);
   assert.match(module, /piste\.stop\(\)/);
   // Le son test joue en boucle jusqu’à « Arrêter le son », et s’arrête à la fermeture.
   assert.match(module, /sonTest\.textContent = "Arrêter le son";/);
   assert.match(module, /couperMicro\(\);\s*basculerSon\(false\);/);
+});
+
+test("détection du casque : pas de micro, micro seul, casque reconnu par son nom", async () => {
+  const { etatAppareilsAudio } = await import("../js/test-audio.js");
+  assert.equal(etatAppareilsAudio([]).etat, "aucun-micro");
+  assert.equal(etatAppareilsAudio([{ kind: "audiooutput", label: "Haut-parleurs" }]).etat, "aucun-micro");
+  assert.equal(etatAppareilsAudio([{ kind: "audioinput", label: "" }]).etat, "micro");
+  assert.equal(etatAppareilsAudio([{ kind: "audioinput", label: "Microphone intégré" }]).etat, "micro");
+  const casque = etatAppareilsAudio([{ kind: "audioinput", label: "Default - Jabra Evolve2 30 (0b0e:30a1)" }]);
+  assert.equal(casque.etat, "casque");
+  assert.equal(casque.libelle, "Casque : Jabra Evolve2 30");
+  assert.equal(etatAppareilsAudio([{ kind: "audioinput", label: "Micro" }, { kind: "audiooutput", label: "Casque USB" }]).etat, "casque");
+});
+
+test("avant un appel à l’ordinateur : aucun micro, pas d’appel, la boîte de test s’ouvre", () => {
+  const app = readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
+  assert.match(app, /if \(!audioVerifie && surOrdinateur\(\)\) \{\s*lireEtatAudio\(\)\.then\(\(etat\) => \{\s*if \(etat\?\.etat === "aucun-micro"\)/);
+  assert.match(app, /Aucun micro détecté\. Branche ton casque, puis vérifie l’audio\./);
 });

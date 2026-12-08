@@ -299,7 +299,7 @@ import { demarrerMinuteur } from "./minuteur-session.js";
 import { demarrerBarreMobile, libelleCourt, rendreBarreMobile } from "./barre-mobile.js";
 import { CADENCE_SYNCHRO_MS, DELAI_ENREGISTREMENT_MS, creerBrouillonsStore } from "./brouillons-store.js";
 import { demarrerAppli, destinationFermeture } from "./appli.js";
-import { demarrerTestAudio } from "./test-audio.js";
+import { demarrerTestAudio, lireEtatAudio } from "./test-audio.js";
 import { composeBoiteVocale } from "./boite-vocale.js";
 import {
   ROUTE_TELEPHONE,
@@ -4094,6 +4094,7 @@ function afficher(options = {}) {
   preparerCanevasSignature();
   const bulles = document.querySelector(".bulles");
   if (bulles) bulles.scrollTop = bulles.scrollHeight;
+  majPuceAudio();
   // Courriel : le curseur attend au-dessus de la signature (la sélection reste quand le champ prend le focus).
   const corpsCourriel = document.getElementById("texte-courriel");
   if (corpsCourriel && corpsCourriel.value.startsWith("\n\n-- \n") && document.activeElement !== corpsCourriel) corpsCourriel.setSelectionRange(0, 0);
@@ -4728,11 +4729,40 @@ function basculerLectureVocale(bouton) {
   }, 250);
 }
 
-function lancerAppel(nom, numero) {
+// À l’ordinateur, l’appel passe par le micro et le casque de l’ordinateur.
+const surOrdinateur = () => window.matchMedia?.("(min-width: 48rem) and (pointer: fine)").matches === true;
+
+// La puce « casque » du Téléphone dit ce que l’ordinateur trouve ; elle se met à jour au branchement.
+async function majPuceAudio() {
+  const puce = document.querySelector("[data-etat-audio]");
+  if (!puce) return;
+  const etat = await lireEtatAudio();
+  if (!etat || !puce.isConnected) return;
+  puce.dataset.etatAudio = etat.etat;
+  const texte = puce.querySelector("[data-etat-audio-texte]");
+  if (texte) texte.textContent = etat.libelle;
+}
+navigator.mediaDevices?.addEventListener?.("devicechange", () => { majPuceAudio(); });
+document.getElementById("audio-dialogue")?.addEventListener("close", () => { majPuceAudio(); });
+
+function lancerAppel(nom, numero, { audioVerifie = false } = {}) {
   const propre = String(numero || "").trim();
   if (!propre) {
-    toast("Indiquez un numéro.");
+    toast("Indique un numéro.");
     document.getElementById("numero-compose")?.focus();
+    return;
+  }
+  // Avant d’appeler depuis l’ordinateur : pas de micro, pas d’appel (sinon personne ne t’entend).
+  if (!audioVerifie && surOrdinateur()) {
+    lireEtatAudio().then((etat) => {
+      if (etat?.etat === "aucun-micro") {
+        toast("Aucun micro détecté. Branche ton casque, puis vérifie l’audio.");
+        document.querySelector("[data-tester-audio]")?.click();
+        majPuceAudio();
+        return;
+      }
+      lancerAppel(nom, numero, { audioVerifie: true });
+    });
     return;
   }
   const personne = membreDemo();
