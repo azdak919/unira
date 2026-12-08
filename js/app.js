@@ -1338,7 +1338,7 @@ function vueTelephone(personne, segment, vocalOuvert = "", suite = []) {
     nonLus,
     mobile,
     recents: etat.onglet === "recents" && !etat.contactMode ? htmlRecents(personne.appelsRecents, { libelleJour: quandAppel, mobile }) : "",
-    contacts: etat.onglet === "contacts" && !etat.contactMode ? htmlContacts(contacts, { mobile }) : "",
+    contacts: etat.onglet === "contacts" && (!etat.contactMode || !mobile) ? htmlContacts(contacts, { mobile, actif: etat.contactId }) : "",
     messagerie: etat.onglet === "messagerie" ? htmlMessagerieVocale(personne.vocaux, { formaterMoment: (date, heure) => formaterMoment(date, heure), mobile, vocalOuvert }) : "",
     monNumero: etat.numero ? htmlMonNumero({ numero: personne.numero, suspendu, recuperation: panneauRecuperation(personne, "membre") }) : "",
     fiche: etat.contactMode === "fiche" ? htmlFicheContact(contact, { mobile, confirmerSuppression: Boolean(contact && contactAConfirmer === contact.id) }) : "",
@@ -2892,8 +2892,8 @@ function filBillet(billet, role, { integre = false } = {}) {
   const personne = trouverBillet(personnes, billet.id)?.personne;
   const messages = billet.messages.map((message) => {
     const auteur = auteurMessage(message, personne, role);
-    // Côté intervenant : ses propres messages et ceux de l’équipe, visuellement distincts de ceux de l’usager.
-    const mien = message.de === "intervenant";
+    // Comme dans une messagerie : ce que la personne qui lit a écrit, à droite ; l’autre côté, à gauche.
+    const mien = role === "intervenant" ? message.de === "intervenant" : message.de === "membre";
     return `<article class="billet-message${mien ? " billet-message-mien" : ""}"><p class="billet-message-auteur"><span><strong>${echapper(auteur.nom)}</strong>${auteur.role ? ` <span class="billet-auteur-role">· ${echapper(auteur.role)}</span>` : ""}</span> <time class="meta">${echapper(formaterMoment(message.date, message.heure))}</time></p><p class="texte-libre">${echapper(message.texte)}</p></article>`;
   }).join("");
   const lienTous = `<a href="#/${role}/support">${role === "membre" ? "Toutes mes questions" : "Tous les billets"}</a>`;

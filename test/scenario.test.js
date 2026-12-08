@@ -549,16 +549,27 @@ test("la mini-liste reste discrète et donne le téléphone, et l’écran se ca
   assert.doesNotMatch(app, /équipe de soins/);
 });
 
-test("adresse Unira : prenom.nom@unira.ca ; un homonyme reçoit .1, puis .2 (comme à l’Université Laval)", async () => {
+test("adresse Unira, comme à l’Université Laval : prenom.nom.1@unira.ca, puis .2 pour l’homonyme", async () => {
   const { adresseUnira, ajouterUsager } = await import("../js/store.js");
-  assert.equal(adresseUnira("Éloïse", "St-Pierre", []), "eloise.st-pierre@unira.ca");
-  assert.equal(adresseUnira("Marc André", "D’Amours", []), "marc-andre.d-amours@unira.ca");
+  const { attribuerAdressesUnira, renommerDansCourriels } = await import("../js/adresse-unira.js");
+  assert.equal(adresseUnira("Éloïse", "St-Pierre", []), "eloise.st-pierre.1@unira.ca");
+  assert.equal(adresseUnira("Marc André", "D’Amours", []), "marc-andre.d-amours.1@unira.ca");
   const personnes = [];
-  assert.equal(ajouterUsager(personnes, { prenom: "Mathieu", nom: "Bérubé", organisme: "X" }).personne.courriel, "mathieu.berube@unira.ca");
-  assert.equal(ajouterUsager(personnes, { prenom: "Mathieu", nom: "Bérubé", organisme: "X" }).personne.courriel, "mathieu.berube.1@unira.ca");
-  assert.equal(ajouterUsager(personnes, { prenom: "Mathieu", nom: "Berube", organisme: "X" }).personne.courriel, "mathieu.berube.2@unira.ca");
-  // La démo : le Mathieu Bérubé existant garde son adresse ; un homonyme ajouté prend .1.
+  assert.equal(ajouterUsager(personnes, { prenom: "Lina", nom: "Bérubé", organisme: "X" }).personne.courriel, "lina.berube.1@unira.ca");
+  assert.equal(ajouterUsager(personnes, { prenom: "Lina", nom: "Berube", organisme: "X" }).personne.courriel, "lina.berube.2@unira.ca");
+  // La démo : chaque usager a son adresse numérotée ; un homonyme de Mathieu prend .2.
   const demo = personnesInitiales(scenario);
-  assert.equal(demo.find((p) => p.id === "mathieu").courriel, "mathieu.berube@unira.ca");
-  assert.equal(adresseUnira("Mathieu", "Bérubé", demo), "mathieu.berube.1@unira.ca");
+  for (const p of demo.filter((x) => x.prenom && x.nom)) assert.match(p.courriel, /^[a-z0-9-]+\.[a-z0-9.-]+\.\d+@unira\.ca$/, p.id);
+  assert.equal(demo.find((p) => p.id === "mathieu").courriel, "mathieu.berube.1@unira.ca");
+  assert.equal(adresseUnira("Mathieu", "Bérubé", demo), "mathieu.berube.2@unira.ca");
+  // Données gardées dans l’ancien format : reprises, et les courriels suivent.
+  const vieux = [
+    { id: "a", prenom: "Mathieu", nom: "Bérubé", courriel: "mathieu.berube@unira.ca", courriels: [{ destinataire: "mathieu.berube@unira.ca" }] },
+    { id: "b", prenom: "Mathieu", nom: "Bérubé", courriel: "" },
+    { id: "c", prenom: "Noémie", nom: "Côté", courriel: "noemie.cote.1@unira.ca" },
+  ];
+  attribuerAdressesUnira(vieux, { renommer: renommerDansCourriels });
+  assert.deepEqual(vieux.map((p) => p.courriel), ["mathieu.berube.1@unira.ca", "mathieu.berube.2@unira.ca", "noemie.cote.1@unira.ca"]);
+  assert.equal(vieux[0].courriels[0].destinataire, "mathieu.berube.1@unira.ca");
+  assert.deepEqual(attribuerAdressesUnira(vieux), [], "idempotent");
 });

@@ -2,6 +2,7 @@
    Les deux écrans lisent les mêmes personnes. Le contenu d’un courriel
    ou d’un message vocal ne sort jamais vers l’équipe d’accompagnement. */
 
+import { adresseUnira, attribuerAdressesUnira, renommerDansCourriels } from "./adresse-unira.js";
 import { ETIQUETTES_AVEC_ORGANISME, ETIQUETTES_CONTACT } from "./etiquettes-contact.js";
 import { ACCES_STANDARDS } from "./choix.js";
 import { assurerTextosVocaux } from "./vocal-textos.js";
@@ -168,6 +169,8 @@ export function migrerV15versV16(personnes, scenario = {}, { depuisStockage = tr
     }
     assurerTextosVocaux(personne);
   }
+  // Chaque usager a son adresse prenom.nom.N@unira.ca ; l’ancien format sans numéro est repris.
+  attribuerAdressesUnira(personnes, { renommer: renommerDansCourriels });
   return personnes;
 }
 
@@ -2698,29 +2701,8 @@ function squeletteUsager({ id, prenom, nom, telephone, courriel, note }) {
   };
 }
 
-/** Domaine des adresses Unira des usagers. */
-export const DOMAINE_UNIRA = "unira.ca";
-
-/** « Éloïse » → « eloise » ; « St-Pierre » → « st-pierre » ; « D’Amours » → « d-amours ». */
-function partieAdresse(texte) {
-  return String(texte ?? "")
-    .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
-    .toLocaleLowerCase("fr-CA")
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "");
-}
-
-/**
- * Adresse Unira d’un nouvel usager : prenom.nom@unira.ca. Comme à l’Université Laval, un homonyme
- * reçoit prenom.nom.1@unira.ca, le suivant .2, et ainsi de suite. Une adresse prise ne se réattribue pas.
- */
-export function adresseUnira(prenom, nom, personnes = []) {
-  const base = [partieAdresse(prenom), partieAdresse(nom)].filter(Boolean).join(".") || "usager";
-  const prises = new Set((personnes || []).map((personne) => String(personne?.courriel || "").toLocaleLowerCase("fr-CA")));
-  let adresse = `${base}@${DOMAINE_UNIRA}`;
-  for (let n = 1; prises.has(adresse); n += 1) adresse = `${base}.${n}@${DOMAINE_UNIRA}`;
-  return adresse;
-}
+// Adresses Unira : voir js/adresse-unira.js (prenom.nom.1@unira.ca, .2 pour l’homonyme suivant).
+export { DOMAINE_UNIRA, adresseUnira } from "./adresse-unira.js";
 
 export function ajouterUsager(personnes, champs) {
   const prenom = String(champs.prenom ?? "").trim().slice(0, 80);

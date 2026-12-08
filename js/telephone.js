@@ -336,7 +336,7 @@ function htmlCreerContact({ mobile = false } = {}) {
   return `<li class="tel-ligne tel-creer"><a class="tel-creer-lien" href="${hrefContact("nouveau")}"><span class="tel-avatar tel-avatar-creer" aria-hidden="true">${iconeTelephone("ajouter-contact")}</span><span class="tel-nom">Créer un contact</span></a></li>`;
 }
 
-export function htmlContacts(contacts, { mobile = false } = {}) {
+export function htmlContacts(contacts, { mobile = false, actif = "" } = {}) {
   const tries = [...(contacts || [])].sort((a, b) => String(a.nom).localeCompare(String(b.nom), "fr-CA"));
   const lignesMobile = tries.map((contact) => `<md-list-item type="button" class="tel-item tel-contact${contact.confiance ? " tel-contact-confiance" : ""}" data-ouvrir-contact="${echapper(contact.id)}" aria-label="${echapper(contact.nom)}">
       <span slot="start">${avatar(contact.nom)}</span>
@@ -347,8 +347,8 @@ export function htmlContacts(contacts, { mobile = false } = {}) {
         <md-filled-tonal-icon-button class="tel-appeler-rond" data-appel="${echapper(contact.id)}" aria-label="Appeler ${echapper(contact.nom)}">${iconeTelephone("appeler")}</md-filled-tonal-icon-button>
       </div>
     </md-list-item>`).join("");
-  const lignes = mobile ? lignesMobile : tries.map((contact) => `<li class="tel-ligne tel-contact${contact.confiance ? " tel-contact-confiance" : ""}">
-      <a class="tel-contact-lien" href="${hrefContact(contact.id)}">
+  const lignes = mobile ? lignesMobile : tries.map((contact) => `<li class="tel-ligne tel-contact${contact.confiance ? " tel-contact-confiance" : ""}${contact.id === actif ? " tel-contact-actif" : ""}">
+      <a class="tel-contact-lien" href="${hrefContact(contact.id)}"${contact.id === actif ? ` aria-current="true"` : ""}>
         ${avatar(contact.nom)}
         <div class="tel-texte">
           <p class="tel-nom">${echapper(contact.nom)}</p>
@@ -619,13 +619,15 @@ function ongletsMateriel({ nonLus = 0, actif = "recents" } = {}) {
 
 export function htmlPageTelephone({ segment = null, suite = [], numero = "", suspendu = false, nonLus = 0, recents = "", contacts = "", messagerie = "", monNumero = "", clavier = "", fiche = "", formulaire = "", mobile = false } = {}) {
   const etat = etatTelephone(segment, suite);
-  if (etat.numero) return typographierHtml(`<div class="telephone-app" data-ecran="numero">${monNumero}</div>`);
-  if (etat.contactMode === "nouveau" || etat.contactMode === "modifier") {
-    return typographierHtml(`<div class="telephone-app${mobile ? " telephone-materiel" : ""}" data-ecran="${etat.ecran}">${formulaire}</div>`);
+  // « Mon numéro » : seul sur téléphone ; avec la place, à droite de la liste, comme un contact ouvert.
+  if (etat.numero && mobile) return typographierHtml(`<div class="telephone-app" data-ecran="numero">${monNumero}</div>`);
+  // Téléphone : la fiche ou le formulaire prend tout l’écran. Avec la place : la liste des contacts
+  // reste à gauche, la fiche (ou le formulaire) prend la place du clavier, à droite.
+  if (etat.contactMode && mobile) {
+    return typographierHtml(`<div class="telephone-app telephone-materiel" data-ecran="${etat.ecran}">${etat.contactMode === "fiche" ? fiche : formulaire}</div>`);
   }
-  if (etat.contactMode === "fiche") {
-    return typographierHtml(`<div class="telephone-app${mobile ? " telephone-materiel" : ""}" data-ecran="contact-fiche">${fiche}</div>`);
-  }
+  const cote = etat.numero ? `<div class="tel-cote">${monNumero}</div>`
+    : etat.contactMode ? `<div class="tel-cote">${etat.contactMode === "fiche" ? fiche : formulaire}</div>` : clavier;
   const panneaux = { recents, contacts, messagerie };
   const suspension = suspendu
     ? `<p class="notice">La ligne est suspendue sur l’appareil perdu. Le numéro ${echapper(formaterNumeroNA(numero))} reste le vôtre.</p>`
@@ -646,7 +648,7 @@ export function htmlPageTelephone({ segment = null, suite = [], numero = "", sus
   </div>`);
   }
   const onglets = segmenteHtml({ libelle: "Téléphone", onglets: ongletsTelephone({ nonLus }), actif: etat.onglet, panneauId: "panneau-telephone", variante: "canaux" });
-  return typographierHtml(`<div class="telephone-app" data-ecran="${etat.onglet}" data-clavier="${etat.clavier ? "ouvert" : "ferme"}">
+  return typographierHtml(`<div class="telephone-app" data-ecran="${etat.numero ? "numero" : etat.contactMode ? etat.ecran : etat.onglet}" data-clavier="${etat.clavier ? "ouvert" : "ferme"}">
     ${suspension}
     <div class="telephone-corps">
       <div class="telephone-principal">
@@ -654,7 +656,7 @@ export function htmlPageTelephone({ segment = null, suite = [], numero = "", sus
         ${onglets}
         <div id="panneau-telephone" class="segmente-panneau tel-panneau" role="tabpanel" aria-labelledby="onglet-panneau-telephone-${etat.onglet}" tabindex="0">${panneaux[etat.onglet]}</div>
       </div>
-      ${clavier}
+      ${cote}
     </div>
     <div class="tel-fab-zone"><a class="tel-fab" href="${ROUTE_TELEPHONE}/clavier">${iconeTelephone("clavier")}<span>Clavier</span></a></div>
   </div>`);
