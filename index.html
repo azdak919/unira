@@ -18,6 +18,9 @@
       window.addEventListener("pageshow", partir);
     })();
   </script>
+  <!-- unira:secours:debut -->
+  <script src="/js/demarrage-secours.js"></script>
+  <!-- unira:secours:fin -->
   <meta name="description" content="Démo fictive d’Unira : courriel stable, dépôt de documents, numéro, adresse de correspondance et textos, pour une personne membre et son équipe d’accompagnement.">
   <meta name="author" content="Charles Tison">
   <meta name="theme-color" content="#fffcfd">
@@ -94,13 +97,12 @@
         <div class="vue-switch" role="radiogroup" aria-label="Choisir l’espace à afficher" title="Passer d’un espace à l’autre">
           <button type="button" role="radio" data-basculer="membre" aria-checked="true"><span class="pilule-texte">Usager</span></button>
           <button type="button" role="radio" data-basculer="intervenant" aria-checked="false" tabindex="-1"><span class="pilule-texte">Intervenant</span></button>
-          <button type="button" role="radio" data-basculer="admin" aria-checked="false" tabindex="-1" hidden><span class="pilule-texte">Administration</span></button>
         </div>
         <div class="outils">
           <button type="button" class="btn btn-icone btn-demo" id="outils-demo-fenetre-ouvrir" data-feuille-ouvrir="outils-demo-fenetre" aria-haspopup="dialog" aria-label="Affichage et démo" title="Affichage et démo"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 7h10M18 7h2M4 17h4M12 17h8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="16" cy="7" r="2" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="10" cy="17" r="2" fill="none" stroke="currentColor" stroke-width="2"/></svg></button>
-          <button type="button" class="btn" id="quitter">Cacher l’écran</button>
-          <a class="btn" id="lien-compte" href="/compte" hidden>Gérer mon compte</a>
-          <button type="button" class="btn btn-deconnexion" data-deconnecter>Se déconnecter</button>
+          <button type="button" class="btn" id="quitter" title="Cacher l’écran"><svg class="icone-entete" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M3 3l18 18M10.6 6.1A9.8 9.8 0 0 1 12 6c5 0 9 6 9 6a17 17 0 0 1-2.7 3.2M6.6 6.6C4.4 8 3 12 3 12s4 6 9 6a8.6 8.6 0 0 0 4.4-1.2M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg><span class="texte-entete">Cacher l’écran</span></button>
+          <a class="btn" id="lien-compte" href="/compte" title="Gérer mon compte" hidden><svg class="icone-entete" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM4 21a8 8 0 0 1 16 0"/></svg><span class="texte-entete">Gérer mon compte</span></a>
+          <button type="button" class="btn btn-deconnexion" data-deconnecter title="Se déconnecter"><svg class="icone-entete" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M9 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h3M14 16l4-4-4-4M18 12H8"/></svg><span class="texte-entete">Se déconnecter</span></button>
           <button type="button" class="btn btn-theme" id="theme" aria-pressed="false" aria-label="Activer le thème sombre" title="Activer le thème sombre">
             <svg class="icone-theme icone-lune" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
               <path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>
@@ -121,30 +123,12 @@
             })();
           </script>
         </div>
-        <div class="menu-compte">
-          <button type="button" class="btn" id="ouvrir-compte" data-menu-ouvrir="menu-compte-liste" aria-haspopup="menu" aria-expanded="false" aria-label="Mon compte et affichage" title="Mon compte et affichage">
-            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M5 12h.01M12 12h.01M19 12h.01"/></svg>
-          </button>
-          <md-menu class="menu-compte-liste" id="menu-compte-liste" anchor="ouvrir-compte" positioning="popover" anchor-corner="end-end" menu-corner="start-end" aria-label="Mon compte et affichage">
-            <md-menu-item data-compte-relais="#outils-demo-fenetre-ouvrir"><div slot="headline">Affichage et démo</div></md-menu-item>
-            <md-menu-item data-compte-relais="#quitter"><div slot="headline">Cacher l’écran</div></md-menu-item>
-            <md-menu-item id="lien-compte-menu" href="/compte" hidden><div slot="headline">Mon compte</div></md-menu-item>
-            <md-menu-item data-compte-relais="#theme"><div slot="headline">Changer de thème</div></md-menu-item>
-            <md-menu-item data-compte-relais="[data-deconnecter]"><div slot="headline">Se déconnecter</div></md-menu-item>
-          </md-menu>
-        </div>
         <div class="actions-securite-place" aria-hidden="true"></div>
       </div>
     </header>
     <md-dialog class="feuille-materiel" id="outils-demo-fenetre" aria-labelledby="outils-demo-titre">
     <div slot="headline" id="outils-demo-titre">Affichage et démo</div>
     <div slot="content" class="outils-demo-corps feuille-formulaire">
-      <div class="vue-switch vue-switch-feuille" role="radiogroup" aria-label="Choisir l’espace à afficher">
-        <button type="button" role="radio" data-basculer="membre" aria-checked="true"><span class="pilule-texte">Usager</span></button>
-        <button type="button" role="radio" data-basculer="intervenant" aria-checked="false" tabindex="-1"><span class="pilule-texte">Intervenant</span></button>
-        <button type="button" role="radio" data-basculer="admin" aria-checked="false" tabindex="-1" hidden><span class="pilule-texte">Administration</span></button>
-      </div>
-      <button type="button" class="reglage" data-relais="theme">Thème clair ou sombre</button>
       <button type="button" class="reglage" id="revenir">Revenir au début de la démo</button>
       <div id="sources-reglage-demo"></div>
     </div>
@@ -172,6 +156,10 @@
       <button type="button" class="btn btn-icone btn-fermer-feuille" data-fermer-feuille aria-label="Fermer">
         <svg class="icone-fermer" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
       </button>
+    </div>
+    <div class="vue-switch vue-switch-feuille vue-switch-haut" role="radiogroup" aria-label="Choisir l’espace à afficher">
+      <button type="button" role="radio" data-basculer="membre" aria-checked="true"><span class="pilule-texte">Usager</span></button>
+      <button type="button" role="radio" data-basculer="intervenant" aria-checked="false" tabindex="-1"><span class="pilule-texte">Intervenant</span></button>
     </div>
     <nav class="grille-applis" id="grille-applis" aria-label="Toutes les applis"></nav>
     <h3 class="feuille-sous-titre">Réglages</h3>
@@ -209,7 +197,11 @@
       </div>
     </form>
   </dialog>
-  <div id="toast" role="status" aria-live="polite"></div>
+    <md-dialog class="feuille-materiel details-211" id="details-211" aria-labelledby="details-211-titre">
+    <div slot="content" id="details-211-corps" class="details-211-corps"></div>
+    <div slot="actions"><md-text-button type="button" data-feuille-fermer>Fermer</md-text-button></div>
+  </md-dialog>
+<div id="toast" role="status" aria-live="polite"></div>
   <dialog id="apercu" aria-labelledby="apercu-titre">
     <div class="apercu-barre">
       <h2 id="apercu-titre">Spécimen</h2>
@@ -264,8 +256,12 @@
       </div>
     </form>
   </dialog>
+  <!-- unira:scenario:debut -->
+  <!-- unira:scenario:fin -->
+  <!-- unira:paquet:debut -->
   <script type="module" src="js/app.js"></script>
   <script type="module" src="js/compte-lien.js"></script>
+  <!-- unira:paquet:fin -->
   <dialog id="signalement" aria-labelledby="signalement-titre">
     <form id="form-signalement" data-action="signalement" novalidate autocomplete="off" data-bwignore="true" data-1p-ignore data-op-ignore data-lpignore="true" data-form-type="other">
       <h2 id="signalement-titre">Signaler un problème</h2>

@@ -168,10 +168,13 @@ test("onglets : Récents, Contacts, Boîte vocale, segmentés en haut, avec rôl
   assert.match(htmlPageTelephone({ segment: "clavier", clavier: "" }), /data-clavier="ouvert"/);
   assert.match(page, /class="tel-fab" href="#\/membre\/messages\/telephone\/clavier"/);
   assert.match(page, /Mon numéro<\/span><span class="tel-numero-ligne">418 555-0142/);
-  // « Mon numéro » est un écran à part, sans onglets.
-  const numero = htmlPageTelephone({ segment: "numero", monNumero: htmlMonNumero({ numero: "4185550142" }) });
-  assert.doesNotMatch(numero, /role="tab"/);
-  assert.match(numero, /418 555-0142/);
+  // « Mon numéro » : écran à part sur téléphone ; avec la place, à droite de la liste, à la place du clavier.
+  const numeroMobile = htmlPageTelephone({ segment: "numero", mobile: true, monNumero: htmlMonNumero({ numero: "4185550142" }) });
+  assert.doesNotMatch(numeroMobile, /role="tab"/);
+  assert.match(numeroMobile, /418 555-0142/);
+  const numero = htmlPageTelephone({ segment: "numero", numero: "418 555-0142", recents: "<p>r</p>", monNumero: htmlMonNumero({ numero: "4185550142" }), clavier: htmlClavierTelephone() });
+  assert.match(numero, /<div class="tel-cote">[\s\S]*418 555-0142/);
+  assert.doesNotMatch(numero, /class="composeur/);
 });
 
 test("Mon numéro : numéro, test audio, ligne suspendue", () => {
@@ -362,7 +365,7 @@ test("petit écran, Récents : liste Material à plat, une ligne type et heure, 
   assert.doesNotMatch(html, /<li |class="tel-carte"|<article/, "plus de cartes à bordure");
   assert.match(html, /slot="start"><span class="tel-avatar" aria-hidden="true">SN<\/span>/, "avatar à gauche");
   assert.match(html, /slot="headline" class="tel-nom">Samira Nguyen/);
-  assert.match(html, /slot="supporting-text"><span class="tel-quand">/);
+  assert.match(html, /slot="supporting-text"><span class="tel-detail tel-numero-ligne">418 555-0108<\/span><span class="tel-quand">/);
   assert.match(html, /class="tel-organisme">Maison des Berges/);
   assert.match(html, /<md-filled-tonal-icon-button slot="end" class="tel-appeler-rond" data-composer-numero="418 555-0108" data-appel-nom="Samira Nguyen" aria-label="Rappeler Samira Nguyen">/);
   for (const ligne of html.split("<md-list-item ").filter((l) => l.includes("tel-manque"))) {
@@ -564,9 +567,11 @@ test("formulaire de contact : champs, barre Annuler / Enregistrer, gestionnaires
 test("fiche de contact : menu Modifier et Supprimer, confirmation, pas de titre en double", () => {
   const contact = { id: "ct-louise", nom: "Sophie Tremblay", numero: "418 555-0190", confiance: true };
   const html = htmlFicheContact(contact, { mobile: true });
-  assert.match(html, /<h2 class="titre-deja-en-tete">Sophie Tremblay</);
+  assert.match(html, /<h2 class="tel-fiche-nom" id="contact-fiche-nom">Sophie Tremblay<\/h2>/);
   assert.match(html, /data-ouvrir-menu="contact-menu"/);
-  assert.match(html, />Modifier</);
+  assert.match(html, /<span>Appeler<\/span>/);
+  assert.match(html, /<span>Texto<\/span>/);
+  assert.match(html, /class="tel-fiche-modifier"[^>]*>Modifier</);
   assert.match(html, />Supprimer</);
   assert.match(html, /data-demander-supprimer-contact="ct-louise"/);
   assert.doesNotMatch(html, /Supprimer Sophie Tremblay/);

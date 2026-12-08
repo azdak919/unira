@@ -45,3 +45,27 @@ export function libelleModeRencontre(evenement) {
   const mode = modeRencontre(evenement);
   return MODES_RENCONTRE.find(([id]) => id === mode)?.[1] || "";
 }
+
+/** Une pastille par statut : « mixte » donne « En personne » et « Virtuel possible ». */
+const PASTILLES_MODE = {
+  personne: [["personne", "En personne"]],
+  mixte: [["personne", "En personne"], ["virtuel-possible", "Virtuel possible"]],
+  virtuel: [["virtuel", "Virtuel"]],
+};
+
+export function pastillesModeRencontre(evenement) {
+  if (evenement?.type === "echeance") return [];
+  return PASTILLES_MODE[modeRencontre(evenement)] || [];
+}
+
+const echapperAttr = (texte) => String(texte).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+
+/** Les pastilles de mode, groupées ; chaîne vide s’il n’y en a pas. */
+export function htmlModeRencontre(evenement, { statut = "" } = {}) {
+  const pastilles = pastillesModeRencontre(evenement);
+  if (!pastilles.length && !statut) return "";
+  // `statut` : une pastille déjà composée (« À confirmer »…), rangée avec les autres.
+  return `<span class="modes-rencontre">${pastilles
+    .map(([id, libelle]) => `<span class="mode-rencontre" data-mode="${echapperAttr(id)}">${echapperAttr(libelle)}</span>`)
+    .join("")}${statut}</span>`;
+}

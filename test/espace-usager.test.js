@@ -50,10 +50,13 @@ test("si l’intervenant part, l’équipe de l’organisme garde la demande", (
   assert.match(app, /toute l’équipe de/);
 });
 
-test("l’accueil usager garde 3 actions, une seule bannière à décider et le rendez-vous une seule fois", () => {
+test("l’accueil usager n’a plus de cartes (le menu porte les compteurs), une seule bannière à décider et le rendez-vous une seule fois", () => {
   const debut = app.indexOf("function vueAccueil");
   const accueil = app.slice(debut, app.indexOf("function vueCourrielMembre"));
-  assert.equal((accueil.match(/class="carte-action"/g) || []).length, 3);
+  assert.equal((accueil.match(/class="carte-action"/g) || []).length, 0);
+  // « Courrier et documents » porte son compteur : enveloppes à retirer et pièces à renouveler.
+  assert.match(app, /vue === "papiers" && route\.role === "membre" \? aVoirPapiers\(membreDemo\(\)\)/);
+  assert.match(app, /function aVoirPapiers\(personne\)[\s\S]*enveloppesARetirer\(personne\)[\s\S]*à renouveler/);
   // Le calendrier montre déjà le prochain rendez-vous : pas de carte en double.
   assert.doesNotMatch(accueil, /Mon prochain rendez-vous/);
   assert.doesNotMatch(accueil, /apercuDemandesQuebec|Partage à confirmer|Donner un accès complet/);
@@ -74,4 +77,19 @@ test("côté usager, on pose une question en trois étapes, sans parler de bille
   assert.doesNotMatch(app, /Une démarche, le courrier, un accès ou l’appareil/);
   assert.doesNotMatch(app, /id="nouvelle-demande"/);
   assert.doesNotMatch(formulaire, /billet</i);
+});
+
+test("Courrier et documents : le total du menu se répartit sur les onglets Courrier et Coffre-fort", () => {
+  const debut = app.indexOf("function vuePapiers(");
+  const vue = app.slice(debut, app.indexOf("\n}\n", debut));
+  assert.match(vue, /ongletSegment\("courrier"[^\n]*compteur: aVoirPapiers\(membreDemo\(\)\)\.enveloppes, compteurLibelle: "à retirer"/);
+  assert.match(vue, /ongletSegment\("documents"[^\n]*compteur: aVoirPapiers\(membreDemo\(\)\)\.pieces, compteurLibelle: "à renouveler"/);
+  assert.match(app, /return \{ total: enveloppes \+ pieces, enveloppes, pieces,/);
+});
+
+test("Support : le compteur du menu compte exactement ce que la liste montre (pas le billet « Pour moi » d’un intervenant)", () => {
+  const debut = app.indexOf("function nombreBilletsOuverts(");
+  const corps = app.slice(debut, app.indexOf("\n}\n", debut));
+  assert.match(corps, /sourceBillets\(role\)\.filter\(\(\{ billet \}\) => billet\.statut !== "regle"\)\.length/);
+  assert.match(app, /if \(role === "membre" && billet\.pour === "moi"\) continue;/);
 });

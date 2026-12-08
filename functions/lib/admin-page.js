@@ -52,6 +52,7 @@ const LIBELLES_CATEGORIE = {
   lien: "Liens",
   reglages: "Réglages",
   signalement: "Signalements",
+  diagnostic: "Diagnostics",
 };
 
 const ONGLET = {
@@ -1537,7 +1538,24 @@ function panneauSignalements({ tableau, jeton, avis }) {
     ${corps}`;
 }
 
-function panneauJournal({ journal, categorie, billets = [] }) {
+const LIBELLES_TYPE_DIAGNOSTIC = {
+  erreur: "Erreur d’exécution",
+  rejet: "Promesse rejetée",
+  chargement: "Fichier non chargé",
+  module: "Module non chargé",
+  delai: "Démarrage trop lent",
+};
+
+function listeDiagnostics(diagnostics) {
+  if (!diagnostics.length) return `<p class="vide">Aucune erreur de démarrage enregistrée (30 derniers jours).</p>`;
+  return `<ol class="journal">${diagnostics.map((d) => `<li>
+      <span><span class="pastille">${echapper(LIBELLES_TYPE_DIAGNOSTIC[d.type] || d.type)}</span><strong>Code ${echapper(d.code)}</strong></span>
+      <span>${echapper(d.fichier || "—")}${d.message ? ` · ${echapper(d.message)}` : ""} · ${echapper(d.navigateur || "")}${d.espace ? ` · ${d.espace === "intervenant" ? "Intervenant" : "Usager"}` : ""}</span>
+      <time class="meta" datetime="${Number.isFinite(d.cree_le) ? new Date(d.cree_le).toISOString() : ""}">${echapper(formaterDate(d.cree_le))}</time>
+    </li>`).join("")}</ol>`;
+}
+
+function panneauJournal({ journal, categorie, billets = [], diagnostics = [] }) {
   const liens = [["", "Toutes"], ...Object.entries(LIBELLES_CATEGORIE)];
   const pistes = liens.map(([id, libelle]) => {
     const href = id ? `/admin?onglet=journal&categorie=${id}` : "/admin?onglet=journal";
@@ -1557,6 +1575,9 @@ function panneauJournal({ journal, categorie, billets = [] }) {
         <time class="meta" datetime="${Number.isFinite(billet.cree_le) ? new Date(billet.cree_le).toISOString() : ""}">${echapper(formaterDate(billet.cree_le))}</time>
       </li>`).join("")}</ol>`
     : "";
+  if (categorie === "diagnostic") {
+    return `<nav class="pistes" aria-label="Catégorie d’événement">${pistes}</nav>${listeDiagnostics(diagnostics)}`;
+  }
   return `${listeBillets}<nav class="pistes" aria-label="Catégorie d’événement">${pistes}</nav>${lignes}`;
 }
 
@@ -1725,6 +1746,7 @@ export function htmlEspaceAdmin({
   comptes = [],
   liens = [],
   journal = [],
+  diagnostics = [],
   signalements = [],
   billets = [],
   reglages = REGLAGES_DEFAUT,
@@ -1785,7 +1807,7 @@ export function htmlEspaceAdmin({
   const alerte = texte ? `<p class="erreur" role="alert">${texte}</p>` : blocCode || (reussite ? `<p class="succes" role="status">${reussite}</p>` : "");
   let panneau = "";
   if (courant === "liens") panneau = panneauLiens({ tableau: tableauLiens, jeton: session.csrf, lienCree, maintenant, avis });
-  else if (courant === "journal") panneau = panneauJournal({ journal, categorie, billets });
+  else if (courant === "journal") panneau = panneauJournal({ journal, categorie, billets, diagnostics });
   else if (courant === "audit") panneau = panneauAudit(audit);
   else if (courant === "signalements") panneau = panneauSignalements({ tableau: tableauSignalements, jeton: session.csrf, avis });
   else if (courant === "reglages") panneau = panneauReglages({ reglages, jeton: session.csrf, cycle, organismeCourant, mode });

@@ -2,6 +2,7 @@
    Les deux écrans lisent les mêmes personnes. Le contenu d’un courriel
    ou d’un message vocal ne sort jamais vers l’équipe d’accompagnement. */
 
+import { adresseUnira, attribuerAdressesUnira, renommerDansCourriels } from "./adresse-unira.js";
 import { ETIQUETTES_AVEC_ORGANISME, ETIQUETTES_CONTACT } from "./etiquettes-contact.js";
 import { ACCES_STANDARDS } from "./choix.js";
 import { assurerTextosVocaux } from "./vocal-textos.js";
@@ -168,6 +169,8 @@ export function migrerV15versV16(personnes, scenario = {}, { depuisStockage = tr
     }
     assurerTextosVocaux(personne);
   }
+  // Chaque usager a son adresse prenom.nom.N@unira.ca ; l’ancien format sans numéro est repris.
+  attribuerAdressesUnira(personnes, { renommer: renommerDansCourriels });
   return personnes;
 }
 
@@ -548,6 +551,42 @@ export function classerAcces(personne) {
     expires: liste.filter(expire).sort(tri),
     inactifs: liste.filter((acces) => acces.statut === "inactif" && !expire(acces) && (acces.dateActivation || acces.motif)).sort(tri),
   };
+}
+
+// Un accès expiré dont tous les modules sont déjà couverts par un accès actif de la même personne (intervenant)
+// et du même organisme n’a plus rien à demander : il va dans l’historique, sans action. S’il ne reste qu’une
+// partie des modules, seule cette partie est montrée, et « Demander l’accès » ne vise qu’elle.
+function cleTitulaire(acces) {
+  return `${acces.intervenantId || acces.contact || ""}|${acces.organisme || ""}`;
+}
+
+export function repartirExpires(personne) {
+  const liste = listeAcces(personne);
+  const couverts = new Map();
+  const enCours = new Map();
+  for (const acces of liste) {
+    const cible = acces.statut === "actif" ? couverts : (acces.statut === "en-attente" || acces.statut === "a-signer") ? enCours : null;
+    if (!cible) continue;
+    const cle = cleTitulaire(acces);
+    const ensemble = cible.get(cle) || new Set();
+    for (const m of modulesDeAcces(acces)) ensemble.add(m);
+    cible.set(cle, ensemble);
+  }
+  const expire = (acces) => acces.statut === "inactif" && acces.motif === "expire" && !acces.renouvelePar;
+  const expires = [];
+  const historique = [];
+  for (const acces of liste.filter(expire)) {
+    const cle = cleTitulaire(acces);
+    const actifs = couverts.get(cle) || new Set();
+    const demandes = enCours.get(cle) || new Set();
+    const modules = modulesDeAcces(acces);
+    const restants = modules.filter((m) => !actifs.has(m));
+    // Un module déjà demandé (en attente) ne se redemande pas non plus.
+    const aDemander = restants.filter((m) => !demandes.has(m));
+    if (modules.length && !restants.length) historique.push({ acces, couverture: "couvert", modules: [] });
+    else expires.push({ acces, couverture: restants.length < modules.length ? "partiel" : "aucun", modules: restants, aDemander });
+  }
+  return { expires, historique };
 }
 
 export function accesEquipeSoins(personne) {
@@ -1167,6 +1206,84 @@ export function ajouterEtapeDemarche(personnes, demarcheId, libelle, contexte) {
   return resultatModification(edition, entree, { etape });
 }
 
+/**
+ * Propositions sur une démarche : une demande qui attend l’équipe, jamais un changement direct.
+ * Aujourd’hui l’usager demande de revoir les étapes (source « usager »). Plus tard, une IA locale
+ * qui lit un courriel ou un texto pourra proposer une étape, une échéance ou un rendez-vous
+ * (source « ia-locale », « courriel », « texto ») par la même voie : l’équipe accepte ou écarte.
+ */
+export const SOURCES_PROPOSITION = Object.freeze({
+  usager: "Demande de l’usager",
+  courriel: "Repéré dans un courriel",
+  texto: "Repéré dans un texto",
+  "ia-locale": "Suggestion de l’assistant local (à vérifier)",
+});
+export const TYPES_PROPOSITION = Object.freeze(["revoir-etapes", "etape", "echeance", "rendez-vous"]);
+
+export function proposerSurDemarche(personnes, personneId, demarcheId, { source = "usager", type = "revoir-etapes", note = "", contenu = null } = {}, moment = {}) {
+  const personne = (personnes || []).find((item) => item.id === personneId);
+  const demarche = personne?.demarches?.find((item) => item.id === demarcheId);
+  if (!demarche) return { ok: false, erreur: "demarche" };
+  if (!SOURCES_PROPOSITION[source] || !TYPES_PROPOSITION.includes(type)) return { ok: false, erreur: "type" };
+  if (!demarche.propositions) demarche.propositions = [];
+  // Une seule demande « revoir les étapes » en attente à la fois : la deuxième met la note à jour.
+  const existante = demarche.propositions.find((item) => item.statut === "en-attente" && item.type === type && item.source === source && type === "revoir-etapes");
+  const texte = texteCourt(note, 500);
+  if (existante) {
+    if (texte) existante.note = texte;
+    return { ok: true, proposition: existante, deja: true };
+  }
+  const proposition = {
+    id: nouvelId("prop"),
+    source,
+    type,
+    note: texte,
+    contenu,
+    date: moment.date || "",
+    heure: moment.heure || "",
+    statut: "en-attente",
+  };
+  demarche.propositions.push(proposition);
+  return { ok: true, proposition };
+}
+
+export function propositionsEnAttente(demarche) {
+  return (demarche?.propositions || []).filter((item) => item.statut === "en-attente");
+}
+
+export function traiterPropositionDemarche(personnes, personneId, demarcheId, propositionId, decision = "faite", moment = {}) {
+  const personne = (personnes || []).find((item) => item.id === personneId);
+  const demarche = personne?.demarches?.find((item) => item.id === demarcheId);
+  const proposition = demarche?.propositions?.find((item) => item.id === propositionId);
+  if (!proposition) return { ok: false, erreur: "proposition" };
+  if (!["faite", "ecartee"].includes(decision)) return { ok: false, erreur: "decision" };
+  proposition.statut = decision;
+  proposition.traiteeLe = moment.date || "";
+  // La boucle se ferme : l’usager qui a demandé reçoit un avis d’Unira, avec un lien vers ses démarches.
+  if (proposition.source === "usager" && decision === "faite") {
+    const texte = [`Bonjour ${personne.prenom || ""},`.replace(" ,", ","), `L’équipe a revu les étapes de « ${demarche.titre} ».`, "Tu peux les regarder dans Démarches."].join("\n\n");
+    if (!Array.isArray(personne.courriels)) personne.courriels = [];
+    personne.courriels.unshift({
+      id: nouvelId("courriel"),
+      dossier: "recus",
+      auteurNom: "Unira",
+      expediteur: "avis@unira.ca",
+      destinataire: personne.courriel || "",
+      objet: `Étapes revues : ${demarche.titre}`,
+      texte,
+      apercu: texte.replace(/\s+/g, " ").slice(0, 140),
+      date: moment.date || "",
+      heure: moment.heure || "00:00",
+      lu: false,
+      fil: nouvelId("fil"),
+      enReponseA: null,
+      pieces: [],
+      lien: { libelle: "Voir mes démarches", href: "#/membre/demarches" },
+    });
+  }
+  return { ok: true, proposition };
+}
+
 export function renommerEtapeDemarche(personnes, demarcheId, etapeId, libelle, contexte) {
   const edition = ouvrirEditionDemarches(personnes, { demarcheId, personneId: contexte?.personneId }, contexte);
   if (!edition.ok) return edition;
@@ -1282,11 +1399,75 @@ function trouverRendezVous(personnes, rdvId) {
   return null;
 }
 
-export function confirmerRendezVous(personnes, rdvId) {
+export function confirmerRendezVous(personnes, rdvId, confirmation = null) {
   const trouve = trouverRendezVous(personnes, rdvId);
   if (!trouve) return { ok: false, erreur: "introuvable" };
   trouve.rdv.statut = "confirme";
+  if (confirmation) trouve.rdv.confirmation = confirmation;
   return { ok: true, ...trouve };
+}
+
+/* Confirmation d’un rendez-vous par l’usager.
+   - Si l’organisme (ou la personne) du rendez-vous est dans ses contacts avec un courriel :
+     un courriel tout prêt part de son adresse Unira, et le rendez-vous passe à « Confirmé ».
+   - Sinon, l’usager peut retirer « À confirmer » lui-même.
+   - Option : le faire automatiquement pour chaque rendez-vous à confirmer (personne.confirmationAuto). */
+function cleNom(texte) {
+  return String(texte || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase("fr-CA").replace(/\s+/g, " ").trim();
+}
+
+export function contactPourConfirmer(personne, rdv) {
+  if (!personne || !rdv) return null;
+  const cibles = [rdv.organisme, rdv.participant, rdv.service].map(cleNom).filter(Boolean);
+  return (personne.contacts || []).find((contact) => contact.courriel
+    && [contact.organisme, contact.nom].map(cleNom).some((nom) => nom && cibles.includes(nom))) || null;
+}
+
+export function courrielConfirmation(personne, rdv) {
+  const quand = `${formaterDateLongue(rdv.date)} à ${formaterHeure(rdv.heure)}`;
+  const titre = rdv.objet || "Rendez-vous";
+  return {
+    objet: `Confirmation : ${titre}, ${quand}`,
+    texte: `Bonjour,\n\nJe confirme ma présence au rendez-vous « ${titre} » le ${quand}${rdv.lieu ? `, ${rdv.lieu}` : ""}.\n\nMerci,\n${personne.prenom} ${personne.nom}`,
+  };
+}
+
+export function confirmerParCourriel(personnes, personneId, rdvId, moment, options = {}) {
+  const personne = trouverPersonne(personnes, personneId);
+  const rdv = (personne?.rendezvous || []).find((item) => item.id === rdvId);
+  if (!rdv) return { ok: false, erreur: "introuvable" };
+  if (rdv.statut !== "a-confirmer") return { ok: false, erreur: "deja" };
+  const contact = contactPourConfirmer(personne, rdv);
+  if (!contact) return { ok: false, erreur: "contact" };
+  const envoi = ajouterCourriel(personnes, personneId, { destinataire: contact.courriel, ...courrielConfirmation(personne, rdv) }, moment, options);
+  if (!envoi.ok) return envoi;
+  // Envoyé au nom de l’usager sans clic de sa part : la trace le dit, dans Envoyés.
+  if (options.auto === true && envoi.courriel) envoi.courriel.envoiAutomatique = true;
+  rdv.statut = "confirme";
+  rdv.confirmation = { moyen: "courriel", a: contact.courriel, nom: contact.nom, date: moment.date, heure: moment.heure, auto: options.auto === true };
+  return { ok: true, rdv, contact, courriel: envoi.courriel };
+}
+
+export function confirmerSoiMeme(personnes, personneId, rdvId, moment) {
+  const personne = trouverPersonne(personnes, personneId);
+  const rdv = (personne?.rendezvous || []).find((item) => item.id === rdvId);
+  if (!rdv) return { ok: false, erreur: "introuvable" };
+  rdv.statut = "confirme";
+  rdv.confirmation = { moyen: "usager", date: moment.date, heure: moment.heure };
+  return { ok: true, rdv };
+}
+
+/** Confirme par courriel chaque rendez-vous à venir encore « À confirmer », si un contact le permet. */
+export function confirmerAutomatiquement(personnes, personneId, moment, options = {}) {
+  const personne = trouverPersonne(personnes, personneId);
+  if (!personne?.confirmationAuto) return [];
+  const faits = [];
+  for (const rdv of personne.rendezvous || []) {
+    if (rdv.statut !== "a-confirmer" || String(rdv.date) < moment.date || !contactPourConfirmer(personne, rdv)) continue;
+    const resultat = confirmerParCourriel(personnes, personneId, rdv.id, moment, { ...options, auto: true });
+    if (resultat.ok) faits.push(resultat);
+  }
+  return faits;
 }
 
 function decalerTexteDate(texte, ancienne, nouvelle) {
@@ -2187,7 +2368,7 @@ function envoyerAvis(personne, type, transition, moment, reglages, envoyeur, per
     type,
     date: moment.date,
     heure: moment.heure,
-    de: "avis@unira.exemple",
+    de: "avis@unira.ca",
     a: destinataires,
     objet,
     corps,
@@ -2344,6 +2525,8 @@ export const SUJETS_BILLET = {
   courrier: "Problème de courrier ou d’adresse",
   acces: "Question sur mes accès ou documents",
   aide: "Aide pour utiliser Unira",
+  technique: "Problème technique",
+  compte: "Mon compte ou ma connexion",
   autre: "Autre demande",
 };
 
@@ -2506,10 +2689,13 @@ export function ouvrirBillet(personnes, personneId, champs, moment) {
   const texte = String(champs.texte ?? "").trim();
   if (!texte) return { ok: false, erreur: "vide" };
   if (!personne.billets) personne.billets = [];
-  const choisi = destinatairesBillet(personne).find((item) => item.id === champs.destinataire);
+  const pourMoi = champs.pour === "moi";
+  const choisi = pourMoi ? DESTINATAIRE_UNIRA : destinatairesBillet(personne).find((item) => item.id === champs.destinataire);
   const { id: _id, ...destinataire } = choisi || destinataireParDefaut(personne, sujet);
   const billet = {
     id: `UN-${prochainNumeroBillet(personnes)}`,
+    ...(pourMoi ? { pour: "moi" } : {}),
+    ...(champs.attribueA ? { attribueA: String(champs.attribueA) } : {}),
     sujet,
     titre: String(champs.titre || "").trim().slice(0, 120) || SUJETS_BILLET[sujet],
     statut: "ouvert",
@@ -2676,6 +2862,9 @@ function squeletteUsager({ id, prenom, nom, telephone, courriel, note }) {
   };
 }
 
+// Adresses Unira : voir js/adresse-unira.js (prenom.nom.1@unira.ca, .2 pour l’homonyme suivant).
+export { DOMAINE_UNIRA, adresseUnira } from "./adresse-unira.js";
+
 export function ajouterUsager(personnes, champs) {
   const prenom = String(champs.prenom ?? "").trim().slice(0, 80);
   const nom = String(champs.nom ?? "").trim().slice(0, 80);
@@ -2685,7 +2874,7 @@ export function ajouterUsager(personnes, champs) {
     prenom,
     nom,
     telephone: "",
-    courriel: "",
+    courriel: adresseUnira(prenom, nom, personnes),
     note: "",
   });
   const date = /^\d{4}-\d{2}-\d{2}$/.test(String(champs.date || "")) ? champs.date : null;
@@ -3120,7 +3309,7 @@ function deposerRappelEcheance(personne, acces, restants, moment) {
     id: nouvelId("courriel"),
     dossier: "recus",
     auteurNom: "Unira",
-    expediteur: "avis@unira.exemple",
+    expediteur: "avis@unira.ca",
     destinataire: personne.courriel || "",
     objet: `Un accès se termine ${phraseDelai(restants)}`,
     texte,

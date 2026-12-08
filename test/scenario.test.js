@@ -337,7 +337,7 @@ test("l’agenda réunit les rendez-vous et les échéances, et suit un report",
 });
 
 test("une adresse de courriel se coupe après @ ou un point", () => {
-  const html = formaterAdresse("jean-marc.pelletier@membres.exemple");
+  const html = formaterAdresse("jean-marc.pelletier@unira.ca");
   assert.match(html, /@<wbr>/);
   assert.match(html, /\.<wbr>/);
   assert.equal(html.includes("-"), false);
@@ -372,7 +372,7 @@ test("les cinq ajouts restent portables, privés et synchronisés", () => {
   assert.equal(fichePourRole(mathieu, "membre").langue, "francais");
 
   assert.equal(contactsPourRole(mathieu, "intervenant").length, 0);
-  assert.equal(contactsPourRole(mathieu, "membre").length, 3);
+  assert.equal(contactsPourRole(mathieu, "membre").length, 4);
   assert.equal(ajouterContact(personnes, "mathieu", { nom: "Nadia Pelletier", lien: "Proche", numero: "418 555-0101" }).ok, true);
   assert.equal(contactsPourRole(mathieu, "membre").some((contact) => contact.nom === "Nadia Pelletier"), true);
   assert.equal(contactsPourRole(mathieu, "intervenant").length, 0);
@@ -547,4 +547,57 @@ test("la mini-liste reste discrète et donne le téléphone, et l’écran se ca
   assert.doesNotMatch(texte, /formaterArgent/);
   assert.doesNotMatch(app, /listeRendezVousMembre/);
   assert.doesNotMatch(app, /équipe de soins/);
+});
+
+test("adresse Unira, comme à l’Université Laval : prenom.nom.1@unira.ca, puis .2 pour l’homonyme", async () => {
+  const { adresseUnira, ajouterUsager } = await import("../js/store.js");
+  const { attribuerAdressesUnira, renommerDansCourriels } = await import("../js/adresse-unira.js");
+  assert.equal(adresseUnira("Éloïse", "St-Pierre", []), "eloise.st-pierre.1@unira.ca");
+  assert.equal(adresseUnira("Marc André", "D’Amours", []), "marc-andre.d-amours.1@unira.ca");
+  const personnes = [];
+  assert.equal(ajouterUsager(personnes, { prenom: "Lina", nom: "Bérubé", organisme: "X" }).personne.courriel, "lina.berube.1@unira.ca");
+  assert.equal(ajouterUsager(personnes, { prenom: "Lina", nom: "Berube", organisme: "X" }).personne.courriel, "lina.berube.2@unira.ca");
+  // La démo : chaque usager a son adresse numérotée ; un homonyme de Mathieu prend .2.
+  const demo = personnesInitiales(scenario);
+  for (const p of demo.filter((x) => x.prenom && x.nom)) assert.match(p.courriel, /^[a-z0-9-]+\.[a-z0-9.-]+\.\d+@unira\.ca$/, p.id);
+  assert.equal(demo.find((p) => p.id === "mathieu").courriel, "mathieu.berube.1@unira.ca");
+  assert.equal(adresseUnira("Mathieu", "Bérubé", demo), "mathieu.berube.2@unira.ca");
+  // Données gardées dans l’ancien format : reprises, et les courriels suivent.
+  const vieux = [
+    { id: "a", prenom: "Mathieu", nom: "Bérubé", courriel: "mathieu.berube@unira.ca", courriels: [{ destinataire: "mathieu.berube@unira.ca" }] },
+    { id: "b", prenom: "Mathieu", nom: "Bérubé", courriel: "" },
+    { id: "c", prenom: "Noémie", nom: "Côté", courriel: "noemie.cote.1@unira.ca" },
+  ];
+  attribuerAdressesUnira(vieux, { renommer: renommerDansCourriels });
+  assert.deepEqual(vieux.map((p) => p.courriel), ["mathieu.berube.1@unira.ca", "mathieu.berube.2@unira.ca", "noemie.cote.1@unira.ca"]);
+  assert.equal(vieux[0].courriels[0].destinataire, "mathieu.berube.1@unira.ca");
+  assert.deepEqual(attribuerAdressesUnira(vieux), [], "idempotent");
+});
+
+test("confirmer un rendez-vous : par courriel si l’organisme est dans les contacts, sinon soi-même ; option automatique", async () => {
+  const { confirmerParCourriel, confirmerSoiMeme, confirmerAutomatiquement, contactPourConfirmer } = await import("../js/store.js");
+  const moment = { date: "2026-12-01", heure: "08:00" };
+  const personnes = personnesInitiales(scenario);
+  const mathieu = personnes.find((p) => p.id === "mathieu");
+  const clsc = mathieu.rendezvous.find((r) => r.id === "rdv-clsc");
+  const ramq = mathieu.rendezvous.find((r) => r.id === "rdv-identite");
+  assert.equal(contactPourConfirmer(mathieu, clsc)?.courriel, "accueil@clsc-haute-ville.exemple");
+  assert.equal(contactPourConfirmer(mathieu, ramq), null);
+  assert.equal(confirmerParCourriel(personnes, "mathieu", "rdv-identite", moment).erreur, "contact");
+  const envoi = confirmerParCourriel(personnes, "mathieu", "rdv-clsc", moment);
+  assert.equal(envoi.ok, true);
+  assert.equal(clsc.statut, "confirme");
+  assert.equal(envoi.courriel.dossier, "envoyes");
+  assert.equal(envoi.courriel.expediteur, "mathieu.berube.1@unira.ca");
+  assert.match(envoi.courriel.texte, /Je confirme ma présence au rendez-vous « Rendez-vous en clinique de proximité »/);
+  assert.equal(confirmerSoiMeme(personnes, "mathieu", "rdv-identite", moment).ok, true);
+  assert.equal(ramq.confirmation.moyen, "usager");
+  // Automatique : seulement si l’option est choisie, et seulement quand un contact a un courriel.
+  const autres = personnesInitiales(scenario);
+  assert.equal(confirmerAutomatiquement(autres, "mathieu", moment).length, 0);
+  autres.find((p) => p.id === "mathieu").confirmationAuto = true;
+  const faits = confirmerAutomatiquement(autres, "mathieu", moment);
+  assert.ok(faits.length >= 1 && faits.every((f) => f.rdv.confirmation.auto === true));
+  assert.ok(faits.every((f) => f.courriel?.envoiAutomatique === true), "le courriel envoyé seul porte sa trace");
+  assert.equal(autres.find((p) => p.id === "mathieu").rendezvous.find((r) => r.id === "rdv-identite").statut, "a-confirmer");
 });

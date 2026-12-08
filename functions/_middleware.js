@@ -15,9 +15,11 @@ import { lireJournal, noterJournal, sujetIdentifiable } from "./lib/journal.js";
 import { lireCompte, noterCompte } from "./lib/journal-compte.js";
 import { autoriserLien, chercherLiens, criteresLiens, lireLiens } from "./lib/liens.js";
 import { creerAntiRejeu, creerLimiteur } from "./lib/limite.js";
+import { PAQUET, SCENARIO, SECOURS } from "./lib/paquet-integre.js";
+import { DIAGNOSTIC_OCTETS_MAX, enregistrerDiagnostic, entreeDiagnostic, lireDiagnostics } from "./lib/diagnostic.js";
 import { modeStockageAdmin } from "./lib/migration-admin.js";
 import { comparerHmac, forceSuffisante, identifiantRecevable, normaliserIdentifiant, scellerEmpreinte, selFactice, selValide, validerDemande, ITERATIONS } from "./lib/mots-de-passe.js";
-import { htmlConfirmationCourriel, htmlConnexion, htmlMessage, htmlAideAcces, htmlBilletSupport, htmlNip, htmlOubli, htmlReinitialisation } from "./lib/pages.js";
+import { htmlConfirmationCourriel, htmlConnexion, htmlInvitation, htmlMessage, htmlAideAcces, htmlBilletSupport, htmlNip, htmlOubli, htmlReinitialisation } from "./lib/pages.js";
 import { htmlCodeVerification, htmlCompteActivite, htmlCompteCourriel, htmlCompteDoubleFacteur, htmlCompteMotDePasse, htmlConfigurationObligatoire, htmlGererCompte } from "./lib/pages-compte.js";
 import { demandesOuvertes, reglagesPublics, lireReglages } from "./lib/reglages.js";
 import { enrichirDecompte, lireReglagesCycle, saisieReglagesCycle, enregistrerReglagesCycle, decrireReglagesCycle } from "./lib/reglages-cycle.js";
@@ -165,7 +167,11 @@ export async function onRequest(contexte) {
   if (chemin === "/connexion/code") return traiterCodeConnexion(request, env);
   if (chemin === "/connexion/2fa") return traiterConfigurationObligatoire(request, env);
 
-  if (chemin === "/connexion" && request.method === "GET") return traiterArrivee(url, request, env);
+  if (chemin === "/connexion" && (request.method === "GET" || request.method === "HEAD")) return traiterArrivee(url, request, env);
+  if (chemin === "/connexion/invitation") {
+    if (request.method !== "POST") return redirection("/connexion", null, 303);
+    return traiterInvitation(request, env);
+  }
   if (chemin === "/connexion" && request.method === "POST") return traiterConnexion(request, env);
   if (chemin === "/approbation") {
     return redirection(`/admin${url.search}`, null, 302);
@@ -175,6 +181,7 @@ export async function onRequest(contexte) {
   if (chemin === "/admin/capture") return traiterCaptureAdmin(contexte);
   if (chemin === "/demo/reglages") return reponseReglagesDemo(request, env);
   if (chemin === "/api/signalements" || chemin === "/api/suggestions") return traiterSignalement(request, env, chemin);
+  if (chemin === "/api/diagnostic") return traiterDiagnostic(request, env);
 
   if (estActifPublic(chemin) || estPageSortie(chemin)) {
     const reponse = await proteger(await next());
@@ -257,8 +264,11 @@ function estActifPublic(chemin) {
   if (chemin === "/js/derivation.js" || chemin === "/js/identite-demande.js" || chemin === "/js/double-facteur-ui.js" || chemin === "/js/codes-secours.js" || chemin === "/js/compte.js" || chemin === "/vendor/qrcode/qrcode.js") return true;
   // Application installée : le navigateur lit le manifeste et les icônes sans cookie ;
   // le service worker et la page du NIP doivent se charger avant toute session.
-  if (chemin === "/manifest.webmanifest" || chemin === "/sw.js" || chemin === "/js/nip.js") return true;
+  if (chemin === "/manifest.webmanifest" || chemin === "/sw.js" || chemin === "/js/nip.js" || chemin === "/js/demarrage-secours.js") return true;
   if (/^\/icones\/[a-z0-9.-]+\.png$/i.test(chemin)) return true;
+  // Chargement des bibliothèques tierces en script classique : importé par les pages de connexion
+  // (champs-publics → select-materiel), donc lisible sans session. Aucune donnée.
+  if (chemin === "/js/bibliotheques.js") return true;
   if (/^\/vendor\/altcha\/[a-z0-9.-]+$/i.test(chemin)) return true;
   if (/^\/vendor\/material-web\/[a-z0-9.-]+$/i.test(chemin)) return true;
   if (/^\/fonts\/[a-z0-9.-]+$/i.test(chemin)) return true;
@@ -337,15 +347,37 @@ function adminActif(env) {
   return Boolean(admin) && admin !== demo;
 }
 
+/* Lien d’invitation : un GET (ou un HEAD d’un filtre de courriel) n’ouvre pas la session et ne compte
+   rien. Il montre une page avec le bouton « Entrer dans la démo », qui ouvre la session par un POST.
+   Le lien reste réutilisable jusqu’à son expiration ou sa révocation. */
+async function pageInvitation(jeton, env) {
+  const maintenant = Date.now();
+  const acces = await verifierJetonAcces(jeton, env, maintenant, { noter: false });
+  const session = acces ? expirationSession(acces.expiration, maintenant, acces.espace) : null;
+  if (!acces || session.maxAge < 1) return reponseHtml(htmlInvitation({ invalide: true }), 200);
+  return reponseHtml(htmlInvitation({ jeton }));
+}
+
+async function traiterInvitation(request, env) {
+  if (origineContestee(request)) return reponseHtml(htmlInvitation({ invalide: true }), 403);
+  let jeton = "";
+  try {
+    jeton = String((await request.formData()).get("jeton") ?? "");
+  } catch {
+    jeton = "";
+  }
+  const maintenant = Date.now();
+  const acces = await verifierJetonAcces(jeton, env, maintenant);
+  const session = acces ? expirationSession(acces.expiration, maintenant, acces.espace) : null;
+  if (!acces || session.maxAge < 1) return reponseHtml(htmlInvitation({ invalide: true }), 200);
+  const cookie = await emettreCookie(env, acces.espace, session);
+  const lieu = acces.espace === "intervenant" ? "/#/intervenant/tableau" : "/#/membre/accueil";
+  return redirection(lieu, cookie, 303);
+}
+
 async function traiterArrivee(url, request, env) {
   if (url.searchParams.has("jeton")) {
-    const maintenant = Date.now();
-    const acces = await verifierJetonAcces(url.searchParams.get("jeton"), env, maintenant);
-    const session = acces ? expirationSession(acces.expiration, maintenant, acces.espace) : null;
-    if (!acces || session.maxAge < 1) return redirection("/connexion?lien=expire", null, 302);
-    const cookie = await emettreCookie(env, acces.espace, session);
-    const lieu = acces.espace === "intervenant" ? "/#/intervenant/tableau" : "/#/membre/accueil";
-    return redirection(lieu, cookie, 302);
+    return pageInvitation(url.searchParams.get("jeton"), env);
   }
   return pageConnexion({
     statut: 200,
@@ -1785,6 +1817,34 @@ async function reponseReglagesDemo(request, env) {
   return reponseJson(reglagesPublics(reglages));
 }
 
+/* Diagnostic de démarrage (js/demarrage-secours.js) : accepté même sans session, car l’échec peut
+   venir d’une session absente. Petit corps, limite de débit, origine contestée refusée. */
+async function traiterDiagnostic(request, env) {
+  if (request.method !== "POST") return reponseJson({ erreur: "Méthode refusée." }, 405);
+  if (origineContestee(request)) return reponseJson({ erreur: "Origine refusée." }, 403);
+  const annonce = Number(request.headers.get("Content-Length") ?? 0);
+  if (annonce > DIAGNOSTIC_OCTETS_MAX) return reponseJson({ erreur: "Trop volumineux." }, 413);
+  const limiteur = creerLimiteur(env);
+  if (await limiteur.sature("diagnostic", request)) return new Response(null, { status: 429 });
+  let corps = null;
+  try {
+    const texte = await request.text();
+    if (texte.length > DIAGNOSTIC_OCTETS_MAX) return reponseJson({ erreur: "Trop volumineux." }, 413);
+    corps = JSON.parse(texte);
+  } catch {
+    corps = null;
+  }
+  const entree = entreeDiagnostic(corps, request.headers.get("User-Agent"));
+  if (!entree) return reponseJson({ erreur: "Diagnostic invalide." }, 400);
+  await limiteur.noter("diagnostic", request);
+  try {
+    await enregistrerDiagnostic(env, entree);
+  } catch {
+    return new Response(null, { status: 503 });
+  }
+  return new Response(null, { status: 204 });
+}
+
 async function traiterSignalement(request, env, chemin) {
   if (request.method !== "POST") return reponseJson({ erreur: "Méthode refusée." }, 405);
   const lecture = await sessionActive(request, env);
@@ -1881,7 +1941,7 @@ async function renduAdmin(env, session, url, extra = {}) {
     return reponseHtml(htmlEspaceAdmin({ erreur }), statut);
   }
   const onglet = ongletDemande(url, extra.onglet);
-  const categorie = ["compte", "connexion", "lien", "reglages", "signalement"].includes(url.searchParams.get("categorie"))
+  const categorie = ["compte", "connexion", "lien", "reglages", "signalement", "diagnostic"].includes(url.searchParams.get("categorie"))
     ? url.searchParams.get("categorie")
     : "";
   let comptes = [];
@@ -1938,6 +1998,7 @@ async function renduAdmin(env, session, url, extra = {}) {
   ]);
   const cycle = enrichirDecompte(cycleBrut);
   const statut = extra.statut || 200;
+  const diagnostics = onglet === "journal" && categorie === "diagnostic" ? await lireDiagnostics(env) : [];
   return reponseHtml(htmlEspaceAdmin({
     session,
     erreur,
@@ -1945,6 +2006,7 @@ async function renduAdmin(env, session, url, extra = {}) {
     comptes,
     liens,
     journal,
+    diagnostics,
     signalements,
     billets,
     reglages,
@@ -2109,7 +2171,7 @@ export async function genererJetonAcces(env, {
   return { jeton: `${charge}.${signature}`, expiration, espace };
 }
 
-export async function verifierJetonAcces(jeton, env, maintenant = Date.now()) {
+export async function verifierJetonAcces(jeton, env, maintenant = Date.now(), { noter = true } = {}) {
   if (typeof jeton !== "string" || jeton.length < 16 || jeton.length > 2000) return null;
   const point = jeton.lastIndexOf(".");
   const forme = point > 0 && point < jeton.length - 1;
@@ -2137,7 +2199,7 @@ export async function verifierJetonAcces(jeton, env, maintenant = Date.now()) {
   if (donnees.jti != null && (typeof donnees.jti !== "string" || !/^[A-Za-z0-9-]{8,80}$/.test(donnees.jti))) {
     return null;
   }
-  if (donnees.jti && !(await autoriserLien(env, donnees.jti, maintenant))) return null;
+  if (donnees.jti && !(await autoriserLien(env, donnees.jti, maintenant, { noter }))) return null;
   return {
     expiration: donnees.exp,
     espace: donnees.espace === "intervenant" ? "intervenant" : "membre",
@@ -2382,13 +2444,35 @@ export async function politiqueApplication(html) {
   return [`script-src 'self'${[...empreintes].map((e) => ` ${e}`).join("")}`, ...CSP_APPLICATION_BASE].join("; ");
 }
 
+// Page de l’application : le script de secours, le scénario et le paquet classique (js/app.js et tous
+// ses imports, sans type="module") sont intégrés dans le HTML servi, entre les repères
+// <!-- unira:…:debut --> et <!-- unira:…:fin --> de index.html. Aucun fichier JavaScript séparé
+// n’est nécessaire au démarrage. Les empreintes CSP sont calculées ensuite sur la page servie.
+export function integrerPaquet(html) {
+  if (!html.includes("<!-- unira:paquet:debut -->")) return html;
+  const contenus = {
+    secours: `<script data-unira="secours">\n${SECOURS}\n</script>`,
+    scenario: `<script type="application/json" id="unira-scenario">${SCENARIO}</script>`,
+    paquet: `<script data-unira="paquet">\n${PAQUET}\n</script>`,
+  };
+  for (const [nom, contenu] of Object.entries(contenus)) {
+    const debut = `<!-- unira:${nom}:debut -->`;
+    const fin = `<!-- unira:${nom}:fin -->`;
+    const d = html.indexOf(debut);
+    const f = html.indexOf(fin);
+    if (d < 0 || f < d) continue;
+    html = `${html.slice(0, d)}${debut}\n  ${contenu}\n  ${fin}${html.slice(f + fin.length)}`;
+  }
+  return html;
+}
+
 async function proteger(reponse) {
   const headers = appliquerEntetesCommuns(new Headers(reponse.headers));
   // Pages la rend lisible depuis n’importe quel site ; aucun besoin ici, tout est du même domaine.
   headers.delete("Access-Control-Allow-Origin");
   const type = headers.get("Content-Type") || "";
   if (/text\/html/i.test(type) && !headers.has("Content-Security-Policy")) {
-    const html = await reponse.text();
+    const html = integrerPaquet(await reponse.text());
     headers.set("Content-Security-Policy", await politiqueApplication(html));
     headers.set("Cross-Origin-Opener-Policy", "same-origin");
     headers.delete("Content-Length");

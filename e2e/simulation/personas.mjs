@@ -246,7 +246,7 @@ async function mathieu(largeur, hauteur, tactile, appareil) {
   });
   await tache("Agenda et rappels", async ({ aller, touche, page, constat }) => {
     await aller("#/membre/agenda");
-    await touche("#admin-main [data-agenda-event], #admin-main [data-cal-detail], #admin-main [data-cal-jour]");
+    await touche("#admin-main [data-agenda-event], #admin-main [data-cal-fiche], #admin-main [data-cal-jour]");
     constat(`textes de rappel visibles : ${await page.locator("text=/rappel/i").filter({ visible: true }).count()}`);
   });
   await tache("Accès et consentements", async ({ aller, touche, page, constat }) => {
@@ -345,7 +345,7 @@ async function samira(largeur, hauteur, tactile, appareil) {
   });
   await tache("Agenda du dossier", async ({ aller, page, constat }) => {
     await aller("#/intervenant/personnes/mathieu/agenda");
-    constat(`événements : ${await page.locator("#admin-main [data-agenda-event], #admin-main [data-cal-detail]").count()}`);
+    constat(`événements : ${await page.locator("#admin-main [data-agenda-event], #admin-main [data-cal-fiche]").count()}`);
   });
   await tache("Courrier et documents partagés", async ({ aller, page, constat }) => {
     await aller("#/intervenant/personnes/mathieu/papiers/courrier");

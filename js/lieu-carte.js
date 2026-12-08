@@ -4,6 +4,8 @@
    Importé dynamiquement à l’ouverture d’un lieu : rien au chargement de la page.
    Pas de zoom à la molette ; au toucher, deux doigts pour bouger la carte ; + et − pour zoomer. */
 
+import { adresseDepuisJs, chargerMaplibreClassique } from "./bibliotheques.js";
+
 const ATTRIBUTION = `<a href="https://openfreemap.org" target="_blank" rel="noopener noreferrer">OpenFreeMap</a> <a href="https://www.openmaptiles.org/" target="_blank" rel="noopener noreferrer">© OpenMapTiles</a> Données de <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© les contributeurs d’OpenStreetMap</a>`;
 
 const COULEURS = {
@@ -51,7 +53,7 @@ function chargerCss(doc) {
   if (doc.querySelector("link[data-maplibre]")) return;
   const lien = doc.createElement("link");
   lien.rel = "stylesheet";
-  lien.href = new URL("../vendor/maplibre-gl/maplibre-gl.css", import.meta.url).href;
+  lien.href = adresseDepuisJs("../vendor/maplibre-gl/maplibre-gl.css");
   lien.dataset.maplibre = "1";
   doc.head.append(lien);
 }
@@ -60,7 +62,7 @@ function chargerCss(doc) {
 export async function afficherCarte(conteneur, { lat, lon, sombre = false, origine }) {
   const doc = conteneur.ownerDocument;
   chargerCss(doc);
-  module ||= await import("../vendor/maplibre-gl/maplibre-gl.mjs");
+  module ||= await chargerMaplibreClassique();
   const maplibregl = module.default || module;
   const couleur = sombre ? COULEURS.sombre.repere : COULEURS.clair.repere;
   return new Promise((resoudre, rejeter) => {

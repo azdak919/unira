@@ -65,7 +65,7 @@ Chaque service qui reçoit ou garde des données d’Unira est rangé selon son 
 - **GitHub** (`github.com`) : **États-Unis**. Garde le code source et fait tourner les vérifications automatiques. Aucun renseignement de compte.
 - **Avis à l’administration** (`ADMIN_WEBHOOK_URL`, facultatif) : une adresse choisie par l’équipe, qui reçoit le nom et le rôle d’une nouvelle demande de compte. **Lieu non vérifiable** : il dépend de l’adresse choisie.
 - **FreeScout** (`freescout.net`) : reçoit les signalements de bogue seulement si l’équipe le branche. **Lieu non vérifiable** : il dépend de l’endroit où l’équipe héberge FreeScout.
-- Liens seulement, si vous cliquez : « Itinéraire » ouvre OpenStreetMap (`www.openstreetmap.org`), Plans d’Apple (`maps.apple.com`) ou l’application de cartes du téléphone, avec l’adresse du lieu. Pages de licences et de normes : `www.gnu.org`, `openfontlicense.org`, `commons.wikimedia.org`, `lucide.dev`, `owasp.org`, `www.iso.org`, `www.aicpa-cima.com`, `openfreemap.org`, `openmaptiles.org`, `www.openmaptiles.org`, `api-docs.freescout.net`. Applications d’authentification : `play.google.com`, `apps.apple.com`, `ente.io`. Sources de « Mon parcours » : `doi.org`, `outcomesstar.com.au`, `www.feantsa.org`. Norme d’accessibilité : `www.w3.org`.
+- Liens seulement, si vous cliquez : « Itinéraire » ouvre Google Maps à l’ordinateur (`www.google.com`), Plans d’Apple (`maps.apple.com`) ou l’application de cartes du téléphone, avec l’adresse du lieu ; l’attribution de la carte renvoie à OpenStreetMap (`www.openstreetmap.org`). Pages de licences et de normes : `www.gnu.org`, `openfontlicense.org`, `commons.wikimedia.org`, `lucide.dev`, `owasp.org`, `www.iso.org`, `www.aicpa-cima.com`, `openfreemap.org`, `openmaptiles.org`, `www.openmaptiles.org`, `api-docs.freescout.net`. Applications d’authentification : `play.google.com`, `apps.apple.com`, `ente.io`. Sources de « Mon parcours » : `doi.org`, `outcomesstar.com.au`, `www.feantsa.org`. Norme d’accessibilité : `www.w3.org`.
 - Cités seulement en commentaire dans le code ou dans une bibliothèque livrée avec Unira, sans lien ni appel : `www.1password.dev`, `support.lastpass.com`, `support.dashlane.com`, `developer.mozilla.org`, `svelte.dev`, `www.apache.org`, `www.d-project.com`, `www.opensource.org`, `www.denso-wave.com`, `stackoverflow.com`, `wiki.openstreetmap.org`, `www.xfa.org`, `ns.adobe.com`.
 - Liens possibles dans la page, cachés ou selon l’affichage : `altcha.org` (mention « Protected by ALTCHA », cachée dans Unira) et `maplibre.org` (attribution de la carte).
 
@@ -73,6 +73,8 @@ Chaque service qui reçoit ou garde des données d’Unira est rangé selon son 
 Avant tout transfert hors du Québec, Unira évalue les facteurs relatifs à la vie privée (art. 17 de la Loi). L’évaluation est en cours (voir l’évaluation des facteurs relatifs à la vie privée, brouillon). La production prévue héberge les données au Québec ; les renseignements de la phase pilote y seront déplacés, puis effacés chez ces fournisseurs.
 
 L’adresse IP n’est pas conservée par Unira : une empreinte tronquée sert seulement à limiter les essais de connexion, pendant 15 à 60 minutes.
+
+Si l’application ne démarre pas, le navigateur envoie un diagnostic technique à Unira : le fichier en échec, le message d’erreur, le navigateur et sa version, l’espace et un code de diagnostic. Il ne contient ni adresse IP ni renseignement personnel, et il est effacé après 30 jours.
 
 ## 6. Combien de temps
 
@@ -82,6 +84,7 @@ L’adresse IP n’est pas conservée par Unira : une empreinte tronquée sert s
 | Compte inactif | Rappel par courriel 30 jours avant la désactivation, désactivation après 180 jours sans connexion, suppression du compte 12 mois plus tard ; demande de compte non traitée supprimée après 90 jours. À la suppression, le journal d’activité perd le nom et le courriel |
 | Journal d’activité | Les 300 entrées les plus récentes |
 | Signalements | Les 200 plus récents |
+| Diagnostics de démarrage (fichier en échec, message d’erreur, navigateur et version, espace, code de diagnostic ; sans adresse IP ni donnée personnelle) | 30 jours |
 | Autres durées (sauvegardes, journaux de fournisseurs) | **[À COMPLÉTER]** |
 
 Quand les fins sont accomplies, les renseignements sont détruits ou anonymisés (art. 23 de la Loi), sous réserve d’un délai de conservation prévu par une loi.

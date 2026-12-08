@@ -78,11 +78,10 @@ console.log("Navigateur : chromium");
   await page.waitForSelector(".tel-fiche");
   verifier(/\/contacts\/contact-/.test(page.url()), "l’enregistrement ouvre la fiche du nouveau contact");
   verifier(await page.locator("h1#titre").innerText() === "Camille Bouchard", "la fiche porte le nom dans l’en-tête");
-  verifier((await page.locator(".tel-fiche-faits").innerText()).includes("418 555-0188"), "le numéro est sur la fiche");
+  verifier((await page.locator(".tel-fiche-numero").innerText()).includes("418 555-0188"), "le numéro est sur la fiche");
 
-  await page.locator("#contact-menu-bouton").click();
-  await page.waitForSelector("md-menu-item[href*='modifier']");
-  await page.locator("md-menu-item[href*='modifier']").click();
+  // Carte compacte : « Modifier » est un lien discret ; « Supprimer » reste dans le menu « … ».
+  await page.locator(".tel-fiche-modifier").click();
   await page.waitForSelector(".tel-contact-form");
   verifier(await page.inputValue("#contact-prenom") === "Camille", "le formulaire de modification reprend le prénom");
   await page.locator("[data-assistant-suivant]").click();
@@ -91,7 +90,7 @@ console.log("Navigateur : chromium");
   await page.locator("[data-assistant-suivant]").click();
   await page.locator("[data-assistant-fin]").click();
   await page.waitForSelector(".tel-fiche");
-  verifier((await page.locator(".tel-fiche-identite").innerText()).includes("Famille"), "la fiche montre l’étiquette modifiée");
+  verifier((await page.locator(".tel-fiche-etiquette").innerText()).includes("Famille"), "la fiche montre l’étiquette modifiée");
 
   await page.locator("#contact-menu-bouton").click();
   await page.locator("md-menu-item[data-demander-supprimer-contact]").click();

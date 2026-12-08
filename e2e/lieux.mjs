@@ -93,8 +93,13 @@ for (const [largeur, hauteur] of [[1280, 900], [412, 915]]) {
   await page.waitForSelector(".ressource-carte");
   const fiche = page.locator(".ressource-carte", { hasText: "Clinique fictive de la Haute-Ville" }).first();
   verifier(await fiche.count() === 1, `${largeur} px : la fiche du 211 est là`);
-  verifier(await fiche.locator(".btn-copier").count() === 1 && await fiche.locator("[data-lieu-carte]").count() === 1, `${largeur} px : « Voir sur la carte », un « Copier » discret`);
-  verifier(await fiche.locator(".btn-copier").first().getAttribute("aria-label") === "Copier le numéro", `${largeur} px : le nom complet du bouton Copier est annoncé`);
+  verifier(await fiche.locator("[data-lieu-carte]").count() === 1 && await fiche.locator("[data-details-211]").count() === 1, `${largeur} px : « Voir sur la carte » et « Voir les détails »`);
+  // « Copier l’adresse », discret, est dans la fenêtre de détails, près de l’adresse.
+  await fiche.locator("[data-details-211]").click();
+  await page.waitForSelector("#details-211[open]", { state: "attached" });
+  verifier(await page.locator("#details-211 .detail-211-copier[data-copier]").count() === 1, `${largeur} px : « Copier l’adresse » discret dans les détails`);
+  await page.locator("#details-211 [data-feuille-fermer]").click();
+  await page.waitForSelector("#details-211[open]", { state: "detached", timeout: 5000 }).catch(() => {});
   const bouton = fiche.locator("[data-lieu-carte]");
   await bouton.scrollIntoViewIfNeeded();
   await bouton.click();
@@ -102,12 +107,12 @@ for (const [largeur, hauteur] of [[1280, 900], [412, 915]]) {
   const webgl = await page.evaluate(() => Boolean(document.createElement("canvas").getContext("webgl2") || document.createElement("canvas").getContext("webgl")));
   const etat = await etatCarte(page);
   verifier(webgl ? etat === "prete" : etat === "repli", `${largeur} px : la carte s’affiche (${etat}, WebGL ${webgl ? "oui" : "non"})`);
-  verifier(requetes.some((u) => u.includes("/vendor/maplibre-gl/maplibre-gl.mjs")), `${largeur} px : MapLibre chargé au clic seulement`);
+  verifier(requetes.some((u) => u.includes("/vendor/maplibre-gl/maplibre-classique.js")), `${largeur} px : MapLibre (version classique) chargé au clic seulement`);
   verifier(requetes.every((u) => u.startsWith(ORIGINE) || u.startsWith("data:") || u.startsWith("blob:")), `${largeur} px : aucune requête vers un tiers`);
   verifier((await page.locator("#lieu-fenetre .lieu-adresse").innerText()).includes("55, chemin Sainte-Foy"), `${largeur} px : l’adresse est écrite`);
   verifier(/Carte : 55, chemin Sainte-Foy/.test(await page.locator(".lieu-carte-cadre").getAttribute("aria-label")), `${largeur} px : texte de remplacement avec l’adresse`);
   const href = await page.locator("#lieu-itineraire").getAttribute("href");
-  verifier(largeur < 600 ? /^geo:|maps\.apple\.com|openstreetmap\.org/.test(href) : href.startsWith("https://www.openstreetmap.org/directions?route=%3B46.80608%2C-71.22787"), `${largeur} px : « Itinéraire » vise le lieu (${href.slice(0, 60)})`);
+  verifier(largeur < 600 ? /^geo:|maps\.apple\.com|google\.com\/maps\/dir/.test(href) : href.startsWith("https://www.google.com/maps/dir/?api=1&destination=46.80608%2C-71.22787"), `${largeur} px : « Itinéraire » vise le lieu (${href.slice(0, 60)})`);
   if (etat === "prete") {
     verifier(/OpenStreetMap/.test(await page.locator("#lieu-carte .maplibregl-ctrl-attrib").innerText()), `${largeur} px : attribution OpenStreetMap visible`);
     const zoomAvant = await page.evaluate(() => document.querySelector("#lieu-carte canvas").getAttribute("tabindex"));

@@ -6,7 +6,8 @@
 import { echapper, formaterHeure } from "./texte.js";
 import { CHOIX, choixRappels, htmlCases } from "./choix.js";
 import { SANS_GESTIONNAIRE } from "./gestionnaires.js";
-import { libelleModeRencontre, lieuCourt, ouEvenement } from "./lieu-texte.js";
+import { htmlChampDate, htmlChampHeure } from "./champ-date.js";
+import { htmlModeRencontre, lieuCourt, ouEvenement } from "./lieu-texte.js";
 
 export { lieuCourt };
 
@@ -151,41 +152,26 @@ function titreGroupe(iso, aujourdhui) {
   return { principal: complet.charAt(0).toLocaleUpperCase("fr-CA") + complet.slice(1), date: "" };
 }
 
-// Vue ouverte : l’adresse est déjà sous le titre. On ne répète que ce qu’elle ne dit pas
-// (l’organisme s’il n’est pas dans l’adresse, le service).
-function metaDetail(rdv, lieu) {
-  const adresse = String(lieu || "").toLocaleLowerCase("fr-CA");
-  return [rdv.organisme, rdv.service]
-    .map((valeur) => String(valeur || "").trim())
-    .filter((valeur) => valeur && !adresse.includes(valeur.toLocaleLowerCase("fr-CA")))
-    .filter((valeur, i, liste) => liste.indexOf(valeur) === i)
-    .join(" · ");
-}
-
-function ligneRendezVous(rdv, aujourdhui, ouvert) {
+function ligneRendezVous(rdv, aujourdhui) {
   const heure = rdv.heure ? formaterHeure(rdv.heure) : "";
   // L’adresse complète, sur une ligne qui peut passer à la ligne (jamais tronquée).
   const lieu = ouEvenement(rdv);
-  const mode = rdv.type === "echeance" ? "" : libelleModeRencontre(rdv);
   const passe = rdv.date < aujourdhui ? " passe" : "";
   const destination = destinationRendezVous(rdv);
-  const attrs = destination.jour
-    ? ` data-cal-ouvrir="${echapper(destination.jour)}" data-cal-event="${echapper(destination.evenement || "")}"`
+  // Toucher la ligne ouvre le rendez-vous (sa fiche) sur place ; le courrier et les documents mènent à leur page.
+  const cible = destination.jour
+    ? ` data-cal-fiche="${echapper(rdv.id)}" data-cal-href="${echapper(destination.href)}"`
+    : ` data-cal-href="${echapper(destination.href)}"`;
+  const statut = STATUTS[rdv.statut]
+    ? `<span class="pill ${rdv.statut === "confirme" ? "pill-repondue" : "pill-recue"}">${echapper(STATUTS[rdv.statut])}</span>`
     : "";
-  const statut = STATUTS[rdv.statut] || "";
-  const detail = ouvert
-    ? `<div class="calendrier-detail" id="cal-detail-${echapper(rdv.id)}">
-        <p class="calendrier-meta"><span>${echapper(metaDetail(rdv, lieu))}</span>${statut ? `<span class="pill ${rdv.statut === "confirme" ? "pill-repondue" : "pill-recue"}">${echapper(statut)}</span>` : ""}</p>
-        <p><a href="${echapper(destination.href)}"${attrs}>${echapper(destination.libelle)}</a></p>
-      </div>`
-    : "";
+  const pastilles = rdv.type === "echeance" ? "" : htmlModeRencontre(rdv, { statut });
   return `<li>
-    <button type="button" class="calendrier-rdv${passe}" id="cal-rdv-${echapper(rdv.id)}" data-cal-detail="${echapper(rdv.id)}" aria-expanded="${ouvert ? "true" : "false"}"${ouvert ? ` aria-controls="cal-detail-${echapper(rdv.id)}"` : ""}>
+    <button type="button" class="calendrier-rdv${passe}" id="cal-rdv-${echapper(rdv.id)}"${cible} aria-haspopup="${destination.jour ? "dialog" : "false"}">
       <span class="calendrier-objet">${echapper(rdv.objet)}</span>
       ${heure ? `<span class="calendrier-heure">${echapper(heure)}</span>` : `<span class="calendrier-heure"></span>`}
-      <span class="calendrier-sous">${rdv.type === "echeance" ? `<span class="calendrier-genre"><span class="calendrier-marque calendrier-marque-echeance" aria-hidden="true"></span>Échéance</span>` : ""}${lieu ? `<span class="calendrier-lieu">${echapper(lieu)}</span>` : ""}${mode ? `<span class="mode-rencontre" data-mode-rencontre="${echapper(rdv.mode || "")}">${echapper(mode)}</span>` : ""}</span>
+      <span class="calendrier-sous">${rdv.type === "echeance" ? `<span class="calendrier-genre"><span class="calendrier-marque calendrier-marque-echeance" aria-hidden="true"></span>Échéance</span>` : ""}${lieu ? `<span class="calendrier-lieu">${echapper(lieu)}</span>` : ""}</span>${pastilles}
     </button>
-    ${detail}
   </li>`;
 }
 
@@ -195,16 +181,20 @@ const ICONE_FERMER = `<svg class="icone-fermer" viewBox="0 0 24 24" aria-hidden=
 function formulaireRappel(aujourdhui, ouvert, organisme) {
   if (!ouvert) return "";
   const rappels = choixRappels(organisme?.nom, organisme?.article);
-  return `<form class="calendrier-ajout" id="rappel-accueil" data-action="rappel-accueil" novalidate ${SANS_GESTIONNAIRE}>
-    ${htmlCases({ nom: "categorie", legende: "Rappel", options: rappels })}
+  // Par-dessus la page (fenêtre modale), pas déployé sous le calendrier.
+  return `<dialog class="fenetre-rappel" id="rappel-fenetre" aria-labelledby="rappel-titre">
+  <div class="fenetre-rappel-entete"><h2 id="rappel-titre">Ajouter un rappel</h2><button type="button" class="btn btn-icone" data-fermer-rappel aria-label="Fermer">${ICONE_FERMER}</button></div>
+  <form class="calendrier-ajout" id="rappel-accueil" data-action="rappel-accueil" novalidate ${SANS_GESTIONNAIRE}>
+    ${htmlCases({ nom: "categorie", legende: "Quoi ?", options: rappels, type: "radio" })}
     <div class="calendrier-ajout-ligne">
-      <div class="field"><label for="rappel-date">Date</label><input id="rappel-date" name="date" type="date" value="${echapper(aujourdhui)}" ${SANS_GESTIONNAIRE}></div>
-      <div class="field"><label for="rappel-heure">Heure</label><input id="rappel-heure" name="heure" type="time" value="10:00" ${SANS_GESTIONNAIRE}></div>
+      ${htmlChampDate({ id: "rappel-date", nom: "date", valeur: aujourdhui, aujourdhui })}
+      ${htmlChampHeure({ id: "rappel-heure", valeur: "10:00", libelle: "Heure" })}
     </div>
     <div class="field"><label for="rappel-lieu">Lieu</label><input id="rappel-lieu" name="lieu" maxlength="80" placeholder="Comptoir, CLSC…" ${SANS_GESTIONNAIRE}></div>
     <span class="field-error" id="erreur-rappel" hidden></span>
-    <div class="actions"><button class="btn primary" type="submit">Enregistrer le rappel</button></div>
-  </form>`;
+    <div class="actions"><button type="button" class="btn" data-fermer-rappel>Annuler</button><button class="btn primary" type="submit">Enregistrer le rappel</button></div>
+  </form>
+  </dialog>`;
 }
 
 // L’heure qui s’affiche sous la date du jour, en français (« 11 h 05 »).
@@ -244,7 +234,7 @@ export function htmlCalendrierApercu({ rendezvous, evenements, aujourdhui, etat,
   }
   const blocs = groupes.map(({ date, elements: duJour }) => {
     const titre = titreGroupe(date, aujourdhui);
-    return `<li class="calendrier-groupe" data-cal-groupe="${echapper(date)}"><h3 class="calendrier-groupe-titre">${echapper(titre.principal)}${titre.date ? ` <span>${echapper(titre.date)}</span>` : ""}</h3><ul class="calendrier-liste">${duJour.map((rdv) => ligneRendezVous(rdv, aujourdhui, courant.detail === rdv.id)).join("")}</ul></li>`;
+    return `<li class="calendrier-groupe" data-cal-groupe="${echapper(date)}"><h3 class="calendrier-groupe-titre">${echapper(titre.principal)}${titre.date ? ` <span>${echapper(titre.date)}</span>` : ""}</h3><ul class="calendrier-liste">${duJour.map((rdv) => ligneRendezVous(rdv, aujourdhui)).join("")}</ul></li>`;
   }).join("");
   // « Voir plus » : affiché par ajusterApercu() seulement quand des lignes sont cachées.
   const plus = liste.length > NOMBRE_APERCU
@@ -257,10 +247,8 @@ export function htmlCalendrierApercu({ rendezvous, evenements, aujourdhui, etat,
   const enGros = jourCourant
     ? `<p class="calendrier-date-jour" aria-label="Aujourd’hui : ${echapper(libelleDate(aujourdhui, false))}"><span class="calendrier-gros-chiffre" aria-hidden="true">${jourCourant.jour}</span><span class="calendrier-gros-texte" aria-hidden="true"><strong>${echapper(JOURS_LONGS[jourCourant.utc.getUTCDay()])}</strong><span>${echapper(MOIS_LONGS[jourCourant.mois - 1])} ${jourCourant.annee}</span></span><time class="calendrier-horloge" data-horloge aria-label="Heure : ${echapper(heureActuelle(maintenant))}">${echapper(heureActuelle(maintenant))}</time></p>`
     : "";
-  const libelleAjout = courant.ajout
-    ? `${ICONE_FERMER}<span class="pilule-texte">Fermer</span>`
-    : `${ICONE_AJOUTER}<span class="pilule-texte">Rappel</span>`;
-  const ariaAjout = courant.ajout ? "Fermer le formulaire" : "Ajouter un rappel";
+  const libelleAjout = `${ICONE_AJOUTER}<span class="pilule-texte">Rappel</span>`;
+  const ariaAjout = "Ajouter un rappel";
   return `<section class="panel calendrier-apercu" id="calendrier-apercu" aria-labelledby="calendrier-titre">
     <header class="calendrier-entete">
       <div class="calendrier-titre-bloc">
@@ -269,7 +257,7 @@ export function htmlCalendrierApercu({ rendezvous, evenements, aujourdhui, etat,
       </div>
       <p class="calendrier-actions">
         <a class="lien-texte" href="${echapper(ancreAgenda)}">Voir l’agenda</a>
-        <button type="button" class="lien-texte btn-avec-icone" id="cal-ajout" data-cal-ajout aria-expanded="${courant.ajout ? "true" : "false"}" aria-label="${ariaAjout}"${courant.ajout ? ` aria-controls="rappel-accueil"` : ""}>${libelleAjout}</button>
+        <button type="button" class="lien-texte btn-avec-icone" id="cal-ajout" data-cal-ajout aria-haspopup="dialog" aria-label="${ariaAjout}">${libelleAjout}</button>
       </p>
     </header>
     <div class="calendrier-ruban" role="group" aria-label="Semaine du ${echapper(libelleDate(debut, false))} au ${echapper(libelleDate(fin, false))}">${ruban}</div>

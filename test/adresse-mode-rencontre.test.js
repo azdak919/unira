@@ -27,7 +27,7 @@ test("accueil : chaque rendez-vous avec lieu montre son adresse complète, sans 
   for (const rdv of mathieu().rendezvous.filter((r) => r.date >= scenario.aujourdhui)) {
     const attendu = ouEvenement(rdv);
     if (!attendu) continue;
-    const bloc = elements.find((e) => e.includes(`data-cal-detail="${rdv.id}"`));
+    const bloc = elements.find((e) => e.includes(`id="cal-rdv-${rdv.id}"`));
     if (!bloc) continue;
     assert.ok(texte(bloc).some((t) => t === attendu), `${rdv.id} : « ${attendu} » absent de l’accueil`);
   }
@@ -48,8 +48,7 @@ test("agenda : la liste montre l’adresse complète de chaque rendez-vous avec 
 
 test("vue ouverte de l’accueil : le nom du lieu n’apparaît qu’une fois dans la carte", () => {
   for (const rdv of mathieu().rendezvous.filter((r) => r.date >= scenario.aujourdhui)) {
-    const etat = appliquerFiltreCalendrier(etatCalendrierInitial(), { type: "detail", id: rdv.id });
-    const bloc = elementsAccueil(accueil(etat)).find((e) => e.includes(`data-cal-detail="${rdv.id}"`));
+    const bloc = elementsAccueil(accueil()).find((e) => e.includes(`id="cal-rdv-${rdv.id}"`));
     if (!bloc) continue;
     const nom = String(rdv.lieu || "").split(",")[0].trim();
     // Le titre du rendez-vous peut nommer le lieu (« … à la Maison des Berges ») : on compte hors titre.
@@ -68,8 +67,10 @@ test("mode de rencontre : trois étiquettes, déduites du lieu et du lien vidéo
   const modes = new Set(mathieu().rendezvous.filter((r) => r.date >= scenario.aujourdhui).map((r) => modeRencontre(r)));
   for (const mode of ["personne", "mixte", "virtuel"]) assert.ok(modes.has(mode), `la démo couvre « ${mode} »`);
   const html = accueil();
-  assert.match(html, /class="mode-rencontre"[^>]*>En personne</);
-  assert.match(html, /class="mode-rencontre"[^>]*>En personne, virtuel possible</);
+  // Une pastille par statut : « mixte » = « En personne » + « Virtuel possible », jamais collés.
+  assert.match(html, /class="mode-rencontre" data-mode="personne">En personne</);
+  assert.match(html, /<span class="modes-rencontre"><span class="mode-rencontre" data-mode="personne">En personne<\/span><span class="mode-rencontre" data-mode="virtuel-possible">Virtuel possible<\/span>/);
+  assert.doesNotMatch(html, /En personne, virtuel possible/);
 });
 
 test("fiche : « Rejoindre la rencontre » seulement en virtuel ; mixte = action secondaire ; en personne = carte", async () => {
@@ -113,4 +114,15 @@ test("pastille de mode : ajustée à son contenu, jamais étirée sur la carte",
   assert.match(regle, /display: inline-flex;/);
   assert.match(regle, /width: fit-content;/);
   assert.match(regle, /justify-self: start;/);
+});
+
+test("carte : l’adresse cherchée laisse tomber le nom de l’organisme et le bureau (Photon les rate)", async () => {
+  const { adresseACartographier } = await import("../js/lieu-fenetre.js");
+  assert.equal(
+    adresseACartographier("Centre culture et environnement Frédéric Back, 870, avenue De Salaberry, bureau 210, Québec, QC G1R 2T9"),
+    "870 avenue De Salaberry, Québec, QC G1R 2T9",
+  );
+  assert.equal(adresseACartographier("CLSC de la Haute-Ville, local 2, 55, chemin Sainte-Foy, Québec"), "55 chemin Sainte-Foy, Québec");
+  assert.equal(adresseACartographier("1125, Grande Allée Ouest, Québec"), "1125 Grande Allée Ouest, Québec");
+  assert.equal(adresseACartographier("En ligne"), "En ligne");
 });

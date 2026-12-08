@@ -238,6 +238,7 @@ const ICONES = {
   texto: '<path d="M5 6h14v9H8l-3 3z"/>',
   corbeille: '<path d="M5 7h14M10 7V4.5h4V7M7 7l1 13h8l1-13"/>',
   info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.5h.01"/>',
+  casque: '<path d="M4 14v-2a8 8 0 0 1 16 0v2"/><path d="M4 14h3v6H5a1 1 0 0 1-1-1v-5ZM20 14h-3v6h2a1 1 0 0 0 1-1v-5Z"/>',
   precedent: '<path d="M15 5l-7 7 7 7"/>',
   "ajouter-contact": '<circle cx="9" cy="8" r="3.5"/><path d="M3.5 20a5.5 5.5 0 0 1 11 0"/><path d="M17 7v6M14 10h6"/>',
   menu: '<circle cx="12" cy="5.5" r="1.8" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.8" fill="currentColor" stroke="none"/><circle cx="12" cy="18.5" r="1.8" fill="currentColor" stroke="none"/>',
@@ -286,13 +287,15 @@ export function htmlRecents(appels, { libelleJour = (date) => date, mobile = fal
       const etiquette = confiance ? htmlEtiquetteConfiance() : (organisme ? `<span class="tel-organisme">${echapper(organisme)}</span>` : "");
       const numerique = /^[\d\s+*#()-]+$/.test(nom);
       const nomAppel = numerique ? "" : nom;
+      // Le numéro, sous le nom, quand le nom n’est pas déjà le numéro.
+      const numeroSousNom = !numerique && appel.numero ? `<${mobile ? "span" : "p"} class="tel-detail tel-numero-ligne">${echapper(formaterNumeroNA(appel.numero))}</${mobile ? "span" : "p"}>` : "";
       const nomAffiche = numerique ? formaterNumeroNA(nom) : nom;
       const quand = `<span class="tel-sens">${iconeTelephone(sens.icone, "tel-sens-icone")}<span>${sens.libelle}</span></span>${appel.heure ? `<span class="tel-bloc">${echapper(formaterHeure(appel.heure))}</span>` : ""}${appel.duree ? `<span class="tel-bloc">${echapper(appel.duree)}</span>` : ""}`;
       if (mobile) {
         return `<md-list-item class="tel-item tel-recent${sens.classe}">
           <span slot="start">${avatar(nomAppel)}</span>
           <div slot="headline" class="tel-nom">${echapper(nomAffiche)}</div>
-          <div slot="supporting-text"><span class="tel-quand">${quand}</span>${etiquette}</div>
+          <div slot="supporting-text">${numeroSousNom}<span class="tel-quand">${quand}</span>${etiquette}</div>
           <md-filled-tonal-icon-button slot="end" class="tel-appeler-rond" data-composer-numero="${echapper(appel.numero)}" data-appel-nom="${echapper(nomAppel)}" aria-label="Rappeler ${echapper(nomAffiche)}">${iconeTelephone("appeler")}</md-filled-tonal-icon-button>
         </md-list-item>`;
       }
@@ -300,6 +303,7 @@ export function htmlRecents(appels, { libelleJour = (date) => date, mobile = fal
         ${avatar(nomAppel)}
         <div class="tel-texte">
           <p class="tel-nom">${echapper(nomAffiche)}</p>
+          ${numeroSousNom}
           <p class="tel-detail tel-quand">${quand}</p>
           ${etiquette ? `<p class="tel-detail">${etiquette}</p>` : ""}
         </div>
@@ -333,7 +337,7 @@ function htmlCreerContact({ mobile = false } = {}) {
   return `<li class="tel-ligne tel-creer"><a class="tel-creer-lien" href="${hrefContact("nouveau")}"><span class="tel-avatar tel-avatar-creer" aria-hidden="true">${iconeTelephone("ajouter-contact")}</span><span class="tel-nom">Créer un contact</span></a></li>`;
 }
 
-export function htmlContacts(contacts, { mobile = false } = {}) {
+export function htmlContacts(contacts, { mobile = false, actif = "" } = {}) {
   const tries = [...(contacts || [])].sort((a, b) => String(a.nom).localeCompare(String(b.nom), "fr-CA"));
   const lignesMobile = tries.map((contact) => `<md-list-item type="button" class="tel-item tel-contact${contact.confiance ? " tel-contact-confiance" : ""}" data-ouvrir-contact="${echapper(contact.id)}" aria-label="${echapper(contact.nom)}">
       <span slot="start">${avatar(contact.nom)}</span>
@@ -344,8 +348,8 @@ export function htmlContacts(contacts, { mobile = false } = {}) {
         <md-filled-tonal-icon-button class="tel-appeler-rond" data-appel="${echapper(contact.id)}" aria-label="Appeler ${echapper(contact.nom)}">${iconeTelephone("appeler")}</md-filled-tonal-icon-button>
       </div>
     </md-list-item>`).join("");
-  const lignes = mobile ? lignesMobile : tries.map((contact) => `<li class="tel-ligne tel-contact${contact.confiance ? " tel-contact-confiance" : ""}">
-      <a class="tel-contact-lien" href="${hrefContact(contact.id)}">
+  const lignes = mobile ? lignesMobile : tries.map((contact) => `<li class="tel-ligne tel-contact${contact.confiance ? " tel-contact-confiance" : ""}${contact.id === actif ? " tel-contact-actif" : ""}">
+      <a class="tel-contact-lien" href="${hrefContact(contact.id)}"${contact.id === actif ? ` aria-current="true"` : ""}>
         ${avatar(contact.nom)}
         <div class="tel-texte">
           <p class="tel-nom">${echapper(contact.nom)}</p>
@@ -390,7 +394,8 @@ export function htmlFormulaireContact(contact = null, { mobile = false } = {}) {
   </form>`;
 }
 
-/** Fiche d’un contact : actions dans le menu ⋮, confirmation avant suppression. Le nom est dans l’en-tête. */
+/** Fiche d’un contact, carte compacte centrée : avatar, nom et étiquette en haut, numéro, deux actions
+ *  libellées « Appeler » (principale) et « Texto ». « Modifier » discret ; « Supprimer » dans le menu « … », avec confirmation. */
 export function htmlFicheContact(contact, { mobile = false, confirmerSuppression = false } = {}) {
   if (!contact) {
     return `<div class="tel-fiche"><p class="empty-state">Contact introuvable.</p><a class="btn" href="${hrefTelephone("contacts")}">Contacts</a></div>`;
@@ -400,11 +405,13 @@ export function htmlFicheContact(contact, { mobile = false, confirmerSuppression
     ? `<div class="tel-fiche-menu cm-menu-ancre">
         <md-icon-button id="contact-menu-bouton" data-ouvrir-menu="contact-menu" aria-label="Plus d’actions">${iconeTelephone("menu")}</md-icon-button>
         <md-menu id="contact-menu" class="cm-menu" anchor="contact-menu-bouton" positioning="popover" menu-corner="start-end" anchor-corner="end-end">
-          <md-menu-item href="${hrefContact(contact.id, true)}"><div slot="headline">Modifier</div></md-menu-item>
           <md-menu-item data-demander-supprimer-contact="${id}"><div slot="headline">Supprimer</div></md-menu-item>
         </md-menu>
       </div>`
-    : `<div class="tel-fiche-menu"><a class="btn" href="${hrefContact(contact.id, true)}">Modifier</a><button type="button" class="btn" data-demander-supprimer-contact="${id}">Supprimer</button></div>`;
+    : `<details class="tel-fiche-menu">
+        <summary class="btn btn-icone" aria-label="Plus d’actions" title="Plus d’actions">${iconeTelephone("menu")}</summary>
+        <div class="tel-fiche-menu-liste"><button type="button" class="reglage" data-demander-supprimer-contact="${id}">Supprimer</button></div>
+      </details>`;
   const confirmation = confirmerSuppression
     ? `<div class="tel-confirm" role="group" aria-labelledby="supprimer-contact-titre">
         <p id="supprimer-contact-titre"><strong>Supprimer ${echapper(contact.nom)}&nbsp;?</strong></p>
@@ -412,24 +419,25 @@ export function htmlFicheContact(contact, { mobile = false, confirmerSuppression
       </div>`
     : "";
   const appeler = contact.numero
-    ? (mobile
-      ? `<md-filled-tonal-icon-button class="tel-appeler-rond" data-appel="${id}" aria-label="Appeler ${echapper(contact.nom)}">${iconeTelephone("appeler")}</md-filled-tonal-icon-button>`
-      : `<button type="button" class="tel-rond" data-appel="${id}" aria-label="Appeler ${echapper(contact.nom)}">${iconeTelephone("appeler")}</button>`)
+    ? `<button type="button" class="btn primary btn-avec-icone tel-fiche-action" data-appel="${id}">${iconeTelephone("appeler")}<span>Appeler</span></button>`
     : "";
-  const texto = mobile
-    ? `<md-icon-button class="tel-texto-rond" data-texto-contact="${id}" aria-label="Écrire un texto à ${echapper(contact.nom)}">${iconeTelephone("texto")}</md-icon-button>`
-    : `<button type="button" class="tel-rond tel-rond-discret" data-texto-contact="${id}" aria-label="Écrire un texto à ${echapper(contact.nom)}">${iconeTelephone("texto")}</button>`;
+  const texto = `<button type="button" class="btn btn-avec-icone tel-fiche-action" data-texto-contact="${id}">${iconeTelephone("texto")}<span>Texto</span></button>`;
   const lien = contact.confiance ? htmlEtiquetteConfiance() : (contact.lien && contact.lien !== contact.nom ? echapper(contact.lien) : "");
-  return `<div class="tel-fiche${mobile ? " tel-fiche-materiel" : ""}">
-    ${menu}
-    <h2 class="titre-deja-en-tete">${echapper(contact.nom)}</h2>
-    <div class="tel-fiche-identite">${avatar(contact.nom)}${lien ? `<p class="tel-detail">${lien}</p>` : ""}</div>
-    <dl class="tel-fiche-faits">
-      ${contact.numero ? `<div><dt>Téléphone</dt><dd class="tel-numero-ligne">${echapper(formaterNumeroNA(contact.numero))}</dd></div>` : ""}
-      ${contact.courriel ? `<div><dt>Courriel</dt><dd>${echapper(contact.courriel)}</dd></div>` : ""}
-    </dl>
-    <div class="tel-fiche-boutons">${texto}${appeler}</div>
-    ${confirmation}
+  return `<div class="tel-fiche tel-fiche-carte${mobile ? " tel-fiche-materiel" : ""}">
+    <p class="fil tel-fiche-retour"><a href="${hrefTelephone("contacts")}">Contacts</a></p>
+    <article class="tel-fiche-bloc" aria-labelledby="contact-fiche-nom">
+      <div class="tel-fiche-haut">
+        ${menu}
+        ${avatar(contact.nom)}
+        <h2 class="tel-fiche-nom" id="contact-fiche-nom">${echapper(contact.nom)}</h2>
+        ${lien ? `<p class="tel-detail tel-fiche-etiquette">${lien}</p>` : ""}
+      </div>
+      ${contact.numero ? `<p class="tel-fiche-numero tel-numero-ligne">${echapper(formaterNumeroNA(contact.numero))}</p>` : ""}
+      ${contact.courriel ? `<p class="tel-detail">${echapper(contact.courriel)}</p>` : ""}
+      <div class="tel-fiche-boutons">${appeler}${texto}</div>
+      <a class="tel-fiche-modifier" href="${hrefContact(contact.id, true)}">Modifier</a>
+      ${confirmation}
+    </article>
   </div>`;
 }
 
@@ -612,13 +620,15 @@ function ongletsMateriel({ nonLus = 0, actif = "recents" } = {}) {
 
 export function htmlPageTelephone({ segment = null, suite = [], numero = "", suspendu = false, nonLus = 0, recents = "", contacts = "", messagerie = "", monNumero = "", clavier = "", fiche = "", formulaire = "", mobile = false } = {}) {
   const etat = etatTelephone(segment, suite);
-  if (etat.numero) return typographierHtml(`<div class="telephone-app" data-ecran="numero">${monNumero}</div>`);
-  if (etat.contactMode === "nouveau" || etat.contactMode === "modifier") {
-    return typographierHtml(`<div class="telephone-app${mobile ? " telephone-materiel" : ""}" data-ecran="${etat.ecran}">${formulaire}</div>`);
+  // « Mon numéro » : seul sur téléphone ; avec la place, à droite de la liste, comme un contact ouvert.
+  if (etat.numero && mobile) return typographierHtml(`<div class="telephone-app" data-ecran="numero">${monNumero}</div>`);
+  // Téléphone : la fiche ou le formulaire prend tout l’écran. Avec la place : la liste des contacts
+  // reste à gauche, la fiche (ou le formulaire) prend la place du clavier, à droite.
+  if (etat.contactMode && mobile) {
+    return typographierHtml(`<div class="telephone-app telephone-materiel" data-ecran="${etat.ecran}">${etat.contactMode === "fiche" ? fiche : formulaire}</div>`);
   }
-  if (etat.contactMode === "fiche") {
-    return typographierHtml(`<div class="telephone-app${mobile ? " telephone-materiel" : ""}" data-ecran="contact-fiche">${fiche}</div>`);
-  }
+  const cote = etat.numero ? `<div class="tel-cote">${monNumero}</div>`
+    : etat.contactMode ? `<div class="tel-cote">${etat.contactMode === "fiche" ? fiche : formulaire}</div>` : clavier;
   const panneaux = { recents, contacts, messagerie };
   const suspension = suspendu
     ? `<p class="notice">La ligne est suspendue sur l’appareil perdu. Le numéro ${echapper(formaterNumeroNA(numero))} reste le vôtre.</p>`
@@ -639,15 +649,15 @@ export function htmlPageTelephone({ segment = null, suite = [], numero = "", sus
   </div>`);
   }
   const onglets = segmenteHtml({ libelle: "Téléphone", onglets: ongletsTelephone({ nonLus }), actif: etat.onglet, panneauId: "panneau-telephone", variante: "canaux" });
-  return typographierHtml(`<div class="telephone-app" data-ecran="${etat.onglet}" data-clavier="${etat.clavier ? "ouvert" : "ferme"}">
+  return typographierHtml(`<div class="telephone-app" data-ecran="${etat.numero ? "numero" : etat.contactMode ? etat.ecran : etat.onglet}" data-clavier="${etat.clavier ? "ouvert" : "ferme"}">
     ${suspension}
     <div class="telephone-corps">
       <div class="telephone-principal">
-        <a class="tel-chip-numero" href="${ROUTE_TELEPHONE}/numero"><span class="tel-chip-icone">${iconeTelephone("info")}</span><span class="tel-chip-texte">Mon numéro</span><span class="tel-numero-ligne">${echapper(formaterNumeroNA(numero))}</span></a>
+        <div class="tel-chips"><a class="tel-chip-numero" href="${ROUTE_TELEPHONE}/numero"><span class="tel-chip-icone">${iconeTelephone("info")}</span><span class="tel-chip-texte">Mon numéro</span><span class="tel-numero-ligne">${echapper(formaterNumeroNA(numero))}</span></a><button type="button" class="tel-chip-numero tel-chip-audio" data-tester-audio data-etat-audio="inconnu" aria-describedby="tel-audio-aide"><span class="tel-chip-icone">${iconeTelephone("casque")}</span><span class="tel-chip-texte" data-etat-audio-texte>Tester l’audio</span></button><span class="sr-only" id="tel-audio-aide">Vérifie le micro et le casque avant d’appeler.</span></div>
         ${onglets}
         <div id="panneau-telephone" class="segmente-panneau tel-panneau" role="tabpanel" aria-labelledby="onglet-panneau-telephone-${etat.onglet}" tabindex="0">${panneaux[etat.onglet]}</div>
       </div>
-      ${clavier}
+      ${cote}
     </div>
     <div class="tel-fab-zone"><a class="tel-fab" href="${ROUTE_TELEPHONE}/clavier">${iconeTelephone("clavier")}<span>Clavier</span></a></div>
   </div>`);

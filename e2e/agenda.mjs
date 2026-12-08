@@ -87,7 +87,7 @@ for (const [largeur, hauteur] of [[1280, 900], [412, 915]]) {
   verifier(await page.locator("#agenda-fenetre #planifier-rencontre h2").count() === 0, `${titre} un seul titre dans la fenêtre`);
   await page.fill("#rdv-objet", "Rencontre de test agenda");
   await page.fill("#rdv-date", "2026-12-10");
-  await page.fill("#rdv-heure", "14:00");
+  await page.selectOption("#rdv-heure", "14:00");
   await page.locator("#planifier-rencontre button[type=submit]").click();
   await page.waitForSelector("#agenda-fenetre:not([open])", { state: "attached" });
   const nouvelle = page.locator(".agenda-rangee", { hasText: "Rencontre de test agenda" });
@@ -139,16 +139,17 @@ async function ouvrirAccueil(largeur, hauteur) {
   return { contexte, page };
 }
 {
-  const { contexte, page } = await ouvrirAccueil(1280, 800);
+  // 1280 × 640 : sans les cartes d’action, la semaine tient à 800 px de haut ; on teste un écran bas.
+  const { contexte, page } = await ouvrirAccueil(1280, 640);
   const total = await page.locator("#calendrier-apercu .calendrier-liste > li").count();
   const visibles = () => page.locator("#calendrier-apercu .calendrier-liste > li:visible").count();
   verifier(total >= 4, `accueil : toute la semaine est dans la carte (${total})`);
-  verifier(await visibles() < total, "accueil 1280 × 800 : seules les premières lignes tiennent sans défilement");
+  verifier(await visibles() < total, "accueil 1280 × 640 : seules les premières lignes tiennent sans défilement");
   const bouton = page.locator("#cal-plus");
   verifier(await bouton.isVisible(), "accueil : « Voir plus » apparaît");
   verifier(/^Voir plus \(\d+\)$/.test(await bouton.innerText()), "accueil : « Voir plus » dit combien il en reste");
   const basContenu = await page.evaluate(() => Math.max(...[...document.querySelector(".accueil-grille").children].map((el) => el.getBoundingClientRect().bottom)));
-  verifier(basContenu <= 800, `accueil : la page ne défile pas (${Math.round(basContenu)} px)`);
+  verifier(basContenu <= 640, `accueil : la page ne défile pas (${Math.round(basContenu)} px)`);
   await bouton.click();
   await page.waitForTimeout(150);
   verifier(await visibles() === total, "accueil : « Voir plus » déplie toute la semaine sur place");
