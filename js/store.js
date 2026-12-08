@@ -1562,6 +1562,44 @@ export function preparerRenouvellement(personnes, personneId, documentId, moment
   return { ok: true, demarche, rdv, personne };
 }
 
+/**
+ * Suggestions d’agenda : un rendez-vous repéré dans un courriel ou un texto (plus tard par une IA
+ * locale) attend la personne. Rien n’entre à l’agenda sans son « Ajouter ».
+ */
+export function suggererRendezVous(personnes, personneId, { source = "ia-locale", objet = "", date = "", heure = "", lieu = "", origine = null } = {}, moment = {}) {
+  const personne = trouverPersonne(personnes, personneId);
+  if (!personne) return { ok: false, erreur: "personne" };
+  if (!SOURCES_PROPOSITION[source] || source === "usager") return { ok: false, erreur: "source" };
+  const titre = texteCourt(objet, 120);
+  if (!titre || !/^\d{4}-\d{2}-\d{2}$/.test(String(date))) return { ok: false, erreur: "champs" };
+  if (!Array.isArray(personne.suggestionsAgenda)) personne.suggestionsAgenda = [];
+  // La même suggestion (même objet, même jour) ne revient pas deux fois.
+  const deja = personne.suggestionsAgenda.find((item) => item.objet === titre && item.date === date && item.statut === "en-attente");
+  if (deja) return { ok: true, suggestion: deja, deja: true };
+  const suggestion = { id: nouvelId("sugg"), source, objet: titre, date, heure: /^\d{2}:\d{2}$/.test(String(heure)) ? heure : "", lieu: texteCourt(lieu, 120), origine, statut: "en-attente", creeLe: moment.date || "" };
+  personne.suggestionsAgenda.push(suggestion);
+  return { ok: true, suggestion };
+}
+
+export function suggestionsAgendaEnAttente(personne) {
+  return (personne?.suggestionsAgenda || []).filter((item) => item.statut === "en-attente");
+}
+
+export function traiterSuggestionAgenda(personnes, personneId, suggestionId, decision) {
+  const personne = trouverPersonne(personnes, personneId);
+  const suggestion = personne?.suggestionsAgenda?.find((item) => item.id === suggestionId);
+  if (!suggestion || suggestion.statut !== "en-attente") return { ok: false, erreur: "suggestion" };
+  if (decision === "ecarter") {
+    suggestion.statut = "ecartee";
+    return { ok: true, suggestion };
+  }
+  if (decision !== "ajouter") return { ok: false, erreur: "decision" };
+  const resultat = ajouterRendezVous(personnes, personneId, { objet: suggestion.objet, date: suggestion.date, heure: suggestion.heure || "09:00", lieu: suggestion.lieu, organisme: suggestion.lieu || "", duree: 30 });
+  if (!resultat.ok) return resultat;
+  suggestion.statut = "ajoutee";
+  return { ok: true, suggestion, rdv: resultat.rdv };
+}
+
 export function ajouterRendezVous(personnes, personneId, champs) {
   const personne = trouverPersonne(personnes, personneId);
   if (!personne) return { ok: false, erreur: "personne" };

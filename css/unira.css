@@ -8711,3 +8711,9 @@ body:has(md-dialog[open])::after {
 @media (width < 30rem) {
   .affiner-groupe { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* Agenda : suggestions à vérifier (rendez-vous repérés), au-dessus de l’agenda. */
+.suggestions-agenda { margin-bottom: 1rem; }
+.suggestions-agenda h2 { margin: 0 0 0.5rem; font-size: 1.125rem; }
+.suggestion-agenda p { margin: 0; }
+.suggestion-agenda .actions { margin-top: 0.5rem; }

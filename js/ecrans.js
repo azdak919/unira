@@ -115,10 +115,32 @@ function champCourriel(libelle, valeur) {
  * Signature par défaut : le séparateur d’usage « -- » (tiret, tiret, espace), puis le nom,
  * l’adresse Unira et le numéro. Le minimum, en texte brut, que les logiciels de courriel reconnaissent.
  */
-export function signatureCourriel(personne) {
+// Le HTML retire le premier saut de ligne d’un <textarea> : on en ajoute un, pour que le corps garde
+// ses lignes vides du début (le curseur attend au-dessus de la signature).
+const SAUT_TEXTAREA = "\n";
+
+export function signatureParDefaut(personne) {
   const nom = [personne?.prenom, personne?.nom].filter(Boolean).join(" ");
-  const lignes = [nom, personne?.courriel, personne?.numero].filter(Boolean);
-  return lignes.length ? `-- \n${lignes.join("\n")}` : "";
+  return [nom, personne?.courriel, personne?.numero].filter(Boolean).join("\n");
+}
+
+/** La signature choisie (Signature du courriel), sinon celle par défaut ; vide = pas de signature. */
+export function signatureCourriel(personne) {
+  const corps = typeof personne?.signature === "string" ? personne.signature.trim() : signatureParDefaut(personne);
+  return corps ? `-- \n${corps}` : "";
+}
+
+function fenetreSignature(personne) {
+  const valeur = typeof personne?.signature === "string" ? personne.signature : signatureParDefaut(personne);
+  return `<dialog class="fenetre-modale" id="signature-fenetre" aria-labelledby="signature-titre">
+    <div class="fenetre-modale-entete"><button type="button" class="btn btn-icone" data-fermer-dialogue aria-label="Fermer"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button></div>
+    <form class="parcours-form" data-action="signature-courriel" novalidate ${SANS_GESTIONNAIRE}>
+      <h2 id="signature-titre">Signature</h2>
+      <p class="meta" id="signature-aide">Ajoutée sous tes courriels, après « -- ». Laisse vide pour ne pas signer.</p>
+      <div class="field"><label class="sr-only" for="signature-texte">Signature</label><textarea id="signature-texte" name="signature" rows="4" maxlength="300" aria-describedby="signature-aide" ${SANS_GESTIONNAIRE}>${echapper(valeur)}</textarea></div>
+      <div class="actions"><button type="button" class="btn btn-discret" data-signature-defaut>Revenir à la signature par défaut</button><button type="submit" class="btn primary">Enregistrer</button></div>
+    </form>
+  </dialog>`;
 }
 
 function avecSignature(texte, personne) {
@@ -212,7 +234,7 @@ function formulaireCourriel(personne, composition, courriel) {
     <input type="hidden" name="source" value="${echapper(valeurs.source)}">
     <div class="field field-ligne"><label for="destinataire">À</label><input id="destinataire" name="destinataire" type="text" inputmode="email" value="${echapper(valeurs.destinataire)}" placeholder="adresse@exemple" ${SANS_GESTIONNAIRE}></div>
     <div class="field field-ligne"><label for="objet">Objet</label><input id="objet" name="objet" value="${echapper(valeurs.objet)}" placeholder="Sujet du courriel" ${SANS_GESTIONNAIRE}></div>
-    <div class="field field-corps"><label class="sr-only" for="texte-courriel">Message</label><textarea id="texte-courriel" name="texte" maxlength="2000" placeholder="Écris ton courriel" ${SANS_GESTIONNAIRE}>${echapper(valeurs.texte)}</textarea><span class="field-error" id="erreur-courriel" hidden></span></div>
+    <div class="field field-corps"><label class="sr-only" for="texte-courriel">Message</label><textarea id="texte-courriel" name="texte" maxlength="2000" placeholder="Écris ton courriel" ${SANS_GESTIONNAIRE}>${SAUT_TEXTAREA}${echapper(valeurs.texte)}</textarea><span class="field-error" id="erreur-courriel" hidden></span></div>
     ${origine}
   </form>`;
 }
@@ -345,7 +367,7 @@ export function htmlCourriel(personne, etat) {
   // Grand écran (≥ 75 rem) : la même barre reste une colonne à gauche. Un seul code, un popover natif.
   const nomDossier = dossiers.find(([id]) => id === dossier)?.[1] || "Boîte de réception";
   return `<div class="courriel-app${lecture ? " est-lecture" : ""}">
-    <div class="courriel-barre" id="courriel-dossiers" popover${etat.gestion ? " data-garder-ouvert" : ""}><button type="button" class="btn primary" data-nouveau-courriel>Nouveau courriel</button><div class="courriel-filtres" role="group" aria-label="Dossiers">${boutons}${nouveauDossier}</div><p class="meta courriel-quota">${texteQuota(etat)}</p>${gestionDossier(personne, dossier, etat.gestion)}</div>
+    <div class="courriel-barre" id="courriel-dossiers" popover${etat.gestion ? " data-garder-ouvert" : ""}><button type="button" class="btn primary" data-nouveau-courriel>Nouveau courriel</button><div class="courriel-filtres" role="group" aria-label="Dossiers">${boutons}${nouveauDossier}</div><p class="meta courriel-quota">${texteQuota(etat)}</p><button type="button" class="btn btn-discret courriel-signature" data-ouvrir-dialogue="signature-fenetre" aria-haspopup="dialog">Signature</button>${gestionDossier(personne, dossier, etat.gestion)}</div>${fenetreSignature(personne)}
     <div class="courriel-corps">
       <div class="courriel-liste"><div class="courriel-recherche"><button type="button" class="courriel-menu" popovertarget="courriel-dossiers" aria-label="Ouvrir les dossiers" title="Dossiers">${symbole("menu")}</button><label class="sr-only" for="recherche-courriel">Rechercher un courriel</label><input id="recherche-courriel" type="search" value="${echapper(etat.recherche || "")}" placeholder="Rechercher" ${SANS_GESTIONNAIRE}><button type="button" class="courriel-ecrire" data-nouveau-courriel aria-label="Écrire un courriel" title="Écrire un courriel">${symbole("crayon")}</button></div><p class="courriel-dossier-titre">${echapper(nomDossier)}</p><ul aria-label="Courriels">${lignes || `<li><p class="empty-state">${vide}</p></li>`}</ul></div>
       <div class="courriel-lecture">${panneau}</div>
@@ -581,7 +603,7 @@ function redactionCourrielMateriel(personne, etat, choisi) {
     <div class="cm-champ"><label for="destinataire">À</label><input id="destinataire" name="destinataire" type="text" inputmode="email" value="${echapper(valeurs.destinataire)}" enterkeyhint="next" ${SANS_GESTIONNAIRE}></div>
     <div class="cm-champ"><label class="sr-only" for="objet">Objet</label><input id="objet" name="objet" value="${echapper(valeurs.objet)}" placeholder="Objet" enterkeyhint="next" ${SANS_GESTIONNAIRE}></div>
     ${origine}
-    <div class="cm-corps"><label class="sr-only" for="texte-courriel">Message</label><textarea id="texte-courriel" name="texte" maxlength="2000" placeholder="Écris ton courriel" ${SANS_GESTIONNAIRE}>${echapper(valeurs.texte)}</textarea><span class="field-error" id="erreur-courriel" hidden></span></div>
+    <div class="cm-corps"><label class="sr-only" for="texte-courriel">Message</label><textarea id="texte-courriel" name="texte" maxlength="2000" placeholder="Écris ton courriel" ${SANS_GESTIONNAIRE}>${SAUT_TEXTAREA}${echapper(valeurs.texte)}</textarea><span class="field-error" id="erreur-courriel" hidden></span></div>
   </form></div>`;
 }
 

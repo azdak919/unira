@@ -61,6 +61,8 @@ import {
   ajouterDemarche,
   ajouterEtapeDemarche,
   proposerSurDemarche,
+  suggestionsAgendaEnAttente,
+  traiterSuggestionAgenda,
   propositionsEnAttente,
   SOURCES_PROPOSITION,
   traiterPropositionDemarche,
@@ -2827,7 +2829,19 @@ function vueAgenda(role, cible) {
 }
 
 function vueAgendaMembre() {
-  return `${htmlDemandes(membreDemo(), "rendez-vous", icone)}${vueAgenda("membre", null)}`;
+  return `${htmlDemandes(membreDemo(), "rendez-vous", icone)}${htmlSuggestionsAgenda(membreDemo())}${vueAgenda("membre", null)}`;
+}
+
+// Suggestions à vérifier : un rendez-vous repéré (courriel, texto, assistant local). La personne décide.
+function htmlSuggestionsAgenda(personne) {
+  const liste = suggestionsAgendaEnAttente(personne);
+  if (!liste.length) return "";
+  const lignes = liste.map((item) => `<li class="suggestion-agenda">
+    <p><strong>${echapper(item.objet)}</strong> <span class="meta">${echapper(formaterMoment(item.date, item.heure || ""))}${item.lieu ? ` · ${echapper(item.lieu)}` : ""}</span></p>
+    <p class="meta">${echapper(SOURCES_PROPOSITION[item.source] || "Suggestion")}${item.origine?.objet ? ` : « ${echapper(item.origine.objet)} »` : ""}</p>
+    <div class="actions"><button type="button" class="btn primary" data-suggestion-agenda="${echapper(item.id)}" data-decision="ajouter">Ajouter à l’agenda</button><button type="button" class="btn" data-suggestion-agenda="${echapper(item.id)}" data-decision="ecarter">Ignorer</button></div>
+  </li>`).join("");
+  return `<section class="panel suggestions-agenda" aria-labelledby="suggestions-agenda-titre"><h2 id="suggestions-agenda-titre">Suggestions à vérifier</h2><ul class="liste-claire">${lignes}</ul></section>`;
 }
 
 function vueAgendaIntervenant(cible) {
@@ -4890,6 +4904,23 @@ function gererCalendrier(event) {
   if (event.target.closest("[data-cal-ajout]")) {
     if (!apercuCal.ajout) apercuCal = appliquerFiltreCalendrier(apercuCal, { type: "ajout" });
     afficher();
+    return true;
+  }
+  if (event.target.closest("[data-signature-defaut]")) {
+    const champ = document.getElementById("signature-texte");
+    const moi = membreDemo();
+    if (champ && moi) champ.value = [nomComplet(moi), moi.courriel, moi.numero].filter(Boolean).join("\n");
+    champ?.focus();
+    return true;
+  }
+  const suggestion = event.target.closest("[data-suggestion-agenda]");
+  if (suggestion) {
+    const resultat = traiterSuggestionAgenda(personnes, scenario.membreDemo, suggestion.dataset.suggestionAgenda, suggestion.dataset.decision);
+    if (resultat.ok) {
+      sauvegarder();
+      afficher();
+      toast(resultat.rdv ? "Ajouté à ton agenda." : "Suggestion ignorée.");
+    }
     return true;
   }
   const faite = event.target.closest("[data-proposition-faite]");
@@ -7004,6 +7035,15 @@ function onEnvoyer(event) {
       : (resultat.courriel.dossier === "envoyes" ? "Envoyés" : "Boîte de réception");
     afficher({ focus: "deplacer-cible" });
     toast(`Courriel déplacé dans « ${nom} ».`);
+    return;
+  }
+  if (form.dataset.action === "signature-courriel") {
+    const moi = membreDemo();
+    if (moi) moi.signature = String(donnees.get("signature") || "").replace(/\r/g, "").trim().slice(0, 300);
+    form.closest("dialog")?.close();
+    sauvegarder();
+    afficher();
+    toast(moi?.signature ? "Signature enregistrée." : "Plus de signature sous tes courriels.");
     return;
   }
   if (form.dataset.action === "revoir-etapes") {

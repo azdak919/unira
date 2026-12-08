@@ -652,6 +652,19 @@
       "adresse": "120, rue des Berges",
       "ville": "Québec",
       "codePostal": "G1R 4S7",
+      "suggestionsAgenda": [
+        {
+          "id": "sugg-demo-clsc",
+          "source": "ia-locale",
+          "objet": "Suivi au CLSC de la Haute-Ville",
+          "date": "2026-12-16",
+          "heure": "13:30",
+          "lieu": "CLSC de la Haute-Ville",
+          "origine": { "type": "texto", "objet": "Ton suivi est le mercredi 16 décembre à 13 h 30" },
+          "statut": "en-attente",
+          "creeLe": "2026-12-08"
+        }
+      ],
       "consentements": {
         "numerisation": true,
         "textos": true,
