@@ -2,12 +2,14 @@
    Remplace un <select> natif par md-outlined-select (Material Web 2.5),
    tout en gardant le select pour l’envoi du formulaire et l’absence de script. */
 
+import { chargerMaterialWebClassique } from "./bibliotheques.js";
+
 const IGNORES = new Set(["consentement-duree", "audio-micro", "audio-sortie"]);
 
 let pret = null;
 
 function charger() {
-  pret ??= import("../vendor/material-web/material-web.js").then(() => true, () => false);
+  pret ??= chargerMaterialWebClassique();
   return pret;
 }
 

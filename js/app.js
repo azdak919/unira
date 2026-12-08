@@ -173,7 +173,7 @@ import {
 import { catalogue211, preparerRepertoire211, sectionRepertoire211 } from "./repertoire-211.js";
 import { htmlAvis, htmlCompteSuspendu, htmlEtapeConfiance, htmlZoneCompte, pastilleCycle } from "./cycle-vie-ui.js";
 import { htmlAttestation, htmlAttestationResidence, renduAttestation, renduAttestationResidence, renduSpecimen } from "./specimens.js";
-import * as pdfjs from "../vendor/pdfjs/pdf.min.js";
+import { adresseDepuisJs, chargerAltchaClassique, chargerMaterialWebClassique, chargerPdfjsClassique } from "./bibliotheques.js";
 import {
   ajouterPieceIdentite,
   assurerConversations,
@@ -367,8 +367,16 @@ import {
 } from "./parcours-ui.js";
 import { SANS_GESTIONNAIRE, appliquerAuxChamps, appliquerAuDocument } from "./gestionnaires.js";
 
-pdfjs.GlobalWorkerOptions.workerSrc = new URL("../vendor/pdfjs/pdf.worker.min.js", import.meta.url).href;
-const POLICE_PDF = new URL("../vendor/pdfjs/standard_fonts/", import.meta.url).href;
+const POLICE_PDF = adresseDepuisJs("../vendor/pdfjs/standard_fonts/");
+let promessePdfjs = null;
+// PDF.js (visionneuse) : chargé au premier document PDF seulement, en script classique.
+function pdfjsPret() {
+  promessePdfjs ??= chargerPdfjsClassique().then((pdfjs) => {
+    pdfjs.GlobalWorkerOptions.workerSrc = adresseDepuisJs("../vendor/pdfjs/pdf.worker.min.js");
+    return pdfjs;
+  });
+  return promessePdfjs;
+}
 
 const VUES_MEMBRE = ["accueil", "messages", "papiers", "agenda", "parcours", "acces", "ressources", "support", "demarches", "actions"];
 const VUES_INTERVENANT = ["tableau", "personnes", "formulaires", "support", "parcours", "ressources"];
@@ -1308,7 +1316,7 @@ function telephoneMateriel() {
 let promesseMateriel = null;
 function chargerMateriel(surDemande = false) {
   if (!surDemande && !window.matchMedia(MEDIA_PETIT_ECRAN).matches) return Promise.resolve(false);
-  promesseMateriel ??= import("../vendor/material-web/material-web.js").then(() => true, () => false);
+  promesseMateriel ??= chargerMaterialWebClassique();
   return promesseMateriel;
 }
 
@@ -4181,7 +4189,7 @@ function chargerAltcha() {
       feuille.href = "/vendor/altcha/altcha.css";
       document.head.append(feuille);
     }
-    altchaCharge = import("../vendor/altcha/altcha.js").then(() => true, () => false);
+    altchaCharge = chargerAltchaClassique();
   }
   return altchaCharge;
 }
@@ -4410,6 +4418,7 @@ async function ouvrirPdf(url, titre, nomFichier) {
   try {
     if (pdfEtat.doc) await pdfEtat.doc.destroy().catch(() => {});
     const source = String(url).startsWith("data:") ? { data: octetsDataUrl(url) } : { url };
+    const pdfjs = await pdfjsPret();
     const tache = pdfjs.getDocument({
       ...source,
       standardFontDataUrl: POLICE_PDF,
@@ -7655,36 +7664,55 @@ function onSaisie(event) {
   if (typeof pos === "number") champ.setSelectionRange(pos, pos);
 }
 
-try {
-  const reponseScenario = await fetch(new URL("../data/scenario.json", import.meta.url));
-  if (!reponseScenario.ok) throw new Error("lecture");
-  scenario = ancrerScenario(await reponseScenario.json(), dateIsoLocale());
-  ancrerAffichage(scenario.aujourdhui);
-  // Navigateur : ce qu’une ancienne version aurait laissé dans localStorage part tout de suite.
-  if (!estAppliDocument()) effacerDonneesPoste(localStorage);
-  personnes = lirePersonnes(scenario, stockage);
-  // Une visite enregistrée avant le parcours le reçoit du scénario, sans perdre le reste.
-  for (const personne of personnes) {
-    const source = scenario.personnes.find((item) => item.id === personne.id);
-    if (!personne.parcours && source?.parcours) personne.parcours = structuredClone(source.parcours);
+// Scénario : d’abord celui intégré à la page (aucun fichier à télécharger), sinon data/scenario.json.
+async function lireScenario() {
+  const integre = document.getElementById("unira-scenario");
+  if (integre?.textContent?.trim()) {
+    try {
+      return JSON.parse(integre.textContent);
+    } catch {
+      // Bloc intégré illisible : on retombe sur le fichier.
+    }
   }
-  reglagesCycle = lireReglagesCycle();
-  evaluerCycle(true);
-  reglagesDemo = await chargerReglagesDemo(fetch);
-  appliquerBandeauReglage();
-  await chargerMateriel();
-  brancherAssistants(document);
-  brancherLieux(document);
-  brancherFeuilles(document, {
-    charger: () => chargerMateriel(true),
-    echec: () => toast("La fenêtre n’a pas pu s’ouvrir. Recharge la page."),
-  });
-  appliquerAuDocument(document);
+  const reponseScenario = await fetch(adresseDepuisJs("../data/scenario.json"));
+  if (!reponseScenario.ok) throw new Error("lecture");
+  return reponseScenario.json();
+}
+
+async function chargerScenarioEtDemarrer() {
   try {
-    demarrer();
+    scenario = ancrerScenario(await lireScenario(), dateIsoLocale());
+    ancrerAffichage(scenario.aujourdhui);
+    // Navigateur : ce qu’une ancienne version aurait laissé dans localStorage part tout de suite.
+    if (!estAppliDocument()) effacerDonneesPoste(localStorage);
+    personnes = lirePersonnes(scenario, stockage);
+    // Une visite enregistrée avant le parcours le reçoit du scénario, sans perdre le reste.
+    for (const personne of personnes) {
+      const source = scenario.personnes.find((item) => item.id === personne.id);
+      if (!personne.parcours && source?.parcours) personne.parcours = structuredClone(source.parcours);
+    }
+    reglagesCycle = lireReglagesCycle();
+    evaluerCycle(true);
+    reglagesDemo = await chargerReglagesDemo(fetch);
+    appliquerBandeauReglage();
+    await chargerMateriel();
+    brancherAssistants(document);
+    brancherLieux(document);
+    brancherFeuilles(document, {
+      charger: () => chargerMateriel(true),
+      echec: () => toast("La fenêtre n’a pas pu s’ouvrir. Recharge la page."),
+    });
+    appliquerAuDocument(document);
+    try {
+      demarrer();
+    } catch {
+      afficherErreurLecture();
+    }
   } catch {
     afficherErreurLecture();
   }
-} catch {
-  afficherErreurLecture();
 }
+
+// Lancé sans attendre (plus d’attente de premier niveau, incompatible avec un script classique).
+chargerScenarioEtDemarrer();
+

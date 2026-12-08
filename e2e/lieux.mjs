@@ -107,7 +107,7 @@ for (const [largeur, hauteur] of [[1280, 900], [412, 915]]) {
   const webgl = await page.evaluate(() => Boolean(document.createElement("canvas").getContext("webgl2") || document.createElement("canvas").getContext("webgl")));
   const etat = await etatCarte(page);
   verifier(webgl ? etat === "prete" : etat === "repli", `${largeur} px : la carte s’affiche (${etat}, WebGL ${webgl ? "oui" : "non"})`);
-  verifier(requetes.some((u) => u.includes("/vendor/maplibre-gl/maplibre-gl.mjs")), `${largeur} px : MapLibre chargé au clic seulement`);
+  verifier(requetes.some((u) => u.includes("/vendor/maplibre-gl/maplibre-classique.js")), `${largeur} px : MapLibre (version classique) chargé au clic seulement`);
   verifier(requetes.every((u) => u.startsWith(ORIGINE) || u.startsWith("data:") || u.startsWith("blob:")), `${largeur} px : aucune requête vers un tiers`);
   verifier((await page.locator("#lieu-fenetre .lieu-adresse").innerText()).includes("55, chemin Sainte-Foy"), `${largeur} px : l’adresse est écrite`);
   verifier(/Carte : 55, chemin Sainte-Foy/.test(await page.locator(".lieu-carte-cadre").getAttribute("aria-label")), `${largeur} px : texte de remplacement avec l’adresse`);

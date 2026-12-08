@@ -169,7 +169,10 @@ test("rien de lourd au chargement : la carte et la recherche sont importées au 
   assert.match(lieu, /import\("\.\/lieu-fenetre\.js"\)/);
   assert.match(lieu, /import\("\.\/lieu-recherche\.js"\)/);
   assert.match(fenetre, /import\("\.\/lieu-carte\.js"\)/);
-  assert.match(carte, /import\("\.\.\/vendor\/maplibre-gl\/maplibre-gl\.mjs"\)/);
+  // MapLibre est chargé au premier geste, en script classique (version classique générée).
+  assert.match(carte, /module \|\|= await chargerMaplibreClassique\(\)/);
+  assert.match(lire("js/bibliotheques.js"), /maplibre-classique\.js/);
+  assert.doesNotMatch(carte, /^import .*maplibre-gl\.mjs/m);
   assert.match(carte, /scrollZoom: false/);
   assert.match(carte, /cooperativeGestures: true/);
   assert.doesNotMatch(lire("index.html"), /maplibre/);

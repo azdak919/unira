@@ -38,6 +38,8 @@ function fichiersSources(dossier = RACINE) {
     const chemin = join(dossier, nom);
     const info = statSync(chemin);
     if (info.isDirectory()) sortie.push(...fichiersSources(chemin));
+    // Fichier généré (paquet classique intégré) : copie des sources déjà vérifiées.
+    else if (chemin.endsWith("functions/lib/paquet-integre.js")) continue;
     else if (EXTENSIONS.has(extname(nom))) sortie.push(chemin);
   }
   return sortie;
