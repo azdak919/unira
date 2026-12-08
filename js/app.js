@@ -1053,7 +1053,7 @@ function aVoirPapiers(personne) {
   const parties = [];
   if (enveloppes) parties.push(phraseEnveloppes(enveloppes));
   if (pieces) parties.push(pieces === 1 ? "1 pièce à renouveler" : `${pieces} pièces à renouveler`);
-  return { total: enveloppes + pieces, etiquette: parties.join(", ") };
+  return { total: enveloppes + pieces, enveloppes, pieces, etiquette: parties.join(", ") };
 }
 
 function banniereADecider(personne) {
@@ -3136,8 +3136,9 @@ function vuePapiers(role, sous, cible = null) {
   const base = role === "membre" ? "#/membre/papiers" : `#/intervenant/personnes/${cible?.id || ""}/papiers`;
   const bruts = role === "membre"
     ? [
-      ongletSegment("courrier", "Courrier", `${base}/courrier`, "courrier"),
-      ongletSegment("documents", "Coffre-fort", `${base}/documents`, "documents"),
+      // Le total du menu se retrouve ici, réparti par onglet : enveloppes au Courrier, pièces au Coffre-fort.
+      { ...ongletSegment("courrier", "Courrier", `${base}/courrier`, "courrier"), compteur: aVoirPapiers(membreDemo()).enveloppes, compteurLibelle: "à retirer" },
+      { ...ongletSegment("documents", "Coffre-fort", `${base}/documents`, "documents"), compteur: aVoirPapiers(membreDemo()).pieces, compteurLibelle: "à renouveler" },
       ongletSegment("formulaires", "Formulaires", `${base}/formulaires`, "demarches"),
     ]
     : [

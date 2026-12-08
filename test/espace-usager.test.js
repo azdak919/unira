@@ -78,3 +78,11 @@ test("côté usager, on pose une question en trois étapes, sans parler de bille
   assert.doesNotMatch(app, /id="nouvelle-demande"/);
   assert.doesNotMatch(formulaire, /billet</i);
 });
+
+test("Courrier et documents : le total du menu se répartit sur les onglets Courrier et Coffre-fort", () => {
+  const debut = app.indexOf("function vuePapiers(");
+  const vue = app.slice(debut, app.indexOf("\n}\n", debut));
+  assert.match(vue, /ongletSegment\("courrier"[^\n]*compteur: aVoirPapiers\(membreDemo\(\)\)\.enveloppes, compteurLibelle: "à retirer"/);
+  assert.match(vue, /ongletSegment\("documents"[^\n]*compteur: aVoirPapiers\(membreDemo\(\)\)\.pieces, compteurLibelle: "à renouveler"/);
+  assert.match(app, /return \{ total: enveloppes \+ pieces, enveloppes, pieces,/);
+});
