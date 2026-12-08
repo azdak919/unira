@@ -130,6 +130,9 @@ body {
 
 body[data-vue="membre"] { font-size: 1rem; }
 
+/* Barres de défilement : partout pareilles, fines et discrètes, sur une piste transparente. */
+* { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--foreground) 24%, transparent) transparent; }
+
 html, body, .admin-cadre, .admin-app {
   width: 100%;
   max-width: 100%;
@@ -2229,8 +2232,13 @@ html.dark .agenda-marque-rdv { background: var(--accent-foreground); }
   white-space: nowrap;
   color: var(--foreground);
 }
-/* « Virtuel » et « Virtuel possible » : bordure pointillée, pour les distinguer sans la couleur. */
-.mode-rencontre[data-mode^="virtuel"] { border-style: dashed; }
+/* Couleur par mode : prune pour « En personne », bleu pour le virtuel.
+   La bordure pointillée du virtuel le distingue aussi sans la couleur. */
+.mode-rencontre[data-mode="personne"] { border-color: #dcbdd5; background: var(--accent); color: var(--accent-foreground); }
+.mode-rencontre[data-mode^="virtuel"] { border-style: dashed; border-color: #8fb5e3; background: #e8f1fc; color: #1e3a72; }
+html.dark .mode-rencontre[data-mode="personne"] { border-color: #6b4a66; }
+html.dark .mode-rencontre[data-mode^="virtuel"] { border-color: #4f73a8; background: #1c2a40; color: #d3e3fa; }
+.modes-rencontre .pill { padding: 0 0.5rem; border: 1px solid transparent; font-size: 0.75rem; line-height: 1.5; }
 
 .calendrier-sous > * + *::before {
   content: "· ";
@@ -5318,7 +5326,26 @@ h3 > a.nom-lien {
 .outils-demo-corps.feuille-formulaire { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-areas: none; justify-items: stretch; gap: 0.75rem; min-width: min(20rem, 100%); }
 .outils-demo-corps > * { grid-area: auto; }
 .outils-demo-corps .vue-switch-feuille { margin: 0; }
-.outils-demo-corps .reglage { width: 100%; min-height: 3rem; text-align: left; }
+/* Les réglages de la fenêtre Affichage et démo : des rangées nettes, à l’ordinateur comme au téléphone. */
+.outils-demo-corps .reglage {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: 3rem;
+  padding: 0.5rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: var(--rayon-menu);
+  background: var(--card);
+  color: var(--foreground);
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+@media (hover: hover) and (pointer: fine) {
+  .outils-demo-corps .reglage:hover { background: var(--muted); }
+}
+.outils-demo-corps .reglage:focus-visible { outline: 3px solid var(--ring); outline-offset: 2px; }
 .outils-demo-corps .vue-switch { width: 100%; }
 .outils-demo-corps .vue-switch button { flex: 1 1 0; }
 .outils-demo-corps .lien-texte { min-height: 44px; }
@@ -7411,8 +7438,9 @@ html.dark .source a { color: var(--md-sys-color-primary); }
   align-items: center;
   padding-inline: calc(1rem + (2.75rem / 2) * (1 - 3.1416 / 4));
 }
-#admin-main .msg-fil .bulle.bulle-vocale.entrante a.bulle-vocale-ecouter:link,
-#admin-main .msg-fil .bulle.bulle-vocale.entrante a.bulle-vocale-ecouter:visited {
+/* « Écouter » reste lisible (blanc sur prune) à l’ordinateur comme au téléphone. */
+#admin-main .bulle.bulle-vocale.entrante a.bulle-vocale-ecouter:link,
+#admin-main .bulle.bulle-vocale.entrante a.bulle-vocale-ecouter:visited {
   color: var(--md-sys-color-on-primary, #fff);
 }
 @media (hover: hover) {
@@ -7422,10 +7450,14 @@ html.dark .source a { color: var(--md-sys-color-primary); }
 
 /* Accès par module : carte d’un intervenant, liste des modules, journal des accès. */
 .acces-haut { display: flex; justify-content: flex-end; margin: 0 0 0.5rem; }
+.acces-titre { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; margin: 0 0 0.75rem; }
+.acces-titre h2 { margin: 0; }
 
+.acces-titre .lien-journal,
 .acces-haut .lien-journal,
 .lien-journal-acces { gap: 0.5rem; }
 
+.acces-titre .lien-journal svg,
 .acces-haut .lien-journal svg,
 .lien-journal-acces svg { width: 1.25rem; height: 1.25rem; flex: none; }
 
@@ -8431,7 +8463,7 @@ body[data-vue="fermee"] [data-compte-relais="#quitter"] { display: none; }
 .tel-numero-ligne { font-variant-numeric: tabular-nums; }
 span.tel-numero-ligne { display: block; }
 /* Séparateur entre la liste et le clavier : barre de défilement discrète. */
-body[data-ecran="messages"] .telephone-principal { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--foreground) 18%, transparent) transparent; }
+
 
 /* Barre de gauche, ordinateur : tous les modules, séparateur discret entre principaux et secondaires. */
 .nav-tout, .nav-replie { display: contents; }

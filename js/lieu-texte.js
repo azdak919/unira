@@ -61,10 +61,11 @@ export function pastillesModeRencontre(evenement) {
 const echapperAttr = (texte) => String(texte).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
 /** Les pastilles de mode, groupées ; chaîne vide s’il n’y en a pas. */
-export function htmlModeRencontre(evenement) {
+export function htmlModeRencontre(evenement, { statut = "" } = {}) {
   const pastilles = pastillesModeRencontre(evenement);
-  if (!pastilles.length) return "";
+  if (!pastilles.length && !statut) return "";
+  // `statut` : une pastille déjà composée (« À confirmer »…), rangée avec les autres.
   return `<span class="modes-rencontre">${pastilles
     .map(([id, libelle]) => `<span class="mode-rencontre" data-mode="${echapperAttr(id)}">${echapperAttr(libelle)}</span>`)
-    .join("")}</span>`;
+    .join("")}${statut}</span>`;
 }

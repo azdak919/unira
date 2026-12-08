@@ -151,41 +151,26 @@ function titreGroupe(iso, aujourdhui) {
   return { principal: complet.charAt(0).toLocaleUpperCase("fr-CA") + complet.slice(1), date: "" };
 }
 
-// Vue ouverte : l’adresse est déjà sous le titre. On ne répète que ce qu’elle ne dit pas
-// (l’organisme s’il n’est pas dans l’adresse, le service).
-function metaDetail(rdv, lieu) {
-  const adresse = String(lieu || "").toLocaleLowerCase("fr-CA");
-  return [rdv.organisme, rdv.service]
-    .map((valeur) => String(valeur || "").trim())
-    .filter((valeur) => valeur && !adresse.includes(valeur.toLocaleLowerCase("fr-CA")))
-    .filter((valeur, i, liste) => liste.indexOf(valeur) === i)
-    .join(" · ");
-}
-
-function ligneRendezVous(rdv, aujourdhui, ouvert) {
+function ligneRendezVous(rdv, aujourdhui) {
   const heure = rdv.heure ? formaterHeure(rdv.heure) : "";
   // L’adresse complète, sur une ligne qui peut passer à la ligne (jamais tronquée).
   const lieu = ouEvenement(rdv);
-  const mode = htmlModeRencontre(rdv);
   const passe = rdv.date < aujourdhui ? " passe" : "";
   const destination = destinationRendezVous(rdv);
-  const attrs = destination.jour
-    ? ` data-cal-ouvrir="${echapper(destination.jour)}" data-cal-event="${echapper(destination.evenement || "")}"`
+  // Toucher la ligne ouvre le rendez-vous (sa fiche) sur place ; le courrier et les documents mènent à leur page.
+  const cible = destination.jour
+    ? ` data-cal-fiche="${echapper(rdv.id)}" data-cal-href="${echapper(destination.href)}"`
+    : ` data-cal-href="${echapper(destination.href)}"`;
+  const statut = STATUTS[rdv.statut]
+    ? `<span class="pill ${rdv.statut === "confirme" ? "pill-repondue" : "pill-recue"}">${echapper(STATUTS[rdv.statut])}</span>`
     : "";
-  const statut = STATUTS[rdv.statut] || "";
-  const detail = ouvert
-    ? `<div class="calendrier-detail" id="cal-detail-${echapper(rdv.id)}">
-        <p class="calendrier-meta"><span>${echapper(metaDetail(rdv, lieu))}</span>${statut ? `<span class="pill ${rdv.statut === "confirme" ? "pill-repondue" : "pill-recue"}">${echapper(statut)}</span>` : ""}</p>
-        <p><a href="${echapper(destination.href)}"${attrs}>${echapper(destination.libelle)}</a></p>
-      </div>`
-    : "";
+  const pastilles = rdv.type === "echeance" ? "" : htmlModeRencontre(rdv, { statut });
   return `<li>
-    <button type="button" class="calendrier-rdv${passe}" id="cal-rdv-${echapper(rdv.id)}" data-cal-detail="${echapper(rdv.id)}" aria-expanded="${ouvert ? "true" : "false"}"${ouvert ? ` aria-controls="cal-detail-${echapper(rdv.id)}"` : ""}>
+    <button type="button" class="calendrier-rdv${passe}" id="cal-rdv-${echapper(rdv.id)}"${cible} aria-haspopup="${destination.jour ? "dialog" : "false"}">
       <span class="calendrier-objet">${echapper(rdv.objet)}</span>
       ${heure ? `<span class="calendrier-heure">${echapper(heure)}</span>` : `<span class="calendrier-heure"></span>`}
-      <span class="calendrier-sous">${rdv.type === "echeance" ? `<span class="calendrier-genre"><span class="calendrier-marque calendrier-marque-echeance" aria-hidden="true"></span>Échéance</span>` : ""}${lieu ? `<span class="calendrier-lieu">${echapper(lieu)}</span>` : ""}</span>${mode}
+      <span class="calendrier-sous">${rdv.type === "echeance" ? `<span class="calendrier-genre"><span class="calendrier-marque calendrier-marque-echeance" aria-hidden="true"></span>Échéance</span>` : ""}${lieu ? `<span class="calendrier-lieu">${echapper(lieu)}</span>` : ""}</span>${pastilles}
     </button>
-    ${detail}
   </li>`;
 }
 
@@ -244,7 +229,7 @@ export function htmlCalendrierApercu({ rendezvous, evenements, aujourdhui, etat,
   }
   const blocs = groupes.map(({ date, elements: duJour }) => {
     const titre = titreGroupe(date, aujourdhui);
-    return `<li class="calendrier-groupe" data-cal-groupe="${echapper(date)}"><h3 class="calendrier-groupe-titre">${echapper(titre.principal)}${titre.date ? ` <span>${echapper(titre.date)}</span>` : ""}</h3><ul class="calendrier-liste">${duJour.map((rdv) => ligneRendezVous(rdv, aujourdhui, courant.detail === rdv.id)).join("")}</ul></li>`;
+    return `<li class="calendrier-groupe" data-cal-groupe="${echapper(date)}"><h3 class="calendrier-groupe-titre">${echapper(titre.principal)}${titre.date ? ` <span>${echapper(titre.date)}</span>` : ""}</h3><ul class="calendrier-liste">${duJour.map((rdv) => ligneRendezVous(rdv, aujourdhui)).join("")}</ul></li>`;
   }).join("");
   // « Voir plus » : affiché par ajusterApercu() seulement quand des lignes sont cachées.
   const plus = liste.length > NOMBRE_APERCU

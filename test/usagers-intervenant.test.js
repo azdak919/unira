@@ -35,7 +35,8 @@ test("créer un usager l’ajoute et le rend sélectionnable", () => {
   assert.equal(cree.personne.prenom, "Lina");
   assert.equal(cree.personne.nom, "Gagnon");
   assert.equal(cree.personne.telephone, "");
-  assert.equal(cree.personne.courriel, "");
+  // Chaque usager reçoit son adresse Unira (prenom.nom@unira.ca, .1 pour un homonyme).
+  assert.equal(cree.personne.courriel, "lina.gagnon@unira.ca");
   assert.equal(cree.personne.noteAccueil, "");
   assert.equal(cree.personne.ajoutDemo, true);
   assert.deepEqual(cree.personne.courriels, []);
@@ -47,7 +48,8 @@ test("créer un usager l’ajoute et le rend sélectionnable", () => {
     contact: "noam@exemple.qc",
   });
   assert.equal(courriel.ok, true);
-  assert.equal(courriel.personne.courriel, "");
+  // L’adresse personnelle donnée en contact n’est pas gardée : seule l’adresse Unira l’est.
+  assert.equal(courriel.personne.courriel, "noam.roy@unira.ca");
   assert.equal(courriel.personne.telephone, "");
   assert.notEqual(courriel.personne.id, cree.personne.id);
 

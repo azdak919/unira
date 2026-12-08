@@ -112,7 +112,7 @@ for (const [largeur, hauteur] of [[1280, 900], [412, 915]]) {
   verifier((await page.locator("#lieu-fenetre .lieu-adresse").innerText()).includes("55, chemin Sainte-Foy"), `${largeur} px : l’adresse est écrite`);
   verifier(/Carte : 55, chemin Sainte-Foy/.test(await page.locator(".lieu-carte-cadre").getAttribute("aria-label")), `${largeur} px : texte de remplacement avec l’adresse`);
   const href = await page.locator("#lieu-itineraire").getAttribute("href");
-  verifier(largeur < 600 ? /^geo:|maps\.apple\.com|openstreetmap\.org/.test(href) : href.startsWith("https://www.openstreetmap.org/directions?route=%3B46.80608%2C-71.22787"), `${largeur} px : « Itinéraire » vise le lieu (${href.slice(0, 60)})`);
+  verifier(largeur < 600 ? /^geo:|maps\.apple\.com|google\.com\/maps\/dir/.test(href) : href.startsWith("https://www.google.com/maps/dir/?api=1&destination=46.80608%2C-71.22787"), `${largeur} px : « Itinéraire » vise le lieu (${href.slice(0, 60)})`);
   if (etat === "prete") {
     verifier(/OpenStreetMap/.test(await page.locator("#lieu-carte .maplibregl-ctrl-attrib").innerText()), `${largeur} px : attribution OpenStreetMap visible`);
     const zoomAvant = await page.evaluate(() => document.querySelector("#lieu-carte canvas").getAttribute("tabindex"));

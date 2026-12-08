@@ -51,7 +51,10 @@ export function lienItineraire({ adresse = "", nom = "", lat = null, lon = null 
   const texte = encodeURIComponent(adresse || nom);
   if (/Android/i.test(agent)) return coords ? `geo:${a},${o}?q=${a},${o}(${encodeURIComponent(nom || adresse)})` : `geo:0,0?q=${texte}`;
   if (/iPhone|iPad|iPod/i.test(agent)) return coords ? `https://maps.apple.com/?daddr=${a},${o}&q=${encodeURIComponent(nom || adresse)}` : `https://maps.apple.com/?daddr=${texte}`;
-  return coords ? `https://www.openstreetmap.org/directions?route=%3B${a}%2C${o}#map=17/${a}/${o}` : `https://www.openstreetmap.org/search?query=${texte}`;
+  // Ordinateur : Google Maps, que les gens connaissent ; il trace l’itinéraire depuis leur position.
+  return coords
+    ? `https://www.google.com/maps/dir/?api=1&destination=${a}%2C${o}`
+    : `https://www.google.com/maps/dir/?api=1&destination=${texte}`;
 }
 
 /** Le bouton qui ouvre la carte par-dessus la page. Rien n’est chargé avant le clic. */

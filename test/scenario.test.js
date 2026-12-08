@@ -337,7 +337,7 @@ test("l’agenda réunit les rendez-vous et les échéances, et suit un report",
 });
 
 test("une adresse de courriel se coupe après @ ou un point", () => {
-  const html = formaterAdresse("jean-marc.pelletier@membres.exemple");
+  const html = formaterAdresse("jean-marc.pelletier@unira.ca");
   assert.match(html, /@<wbr>/);
   assert.match(html, /\.<wbr>/);
   assert.equal(html.includes("-"), false);
@@ -547,4 +547,18 @@ test("la mini-liste reste discrète et donne le téléphone, et l’écran se ca
   assert.doesNotMatch(texte, /formaterArgent/);
   assert.doesNotMatch(app, /listeRendezVousMembre/);
   assert.doesNotMatch(app, /équipe de soins/);
+});
+
+test("adresse Unira : prenom.nom@unira.ca ; un homonyme reçoit .1, puis .2 (comme à l’Université Laval)", async () => {
+  const { adresseUnira, ajouterUsager } = await import("../js/store.js");
+  assert.equal(adresseUnira("Éloïse", "St-Pierre", []), "eloise.st-pierre@unira.ca");
+  assert.equal(adresseUnira("Marc André", "D’Amours", []), "marc-andre.d-amours@unira.ca");
+  const personnes = [];
+  assert.equal(ajouterUsager(personnes, { prenom: "Mathieu", nom: "Bérubé", organisme: "X" }).personne.courriel, "mathieu.berube@unira.ca");
+  assert.equal(ajouterUsager(personnes, { prenom: "Mathieu", nom: "Bérubé", organisme: "X" }).personne.courriel, "mathieu.berube.1@unira.ca");
+  assert.equal(ajouterUsager(personnes, { prenom: "Mathieu", nom: "Berube", organisme: "X" }).personne.courriel, "mathieu.berube.2@unira.ca");
+  // La démo : le Mathieu Bérubé existant garde son adresse ; un homonyme ajouté prend .1.
+  const demo = personnesInitiales(scenario);
+  assert.equal(demo.find((p) => p.id === "mathieu").courriel, "mathieu.berube@unira.ca");
+  assert.equal(adresseUnira("Mathieu", "Bérubé", demo), "mathieu.berube.1@unira.ca");
 });

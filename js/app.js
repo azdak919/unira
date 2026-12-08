@@ -939,10 +939,10 @@ function vueAccesMembre(personne) {
   const comptes = classerAcces(personne);
   const repartition = repartirExpires(personne);
   const actifs = [...comptes.actifs.map((acces) => carteAcces(acces, personne, "membre")), ...repartition.expires.map((e) => htmlCartePassee(e.acces, "", e.modules.length ? e.modules : null))].join("");
-  const quiVoit = `<section class="section acces-section" id="qui-voit-quoi-resume"><h2>Qui voit quoi</h2><div class="pile acces-liste cartes-maconnerie">${actifs || `<p class="empty-state">Aucun accès en cours.</p>`}</div>${actifs ? barreRetrait() : ""}</section>`;
+  // Le Journal se range sur la ligne du titre : pas de rangée vide au-dessus.
+  const quiVoit = `<section class="section acces-section" id="qui-voit-quoi-resume"><div class="acces-titre"><h2>Qui voit quoi</h2><a class="btn lien-journal" href="#/membre/acces/journal">${icone("journal")}<span>Journal</span></a></div><div class="pile acces-liste cartes-maconnerie">${actifs || `<p class="empty-state">Aucun accès en cours.</p>`}</div>${actifs ? barreRetrait() : ""}</section>`;
   const passes = comptes.inactifs.map((acces) => carteAcces(acces, personne, "membre")).join("");
-  const principal = `<nav class="acces-haut" aria-label="Accès"><a class="btn lien-journal" href="#/membre/acces/journal">${icone("journal")}<span>Journal</span></a></nav>
-    ${quiVoit}`;
+  const principal = quiVoit;
   return pageDuo("acces-page", principal, `${blocAideGenerale(personne)}
     ${panneauPreferences(personne)}
     <details class="panel replie plus-reglages"${route.sous === "consentements" ? " open" : ""}>
@@ -2753,7 +2753,8 @@ function ajusterCalendrierAccueil() {
 }
 
 function routeAgenda(route = lireRoute()) {
-  if (route.role === "membre" && route.vue === "agenda") return "membre";
+  // L’accueil ouvre aussi la fiche d’un rendez-vous de son calendrier.
+  if (route.role === "membre" && (route.vue === "agenda" || route.vue === "accueil")) return "membre";
   if (route.role === "intervenant" && route.vue === "personnes" && route.sous === "agenda") return "intervenant";
   return "";
 }
@@ -4677,11 +4678,13 @@ function gererCalendrier(event) {
     afficher({ focus: cible });
     return true;
   }
-  const detail = event.target.closest("[data-cal-detail]");
-  if (detail) {
-    const idDetail = detail.dataset.calDetail;
-    apercuCal = appliquerFiltreCalendrier(apercuCal, { type: "detail", id: idDetail });
-    afficher({ focus: apercuCal.detail ? `cal-detail-${idDetail}` : `cal-rdv-${idDetail}` });
+  // Accueil : toucher un rendez-vous l’ouvre sur place (la fiche de l’agenda, en fenêtre) ;
+  // le courrier et les documents mènent à leur page.
+  const ligneCal = event.target.closest("[data-cal-fiche], [data-cal-href]");
+  if (ligneCal) {
+    const id = ligneCal.dataset.calFiche;
+    if (id && evenementsVisibles("membre").some((item) => item.id === id)) ouvrirFenetreAgenda({ type: "evenement", id });
+    else if (ligneCal.dataset.calHref) location.hash = ligneCal.dataset.calHref;
     return true;
   }
   const plusApercu = event.target.closest("[data-apercu-plus]");
@@ -7428,7 +7431,9 @@ function demarrer() {
     // Fermée après un envoi : afficher() a déjà placé le focus.
     if (!fenetre) return;
     // La ligne d’où l’on venait a pu être redessinée : le focus y revient quand même.
-    const retour = fenetre?.type === "evenement" ? document.getElementById(idRangee({ id: fenetre.id })) : document.querySelector("#admin-main [data-agenda-planifier]");
+    const retour = fenetre?.type === "evenement"
+      ? document.getElementById(idRangee({ id: fenetre.id })) || document.getElementById(`cal-rdv-${fenetre.id}`)
+      : document.querySelector("#admin-main [data-agenda-planifier]");
     if (retour && !retour.contains(document.activeElement)) retour.focus({ preventScroll: true });
   });
   document.body.addEventListener("change", onChangement);
