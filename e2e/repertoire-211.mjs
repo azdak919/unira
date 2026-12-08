@@ -98,11 +98,12 @@ for (const [largeur, hauteur, theme] of [[1280, 900, "light"], [412, 915, "dark"
   verifier(/appelle avant d’y aller/.test(await page.locator(".repertoire-211").textContent()), `${etiquette} : texte usager tutoyé`);
 
   // Puces : une ligne, défilement horizontal, « Tout » d’abord, catégories des données.
-  const puces = await page.locator("md-filter-chip").evaluateAll((l) => l.map((p) => p.getAttribute("label")));
+  const puces = await page.locator("md-filter-chip[data-categorie]").evaluateAll((l) => l.map((p) => p.getAttribute("label")));
   verifier(JSON.stringify(puces) === JSON.stringify(["Tout", ...CATEGORIES.slice().sort((a, b) => a.localeCompare(b, "fr"))]), `${etiquette} : puces ${puces.join(" / ")}`);
-  const tops = await page.locator("md-filter-chip").evaluateAll((l) => new Set(l.map((p) => Math.round(p.getBoundingClientRect().top))).size);
+  const tops = await page.locator("md-filter-chip[data-categorie]").evaluateAll((l) => new Set(l.map((p) => Math.round(p.getBoundingClientRect().top))).size);
   verifier(tops === 1, `${etiquette} : les puces tiennent sur une seule ligne`);
-  verifier(await page.locator("md-filter-chip[selected]").count() === 1, `${etiquette} : « Tout » est choisi`);
+  verifier(await page.locator("md-filter-chip[data-categorie][selected]").count() === 1, `${etiquette} : « Tout » est choisi`);
+  verifier(await page.locator(".ressources-affiner:not([open]) md-filter-chip[data-precis]").count() >= 1, `${etiquette} : « Affiner » existe, replié, avec des filtres lus dans les fiches`);
 
   await page.click("[data-plus-211]");
   verifier(await OUTPUT(page).count() === 24, `${etiquette} : Voir plus ajoute des fiches`);
@@ -119,7 +120,7 @@ for (const [largeur, hauteur, theme] of [[1280, 900, "light"], [412, 915, "dark"
   await page.waitForTimeout(150);
   verifier(await OUTPUT(page).count() === 9, `${etiquette} : la puce Logement`);
   verifier(/^9 ressources : Logement$/.test((await page.locator("[data-compte-211]").textContent()).trim()), `${etiquette} : le compte suit le filtre`);
-  verifier(await page.locator("md-filter-chip[selected]").count() === 1, `${etiquette} : un seul choix à la fois`);
+  verifier(await page.locator("md-filter-chip[data-categorie][selected]").count() === 1, `${etiquette} : un seul choix à la fois`);
   await page.fill("#recherche-211", "zzz");
   verifier(await page.locator("[data-liste-211] .empty-state", { hasText: "Essaie un autre mot" }).count() === 1, `${etiquette} : message tutoyé quand rien ne correspond`);
   await page.fill("#recherche-211", "");

@@ -7586,7 +7586,7 @@ html.dark .source a { color: var(--md-sys-color-primary); }
 
 .alerte-journal svg { width: 1.25rem; height: 1.25rem; }
 
-@media (max-width: 30rem) {
+@media (width < 30rem) {
   .journal-ligne { grid-template-columns: auto minmax(0, 1fr); }
   .journal-quand { grid-column: 2; text-align: left; }
 }
@@ -8654,3 +8654,31 @@ body[data-vue="fermee"] #quitter-rapidement { display: none !important; }
 .tel-chip-audio[data-etat-audio="casque"] { border-color: var(--succes, #1b7a3d); }
 .tel-chip-audio[data-etat-audio="casque"] .tel-chip-icone { color: var(--succes, #1b7a3d); }
 .tel-chip-audio[data-etat-audio="aucun-micro"] { border-color: var(--danger, #b3261e); color: var(--danger, #b3261e); }
+
+/* Fenêtres Material (md-dialog) : leur voile interne reste sous l’en-tête et les barres collantes.
+   On le coupe et on assombrit toute la page sous la fenêtre (qui, elle, est dans la couche du dessus). */
+md-dialog { --md-sys-color-scrim: transparent; }
+body:has(md-dialog[open])::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 2147483000;
+  background: rgb(0 0 0 / 0.32);
+  pointer-events: none;
+  transition: opacity 150ms ease-out;
+  @starting-style { opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  body:has(md-dialog[open])::after { transition: none; }
+}
+
+/* Ressources : « Affiner » sous les catégories, par groupe (Repas, Quand, Accès, Pour qui). */
+.ressources-affiner { margin: 0.25rem 0 0.5rem; }
+.ressources-affiner > summary { display: inline-flex; align-items: center; gap: 0.5rem; min-height: 2.75rem; cursor: pointer; font-weight: 600; }
+.affiner-corps { display: grid; gap: 0.5rem; padding: 0.25rem 0 0.5rem; }
+.affiner-groupe { display: grid; grid-template-columns: 6rem minmax(0, 1fr); align-items: center; gap: 0.5rem; }
+.affiner-titre { margin: 0; font-size: 0.875rem; color: var(--muted-foreground); }
+.affiner-corps > .btn { justify-self: start; }
+@media (width < 30rem) {
+  .affiner-groupe { grid-template-columns: minmax(0, 1fr); }
+}

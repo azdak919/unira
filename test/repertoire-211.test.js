@@ -289,3 +289,23 @@ test("le serveur garde la liste des catégories d’une fiche", async () => {
 
   assert.deepEqual(lu.ressources[0].categories, ["Repas", "Logement"]);
 });
+
+test("Affiner : filtres lus dans les fiches (déjeuner, dîner, souper…), seulement s’ils existent", async () => {
+  const { filtrer211, filtresPrecisPresents, FILTRES_PRECIS_211 } = await import("../js/repertoire-211.js");
+  const fiches = [
+    { id: "a", nom: "Soupe populaire", categorie: "Repas", horaire: "Dîner lun-ven 11 h 30-13 h ; souper sam-dim 17 h", public: "Adultes", frais: "Gratuit" },
+    { id: "b", nom: "Café du matin", categorie: "Repas", horaire: "Petit-déjeuner lun-ven 7 h-9 h", public: "Familles et enfants" },
+    { id: "c", nom: "Comptoir", categorie: "Repas", horaire: "Dépannage alimentaire mar 9 h-midi, sur rendez-vous seulement", public: "Femmes" },
+  ];
+  const ids = filtresPrecisPresents(fiches).map((f) => f.id);
+  assert.ok(ids.includes("dejeuner") && ids.includes("diner") && ids.includes("souper") && ids.includes("depannage"));
+  assert.ok(!ids.includes("aines"), "aucune fiche pour aînés : pas de puce");
+  // « midi » dans des heures n’est pas un dîner.
+  assert.deepEqual(filtrer211(fiches, "", "", new Set(["diner"])).map((r) => r.id), ["a"]);
+  // Même groupe : OU ; groupes différents : ET.
+  assert.deepEqual(filtrer211(fiches, "", "", new Set(["dejeuner", "souper"])).map((r) => r.id), ["a", "b"]);
+  assert.deepEqual(filtrer211(fiches, "", "", new Set(["souper", "fin-semaine"])).map((r) => r.id), ["a"]);
+  assert.deepEqual(filtrer211(fiches, "", "", new Set(["depannage", "femmes"])).map((r) => r.id), ["c"]);
+  assert.equal(filtresPrecisPresents(fiches).find((f) => f.id === "souper").nombre, 1);
+  assert.ok(FILTRES_PRECIS_211.every((f) => f.motif instanceof RegExp && f.groupe && f.libelle));
+});
