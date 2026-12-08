@@ -7947,7 +7947,6 @@ md-dialog.feuille-materiel .feuille-formulaire .ligne-stade { align-items: flex-
 }
 
 .courrier-adresse .meta { min-width: 0; overflow-wrap: anywhere; }
-=======
 /* Largeur de lecture : toutes les listes et pages d’une seule colonne gardent la même largeur maximale. */
 :root { --largeur-lecture: 44rem; --largeur-tableau: 80rem; --largeur-formulaire: 32rem; }
 .colonne-lecture,
@@ -8034,7 +8033,6 @@ md-dialog.feuille-assistant { --md-dialog-container-min-width: min(28rem, calc(1
 .assistant-pied { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; flex-wrap: wrap; position: sticky; bottom: 0; padding: 0.75rem 0; background: var(--background); }
 .assistant-pied .btn { margin: 0; min-height: 3rem; }
 .assistant-pied-actions { display: flex; gap: 0.5rem; margin-left: auto; }
-=======
 /* Barre de gauche : le bouton Plus ouvre un menu Material opaque, ancré au bouton. */
 md-menu:not(:defined) { display: none; }
 .admin-nav .nav-plus { position: relative; width: 100%; border: 0; background: transparent; font-family: inherit; font-weight: 600; cursor: pointer; text-align: left; }

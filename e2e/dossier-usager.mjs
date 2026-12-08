@@ -165,7 +165,9 @@ for (const [largeur, theme] of [[1280, "light"], [1280, "dark"], [412, "light"],
   const { contexte, page } = await ouvrir(1280, "light", "intervenant/personnes/mathieu/agenda");
   const enregistre = (objet) => page.evaluate((texte) => [sessionStorage, localStorage].some((magasin) => Object.keys(magasin).some((cle) => (magasin.getItem(cle) || "").includes(texte))), objet);
   const planifier = async (objet, jour, detourner) => {
-    await page.locator("#planifier-replie summary").click();
+    // Planifier s’ouvre dans une fenêtre, depuis le bouton de l’agenda.
+    await page.locator("#admin-main [data-agenda-planifier]").first().click();
+    await page.waitForSelector("#planifier-rencontre", { state: "visible" });
     if (detourner) await page.locator("#planifier-rencontre input[name=personne]").evaluate((champ) => { champ.value = "alexis"; });
     await page.fill("#rdv-objet", objet);
     await page.fill("#rdv-date", jour);
