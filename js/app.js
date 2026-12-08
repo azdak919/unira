@@ -4420,11 +4420,11 @@ async function demanderVerificationEnvoi(form) {
 }
 
 function messageErreurCourriel(erreur) {
-  if (erreur === "adresse") return "Indiquez une adresse de courriel valide. Séparez les adresses par une virgule.";
+  if (erreur === "adresse") return "Indique une adresse de courriel valide. Sépare les adresses par une virgule.";
   if (erreur === "destinataires") return `Maximum ${QUOTA_DESTINATAIRES} destinataires par courriel.`;
-  if (erreur === "plafond") return `Limite du jour atteinte (${PLAFOND_ENVOIS} destinataires). Pour protéger votre adresse, les envois reprennent demain. Vous pouvez encore recevoir des courriels et écrire à votre intervenante.`;
-  if (erreur === "verification") return "Pour protéger votre adresse, confirmez cet envoi ci-dessous.";
-  return "Écrivez un objet et un message.";
+  if (erreur === "plafond") return `Limite du jour atteinte (${PLAFOND_ENVOIS} destinataires). Pour protéger ton adresse, les envois reprennent demain. Tu peux encore recevoir des courriels et écrire à ton intervenante.`;
+  if (erreur === "verification") return "Pour protéger ton adresse, confirme cet envoi ci-dessous.";
+  return "Écris un objet et un message.";
 }
 
 // Dans un navigateur (ordinateur public possible), rien de personnel ne reste après la session.
@@ -7224,7 +7224,7 @@ function onEnvoyer(event) {
   if (form.dataset.action === "texto-nouveau") {
     const texte = String(donnees.get("texte") || "");
     if (!texte.trim()) {
-      montrerErreur(form, "Écrivez un message.", "#texte-nouveau");
+      montrerErreur(form, "Écris un message.", "#texte-nouveau");
       return;
     }
     const prep = preparerConversation(personnes, scenario.membreDemo, {
@@ -7237,7 +7237,7 @@ function onEnvoyer(event) {
     }
     const resultat = envoyerMessageTexte(personnes, scenario.membreDemo, prep.conversation.id, texte, moment);
     if (!resultat.ok) {
-      montrerErreur(form, "Écrivez un message.", "#texte-nouveau");
+      montrerErreur(form, "Écris un message.", "#texte-nouveau");
       return;
     }
     texteUi.contactId = "";
@@ -7254,7 +7254,7 @@ function onEnvoyer(event) {
   if (form.dataset.action === "texto") {
     const resultat = envoyerMessageTexte(personnes, scenario.membreDemo, String(donnees.get("conversation") || ""), donnees.get("texte"), moment);
     if (!resultat.ok) {
-      montrerErreur(form, "Écrivez un message.", "#texte-message");
+      montrerErreur(form, "Écris un message.", "#texte-message");
       return;
     }
     sauvegarder();
@@ -7411,7 +7411,8 @@ function onEnvoyer(event) {
       de: route.role === "intervenant" ? "intervenant" : "membre",
     }, momentDemo(scenario));
     if (!resultat.ok) {
-      montrerErreur(form, resultat.erreur === "sujet" ? "Cochez un sujet." : "Écrivez votre message.");
+      const membre = route.role === "membre";
+      montrerErreur(form, resultat.erreur === "sujet" ? (membre ? "Choisis un sujet." : "Cochez un sujet.") : (membre ? "Écris ton message." : "Écrivez votre message."));
       return;
     }
     sauvegarder();

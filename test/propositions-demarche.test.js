@@ -20,6 +20,11 @@ test("l’usager demande de revoir les étapes : une proposition en attente, les
   assert.equal(propositionsEnAttente(d)[0].note, "Précision");
   assert.equal(traiterPropositionDemarche(personnes, "u1", "d1", r.proposition.id, "faite", moment).ok, true);
   assert.equal(propositionsEnAttente(d).length, 0);
+  // L’usager est avisé, avec un lien vers ses démarches.
+  const avis = personnes[0].courriels[0];
+  assert.equal(avis.expediteur, "avis@unira.ca");
+  assert.match(avis.texte, /L’équipe a revu les étapes de « Logement »/);
+  assert.equal(avis.lien.href, "#/membre/demarches");
 });
 
 test("prévu pour l’assistant local : mêmes propositions, source déclarée, rien d’appliqué sans l’équipe", () => {

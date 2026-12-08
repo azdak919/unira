@@ -1242,6 +1242,28 @@ export function traiterPropositionDemarche(personnes, personneId, demarcheId, pr
   if (!["faite", "ecartee"].includes(decision)) return { ok: false, erreur: "decision" };
   proposition.statut = decision;
   proposition.traiteeLe = moment.date || "";
+  // La boucle se ferme : l’usager qui a demandé reçoit un avis d’Unira, avec un lien vers ses démarches.
+  if (proposition.source === "usager" && decision === "faite") {
+    const texte = [`Bonjour ${personne.prenom || ""},`.replace(" ,", ","), `L’équipe a revu les étapes de « ${demarche.titre} ».`, "Tu peux les regarder dans Démarches."].join("\n\n");
+    if (!Array.isArray(personne.courriels)) personne.courriels = [];
+    personne.courriels.unshift({
+      id: nouvelId("courriel"),
+      dossier: "recus",
+      auteurNom: "Unira",
+      expediteur: "avis@unira.ca",
+      destinataire: personne.courriel || "",
+      objet: `Étapes revues : ${demarche.titre}`,
+      texte,
+      apercu: texte.replace(/\s+/g, " ").slice(0, 140),
+      date: moment.date || "",
+      heure: moment.heure || "00:00",
+      lu: false,
+      fil: nouvelId("fil"),
+      enReponseA: null,
+      pieces: [],
+      lien: { libelle: "Voir mes démarches", href: "#/membre/demarches" },
+    });
+  }
   return { ok: true, proposition };
 }
 
@@ -1402,6 +1424,8 @@ export function confirmerParCourriel(personnes, personneId, rdvId, moment, optio
   if (!contact) return { ok: false, erreur: "contact" };
   const envoi = ajouterCourriel(personnes, personneId, { destinataire: contact.courriel, ...courrielConfirmation(personne, rdv) }, moment, options);
   if (!envoi.ok) return envoi;
+  // Envoyé au nom de l’usager sans clic de sa part : la trace le dit, dans Envoyés.
+  if (options.auto === true && envoi.courriel) envoi.courriel.envoiAutomatique = true;
   rdv.statut = "confirme";
   rdv.confirmation = { moyen: "courriel", a: contact.courriel, nom: contact.nom, date: moment.date, heure: moment.heure, auto: options.auto === true };
   return { ok: true, rdv, contact, courriel: envoi.courriel };

@@ -185,7 +185,7 @@ function formulaireRappel(aujourdhui, ouvert, organisme) {
   return `<dialog class="fenetre-rappel" id="rappel-fenetre" aria-labelledby="rappel-titre">
   <div class="fenetre-rappel-entete"><h2 id="rappel-titre">Ajouter un rappel</h2><button type="button" class="btn btn-icone" data-fermer-rappel aria-label="Fermer">${ICONE_FERMER}</button></div>
   <form class="calendrier-ajout" id="rappel-accueil" data-action="rappel-accueil" novalidate ${SANS_GESTIONNAIRE}>
-    ${htmlCases({ nom: "categorie", legende: "Quoi ?", options: rappels })}
+    ${htmlCases({ nom: "categorie", legende: "Quoi ?", options: rappels, type: "radio" })}
     <div class="calendrier-ajout-ligne">
       ${htmlChampDate({ id: "rappel-date", nom: "date", valeur: aujourdhui, aujourdhui })}
       ${htmlChampHeure({ id: "rappel-heure", valeur: "10:00", libelle: "Heure" })}

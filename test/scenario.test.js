@@ -598,5 +598,6 @@ test("confirmer un rendez-vous : par courriel si l’organisme est dans les cont
   autres.find((p) => p.id === "mathieu").confirmationAuto = true;
   const faits = confirmerAutomatiquement(autres, "mathieu", moment);
   assert.ok(faits.length >= 1 && faits.every((f) => f.rdv.confirmation.auto === true));
+  assert.ok(faits.every((f) => f.courriel?.envoiAutomatique === true), "le courriel envoyé seul porte sa trace");
   assert.equal(autres.find((p) => p.id === "mathieu").rendezvous.find((r) => r.id === "rdv-identite").statut, "a-confirmer");
 });
