@@ -86,3 +86,10 @@ test("Courrier et documents : le total du menu se répartit sur les onglets Cour
   assert.match(vue, /ongletSegment\("documents"[^\n]*compteur: aVoirPapiers\(membreDemo\(\)\)\.pieces, compteurLibelle: "à renouveler"/);
   assert.match(app, /return \{ total: enveloppes \+ pieces, enveloppes, pieces,/);
 });
+
+test("Support : le compteur du menu compte exactement ce que la liste montre (pas le billet « Pour moi » d’un intervenant)", () => {
+  const debut = app.indexOf("function nombreBilletsOuverts(");
+  const corps = app.slice(debut, app.indexOf("\n}\n", debut));
+  assert.match(corps, /sourceBillets\(role\)\.filter\(\(\{ billet \}\) => billet\.statut !== "regle"\)\.length/);
+  assert.match(app, /if \(role === "membre" && billet\.pour === "moi"\) continue;/);
+});
