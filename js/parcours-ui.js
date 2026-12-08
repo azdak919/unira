@@ -457,7 +457,8 @@ export function htmlEchelle(retour, role = "membre") {
   const stades = STADES.map((item) => `<li><span class="parcours-legende-marque" data-stade="${item.id}" aria-hidden="true"></span><span><strong>${echapper(item.nom)}</strong> <span class="meta">${echapper(texteSens(item, role))}</span></span></li>`).join("");
   const domaines = DOMAINES.map((d) => `<li><strong>${echapper(d.nom)}</strong> <span class="meta">${echapper(d.couvre)}</span></li>`).join("");
   const sources = SOURCES.map((s) => `<li class="source"><p><strong>${echapper(s.titre)}</strong></p><p class="meta">${echapper(s.ref)} <a href="${echapper(s.lien)}" rel="noopener" target="_blank">Lire la source<span class="sr-only"> (nouvel onglet)</span></a></p><p>${echapper(s.apport)}</p></li>`).join("");
-  return `<div class="parcours-echelle">
+  // Demi-écran d’abord : l’échelle en une colonne ; avec la place, les domaines et les sources à côté.
+  return `<div class="parcours-echelle"><div class="page-duo"><div class="duo-principal">
     <p class="lede">L’échelle du parcours est propre à Unira et publiée sous licence libre (AGPL-3.0 ou version ultérieure), comme le reste du code. Elle s’inspire de travaux reconnus, cités ci-dessous, sans en copier les libellés.</p>
     <section class="panel"><h2>Cinq stades, en mots simples</h2><ol class="parcours-legende-liste">${stades}</ol>
       <p class="meta">Un stade décrit la situation du moment, pas la personne. Il n’y a ni note ni pourcentage, et on n’additionne jamais les domaines.</p></section>
@@ -466,9 +467,9 @@ export function htmlEchelle(retour, role = "membre") {
       <li>Un retour en arrière n’est pas un échec. Il reste dans la frise, sans couleur d’alerte.</li>
       <li>Aucun domaine n’en débloque un autre. Le logement, en particulier, ne dépend de rien (Logement d’abord).</li>
       <li>La personne choisit les domaines suivis et qui voit son parcours. Justice et consommation ne sont suivis que si elle les ajoute.</li>
-    </ul></section>
-    <section class="panel"><h2>Dix domaines de vie</h2><ul class="liste-claire">${domaines}</ul></section>
-    <section class="panel"><h2>Sources</h2><ul class="sources">${sources}</ul></section>
+    </ul></section></div>
+    <div class="duo-secondaire"><section class="panel"><h2>Dix domaines de vie</h2><ul class="liste-claire">${domaines}</ul></section>
+    <section class="panel"><h2>Sources</h2><ul class="sources">${sources}</ul></section></div></div>
     <p class="fil"><a href="${retour}">Retour au parcours</a></p>
   </div>`;
 }

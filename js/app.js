@@ -941,9 +941,9 @@ function vueAccesMembre(personne) {
   const actifs = [...comptes.actifs.map((acces) => carteAcces(acces, personne, "membre")), ...repartition.expires.map((e) => htmlCartePassee(e.acces, "", e.modules.length ? e.modules : null))].join("");
   const quiVoit = `<section class="section acces-section" id="qui-voit-quoi-resume"><h2>Qui voit quoi</h2><div class="pile acces-liste cartes-maconnerie">${actifs || `<p class="empty-state">Aucun accès en cours.</p>`}</div>${actifs ? barreRetrait() : ""}</section>`;
   const passes = comptes.inactifs.map((acces) => carteAcces(acces, personne, "membre")).join("");
-  return `<nav class="acces-haut" aria-label="Accès"><a class="btn lien-journal" href="#/membre/acces/journal">${icone("journal")}<span>Journal</span></a></nav>
-    ${quiVoit}
-    ${blocAideGenerale(personne)}
+  const principal = `<nav class="acces-haut" aria-label="Accès"><a class="btn lien-journal" href="#/membre/acces/journal">${icone("journal")}<span>Journal</span></a></nav>
+    ${quiVoit}`;
+  return pageDuo("acces-page", principal, `${blocAideGenerale(personne)}
     ${panneauPreferences(personne)}
     <details class="panel replie plus-reglages"${route.sous === "consentements" ? " open" : ""}>
       <summary>Plus de réglages</summary>
@@ -955,7 +955,7 @@ function vueAccesMembre(personne) {
         ${formulaireQuitter(personne)}
         ${htmlTraceConsentement(personne)}
       </div>
-    </details>`;
+    </details>`);
 }
 
 function vueJournalMembre(personne, intervenant) {
@@ -991,14 +991,18 @@ function vueAccesIntervenant(personne) {
   const expires = visibles(repartition.expires.map((e) => e.acces)).map((acces) => carteExpiree(acces, personne, repartition)).join("");
   const historique = visibles(repartition.historique.map((e) => e.acces)).map((acces) => ({ acces }));
   const passes = cartes(comptes.inactifs);
-  const corps = !enAttente && !actifs && !expires && !passes && !historique.length
-    ? `<p class="empty-state">Aucun accès pour le moment.</p>`
-    : `${enAttente ? sectionAcces("En attente", enAttente, "") : ""}
+  if (!enAttente && !actifs && !expires && !passes && !historique.length) {
+    return `<section class="panel acces-usager"><p class="empty-state">Aucun accès pour le moment.</p></section>`;
+  }
+  // Colonne principale : ce qui demande une action ou est en cours. À côté (ou dessous) : le passé.
+  const principal = `<section class="panel acces-usager">
+      ${enAttente ? sectionAcces("En attente", enAttente, "") : ""}
       ${actifs ? sectionAcces("En cours", actifs, "") : ""}
       ${expires ? sectionAcces("Expirés", expires, "", true) : ""}
-      ${passes ? `<details class="replie"><summary>Accès passés</summary><div class="replie-corps"><div class="pile acces-liste cartes-maconnerie">${passes}</div></div></details>` : ""}
-      ${htmlHistoriqueAcces(historique)}`;
-  return `<section class="panel acces-usager">${corps}</section>`;
+      ${!enAttente && !actifs && !expires ? `<p class="empty-state">Aucun accès en cours.</p>` : ""}
+    </section>`;
+  const passe = `${passes ? `<details class="replie"><summary>Accès passés</summary><div class="replie-corps"><div class="pile acces-liste cartes-maconnerie">${passes}</div></div></details>` : ""}${htmlHistoriqueAcces(historique)}`;
+  return pageDuo("acces-page", principal, passe ? `<section class="panel acces-passe">${passe}</section>` : "");
 }
 
 function sessionFermee() {
@@ -1283,16 +1287,16 @@ function vueDocumentsMembre(personne) {
     if (!liste.length) return "";
     return `<section class="doc-groupe" aria-labelledby="doc-groupe-${cle}"><h3 id="doc-groupe-${cle}">${echapper(titre)} <span class="meta">${liste.length}</span></h3><ul class="liste-docs">${liste.map((document) => carteDocument(personne, document)).join("")}</ul></section>`;
   }).join("");
-  return `<div class="coffre-page">
-    ${avisVerrou(personne)}
+  // Colonne principale : ce qui est à faire, puis les documents. À côté (ou dessous) : les outils.
+  const principal = `${avisVerrou(personne)}
     ${aFaire}
     <section class="section" aria-labelledby="coffre-docs-titre">
       <div class="coffre-entete"><h2 id="coffre-docs-titre">Mes documents <span class="meta">${documents.length}</span></h2></div>
-      <details class="panel replie" id="depot-replie"><summary>Ajouter un document</summary><div class="replie-corps">${formulaireDepot("membre")}</div></details>
       ${groupes || `<p class="empty-state">Pas encore de document.</p>`}
-    </section>
-    <details class="panel replie" id="identite-replie"${identiteUi.ouvert || identiteUi.jeton ? " open" : ""}><summary>Montrer une pièce d’identité par code QR</summary><div class="replie-corps">${htmlIdentite(identiteUi, Date.now())}</div></details>
-  </div>`;
+    </section>`;
+  const secondaire = `<details class="panel replie" id="depot-replie"><summary>Ajouter un document</summary><div class="replie-corps">${formulaireDepot("membre")}</div></details>
+    <details class="panel replie" id="identite-replie"${identiteUi.ouvert || identiteUi.jeton ? " open" : ""}><summary>Montrer une pièce d’identité par code QR</summary><div class="replie-corps">${htmlIdentite(identiteUi, Date.now())}</div></details>`;
+  return pageDuo("coffre-page", principal, secondaire);
 }
 
 function quandAppel(date) {
@@ -1443,6 +1447,13 @@ function lignePli(pli) {
   </li>`;
 }
 
+/** Demi-écran d’abord : la colonne principale, puis une colonne d’accompagnement qui se place à droite s’il y a la place. */
+function pageDuo(classe, principal, secondaire, { largeSeulement = false } = {}) {
+  if (!secondaire) return `<div class="${classe}">${principal}</div>`;
+  // largeSeulement : la colonne d’appoint n’a de sens qu’à côté (un aperçu) ; plus étroit, elle se retire.
+  return `<div class="page-duo ${classe}"><div class="duo-principal">${principal}</div><div class="duo-secondaire${largeSeulement ? " duo-large-seulement" : ""}">${secondaire}</div></div>`;
+}
+
 function vueCourrierMembre(personne) {
   const nombre = enveloppesARetirer(personne).length;
   const rappel = dateRappelDomiciliation(personne.domiciliation?.echeance);
@@ -1451,8 +1462,7 @@ function vueCourrierMembre(personne) {
     .map(lignePli).join("");
   const ouvre = personne.consentements.ouvrirCourrier;
   const protection = personne.domiciliation?.protection ? " checked" : "";
-  return `<div class="courrier-page">
-    <section class="panel courrier-comptoir" aria-labelledby="courrier-comptoir-titre">
+  const principal = `<section class="panel courrier-comptoir" aria-labelledby="courrier-comptoir-titre">
       <div>
         <p class="etiquette">${echapper(aLOrganismeCourrier({ capitale: true }))}</p>
         <h2 id="courrier-comptoir-titre" class="fait-valeur">${phraseEnveloppes(nombre)}</h2>
@@ -1463,9 +1473,8 @@ function vueCourrierMembre(personne) {
     <section class="section" aria-labelledby="courrier-plis-titre">
       <h2 id="courrier-plis-titre">Mes enveloppes</h2>
       ${plis ? `<ul class="liste-plis">${plis}</ul>` : `<p class="empty-state">Pas de courrier pour l’instant.</p>`}
-    </section>
-
-    <section class="section" aria-labelledby="courrier-adresse-titre">
+    </section>`;
+  const secondaire = `<section class="section" aria-labelledby="courrier-adresse-titre">
       <h2 id="courrier-adresse-titre">Mon adresse postale</h2>
       <div class="panel courrier-adresse">
         <p class="adresse-bloc">${carteAdresse(personne)}</p>
@@ -1489,8 +1498,8 @@ function vueCourrierMembre(personne) {
         <label class="ligne-choix choix-protection"><input type="checkbox" data-protection${protection}> <span><strong>Mode protection</strong></span></label>
         <details class="replie courrier-procuration"><summary>Quelqu’un d’autre peut récupérer mon courrier</summary><div class="replie-corps">${blocProcuration(personne)}</div></details>
       </div>
-    </section>
-  </div>`;
+    </section>`;
+  return pageDuo("courrier-page", principal, secondaire);
 }
 
 function vueTextos(personne) {
@@ -1684,7 +1693,7 @@ function vueDossier(route) {
   if (route.sous === "demarches") return vueDemarches(personne);
   if (route.sous === "acces") return vueAccesIntervenant(personne);
   if (route.sous === "ressources") return vuePres("intervenant", personne);
-  if (route.sous === "perte") return colonneLecture(vuePerte(personne));
+  if (route.sous === "perte") return vuePerte(personne);
   return vueFiche(personne);
 }
 
@@ -2488,9 +2497,12 @@ function vueCourrierIntervenant(cible) {
       ? `<p><span class="pill pill-recue">Mode protection</span></p><p class="meta">Garder le lieu de vie confidentiel. L’adresse affichée est l’adresse de correspondance.</p>`
       : "";
     const plis = personne.plis.map((pli) => `<p class="texte-libre"><strong>${echapper(pli.description)}</strong> — ${echapper(phrasePliIntervenant(pli))}</p>`).join("");
-    return `<article class="panel"><p class="fait-valeur">${phraseEnveloppes(nombre)}</p>${protection}${ligneProcuration}${plis}<div class="actions"><button type="button" class="btn" data-attestation-residence data-personne="${echapper(personne.id)}">Voir l’attestation de résidence</button><button type="button" class="btn primary" data-lettre="${echapper(personne.id)}">Simuler l’arrivée d’une lettre</button></div><p class="meta">La voie papier existe toujours. Le spécimen se montre ${aLOrganismeCourrier()}.</p></article>`;
+    // Les enveloppes d’abord ; la protection, la procuration et les gestes à côté quand il y a la place.
+    return pageDuo("courrier-intervenant",
+      `<article class="panel"><p class="fait-valeur">${phraseEnveloppes(nombre)}</p>${plis}</article>`,
+      `<article class="panel">${protection}${ligneProcuration}<div class="actions"><button type="button" class="btn" data-attestation-residence data-personne="${echapper(personne.id)}">Voir l’attestation de résidence</button><button type="button" class="btn primary" data-lettre="${echapper(personne.id)}">Simuler l’arrivée d’une lettre</button></div><p class="meta">La voie papier existe toujours. Le spécimen se montre ${aLOrganismeCourrier()}.</p></article>`);
   }).join("");
-  return `<div class="pile">${cartes || `<p class="empty-state">Aucun courrier accessible.</p>`}</div>`;
+  return cartes || `<p class="empty-state">Aucun courrier accessible.</p>`;
 }
 
 function vuePerte(cible) {
@@ -2502,9 +2514,11 @@ function vuePerte(cible) {
         : perteAConfirmer === personne.id
           ? `<p class="notice">La ligne sera suspendue et le dépôt verrouillé sur l’appareil perdu. Le numéro ne change pas.</p><button type="button" class="btn primary" data-perte="${echapper(personne.id)}" data-perte-confirmee>Oui, signaler la perte pour ${echapper(personne.prenom)}</button><button type="button" class="btn" data-perte-annuler>Annuler</button>`
           : `<button type="button" class="btn primary" data-perte="${echapper(personne.id)}">Signaler une perte ou un vol</button>`;
-    return `<article class="panel"><p class="meta">${echapper(personne.numero)}</p>${etapesPerte(personne.perte)}<div class="actions">${action}</div>${panneauRecuperation(personne, "intervenant")}</article>`;
+    // Les étapes de la perte d’abord ; la récupération d’accès à côté quand il y a la place.
+    const recuperation = panneauRecuperation(personne, "intervenant");
+    return pageDuo("perte-page", `<article class="panel"><p class="meta">${echapper(personne.numero)}</p>${etapesPerte(personne.perte)}<div class="actions">${action}</div></article>`, recuperation ? `<article class="panel">${recuperation}</article>` : "");
   }).join("");
-  return `<div class="pile">${cartes}</div>`;
+  return cartes;
 }
 
 function vuePres(role, cible = null) {
@@ -2704,7 +2718,7 @@ function vueAgenda(role, cible) {
       </div>
     </div>`;
   } else {
-    corps = htmlListeAgenda({
+    const liste = htmlListeAgenda({
       evenements,
       reference,
       carte: (evenement) => carteEvenement(evenement, role),
@@ -2713,6 +2727,8 @@ function vueAgenda(role, cible) {
       vide: { aujourdhui: "Rien aujourd’hui.", avenir: "Rien à venir." },
       avecPasses: role === "intervenant",
     });
+    // Grand écran : le mois à côté de la liste ; un jour touché ouvre la vue Mois sur ce jour.
+    corps = pageDuo("agenda-liste-page", liste, `<section class="panel agenda-mois-apercu" aria-label="Le mois">${grilleAgenda(evenements)}</section>`, { largeSeulement: true });
   }
   return `<div class="agenda-vue" data-mode="${mode}">${outils}${corps}</div>`;
 }
@@ -2878,9 +2894,10 @@ function filBillet(billet, role, { integre = false } = {}) {
     const mien = message.de === "intervenant";
     return `<article class="billet-message${mien ? " billet-message-mien" : ""}"><p class="billet-message-auteur"><strong>${echapper(auteur.nom)}</strong>${auteur.role ? ` <span class="meta">· ${echapper(auteur.role)}</span>` : ""} <time class="meta">${echapper(formaterMoment(message.date, message.heure))}</time></p><p class="texte-libre">${echapper(message.texte)}</p></article>`;
   }).join("");
-  const retour = integre && role === "intervenant"
-    ? `<p class="fil billet-retour billet-retour-telephone"><a href="#/intervenant/support">Tous les billets</a></p>`
-    : integre ? "" : `<p class="fil billet-retour"><a href="#/${role}/support">${role === "membre" ? "Toutes mes questions" : "Tous les billets"}</a></p>`;
+  const lienTous = `<a href="#/${role}/support">${role === "membre" ? "Toutes mes questions" : "Tous les billets"}</a>`;
+  const retour = integre
+    ? `<p class="fil billet-retour billet-retour-telephone">${lienTous}</p>`
+    : `<p class="fil billet-retour">${lienTous}</p>`;
   let pied = "";
   if (role === "membre") {
     const action = `<button type="button" class="btn" data-statut-billet="${echapper(billet.id)}" data-statut="${billet.statut === "regle" ? "ouvert" : "regle"}">${billet.statut === "regle" ? "Rouvrir la question" : "Marquer comme réglée"}</button>`;
@@ -2996,7 +3013,7 @@ function listeBillets(role, source) {
   const filtres = boutons.map(([id, libelle]) => `<button type="button" class="btn" data-filtre-billet="${id}" aria-pressed="${filtre === id ? "true" : "false"}">${libelle}</button>`).join("");
   const cartes = conserves.map(({ personne, billet }) => {
     const qui = role === "intervenant" ? `<p class="billet-pour">${echapper(pourQuiBillet(billet, personne))}</p>` : "";
-    const choisi = role === "intervenant" && billetSelectionne === billet.id ? ` aria-current="true"` : "";
+    const choisi = billetSelectionne === billet.id ? ` aria-current="true"` : "";
     return `<article class="panel billet-carte"${choisi}><div class="billet-entete"><h3><a class="nom-lien" href="#/${role}/support/${echapper(billet.id)}">${echapper(titreBillet(billet, role))}</a></h3><p class="billet-pastilles">${pastilleBillet(billet, role)}</p></div>${qui}<p class="meta">${echapper(formaterMoment(billet.date, billet.heure))} · #${echapper(billet.id)}</p></article>`;
   }).join("");
   const vide = role === "membre" ? "Tu n’as posé aucune question." : "Aucun billet dans ce filtre.";
@@ -3052,7 +3069,7 @@ function vueFormulaires() {
     if (!fiches.length) return "";
     return `<section class="section groupe-formulaires" aria-labelledby="theme-${theme}"><h2 id="theme-${theme}">${echapper(titre)}</h2><div class="pile">${fiches.map(ficheFormulaire).join("")}</div></section>`;
   }).join("");
-  return `<div class="formulaires-page">
+  return `<div class="formulaires-page flux-duo">
     ${groupes}
   </div>`;
 }
@@ -3080,21 +3097,28 @@ function sourceBillets(role) {
 
 function vueSupport(role) {
   const route = lireRoute();
-  if (role === "membre" && route.sous === "nouvelle") return formulaireBillet("membre");
+  if (role === "membre" && route.sous === "nouvelle") return colonneLecture(formulaireBillet("membre"));
   const source = sourceBillets(role);
   if (role === "membre") {
-    if (route.sous) {
-      const trouve = billetVisiblePour(personnes, route.sous, role, scenario.membreDemo);
-      if (trouve && trouve.billet.pour !== "moi") return filBillet(trouve.billet, role);
-      return `<p class="notice">Cette question est introuvable.</p><p class="fil"><a href="#/membre/support">Retour à mes questions</a></p>`;
-    }
-    return `<section class="panel aide-question" aria-labelledby="aide-question-titre">
+    // Demi-écran : la liste, ou la question ouverte. Avec la place : la liste à gauche, la question à droite.
+    const trouve = route.sous ? billetVisiblePour(personnes, route.sous, role, scenario.membreDemo) : null;
+    const valide = trouve && trouve.billet.pour !== "moi" ? trouve : null;
+    if (route.sous && !valide) return colonneLecture(`<p class="notice">Cette question est introuvable.</p><p class="fil"><a href="#/membre/support">Retour à mes questions</a></p>`);
+    const choisi = valide || source.find(({ billet }) => billet.statut !== "regle") || source[0] || null;
+    billetSelectionne = choisi?.billet.id || "";
+    const droite = choisi ? filBillet(choisi.billet, role, { integre: true }) : `<p class="empty-state">Tu n’as posé aucune question.</p>`;
+    return `<div class="support-equipe support-membre" data-billet-ouvert="${valide ? "true" : "false"}">
+      <div class="support-equipe-tete"><section class="panel aide-question" aria-labelledby="aide-question-titre">
         <div>
           <h2 id="aide-question-titre">Une question ?</h2>
         </div>
         <a class="btn primary btn-question" href="#/membre/support/nouvelle">Poser une question</a>
-      </section>
-      <h2 class="titre-liste-billets">Mes questions</h2>${listeBillets(role, source)}`;
+      </section></div>
+      <div class="support-equipe-colonnes">
+        <div class="support-equipe-liste"><h2 class="titre-liste-billets">Mes questions</h2>${listeBillets(role, source)}</div>
+        <div class="support-equipe-billet">${droite}</div>
+      </div>
+    </div>`;
   }
   // Intervenant : la liste d’abord ; à l’ordinateur, la liste à gauche et le billet choisi à droite.
   const trouve = route.sous ? source.find(({ billet }) => billet.id === route.sous) : null;
@@ -3238,14 +3262,14 @@ function corpsDe(route) {
     if (route.vue === "parcours") return route.sous === "echelle" ? htmlEchelle("#/membre/parcours") : vueParcoursMembre(personne);
     if (route.vue === "acces") return vueAccesMembre(personne);
     if (route.vue === "ressources") return vuePres("membre");
-    if (route.vue === "support") return colonneLecture(vueSupport("membre"));
+    if (route.vue === "support") return vueSupport("membre");
     return vueInconnue("membre");
   }
   if (route.vue === "tableau") return vueTableau();
   if (route.vue === "personnes") return vueDossier(route);
   if (route.vue === "formulaires") return vueFormulaires();
   if (route.vue === "ressources") return vuePres("intervenant");
-  if (route.vue === "support") return colonneLecture(vueSupport("intervenant"));
+  if (route.vue === "support") return vueSupport("intervenant");
   if (route.vue === "parcours") return htmlEchelle("#/intervenant/tableau", "intervenant");
   return vueInconnue("intervenant");
 }
@@ -5751,6 +5775,7 @@ function onClic(event) {
     agenda.jour = jourAgenda.dataset.agendaJour;
     agenda.mois = agenda.jour.slice(0, 7);
     agenda.evenement = "";
+    if (agenda.mode !== "mois" && agenda.mode !== "semaine") agenda.mode = "mois";
     afficher({ focus: "agenda-detail" });
     return;
   }

@@ -111,7 +111,7 @@ export function htmlCartePassee(acces, actions = "", modulesMontres = null) {
   const modules = (modulesMontres || modulesDeAcces(acces)).map((id) => libelleModule(id)).join(", ");
   const ligne = [modules, dureeAcces(acces)].filter(Boolean).join(" · ");
   return `<article class="panel acces-carte acces-carte-passee" id="acces-${echapper(acces.id)}" data-statut="${echapper(acces.statut)}">
-    <div class="acces-passee-texte"><h3>${echapper(qui(acces))}</h3><p class="meta acces-duree">${echapper(ligne)}</p></div>
+    <div class="acces-passee-texte">${enTete(qui(acces), acces.intervenantRole, acces.organisme)}<p class="meta acces-duree">${echapper(ligne)}</p></div>
     ${actions ? `<div class="actions">${actions}</div>` : ""}
   </article>`;
 }
@@ -162,11 +162,11 @@ export function htmlJournal(personne, { icone, intervenant = "", module = "" }) 
     </li>`;
   }).join("");
   const alerte = verif.ok ? "" : `<p class="alerte-journal" role="alert">${icone("alerte")}<span>Journal altéré</span></p>`;
-  return `${alerte}<form class="journal-filtres" data-journal-filtres ${SANS_GESTIONNAIRE}>
+  // Demi-écran : les filtres au-dessus de la liste ; avec la place, la liste en colonne de lecture et les filtres à côté.
+  return `<div class="page-duo journal-page duo-dessus"><div class="duo-principal">${alerte}${lignes ? `<ol class="journal-liste">${lignes}</ol>` : `<p class="empty-state">Aucune entrée.</p>`}</div><div class="duo-secondaire"><form class="journal-filtres" data-journal-filtres ${SANS_GESTIONNAIRE}>
       <div class="field"><label for="journal-intervenant">Intervenant</label><select id="journal-intervenant" data-journal-filtre="intervenant" ${SANS_GESTIONNAIRE}>${optionsFiltre(intervenants, intervenant, "Tous")}</select></div>
       <div class="field"><label for="journal-module">Module</label><select id="journal-module" data-journal-filtre="module" ${SANS_GESTIONNAIRE}>${optionsFiltre(modules, module, "Tous")}</select></div>
-    </form>
-    ${lignes ? `<ol class="journal-liste">${lignes}</ol>` : `<p class="empty-state">Aucune entrée.</p>`}`;
+    </form></div></div>`;
 }
 
 export { IDS_MODULES };
