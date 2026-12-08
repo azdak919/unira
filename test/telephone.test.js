@@ -168,10 +168,13 @@ test("onglets : Récents, Contacts, Boîte vocale, segmentés en haut, avec rôl
   assert.match(htmlPageTelephone({ segment: "clavier", clavier: "" }), /data-clavier="ouvert"/);
   assert.match(page, /class="tel-fab" href="#\/membre\/messages\/telephone\/clavier"/);
   assert.match(page, /Mon numéro<\/span><span class="tel-numero-ligne">418 555-0142/);
-  // « Mon numéro » est un écran à part, sans onglets.
-  const numero = htmlPageTelephone({ segment: "numero", monNumero: htmlMonNumero({ numero: "4185550142" }) });
-  assert.doesNotMatch(numero, /role="tab"/);
-  assert.match(numero, /418 555-0142/);
+  // « Mon numéro » : écran à part sur téléphone ; avec la place, à droite de la liste, à la place du clavier.
+  const numeroMobile = htmlPageTelephone({ segment: "numero", mobile: true, monNumero: htmlMonNumero({ numero: "4185550142" }) });
+  assert.doesNotMatch(numeroMobile, /role="tab"/);
+  assert.match(numeroMobile, /418 555-0142/);
+  const numero = htmlPageTelephone({ segment: "numero", numero: "418 555-0142", recents: "<p>r</p>", monNumero: htmlMonNumero({ numero: "4185550142" }), clavier: htmlClavierTelephone() });
+  assert.match(numero, /<div class="tel-cote">[\s\S]*418 555-0142/);
+  assert.doesNotMatch(numero, /class="composeur/);
 });
 
 test("Mon numéro : numéro, test audio, ligne suspendue", () => {

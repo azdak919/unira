@@ -2238,7 +2238,9 @@ html.dark .agenda-marque-rdv { background: var(--accent-foreground); }
 .mode-rencontre[data-mode^="virtuel"] { border-style: dashed; border-color: #8fb5e3; background: #e8f1fc; color: #1e3a72; }
 html.dark .mode-rencontre[data-mode="personne"] { border-color: #6b4a66; }
 html.dark .mode-rencontre[data-mode^="virtuel"] { border-color: #4f73a8; background: #1c2a40; color: #d3e3fa; }
-.modes-rencontre .pill { padding: 0 0.5rem; border: 1px solid transparent; font-size: 0.75rem; line-height: 1.5; }
+/* Mode et état côte à côte : même hauteur, même forme, même graisse. */
+.modes-rencontre .mode-rencontre, .modes-rencontre .pill { box-sizing: border-box; min-height: 1.5rem; padding: 0 0.5rem; border-width: 1px; border-radius: var(--rayon-pilule, 999px); font-size: 0.75rem; font-weight: 600; line-height: 1; }
+.modes-rencontre .pill { border-style: solid; border-color: transparent; }
 
 .calendrier-sous > * + *::before {
   content: "· ";
@@ -3685,7 +3687,12 @@ html.dark #admin-main a.tel-rond:link, html.dark #admin-main a.tel-rond:visited 
   .telephone-corps > .composeur { position: sticky; top: 4.75rem; }
   .tel-fab-zone { display: none; }
   .tel-masquer { visibility: hidden; }
+  /* Contact ouvert : la fiche à droite, à la place du clavier ; la liste reste visible. */
+  .telephone-corps > .tel-cote { position: sticky; top: 4.75rem; min-width: 0; }
+  .tel-cote .tel-fiche-carte { width: 100%; margin: 0; }
+  .tel-cote .tel-fiche-retour, .tel-cote .tel-retour { display: none; }
 }
+.tel-contact-actif { box-shadow: inset 3px 0 0 var(--prune); }
 
 @media (max-width: 40rem) {
   .telephone-app { gap: 0.75rem; }
