@@ -7,6 +7,7 @@ import { SANS_GESTIONNAIRE } from "./gestionnaires.js";
 import { htmlBoutonCarte, htmlBoutonCopier } from "./lieu.js";
 import { echapper, formaterDateLongue } from "./texte.js";
 import { placerMaconnerie } from "./maconnerie.js";
+import { chargerMaterialWebClassique } from "./bibliotheques.js";
 import { ouvrirFeuille } from "./feuille.js";
 
 
@@ -275,7 +276,7 @@ function brancherEcouteurs() {
 
 let materiel = null;
 function chargerPuces() {
-  materiel ??= import("../vendor/material-web/material-web.js").then(() => true, () => false);
+  materiel ??= chargerMaterialWebClassique();
   return materiel;
 }
 

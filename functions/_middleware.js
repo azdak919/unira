@@ -15,6 +15,7 @@ import { lireJournal, noterJournal, sujetIdentifiable } from "./lib/journal.js";
 import { lireCompte, noterCompte } from "./lib/journal-compte.js";
 import { autoriserLien, chercherLiens, criteresLiens, lireLiens } from "./lib/liens.js";
 import { creerAntiRejeu, creerLimiteur } from "./lib/limite.js";
+import { PAQUET, SCENARIO, SECOURS } from "./lib/paquet-integre.js";
 import { DIAGNOSTIC_OCTETS_MAX, enregistrerDiagnostic, entreeDiagnostic, lireDiagnostics } from "./lib/diagnostic.js";
 import { modeStockageAdmin } from "./lib/migration-admin.js";
 import { comparerHmac, forceSuffisante, identifiantRecevable, normaliserIdentifiant, scellerEmpreinte, selFactice, selValide, validerDemande, ITERATIONS } from "./lib/mots-de-passe.js";
@@ -265,6 +266,9 @@ function estActifPublic(chemin) {
   // le service worker et la page du NIP doivent se charger avant toute session.
   if (chemin === "/manifest.webmanifest" || chemin === "/sw.js" || chemin === "/js/nip.js" || chemin === "/js/demarrage-secours.js") return true;
   if (/^\/icones\/[a-z0-9.-]+\.png$/i.test(chemin)) return true;
+  // Chargement des bibliothèques tierces en script classique : importé par les pages de connexion
+  // (champs-publics → select-materiel), donc lisible sans session. Aucune donnée.
+  if (chemin === "/js/bibliotheques.js") return true;
   if (/^\/vendor\/altcha\/[a-z0-9.-]+$/i.test(chemin)) return true;
   if (/^\/vendor\/material-web\/[a-z0-9.-]+$/i.test(chemin)) return true;
   if (/^\/fonts\/[a-z0-9.-]+$/i.test(chemin)) return true;
@@ -2440,13 +2444,35 @@ export async function politiqueApplication(html) {
   return [`script-src 'self'${[...empreintes].map((e) => ` ${e}`).join("")}`, ...CSP_APPLICATION_BASE].join("; ");
 }
 
+// Page de l’application : le script de secours, le scénario et le paquet classique (js/app.js et tous
+// ses imports, sans type="module") sont intégrés dans le HTML servi, entre les repères
+// <!-- unira:…:debut --> et <!-- unira:…:fin --> de index.html. Aucun fichier JavaScript séparé
+// n’est nécessaire au démarrage. Les empreintes CSP sont calculées ensuite sur la page servie.
+export function integrerPaquet(html) {
+  if (!html.includes("<!-- unira:paquet:debut -->")) return html;
+  const contenus = {
+    secours: `<script data-unira="secours">\n${SECOURS}\n</script>`,
+    scenario: `<script type="application/json" id="unira-scenario">${SCENARIO}</script>`,
+    paquet: `<script data-unira="paquet">\n${PAQUET}\n</script>`,
+  };
+  for (const [nom, contenu] of Object.entries(contenus)) {
+    const debut = `<!-- unira:${nom}:debut -->`;
+    const fin = `<!-- unira:${nom}:fin -->`;
+    const d = html.indexOf(debut);
+    const f = html.indexOf(fin);
+    if (d < 0 || f < d) continue;
+    html = `${html.slice(0, d)}${debut}\n  ${contenu}\n  ${fin}${html.slice(f + fin.length)}`;
+  }
+  return html;
+}
+
 async function proteger(reponse) {
   const headers = appliquerEntetesCommuns(new Headers(reponse.headers));
   // Pages la rend lisible depuis n’importe quel site ; aucun besoin ici, tout est du même domaine.
   headers.delete("Access-Control-Allow-Origin");
   const type = headers.get("Content-Type") || "";
   if (/text\/html/i.test(type) && !headers.has("Content-Security-Policy")) {
-    const html = await reponse.text();
+    const html = integrerPaquet(await reponse.text());
     headers.set("Content-Security-Policy", await politiqueApplication(html));
     headers.set("Cross-Origin-Opener-Policy", "same-origin");
     headers.delete("Content-Length");

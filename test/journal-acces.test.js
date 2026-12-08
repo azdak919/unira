@@ -114,6 +114,8 @@ test("les entrées sont figées et seul ajouterEntree écrit dans le journal", (
   for (const fichier of sources) {
     const chemin = fichier.startsWith("../") ? fichier : `js/${fichier}`;
     if (chemin === "js/journal-acces.js") continue;
+    // Fichier généré (paquet classique intégré) : copie des sources déjà vérifiées.
+    if (chemin === "../functions/lib/paquet-integre.js") continue;
     const source = readFileSync(new URL(`../${chemin.replace(/^\.\.\//, "")}`, import.meta.url), "utf8");
     const lignes = source.split("\n").filter((ligne) => interdits.test(ligne));
     // Seule la migration du stockage amorce un journal vide ou scellé ; aucune autre écriture.
