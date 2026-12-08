@@ -108,7 +108,7 @@ test("planifier s’ouvre par-dessus la page ; la garde du dossier couvre aussi 
   const index = lire("index.html");
   assert.match(index, /<dialog id="agenda-fenetre"[^>]*>[\s\S]*data-fermer-agenda aria-label="Fermer"/);
   assert.match(app, /cible\.closest\("#admin-main, #agenda-fenetre"\)/);
-  assert.match(app, /htmlPlanifier\(role, agenda\.fenetre\.personne \|\| "", \{ fenetre: true \}\)/);
+  assert.match(app, /htmlPlanifier\(role, agenda\.fenetre\.personne \|\| "", \{ fenetre: true, jour: [^}]*aujourdhui \}\)/);
   assert.doesNotMatch(app, /planifier-replie/);
   // Les fonctions du rendez-vous côté intervenant restent dans la fiche.
   for (const attribut of ["data-texto-rdv", "data-confirmer-rdv", "data-reporter-rdv"]) assert.match(app, new RegExp(attribut));

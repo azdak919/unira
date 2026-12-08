@@ -6,6 +6,7 @@
 import { echapper, formaterDateLongue } from "./texte.js";
 import { BORNES_CYCLE, ETATS_CYCLE, MOTIFS_PAUSE } from "./cycle-vie.js";
 import { CHAMP_NOM_FAMILLE, CHAMP_PRENOM, SANS_GESTIONNAIRE } from "./gestionnaires.js";
+import { htmlChampDate } from "./champ-date.js";
 
 const CLASSES_ETAT = { actif: "pill-repondue", pause: "pill-recue", desactive: "pill-expire", archive: "pill-cours" };
 
@@ -76,7 +77,7 @@ function formPause(personne, aujourdhui) {
     <input type="hidden" name="personne" value="${echapper(personne.id)}">
     <div class="grille-identite">
       <div class="field"><label for="pause-motif-${echapper(personne.id)}"><span class="intitule">Motif <span class="aide">Facultatif</span></span></label><select id="pause-motif-${echapper(personne.id)}" name="motif" ${SANS_GESTIONNAIRE}><option value="">—</option>${motifs}</select></div>
-      <div class="field"><label for="pause-fin-${echapper(personne.id)}"><span class="intitule">Fin prévue <span class="aide">Facultatif</span></span></label><input id="pause-fin-${echapper(personne.id)}" name="finPrevue" type="date" min="${echapper(aujourdhui)}" ${SANS_GESTIONNAIRE}></div>
+      ${htmlChampDate({ id: `pause-fin-${personne.id}`, nom: "finPrevue", libelle: "Fin prévue", facultatif: true, min: aujourdhui, aujourdhui })}
     </div>
     <span class="field-error" id="erreur-pause-${echapper(personne.id)}" hidden></span>
     <div class="actions"><button type="button" class="btn" data-compte-fermer>Annuler</button><button class="btn primary" type="submit">Mettre en pause</button></div>

@@ -27,6 +27,7 @@ import {
 } from "./boite.js";
 import { SANS_GESTIONNAIRE } from "./gestionnaires.js";
 import { htmlChampsLieu } from "./lieu.js";
+import { htmlChampDate, htmlChampFin, htmlChampHeure } from "./champ-date.js";
 import { MODES_RENCONTRE, modeRencontre } from "./lieu-texte.js";
 
 // Icônes de la messagerie (petit écran), au même trait que le reste d’Unira.
@@ -722,32 +723,58 @@ export function htmlMessagerie(personne, etat) {
   return `<div class="messagerie-cadre"><div class="messagerie-app${ouvert ? " est-lecture" : ""}"><div class="conversations-colonne"><div class="messagerie-outils"><button type="button" class="btn primary" data-nouveau-texto aria-pressed="${nouveau ? "true" : "false"}">Nouveau message</button></div><ul class="conversations" aria-label="Conversations">${lignes || `<li><p class="empty-state">Aucun message.</p></li>`}</ul></div><div class="fil-zone">${fil}</div></div></div>`;
 }
 
-export function htmlPlanifier(role, personneId = "", { fenetre = false } = {}) {
+const ICONES_PLANIFIER = {
+  quand: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  qui: '<path d="M16 20v-1.5a3.5 3.5 0 0 0-3.5-3.5h-5A3.5 3.5 0 0 0 4 18.5V20"/><circle cx="10" cy="8" r="3"/><path d="M20 20v-1.5a3.5 3.5 0 0 0-2.5-3.35M15.5 5.2a3 3 0 0 1 0 5.6"/>',
+  ou: '<path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11Z"/><circle cx="12" cy="10" r="2.25"/>',
+  video: '<rect x="3" y="6" width="13" height="12" rx="2"/><path d="m16 10 5-3v10l-5-3"/>',
+  type: '<path d="M4 7h16M4 12h10M4 17h7"/>',
+};
+
+function lignePlanifier(icone, contenu, classe = "") {
+  return `<div class="planif-ligne${classe ? ` ${classe}` : ""}"><svg class="planif-icone" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${ICONES_PLANIFIER[icone]}</svg><div class="planif-contenu">${contenu}</div></div>`;
+}
+
+/**
+ * Planifier une rencontre, à la Google Agenda : le titre d’abord, puis une ligne par question
+ * (quand, quel type, avec qui, où, comment), chacune avec son icône. Le jour choisi dans
+ * l’agenda est déjà rempli ; la fin se choisit avec sa durée, « 11 h (1 h) ».
+ */
+export function htmlPlanifier(role, personneId = "", { fenetre = false, jour = "", aujourdhui = "" } = {}) {
   // Côté intervenant, le rendez-vous vise toujours l’usager du dossier ouvert.
   const personne = role === "intervenant"
     ? `<input type="hidden" name="personne" value="${String(personneId).replace(/[^\w-]/g, "")}">`
     : "";
+  const types = `<fieldset class="choix-groupe planif-types" data-choix="categorie">
+      <legend class="sr-only">Type de rencontre (facultatif)</legend>
+      <div class="choix-cases puces-choix">${[...CHOIX.rencontres, ["autre", "Autre"]].map(([id, libelle]) => `<label class="puce-choix"><input type="radio" name="categorie" value="${echapper(id)}"${id === "autre" ? ` data-choix-autre="categorie"` : ""} ${SANS_GESTIONNAIRE}><span>${echapper(libelle)}</span></label>`).join("")}</div>
+      <div class="field choix-precision" data-precision-pour="categorie" hidden>
+        <label for="categorie-precision">Précision</label>
+        <input id="categorie-precision" name="categorie-precision" maxlength="160" ${SANS_GESTIONNAIRE}>
+      </div>
+    </fieldset>`;
+  const mode = role === "intervenant"
+    ? `<fieldset class="choix-groupe" data-mode-rencontre-choix>
+        <legend class="sr-only">Mode de rencontre</legend>
+        <div class="choix-cases puces-choix">${MODES_RENCONTRE.map(([id, libelle], i) => `<label class="puce-choix"><input type="radio" name="mode" value="${id}"${i === 0 ? " checked" : ""} ${SANS_GESTIONNAIRE}><span>${echapper(libelle)}</span></label>`).join("")}</div>
+      </fieldset>`
+    : `<label class="ligne-choix"><input type="checkbox" name="visio"> Ajouter une rencontre vidéo</label>`;
   // Dans la fenêtre de l’agenda, le titre est celui de la fenêtre.
-  return `<form class="${fenetre ? "planifier-fenetre" : "panel"}" id="planifier-rencontre" data-action="rendezvous" novalidate ${SANS_GESTIONNAIRE}>
+  return `<form class="${fenetre ? "planifier-fenetre" : "panel"} planifier" id="planifier-rencontre" data-action="rendezvous" novalidate ${SANS_GESTIONNAIRE}>
     ${fenetre ? "" : "<h2>Planifier une rencontre</h2>"}
     ${personne}
-    ${htmlCases({ nom: "categorie", legende: "Type de rencontre", options: CHOIX.rencontres, obligatoire: false })}
-    <div class="field"><label for="rdv-objet"><span class="intitule">Titre <span class="aide">Facultatif</span></span></label><input id="rdv-objet" name="objet" maxlength="120" ${SANS_GESTIONNAIRE}></div>
-    <div class="grille-formulaire">
-      <div class="field"><label for="rdv-date">Date</label><input id="rdv-date" name="date" type="date" ${SANS_GESTIONNAIRE}></div>
-      <div class="field"><label for="rdv-heure">Heure</label><input id="rdv-heure" name="heure" type="time" value="10:00" ${SANS_GESTIONNAIRE}></div>
-      <div class="field"><label for="rdv-duree">Durée</label><select id="rdv-duree" name="duree" ${SANS_GESTIONNAIRE}><option value="30">30 min</option><option value="60" selected>60 min</option><option value="90">90 min</option></select></div>
-    </div>
-    <div class="field"><label for="rdv-participant">Participant ou service</label><input id="rdv-participant" name="participant" maxlength="120" ${SANS_GESTIONNAIRE}></div>
-    ${htmlChampsLieu({ prefixe: "rdv-lieu" })}
-    ${role === "intervenant"
-      ? `<fieldset class="choix-groupe" data-mode-rencontre-choix>
-      <legend><span class="intitule">Mode de rencontre</span></legend>
-      <div class="choix-cases">${MODES_RENCONTRE.map(([id, libelle], i) => `<label class="ligne-choix"><input type="radio" name="mode" value="${id}"${i === 0 ? " checked" : ""} ${SANS_GESTIONNAIRE}> ${echapper(libelle)}</label>`).join("")}</div>
-    </fieldset>`
-      : `<label class="ligne-choix"><input type="checkbox" name="visio"> Ajouter une rencontre vidéo</label>`}
+    <div class="field planif-titre"><label for="rdv-objet" class="sr-only">Titre</label><input id="rdv-objet" name="objet" maxlength="120" placeholder="Ajouter un titre" ${SANS_GESTIONNAIRE}></div>
+    ${lignePlanifier("type", types)}
+    ${lignePlanifier("quand", `<div class="planif-quand">
+      ${htmlChampDate({ id: "rdv-date", nom: "date", valeur: jour || aujourdhui, aujourdhui, libelle: "Date" })}
+      ${htmlChampHeure({ id: "rdv-heure", valeur: "10:00", libelle: "Début", fin: "rdv-duree" })}
+      ${htmlChampFin({ id: "rdv-duree", debut: "10:00", duree: 60, libelle: "Fin" })}
+    </div>`)}
+    ${lignePlanifier("qui", `<div class="field"><label for="rdv-participant" class="sr-only">Participant ou service</label><input id="rdv-participant" name="participant" maxlength="120" placeholder="Ajouter un participant ou un service" ${SANS_GESTIONNAIRE}></div>`)}
+    ${lignePlanifier("ou", htmlChampsLieu({ prefixe: "rdv-lieu", compact: true }))}
+    ${lignePlanifier("video", mode)}
     <span class="field-error" id="erreur-rdv" hidden></span>
-    <div class="actions">${fenetre ? `<button class="btn" type="button" data-fermer-agenda>Annuler</button>` : ""}<button class="btn primary" type="submit">Planifier une rencontre</button></div>
+    <div class="actions">${fenetre ? `<button class="btn" type="button" data-fermer-agenda>Annuler</button>` : ""}<button class="btn primary" type="submit">Enregistrer</button></div>
   </form>`;
 }
 

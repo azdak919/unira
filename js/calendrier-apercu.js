@@ -6,6 +6,7 @@
 import { echapper, formaterHeure } from "./texte.js";
 import { CHOIX, choixRappels, htmlCases } from "./choix.js";
 import { SANS_GESTIONNAIRE } from "./gestionnaires.js";
+import { htmlChampDate, htmlChampHeure } from "./champ-date.js";
 import { htmlModeRencontre, lieuCourt, ouEvenement } from "./lieu-texte.js";
 
 export { lieuCourt };
@@ -183,8 +184,8 @@ function formulaireRappel(aujourdhui, ouvert, organisme) {
   return `<form class="calendrier-ajout" id="rappel-accueil" data-action="rappel-accueil" novalidate ${SANS_GESTIONNAIRE}>
     ${htmlCases({ nom: "categorie", legende: "Rappel", options: rappels })}
     <div class="calendrier-ajout-ligne">
-      <div class="field"><label for="rappel-date">Date</label><input id="rappel-date" name="date" type="date" value="${echapper(aujourdhui)}" ${SANS_GESTIONNAIRE}></div>
-      <div class="field"><label for="rappel-heure">Heure</label><input id="rappel-heure" name="heure" type="time" value="10:00" ${SANS_GESTIONNAIRE}></div>
+      ${htmlChampDate({ id: "rappel-date", nom: "date", valeur: aujourdhui, aujourdhui })}
+      ${htmlChampHeure({ id: "rappel-heure", valeur: "10:00", libelle: "Heure" })}
     </div>
     <div class="field"><label for="rappel-lieu">Lieu</label><input id="rappel-lieu" name="lieu" maxlength="80" placeholder="Comptoir, CLSC…" ${SANS_GESTIONNAIRE}></div>
     <span class="field-error" id="erreur-rappel" hidden></span>

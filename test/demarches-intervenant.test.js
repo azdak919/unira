@@ -266,7 +266,7 @@ test("l’écran passe par le magasin : aucune écriture directe, accès vérifi
   }
   assert.match(app, /function contexteDemarches\(\)[\s\S]*route\.vue !== "personnes"[\s\S]*compteModifiable/);
   const edition = app.slice(app.indexOf("function selectStatuts("), app.indexOf("function filtreStatutHtml("));
-  for (const controle of ["md-checkbox", "md-icon-button", "<select", "type=\"date\"", "<textarea", "Ajouter l’étape", "Retirer la démarche"]) {
+  for (const controle of ["md-checkbox", "md-icon-button", "<select", "champEcheance(", "<textarea", "Ajouter l’étape", "Retirer la démarche"]) {
     assert.ok(edition.includes(controle), controle);
   }
   assert.doesNotMatch(edition, /<p class="aide|class="notice"/);
@@ -331,8 +331,8 @@ test("une démarche en attente ne change pas d’état toute seule quand l’usa
 test("la trace désigne l’organisme en phrase, et le champ date de l’équipe montre la date en français", () => {
   assert.match(app, /function htmlTraceDemarche\([\s\S]*aLOrganisme\(trace\.organisme\)/);
   assert.match(app, /function champEcheance\(/);
-  assert.match(app, /type="date" lang="fr-CA"/);
-  assert.match(app, /formaterDateLongue\(valeur\)/);
+  // Champ à la québécoise (AAAA-MM-JJ), la date en lettres dessous, quelle que soit la langue du navigateur.
+  assert.match(app, /function champEcheance\([\s\S]*?htmlChampDate\(\{[^}]*lang="fr-CA"/);
   const membre = app.slice(app.indexOf("function vueDemarchesMembre("), app.indexOf("function actionsRendezVousIntervenant("));
   assert.doesNotMatch(membre, /champEcheance|data-demarche-statut|data-demarche-echeance/);
 });

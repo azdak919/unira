@@ -7,6 +7,7 @@ import { ameliorerSelects } from "./select-materiel.js";
 import { brancherFeuilles, fermerFeuille, htmlFeuille } from "./feuille.js";
 import { brancherAssistants, htmlQuestions } from "./assistant.js";
 import { htmlModeRencontre, ouEvenement } from "./lieu-texte.js";
+import { brancherChampsDate, htmlChampDate } from "./champ-date.js";
 import { brancherLieux, composerLieu, htmlBoutonCarte, htmlBoutonCopier, htmlZoneAdresse, lieuCartographiable } from "./lieu.js";
 import { placerMaconnerie, surveillerMaconnerie } from "./maconnerie.js";
 import {
@@ -1265,7 +1266,7 @@ function formulaireDepot(role) {
         <label for="${precisionId}">Quel est ce document ?</label>
         <input id="${precisionId}" name="precision" maxlength="120" placeholder="Carte d’autobus, lettre d’employeur, jugement…" ${SANS_GESTIONNAIRE}>
       </div>
-      <div class="field"><label for="expiration-${fichierId}"><span class="intitule">Date d’expiration <span class="aide">Facultatif</span></span></label><input id="expiration-${fichierId}" name="expiration" type="date" ${SANS_GESTIONNAIRE}></div>
+      ${htmlChampDate({ id: `expiration-${fichierId}`, nom: "expiration", libelle: "Date d’expiration", facultatif: true, aujourdhui: momentCycle().date })}
       ${partage}
       <span class="field-error" id="${erreurId}" hidden></span>
       <div class="actions"><button class="btn primary" type="submit">Déposer le document</button></div>
@@ -1420,7 +1421,7 @@ function blocProcuration(personne) {
     <div class="field"><label for="procuration-prenom">Prénom</label><input id="procuration-prenom" name="prenom" maxlength="50" ${SANS_GESTIONNAIRE}></div>
     <div class="field"><label for="procuration-nom">Nom</label><input id="procuration-nom" name="nomFamille" maxlength="50" ${SANS_GESTIONNAIRE}></div>
     <div class="field"><label for="procuration-lien">Lien</label><input id="procuration-lien" name="lien" maxlength="80" value="Proche" ${SANS_GESTIONNAIRE}></div>
-    <div class="field"><label for="procuration-date">Jusqu’au</label><input id="procuration-date" name="jusqua" type="date" ${SANS_GESTIONNAIRE}></div>
+    ${htmlChampDate({ id: "procuration-date", nom: "jusqua", libelle: "Jusqu’au", min: momentCycle().date, aujourdhui: momentCycle().date })}
     <span class="field-error" id="erreur-procuration" hidden></span>
     <div class="actions"><button class="btn primary" type="submit">Activer la procuration</button></div>
   </form>`;
@@ -2350,8 +2351,7 @@ function htmlTraceDemarche(demarche, role) {
 }
 
 function champEcheance(id, valeur, attributs = "") {
-  const lisible = valeur ? formaterDateLongue(valeur) : "";
-  return `<div class="field"><label for="${id}">Échéance</label><input id="${id}" type="date" lang="fr-CA" value="${echapper(valeur || "")}" aria-describedby="${id}-lisible" ${attributs} ${SANS_GESTIONNAIRE}><p class="meta demarche-echeance-affiche" id="${id}-lisible"${lisible ? "" : " hidden"}>${echapper(lisible)}</p></div>`;
+  return htmlChampDate({ id, valeur: valeur || "", libelle: "Échéance", facultatif: true, aujourdhui: momentCycle().date, attributs: `lang="fr-CA" ${attributs}` });
 }
 
 function htmlEtapeModifiable(demarche, etape, index, total) {
@@ -2780,7 +2780,8 @@ function peindreFenetreAgenda({ ouvrir = false } = {}) {
     if (!ouvrir) return;
     boite.dataset.type = "planifier";
     titre.textContent = "Planifier une rencontre";
-    corps.innerHTML = htmlPlanifier(role, agenda.fenetre.personne || "", { fenetre: true });
+    const aujourdhui = momentCycle().date;
+    corps.innerHTML = htmlPlanifier(role, agenda.fenetre.personne || "", { fenetre: true, jour: agenda.jour && agenda.jour >= aujourdhui ? agenda.jour : aujourdhui, aujourdhui });
     appliquerAuxChamps(corps);
     ameliorerSelects(corps);
   } else {
@@ -7732,6 +7733,7 @@ async function chargerScenarioEtDemarrer() {
     await chargerMateriel();
     brancherAssistants(document);
     brancherLieux(document);
+    brancherChampsDate(document);
     brancherFeuilles(document, {
       charger: () => chargerMateriel(true),
       echec: () => toast("La fenêtre n’a pas pu s’ouvrir. Recharge la page."),
