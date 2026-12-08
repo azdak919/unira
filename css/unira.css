@@ -531,7 +531,6 @@ form.panel .actions { margin-top: 0; }
   grid-template-areas:
     "secondaire"
     "calendrier"
-    "actions"
     "note";
   gap: 0.75rem;
   align-items: start;
@@ -539,13 +538,11 @@ form.panel .actions { margin-top: 0; }
 }
 
 .accueil-col,
-.accueil-calendrier,
-.accueil-actions { min-width: 0; }
+.accueil-calendrier { min-width: 0; }
 
 .accueil-calendrier { grid-area: calendrier; }
 .accueil-calendrier > * { min-width: 0; width: 100%; }
 .accueil-col-secondaire { grid-area: secondaire; }
-.accueil-actions { grid-area: actions; }
 
 .accueil-grille > .acces-apercu {
   grid-area: apercu;
@@ -557,9 +554,6 @@ form.panel .actions { margin-top: 0; }
 .accueil-grille > .accueil-largeur { grid-area: faits; }
 .accueil-grille > .notice { grid-area: note; margin: 0; }
 
-.accueil-actions .lede { margin-bottom: 0.75rem; }
-
-.accueil-actions .cartes-action,
 .accueil-col-secondaire .pile,
 .accueil-col-secondaire .cartes-action { margin-bottom: 0; }
 
@@ -575,7 +569,6 @@ form.panel .actions { margin-top: 0; }
 .accueil-grille:not(:has(.accueil-col-secondaire)) {
   grid-template-areas:
     "calendrier"
-    "actions"
     "note";
 }
 
@@ -1538,11 +1531,9 @@ dialog p { margin: 0; }
     grid-template-columns: minmax(0, 1.25fr) minmax(18rem, 1fr);
     grid-template-areas:
       "calendrier secondaire"
-      "actions secondaire"
       "note note";
     gap: 1rem 1.25rem;
   }
-  .accueil-actions .cartes-action { grid-template-columns: 1fr 1fr; }
   .faits { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .accueil-col-secondaire .faits { grid-template-columns: minmax(0, 1fr); }
   .acces-apercu ul { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -1550,7 +1541,6 @@ dialog p { margin: 0; }
     grid-template-columns: minmax(0, 1fr);
     grid-template-areas:
       "calendrier"
-      "actions"
       "note";
   }
 }
@@ -1561,8 +1551,6 @@ dialog p { margin: 0; }
 }
 
 @media (min-width: 75rem) {
-  .accueil-actions .cartes-action { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .accueil-actions .carte-action.principal { grid-column: 1 / -1; }
 }
 
 @media (max-width: 47.99rem), (max-height: 31.99rem) {
@@ -2151,7 +2139,8 @@ html.dark .agenda-marque-rdv { background: var(--accent-foreground); }
   grid-template-columns: minmax(0, 1fr) auto;
   grid-template-areas:
     "objet heure"
-    "sous heure";
+    "sous heure"
+    "modes heure";
   column-gap: 0.75rem;
   row-gap: 0;
   align-items: center;
@@ -2206,6 +2195,20 @@ html.dark .agenda-marque-rdv { background: var(--accent-foreground); }
   overflow-wrap: anywhere;
 }
 
+/* Mode de rencontre : une pastille par statut (« En personne », « Virtuel possible »),
+   sur sa propre ligne, sous l’adresse ; jamais la couleur seule. */
+.modes-rencontre {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-self: start;
+  gap: 0.25rem;
+  min-width: 0;
+}
+.calendrier-rdv > .modes-rencontre { grid-area: modes; margin-top: 0.25rem; }
+.agenda-rangee-texte > .modes-rencontre { margin-top: 0.125rem; }
+.agenda-detail-entete .modes-rencontre { margin-inline-end: auto; }
+
 /* Mode de rencontre : un mot et une forme (bordure), jamais la couleur seule. */
 /* Pastille ajustée à son contenu, même dans une grille (qui étire ses enfants).
    Pilule : le remplissage horizontal compense les bouts arrondis
@@ -2220,11 +2223,14 @@ html.dark .agenda-marque-rdv { background: var(--accent-foreground); }
   padding: 0 0.5rem;
   border: 1px solid var(--border);
   border-radius: 999px;
+  background: var(--background);
   font-size: 0.75rem;
-  line-height: 1.4;
+  line-height: 1.5;
   white-space: nowrap;
   color: var(--foreground);
 }
+/* « Virtuel » et « Virtuel possible » : bordure pointillée, pour les distinguer sans la couleur. */
+.mode-rencontre[data-mode^="virtuel"] { border-style: dashed; }
 
 .calendrier-sous > * + *::before {
   content: "· ";
@@ -6283,28 +6289,21 @@ html.dark .billet-carte h3 .nom-lien,
 
 /* Accueil : deux colonnes seulement s’il y a la place, sinon une. */
 @media (min-width: 60rem) {
-  .accueil-grille { grid-template-columns: minmax(0, 1fr); grid-template-areas: "secondaire" "calendrier" "actions" "note"; }
+  .accueil-grille { grid-template-columns: minmax(0, 1fr); grid-template-areas: "secondaire" "calendrier" "note"; }
 }
 @container contenu (min-width: 46rem) {
   .accueil-grille {
     grid-template-columns: minmax(0, 1.25fr) minmax(17rem, 1fr);
     grid-template-areas:
       "calendrier secondaire"
-      "actions secondaire"
       "note note";
   }
   .accueil-col-secondaire .faits { grid-template-columns: minmax(0, 1fr); }
   .accueil-grille:not(:has(.accueil-col-secondaire)) {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-areas: "calendrier" "actions" "note";
+    grid-template-areas: "calendrier" "note";
   }
 }
-/* Les cartes d’action : deux par ligne seulement si chacune garde ~15 rem. */
-.accueil-actions .cartes-action { grid-template-columns: minmax(0, 1fr); }
-@container (min-width: 31rem) {
-  .accueil-actions .cartes-action { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-}
-
 /* Calendrier d’accueil : sous ~28 rem, la date et l’heure prennent la ligne, les liens passent dessous. */
 .calendrier-date-jour { flex-wrap: wrap; }
 @container (max-width: 28rem) {
@@ -6339,8 +6338,8 @@ html.dark .billet-carte h3 .nom-lien,
    les cartes, puis l’aide. La colonne de droite s’efface (display: contents) pour que ses deux
    panneaux se placent chacun à leur rang. */
 @container contenu (max-width: 45.999rem) {
-  .accueil-grille { grid-template-areas: "banniere" "calendrier" "actions" "aide" "faits" "note"; }
-  .accueil-grille:not(:has(.a-decider)) { grid-template-areas: "calendrier" "actions" "aide" "faits" "note"; }
+  .accueil-grille { grid-template-areas: "banniere" "calendrier" "aide" "faits" "note"; }
+  .accueil-grille:not(:has(.a-decider)) { grid-template-areas: "calendrier" "aide" "faits" "note"; }
   .accueil-grille > .accueil-col-secondaire { display: contents; }
   .accueil-grille > .accueil-col-secondaire > .a-decider { grid-area: banniere; }
   .accueil-grille > .accueil-col-secondaire > .accueil-aide { grid-area: aide; }
@@ -8309,7 +8308,6 @@ body[data-ecran="messages"] .telephone-principal { scrollbar-width: thin; scroll
 /* Barre de gauche, ordinateur : tous les modules, séparateur discret entre principaux et secondaires. */
 .nav-tout, .nav-replie { display: contents; }
 .nav-tout[hidden], .nav-replie[hidden] { display: none !important; }
-.nav-separateur { display: block; height: 1px; margin: 0.5rem 0.75rem; background: var(--border); }
 
 /* Ressources : fiche compacte et fenêtre « Voir les détails » (520 px au plus, feuille du bas au téléphone). */
 .ressource-compacte { display: grid; gap: 0.375rem; align-content: start; }

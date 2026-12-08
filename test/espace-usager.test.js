@@ -50,10 +50,13 @@ test("si l’intervenant part, l’équipe de l’organisme garde la demande", (
   assert.match(app, /toute l’équipe de/);
 });
 
-test("l’accueil usager garde 3 actions, une seule bannière à décider et le rendez-vous une seule fois", () => {
+test("l’accueil usager n’a plus de cartes (le menu porte les compteurs), une seule bannière à décider et le rendez-vous une seule fois", () => {
   const debut = app.indexOf("function vueAccueil");
   const accueil = app.slice(debut, app.indexOf("function vueCourrielMembre"));
-  assert.equal((accueil.match(/class="carte-action"/g) || []).length, 3);
+  assert.equal((accueil.match(/class="carte-action"/g) || []).length, 0);
+  // « Courrier et documents » porte son compteur : enveloppes à retirer et pièces à renouveler.
+  assert.match(app, /vue === "papiers" && route\.role === "membre" \? aVoirPapiers\(membreDemo\(\)\)/);
+  assert.match(app, /function aVoirPapiers\(personne\)[\s\S]*enveloppesARetirer\(personne\)[\s\S]*à renouveler/);
   // Le calendrier montre déjà le prochain rendez-vous : pas de carte en double.
   assert.doesNotMatch(accueil, /Mon prochain rendez-vous/);
   assert.doesNotMatch(accueil, /apercuDemandesQuebec|Partage à confirmer|Donner un accès complet/);

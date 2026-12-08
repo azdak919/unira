@@ -215,11 +215,9 @@ test("l’aperçu reste sur l’accueil sans nouveau module dans les réglages",
   assert.match(accueil, /htmlCalendrierApercu/);
   assert.match(accueil, /accueil-grille/);
   assert.match(accueil, /accueil-calendrier/);
-  assert.match(accueil, /accueil-actions/);
   assert.match(accueil, /accueil-col-secondaire/);
   assert.match(accueil, /etiquette">Ton courriel Unira/);
   assert.match(accueil, /formaterAdresse\(personne\.courriel\)/);
-  assert.match(accueil, /messages\/courriel/);
   assert.match(accueil, /banniereADecider\(personne\)/);
   assert.match(app, /classerAcces\(personne\)\.attente/);
   assert.doesNotMatch(accueil, /reglagesDemo\.calendrier/);
@@ -273,23 +271,22 @@ test("le ruban fin et les heures restent alignés dans les deux thèmes", () => 
   assert.ok(contraste("#e7b4d8", "#241c22") >= 3);
 });
 
-test("accueil : le calendrier d’abord, puis les cartes ; l’aide, le numéro et le courriel dans la colonne de droite", () => {
+test("accueil : le calendrier, sans cartes ; l’aide, le numéro et le courriel dans la colonne de droite", () => {
   const app = readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
   const accueil = app.slice(app.indexOf("function vueAccueil("), app.indexOf("function vueCourrielMembre"));
   const cal = accueil.indexOf("htmlCalendrierApercu(");
-  const cartes = accueil.indexOf('class="cartes-action"');
-  assert.ok(cal > 0 && cal < cartes);
+  assert.ok(cal > 0);
+  assert.doesNotMatch(accueil, /cartes-action|accueil-actions/);
   assert.match(accueil, /<a class="btn primary btn-aide" href="#\/membre\/support\/nouvelle">\$\{icone\("support"\)\}<span>Poser une question<\/span><\/a>/);
   assert.doesNotMatch(accueil, /Quelques mots suffisent/);
   assert.match(accueil, /const secondaire = `<div class="accueil-col accueil-col-secondaire">\$\{banniere\}\$\{aide\}\$\{faits\}<\/div>`;/);
   assert.match(accueil, /<div class="accueil-calendrier">\$\{calendrier\}<\/div>/);
-  assert.match(accueil, /<div class="accueil-actions">/);
 });
 
-test("téléphone : l’aide passe sous les cartes, les actions à prendre restent en haut", () => {
+test("téléphone : l’aide passe sous le calendrier, les actions à prendre restent en haut", () => {
   const css = readFileSync(new URL("../css/unira.css", import.meta.url), "utf8");
   const regle = css.slice(css.lastIndexOf("@container contenu (max-width: 45.999rem)"));
-  assert.match(regle, /grid-template-areas: "banniere" "calendrier" "actions" "aide" "faits" "note";/);
+  assert.match(regle, /grid-template-areas: "banniere" "calendrier" "aide" "faits" "note";/);
   assert.match(regle, /\.accueil-col-secondaire \{ display: contents; \}/);
   assert.match(regle, /\.accueil-aide \{ grid-area: aide; \}/);
   assert.match(regle, /\.faits \{ grid-area: faits; \}/);

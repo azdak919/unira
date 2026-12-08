@@ -68,8 +68,10 @@ test("mode de rencontre : trois étiquettes, déduites du lieu et du lien vidéo
   const modes = new Set(mathieu().rendezvous.filter((r) => r.date >= scenario.aujourdhui).map((r) => modeRencontre(r)));
   for (const mode of ["personne", "mixte", "virtuel"]) assert.ok(modes.has(mode), `la démo couvre « ${mode} »`);
   const html = accueil();
-  assert.match(html, /class="mode-rencontre"[^>]*>En personne</);
-  assert.match(html, /class="mode-rencontre"[^>]*>En personne, virtuel possible</);
+  // Une pastille par statut : « mixte » = « En personne » + « Virtuel possible », jamais collés.
+  assert.match(html, /class="mode-rencontre" data-mode="personne">En personne</);
+  assert.match(html, /<span class="modes-rencontre"><span class="mode-rencontre" data-mode="personne">En personne<\/span><span class="mode-rencontre" data-mode="virtuel-possible">Virtuel possible<\/span><\/span>/);
+  assert.doesNotMatch(html, /En personne, virtuel possible/);
 });
 
 test("fiche : « Rejoindre la rencontre » seulement en virtuel ; mixte = action secondaire ; en personne = carte", async () => {

@@ -6,7 +6,7 @@
 import { echapper, formaterHeure } from "./texte.js";
 import { CHOIX, choixRappels, htmlCases } from "./choix.js";
 import { SANS_GESTIONNAIRE } from "./gestionnaires.js";
-import { libelleModeRencontre, lieuCourt, ouEvenement } from "./lieu-texte.js";
+import { htmlModeRencontre, lieuCourt, ouEvenement } from "./lieu-texte.js";
 
 export { lieuCourt };
 
@@ -166,7 +166,7 @@ function ligneRendezVous(rdv, aujourdhui, ouvert) {
   const heure = rdv.heure ? formaterHeure(rdv.heure) : "";
   // L’adresse complète, sur une ligne qui peut passer à la ligne (jamais tronquée).
   const lieu = ouEvenement(rdv);
-  const mode = rdv.type === "echeance" ? "" : libelleModeRencontre(rdv);
+  const mode = htmlModeRencontre(rdv);
   const passe = rdv.date < aujourdhui ? " passe" : "";
   const destination = destinationRendezVous(rdv);
   const attrs = destination.jour
@@ -183,7 +183,7 @@ function ligneRendezVous(rdv, aujourdhui, ouvert) {
     <button type="button" class="calendrier-rdv${passe}" id="cal-rdv-${echapper(rdv.id)}" data-cal-detail="${echapper(rdv.id)}" aria-expanded="${ouvert ? "true" : "false"}"${ouvert ? ` aria-controls="cal-detail-${echapper(rdv.id)}"` : ""}>
       <span class="calendrier-objet">${echapper(rdv.objet)}</span>
       ${heure ? `<span class="calendrier-heure">${echapper(heure)}</span>` : `<span class="calendrier-heure"></span>`}
-      <span class="calendrier-sous">${rdv.type === "echeance" ? `<span class="calendrier-genre"><span class="calendrier-marque calendrier-marque-echeance" aria-hidden="true"></span>Échéance</span>` : ""}${lieu ? `<span class="calendrier-lieu">${echapper(lieu)}</span>` : ""}${mode ? `<span class="mode-rencontre" data-mode-rencontre="${echapper(rdv.mode || "")}">${echapper(mode)}</span>` : ""}</span>
+      <span class="calendrier-sous">${rdv.type === "echeance" ? `<span class="calendrier-genre"><span class="calendrier-marque calendrier-marque-echeance" aria-hidden="true"></span>Échéance</span>` : ""}${lieu ? `<span class="calendrier-lieu">${echapper(lieu)}</span>` : ""}</span>${mode}
     </button>
     ${detail}
   </li>`;
