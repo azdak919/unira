@@ -72,6 +72,8 @@ export function phraseModules(elements) {
 
 export function modulesDeAcces(acces) {
   if (!acces) return [];
+  // « Accès complet » couvre tous les modules, ceux d’aujourd’hui et ceux qu’on ajoutera.
+  if (acces.complet === true) return [...IDS_MODULES];
   if (acces.equipeSoins) return MODULES_EQUIPE_SOINS;
   return normaliserModules(acces.elements);
 }

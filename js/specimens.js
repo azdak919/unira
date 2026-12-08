@@ -2,7 +2,7 @@
    Maquettes 100 % originales. Aucun logo officiel, aucune armoirie,
    aucune photo d’une personne réelle. */
 
-import { echapper, formaterDateLongue, formaterMoment, lignesAdresse } from "./texte.js";
+import { echapper, formaterDateLongue, formaterMoment, htmlLigneAdresse, lignesAdresse } from "./texte.js";
 
 const BANDEAU = "SPÉCIMEN — DONNÉES FICTIVES";
 
@@ -194,7 +194,7 @@ function feuille(document, personne, corps) {
     <p class="feuille-date">${echapper(formaterDateLongue(document.date))}</p>
     <div class="feuille-fenetre">
       <p>${nomCourt(personne)}</p>
-      ${lignesAdresse(personne).map((ligne) => `<p>${echapper(ligne).replace(/-/g, "\u2011").replace("app. ", "app.\u00a0")}</p>`).join("")}
+      ${lignesAdresse(personne).map((ligne) => `<p>${htmlLigneAdresse(ligne)}</p>`).join("")}
     </div>
     ${corps}
     <footer class="feuille-bas">
@@ -247,7 +247,7 @@ export function renduAttestation(personne, aujourdhui) {
     <p class="feuille-date">Québec, le ${echapper(formaterDateLongue(aujourdhui))}</p>
     <div class="feuille-fenetre">
       <p>${nomCourt(personne)}</p>
-      ${lignesAdresse(personne).map((ligne) => `<p>${echapper(ligne).replace(/-/g, "\u2011").replace("app. ", "app.\u00a0")}</p>`).join("")}
+      ${lignesAdresse(personne).map((ligne) => `<p>${htmlLigneAdresse(ligne)}</p>`).join("")}
     </div>
     <p>Unira atteste que ${echapper(nomCourt(personne))} reçoit son courrier à cette adresse depuis le ${echapper(formaterDateLongue(depuis))}.</p>
     <p>Cette adresse de correspondance a l’apparence d’une adresse civique. Elle ne révèle pas le lieu de vie de la personne.</p>
@@ -289,7 +289,7 @@ export function renduAttestationResidence(personne, aujourdhui) {
     <p class="feuille-date">Québec, le ${echapper(formaterDateLongue(aujourdhui))}</p>
     <div class="feuille-fenetre">
       <p>${nomCourt(personne)}</p>
-      ${lignesAdresse(personne).map((ligne) => `<p>${echapper(ligne).replace(/-/g, "\u2011").replace("app. ", "app.\u00a0")}</p>`).join("")}
+      ${lignesAdresse(personne).map((ligne) => `<p>${htmlLigneAdresse(ligne)}</p>`).join("")}
     </div>
     <p>Unira atteste que ${nomCourt(personne)} reçoit son courrier à cette adresse de correspondance.</p>
     <p>Cette attestation peut être montrée au comptoir de Services Québec ou de l’Office municipal d’habitation de Québec. Le ministère de l’Emploi et de la Solidarité sociale accepte une attestation d’organisme comme preuve de résidence.</p>

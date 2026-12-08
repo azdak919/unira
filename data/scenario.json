@@ -7,7 +7,9 @@
     "ville": "Québec",
     "domaines": [
       "maison-des-berges.exemple"
-    ]
+    ],
+    "adresse": "120, rue des Berges",
+    "codePostal": "G1R 4S7"
   },
   "intervenant": {
     "id": "samira",
@@ -647,7 +649,9 @@
       "courriel": "mathieu.berube.1@unira.ca",
       "naissance": "1992-04-18",
       "numero": "418 555-0142",
-      "adresse": "120, rue des Berges, Québec",
+      "adresse": "120, rue des Berges",
+      "ville": "Québec",
+      "codePostal": "G1R 4S7",
       "suggestionsAgenda": [
         {
           "id": "sugg-demo-clsc",
@@ -789,7 +793,7 @@
           "expediteur": "info@unira.ca",
           "destinataire": "mathieu.berube.1@unira.ca",
           "objet": "Ton adresse de correspondance",
-          "texte": "Bonjour Mathieu,\n\nTon adresse de correspondance est active :\n\nMathieu Bérubé\n120, rue des Berges, app. U-1042\nQuébec (Québec)\n\nCette adresse ne révèle pas ton lieu de vie. Elle reste la même si tu déménages. Le courrier ordinaire peut être ouvert et numérisé, selon ton choix. Les enveloppes rigides te sont remises fermées.\n\nTa personne de confiance peut récupérer le courrier avec la procuration, jusqu’au 20 décembre 2026.\n\nUnira",
+          "texte": "Bonjour Mathieu,\n\nTon adresse de correspondance est active :\n\nMathieu Bérubé\n120, rue des Berges, app. U-1042\nQuébec (Québec)  G1R 4S7\n\nCette adresse ne révèle pas ton lieu de vie. Elle reste la même si tu déménages. Le courrier ordinaire peut être ouvert et numérisé, selon ton choix. Les enveloppes rigides te sont remises fermées.\n\nTa personne de confiance peut récupérer le courrier avec la procuration, jusqu’au 20 décembre 2026.\n\nUnira",
           "date": "2026-09-04",
           "heure": "10:00",
           "lu": true,
@@ -1856,7 +1860,7 @@
               "dateFin": null
             }
           ],
-          "portee": "Documents choisis un à un et suivi administratif.",
+          "portee": "Accès complet",
           "duree": "1 an",
           "dureeJours": 365,
           "statut": "actif",
@@ -1868,7 +1872,17 @@
           "motifDetail": null,
           "intervenantId": "col-samira",
           "intervenantRole": "Intervenante communautaire",
-          "parEquipe": true
+          "parEquipe": true,
+          "complet": true,
+          "elements": [
+            "courriel",
+            "textos",
+            "telephone",
+            "coffre",
+            "courrier",
+            "agenda",
+            "demarches"
+          ]
         },
         {
           "id": "acces-clsc",
@@ -2987,7 +3001,9 @@
       "code": "U-1088",
       "courriel": "alexis.fortin.1@unira.ca",
       "numero": "418 555-0177",
-      "adresse": "120, rue des Berges, Québec",
+      "adresse": "120, rue des Berges",
+      "ville": "Québec",
+      "codePostal": "G1R 4S7",
       "consentements": {
         "numerisation": true,
         "textos": true,
@@ -3120,7 +3136,9 @@
       "code": "U-1104",
       "courriel": "aicha.diallo.1@unira.ca",
       "numero": "418 555-0194",
-      "adresse": "120, rue des Berges, Québec",
+      "adresse": "120, rue des Berges",
+      "ville": "Québec",
+      "codePostal": "G1R 4S7",
       "consentements": {
         "numerisation": false,
         "textos": false,
@@ -3178,7 +3196,33 @@
             "detail": "Hospitalisation, fin prévue le 15 janvier 2027"
           }
         ]
-      }
+      },
+      "acces": [
+        {
+          "id": "acces-berges-aicha",
+          "organisme": "Maison des Berges",
+          "equipe": "équipe d’accompagnement",
+          "contact": "Samira Nguyen",
+          "portee": "Courrier, Agenda, Démarches",
+          "duree": "90 jours",
+          "dureeJours": 90,
+          "statut": "actif",
+          "equipeSoins": false,
+          "dateActivation": "2026-11-20",
+          "dateFin": "2027-02-18",
+          "dateDemande": "2026-11-18",
+          "motif": null,
+          "motifDetail": null,
+          "intervenantId": "col-samira",
+          "intervenantRole": "Intervenante communautaire",
+          "elements": [
+            "courrier",
+            "agenda",
+            "demarches"
+          ],
+          "parEquipe": true
+        }
+      ]
     },
     {
       "id": "noemie",
@@ -3187,7 +3231,9 @@
       "code": "U-1119",
       "courriel": "noemie.cote.1@unira.ca",
       "numero": "418 555-0130",
-      "adresse": "120, rue des Berges, Québec",
+      "adresse": "120, rue des Berges",
+      "ville": "Québec",
+      "codePostal": "G1R 4S7",
       "consentements": {
         "numerisation": true,
         "textos": true,
@@ -3259,7 +3305,32 @@
           "col-samira",
           "col-marc"
         ]
-      }
+      },
+      "acces": [
+        {
+          "id": "acces-berges-noemie",
+          "organisme": "Maison des Berges",
+          "equipe": "équipe d’accompagnement",
+          "contact": "Samira Nguyen",
+          "portee": "Courriel, Messagerie texte",
+          "duree": "30 jours",
+          "dureeJours": 30,
+          "statut": "en-attente",
+          "equipeSoins": false,
+          "dateActivation": null,
+          "dateFin": null,
+          "dateDemande": "2026-12-02",
+          "motif": null,
+          "motifDetail": null,
+          "intervenantId": "col-samira",
+          "intervenantRole": "Intervenante communautaire",
+          "elements": [
+            "courriel",
+            "textos"
+          ],
+          "parEquipe": true
+        }
+      ]
     },
     {
       "id": "jeanmarc",
@@ -3268,7 +3339,9 @@
       "code": "U-0991",
       "courriel": "jean-marc.pelletier.1@unira.ca",
       "numero": "418 555-0166",
-      "adresse": "120, rue des Berges, Québec",
+      "adresse": "120, rue des Berges",
+      "ville": "Québec",
+      "codePostal": "G1R 4S7",
       "consentements": {
         "numerisation": true,
         "textos": true,
@@ -3332,7 +3405,32 @@
           "col-etienne",
           "col-camille"
         ]
-      }
+      },
+      "acces": [
+        {
+          "id": "acces-berges-jeanmarc",
+          "organisme": "Maison des Berges",
+          "equipe": "équipe d’accompagnement",
+          "contact": "Samira Nguyen",
+          "portee": "Coffre-fort, Courrier",
+          "duree": "90 jours",
+          "dureeJours": 90,
+          "statut": "actif",
+          "equipeSoins": false,
+          "dateActivation": "2026-09-25",
+          "dateFin": "2026-12-20",
+          "dateDemande": "2026-09-23",
+          "motif": null,
+          "motifDetail": null,
+          "intervenantId": "col-samira",
+          "intervenantRole": "Intervenante communautaire",
+          "elements": [
+            "coffre",
+            "courrier"
+          ],
+          "parEquipe": true
+        }
+      ]
     }
   ]
 }

@@ -4,7 +4,7 @@ import test from "node:test";
 
 import { formaterAdresse } from "../js/texte.js";
 import { htmlAttestation, renduAttestation, renduSpecimen } from "../js/specimens.js";
-import scenario from "../data/scenario.json" with { type: "json" };
+import scenario from "./fixtures/scenario-equipe.js";
 import {
   ajouterContact,
   ajouterCourriel,

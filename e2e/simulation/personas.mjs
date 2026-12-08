@@ -357,7 +357,7 @@ async function samira(largeur, hauteur, tactile, appareil) {
     if (/\b[A-Z]{4}\s?\d{4}\s?\d{4}\b/.test(t)) constat("FUITE : un numéro de pièce semble affiché");
   });
   await tache("Courriel du dossier : jamais le contenu", async ({ aller, page, constat }) => {
-    await aller("#/intervenant/personnes/mathieu/papiers/courriel");
+    await aller("#/intervenant/personnes/mathieu/courriel");
     const t = await page.locator("#admin-main").innerText();
     constat(t.slice(0, 200).replace(/\n/g, " / "));
     if (/Bonjour Mathieu|Notre rencontre est confirmée/.test(t)) constat("FUITE : contenu de courriel visible");

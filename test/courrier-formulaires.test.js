@@ -49,7 +49,7 @@ test("l’adresse s’écrit comme une adresse civique : le code Unira est l’a
   const { lignesAdresse } = await import("../js/texte.js");
   const scenario = (await import("../data/scenario.json", { with: { type: "json" } })).default;
   const mathieu = scenario.personnes.find((p) => p.id === scenario.membreDemo);
-  assert.deepEqual(lignesAdresse(mathieu), ["120, rue des Berges, app. U-1042", "Québec (Québec)"]);
+  assert.deepEqual(lignesAdresse(mathieu), ["120, rue des Berges, app. U-1042", "Québec (Québec)  G1R 4S7"]);
   const fichiers = ["js/app.js", "js/specimens.js", "data/scenario.json"].map((f) => readFileSync(new URL(`../${f}`, import.meta.url), "utf8")).join("\n");
   assert.doesNotMatch(fichiers, /aux soins d’Unira/);
   assert.match(readFileSync(new URL("../js/store.js", import.meta.url), "utf8"), /VERSION_STOCKAGE = 16/);

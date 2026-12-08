@@ -2499,45 +2499,65 @@ html.dark .pill-expire { background: #4c1d24; color: #fecdd3; }
 html.dark .acces-attente { background: #4a3410; color: #fde68a; }
 
 #apercu {
-  width: min(42rem, calc(100vw - 1.5rem));
+  width: min(44rem, calc(100vw - 1.5rem));
   max-height: calc(100dvh - 1.5rem);
   margin: auto;
   padding: 0;
+  overflow: hidden;
   border: 1px solid var(--border);
   border-radius: var(--rayon-cadre);
   background: var(--card);
   color: var(--foreground);
 }
 
+#apercu[open] { display: flex; flex-direction: column; }
+#apercu.agrandi { width: min(68rem, calc(100vw - 1.5rem)); }
 #apercu::backdrop { background: rgb(28 25 23 / 55%); }
 
 .apercu-barre {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 0.75rem;
-  padding: 0.75rem 1rem;
+  padding: 0.5rem 0.5rem 0.5rem 1rem;
   border-bottom: 1px solid var(--border);
 }
 
 .apercu-barre h2 {
-  flex: 1 1 16rem;
-  min-width: min(100%, 14rem);
+  flex: 1 1 auto;
+  min-width: 0;
   margin: 0;
   font-size: 1rem;
+  overflow-wrap: anywhere;
 }
 
-.apercu-barre .actions { margin-top: 0; }
+.apercu-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.75rem 1rem;
+  border-top: 1px solid var(--border);
+}
+
+.apercu-actions .btn.primary { margin-right: auto; }
+.apercu-actions .btn[hidden] { display: none; }
+@media (max-width: 30rem) {
+  .apercu-actions .btn.primary { flex: 1 1 100%; margin-right: 0; }
+  .apercu-actions .btn-discret { flex: 1 1 0; }
+}
 
 .apercu-corps {
+  flex: 1 1 auto;
+  min-height: 0;
   overflow: auto;
-  max-height: calc(100dvh - 8rem);
+  max-height: calc(100dvh - 11rem);
   padding: 1rem;
   background: #efeae4;
 }
 
-.apercu-corps.agrandi { font-size: 1.125rem; }
+#apercu.agrandi .apercu-corps { font-size: 1.125rem; }
+#apercu.agrandi .specimen { max-width: 52rem; }
 
 .specimen {
   position: relative;
@@ -2686,7 +2706,7 @@ html.dark .acces-attente { background: #4a3410; color: #fde68a; }
 .feuille-service, .feuille-type, .feuille-date { margin: 0.125rem 0 0; }
 .feuille-type { font-weight: 600; }
 .feuille-fenetre {
-  width: min(16rem, 70%);
+  width: min(18rem, 100%);
   margin: 0.75rem 0 0.75rem auto;
   padding: 0.5rem 0.75rem;
   border: 1px dashed #b7ab9c;
@@ -2737,7 +2757,7 @@ html.dark .acces-attente { background: #4a3410; color: #fde68a; }
   body:has(#apercu[open]) #apercu,
   body:has(#apercu[open]) #apercu * { visibility: visible; }
   #apercu[open] { position: absolute; inset: 0; width: 100%; max-width: none; height: auto; overflow: visible; border: 0; background: #fff; color: #1c1917; }
-  .apercu-barre, #toast, .demo-banner, .quitter-rapidement, .signaler-bogue { display: none !important; }
+  .apercu-barre, .apercu-actions, #toast, .demo-banner, .quitter-rapidement, .signaler-bogue { display: none !important; }
   #apercu-corps { overflow: visible; max-height: none; }
 }
 
@@ -5953,8 +5973,8 @@ html.dark .billet-carte h3 .nom-lien,
    Téléphone : navigation d’application (barre d’onglets, « Plus », Retour)
    =================================================================== */
 .barre-onglets, .bouton-retour { display: none; }
-.feuille, .nip-dialogue { display: none; }
-.feuille[open], .nip-dialogue[open] { display: block; }
+dialog.feuille, .nip-dialogue { display: none; }
+dialog.feuille[open], .nip-dialogue[open] { display: block; }
 
 @media (max-width: 47.99rem), (max-height: 31.99rem) {
   :root {
@@ -6145,7 +6165,7 @@ html.dark .billet-carte h3 .nom-lien,
   #admin-main.entree-retour { animation: entree-retour 200ms ease-out; }
 
   /* « Plus » : panneau du bas, toutes les applis en grille, puis les réglages. */
-  .feuille[open] {
+  dialog.feuille[open] {
     position: fixed;
     inset: auto 0 0 0;
     width: 100%;
@@ -6161,7 +6181,7 @@ html.dark .billet-carte h3 .nom-lien,
     animation: feuille-monte 220ms ease-out;
     transition: transform 120ms ease-out;
   }
-  .feuille::backdrop { background: rgb(20 12 18 / 0.45); }
+  dialog.feuille::backdrop { background: rgb(20 12 18 / 0.45); }
   .feuille-poignee { width: 2.5rem; height: 0.3125rem; margin: 0.25rem auto 0.5rem; border-radius: 999px; background: var(--border); }
   .feuille-entete { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; margin-bottom: 0.75rem; }
   .feuille-entete h2 { margin: 0; font-size: 1.125rem; }
@@ -6218,14 +6238,14 @@ html.dark .billet-carte h3 .nom-lien,
   .reglage:active { background: var(--muted); }
   .reglage:focus-visible { outline: 3px solid var(--ring); outline-offset: -3px; }
   .reglage-sortie { color: var(--destructive); font-weight: 600; }
-  .feuille .pied-licence { margin-top: 1rem; text-align: center; }
+  dialog.feuille .pied-licence { margin-top: 1rem; text-align: center; }
 }
 
 @keyframes entree-avant { from { opacity: 0.4; transform: translateX(1.5rem); } to { opacity: 1; transform: none; } }
 @keyframes entree-retour { from { opacity: 0.4; transform: translateX(-1.5rem); } to { opacity: 1; transform: none; } }
 @keyframes feuille-monte { from { transform: translateY(100%); } to { transform: none; } }
 @media (prefers-reduced-motion: reduce) {
-  #admin-main.entree-avant, #admin-main.entree-retour, .feuille[open] { animation: none; }
+  #admin-main.entree-avant, #admin-main.entree-retour, dialog.feuille[open] { animation: none; }
 }
 
 /* NIP de l’application (création et changement). */
@@ -7917,6 +7937,16 @@ md-dialog.feuille-materiel .feuille-formulaire .ligne-stade { align-items: flex-
   }
 }
 
+/* Dossier d’un usager : un module non partagé reste dans le menu, atténué, avec un petit cadenas. */
+.admin-nav a.nav-bloque { color: var(--muted-foreground); }
+.nav-cadenas { display: inline-flex; margin-left: auto; padding-left: 0.5rem; }
+.admin-nav .nav-cadenas svg { width: 1rem; height: 1rem; margin: 0; opacity: 0.8; }
+.module-bloque .actions { margin-top: 1rem; }
+@media (min-width: 48rem) and (max-width: 74.99rem) and (min-height: 32rem) {
+  .nav-cadenas { display: none; }
+}
+
+.courrier-adresse .meta { min-width: 0; overflow-wrap: anywhere; }
 /* Largeur de lecture : toutes les listes et pages d’une seule colonne gardent la même largeur maximale. */
 :root { --largeur-lecture: 44rem; --largeur-tableau: 80rem; --largeur-formulaire: 32rem; }
 .colonne-lecture,
@@ -8003,7 +8033,6 @@ md-dialog.feuille-assistant { --md-dialog-container-min-width: min(28rem, calc(1
 .assistant-pied { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; flex-wrap: wrap; position: sticky; bottom: 0; padding: 0.75rem 0; background: var(--background); }
 .assistant-pied .btn { margin: 0; min-height: 3rem; }
 .assistant-pied-actions { display: flex; gap: 0.5rem; margin-left: auto; }
-=======
 /* Barre de gauche : le bouton Plus ouvre un menu Material opaque, ancré au bouton. */
 md-menu:not(:defined) { display: none; }
 .admin-nav .nav-plus { position: relative; width: 100%; border: 0; background: transparent; font-family: inherit; font-weight: 600; cursor: pointer; text-align: left; }

@@ -35,7 +35,8 @@ import {
   formaterHeure,
   formaterJusqua,
   formaterMoment,
-  retirerPrefixe, lignesAdresse, aLOrganisme } from "./texte.js";
+  formaterTitreJour,
+  retirerPrefixe, lignesAdresse, htmlLigneAdresse, aLOrganisme } from "./texte.js";
 import {
   PLAFOND_ENVOIS,
   QUOTA_DESTINATAIRES,
@@ -283,9 +284,11 @@ import {
   VUES_SANS_USAGER,
   actionDansLeDossier,
   entreesDossier,
+  entreesDossierToutes,
   lectureDossier,
   ongletsPapiersAutorises,
   partieAutorisee,
+  partieDeSousChemin,
 } from "./dossier-usager.js";
 import {
   DELAI_RETOUR_MS,
@@ -561,6 +564,7 @@ let personnes = [];
 let garderFocusSelecteur = false;
 let focusOngletClavier = false;
 let attestationGenre = "domiciliation";
+let specimenOuvert = null;
 let dernierEchap = 0;
 let sortieEnCours = false;
 let toastTimer = 0;
@@ -687,7 +691,7 @@ function vueCorrespondante(roleCible, route) {
   }
   if (route.vue === "papiers") return `papiers/${route.sous || "courrier"}`;
   if (route.vue === "messages") {
-    if (route.sous === "courriel") return "papiers/courriel";
+    if (route.sous === "courriel") return "courriel";
     return roleCible === "intervenant" ? "tableau" : "messages/courriel";
   }
   if (roleCible === "intervenant") return "tableau";
@@ -1048,7 +1052,7 @@ function avisVerrou(personne) {
 
 function carteAdresse(personne) {
   // Le code Unira est le numéro d’appartement ; tirets insécables pour ne pas couper « U-1042 ».
-  return [nomComplet(personne), ...lignesAdresse(personne)].map((ligne) => echapper(ligne).replace(/-/g, "\u2011")).join("<br>");
+  return [nomComplet(personne), ...lignesAdresse(personne)].map((ligne) => htmlLigneAdresse(ligne)).join("<br>");
 }
 
 function prochainRendezVous(personne) {
@@ -1492,7 +1496,7 @@ function vueCourrierMembre(personne) {
       <h2 id="courrier-adresse-titre">Mon adresse postale</h2>
       <div class="panel courrier-adresse">
         <p class="adresse-bloc">${carteAdresse(personne)}</p>
-        ${rappel ? `<p class="meta">À renouveler ${echapper(formaterAvecArticle(personne.domiciliation.echeance))}. Un rappel te sera envoyé ${echapper(formaterAvecArticle(rappel))}.</p>` : ""}
+        ${rappel ? `<p class="meta">À renouveler ${echapper(formaterAvecArticle(personne.domiciliation.echeance))}.</p><p class="meta">On t’envoie un rappel ${echapper(formaterAvecArticle(rappel))}.</p>` : ""}
         <div class="actions"><button type="button" class="btn" data-copier-adresse>Copier l’adresse</button></div>
       </div>
     </section>
@@ -1647,8 +1651,8 @@ function optionsDossier(personne) {
     aujourdhui: scenario?.aujourdhui || "",
     personnel: intervenantsDemo(),
     parcoursVisible: peutVoirParcours(personne, "intervenant", scenario.organisme.nom),
-    partieActive: (id) => ({ agenda: "agenda", papiers: "papiers", demarches: "demarches", acces: "acces", ressources: "ressources" }[id]
-      ? moduleActif({ agenda: "agenda", papiers: "papiers", demarches: "demarches", acces: "acces", ressources: "ressources" }[id], reglagesDemo)
+    partieActive: (id) => (["agenda", "courriel", "textos", "telephone", "papiers", "demarches", "acces", "ressources"].includes(id)
+      ? moduleActif(id, reglagesDemo)
       : true),
   };
 }
@@ -1698,8 +1702,11 @@ function vueDossier(route) {
   if (!personne) return `<p class="notice">Cet usager n’est pas dans la démo.</p><p class="fil"><a href="#/intervenant/tableau">Tous les usagers</a></p>`;
   const lecture = lectureDossier(personnes, route, intervenantCourant(), optionsDossier(personne));
   if (!lecture.ok) {
+    const bloquee = lecture.erreur === "ferme" ? partieDeSousChemin(route.sous === "avis" ? "" : route.sous) : null;
+    if (bloquee) return vueModuleBloque(personne, bloquee[1]);
     return `<p class="notice">Accès fermé.</p><p class="fil"><a href="${lienDossier(personne)}">Retour au dossier</a></p>`;
   }
+  if (route.sous === "courriel" || route.sous === "textos" || route.sous === "telephone") return vueCanalIntervenant(personne, route.sous);
   if (route.sous === "parcours") return vueParcoursIntervenant(personne);
   if (route.sous === "avis") return vueAvis(personne, route.avis);
   if (route.sous === "agenda") return vueAgendaIntervenant(personne);
@@ -1990,39 +1997,62 @@ function zoneAcces(personne) {
 }
 
 
+function lignesCourriels(personne, n) {
+  return (personne.courriels || [])
+    .filter((courriel) => courriel.dossier !== "envoyes")
+    .slice(0, n)
+    .map((courriel) => `<li>${echapper(courriel.objet || "Sans objet")} <span class="meta">${echapper(courriel.auteurNom || courriel.expediteur || "")}</span></li>`)
+    .join("");
+}
+
+function lignesTextos(personne, n) {
+  return assurerConversations(personne)
+    .slice(0, n)
+    .map((conversation) => {
+      const dernier = dernierMessage(conversation);
+      return `<li>${echapper(conversation.nom || conversation.numero || "Contact")}${dernier?.texte ? ` <span class="meta">${echapper(String(dernier.texte).length > 80 ? `${String(dernier.texte).slice(0, 80).trimEnd()}…` : String(dernier.texte))}</span>` : ""}</li>`;
+    })
+    .join("");
+}
+
+function lignesVocaux(personne, n) {
+  return (personne.vocaux || [])
+    .slice(0, n)
+    .map((vocal) => `<li>${echapper(vocal.de || vocal.numero || "Appelant")} <span class="meta">${echapper(formaterAvecArticle(vocal.date, vocal.heure))}</span></li>`)
+    .join("");
+}
+
 function zoneMessages(personne) {
   const courrielOuvert = autorise(personne, "courriel");
   const textosOuverts = autorise(personne, "textos");
   const telephoneOuvert = autorise(personne, "telephone");
   if (!courrielOuvert && !textosOuverts && !telephoneOuvert) return "";
-  const courriels = courrielOuvert
-    ? (personne.courriels || [])
-      .filter((courriel) => courriel.dossier !== "envoyes")
-      .slice(0, 3)
-      .map((courriel) => `<li>${echapper(courriel.objet || "Sans objet")} <span class="meta">${echapper(courriel.auteurNom || courriel.expediteur || "")}</span></li>`)
-      .join("")
-    : "";
-  const textos = textosOuverts
-    ? assurerConversations(personne)
-      .slice(0, 3)
-      .map((conversation) => {
-        const dernier = dernierMessage(conversation);
-        return `<li>${echapper(conversation.nom || conversation.numero || "Contact")}${dernier?.texte ? ` <span class="meta">${echapper(String(dernier.texte).slice(0, 80))}</span>` : ""}</li>`;
-      })
-      .join("")
-    : "";
-  const vocaux = telephoneOuvert
-    ? (personne.vocaux || [])
-      .slice(0, 3)
-      .map((vocal) => `<li>${echapper(vocal.de || vocal.numero || "Appelant")} <span class="meta">${echapper(formaterAvecArticle(vocal.date, vocal.heure))}</span></li>`)
-      .join("")
-    : "";
+  const courriels = courrielOuvert ? lignesCourriels(personne, 3) : "";
+  const textos = textosOuverts ? lignesTextos(personne, 3) : "";
+  const vocaux = telephoneOuvert ? lignesVocaux(personne, 3) : "";
   return `<section class="zone-usager" aria-labelledby="zone-messages">
     <h2 id="zone-messages">Messages</h2>
     ${courrielOuvert ? `<h3>Courriel</h3>${courriels ? `<ul class="liste-claire">${courriels}</ul>` : "<p>Aucun courriel reçu.</p>"}` : ""}
     ${textosOuverts ? `<h3>Messagerie texte</h3>${textos ? `<ul class="liste-claire">${textos}</ul>` : "<p>Aucune conversation.</p>"}` : ""}
     ${telephoneOuvert ? `<h3>Téléphone</h3>${vocaux ? `<ul class="liste-claire">${vocaux}</ul>` : "<p>Aucun message vocal.</p>"}` : ""}
   </section>`;
+}
+
+// Un module du dossier, vu par l’intervenant : même module que du côté de l’usager, limité à ce qui est partagé.
+function vueCanalIntervenant(personne, canal) {
+  const liste = (lignes, vide) => (lignes ? `<ul class="liste-claire">${lignes}</ul>` : `<p>${vide}</p>`);
+  if (canal === "textos") return `<article class="panel">${liste(lignesTextos(personne, 12), "Aucune conversation.")}</article>`;
+  if (canal === "telephone") return `<article class="panel">${liste(lignesVocaux(personne, 12), "Aucun message vocal.")}</article>`;
+  return `${vueCourrielIntervenant(personne)}<article class="panel">${liste(lignesCourriels(personne, 12), "Aucun courriel reçu.")}</article>`;
+}
+
+// Module non partagé : il reste dans le menu, marqué, avec le moyen de demander l’accès.
+function vueModuleBloque(personne, libelle) {
+  return `<article class="panel module-bloque">
+    <p class="fait-valeur">Accès non accordé</p>
+    <p>${echapper(personne.prenom)} n’a pas partagé « ${echapper(libelle)} » avec ${echapper(scenario.organisme.nom)}.</p>
+    <div class="actions"><a class="btn primary" href="${lienDossier(personne, "acces")}">Demander l’accès</a></div>
+  </article>`;
 }
 
 function journalAccesUsager(personne) {
@@ -3277,7 +3307,6 @@ function vuePapiers(role, sous, cible = null) {
     : [
       ongletSegment("courrier", "Courrier", `${base}/courrier`, "courrier"),
       ongletSegment("documents", "Coffre-fort", `${base}/documents`, "documents"),
-      ongletSegment("courriel", "Courriels", `${base}/courriel`, "courriel"),
     ].filter((onglet) => ongletsPapiersAutorises(cible, intervenantCourant(), optionsDossier(cible)).includes(onglet.id));
   const onglets = ongletsPapiersVisibles(bruts, reglagesDemo);
   if (!onglets.length) return `<p class="notice">Ce module est masqué.</p>`;
@@ -3287,7 +3316,6 @@ function vuePapiers(role, sous, cible = null) {
   else if (courant === "documents" && coffreOuvert !== role) corps = htmlCoffreVerrouille(role);
   else if (role === "membre") corps = courant === "courrier" ? vueCourrierMembre(membreDemo()) : vueDocumentsMembre(membreDemo());
   else if (courant === "documents") corps = vueDocumentsIntervenant(cible);
-  else if (courant === "courriel") corps = vueCourrielIntervenant(cible);
   else corps = vueCourrierIntervenant(cible);
   const avisCoffre = coffreOuvert === role
     ? `<p class="notice coffre-statut" role="status">Coffre-fort ouvert. Il se referme dès que vous en sortez.</p>`
@@ -3481,8 +3509,9 @@ function groupesNavigationIntervenant(route) {
       titre: nomComplet(personne),
       court: personne.prenom,
       symbole: "personnes",
-      entrees: entreesDossier(personne, intervenantCourant(), optionsDossier(personne)).map((entree) => ({
+      entrees: entreesDossierToutes(personne, intervenantCourant(), optionsDossier(personne)).map((entree) => ({
         vue: entree.id,
+        bloque: entree.bloque,
         libelle: entree.libelle,
         symbole: entree.symbole,
         chemin: entree.chemin,
@@ -3553,7 +3582,10 @@ function lienNavigation(role, entree) {
     : "";
   const libelle = entree.libelle;
   const court = libelleCourt(entree.vue, libelle);
-  return `<a href="#/${role}/${entree.chemin}"${actuel} title="${echapper(libelle)}">${icone(entree.symbole)}<span class="nav-libelle">${echapper(libelle)}</span><span class="nav-court">${echapper(court)}</span>${badge}</a>`;
+  const cadenas = entree.bloque
+    ? `<span class="nav-cadenas" aria-hidden="true">${icone("coffre")}</span><span class="sr-only"> (accès non accordé)</span>`
+    : "";
+  return `<a href="#/${role}/${entree.chemin}"${actuel}${entree.bloque ? ' class="nav-bloque"' : ""} title="${echapper(libelle)}">${icone(entree.symbole)}<span class="nav-libelle">${echapper(libelle)}</span><span class="nav-court">${echapper(court)}</span>${cadenas}${badge}</a>`;
 }
 
 // Ordinateur : tous les modules visibles, principaux d’abord, puis secondaires, sans séparateur.
@@ -5340,8 +5372,7 @@ function gererClicInterface(event) {
     const trouve = documentLocal(imageLocale.dataset.personne, imageLocale.dataset.imageDocument);
     if (trouve?.document.contenuLocal) {
       document.getElementById("apercu-titre").textContent = trouve.document.nom;
-      document.getElementById("telecharger-attestation").hidden = true;
-      document.getElementById("imprimer-attestation").hidden = true;
+      reglerApercu({ telecharger: false });
       const corps = document.getElementById("apercu-corps");
       corps.replaceChildren();
       const image = document.createElement("img");
@@ -5857,7 +5888,10 @@ function onClic(event) {
     return;
   }
   if (event.target.closest("[data-zoom]")) {
-    document.getElementById("apercu-corps").classList.toggle("agrandi");
+    const agrandi = document.getElementById("apercu").classList.toggle("agrandi");
+    const bouton = document.querySelector("#apercu [data-zoom]");
+    bouton.textContent = agrandi ? "Réduire" : "Agrandir";
+    bouton.setAttribute("aria-pressed", String(agrandi));
     return;
   }
   if (gererClicInterface(event)) return;
@@ -7603,12 +7637,43 @@ function ouvrirApercu(personneId, documentId) {
   }
   const boite = document.getElementById("apercu");
   document.getElementById("apercu-titre").textContent = fiche.nom;
-  document.getElementById("telecharger-attestation").hidden = true;
-  document.getElementById("imprimer-attestation").hidden = true;
+  attestationGenre = "document";
+  specimenOuvert = { fiche, personne };
+  reglerApercu({});
   const corps = document.getElementById("apercu-corps");
-  corps.classList.remove("agrandi");
   corps.innerHTML = renduSpecimen(fiche, personne);
   if (!boite.open) boite.showModal();
+}
+
+function reglerOrdreCanaux(id, action) {
+  const ordre = canauxContact(membreDemo());
+  const index = ordre.indexOf(id);
+  if (action === "ajouter") {
+    if (index < 0) ordre.push(id);
+  } else if (index >= 0 && action === "retirer") {
+    ordre.splice(index, 1);
+  } else if (index >= 0 && action === "monter" && index > 0) {
+    [ordre[index - 1], ordre[index]] = [ordre[index], ordre[index - 1]];
+  } else if (index >= 0 && action === "descendre" && index < ordre.length - 1) {
+    [ordre[index + 1], ordre[index]] = [ordre[index], ordre[index + 1]];
+  } else {
+    return;
+  }
+  const resultat = reglerCanaux(personnes, scenario.membreDemo, ordre);
+  if (!resultat.ok) return;
+  sauvegarder();
+  afficher({ focus: "comment-me-joindre" });
+  toast("Canaux mis à jour. Aucun n’est obligatoire.");
+}
+
+// L’aperçu repart toujours à la taille normale ; chaque document a son Imprimer, et son Télécharger sauf une image déposée.
+function reglerApercu({ telecharger = true }) {
+  document.getElementById("apercu").classList.remove("agrandi");
+  const zoom = document.querySelector("#apercu [data-zoom]");
+  zoom.textContent = "Agrandir";
+  zoom.setAttribute("aria-pressed", "false");
+  document.getElementById("imprimer-attestation").hidden = false;
+  document.getElementById("telecharger-attestation").hidden = !telecharger;
 }
 
 function ouvrirAttestation(personneId, genre = "domiciliation") {
@@ -7617,17 +7682,34 @@ function ouvrirAttestation(personneId, genre = "domiciliation") {
   attestationGenre = genre === "residence" ? "residence" : "domiciliation";
   const boite = document.getElementById("apercu");
   document.getElementById("apercu-titre").textContent = attestationGenre === "residence" ? "Attestation de résidence" : "Attestation de domiciliation";
-  document.getElementById("telecharger-attestation").hidden = false;
-  document.getElementById("imprimer-attestation").hidden = false;
+  reglerApercu({});
   const corps = document.getElementById("apercu-corps");
-  corps.classList.remove("agrandi");
   corps.innerHTML = attestationGenre === "residence"
     ? renduAttestationResidence(personne, scenario.aujourdhui)
     : renduAttestation(personne, scenario.aujourdhui);
   if (!boite.open) boite.showModal();
 }
 
+async function telechargerSpecimenOuvert() {
+  const { fiche, personne } = specimenOuvert || {};
+  if (!fiche) return;
+  let feuilleStyle = "";
+  try { feuilleStyle = await (await fetch(new URL("css/unira.css", document.baseURI))).text(); } catch { /* la page reste lisible sans la mise en forme */ }
+  const page = `<!DOCTYPE html><html lang="fr-CA"><head><meta charset="utf-8"><title>${echapper(fiche.nom)} — spécimen</title><style>${feuilleStyle}</style></head><body style="background:#efeae4;padding:1rem">${renduSpecimen(fiche, personne)}</body></html>`;
+  const lien = document.createElement("a");
+  const url = URL.createObjectURL(new Blob([page], { type: "text/html" }));
+  lien.href = url;
+  lien.download = `${String(fiche.nom).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "document"}-specimen.html`;
+  lien.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1500);
+  toast("Spécimen téléchargé dans ce navigateur.");
+}
+
 function telechargerAttestation(personne) {
+  if (attestationGenre === "document") {
+    telechargerSpecimenOuvert();
+    return;
+  }
   const page = attestationGenre === "residence"
     ? htmlAttestationResidence(personne, scenario.aujourdhui)
     : htmlAttestation(personne, scenario.aujourdhui);
