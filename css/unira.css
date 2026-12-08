@@ -6403,6 +6403,84 @@ html.dark .billet-carte h3 .nom-lien,
 .verif-envoi p { margin: 0; }
 .verif-envoi altcha-widget { display: block; max-width: 22rem; }
 
+/* Courriel : en demi-écran et sur tablette, les dossiers passent dans un tiroir (☰ dans la recherche),
+   comme au téléphone. Au-delà de 75 rem, la même barre redevient la colonne de gauche. */
+.courriel-recherche { display: flex; align-items: center; gap: 0.5rem; }
+.courriel-recherche input { flex: 1 1 auto; min-width: 0; }
+.courriel-menu,
+.courriel-ecrire {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 2.75rem;
+  height: 2.75rem;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--rayon-pilule);
+  background: var(--card);
+  color: var(--foreground);
+  cursor: pointer;
+}
+.courriel-menu svg, .courriel-ecrire svg { width: 1.25rem; height: 1.25rem; }
+.courriel-ecrire { border-color: var(--prune); background: var(--prune); color: #fff; }
+.courriel-dossier-titre { margin: 0.75rem 0 0.25rem; color: var(--muted-foreground); font-size: 0.875rem; font-weight: 600; }
+
+@media (max-width: 74.99rem) {
+  .courriel-app .courriel-barre[popover]:not(:popover-open) { display: none; }
+  .courriel-app .courriel-barre[popover]:popover-open {
+    position: fixed;
+    inset: 0 auto 0 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    width: min(20rem, 85vw);
+    height: 100dvh;
+    max-height: none;
+    margin: 0;
+    padding: 1rem 0.75rem;
+    border: 0;
+    border-right: 1px solid var(--border);
+    border-radius: 0 var(--rayon-surface) var(--rayon-surface) 0;
+    background: var(--card);
+    color: var(--foreground);
+    box-shadow: 0 0.5rem 2rem rgb(0 0 0 / 0.2);
+    overflow: auto;
+    overscroll-behavior: contain;
+  }
+  .courriel-app .courriel-barre[popover]::backdrop { background: rgb(0 0 0 / 0.32); }
+  .courriel-app .courriel-barre[popover] > .btn.primary { width: 100%; }
+  .courriel-app .courriel-barre[popover] .courriel-filtres { display: flex; flex-direction: column; gap: 0.125rem; width: 100%; }
+  .courriel-app .courriel-barre[popover] .courriel-filtres button {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    width: 100%;
+    min-height: 2.75rem;
+    margin: 0;
+    padding: 0.375rem 0.75rem;
+    border: 0;
+    border-radius: var(--rayon-menu);
+    font-size: 0.9375rem;
+    text-align: left;
+    white-space: normal;
+  }
+  .courriel-app .courriel-barre[popover] .courriel-filtres button > * { margin-inline: 0; }
+  .courriel-app .courriel-barre[popover] .courriel-quota { margin: auto 0 0; padding-top: 0.5rem; font-size: 0.8125rem; }
+}
+
+@media (min-width: 75rem) {
+  .courriel-app .courriel-barre[popover] {
+    position: static;
+    inset: auto;
+    width: auto;
+    height: auto;
+    margin: 0;
+    color: inherit;
+  }
+  .courriel-menu, .courriel-ecrire, .courriel-dossier-titre { display: none; }
+}
+
 /* Grand écran : les dossiers dans une colonne à gauche, comme un logiciel de courriel.
    Trois colonnes (dossiers, liste, lecture) qui tiennent dans la fenêtre : la page ne défile pas,
    chaque colonne défile seule. Plus étroit, la barre du haut reste. */
@@ -6575,6 +6653,10 @@ details.doc-details.parcours-modifier > summary { justify-content: flex-start; p
 .parcours-legende { margin-bottom: 1rem; }
 .parcours-legende h3 { margin: 0 0 0.75rem; font-size: 1rem; }
 .parcours-legende-ligne { grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: 1rem; }
+/* Les cinq stades tiennent sur une ligne dès le demi-écran : cinq colonnes égales. */
+@container contenu (min-width: 40rem) {
+  .parcours-legende-ligne { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0.75rem; }
+}
 .parcours-legende-liste.parcours-legende-ligne li { display: grid; align-content: start; gap: 0.25rem; }
 .parcours-legende-liste.parcours-legende-ligne .meta { display: block; font-size: 0.875rem; }
 .parcours-legende-liste.parcours-legende-ligne .parcours-legende-marque { transform: none; margin-bottom: 0.25rem; }
@@ -8336,3 +8418,4 @@ body[data-vue="fermee"] .btn-deconnexion,
 body[data-vue="fermee"] [data-deconnecter],
 body[data-vue="fermee"] .quitter-rapidement,
 body[data-vue="fermee"] #quitter-rapidement { display: none !important; }
+

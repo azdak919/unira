@@ -3972,6 +3972,11 @@ function afficher(options = {}) {
   preparerCanevasSignature();
   const bulles = document.querySelector(".bulles");
   if (bulles) bulles.scrollTop = bulles.scrollHeight;
+  // Courriel en demi-écran : le tiroir des dossiers reste ouvert pendant qu’on crée ou renomme un dossier.
+  const tiroirCourriel = document.querySelector("#courriel-dossiers[popover][data-garder-ouvert]");
+  if (tiroirCourriel && !window.matchMedia("(min-width: 75rem)").matches) {
+    try { tiroirCourriel.showPopover(); } catch { /* déjà ouvert */ }
+  }
   const focus = options.focus || (route.sous === "consentements" ? "qui-voit-quoi" : "");
   if (focus === "onglet-courant") {
     const onglet = document.querySelector("#admin-main [role='tab'][aria-selected='true'], #admin-main md-primary-tab[active]");

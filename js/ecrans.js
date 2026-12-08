@@ -313,10 +313,13 @@ export function htmlCourriel(personne, etat) {
     const avisCorbeille = choisi.corbeille ? `<p class="notice">Ce courriel est dans la corbeille.</p>` : "";
     panneau = `<div class="courriel-fil"><div class="courriel-retour"><a href="#/membre/messages/courriel">Retour aux courriels</a><div class="actions courriel-actions">${actionsLecture(choisi)}</div>${formulaireDeplacer(personne, choisi)}</div>${avisCorbeille}${fil}</div>`;
   }
+  // Demi-écran et tablette : les dossiers passent dans un tiroir (☰ dans la recherche), comme au téléphone.
+  // Grand écran (≥ 75 rem) : la même barre reste une colonne à gauche. Un seul code, un popover natif.
+  const nomDossier = dossiers.find(([id]) => id === dossier)?.[1] || "Boîte de réception";
   return `<div class="courriel-app${lecture ? " est-lecture" : ""}">
-    <div class="courriel-barre"><button type="button" class="btn primary" data-nouveau-courriel>Nouveau courriel</button><div class="courriel-filtres" role="group" aria-label="Dossiers">${boutons}${nouveauDossier}</div><p class="meta courriel-quota">${texteQuota(etat)}</p>${gestionDossier(personne, dossier, etat.gestion)}</div>
+    <div class="courriel-barre" id="courriel-dossiers" popover${etat.gestion ? " data-garder-ouvert" : ""}><button type="button" class="btn primary" data-nouveau-courriel>Nouveau courriel</button><div class="courriel-filtres" role="group" aria-label="Dossiers">${boutons}${nouveauDossier}</div><p class="meta courriel-quota">${texteQuota(etat)}</p>${gestionDossier(personne, dossier, etat.gestion)}</div>
     <div class="courriel-corps">
-      <div class="courriel-liste"><label class="sr-only" for="recherche-courriel">Rechercher un courriel</label><input id="recherche-courriel" type="search" value="${echapper(etat.recherche || "")}" placeholder="Rechercher un courriel" ${SANS_GESTIONNAIRE}><ul aria-label="Courriels">${lignes || `<li><p class="empty-state">${vide}</p></li>`}</ul></div>
+      <div class="courriel-liste"><div class="courriel-recherche"><button type="button" class="courriel-menu" popovertarget="courriel-dossiers" aria-label="Ouvrir les dossiers" title="Dossiers">${symbole("menu")}</button><label class="sr-only" for="recherche-courriel">Rechercher un courriel</label><input id="recherche-courriel" type="search" value="${echapper(etat.recherche || "")}" placeholder="Rechercher" ${SANS_GESTIONNAIRE}><button type="button" class="courriel-ecrire" data-nouveau-courriel aria-label="Écrire un courriel" title="Écrire un courriel">${symbole("crayon")}</button></div><p class="courriel-dossier-titre">${echapper(nomDossier)}</p><ul aria-label="Courriels">${lignes || `<li><p class="empty-state">${vide}</p></li>`}</ul></div>
       <div class="courriel-lecture">${panneau}</div>
     </div>
   </div>`;
