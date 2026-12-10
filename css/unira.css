@@ -6407,13 +6407,10 @@ dialog.feuille[open], .nip-dialogue[open] { display: block; }
    les cartes, puis l’aide. La colonne de droite s’efface (display: contents) pour que ses deux
    panneaux se placent chacun à leur rang. */
 @container contenu (max-width: 45.999rem) {
-  .accueil-grille { grid-template-areas: "banniere" "suggestions" "calendrier" "aide" "faits" "note"; }
-  .accueil-grille:not(:has(.a-decider)) { grid-template-areas: "suggestions" "calendrier" "aide" "faits" "note"; }
-  .accueil-grille:not(:has(.suggestions-agenda)) { grid-template-areas: "banniere" "calendrier" "aide" "faits" "note"; }
-  .accueil-grille:not(:has(.a-decider)):not(:has(.suggestions-agenda)) { grid-template-areas: "calendrier" "aide" "faits" "note"; }
+  .accueil-grille { grid-template-areas: "banniere" "calendrier" "aide" "faits" "note"; }
+  .accueil-grille:not(:has(.a-decider)) { grid-template-areas: "calendrier" "aide" "faits" "note"; }
   .accueil-grille > .accueil-col-secondaire { display: contents; }
   .accueil-grille > .accueil-col-secondaire > .a-decider { grid-area: banniere; }
-  .accueil-grille > .accueil-col-secondaire > .suggestions-agenda { grid-area: suggestions; }
   .accueil-grille > .accueil-col-secondaire > .accueil-aide { grid-area: aide; }
   .accueil-grille > .accueil-col-secondaire > .faits { grid-area: faits; }
 }
@@ -8726,8 +8723,19 @@ body:has(md-dialog[open])::after {
 @container contenu (min-width: 68rem) {
   .suggestions-agenda { max-width: calc(var(--largeur-lecture) + 2rem + 30rem); }
 }
-/* Accueil : dans la colonne des actions, la carte prend la largeur de la colonne. */
-.accueil-col-secondaire .suggestions-agenda { margin-bottom: 0; max-width: none; }
+/* Accueil : une seule ligne au-dessus du calendrier, qui mène à l’agenda. */
+.suggestions-apercu {
+  display: flex; align-items: center; gap: 0.5rem; min-height: 2.75rem; margin-bottom: 0.5rem;
+  padding: 0.375rem 0.875rem; border: 1px solid var(--border); border-radius: var(--rayon-carte, 1rem);
+  background: var(--card); color: var(--foreground); text-decoration: none; min-width: 0;
+}
+@media (hover: hover) and (pointer: fine) {
+  .suggestions-apercu:hover { border-color: var(--prune); }
+}
+.suggestions-apercu strong { flex: none; }
+.suggestions-apercu-detail { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted-foreground); }
+.suggestions-apercu-action { flex: none; font-weight: 600; color: var(--prune); text-decoration: underline; }
+html.dark .suggestions-apercu-action { color: #e7b4d8; }
 .suggestions-agenda h2 { margin: 0 0 0.5rem; font-size: 1.125rem; }
 .suggestion-agenda p { margin: 0; }
 .suggestion-agenda .actions { margin-top: 0.5rem; }

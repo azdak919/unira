@@ -58,7 +58,8 @@ test("suggestions d’agenda : montrées à l’accueil, et pas plus larges que 
   const { readFileSync } = await import("node:fs");
   const app = readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
   const accueil = app.slice(app.indexOf("function vueAccueil("), app.indexOf("function vueCourrielMembre("));
-  assert.match(accueil, /htmlSuggestionsAgenda\(personne\)/);
+  assert.match(accueil, /htmlSuggestionsApercu\(personne\)/);
+  assert.match(app, /<a class="suggestions-apercu" href="#\/membre\/agenda">/);
   const css = readFileSync(new URL("../css/unira.css", import.meta.url), "utf8");
   assert.match(css, /\.suggestions-agenda \{[^}]*max-width: var\(--largeur-lecture\)/);
   assert.match(css, /\.suggestions-agenda \{ max-width: calc\(var\(--largeur-lecture\) \+ 2rem \+ 30rem\); \}/);
