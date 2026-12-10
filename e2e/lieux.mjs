@@ -187,7 +187,7 @@ for (const [nom, options] of [["module en panne", { carte: "panne" }], ["recherc
   verifier(await page.evaluate(() => document.activeElement?.id) === "rdv-lieu-salle", "planifier : le focus passe à la salle");
   await page.fill("#rdv-lieu-salle", "local 2");
   await page.fill("#rdv-objet", "Suivi");
-  await page.fill("#rdv-date", "2026-12-10");
+  await page.fill("#rdv-date", "2026-12-14");
   await page.locator("#planifier-rencontre button[type=submit]").click();
   await page.waitForTimeout(400);
   const texte = await page.locator(".agenda-liste .agenda-ou").allInnerTexts().then((t) => t.join("\n"));
