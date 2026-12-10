@@ -347,6 +347,5 @@ Arrêtés par Charles le 7 décembre à 15 h 47 pour économiser le quota. Rien 
 - **« Près de moi »** (géolocalisation après un toucher, distance locale).
 - **« À faire » modifiable** dans le dossier intervenant.
 - **Autres points du lot 7** non repris dans le lot réduit.
-- **Route /admin en mode démo côté serveur** : le sélecteur d’espace n’offre plus « Administration » (ordinateur, panneau « Toutes les applis », panneau « Affichage et démo »), mais la route serveur n’a pas été bloquée, pour ne pas toucher à `functions/_middleware.js` pendant l’autre chantier sur la connexion.
 - **Bloc usager de l’intervenant** : ordre demandé (Dossier, Agenda, Courrier et documents, Démarches, Parcours, Accès), Ressources hors du bloc, « Perte ou vol » comme action du Dossier.
 - **Boutons « Appeler »** : les fiches 211 et « Appeler le 211 » ouvrent le Téléphone d’Unira ; vérifier les autres boutons « Appeler » de l’application.
