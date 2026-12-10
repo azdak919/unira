@@ -2985,6 +2985,14 @@ html.dark .acces-attente { background: #4a3410; color: #fde68a; }
 .courriel-apercu { grid-column: 1 / -1; white-space: normal; }
 
 .icone-piece { width: 1rem; height: 1rem; vertical-align: -0.15rem; margin-right: 0.25rem; }
+/* Courriel à suivre : un petit drapeau, dans la ligne, au-dessus du message et sur le bouton. */
+.courriel-drapeau { display: inline-flex; vertical-align: -0.15rem; margin-right: 0.25rem; color: var(--prune); }
+.courriel-drapeau svg { width: 1rem; height: 1rem; }
+.courriel-suivi { display: flex; align-items: center; gap: 0.375rem; margin: 0.5rem 0; color: var(--foreground); }
+.courriel-suivi svg { flex: none; width: 1.125rem; height: 1.125rem; color: var(--prune); }
+.courriel-actions .btn-avec-icone svg { width: 1.125rem; height: 1.125rem; }
+.suivi-actif svg { color: var(--prune); }
+html.dark .courriel-drapeau, html.dark .courriel-suivi svg, html.dark .suivi-actif svg { color: #e7b4d8; }
 
 .courriel-lecture,
 .fil-zone { padding: 1rem; }
@@ -7158,6 +7166,9 @@ html.dark .source a { color: var(--md-sys-color-primary); }
   .non-lu .cm-quand { color: var(--md-sys-color-primary); font-weight: 600; }
   .cm-piece { display: inline-grid; color: var(--muted-foreground); }
   .cm-piece svg { display: block; width: 1.125rem; height: 1.125rem; }
+  .cm-drapeau { display: inline-grid; color: var(--prune); }
+  .cm-drapeau svg { display: block; width: 1.125rem; height: 1.125rem; }
+  html.dark .cm-drapeau { color: #e7b4d8; }
   .cm-brouillon-etiquette { color: var(--destructive); font-weight: 600; }
 
   /* Tiroir des dossiers : défile quand il y en a beaucoup. */

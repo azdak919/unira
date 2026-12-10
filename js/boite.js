@@ -79,6 +79,7 @@ export function filtrerCourriels(courriels, dossier, recherche) {
       if (courriel.corbeille === true) return false;
       if (estDossierPerso(dossier)) return courriel.classement === idDossierPerso(dossier);
       if (dossier === "nonlus") return courrielNonLu(courriel);
+      if (dossier === "suivis") return Boolean(courriel.suivi?.date);
       // Un courriel classé dans un dossier quitte la réception (ou Envoyés).
       if (courriel.classement) return false;
       if (dossier === "envoyes") return courriel.dossier === "envoyes";

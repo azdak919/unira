@@ -6,6 +6,7 @@ Fichier de passation entre IA (Claude Code, Codex, Cursor, OpenCode…). Détail
 - [Hébergement de production hybride](https://github.com/azdak919/unira/issues/81)
 - [Cycle de vie des comptes usagers](#cycle-de-vie-des-comptes-usagers) (PR #83)
 - [Brouillons de courriel : du stockage de démo à l’API du serveur au Québec](#brouillons-de-courriel--du-stockage-de-démo-à-lapi-du-serveur-au-québec)
+- [Courriel : fonctions reprises de Bulwark](#courriel--fonctions-reprises-de-bulwark)
 - [Conformité Loi 25 et sécurité](#conformité-loi-25-et-sécurité) ([#89](https://github.com/azdak919/unira/issues/89))
 - [Accès par module et journal des accès](#accès-par-module-et-journal-des-accès)
 - [Espace intervenant, tiers et organisme : tout part d’un usager](#espace-intervenant-tiers-et-organisme--tout-part-dun-usager)
@@ -242,6 +243,23 @@ En démo, le stockage est celui des données de la démo (`personne.brouillons`,
 **Cible de production : si l’envoi échoue**
 
 Si le serveur refuse ou ne répond pas, le client garde la copie locale et réessaie au prochain envoi (le journal n’est vidé qu’après une réponse réussie).
+
+## Courriel : fonctions reprises de Bulwark
+
+Décision du 10 décembre 2026 : l’interface du courriel reste celle d’Unira. On reprend de [Bulwark Webmail](https://github.com/bulwarkmail/webmail) (AGPL-3.0, client JMAP fait pour Stalwart) la logique JMAP et la liste de fonctions, pas son interface React. Le code repris garde son avis de licence et son auteur.
+
+**Fait** : dossiers perso (créer, renommer, supprimer, glisser), déplacer, non lus, brouillons, corbeille et restauration, répondre, transférer, signature, recherche, pièces jointes (PDF), limites d’envoi, fils, **drapeau de suivi avec date** (dossier « À suivre », échéance dans l’agenda de l’usager, jamais montrée à l’intervenant ; en JMAP : mot-clé `$flagged`, la date reste chez Unira).
+
+**À reprendre, par ordre d’utilité pour les usagers** :
+1. Oubli de pièce jointe : avertir quand le texte parle d’une pièce jointe et qu’il n’y en a pas.
+2. Envoi sans objet : demander avant d’envoyer au lieu de refuser.
+3. Répondre à tous, Cc et Cci.
+4. Délai d’annulation de l’envoi (quelques secondes pour reprendre un courriel).
+5. Sélection de plusieurs courriels (supprimer, déplacer, marquer lus).
+6. Imprimer un courriel.
+7. Se désabonner en un clic (RFC 2369).
+8. Indésirables : dossier et « Ce n’est pas un indésirable ».
+9. Envoi programmé, réponse d’absence, filtres Sieve : plus tard, au passage à Stalwart.
 
 ## Conformité Loi 25 et sécurité
 

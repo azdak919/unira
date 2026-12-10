@@ -357,7 +357,7 @@ export function nettoyerNomDossier(nom) {
   return String(nom ?? "").replace(/\s+/g, " ").trim().slice(0, LONGUEUR_NOM_DOSSIER);
 }
 
-const NOMS_RESERVES = ["boîte de réception", "boite de reception", "réception", "non lus", "brouillons", "envoyés", "envoyes", "corbeille"];
+const NOMS_RESERVES = ["boîte de réception", "boite de reception", "réception", "non lus", "à suivre", "a suivre", "brouillons", "envoyés", "envoyes", "corbeille"];
 
 function verifierNomDossier(personne, nom, ignorerId = "") {
   const propre = nettoyerNomDossier(nom);
@@ -414,6 +414,24 @@ export function deplacerCourriel(personnes, personneId, courrielId, cible) {
   if (id && !(personne.dossiersCourriel || []).some((item) => item.id === id)) return { ok: false, erreur: "dossier" };
   if (id) courriel.classement = id;
   else delete courriel.classement;
+  return { ok: true, courriel };
+}
+
+/**
+ * Drapeau de suivi d’un courriel (le « $flagged » de JMAP), avec la date où y revenir.
+ * date vide : retire le suivi. La date apparaît comme une échéance dans l’agenda de l’usager.
+ */
+export function suivreCourriel(personnes, personneId, courrielId, date) {
+  const personne = trouverPersonne(personnes, personneId);
+  const courriel = personne?.courriels?.find((item) => item.id === courrielId);
+  if (!courriel) return { ok: false, erreur: "introuvable" };
+  const valeur = String(date ?? "").trim();
+  if (!valeur) {
+    delete courriel.suivi;
+    return { ok: true, courriel, retire: true };
+  }
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(valeur) || Number.isNaN(Date.parse(`${valeur}T12:00:00`))) return { ok: false, erreur: "date" };
+  courriel.suivi = { date: valeur };
   return { ok: true, courriel };
 }
 
@@ -1698,6 +1716,26 @@ export function evenementsAgenda(personne) {
       rappelTexto: "",
       rappelVocal: "",
       detail: pli.detail || "",
+      personneId: personne.id,
+    });
+  }
+  // Courriels à suivre : privés à l’usager (jamais montrés à l’intervenant, voir evenementsVisibles).
+  for (const courriel of personne.courriels || []) {
+    if (!courriel.suivi?.date || courriel.corbeille) continue;
+    evenements.push({
+      id: `suivi-${courriel.id}`,
+      type: "echeance",
+      date: courriel.suivi.date,
+      heure: "",
+      titre: `Suivi du courriel · ${courriel.objet || "(sans objet)"}`,
+      organisme: courriel.dossier === "envoyes" ? courriel.destinataire || "" : courriel.auteurNom || "",
+      service: "",
+      lieu: "",
+      statut: "echeance",
+      documentId: null,
+      courrielId: courriel.id,
+      rappelTexto: "",
+      rappelVocal: "",
       personneId: personne.id,
     });
   }

@@ -162,8 +162,8 @@ for (const theme of ["light", "dark"]) {
       fond: getComputedStyle(items.find((i) => i.classList.contains("actif"))).getPropertyValue("--md-list-item-container-color").trim() === getComputedStyle(document.documentElement).getPropertyValue("--md-sys-color-secondary-container").trim(),
     };
   });
-  verifier(m.noms.slice(0, 5).join("|") === "Boîte de réception (dossier actuel)|Non lus|Brouillons|Envoyés|Corbeille", `${theme} : le tiroir liste les cinq dossiers (${m.noms.slice(0, 5).join(", ")})`);
-  verifier(m.icones && m.comptes.slice(0, 5).every((c) => /^\d+$/.test(c)), `${theme} : chaque dossier a une icône et un compteur (${m.comptes.slice(0, 5)})`);
+  verifier(m.noms.slice(0, 6).join("|") === "Boîte de réception (dossier actuel)|Non lus|À suivre|Brouillons|Envoyés|Corbeille", `${theme} : le tiroir liste les six dossiers (${m.noms.slice(0, 6).join(", ")})`);
+  verifier(m.icones && m.comptes.slice(0, 6).every((c) => /^\d+$/.test(c)), `${theme} : chaque dossier a une icône et un compteur (${m.comptes.slice(0, 6)})`);
   verifier(m.actifs === 1 && m.actif.startsWith("Boîte de réception") && m.fond, `${theme} : le dossier actif est mis en évidence`);
   verifier(m.noms.at(-1) === "Nouveau dossier", `${theme} : « Nouveau dossier » termine le tiroir`);
   verifier(m.hauteurs.every((h) => h >= 48), `${theme} : cibles d’au moins 48 px (${Math.min(...m.hauteurs)} px)`);
@@ -197,7 +197,7 @@ for (const theme of ["light", "dark"]) {
       fenetre: innerHeight,
       largeurDebord: corps.scrollWidth - corps.clientWidth,
       pageDebord: document.documentElement.scrollWidth - document.documentElement.clientWidth,
-      longNom: (() => { const n = tiroir.querySelectorAll(".cm-dossier-nom")[11]; return { coupe: n.scrollWidth > n.clientWidth, dansTiroir: n.getBoundingClientRect().right <= r.right }; })(),
+      longNom: (() => { const n = tiroir.querySelectorAll(".cm-dossier-nom")[12]; return { coupe: n.scrollWidth > n.clientWidth, dansTiroir: n.getBoundingClientRect().right <= r.right }; })(),
       nouveauVisible: Boolean(tiroir.querySelector("[data-nouveau-dossier]")),
     };
     corps.scrollTo(0, corps.scrollHeight);
@@ -208,7 +208,7 @@ for (const theme of ["light", "dark"]) {
     sortie.dernierNom = items.at(-1).querySelector(".cm-dossier-nom").textContent.trim();
     return sortie;
   });
-  verifier(m.total === 5 + 25, `${theme} : le tiroir liste cinq dossiers et vingt-cinq dossiers perso (${m.total})`);
+  verifier(m.total === 6 + 25, `${theme} : le tiroir liste six dossiers et vingt-cinq dossiers perso (${m.total})`);
   verifier(m.defile > 100 && m.hauteurTiroir <= m.fenetre, `${theme} : le tiroir défile (${m.defile} px de trop) sans dépasser l’écran (${m.hauteurTiroir} sur ${m.fenetre} px)`);
   verifier(m.dernierAtteignable && m.dernierNom === "Dossier 25", `${theme} : le dernier dossier est atteignable en défilant`);
   verifier(m.largeurDebord <= 0 && m.pageDebord <= 0, `${theme} : rien ne déborde à l’horizontale (tiroir ${m.largeurDebord}, page ${m.pageDebord})`);
