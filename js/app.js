@@ -4357,6 +4357,10 @@ function montrerErreur(form, message, selecteur) {
 }
 
 function basculer(role) {
+  if (role === "admin") {
+    location.assign("/admin");
+    return;
+  }
   if (role !== "membre" && role !== "intervenant") return;
   const route = lireRoute();
   if (route.role === role && routeValide(route)) return;
@@ -7813,6 +7817,11 @@ function onToucheSelecteur(event) {
   event.preventDefault();
   const sens = event.key === "ArrowLeft" || event.key === "ArrowUp" ? -1 : 1;
   const cible = boutons[(index + sens + boutons.length) % boutons.length];
+  // « Administration » ouvre une autre page : les flèches y posent le focus, Entrée l’ouvre.
+  if (cible.dataset.basculer === "admin") {
+    cible.focus();
+    return;
+  }
   garderFocusSelecteur = true;
   basculer(cible.dataset.basculer);
   cible.focus();
