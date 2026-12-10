@@ -58,7 +58,8 @@ test("rendez-vous et échéance : une icône et un mot, jamais la couleur seule"
   assert.match(htmlGenre("echeance", icone), /data-icone="echeance"[\s\S]*Échéance/);
   const css = lire("css/unira.css");
   assert.match(css, /\.agenda-marque-rdv \{ border-radius: 50%;/);
-  assert.match(css, /\.agenda-marque-echeance \{ border: 0\.125rem solid/);
+  assert.match(css, /\.agenda-marque-echeance \{[^}]*mask: var\(--drapeau-echeance\)/);
+  assert.match(css, /--drapeau-echeance: url\("data:image\/svg\+xml/);
 });
 
 test("la liste montre aujourd’hui en premier, en cartes complètes, puis des lignes par jour", () => {
