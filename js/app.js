@@ -1099,7 +1099,9 @@ function vueAccueil(personne) {
       <article class="panel fait"><p class="etiquette">Ton numéro Unira</p><p class="fait-valeur">${echapper(personne.numero)}</p></article>
       <article class="panel fait fait-courriel"><p class="etiquette">Ton courriel Unira</p><p class="fait-valeur">${formaterAdresse(personne.courriel)}</p></article>
     </div>`;
-  const secondaire = `<div class="accueil-col accueil-col-secondaire">${banniere}${aide}${faits}</div>`;
+  // Suggestions à vérifier (rendez-vous repérés) : aussi à l’accueil, sous les décisions à prendre.
+  const suggestions = moduleActif("agenda", reglagesDemo) ? htmlSuggestionsAgenda(personne) : "";
+  const secondaire = `<div class="accueil-col accueil-col-secondaire">${banniere}${suggestions}${aide}${faits}</div>`;
   const calendrier = moduleActif("agenda", reglagesDemo)
     ? htmlCalendrierApercu({
         evenements: evenementsAgenda(personne),

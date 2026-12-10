@@ -275,14 +275,15 @@ test("accueil : le calendrier, sans cartes ; l’aide, le numéro et le courriel
   assert.doesNotMatch(accueil, /cartes-action|accueil-actions/);
   assert.match(accueil, /<a class="btn primary btn-aide" href="#\/membre\/support\/nouvelle">\$\{icone\("support"\)\}<span>Poser une question<\/span><\/a>/);
   assert.doesNotMatch(accueil, /Quelques mots suffisent/);
-  assert.match(accueil, /const secondaire = `<div class="accueil-col accueil-col-secondaire">\$\{banniere\}\$\{aide\}\$\{faits\}<\/div>`;/);
+  assert.match(accueil, /const secondaire = `<div class="accueil-col accueil-col-secondaire">\$\{banniere\}\$\{suggestions\}\$\{aide\}\$\{faits\}<\/div>`;/);
   assert.match(accueil, /<div class="accueil-calendrier">\$\{calendrier\}<\/div>/);
 });
 
 test("téléphone : l’aide passe sous le calendrier, les actions à prendre restent en haut", () => {
   const css = readFileSync(new URL("../css/unira.css", import.meta.url), "utf8");
   const regle = css.slice(css.lastIndexOf("@container contenu (max-width: 45.999rem)"));
-  assert.match(regle, /grid-template-areas: "banniere" "calendrier" "aide" "faits" "note";/);
+  assert.match(regle, /grid-template-areas: "banniere" "suggestions" "calendrier" "aide" "faits" "note";/);
+  assert.match(regle, /\.suggestions-agenda \{ grid-area: suggestions; \}/);
   assert.match(regle, /\.accueil-col-secondaire \{ display: contents; \}/);
   assert.match(regle, /\.accueil-aide \{ grid-area: aide; \}/);
   assert.match(regle, /\.faits \{ grid-area: faits; \}/);
