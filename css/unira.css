@@ -422,6 +422,9 @@ a.appli:active .appli-icone { background: var(--muted); }
 .vue-switch button > :first-child { margin-inline-start: var(--compense-pilule); }
 .vue-switch button > :last-child { margin-inline-end: var(--compense-pilule); }
 
+/* Compte administrateur : trois espaces dans la même pilule. */
+.vue-switch.avec-admin button { min-width: 0; padding-inline: 0.625rem; }
+
 
 .vue-switch button:disabled {
   opacity: 0.45;
@@ -8523,6 +8526,8 @@ body[data-vue="fermee"] [data-relais="quitter"] { display: none; }
 /* Panneau « Toutes les applis » : le même sélecteur d’espace qu’à l’ordinateur, tout en haut. */
 .feuille .vue-switch-haut { display: flex; margin: 0 0 1rem; width: 100%; }
 .feuille .vue-switch-haut button { flex: 1 1 0; min-width: 0; }
+/* Trois espaces (compte administrateur) : empilés, chaque libellé en entier. */
+.feuille .vue-switch-haut.avec-admin { flex-direction: column; border-radius: 1.5rem; }
 
 /* Support (usager et intervenant) : demi-écran = la liste, ou la question ouverte ;
    avec la place (contenu ≥ 68 rem), la liste à gauche et la question choisie à droite. */
