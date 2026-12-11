@@ -338,3 +338,12 @@ test("Usagers : « À traiter » d’abord, puis l’ordre alphabétique", () =>
   assert.match(bloc, /aTraiter: elementsAFaire\(personne\)\.length > 0/);
   assert.match(bloc, /Number\(b\.aTraiter\) - Number\(a\.aTraiter\) \|\| nomComplet\(a\.personne\)\.localeCompare/);
 });
+
+test("en-tête en demi-écran : pictogrammes centrés dans leur bouton", () => {
+  const css = readFileSync(new URL("../css/unira.css", import.meta.url), "utf8");
+  // La règle générale des boutons à pictogramme met plus de marge à droite (pour le texte) : celle de l’en-tête
+  // doit passer devant, avec des marges égales.
+  assert.match(css, /\.admin-header-actions \.outils \.btn\.btn:has\(> \.icone-entete\) \{[^}]*padding-inline: 0\.5rem;/);
+  const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
+  assert.match(html, /d="M10 4H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h3M15 16l4-4-4-4M19 12H9"/, "Se déconnecter : dessin centré sur 12");
+});

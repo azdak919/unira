@@ -26,15 +26,15 @@ test("date : AAAA-MM-JJ, jour d’abord si on tape avec des barres, date en lett
   assert.match(htmlChampDate({ id: "y" }), /Format : AAAA-MM-JJ/);
 });
 
-test("heure : « 14 h 30 » aux quinze minutes ; fin à la Google Agenda : « 11 h (1 h) »", () => {
+test("heure : « 14 h 30 » aux quinze minutes ; fin à la Google Agenda : « 11 h 00 (1 h) »", () => {
   assert.ok(heuresProposees().includes("14:30"));
   assert.ok(heuresProposees("05:10").includes("05:10"));
   assert.match(htmlChampHeure({ id: "h", valeur: "14:30" }), /<option value="14:30" selected>14 h 30<\/option>/);
   assert.doesNotMatch(htmlChampHeure({ id: "h" }), /AM|PM/);
   assert.equal(dureeEnLettres(90), "1 h 30");
   assert.equal(dureeEnLettres(30), "30 min");
-  assert.equal(libelleFin("10:00", 60), "11 h (1 h)");
-  assert.match(htmlChampFin({ id: "f", debut: "10:00", duree: 60 }), /<option value="60" selected>11 h \(1 h\)<\/option>/);
+  assert.equal(libelleFin("10:00", 60), "11 h 00 (1 h)");
+  assert.match(htmlChampFin({ id: "f", debut: "10:00", duree: 60 }), /<option value="60" selected>11 h 00 \(1 h\)<\/option>/);
 });
 
 test("planifier : le titre d’abord, une ligne par question, le jour déjà rempli", async () => {
