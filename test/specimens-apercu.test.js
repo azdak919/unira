@@ -52,3 +52,16 @@ test("la fenêtre d’aperçu : une action principale, Fermer en icône, le rest
   assert.match(boite, /btn btn-discret" id="telecharger-attestation"/);
   assert.match(boite, /data-zoom/);
 });
+
+test("chaque document numérisé de Mathieu a son spécimen dédié, pas une fiche générique", () => {
+  const mathieu = personnesInitiales(scenario).find((personne) => personne.id === "mathieu");
+  const sans = mathieu.documents.filter((document) => document.origine === "numerisation" && !document.specimen).map((document) => document.nom);
+  assert.deepEqual(sans, []);
+  for (const document of mathieu.documents) {
+    const html = renduSpecimen(document, mathieu);
+    assert.match(html, /SPÉCIMEN — DONNÉES FICTIVES/, document.nom);
+    assert.doesNotMatch(html, /Fichier déposé dans ce navigateur/, `${document.nom} : pas la fiche par défaut`);
+  }
+  const nas = renduSpecimen(mathieu.documents.find((document) => document.specimen === "nas"), mathieu);
+  assert.match(nas, /\*\*\* \*\*\* 000/, "le NAS n’est jamais affiché en entier");
+});
