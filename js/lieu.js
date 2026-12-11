@@ -57,9 +57,45 @@ export function lienItineraire({ adresse = "", nom = "", lat = null, lon = null 
     : `https://www.google.com/maps/dir/?api=1&destination=${texte}`;
 }
 
+// Lieux de la démo, déjà situés : la carte s’ouvre sans recherche d’adresse.
+// Adresses réelles : coordonnées OpenStreetMap. Maison des Berges et Clinique du Quai sont fictives :
+// un point plausible (Saint-Roch, Vieux-Port).
+const LIEUX_DEMO = [
+  [/120,? rue des Berges/i, 46.8178, -71.2262],
+  [/rue du Quai/i, 46.8185, -71.2035],
+  [/55,? chemin Sainte-Foy/i, 46.806017, -71.227822],
+  [/1125,? Grande All[ée]e Ouest/i, 46.790508, -71.243622],
+  [/400,? boulevard Jean-Lesage/i, 46.816548, -71.216144],
+  [/110,? rue de Courcelette/i, 46.810166, -71.247029],
+];
+
+/** Coordonnées d’un lieu de la démo, si l’adresse en est un ; sinon rien. */
+export function coordonneesDemo(adresse) {
+  const trouve = LIEUX_DEMO.find(([motif]) => motif.test(String(adresse || "")));
+  return trouve ? { lat: String(trouve[1]), lon: String(trouve[2]) } : null;
+}
+
+const CODE_POSTAL = /([A-Z]\d[A-Z]) ?(\d[A-Z]\d)/g;
+const QUEUE_ADRESSE = /^(QC|Qc|[A-Z]\d[A-Z] ?\d[A-Z]\d|Canada\b.*)$/;
+
+/**
+ * L’adresse en deux lignes : la rue, puis la ville et la suite (province, code postal).
+ * « 305, rue Racine, SS-113, Québec, QC, Canada G2B 1E7 » → « 305, rue Racine, SS-113 » / « Québec, QC, Canada G2B 1E7 ».
+ * Le code postal ne se coupe jamais. Une adresse trop courte reste sur une ligne.
+ */
+export function adresseEnDeuxLignes(adresse) {
+  const morceaux = String(adresse || "").split(",").map((m) => m.trim()).filter(Boolean);
+  let ville = morceaux.length - 1;
+  while (ville > 0 && QUEUE_ADRESSE.test(morceaux[ville])) ville -= 1;
+  const insecable = (texte) => texte.replace(CODE_POSTAL, "$1\u00a0$2");
+  if (ville < 1) return [insecable(morceaux.join(", "))];
+  return [morceaux.slice(0, ville).join(", "), insecable(morceaux.slice(ville).join(", "))];
+}
+
 /** Le bouton qui ouvre la carte par-dessus la page. Rien n’est chargé avant le clic. */
 export function htmlBoutonCarte({ nom = "", adresse = "", lat = "", lon = "", classe = "btn btn-avec-icone btn-carte" } = {}) {
   if (!lieuCartographiable(adresse)) return "";
+  if (lat === "" || lon === "") ({ lat = "", lon = "" } = coordonneesDemo(adresse) || {});
   const coords = lat !== "" && lon !== "" ? ` data-lieu-lat="${echapper(lat)}" data-lieu-lon="${echapper(lon)}"` : "";
   const icone = `<svg class="icone" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="12" cy="10" r="2.25" fill="none" stroke="currentColor" stroke-width="2"/></svg>`;
   return `<button type="button" class="${echapper(classe)}" data-lieu-carte data-lieu-nom="${echapper(nom)}" data-lieu-adresse="${echapper(adresse)}"${coords} aria-haspopup="dialog">${icone}<span>Voir sur la carte</span></button>`;

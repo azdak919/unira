@@ -21,6 +21,7 @@ Le 211 classe ses fiches par codes. L’importateur lit ceux-ci et leur donne un
 | Santé | `LN` | établissements de soins ambulatoires, cliniques |
 | Droits et justice | `FT`, `FN-1900` | services juridiques, soutien des victimes |
 | Repas | `BD-5000`, `BD-1800` | soupes populaires, aide alimentaire d’urgence |
+| Hygiène et douches | `BM-6500.6500` | besoins personnels et de toilette : douches, buanderie, articles d’hygiène |
 | Vêtements et articles de base | `BM-6500` | friperies, biens et articles personnels |
 | Logement | `BH-8300`, `BH-7000` | logement subventionné, possibilités de logement |
 
@@ -29,7 +30,7 @@ Une fiche trouvée sous plusieurs codes garde la première catégorie de ce tabl
 ## Affiner (filtres fins)
 
 Des puces toujours visibles (sans section à ouvrir), rangées par question, comme dans un répertoire de ressources :
-**Quoi ?** (les catégories des fiches, puis déjeuner, dîner, souper, paniers de nourriture et épicerie), **Pour qui ?** (hommes,
+**Quoi ?** (les catégories des fiches, puis se laver ou faire sa lessive, déjeuner, dîner, souper, paniers de nourriture et épicerie), **Pour qui ?** (hommes,
 femmes, familles et enfants, jeunes, aînés, personnes immigrantes, autochtones ; « hommes et femmes » ne compte pour aucune des
 deux), **Quand ?** (en semaine, fin de semaine, matin, après-midi, soir ou nuit, lus dans les plages « 9 h-16 h » de l’horaire),
 **Comment ?** (sans rendez-vous, gratuit). Rien de coché : tout s’affiche. Plusieurs choix d’une même question s’additionnent ;
