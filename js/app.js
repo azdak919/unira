@@ -43,6 +43,7 @@ import {
   QUOTA_ENVOIS,
   creerDossierCourriel,
   deplacerCourriel,
+  suivreCourriel,
   domainesAccompagnement,
   envoisDuJour,
   renommerDossierCourriel,
@@ -1145,6 +1146,7 @@ function vueCourrielMembre(personne, id) {
     plafondFerme: PLAFOND_ENVOIS,
     gestion: courrielUi.gestion,
     mobile: telephoneMateriel(),
+    aujourdhui: scenario.aujourdhui,
   });
 }
 
@@ -2730,7 +2732,10 @@ function carteEvenement(evenement, role, { fenetre = false } = {}) {
     evenement.rappelVocal ? `boîte vocale ${retirerPrefixe("Boîte vocale", evenement.rappelVocal)}` : "",
   ].filter(Boolean).join(" · ");
   const ligne = (terme, valeur) => (valeur ? `<div><dt>${terme}</dt><dd>${valeur}</dd></div>` : "");
-  const boutons = [voir, actionsEquipe].filter(Boolean).join("");
+  const ouvrirCourriel = evenement.courrielId && role === "membre"
+    ? `<a class="btn" href="#/membre/messages/courriel/${echapper(evenement.courrielId)}">Ouvrir le courriel</a>`
+    : "";
+  const boutons = [voir, ouvrirCourriel, actionsEquipe].filter(Boolean).join("");
   const titre = fenetre ? "" : `<h3>${echapper(evenement.titre)}</h3>`;
   return `<article class="${fenetre ? "agenda-detail agenda-detail-fenetre" : "panel agenda-detail"}" data-agenda-fiche="${echapper(evenement.id)}">
     <p class="agenda-detail-entete">${htmlGenre(evenement.type, icone)}${evenement.type === "rendez-vous" ? htmlModeRencontre(evenement) : ""}${statut}</p>
@@ -2789,6 +2794,8 @@ function evenementsVisibles(role) {
   if (role !== "intervenant") return evenements;
   return evenements.filter((evenement) => {
     if (!autorise(evenement.personne, "agenda")) return false;
+    // Les courriels à suivre restent privés à l’usager.
+    if (evenement.courrielId) return false;
     if (evenement.type !== "rendez-vous") return true;
     const rdv = evenement.personne.rendezvous?.find((item) => item.id === evenement.id);
     return rendezVousVisible(evenement.personne, rdv);
@@ -7052,6 +7059,19 @@ function onEnvoyer(event) {
       : (resultat.courriel.dossier === "envoyes" ? "Envoyés" : "Boîte de réception");
     afficher({ focus: "deplacer-cible" });
     toast(`Courriel déplacé dans « ${nom} ».`);
+    return;
+  }
+  if (form.dataset.action === "suivre-courriel") {
+    const retirer = event.submitter?.name === "retirer";
+    const resultat = suivreCourriel(personnes, scenario.membreDemo, String(donnees.get("courriel") || ""), retirer ? "" : donnees.get("date"));
+    if (!resultat.ok) {
+      montrerErreur(form, "Indique une date au format AAAA-MM-JJ.", "#suivi-date");
+      return;
+    }
+    form.closest("dialog")?.close();
+    sauvegarder();
+    afficher();
+    toast(resultat.retire ? "Suivi retiré." : `Ajouté à ton agenda : à suivre le ${formaterMoment(resultat.courriel.suivi.date)}`);
     return;
   }
   if (form.dataset.action === "signature-courriel") {

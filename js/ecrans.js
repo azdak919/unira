@@ -28,6 +28,7 @@ import {
 import { SANS_GESTIONNAIRE } from "./gestionnaires.js";
 import { htmlChampsLieu } from "./lieu.js";
 import { htmlChampDate, htmlChampFin, htmlChampHeure } from "./champ-date.js";
+import { decalerJours } from "./agenda-vues.js";
 import { MODES_RENCONTRE, modeRencontre } from "./lieu-texte.js";
 
 // Icônes de la messagerie (petit écran), au même trait que le reste d’Unira.
@@ -80,10 +81,11 @@ function ligneCourriel(courriel, actif) {
   const nonLu = courrielNonLu(courriel);
   const qui = courriel.dossier === "envoyes" ? courriel.destinataire : courriel.auteurNom;
   const piece = courriel.pieces?.length ? TROMBONE : "";
+  const drapeau = courriel.suivi?.date ? `<span class="courriel-drapeau" title="${echapper(texteSuivi(courriel))}">${symbole("drapeauPlein")}<span class="sr-only">${echapper(texteSuivi(courriel))}</span></span>` : "";
   const point = nonLu ? `<span class="point-non-lu" aria-hidden="true"></span>` : "";
   // Glisser un courriel sur un dossier le range (à la souris ; « Déplacer vers » reste pour le clavier).
   const glisser = courriel.corbeille ? "" : ` draggable="true" data-courriel-glisser="${echapper(courriel.id)}"`;
-  return `<li><a class="courriel-ligne${nonLu ? " non-lu" : ""}${actif ? " active" : ""}" href="#/membre/messages/courriel/${echapper(courriel.id)}"${actif ? ` aria-current="page"` : ""}${glisser}><span class="courriel-entete">${point}<span class="courriel-qui">${echapper(qui)}</span><span class="courriel-quand">${piece}${echapper(formaterDateCourte(courriel.date))}</span></span><span class="courriel-objet">${echapper(courriel.objet)}</span><span class="courriel-apercu">${echapper(extrait(courriel.apercu || courriel.texte, 120))}</span>${nonLu ? `<span class="sr-only">Non lu</span>` : ""}</a></li>`;
+  return `<li><a class="courriel-ligne${nonLu ? " non-lu" : ""}${actif ? " active" : ""}" href="#/membre/messages/courriel/${echapper(courriel.id)}"${actif ? ` aria-current="page"` : ""}${glisser}><span class="courriel-entete">${point}<span class="courriel-qui">${echapper(qui)}</span><span class="courriel-quand">${drapeau}${piece}${echapper(formaterDateCourte(courriel.date))}</span></span><span class="courriel-objet">${echapper(courriel.objet)}</span><span class="courriel-apercu">${echapper(extrait(courriel.apercu || courriel.texte, 120))}</span>${nonLu ? `<span class="sr-only">Non lu</span>` : ""}</a></li>`;
 }
 
 function piecesJointes(pieces) {
@@ -141,6 +143,28 @@ function fenetreSignature(personne) {
       <div class="actions"><button type="button" class="btn btn-discret" data-signature-defaut>Revenir à la signature par défaut</button><button type="submit" class="btn primary">Enregistrer</button></div>
     </form>
   </dialog>`;
+}
+
+// Suivi d’un courriel : une date où y revenir (drapeau). La date va aussi dans l’agenda, comme échéance.
+function fenetreSuivi(choisi, aujourdhui) {
+  if (!choisi || choisi.corbeille) return "";
+  const valeur = choisi.suivi?.date || decalerJours(aujourdhui || new Date().toISOString().slice(0, 10), 1);
+  const retirer = choisi.suivi?.date ? `<button type="submit" class="btn btn-retrait" name="retirer" value="1">Retirer le suivi</button>` : "";
+  return `<dialog class="fenetre-modale" id="suivi-fenetre" aria-labelledby="suivi-titre">
+    <div class="fenetre-modale-entete"><button type="button" class="btn btn-icone" data-fermer-dialogue aria-label="Fermer"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button></div>
+    <form class="parcours-form" data-action="suivre-courriel" novalidate ${SANS_GESTIONNAIRE}>
+      <h2 id="suivi-titre">Suivre ce courriel</h2>
+      <p class="meta" id="suivi-aide">Un drapeau marque le courriel, et la date s’ajoute à ton agenda comme échéance.</p>
+      <input type="hidden" name="courriel" value="${echapper(choisi.id)}">
+      ${htmlChampDate({ id: "suivi-date", nom: "date", valeur, aujourdhui, min: aujourdhui, libelle: "Y revenir le" })}
+      <p class="field-error" id="suivi-erreur" hidden></p>
+      <div class="actions">${retirer}<button type="submit" class="btn primary">Enregistrer</button></div>
+    </form>
+  </dialog>`;
+}
+
+function texteSuivi(courriel) {
+  return courriel?.suivi?.date ? `À suivre le ${formaterMoment(courriel.suivi.date)}` : "";
 }
 
 function avecSignature(texte, personne) {
@@ -259,6 +283,7 @@ function filtreBrouillons(brouillons, recherche) {
 }
 
 function actionsLecture(choisi) {
+  const suivre = choisi.corbeille ? "" : `<button type="button" class="btn btn-avec-icone${choisi.suivi?.date ? " suivi-actif" : ""}" data-ouvrir-dialogue="suivi-fenetre" aria-haspopup="dialog">${symbole(choisi.suivi?.date ? "drapeauPlein" : "drapeau")}${choisi.suivi?.date ? "Modifier le suivi" : "Suivre"}</button>`;
   const id = echapper(choisi.id);
   if (choisi.corbeille) {
     return `<button type="button" class="btn" data-restaurer-courriel="${id}">Restaurer</button>`;
@@ -266,7 +291,7 @@ function actionsLecture(choisi) {
   const nonLu = choisi.dossier !== "envoyes"
     ? `<button type="button" class="btn" data-non-lu-courriel="${id}">Marquer non lu</button>`
     : "";
-  return `<button type="button" class="btn primary" data-repondre-courriel="${id}">Répondre</button><button type="button" class="btn" data-transferer-courriel="${id}">Transférer</button>${nonLu}<button type="button" class="btn btn-retrait" data-supprimer-courriel="${id}">Supprimer</button>`;
+  return `<button type="button" class="btn primary" data-repondre-courriel="${id}">Répondre</button><button type="button" class="btn" data-transferer-courriel="${id}">Transférer</button>${suivre}${nonLu}<button type="button" class="btn btn-retrait" data-supprimer-courriel="${id}">Supprimer</button>`;
 }
 
 // « Déplacer vers » : un menu et un bouton (pas de changement au simple choix, WCAG 3.2.2).
@@ -337,6 +362,7 @@ export function htmlCourriel(personne, etat) {
   const dossiers = [
     ["reception", "Boîte de réception"],
     ["nonlus", "Non lus"],
+    ["suivis", "À suivre"],
     ["brouillons", "Brouillons"],
     ["envoyes", "Envoyés"],
     ["corbeille", "Corbeille"],
@@ -361,7 +387,8 @@ export function htmlCourriel(personne, etat) {
       return `<article class="courriel-message" id="courriel-${echapper(courriel.id)}"><header class="entete-courriel"><${titre}><span class="champ-libelle">Objet</span> <span class="champ-valeur">${echapper(courriel.objet)}</span></${titre}>${champCourriel("De", de)}${champCourriel("À", formaterAdresse(courriel.destinataire))}${champCourriel("Date", `<time datetime="${echapper(courriel.date)}T${echapper(courriel.heure)}">${echapper(quand)}</time>`)}${courriel.envoiAutomatique ? `<p class="meta envoi-automatique">Envoyé automatiquement en ton nom (confirmation de rendez-vous).</p>` : ""}</header>${corpsCourriel(courriel.texte)}${lienCourriel(courriel)}${piecesJointes(courriel.pieces)}</article>`;
     }).join("");
     const avisCorbeille = choisi.corbeille ? `<p class="notice">Ce courriel est dans la corbeille.</p>` : "";
-    panneau = `<div class="courriel-fil"><div class="courriel-retour"><a href="#/membre/messages/courriel">Retour aux courriels</a><div class="actions courriel-actions">${actionsLecture(choisi)}</div>${formulaireDeplacer(personne, choisi)}</div>${avisCorbeille}${fil}</div>`;
+    const avisSuivi = !choisi.corbeille && choisi.suivi?.date ? `<p class="meta courriel-suivi">${symbole("drapeauPlein")}${echapper(texteSuivi(choisi))}</p>` : "";
+    panneau = `<div class="courriel-fil"><div class="courriel-retour"><a href="#/membre/messages/courriel">Retour aux courriels</a><div class="actions courriel-actions">${actionsLecture(choisi)}</div>${formulaireDeplacer(personne, choisi)}</div>${avisCorbeille}${avisSuivi}${fil}</div>${fenetreSuivi(choisi, etat.aujourdhui)}`;
   }
   // Demi-écran et tablette : les dossiers passent dans un tiroir (☰ dans la recherche), comme au téléphone.
   // Grand écran (≥ 75 rem) : la même barre reste une colonne à gauche. Un seul code, un popover natif.
@@ -398,6 +425,8 @@ const SYMBOLES_COURRIEL = {
   nouveauDossier: "M550-320h60v-90h90v-60h-90v-90h-60v90h-90v60h90v90ZM140-160q-24 0-42-18.5T80-220v-520q0-23 18-41.5t42-18.5h281l60 60h339q23 0 41.5 18.5T880-680v460q0 23-18.5 41.5T820-160H140Zm0-60h680v-460H456l-60-60H140v520Zm0 0v-520 520Z",
   fermer: "m249-207-42-42 231-231-231-231 42-42 231 231 231-231 42 42-231 231 231 231-42 42-231-231-231 231Z",
   restaurer: "M450-339h60v-196l80 85 43-43-153-154-153 154 43 43 80-85v196ZM261-120q-24 0-42-18t-18-42v-570h-41v-60h188v-30h264v30h188v60h-41v570q0 24-18 42t-42 18H261Zm438-630H261v570h438v-570Zm-438 0v570-570Z",
+  drapeau: "M200-120v-680h343l19 86h238v370H544l-19-85H260v309h-60Zm300-452Zm95 168h145v-250H511l-19-86H260v251h270l19 85Z",
+  drapeauPlein: "M200-120v-680h343l19 86h238v370H544l-19-85H260v309h-60Z",
   coche: "M378-246 154-470l43-43 181 181 384-384 43 43-427 427Z",
 };
 function symbole(nom, attrs = "") {
@@ -408,12 +437,13 @@ function boutonIcone(nom, libelle, attrs = "", classe = "cm-icone") {
   return `<md-icon-button type="button" class="${classe}" aria-label="${echapper(libelle)}" title="${echapper(libelle)}"${attrs ? ` ${attrs}` : ""}>${symbole(nom)}</md-icon-button>`;
 }
 
-const ICONES_DOSSIER = { reception: "boite", nonlus: "nonLu", brouillons: "brouillon", envoyes: "envoyes", corbeille: "corbeille" };
+const ICONES_DOSSIER = { reception: "boite", nonlus: "nonLu", suivis: "drapeau", brouillons: "brouillon", envoyes: "envoyes", corbeille: "corbeille" };
 
 function dossiersCourriel(personne) {
   const liste = [
     ["reception", "Boîte de réception"],
     ["nonlus", "Non lus"],
+    ["suivis", "À suivre"],
     ["brouillons", "Brouillons"],
     ["envoyes", "Envoyés"],
     ["corbeille", "Corbeille"],
@@ -446,11 +476,12 @@ function ligneCourrielMateriel(courriel) {
   const envoye = courriel.dossier === "envoyes";
   const qui = envoye ? courriel.destinataire : courriel.auteurNom;
   const piece = courriel.pieces?.length ? `<span class="cm-piece" role="img" aria-label="Pièce jointe">${symbole("piece")}</span>` : "";
+  const drapeau = courriel.suivi?.date ? `<span class="cm-drapeau" role="img" aria-label="${echapper(texteSuivi(courriel))}">${symbole("drapeauPlein")}</span>` : "";
   return `<md-list-item type="link" href="#/membre/messages/courriel/${echapper(courriel.id)}" class="cm-ligne${nonLu ? " non-lu" : ""}">
     <span slot="start">${avatarMsg(qui)}</span>
     <div slot="headline" class="cm-nom">${envoye ? `À : ` : ""}${echapper(qui)}${nonLu ? `<span class="sr-only"> (non lu)</span>` : ""}</div>
     <div slot="supporting-text" class="cm-resume"><span class="cm-objet-ligne">${echapper(courriel.objet || "(sans objet)")}</span><span class="cm-extrait">${echapper(extrait(courriel.texte || "", 90))}</span></div>
-    <div slot="end" class="cm-droite"><time class="cm-quand" datetime="${echapper(courriel.date)}">${echapper(formaterDateCourte(courriel.date))}</time>${piece}</div>
+    <div slot="end" class="cm-droite"><time class="cm-quand" datetime="${echapper(courriel.date)}">${echapper(formaterDateCourte(courriel.date))}</time>${drapeau}${piece}</div>
   </md-list-item>`;
 }
 
@@ -555,6 +586,7 @@ function lectureCourrielMateriel(personne, etat, choisi) {
     ? boutonIcone("restaurer", "Restaurer", `data-restaurer-courriel="${id}"`)
     : [
       boutonIcone("corbeille", "Supprimer", `data-supprimer-courriel="${id}"`),
+      boutonIcone(choisi.suivi?.date ? "drapeauPlein" : "drapeau", choisi.suivi?.date ? "Modifier le suivi" : "Suivre ce courriel", `data-ouvrir-dialogue="suivi-fenetre" aria-haspopup="dialog"`, `cm-icone${choisi.suivi?.date ? " suivi-actif" : ""}`),
       choisi.dossier !== "envoyes" ? boutonIcone("nonLu", "Marquer non lu", `data-non-lu-courriel="${id}"`) : "",
       (personne.dossiersCourriel || []).length ? boutonIcone("deplacer", "Déplacer vers un dossier", `data-ouvrir-deplacer aria-haspopup="dialog"`) : "",
     ].join("");
@@ -567,10 +599,12 @@ function lectureCourrielMateriel(personne, etat, choisi) {
     <div class="cm-fil">
       ${choisi.corbeille ? `<p class="notice">Ce courriel est dans la corbeille.</p>` : ""}
       <h2 class="cm-objet">${echapper(choisi.objet || "(sans objet)")}</h2>
+      ${!choisi.corbeille && choisi.suivi?.date ? `<p class="meta courriel-suivi">${symbole("drapeauPlein")}${echapper(texteSuivi(choisi))}</p>` : ""}
       ${fil.map((courriel) => messageMateriel(personne, courriel)).join("")}
     </div>
     ${bas}
     ${feuilleDeplacer(personne, choisi)}
+    ${fenetreSuivi(choisi, etat.aujourdhui)}
   </div>`;
 }
 
