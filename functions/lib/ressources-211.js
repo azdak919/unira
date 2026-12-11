@@ -21,6 +21,13 @@ function nettoyer(donnees) {
   const fiche = {};
   for (const cle of CHAMPS) fiche[cle] = typeof donnees?.[cle] === "string" ? donnees[cle] : "";
   fiche.categories = Array.isArray(donnees?.categories) ? donnees.categories.filter((c) => typeof c === "string" && c) : [];
+  // Coordonnées lues par l’importateur : la carte s’ouvre sans chercher l’adresse (Photon refuse les appels de Cloudflare).
+  const lat = Number(donnees?.lat);
+  const lon = Number(donnees?.lon);
+  if (donnees?.lat != null && donnees?.lon != null && Number.isFinite(lat) && Number.isFinite(lon) && Math.abs(lat) <= 90 && Math.abs(lon) <= 180) {
+    fiche.lat = lat;
+    fiche.lon = lon;
+  }
   return fiche.nom && /^https:\/\/www\.211quebecregions\.ca\/record\/[A-Z0-9]+$/.test(fiche.url) ? fiche : null;
 }
 

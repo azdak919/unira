@@ -21,7 +21,6 @@ let repertoire = null;
 let affichees = PAR_PAGE;
 let ecouteurs = false;
 let recherche = "";
-let categorie = "";
 let precis = new Set();
 
 /**
@@ -31,31 +30,39 @@ let precis = new Set();
  * les puces d’un même groupe s’additionnent (OU), comme sur les répertoires de type 211 ou findhelp.
  */
 export const FILTRES_PRECIS_211 = Object.freeze([
-  { id: "dejeuner", groupe: "Repas", libelle: "Déjeuner", motif: /\b(petits?[- ])?d[eé]jeuners?\b/i },
-  { id: "diner", groupe: "Repas", libelle: "Dîner", motif: /\bd[iî]ners?\b/i },
-  { id: "souper", groupe: "Repas", libelle: "Souper", motif: /\bsoupers?\b/i },
-  { id: "depannage", groupe: "Repas", libelle: "Paniers de nourriture et épicerie", motif: /d[eé]pannage|paniers?|[eé]picerie|comptoir alimentaire|banque alimentaire/i },
-  { id: "semaine", groupe: "Quand", libelle: "En semaine", motif: /\b(lun|mar|mer|jeu|ven)\b|\b(lundi|mardi|mercredi|jeudi|vendredi)s?\b|en semaine|7 jours|24 ?h ?\/ ?24/i, champs: ["horaire"] },
-  { id: "fin-semaine", groupe: "Quand", libelle: "Fin de semaine", motif: /\b(sam|samedi|dim|dimanche)\b|7 jours|fin de semaine|lun-dim|lundi au dimanche|24 ?h ?\/ ?24/i, champs: ["horaire"] },
-  // Matin, après-midi, soir : lus dans les plages « 9 h-16 h » de l’horaire (une fermeture à 18 h n’est pas du soir).
-  { id: "matin", groupe: "Quand", libelle: "Matin", motif: /\bmatin|avant-midi/i, teste: (texte) => plagesHoraire(texte).some(([debut]) => debut < 11), champs: ["horaire"] },
-  { id: "apres-midi", groupe: "Quand", libelle: "Après-midi", motif: /apr[eè]s-midi/i, teste: (texte) => plagesHoraire(texte).some(([debut, fin]) => debut < 17 && fin > 13), champs: ["horaire"] },
-  { id: "soir", groupe: "Quand", libelle: "Soir ou nuit", motif: /\bsoir|\bnuit|24 ?h ?\/ ?24|24 heures/i, teste: (texte) => plagesHoraire(texte).some(([debut, fin]) => fin > 19 || debut >= 18), champs: ["horaire"] },
-  { id: "sans-rdv", groupe: "Accès", libelle: "Sans rendez-vous", motif: /sans (rendez-vous|rdv)|accueil libre|aucun rendez-vous|pas (besoin )?de rendez-vous|se pr[eé]senter (sur place|directement)|pr[eé]sentez-vous|sur place, sans/i },
-  { id: "gratuit", groupe: "Accès", libelle: "Gratuit", motif: /gratuit|aucuns? frais|sans frais|aucun co[uû]t|sans co[uû]t|\b0 ?\$/i, champs: ["frais", "avis", "apporter"] },
+  { id: "dejeuner", groupe: "Quoi ?", libelle: "Déjeuner", motif: /\b(petits?[- ])?d[eé]jeuners?\b/i },
+  { id: "diner", groupe: "Quoi ?", libelle: "Dîner", motif: /\bd[iî]ners?\b/i },
+  { id: "souper", groupe: "Quoi ?", libelle: "Souper", motif: /\bsoupers?\b/i },
+  { id: "depannage", groupe: "Quoi ?", libelle: "Paniers de nourriture et épicerie", motif: /d[eé]pannage|paniers?|[eé]picerie|comptoir alimentaire|banque alimentaire/i },
   // « Hommes et femmes » s’adresse à tout le monde : ni l’une ni l’autre puce.
-  { id: "hommes", groupe: "Pour qui", libelle: "Hommes", motif: /(?!)/, teste: (texte) => /\bhommes?\b/i.test(texte) && !/\bfemmes?\b/i.test(texte), champs: ["public", "nom"] },
-  { id: "femmes", groupe: "Pour qui", libelle: "Femmes", motif: /(?!)/, teste: (texte) => /\bfemmes?\b/i.test(texte) && !/\bhommes?\b/i.test(texte), champs: ["public", "nom"] },
-  { id: "familles", groupe: "Pour qui", libelle: "Familles et enfants", motif: /famille|enfants?|parents?/i, champs: ["public", "nom"] },
-  { id: "jeunes", groupe: "Pour qui", libelle: "Jeunes", motif: /\bjeunes?\b|adolescent|\b1[2-8] ?(à|-) ?(2[0-9]|3[0-5]) ans/i, champs: ["public", "nom"] },
-  { id: "aines", groupe: "Pour qui", libelle: "Aînés", motif: /a[iî]n[eé]s?|65 ans|personnes [aâ]g[eé]es/i, champs: ["public", "nom"] },
-  { id: "immigrants", groupe: "Pour qui", libelle: "Personnes immigrantes", motif: /immigr|r[eé]fugi[eé]|nouveaux? arrivants?|demandeurs? d.asile/i, champs: ["public", "nom"] },
-  { id: "autochtones", groupe: "Pour qui", libelle: "Autochtones", motif: /autochtone|premi[eè]res? nations?|inuits?|m[eé]tis/i, champs: ["public", "nom"] },
+  { id: "hommes", groupe: "Pour qui ?", libelle: "Hommes", motif: /(?!)/, teste: (texte) => /\bhommes?\b/i.test(texte) && !/\bfemmes?\b/i.test(texte), champs: ["public", "nom"] },
+  { id: "femmes", groupe: "Pour qui ?", libelle: "Femmes", motif: /(?!)/, teste: (texte) => /\bfemmes?\b/i.test(texte) && !/\bhommes?\b/i.test(texte), champs: ["public", "nom"] },
+  { id: "familles", groupe: "Pour qui ?", libelle: "Familles et enfants", motif: /famille|enfants?|parents?/i, champs: ["public", "nom"] },
+  { id: "jeunes", groupe: "Pour qui ?", libelle: "Jeunes", motif: /\bjeunes?\b|adolescent|\b1[2-8] ?(à|-) ?(2[0-9]|3[0-5]) ans/i, champs: ["public", "nom"] },
+  { id: "aines", groupe: "Pour qui ?", libelle: "Aînés", motif: /a[iî]n[eé]s?|65 ans|personnes [aâ]g[eé]es/i, champs: ["public", "nom"] },
+  { id: "immigrants", groupe: "Pour qui ?", libelle: "Personnes immigrantes", motif: /immigr|r[eé]fugi[eé]|nouveaux? arrivants?|demandeurs? d.asile/i, champs: ["public", "nom"] },
+  { id: "autochtones", groupe: "Pour qui ?", libelle: "Autochtones", motif: /autochtone|premi[eè]res? nations?|inuits?|m[eé]tis/i, champs: ["public", "nom"] },
+  { id: "semaine", groupe: "Quand ?", libelle: "En semaine", motif: /\b(lun|mar|mer|jeu|ven)\b|\b(lundi|mardi|mercredi|jeudi|vendredi)s?\b|en semaine|7 jours|24 ?h ?\/ ?24/i, champs: ["horaire"] },
+  { id: "fin-semaine", groupe: "Quand ?", libelle: "Fin de semaine", motif: /\b(sam|samedi|dim|dimanche)\b|7 jours|fin de semaine|lun-dim|lundi au dimanche|24 ?h ?\/ ?24/i, champs: ["horaire"] },
+  // Matin, après-midi, soir : lus dans les plages « 9 h-16 h » de l’horaire (une fermeture à 18 h n’est pas du soir).
+  { id: "matin", groupe: "Quand ?", libelle: "Matin", motif: /\bmatin|avant-midi/i, teste: (texte) => plagesHoraire(texte).some(([debut]) => debut < 11), champs: ["horaire"] },
+  { id: "apres-midi", groupe: "Quand ?", libelle: "Après-midi", motif: /apr[eè]s-midi/i, teste: (texte) => plagesHoraire(texte).some(([debut, fin]) => debut < 17 && fin > 13), champs: ["horaire"] },
+  { id: "soir", groupe: "Quand ?", libelle: "Soir ou nuit", motif: /\bsoir|\bnuit|24 ?h ?\/ ?24|24 heures/i, teste: (texte) => plagesHoraire(texte).some(([debut, fin]) => fin > 19 || debut >= 18), champs: ["horaire"] },
+  { id: "sans-rdv", groupe: "Comment ?", libelle: "Sans rendez-vous", motif: /sans (rendez-vous|rdv)|accueil libre|aucun rendez-vous|pas (besoin )?de rendez-vous|se pr[eé]senter (sur place|directement)|pr[eé]sentez-vous|sur place, sans/i },
+  { id: "gratuit", groupe: "Comment ?", libelle: "Gratuit", motif: /gratuit|aucuns? frais|sans frais|aucun co[uû]t|sans co[uû]t|\b0 ?\$/i, champs: ["frais", "avis", "apporter"] },
 ]);
 
 const CHAMPS_PRECIS = ["nom", "horaire", "avis", "public", "apporter", "frais"];
 
+/** Coordonnées de la fiche, si l’importateur les a : la carte n’a pas à chercher l’adresse. */
+export function coordonnees211(r) {
+  const lat = Number(r?.lat);
+  const lon = Number(r?.lon);
+  return r?.lat != null && r?.lon != null && Number.isFinite(lat) && Number.isFinite(lon) ? { lat: String(lat), lon: String(lon) } : {};
+}
+
 export function repond211(r, filtre) {
+  if (filtre.categorie) return categoriesDe(r).includes(filtre.categorie);
   const champs = filtre.champs || CHAMPS_PRECIS;
   const texte = champs.map((champ) => r?.[champ] || "").join(" \n ");
   return filtre.motif.test(texte) || Boolean(filtre.teste?.(texte));
@@ -92,9 +99,21 @@ export function plagesHoraire(texte) {
   return plages;
 }
 
-/** Les filtres fins qui ont au moins une fiche, avec leur nombre. */
+const PREFIXE_CATEGORIE = "cat:";
+
+/** Les catégories des fiches deviennent les premiers choix de « Quoi ? » (plus de rangée à part). */
+function filtreCategorie(nom) {
+  return { id: `${PREFIXE_CATEGORIE}${nom}`, groupe: "Quoi ?", libelle: nom, categorie: nom };
+}
+
+function filtreParId(id) {
+  if (id.startsWith(PREFIXE_CATEGORIE)) return filtreCategorie(id.slice(PREFIXE_CATEGORIE.length));
+  return FILTRES_PRECIS_211.find((filtre) => filtre.id === id) || null;
+}
+
+/** Les filtres qui ont au moins une fiche, avec leur nombre : les catégories d’abord, puis les filtres lus dans le texte. */
 export function filtresPrecisPresents(ressources) {
-  return FILTRES_PRECIS_211
+  return [...categories211(ressources).map(filtreCategorie), ...FILTRES_PRECIS_211]
     .map((filtre) => ({ ...filtre, nombre: (ressources || []).filter((r) => repond211(r, filtre)).length }))
     .filter((filtre) => filtre.nombre > 0);
 }
@@ -102,8 +121,9 @@ export function filtresPrecisPresents(ressources) {
 function passePrecis(r, choisis) {
   if (!choisis?.size) return true;
   const groupes = new Map();
-  for (const filtre of FILTRES_PRECIS_211) {
-    if (!choisis.has(filtre.id)) continue;
+  for (const id of choisis) {
+    const filtre = filtreParId(id);
+    if (!filtre) continue;
     if (!groupes.has(filtre.groupe)) groupes.set(filtre.groupe, []);
     groupes.get(filtre.groupe).push(filtre);
   }
@@ -144,13 +164,10 @@ function contenu(role) {
     return `<p class="notice">${role === "intervenant" ? "Le répertoire n’est pas disponible pour l’instant. Composez le 211." : "Le répertoire n’est pas disponible pour l’instant. Appelle le 211, on te dirigera."}</p><div class="actions">${boutonAppel211()}</div>`;
   }
   if (etat !== "pret") return `<p class="meta" role="status">Chargement des ressources…</p>`;
-  const puces = [["", "Tout"], ...categories211(repertoire.ressources).map((c) => [c, c])]
-    .map(([valeur, libelle]) => `<md-filter-chip label="${echapper(libelle)}" data-categorie="${echapper(valeur)}"${valeur === categorie ? " selected" : ""}></md-filter-chip>`).join("");
   return `<div class="ressources-haut">
     <div class="ressources-recherche">
       <div class="field"><label class="sr-only" for="recherche-211">Chercher une ressource</label><input id="recherche-211" type="search" data-filtre-211 placeholder="Nom, quartier, service" value="${echapper(recherche)}" autocomplete="off" ${SANS_GESTIONNAIRE}></div>
     </div>
-    <div class="ressources-puces"><md-chip-set aria-label="Catégorie">${puces}</md-chip-set></div>
     ${htmlFiltresPrecis()}
   </div>
   <div class="ressources-ligne"><p class="meta ressources-compte" role="status" aria-live="polite" data-compte-211></p>${boutonAppel211()}</div>
@@ -168,7 +185,7 @@ function majAffiner(section) {
   if (!precis.size) effacer?.remove();
 }
 
-// Filtres fins, rangés par groupe, toujours visibles : la personne choisit sans ouvrir de section.
+// Les filtres, en questions (Quoi ? Pour qui ? Quand ? Comment ?), toujours visibles. Rien de coché : tout s’affiche.
 function htmlFiltresPrecis() {
   const presents = filtresPrecisPresents(repertoire?.ressources);
   if (!presents.length) return "";
@@ -201,6 +218,11 @@ function rubrique(titre, valeur) {
 
 /* Ponctuation propre, sans rien inventer : espaces en double, espaces avant « . , ; : », « . ; » ou « ; . »,
    points-virgules ou virgules en fin de texte ou juste avant des points de suspension. */
+/** « 9 h 30-16 h » → « 9 h 30-16 h 00 » : une heure s’écrit toujours avec ses minutes. « 24 h/24 » reste tel quel. */
+export function heuresAvecMinutes(texte) {
+  return String(texte ?? "").replace(/\b([01]?\d|2[0-3]) ?h(?![\s\u00a0]?\d)(?![a-zA-ZÀ-ÿ])(?! ?\/ ?24| sur 24)/g, "$1\u00a0h\u00a000");
+}
+
 export function ponctuationPropre(texte) {
   let t = String(texte || "").replace(/\s+/g, " ").trim();
   t = t.replace(/\s+([.,;:!?])/g, "$1");
@@ -258,7 +280,7 @@ const ICONE_TEL = '<svg class="icone" viewBox="0 0 24 24" aria-hidden="true" foc
 
 export function detailsRessource211(r) {
   const tel = decouperTelephone(r.telephone);
-  const horaire = HORAIRE_ABSENT.test(String(r.horaire || "").trim()) ? "" : r.horaire;
+  const horaire = HORAIRE_ABSENT.test(String(r.horaire || "").trim()) ? "" : heuresAvecMinutes(r.horaire);
   const adresse = adresseCourte(r.lieu, r.nom);
   const copie = adresse
     ? `<button type="button" class="btn btn-discret detail-211-copier" data-copier="${echapper(adresse)}">Copier l’adresse</button>`
@@ -269,7 +291,7 @@ export function detailsRessource211(r) {
   return `<div class="detail-211-tete">
       <h2 id="details-211-titre">${echapper(r.nom)}</h2>
       <span class="pill pill-cours">${echapper(r.categorie)}</span>
-      <div class="detail-211-actions">${boutonAppelerInterne(r, tel)}${htmlBoutonCarte({ nom: r.nom, adresse: r.lieu })}</div>
+      <div class="detail-211-actions">${boutonAppelerInterne(r, tel)}${htmlBoutonCarte({ nom: r.nom, adresse: r.lieu, ...coordonnees211(r) })}</div>
       ${telNote ? `<p class="meta">${echapper(telNote)}</p>` : ""}
     </div>
     ${sectionDetail("heures", "Heures", listeLignes(horaire))}
@@ -283,7 +305,7 @@ export function detailsRessource211(r) {
 
 export function carte211(r, { choix = false } = {}) {
   const tel = decouperTelephone(r.telephone);
-  const horaire = HORAIRE_ABSENT.test(String(r.horaire || "").trim()) ? "" : ponctuationPropre(r.horaire);
+  const horaire = HORAIRE_ABSENT.test(String(r.horaire || "").trim()) ? "" : heuresAvecMinutes(ponctuationPropre(r.horaire));
   const adresse = adresseCourte(r.lieu, r.nom);
   const caseChoix = choix
     ? `<label class="ligne-choix"><input type="checkbox" name="ressource" value="${echapper(r.id)}" form="mini-liste"> Inclure dans la mini-liste</label>`
@@ -292,7 +314,7 @@ export function carte211(r, { choix = false } = {}) {
     <div class="ressource-entete"><h3>${echapper(r.nom)}</h3><span class="pill pill-cours">${echapper(r.categorie)}</span></div>
     ${adresse ? `<p class="ressource-adresse" data-prive>${echapper(adresse)}</p>` : ""}
     ${horaire ? `<p class="ressource-heures">${echapper(horaire)}</p>` : ""}
-    <div class="ressource-actions">${boutonAppelerInterne(r, tel)}${htmlBoutonCarte({ nom: r.nom, adresse: r.lieu })}</div>
+    <div class="ressource-actions">${boutonAppelerInterne(r, tel)}${htmlBoutonCarte({ nom: r.nom, adresse: r.lieu, ...coordonnees211(r) })}</div>
     <button type="button" class="ressource-details-lien" data-details-211="${echapper(r.id ?? r.num ?? r.nom)}" aria-haspopup="dialog">Voir les détails</button>
     ${caseChoix}
   </article>`;
@@ -317,13 +339,14 @@ function peindreListe(section) {
   const liste = section.querySelector("[data-liste-211]");
   if (!liste) return;
   const role = section.dataset.role || "membre";
-  const trouvees = filtrer211(repertoire.ressources, recherche, categorie, precis);
+  const trouvees = filtrer211(repertoire.ressources, recherche, "", precis);
   liste.innerHTML = trouvees.slice(0, affichees).map((r) => carte211(r, { choix: section.hasAttribute("data-mini-liste") })).join("")
     || `<p class="empty-state">${role === "intervenant" ? "Aucune ressource ne correspond. Essayez un autre mot, ou composez le 211." : "Aucune ressource ne correspond. Essaie un autre mot, ou appelle le 211."}</p>`;
   // Large : les détails sont ouverts. Petit écran : fiche résumée, détails au toucher.
   if (window.matchMedia(LARGE).matches) liste.querySelectorAll("details").forEach((d) => { d.open = true; });
   const compte = section.querySelector("[data-compte-211]");
-  if (compte) compte.textContent = `${trouvees.length} ressource${trouvees.length > 1 ? "s" : ""}${categorie ? ` : ${categorie}` : ""}`;
+  const choix = [...precis].map((id) => filtreParId(id)?.libelle).filter(Boolean);
+  if (compte) compte.textContent = `${trouvees.length} ressource${trouvees.length > 1 ? "s" : ""}${choix.length ? ` : ${choix.join(", ")}` : ""}`;
   const plus = section.querySelector("[data-plus-211]");
   if (plus) plus.hidden = trouvees.length <= affichees;
   placerMaconnerie(liste.parentElement || document);
@@ -354,16 +377,7 @@ function brancherEcouteurs() {
     if (event.key === "Enter" && event.target.closest?.("[data-filtre-211]")) event.preventDefault();
   });
   document.addEventListener("click", (event) => {
-    const puce = event.target.closest?.("md-filter-chip[data-categorie]");
     const section = event.target.closest?.("[data-repertoire-211]");
-    if (puce && section) {
-      // Un seul choix à la fois : une puce déjà choisie qu’on touche de nouveau revient à « Tout ».
-      categorie = puce.selected ? puce.dataset.categorie : "";
-      section.querySelectorAll("md-filter-chip[data-categorie]").forEach((p) => { p.selected = p.dataset.categorie === categorie; });
-      affichees = PAR_PAGE;
-      peindreListe(section);
-      return;
-    }
     const fin = event.target.closest?.("md-filter-chip[data-precis]");
     if (fin && section) {
       if (fin.selected) precis.add(fin.dataset.precis);

@@ -298,6 +298,12 @@ export function decrireValeur(cle, valeur) {
   if (valeur === true) return "oui";
   if (valeur === false) return "non";
   if (valeur == null || valeur === "") return "—";
+  // « 2026-12-18 02:42 UTC » (expiration d’un lien) : lu à l’heure de Montréal, comme le reste de la page.
+  const utc = /^(\d{4}-\d{2}-\d{2}) (\d{2}:\d{2}) UTC$/.exec(String(valeur));
+  if (utc) {
+    return new Intl.DateTimeFormat("fr-CA", { dateStyle: "medium", timeStyle: "short", timeZone: "America/Toronto" })
+      .format(new Date(`${utc[1]}T${utc[2]}:00Z`));
+  }
   return String(valeur);
 }
 

@@ -97,12 +97,17 @@ for (const [largeur, hauteur, theme] of [[1280, 900, "light"], [412, 915, "dark"
   verifier(await page.locator("button.ressources-211[data-composer-numero='211']").count() === 1, `${etiquette} : bouton « Appeler le 211 »`);
   verifier(/appelle avant d’y aller/.test(await page.locator(".repertoire-211").textContent()), `${etiquette} : texte usager tutoyé`);
 
-  // Puces : une ligne, défilement horizontal, « Tout » d’abord, catégories des données.
-  const puces = await page.locator("md-filter-chip[data-categorie]").evaluateAll((l) => l.map((p) => p.getAttribute("label")));
-  verifier(JSON.stringify(puces) === JSON.stringify(["Tout", ...CATEGORIES.slice().sort((a, b) => a.localeCompare(b, "fr"))]), `${etiquette} : puces ${puces.join(" / ")}`);
-  const tops = await page.locator("md-filter-chip[data-categorie]").evaluateAll((l) => new Set(l.map((p) => Math.round(p.getBoundingClientRect().top))).size);
-  verifier(tops === 1, `${etiquette} : les puces tiennent sur une seule ligne`);
-  verifier(await page.locator("md-filter-chip[data-categorie][selected]").count() === 1, `${etiquette} : « Tout » est choisi`);
+  // Plus de rangée « Tout / catégories » : les filtres sont des questions, et rien de coché veut dire tout.
+  verifier(await page.locator("md-filter-chip[data-categorie]").count() === 0, `${etiquette} : plus de rangée de catégories`);
+  const questions = await page.locator(".affiner-titre").evaluateAll((l) => l.map((p) => p.textContent.trim()));
+  verifier(questions[0] === "Quoi ?" && questions.includes("Pour qui ?") && questions.includes("Quand ?"), `${etiquette} : filtres en questions (${questions.join(" / ")})`);
+  const quoi = await page.locator(".affiner-groupe").first().locator("md-filter-chip").evaluateAll((l) => l.map((p) => p.getAttribute("label").replace(/ \(\d+\)$/, "")));
+  verifier(CATEGORIES.every((c) => quoi.includes(c)), `${etiquette} : les catégories sont des choix de « Quoi ? » (${quoi.join(" / ")})`);
+  verifier(await page.locator("md-filter-chip[data-precis][selected]").count() === 0 && await OUTPUT(page).count() === 12, `${etiquette} : rien de coché, tout s’affiche`);
+  if (largeur < 480) {
+    const hauteurs = await page.locator(".affiner-groupe md-chip-set").evaluateAll((l) => l.map((c) => Math.round(c.getBoundingClientRect().height)));
+    verifier(hauteurs.every((h) => h <= 48), `${etiquette} : téléphone, une ligne par question qui défile de côté (${hauteurs.join(", ")} px)`);
+  }
   verifier(await page.locator(".ressources-affiner md-filter-chip[data-precis]").filter({ visible: true }).count() >= 1 && await page.locator(".ressources-affiner summary").count() === 0, `${etiquette} : les filtres lus dans les fiches sont visibles d’emblée, sans « Affiner » à ouvrir`);
 
   await page.click("[data-plus-211]");
@@ -116,23 +121,17 @@ for (const [largeur, hauteur, theme] of [[1280, 900, "light"], [412, 915, "dark"
   await page.press("#recherche-211", "Enter");
   verifier(await OUTPUT(page).count() === 1, `${etiquette} : Entrée dans la recherche ne change rien`);
   await page.fill("#recherche-211", "");
-  await page.locator("md-filter-chip[label='Logement']").click();
+  await page.locator("md-filter-chip[data-precis='cat:Logement']").click();
   await page.waitForTimeout(150);
-  verifier(await OUTPUT(page).count() === 9, `${etiquette} : la puce Logement`);
+  verifier(await OUTPUT(page).count() === 9, `${etiquette} : le choix Logement`);
   verifier(/^9 ressources : Logement$/.test((await page.locator("[data-compte-211]").textContent()).trim()), `${etiquette} : le compte suit le filtre`);
-  verifier(await page.locator("md-filter-chip[data-categorie][selected]").count() === 1, `${etiquette} : un seul choix à la fois`);
   await page.fill("#recherche-211", "zzz");
   verifier(await page.locator("[data-liste-211] .empty-state", { hasText: "Essaie un autre mot" }).count() === 1, `${etiquette} : message tutoyé quand rien ne correspond`);
   await page.fill("#recherche-211", "");
-  await page.locator("md-filter-chip[label='Logement']").click();
+  await page.locator("md-filter-chip[data-precis='cat:Logement']").click();
   await page.waitForTimeout(150);
-  verifier(await OUTPUT(page).count() === 12, `${etiquette} : retoucher la puce revient à « Tout »`);
+  verifier(await OUTPUT(page).count() === 12, `${etiquette} : décocher revient à tout`);
 
-  // Les puces restent visibles en haut quand on descend.
-  await page.evaluate(() => document.querySelector("[data-liste-211] .ressource-carte:nth-child(10)").scrollIntoView());
-  await page.waitForTimeout(200);
-  const haut = await page.locator(".ressources-puces").boundingBox();
-  verifier(haut.y >= 0 && haut.y < 140, `${etiquette} : les puces restent collées en haut (y=${Math.round(haut.y)})`);
   await page.evaluate(() => { window.scrollTo(0, 0); document.querySelectorAll("*").forEach((e) => { if (e.scrollTop > 0) e.scrollTop = 0; if (e.scrollLeft > 0) e.scrollLeft = 0; }); });
 
   // Fiche compacte.
@@ -162,7 +161,8 @@ for (const [largeur, hauteur, theme] of [[1280, 900, "light"], [412, 915, "dark"
     await page.evaluate(() => { window.scrollTo(0, 0); document.querySelectorAll("*").forEach((e) => { if (e.scrollTop > 0) e.scrollTop = 0; if (e.scrollLeft > 0) e.scrollLeft = 0; }); });
     await page.screenshot({ path: join(CAPTURES, `ressources-${largeur}-${theme}.png`) });
     if (largeur < 600) {
-      await carte.locator("summary").click();
+      await carte.locator("[data-details-211]").click();
+      await page.waitForTimeout(300);
       await page.evaluate(() => { window.scrollTo(0, 0); document.querySelectorAll("*").forEach((e) => { if (e.scrollTop > 0) e.scrollTop = 0; if (e.scrollLeft > 0) e.scrollLeft = 0; }); });
       await page.screenshot({ path: join(CAPTURES, `ressources-${largeur}-${theme}-detail.png`) });
     }

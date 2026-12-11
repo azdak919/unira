@@ -86,17 +86,19 @@ for (const code of categories) {
   console.log(`  ${liste.length} dossiers, ${proches.length} à ${rayon} km ou moins`);
   for (const dossier of proches) {
     const deja = aLire.get(dossier.num);
-    if (!deja) aLire.set(dossier.num, { categories: [CATEGORIES_211[code]], nom: dossier.nom });
+    if (!deja) aLire.set(dossier.num, { categories: [CATEGORIES_211[code]], nom: dossier.nom, lat: dossier.lat, lon: dossier.lon });
     else if (!deja.categories.includes(CATEGORIES_211[code])) deja.categories.push(CATEGORIES_211[code]);
   }
 }
 
 const ressources = [];
 let lues = 0;
-for (const [num, { categories: lesCategories, nom }] of aLire) {
+for (const [num, { categories: lesCategories, nom, lat, lon }] of aLire) {
   if (lues >= max) break;
   lues += 1;
   const fiche = lireFiche(await lire(`/record/${num}`), num, lesCategories[0], nom, lesCategories);
+  // La fiche n’a pas toujours sa carte : on garde alors les coordonnées de la liste.
+  if ((fiche.lat == null || fiche.lon == null) && lat != null && lon != null) Object.assign(fiche, { lat, lon });
   if (ficheUtile(fiche)) ressources.push(fiche);
   if (lues % 25 === 0) console.log(`  ${lues} / ${Math.min(aLire.size, max)} fiches`);
 }

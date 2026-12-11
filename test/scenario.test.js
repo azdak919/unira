@@ -75,7 +75,8 @@ test("le courriel de Mathieu reste illisible pour l’intervenante, le document 
   assert.equal(contenuDocumentVisible(mathieu, convocation, "membre"), true);
   assert.equal(contenuDocumentVisible(mathieu, convocation, "intervenant"), true);
   assert.match(apercuIntervenant(mathieu, convocation), /14 h 30/);
-  assert.equal(mathieu.courriels.some((courriel) => courriel.objet.includes("2026-12-03")), true);
+  assert.equal(mathieu.courriels.some((courriel) => courriel.objet.includes("3 décembre")), true);
+  assert.equal(mathieu.courriels.some((courriel) => /\d{4}-\d{2}-\d{2}/.test(courriel.objet)), false, "pas de date AAAA-MM-JJ dans un objet");
   assert.doesNotMatch(apercuIntervenant(mathieu, convocation), /\bvous\b/i);
   assert.equal(resumeCourriel(mathieu).recus, 11, "6 dans la réception, 5 rangés dans les dossiers de démonstration");
   assert.equal(resumeCourriel(mathieu).envoyes, 2);
@@ -499,7 +500,8 @@ test("le report décale les textos et le renouvellement ne se prépare qu’une 
   assert.equal(reporte.ok, true);
   assert.equal(reporte.rdv.date, "2026-12-10");
   assert.equal(avant.dateRdv, "2026-12-10");
-  assert.match(avant.textos[0].texte, /2026-12-10/);
+  assert.match(avant.textos[0].texte, /10 décembre/);
+  assert.doesNotMatch(avant.textos[0].texte, /3 décembre/);
   const ramq = mathieu.documents.find((document) => document.specimen === "ramq");
   const premier = preparerRenouvellement(personnes, "mathieu", ramq.id, moment);
   assert.equal(premier.ok, true);
