@@ -1069,7 +1069,8 @@
           "partageTiers": false,
           "papier": "Aucun original.",
           "consultations": [],
-          "genre": "f"
+          "genre": "f",
+          "specimen": "suivi"
         },
         {
           "validite": "bientot",
@@ -1130,7 +1131,8 @@
           "heure": "14:10",
           "apercu": "Demande d’aide financière de dernier recours : pièces ou suivi.",
           "texte": "Lettre fictive au sujet d’une demande d’aide financière de dernier recours. Elle porte sur les pièces à fournir ou le suivi du dossier. Le contenu n’est pas un chèque.",
-          "genre": "f"
+          "genre": "f",
+          "specimen": "services-quebec"
         },
         {
           "validite": "valide",
@@ -1148,7 +1150,8 @@
           "heure": "11:40",
           "apercu": "Constat municipal. Privé par défaut.",
           "texte": "Constat d’infraction municipal fictif. Les documents Justice ne sont pas partagés, sauf si la personne le choisit.",
-          "genre": "m"
+          "genre": "m",
+          "specimen": "constat"
         },
         {
           "validite": "valide",
@@ -1166,7 +1169,8 @@
           "heure": "15:05",
           "apercu": "Démarche PAJIC. Des programmes semblables existent à Québec et à Montréal.",
           "texte": "Avis fictif. Le programme provincial s’appelle Programme d’accompagnement justice et intervention communautaire (PAJIC). Des programmes semblables existent à Québec et à Montréal. Il permet de régler des constats d’infraction ou des dettes judiciaires en échange de démarches.",
-          "genre": "m"
+          "genre": "m",
+          "specimen": "pajic"
         },
         {
           "validite": "valide",
@@ -1184,7 +1188,8 @@
           "heure": "09:50",
           "apercu": "Confirmation de NAS. Les cartes plastiques ne sont plus émises.",
           "texte": "Confirmation fictive d’un numéro d’assurance sociale. Le numéro n’est pas affiché. Les cartes plastiques ne sont plus émises. La demande est gratuite, en personne ou dans Mon dossier Service Canada.",
-          "genre": "f"
+          "genre": "f",
+          "specimen": "nas"
         },
         {
           "validite": "valide",
@@ -1203,7 +1208,8 @@
           "heure": "13:30",
           "apercu": "Carnet de réclamation pour les médicaments ou l’aide financière.",
           "texte": "Carnet de réclamation fictif, utilisé comme carte-médicaments ou pour l’aide financière. Unira n’encaisse rien.",
-          "genre": "m"
+          "genre": "m",
+          "specimen": "carnet"
         },
         {
           "validite": "valide",
@@ -1221,7 +1227,8 @@
           "heure": "10:25",
           "apercu": "Déclaration du répondant pour un certificat de naissance sans pièce avec photo.",
           "texte": "Déclaration du répondant fictive. Elle sert à une demande de certificat de naissance lorsqu’aucune pièce avec photo n’est disponible. Une copie numérique n’est pas acceptée comme pièce d’identité avec photo.",
-          "genre": "f"
+          "genre": "f",
+          "specimen": "repondant"
         }
       ],
       "vocaux": [

@@ -390,6 +390,87 @@ export function renduSpecimen(document, personne) {
         <p>${echapper(document.detail || "La demande de logement est reçue. Aucune offre n’est confirmée.")}</p>
         <p>Cette lettre ne donne pas d’adresse de logement.</p>
       `);
+    case "suivi":
+      return feuille(document, personne, `
+        <p>Nous attestons que la personne nommée ci-dessus est accompagnée par notre organisme pour ses démarches administratives.</p>
+        ${tableau([
+          ["Suivi depuis", document.depuis || "septembre 2026"],
+          ["Nature du suivi", "Administratif (logement, papiers)"],
+          ["Personne-ressource", document.contact || "Samira Nguyen, intervenante"],
+          ["Référence", document.numeroFictif || "ATT-0000"],
+        ])}
+        <p>Cette attestation ne constitue pas un dossier clinique et ne donne aucun renseignement de santé.</p>
+      `);
+    case "services-quebec":
+      return feuille(document, personne, `
+        <p>Objet : votre demande d’aide financière de dernier recours.</p>
+        <p>Pour poursuivre l’étude de votre demande, veuillez nous transmettre les pièces suivantes d’ici 15 jours :</p>
+        <ul class="feuille-liste">
+          <li>une preuve d’identité (certificat de naissance ou carte d’assurance maladie) ;</li>
+          <li>une preuve d’adresse ou une attestation de résidence ;</li>
+          <li>vos relevés bancaires des trois derniers mois, s’il y a lieu.</li>
+        </ul>
+        ${tableau([
+          ["Numéro de dossier", document.numeroFictif || "0000 0000"],
+          ["Agente", "Agente fictive, centre local d’emploi"],
+          ["Montant", "Aucun montant dans cette lettre"],
+        ])}
+        <p>Vous pouvez déposer ces pièces au centre local d’emploi ou demander l’aide de votre intervenante.</p>
+      `);
+    case "constat":
+      return feuille(document, personne, `
+        ${tableau([
+          ["Numéro du constat", document.numeroFictif || "000 000 000"],
+          ["Infraction", "Règlement municipal fictif, article 0"],
+          ["Date de l’infraction", "2026-11-02"],
+          ["Amende et frais (fictifs)", "00 $"],
+          ["Délai pour répondre", "30 jours"],
+        ])}
+        <p>Vous pouvez plaider coupable et payer, plaider non coupable, ou demander une entente. Une démarche d’accompagnement (PAJIC) peut aussi régler ce constat.</p>
+        <p>Document privé par défaut : il n’est montré à personne sans ton accord.</p>
+      `);
+    case "pajic":
+      return feuille(document, personne, `
+        <p>Votre demande de participation au Programme d’accompagnement justice et intervention communautaire (PAJIC) est reçue.</p>
+        ${tableau([
+          ["Dossier", document.numeroFictif || "PAJIC-0000"],
+          ["Constats visés", "1 constat municipal"],
+          ["Démarches convenues", "Suivi avec l’intervenante, 3 rencontres"],
+          ["Prochaine étape", "Rencontre avec la procureure"],
+        ])}
+        <p>Les démarches accomplies peuvent remplacer le paiement des amendes visées.</p>
+      `);
+    case "nas":
+      return feuille(document, personne, `
+        <p>Le présent document confirme votre numéro d’assurance sociale. Les cartes plastiques ne sont plus émises.</p>
+        ${tableau([
+          ["Numéro d’assurance sociale", "*** *** 000"],
+          ["Date d’émission", formaterMoment(document.date)],
+          ["Statut", "Actif"],
+        ])}
+        <p>Ne transmettez votre numéro qu’aux organismes qui en ont besoin (employeur, impôts, aide financière). Unira n’affiche jamais le numéro complet.</p>
+      `);
+    case "carnet":
+      return feuille(document, personne, `
+        <p>Présentez ce carnet à la pharmacie ou chez le dentiste pour les services couverts. Il est valide pour le mois indiqué.</p>
+        ${tableau([
+          ["Mois de validité", "décembre 2026"],
+          ["Numéro d’assurance maladie", "XXXX 0000 0000"],
+          ["Couverture", "Médicaments et services couverts (fictif)"],
+          ["Somme encaissée par Unira", "Aucune"],
+        ])}
+      `);
+    case "repondant":
+      return feuille(document, personne, `
+        <p>Je déclare connaître la personne nommée ci-dessus depuis au moins un an et confirme son identité.</p>
+        ${tableau([
+          ["Répondante", "Samira Nguyen (fictif)"],
+          ["Lien", "Intervenante, Maison des Berges"],
+          ["Connue depuis", "2025"],
+          ["Usage", "Demande de certificat de naissance sans pièce avec photo"],
+        ])}
+        <p>Une copie numérique n’est pas acceptée comme pièce d’identité avec photo.</p>
+      `);
     default: {
       if (document.origine === "televerse") return ficheNeutre(document);
       const image = typeof document.image === "string" && document.image.startsWith("data:image/")

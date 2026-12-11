@@ -48,3 +48,9 @@ test("planifier : le titre d’abord, une ligne par question, le jour déjà rem
   assert.match(html, /<details class="lieu-manuel"><summary>Saisir l’adresse à la main<\/summary>/);
   assert.equal((html.match(/class="planif-ligne/g) || []).length, 5);
 });
+
+test("heure à côté d’une date : alignée en haut, l’étiquette ne s’étire pas sous la date en lettres", async () => {
+  const { readFileSync } = await import("node:fs");
+  const css = readFileSync(new URL("../css/unira.css", import.meta.url), "utf8");
+  assert.match(css, /\.champ-heure \{ align-content: start; align-self: start; \}/);
+});
