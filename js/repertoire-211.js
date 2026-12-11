@@ -34,7 +34,7 @@ export const FILTRES_PRECIS_211 = Object.freeze([
   { id: "dejeuner", groupe: "Repas", libelle: "Déjeuner", motif: /\b(petits?[- ])?d[eé]jeuners?\b/i },
   { id: "diner", groupe: "Repas", libelle: "Dîner", motif: /\bd[iî]ners?\b/i },
   { id: "souper", groupe: "Repas", libelle: "Souper", motif: /\bsoupers?\b/i },
-  { id: "depannage", groupe: "Repas", libelle: "Dépannage et paniers", motif: /d[eé]pannage|paniers?|[eé]picerie|comptoir alimentaire|banque alimentaire/i },
+  { id: "depannage", groupe: "Repas", libelle: "Paniers de nourriture et épicerie", motif: /d[eé]pannage|paniers?|[eé]picerie|comptoir alimentaire|banque alimentaire/i },
   { id: "fin-semaine", groupe: "Quand", libelle: "Fin de semaine", motif: /\b(sam|samedi|dim|dimanche)\b|7 jours|fin de semaine|lun-dim|lundi au dimanche/i, champs: ["horaire"] },
   { id: "soir", groupe: "Quand", libelle: "Soir ou nuit", motif: /\bsoir|\bnuit|24 ?h|\b(1[89]|2[0-3]) ?h/i, champs: ["horaire"] },
   { id: "sans-rdv", groupe: "Accès", libelle: "Sans rendez-vous", motif: /sans rendez-vous|sans rdv|accueil libre/i },
