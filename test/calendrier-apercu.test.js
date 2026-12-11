@@ -85,8 +85,8 @@ test("le ruban montre les sept jours, teinte les jours occupés et la date du jo
   assert.match(html, /class="calendrier-date-jour" aria-label="Aujourd’hui : 3 décembre 2026"/);
   assert.match(html, /calendrier-gros-chiffre" aria-hidden="true">3</);
   assert.match(html, /<strong>jeudi<\/strong><span>décembre 2026<\/span>/);
-  assert.match(html, /<time class="calendrier-horloge" data-horloge aria-label="Heure : \d{1,2}\u00a0h(?:\u00a0\d{2})?">/);
-  assert.equal(heureActuelle(new Date(2026, 11, 4, 22, 0)), "22\u00a0h");
+  assert.match(html, /<time class="calendrier-horloge" data-horloge aria-label="Heure : \d{1,2}\u00a0h\u00a0\d{2}">/);
+  assert.equal(heureActuelle(new Date(2026, 11, 4, 22, 0)), "22\u00a0h\u00a000");
   assert.equal(heureActuelle(new Date(2026, 11, 4, 9, 5)), "9\u00a0h\u00a005");
   assert.doesNotMatch(boutonJour(html, "2026-12-01"), /a-rendez-vous/);
   const samedi = boutonJour(html, "2026-12-05");
@@ -189,7 +189,7 @@ test("un rappel ajouté dans la démo reste dans l’état local et réapparaît
   const etat = appliquerFiltreCalendrier(etatCalendrierInitial(), { type: "jour", jour: "2026-12-06" });
   const html = apercu(etat, resultat.personne.rendezvous);
   assert.match(html, /Rappel : passer au comptoir/);
-  assert.match(html, />11\u00a0h</);
+  assert.match(html, />11\u00a0h\u00a000</);
   assert.match(html, /Comptoir postal/);
   const ajout = appliquerFiltreCalendrier(etatCalendrierInitial(), { type: "ajout" });
   assert.equal(ajout.ajout, true);
@@ -275,8 +275,8 @@ test("accueil : le calendrier, sans cartes ; l’aide, le numéro et le courriel
   assert.doesNotMatch(accueil, /cartes-action|accueil-actions/);
   assert.match(accueil, /<a class="btn primary btn-aide" href="#\/membre\/support\/nouvelle">\$\{icone\("support"\)\}<span>Poser une question<\/span><\/a>/);
   assert.doesNotMatch(accueil, /Quelques mots suffisent/);
-  assert.match(accueil, /const secondaire = `<div class="accueil-col accueil-col-secondaire">\$\{banniere\}\$\{aide\}\$\{faits\}<\/div>`;/);
-  assert.match(accueil, /<div class="accueil-calendrier">\$\{suggestions\}\$\{calendrier\}<\/div>/);
+  assert.match(accueil, /const secondaire = `<div class="accueil-col accueil-col-secondaire">\$\{banniere\}\$\{aide\}\$\{faits\}\$\{suggestions\}<\/div>`;/);
+  assert.match(accueil, /<div class="accueil-calendrier">\$\{suggestionsHaut\}\$\{calendrier\}<\/div>/);
 });
 
 test("téléphone : l’aide passe sous le calendrier, les actions à prendre restent en haut", () => {

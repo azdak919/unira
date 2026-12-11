@@ -2013,7 +2013,7 @@ html.dark .segmente-piste [role="tab"][aria-selected="true"] {
 }
 
 .agenda-marque-rdv { border-radius: 50%; background: var(--prune); }
-.agenda-marque-echeance { width: 0.5625rem; height: 0.75rem; margin-top: -0.25rem; background: var(--muted-foreground); -webkit-mask: var(--drapeau-echeance) center / contain no-repeat; mask: var(--drapeau-echeance) center / contain no-repeat; }
+.agenda-marque-echeance { width: 0.6875rem; height: 0.75rem; margin-top: -0.25rem; background: var(--destructive); -webkit-mask: var(--drapeau-echeance) center / contain no-repeat; mask: var(--drapeau-echeance) center / contain no-repeat; }
 html.dark .agenda-marque-rdv { background: var(--accent-foreground); }
 .agenda-jour.choisi .agenda-marque-rdv { background: currentColor; }
 .agenda-jour.choisi .agenda-marque-echeance { background: currentColor; }
@@ -2989,13 +2989,13 @@ html.dark .acces-attente { background: #4a3410; color: #fde68a; }
 
 .icone-piece { width: 1rem; height: 1rem; vertical-align: -0.15rem; margin-right: 0.25rem; }
 /* Courriel à suivre : un petit drapeau, dans la ligne, au-dessus du message et sur le bouton. */
-.courriel-drapeau { display: inline-flex; vertical-align: -0.15rem; margin-right: 0.25rem; color: var(--prune); }
+.courriel-drapeau { display: inline-flex; vertical-align: -0.15rem; margin-right: 0.25rem; color: var(--destructive); }
 .courriel-drapeau svg { width: 1rem; height: 1rem; }
 .courriel-suivi { display: flex; align-items: center; gap: 0.375rem; margin: 0.5rem 0; color: var(--foreground); }
 .courriel-suivi svg { flex: none; width: 1.125rem; height: 1.125rem; color: var(--prune); }
 .courriel-actions .btn-avec-icone svg { width: 1.125rem; height: 1.125rem; }
-.suivi-actif svg { color: var(--prune); }
-html.dark .courriel-drapeau, html.dark .courriel-suivi svg, html.dark .suivi-actif svg { color: #e7b4d8; }
+.suivi-actif svg { color: var(--destructive); }
+html.dark .courriel-suivi svg { color: #e7b4d8; }
 
 .courriel-lecture,
 .fil-zone { padding: 1rem; }
@@ -5295,7 +5295,8 @@ body[data-vue="intervenant"] #marque-laterale,
 body[data-vue="intervenant"] #marque-mobile { color: var(--repere-intervenant); font-weight: 600; }
 
 /* Accueil usager : une seule bannière calme pour ce qui attend un choix. */
-.a-decider {
+.a-decider,
+.a-verifier {
   border-left: 4px solid var(--prune);
   background: var(--accent);
 }
@@ -5462,7 +5463,7 @@ details.panel.replie > .replie-corps { padding: 0.25rem 0 0; }
 .calendrier-jour-marques { display: flex; justify-content: center; gap: 0.25rem; min-height: 0.375rem; }
 .calendrier-marque { display: inline-block; flex: none; width: 0.375rem; height: 0.375rem; }
 .calendrier-marque-rdv { border-radius: 50%; background: var(--prune); }
-.calendrier-marque-echeance { width: 0.5rem; height: 0.625rem; margin-top: -0.25rem; background: var(--muted-foreground); -webkit-mask: var(--drapeau-echeance) center / contain no-repeat; mask: var(--drapeau-echeance) center / contain no-repeat; }
+.calendrier-marque-echeance { width: 0.625rem; height: 0.6875rem; margin-top: -0.25rem; background: var(--destructive); -webkit-mask: var(--drapeau-echeance) center / contain no-repeat; mask: var(--drapeau-echeance) center / contain no-repeat; }
 html.dark .calendrier-marque-rdv { background: #e7b4d8; }
 @media (forced-colors: active) {
   .calendrier-marque-rdv { background: CanvasText; }
@@ -7173,9 +7174,8 @@ html.dark .source a { color: var(--md-sys-color-primary); }
   .non-lu .cm-quand { color: var(--md-sys-color-primary); font-weight: 600; }
   .cm-piece { display: inline-grid; color: var(--muted-foreground); }
   .cm-piece svg { display: block; width: 1.125rem; height: 1.125rem; }
-  .cm-drapeau { display: inline-grid; color: var(--prune); }
+  .cm-drapeau { display: inline-grid; color: var(--destructive); }
   .cm-drapeau svg { display: block; width: 1.125rem; height: 1.125rem; }
-  html.dark .cm-drapeau { color: #e7b4d8; }
   .cm-brouillon-etiquette { color: var(--destructive); font-weight: 600; }
 
   /* Tiroir des dossiers : défile quand il y en a beaucoup. */
@@ -7962,7 +7962,8 @@ md-dialog.feuille-materiel .feuille-formulaire .ligne-stade { align-items: flex-
 .courrier-adresse .meta { min-width: 0; overflow-wrap: anywhere; }
 /* Largeur de lecture : toutes les listes et pages d’une seule colonne gardent la même largeur maximale. */
 /* Échéance : un petit drapeau (même dessin que l’icône « echeance »), en masque sur la couleur du texte. */
-:root { --drapeau-echeance: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='4 2 15 20'%3E%3Cpath d='M6 21V4' stroke='%23000' stroke-width='2.5' stroke-linecap='round'/%3E%3Cpath d='M6 3h11.5l-2.25 4.5L17.5 12H6z'/%3E%3C/svg%3E"); }
+/* Drapeau d’échéance : le même que « Suivre » dans le courriel (Material Symbols « flag », Apache-2.0), en rouge. */
+:root { --drapeau-echeance: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='200 -800 600 680'%3E%3Cpath d='M200-120v-680h343l19 86h238v370H544l-19-85H260v309h-60Z'/%3E%3C/svg%3E"); }
 :root { --largeur-lecture: 44rem; --largeur-tableau: 80rem; --largeur-formulaire: 32rem; }
 .colonne-lecture,
 .formulaires-page,
@@ -8074,7 +8075,9 @@ md-menu:not(:defined) { display: none; }
 @media (min-width: 48rem) and (min-height: 32rem) and (max-width: 63.99rem) {
   .admin-header-actions { flex-wrap: nowrap; }
   .admin-header-actions .outils .icone-entete { display: block; }
-  .admin-header-actions .outils .btn:has(> .icone-entete) { min-width: 2.75rem; padding-inline: 0.5rem; justify-content: center; }
+  /* « .btn.btn » : passe devant la règle générale des boutons à pictogramme (marge droite plus large pour le
+     texte), sinon le pictogramme seul est décalé à gauche. */
+  .admin-header-actions .outils .btn.btn:has(> .icone-entete) { min-width: 2.75rem; padding-inline: 0.5rem; justify-content: center; }
   .admin-header-actions .outils .texte-entete { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 }
 
@@ -8093,7 +8096,7 @@ md-menu:not(:defined) { display: none; }
   gap: 0.75rem;
 }
 .agenda-vue:is([data-mode="liste"], [data-mode="semaine"]) > :is(.agenda-outils, .agenda-barre),
-.agenda-liste { max-width: 46rem; }
+.agenda-liste { max-width: var(--largeur-lecture); }
 /* Sélecteur segmenté : rayons concentriques, il peut passer à la ligne sans se déformer. */
 .agenda-modes {
   display: inline-flex;
@@ -8734,19 +8737,22 @@ body:has(md-dialog[open])::after {
 @container contenu (min-width: 68rem) {
   .suggestions-agenda { max-width: calc(var(--largeur-lecture) + 2rem + 30rem); }
 }
-/* Accueil : une seule ligne au-dessus du calendrier, qui mène à l’agenda. */
-.suggestions-apercu {
-  display: flex; align-items: center; gap: 0.5rem; min-height: 2.75rem; margin-bottom: 0.5rem;
-  padding: 0.375rem 0.875rem; border: 1px solid var(--border); border-radius: var(--rayon-carte, 1rem);
-  background: var(--card); color: var(--foreground); text-decoration: none; min-width: 0;
+/* Accueil : carte « suggestions à vérifier ». Au-dessus du calendrier en bandeau bas (titre et détail à gauche,
+   « Vérifier » à droite) ; à droite, à côté du numéro et du courriel, quand la colonne a deux colonnes. */
+.a-verifier { display: flex; align-items: center; gap: 0.75rem; min-width: 0; }
+.a-verifier-texte { flex: 1 1 auto; min-width: 0; }
+.a-verifier h2 { margin: 0; font-size: 1rem; }
+.a-verifier-detail { margin: 0; color: var(--muted-foreground); font-size: 0.875rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.a-verifier > .btn { flex: none; }
+.accueil-calendrier > .a-verifier-calendrier { margin-bottom: 0.5rem; padding-block: 0.375rem; }
+.a-verifier-colonne { display: none; }
+@container contenu (min-width: 82.5rem) {
+  .accueil-col-secondaire { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .accueil-calendrier > .a-verifier-calendrier { display: none; }
+  .a-verifier-colonne { display: block; }
+  .a-verifier-colonne h2 { margin: 0 0 0.25rem; font-size: 1.125rem; }
+  .a-verifier-colonne .a-verifier-detail { margin: 0 0 0.75rem; white-space: normal; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
 }
-@media (hover: hover) and (pointer: fine) {
-  .suggestions-apercu:hover { border-color: var(--prune); }
-}
-.suggestions-apercu strong { flex: none; }
-.suggestions-apercu-detail { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted-foreground); }
-.suggestions-apercu-action { flex: none; font-weight: 600; color: var(--prune); text-decoration: underline; }
-html.dark .suggestions-apercu-action { color: #e7b4d8; }
 .suggestions-agenda h2 { margin: 0 0 0.5rem; font-size: 1.125rem; }
 .suggestion-agenda p { margin: 0; }
 .suggestion-agenda .actions { margin-top: 0.5rem; }

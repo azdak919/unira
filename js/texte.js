@@ -37,8 +37,8 @@ export function formaterAdresse(adresse) {
 
 export function formaterHeure(heure) {
   const [heures, minutes = "00"] = String(heure).split(":");
-  // OQLF : « 9 h » quand les minutes sont nulles, « 9 h 30 » sinon.
-  return minutes === "00" ? `${Number(heures)}\u00a0h` : `${Number(heures)}\u00a0h\u00a0${minutes}`;
+  // Toujours les minutes : « 9 h 00 », « 9 h 30 » (choix de Charles, le 10 décembre 2026 ; l’OQLF admet les deux).
+  return `${Number(heures)}\u00a0h\u00a0${String(minutes).padStart(2, "0")}`;
 }
 
 const MOIS_COURT = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juill.", "août", "sept.", "oct.", "nov.", "déc."];

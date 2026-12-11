@@ -4,12 +4,13 @@ import test from "node:test";
 
 import { aLOrganisme, formaterAvecArticle, formaterHeure, formaterMoment } from "../js/texte.js";
 
-test("OQLF : « 9 h » quand les minutes sont nulles, « 9 h 30 » sinon", () => {
-  assert.equal(formaterHeure("09:00"), "9\u00a0h");
-  assert.equal(formaterHeure("14:00"), "14\u00a0h");
+test("heures : toujours avec les minutes, « 9 h 00 » et « 9 h 30 »", () => {
+  assert.equal(formaterHeure("09:00"), "9\u00a0h\u00a000");
+  assert.equal(formaterHeure("14:00"), "14\u00a0h\u00a000");
+  assert.equal(formaterHeure("14"), "14\u00a0h\u00a000");
   assert.equal(formaterHeure("09:30"), "9\u00a0h\u00a030");
   assert.equal(formaterHeure("10:05"), "10\u00a0h\u00a005");
-  assert.match(formaterAvecArticle("2026-11-30", "09:00"), /à 9\u00a0h$/);
+  assert.match(formaterAvecArticle("2026-11-30", "09:00"), /à 9\u00a0h\u00a000$/);
 });
 
 test("une heure écrite en dur a ses minutes : « à 10 h 00 », pas « à 10 h »", () => {
