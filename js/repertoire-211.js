@@ -55,6 +55,13 @@ export const FILTRES_PRECIS_211 = Object.freeze([
 
 const CHAMPS_PRECIS = ["nom", "horaire", "avis", "public", "apporter", "frais"];
 
+/** Coordonnées de la fiche, si l’importateur les a : la carte n’a pas à chercher l’adresse. */
+export function coordonnees211(r) {
+  const lat = Number(r?.lat);
+  const lon = Number(r?.lon);
+  return r?.lat != null && r?.lon != null && Number.isFinite(lat) && Number.isFinite(lon) ? { lat: String(lat), lon: String(lon) } : {};
+}
+
 export function repond211(r, filtre) {
   const champs = filtre.champs || CHAMPS_PRECIS;
   const texte = champs.map((champ) => r?.[champ] || "").join(" \n ");
@@ -269,7 +276,7 @@ export function detailsRessource211(r) {
   return `<div class="detail-211-tete">
       <h2 id="details-211-titre">${echapper(r.nom)}</h2>
       <span class="pill pill-cours">${echapper(r.categorie)}</span>
-      <div class="detail-211-actions">${boutonAppelerInterne(r, tel)}${htmlBoutonCarte({ nom: r.nom, adresse: r.lieu })}</div>
+      <div class="detail-211-actions">${boutonAppelerInterne(r, tel)}${htmlBoutonCarte({ nom: r.nom, adresse: r.lieu, ...coordonnees211(r) })}</div>
       ${telNote ? `<p class="meta">${echapper(telNote)}</p>` : ""}
     </div>
     ${sectionDetail("heures", "Heures", listeLignes(horaire))}
@@ -292,7 +299,7 @@ export function carte211(r, { choix = false } = {}) {
     <div class="ressource-entete"><h3>${echapper(r.nom)}</h3><span class="pill pill-cours">${echapper(r.categorie)}</span></div>
     ${adresse ? `<p class="ressource-adresse" data-prive>${echapper(adresse)}</p>` : ""}
     ${horaire ? `<p class="ressource-heures">${echapper(horaire)}</p>` : ""}
-    <div class="ressource-actions">${boutonAppelerInterne(r, tel)}${htmlBoutonCarte({ nom: r.nom, adresse: r.lieu })}</div>
+    <div class="ressource-actions">${boutonAppelerInterne(r, tel)}${htmlBoutonCarte({ nom: r.nom, adresse: r.lieu, ...coordonnees211(r) })}</div>
     <button type="button" class="ressource-details-lien" data-details-211="${echapper(r.id ?? r.num ?? r.nom)}" aria-haspopup="dialog">Voir les détails</button>
     ${caseChoix}
   </article>`;

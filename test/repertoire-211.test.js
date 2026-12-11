@@ -132,7 +132,26 @@ test("l’import SQL remplace le répertoire dans D1, apostrophes comprises, et 
   assert.equal(lu.genere_le, "2026-12-07T08:00:00.000Z");
   assert.equal(lu.attribution, ATTRIBUTION_211);
   assert.deepEqual(lu.ressources.map((r) => r.nom).sort(), ["Cuisine fictive du Centre", "L'Autre'); DROP TABLE ressources_211;--"]);
-  assert.equal("lat" in lu.ressources[0], false);
+  // Les coordonnées (publiques, celles de l’organisme) passent : la carte s’ouvre sans chercher l’adresse.
+  const centre = lu.ressources.find((r) => r.nom === "Cuisine fictive du Centre");
+  if (fiche.lat != null) assert.deepEqual([centre.lat, centre.lon], [fiche.lat, fiche.lon]);
+  else assert.equal("lat" in centre, false);
+});
+
+test("carte d’une fiche du 211 : les coordonnées de l’API vont sur le bouton, sinon rien (pas de 0,0)", async () => {
+  const { coordonnees211 } = await import("../js/repertoire-211.js");
+  assert.deepEqual(coordonnees211({ lat: 46.81, lon: -71.22 }), { lat: "46.81", lon: "-71.22" });
+  assert.deepEqual(coordonnees211({ lat: null, lon: null }), {});
+  assert.deepEqual(coordonnees211({}), {});
+  const html = carte211({ id: "211-A", nom: "Y", categorie: "Logement", lieu: "1, rue X, Québec", telephone: "418-555-0100", url: "https://www.211quebecregions.ca/record/QBC0001", lat: 46.81, lon: -71.22 });
+  assert.match(html, /data-lieu-lat="46\.81" data-lieu-lon="-71\.22"/);
+  const db = new DatabaseSync(":memory:");
+  db.exec(readFileSync(new URL("../schema/012_ressources_211.sql", import.meta.url), "utf8"));
+  const base = { nom: "Avec coordonnées", categorie: "Logement", url: "https://www.211quebecregions.ca/record/QBC0009" };
+  db.prepare("INSERT INTO ressources_211 VALUES (?, ?, ?, ?)").run("QBC0009", "Logement", "A", JSON.stringify({ ...base, lat: 46.8, lon: -71.2 }));
+  db.prepare("INSERT INTO ressources_211 VALUES (?, ?, ?, ?)").run("QBC0010", "Logement", "B", JSON.stringify({ ...base, nom: "Coordonnées fausses", url: "https://www.211quebecregions.ca/record/QBC0010", lat: "abc", lon: 500 }));
+  const lu = await lireRepertoire211({ UNIRA_DB: emballerSqlite(db) });
+  assert.deepEqual(lu.ressources.map((r) => [r.nom, r.lat, r.lon]), [["Avec coordonnées", 46.8, -71.2], ["Coordonnées fausses", undefined, undefined]]);
 });
 
 test("la route n’accepte pas un lien hors du 211 glissé dans D1", async () => {
