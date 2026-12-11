@@ -684,7 +684,7 @@
           "auteurNom": "Samira Nguyen",
           "expediteur": "samira.nguyen@maison-des-berges.exemple",
           "destinataire": "mathieu.berube.1@unira.ca",
-          "objet": "Ta rencontre du 2026-12-03",
+          "objet": "Ta rencontre du 3 décembre",
           "texte": "Bonjour Mathieu,\n\nNotre rencontre est confirmée : jeudi 3 décembre, à 10 h 30, à la Maison des Berges, bureau 2.\n\nTu peux venir directement. Si tu as la lettre de l’office, apporte-la. Nous pourrons la regarder ensemble. Ce n’est pas une obligation.\n\nSi tu dois reporter, réponds à ce courriel ou écris-moi dans la messagerie texte.\n\nÀ jeudi,\n\nSamira Nguyen\nIntervenante communautaire\nMaison des Berges",
           "date": "2026-11-28",
           "heure": "16:40",
@@ -699,7 +699,7 @@
           "auteurNom": "Mathieu Bérubé",
           "expediteur": "mathieu.berube.1@unira.ca",
           "destinataire": "samira.nguyen@maison-des-berges.exemple",
-          "objet": "Re : Ta rencontre du 2026-12-03",
+          "objet": "Re : Ta rencontre du 3 décembre",
           "texte": "Bonjour Samira,\n\nJe serai là le 3 décembre, à 10 h 30. J’apporte la lettre de l’office.\n\nMerci,\n\nMathieu Bérubé",
           "date": "2026-11-28",
           "heure": "17:22",
@@ -1016,7 +1016,7 @@
           "date": "2026-11-28",
           "heure": "15:10",
           "apercu": "Lettre numérisée.",
-          "texte": "Convocation. Vous êtes attendu le 2026-12-02 à 14 h 30 à la Clinique du Quai.",
+          "texte": "Convocation. Vous êtes attendu le 2 décembre à 14 h 30 à la Clinique du Quai.",
           "partage": true,
           "papier": "Original gardé jusqu’au 2026-12-28, puis détruit.",
           "consultations": [
@@ -1270,7 +1270,7 @@
           "date": "2026-11-27",
           "heure": "11:02",
           "lu": true,
-          "texte": "Bonjour, c’est Julie de l’Atelier du Quai. Rappelez-nous pour les quarts de la semaine du 2026-12-07. On a besoin de vous lundi et mardi, de 8 h à midi."
+          "texte": "Bonjour, c’est Julie de l’Atelier du Quai. Rappelez-nous pour les quarts de la semaine du 7 décembre. On a besoin de vous lundi et mardi, de 8 h 00 à midi."
         }
       ],
       "plis": [
@@ -1504,7 +1504,7 @@
               "moment": "48 h avant",
               "date": "2026-12-01",
               "heure": "10:30",
-              "texte": "Rappel : rencontre le 2026-12-03 à 10 h 30.",
+              "texte": "Rappel : rencontre le 3 décembre à 10 h 30.",
               "envoye": false
             },
             {
@@ -2336,7 +2336,7 @@
               "de": "entrant",
               "genre": "vocal",
               "vocalId": "vocal-atelier",
-              "texte": "Bonjour, c’est Julie de l’Atelier du Quai. Rappelez-nous pour les quarts de la semaine du 2026-12-07. On a besoin de vous lundi et mardi, de 8 h à midi.",
+              "texte": "Bonjour, c’est Julie de l’Atelier du Quai. Rappelez-nous pour les quarts de la semaine du 7 décembre. On a besoin de vous lundi et mardi, de 8 h 00 à midi.",
               "duree": "0 min 28",
               "date": "2026-11-27",
               "heure": "11:02",
@@ -2399,7 +2399,7 @@
             {
               "id": "texto-48",
               "de": "entrant",
-              "texte": "Rappel : rencontre le 2026-12-03 à 10 h 30, à la Maison des Berges.",
+              "texte": "Rappel : rencontre le 3 décembre à 10 h 30, à la Maison des Berges.",
               "date": "2026-12-01",
               "heure": "10:30",
               "lu": false
@@ -3133,7 +3133,7 @@
       "documents": [
         {
           "id": "doc-alexis",
-          "nom": "Lettre du 2026-11-26",
+          "nom": "Lettre du 26 novembre",
           "classe": "courrier",
           "origine": "numerisation",
           "date": "2026-11-26",
@@ -3167,7 +3167,7 @@
               "moment": "48 h avant",
               "date": "2026-12-02",
               "heure": "10:00",
-              "texte": "Rappel : rencontre le 2026-12-04 à 10 h 00.",
+              "texte": "Rappel : rencontre le 4 décembre à 10 h 00.",
               "envoye": false
             }
           ]
@@ -3363,7 +3363,7 @@
               "moment": "48 h avant",
               "date": "2026-12-07",
               "heure": "13:15",
-              "texte": "Rappel : rencontre le 2026-12-09 à 13 h 15.",
+              "texte": "Rappel : rencontre le 9 décembre à 13 h 15.",
               "envoye": false
             }
           ]

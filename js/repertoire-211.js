@@ -218,6 +218,11 @@ function rubrique(titre, valeur) {
 
 /* Ponctuation propre, sans rien inventer : espaces en double, espaces avant « . , ; : », « . ; » ou « ; . »,
    points-virgules ou virgules en fin de texte ou juste avant des points de suspension. */
+/** « 9 h 30-16 h » → « 9 h 30-16 h 00 » : une heure s’écrit toujours avec ses minutes. « 24 h/24 » reste tel quel. */
+export function heuresAvecMinutes(texte) {
+  return String(texte ?? "").replace(/\b([01]?\d|2[0-3]) ?h(?![\s\u00a0]?\d)(?![a-zA-ZÀ-ÿ])(?! ?\/ ?24| sur 24)/g, "$1\u00a0h\u00a000");
+}
+
 export function ponctuationPropre(texte) {
   let t = String(texte || "").replace(/\s+/g, " ").trim();
   t = t.replace(/\s+([.,;:!?])/g, "$1");
@@ -275,7 +280,7 @@ const ICONE_TEL = '<svg class="icone" viewBox="0 0 24 24" aria-hidden="true" foc
 
 export function detailsRessource211(r) {
   const tel = decouperTelephone(r.telephone);
-  const horaire = HORAIRE_ABSENT.test(String(r.horaire || "").trim()) ? "" : r.horaire;
+  const horaire = HORAIRE_ABSENT.test(String(r.horaire || "").trim()) ? "" : heuresAvecMinutes(r.horaire);
   const adresse = adresseCourte(r.lieu, r.nom);
   const copie = adresse
     ? `<button type="button" class="btn btn-discret detail-211-copier" data-copier="${echapper(adresse)}">Copier l’adresse</button>`
@@ -300,7 +305,7 @@ export function detailsRessource211(r) {
 
 export function carte211(r, { choix = false } = {}) {
   const tel = decouperTelephone(r.telephone);
-  const horaire = HORAIRE_ABSENT.test(String(r.horaire || "").trim()) ? "" : ponctuationPropre(r.horaire);
+  const horaire = HORAIRE_ABSENT.test(String(r.horaire || "").trim()) ? "" : heuresAvecMinutes(ponctuationPropre(r.horaire));
   const adresse = adresseCourte(r.lieu, r.nom);
   const caseChoix = choix
     ? `<label class="ligne-choix"><input type="checkbox" name="ressource" value="${echapper(r.id)}" form="mini-liste"> Inclure dans la mini-liste</label>`

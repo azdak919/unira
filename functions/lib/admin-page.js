@@ -223,7 +223,7 @@ const STYLE = `
       src: url("/fonts/fraunces-latin-600-normal.woff2") format("woff2");
     }
     * { box-sizing: border-box; }
-    html { overflow-x: clip; scroll-padding-bottom: var(--reserve-quitter); }
+    html { overflow-x: clip; scroll-padding-bottom: var(--reserve-quitter); scrollbar-gutter: stable; }
     body {
       margin: 0;
       min-height: 100dvh;
@@ -516,6 +516,8 @@ const STYLE = `
     }
     .filtre .champ, .ligne-form .champ { flex: 1 1 12rem; margin: 0; }
     .filtre button, .ligne-form button { width: auto; }
+    /* Le bouton « Filtrer » s’aligne sur le bas des champs, pas 12 px plus haut. */
+    .filtre .filtre-actions { margin-bottom: 0; min-height: 2.75rem; }
     .fiche {
       display: flex;
       flex-wrap: wrap;
@@ -1012,7 +1014,7 @@ function ficheCompte(compte, jeton, corpsActions, liensCourriel, cible = "/admin
     <div class="fiche-texte">
       <strong>${echapper(compte.nom)}</strong>
       <span class="identifiant">${echapper(compte.identifiant)}</span>
-      <span class="meta">${echapper(libelleRole(compte.role))}${compte.admin ? ` · <span class="pastille">Administrateur</span>` : ""}${motif}</span>
+      <span class="meta">${compte.admin ? "Administrateur" : echapper(libelleRole(compte.role))}${motif}</span>
       <time class="meta" datetime="${Number.isFinite(compte.cree_le) ? new Date(compte.cree_le).toISOString() : ""}">${echapper(formaterDate(compte.cree_le))}</time>
       <span class="meta">${connexion}</span>
       ${ligneCourriel(compte, liensCourriel)}
@@ -1210,7 +1212,7 @@ function tableauComptes({ tableau, jeton, retour }) {
     return `<tr>
       <td class="col-case"><input type="checkbox" name="ids" value="${echapper(compte.id)}" form="groupe-comptes" aria-label="Sélectionner ${echapper(compte.nom)}" ${SANS_GESTIONNAIRE}></td>
       <td data-libelle="Nom"><span><a href="${echapper(lienFiche)}">${echapper(compte.nom)}</a><br><span class="identifiant">${echapper(compte.identifiant)}</span></span></td>
-      <td data-libelle="Rôle"><span>${echapper(libelleRole(compte.role))}${compte.admin ? ` <span class="pastille">Admin</span>` : ""}</span></td>
+      <td data-libelle="Rôle"><span>${compte.admin ? "Administrateur" : echapper(libelleRole(compte.role))}</span></td>
       <td data-libelle="Statut"><span class="pastille-statut" data-statut="${compte.statut}">${LIBELLES_STATUT[compte.statut] || echapper(compte.statut)}</span></td>
       <td data-libelle="Courriel">${confirmationRequise(compte) ? `<span class="etat-courriel" data-etat="${etatCourriel(compte)}">${echapper(LIBELLES_ETAT_COURRIEL[etatCourriel(compte)])}</span>` : `<span class="meta">—</span>`}</td>
       <td data-libelle="2FA">${compte.totp_actif ? "Active" : `<span class="meta">Inactive</span>`}</td>

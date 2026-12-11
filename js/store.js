@@ -1488,8 +1488,21 @@ export function confirmerAutomatiquement(personnes, personneId, moment, options 
   return faits;
 }
 
+// « 2026-12-03 » → « 3 décembre » (« 1er » le premier du mois), la forme que lisent les messages.
+function dateEcriteIso(iso) {
+  const [, mois, jour] = String(iso).split("-").map(Number);
+  return mois && jour ? `${jour}${jour === 1 ? "er" : ""} ${MOIS_FR[mois - 1]}` : "";
+}
+
+function contientDate(texte, iso) {
+  const ecrite = dateEcriteIso(iso);
+  return String(texte || "").includes(iso) || (ecrite && new RegExp(`(^|[^\\d])${ecrite}(?![\\p{L}\\d])`, "u").test(String(texte || "")));
+}
+
 function decalerTexteDate(texte, ancienne, nouvelle) {
-  return String(texte || "").split(ancienne).join(nouvelle);
+  const ecrite = dateEcriteIso(ancienne);
+  const avecIso = String(texte || "").split(ancienne).join(nouvelle);
+  return ecrite ? avecIso.replace(new RegExp(`(^|[^\\d])${ecrite}(?![\\p{L}\\d])`, "gu"), `$1${dateEcriteIso(nouvelle)}`) : avecIso;
 }
 
 export function reporterRendezVous(personnes, rdvId, aujourdhui) {
@@ -1513,7 +1526,7 @@ export function reporterRendezVous(personnes, rdvId, aujourdhui) {
     }
   }
   for (const alerte of personne.alertes || []) {
-    if (!String(alerte.texte || "").includes(ancienne)) continue;
+    if (!contientDate(alerte.texte, ancienne)) continue;
     alerte.texte = decalerTexteDate(alerte.texte, ancienne, nouvelle);
     if (!alerte.envoye && alerte.date) alerte.date = ajouterJoursIso(alerte.date, 7);
   }

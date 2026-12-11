@@ -215,7 +215,7 @@ test("la fiche compacte du 211 échappe tout, appelle dans le Téléphone d’Un
   assert.match(html, /data-details-211="211-X"/);
   assert.doesNotMatch(html, /href="tel:/);
   assert.doesNotMatch(html, /data-copier=/, "pas de « Copier » sur la fiche");
-  assert.match(html, /class="ressource-heures">Lun 9 h</);
+  assert.match(html, /class="ressource-heures">Lun 9\u00a0h\u00a000</);
   // Les rubriques sont dans la fenêtre de détails, seulement avec une donnée du 211.
   const { detailsRessource211 } = await import("../js/repertoire-211.js");
   const details = detailsRessource211(r);

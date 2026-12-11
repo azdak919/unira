@@ -104,6 +104,10 @@ for (const [largeur, hauteur, theme] of [[1280, 900, "light"], [412, 915, "dark"
   const quoi = await page.locator(".affiner-groupe").first().locator("md-filter-chip").evaluateAll((l) => l.map((p) => p.getAttribute("label").replace(/ \(\d+\)$/, "")));
   verifier(CATEGORIES.every((c) => quoi.includes(c)), `${etiquette} : les catégories sont des choix de « Quoi ? » (${quoi.join(" / ")})`);
   verifier(await page.locator("md-filter-chip[data-precis][selected]").count() === 0 && await OUTPUT(page).count() === 12, `${etiquette} : rien de coché, tout s’affiche`);
+  if (largeur < 480) {
+    const hauteurs = await page.locator(".affiner-groupe md-chip-set").evaluateAll((l) => l.map((c) => Math.round(c.getBoundingClientRect().height)));
+    verifier(hauteurs.every((h) => h <= 48), `${etiquette} : téléphone, une ligne par question qui défile de côté (${hauteurs.join(", ")} px)`);
+  }
   verifier(await page.locator(".ressources-affiner md-filter-chip[data-precis]").filter({ visible: true }).count() >= 1 && await page.locator(".ressources-affiner summary").count() === 0, `${etiquette} : les filtres lus dans les fiches sont visibles d’emblée, sans « Affiner » à ouvrir`);
 
   await page.click("[data-plus-211]");
@@ -157,7 +161,8 @@ for (const [largeur, hauteur, theme] of [[1280, 900, "light"], [412, 915, "dark"
     await page.evaluate(() => { window.scrollTo(0, 0); document.querySelectorAll("*").forEach((e) => { if (e.scrollTop > 0) e.scrollTop = 0; if (e.scrollLeft > 0) e.scrollLeft = 0; }); });
     await page.screenshot({ path: join(CAPTURES, `ressources-${largeur}-${theme}.png`) });
     if (largeur < 600) {
-      await carte.locator("summary").click();
+      await carte.locator("[data-details-211]").click();
+      await page.waitForTimeout(300);
       await page.evaluate(() => { window.scrollTo(0, 0); document.querySelectorAll("*").forEach((e) => { if (e.scrollTop > 0) e.scrollTop = 0; if (e.scrollLeft > 0) e.scrollLeft = 0; }); });
       await page.screenshot({ path: join(CAPTURES, `ressources-${largeur}-${theme}-detail.png`) });
     }
