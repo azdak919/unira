@@ -310,9 +310,49 @@ test("Affiner : filtres lus dans les fiches (déjeuner, dîner, souper…), seul
   assert.ok(FILTRES_PRECIS_211.every((f) => f.motif instanceof RegExp && f.groupe && f.libelle));
 });
 
+test("Quand : en semaine, fin de semaine, matin, après-midi, soir, lus dans les plages de l’horaire", async () => {
+  const { filtrer211, plagesHoraire } = await import("../js/repertoire-211.js");
+  assert.deepEqual(plagesHoraire("Lun-ven 9 h-16 h"), [[9, 16]]);
+  assert.deepEqual(plagesHoraire("11 h 30 à 13 h ; souper 17 h"), [[11.5, 13], [17, 18]]);
+  assert.deepEqual(plagesHoraire("Hébergement 22 h-7 h"), [[22, 31]]);
+  assert.deepEqual(plagesHoraire("mar 9 h-midi"), [[9, 12]]);
+  const fiches = [
+    { id: "bureau", horaire: "Lun-ven 9 h-18 h" },
+    { id: "dejeuner", horaire: "Lun-ven 7 h-9 h" },
+    { id: "nuit", horaire: "7 jours, 21 h-7 h" },
+    { id: "samedi", horaire: "Sam 13 h-16 h" },
+  ];
+  const ids = (filtre) => filtrer211(fiches, "", "", new Set([filtre])).map((r) => r.id);
+  assert.deepEqual(ids("soir"), ["nuit"], "fermer à 18 h n’est pas du soir");
+  assert.deepEqual(ids("matin"), ["bureau", "dejeuner"]);
+  assert.deepEqual(ids("apres-midi"), ["bureau", "samedi"]);
+  assert.deepEqual(ids("semaine"), ["bureau", "dejeuner", "nuit"]);
+  assert.deepEqual(ids("fin-semaine"), ["nuit", "samedi"]);
+});
+
 test("filtres fins : toujours visibles, pas de section « Affiner » à ouvrir", async () => {
   const { readFileSync } = await import("node:fs");
   const source = readFileSync(new URL("../js/repertoire-211.js", import.meta.url), "utf8");
   assert.doesNotMatch(source, /<details class="ressources-affiner"/);
   assert.match(source, /<section class="ressources-affiner" aria-label="Filtres">/);
+});
+
+test("Pour qui et Accès : hommes, femmes (pas « hommes et femmes »), immigrants, autochtones ; sans rendez-vous et gratuit élargis", async () => {
+  const { filtrer211 } = await import("../js/repertoire-211.js");
+  const fiches = [
+    { id: "h", public: "Hommes de 18 ans et plus" },
+    { id: "f", public: "Femmes et leurs enfants" },
+    { id: "tous", public: "Adultes, hommes et femmes" },
+    { id: "imm", public: "Personnes immigrantes et réfugiées" },
+    { id: "aut", public: "Membres des Premières Nations et Inuit" },
+    { id: "rdv", apporter: "Se présenter sur place avec une pièce d’identité" },
+    { id: "frais", frais: "Aucun coût" },
+  ];
+  const ids = (filtre) => filtrer211(fiches, "", "", new Set([filtre])).map((r) => r.id);
+  assert.deepEqual(ids("hommes"), ["h"]);
+  assert.deepEqual(ids("femmes"), ["f"]);
+  assert.deepEqual(ids("immigrants"), ["imm"]);
+  assert.deepEqual(ids("autochtones"), ["aut"]);
+  assert.deepEqual(ids("sans-rdv"), ["rdv"]);
+  assert.deepEqual(ids("gratuit"), ["frais"]);
 });
