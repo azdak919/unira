@@ -2013,10 +2013,10 @@ html.dark .segmente-piste [role="tab"][aria-selected="true"] {
 }
 
 .agenda-marque-rdv { border-radius: 50%; background: var(--prune); }
-.agenda-marque-echeance { border: 0.125rem solid var(--muted-foreground); border-radius: 1px; }
+.agenda-marque-echeance { width: 0.5625rem; height: 0.75rem; margin-top: -0.25rem; background: var(--muted-foreground); -webkit-mask: var(--drapeau-echeance) center / contain no-repeat; mask: var(--drapeau-echeance) center / contain no-repeat; }
 html.dark .agenda-marque-rdv { background: var(--accent-foreground); }
 .agenda-jour.choisi .agenda-marque-rdv { background: currentColor; }
-.agenda-jour.choisi .agenda-marque-echeance { border-color: currentColor; }
+.agenda-jour.choisi .agenda-marque-echeance { background: currentColor; }
 
 .agenda-legende {
   display: flex;
@@ -2026,7 +2026,7 @@ html.dark .agenda-marque-rdv { background: var(--accent-foreground); }
   margin-top: 0.5rem;
 }
 
-.agenda-legende .agenda-marque + * { margin-inline-end: 0.5rem; }
+.agenda-legende-item { display: inline-flex; align-items: center; gap: 0.375rem; margin-inline-end: 0.75rem; }
 
 .calendrier-apercu {
   --remplissage-carte: 0.6rem;
@@ -5450,15 +5450,15 @@ details.panel.replie > .replie-corps { padding: 0.25rem 0 0; }
 .calendrier-groupe .calendrier-liste { margin: 0; }
 .calendrier-genre { display: inline-flex; align-items: center; gap: 0.25rem; font-weight: 600; color: var(--foreground); white-space: nowrap; }
 .calendrier-plus { margin-top: 0.5rem; }
-/* Jours occupés : un rond (rendez-vous) ou un carré (échéance) sous le chiffre, pas seulement la teinte. */
+/* Jours occupés : un rond (rendez-vous) ou un drapeau (échéance) sous le chiffre, pas seulement la teinte. */
 .calendrier-jour-marques { display: flex; justify-content: center; gap: 0.25rem; min-height: 0.375rem; }
 .calendrier-marque { display: inline-block; flex: none; width: 0.375rem; height: 0.375rem; }
 .calendrier-marque-rdv { border-radius: 50%; background: var(--prune); }
-.calendrier-marque-echeance { border: 0.125rem solid var(--muted-foreground); border-radius: 1px; }
+.calendrier-marque-echeance { width: 0.5rem; height: 0.625rem; margin-top: -0.25rem; background: var(--muted-foreground); -webkit-mask: var(--drapeau-echeance) center / contain no-repeat; mask: var(--drapeau-echeance) center / contain no-repeat; }
 html.dark .calendrier-marque-rdv { background: #e7b4d8; }
 @media (forced-colors: active) {
   .calendrier-marque-rdv { background: CanvasText; }
-  .calendrier-marque-echeance { border-color: CanvasText; }
+  .calendrier-marque-echeance, .agenda-marque-echeance { forced-color-adjust: none; background: CanvasText; }
 }
 
 /* Revue UI : ruban de la semaine, léger et lisible (cibles de 44 px gardées). */
@@ -7951,6 +7951,8 @@ md-dialog.feuille-materiel .feuille-formulaire .ligne-stade { align-items: flex-
 
 .courrier-adresse .meta { min-width: 0; overflow-wrap: anywhere; }
 /* Largeur de lecture : toutes les listes et pages d’une seule colonne gardent la même largeur maximale. */
+/* Échéance : un petit drapeau (même dessin que l’icône « echeance »), en masque sur la couleur du texte. */
+:root { --drapeau-echeance: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='4 2 15 20'%3E%3Cpath d='M6 21V4' stroke='%23000' stroke-width='2.5' stroke-linecap='round'/%3E%3Cpath d='M6 3h11.5l-2.25 4.5L17.5 12H6z'/%3E%3C/svg%3E"); }
 :root { --largeur-lecture: 44rem; --largeur-tableau: 80rem; --largeur-formulaire: 32rem; }
 .colonne-lecture,
 .formulaires-page,
