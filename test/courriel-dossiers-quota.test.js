@@ -95,8 +95,16 @@ test("écrire à l’organisme qui accompagne ne compte jamais, même au plafond
   assert.equal(envoisDuJour(trouverPersonne(autres, "mathieu"), moment.date, exemptes), 1);
 });
 
+/** Les dossiers de démonstration (Logement, Emploi, Santé) retirés : ces tests partent d’une boîte sans dossier. */
+function sansDossiersDemo(personnes) {
+  const mathieu = trouverPersonne(personnes, "mathieu");
+  mathieu.dossiersCourriel = [];
+  mathieu.courriels = mathieu.courriels.filter((courriel) => !courriel.classement);
+  return personnes;
+}
+
 test("un dossier se crée, se renomme, refuse les doublons et les noms d’Unira", () => {
-  const personnes = personnesInitiales(scenario);
+  const personnes = sansDossiersDemo(personnesInitiales(scenario));
   const logement = creerDossierCourriel(personnes, "mathieu", "  Logement  ");
   assert.equal(logement.ok, true);
   assert.equal(logement.dossier.nom, "Logement");
@@ -113,7 +121,7 @@ test("un dossier se crée, se renomme, refuse les doublons et les noms d’Unira
 });
 
 test("un courriel classé quitte la réception, reste dans son dossier et revient si on supprime le dossier", () => {
-  const personnes = personnesInitiales(scenario);
+  const personnes = sansDossiersDemo(personnesInitiales(scenario));
   const mathieu = trouverPersonne(personnes, "mathieu");
   const { dossier } = creerDossierCourriel(personnes, "mathieu", "Logement");
   const cle = `${PREFIXE_DOSSIER_PERSO}${dossier.id}`;
@@ -140,7 +148,7 @@ test("un courriel classé quitte la réception, reste dans son dossier et revien
 });
 
 test("l’écran montre les dossiers, l’ajout, « Déplacer vers » et le texte du seuil", () => {
-  const personnes = personnesInitiales(scenario);
+  const personnes = sansDossiersDemo(personnesInitiales(scenario));
   const mathieu = trouverPersonne(personnes, "mathieu");
   const sansDossier = htmlCourriel(mathieu, { dossier: "reception", id: "courriel-logement", quota: 0, plafond: 15, plafondFerme: 40 });
   assert.match(sansDossier, /data-nouveau-dossier/);
@@ -215,4 +223,15 @@ test("sur un grand écran, les dossiers forment une colonne à gauche et la page
   assert.match(bloc, /grid-template-columns: 13\.5rem minmax\(0, 1fr\);/);
   assert.match(bloc, /\.courriel-app \.courriel-barre \.courriel-filtres \{\s*display: flex;\s*flex-direction: column;/);
   assert.match(bloc, /overflow: auto;/);
+});
+
+test("la démo a des dossiers de courriel, chacun avec des courriels dedans", () => {
+  const personnes = personnesInitiales(scenario);
+  const mathieu = trouverPersonne(personnes, "mathieu");
+  assert.deepEqual(mathieu.dossiersCourriel.map((dossier) => dossier.nom), ["Logement", "Emploi", "Santé"]);
+  for (const dossier of mathieu.dossiersCourriel) {
+    const dedans = filtrerCourriels(mathieu.courriels, `${PREFIXE_DOSSIER_PERSO}${dossier.id}`, "");
+    assert.ok(dedans.length >= 1, dossier.nom);
+    assert.ok(dedans.every((courriel) => courriel.lu), `${dossier.nom} : déjà lus, les compteurs de non-lus ne changent pas`);
+  }
 });

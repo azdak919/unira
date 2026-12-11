@@ -53,6 +53,20 @@ async function ouvrir(largeur, hauteur, theme, route, attente) {
   return { contexte, page };
 }
 
+// Les dossiers de démonstration (Logement, Emploi, Santé) retirés de la session : ces parcours créent les leurs.
+async function sansDossiersDemo(page, attente = "md-fab") {
+  await page.evaluate(() => {
+    const brut = JSON.parse(sessionStorage.getItem("unira-demo-v10"));
+    const mathieu = brut.personnes.find((p) => p.id === "mathieu");
+    mathieu.dossiersCourriel = [];
+    mathieu.courriels = mathieu.courriels.filter((courriel) => !courriel.classement);
+    sessionStorage.setItem("unira-demo-v10", JSON.stringify(brut));
+  });
+  await page.reload();
+  await page.waitForSelector(attente);
+  await page.waitForTimeout(300);
+}
+
 // Les composants Material déplacent les attributs aria-* de l’hôte vers le bouton de leur ombre.
 const ariaInterne = (page, selecteur, nom) => page.$eval(selecteur, (el, attribut) => (el.shadowRoot?.querySelector(`[${attribut}]`) || el).getAttribute(attribut), nom);
 const pause = (page, ms) => page.waitForTimeout(ms);
@@ -146,6 +160,7 @@ for (const [largeur, hauteur] of ECRANS) for (const theme of ["light", "dark"]) 
 // ---------- Tiroir des dossiers : défile quand il y en a beaucoup ----------
 for (const theme of ["light", "dark"]) {
   const { contexte, page } = await ouvrir(360, 640, theme, "courriel", "md-fab");
+  await sansDossiersDemo(page);
   await page.click("[data-ouvrir-tiroir]");
   await page.waitForSelector("dialog.cm-tiroir[open]");
   await pause(page, 300);
@@ -273,6 +288,7 @@ for (const [largeur, hauteur] of ECRANS) for (const theme of ["light", "dark"]) 
 // ---------- Lecture : Déplacer, Marquer non lu, Supprimer, Répondre ----------
 {
   const { contexte, page } = await ouvrir(390, 844, "light", "courriel", "md-fab");
+  await sansDossiersDemo(page);
   await creerDossier(page, "Logement");
   await creerDossier(page, "Santé");
   await page.click("[data-ouvrir-tiroir]");

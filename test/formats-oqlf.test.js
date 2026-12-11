@@ -13,10 +13,10 @@ test("heures : toujours avec les minutes, « 9 h 00 » et « 9 h 30 »", () => {
   assert.match(formaterAvecArticle("2026-11-30", "09:00"), /à 9\u00a0h\u00a000$/);
 });
 
-test("aucune heure « h 00 » écrite en dur", () => {
+test("une heure écrite en dur a ses minutes : « à 10 h 00 », pas « à 10 h »", () => {
   for (const fichier of ["js/app.js", "js/store.js", "js/parcours-ui.js", "js/telephone.js", "data/scenario.json"]) {
     const texte = readFileSync(new URL(`../${fichier}`, import.meta.url), "utf8");
-    assert.doesNotMatch(texte, /\d\s?h\s00\b|\d\\u00a0h\\u00a000/, fichier);
+    assert.doesNotMatch(texte, /\bà \d{1,2}(?: |\u00a0|\\u00a0)h(?![ \u00a0]?\d{2}|\\u00a0\d{2})/, fichier);
   }
 });
 

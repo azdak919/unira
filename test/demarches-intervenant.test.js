@@ -344,3 +344,18 @@ test("les cases de l’usager ont la même cible tactile que le reste de l’app
   const bloc = css.slice(css.indexOf("/* Démarches : barre d’outils"));
   assert.match(bloc, /\.demarche-etapes label \{[^}]*min-height:\s*2\.75rem/);
 });
+
+test("journal : le triangle d’un accès inhabituel dit pourquoi, au survol et dans la carte", async () => {
+  const { RAISONS_INHABITUEL } = await import("../js/acces-ui.js");
+  const mathieu = personnesInitiales(scenario).find((personne) => personne.id === "mathieu");
+  const html = htmlJournal(mathieu, { icone: () => "" });
+  const ligne = html.split('<li class="journal-ligne"').find((morceau) => morceau.includes("data-inhabituel"));
+  assert.ok(ligne, "la démo a au moins une consultation inhabituelle");
+  const codes = /data-inhabituel="([^"]+)"/.exec(ligne)[1].split(",");
+  for (const code of codes) {
+    const raison = RAISONS_INHABITUEL[code];
+    assert.ok(raison, code);
+    assert.match(ligne, new RegExp(`title="[^"]*${raison.slice(0, 20)}`), `${code} : au survol`);
+  }
+  assert.match(ligne, /<p class="journal-raison">Inhabituel : /, "écrit dans la carte");
+});

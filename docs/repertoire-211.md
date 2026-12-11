@@ -28,9 +28,11 @@ Une fiche trouvée sous plusieurs codes garde la première catégorie de ce tabl
 
 ## Affiner (filtres fins)
 
-Sous les catégories, « Affiner » (replié par défaut) range des puces par groupe : **Repas** (déjeuner,
-dîner, souper, dépannage et paniers), **Quand** (fin de semaine, soir ou nuit), **Accès** (sans rendez-vous,
-gratuit), **Pour qui** (femmes, familles et enfants, jeunes, aînés). Chaque puce montre son nombre de fiches.
+Sous les catégories, des puces toujours visibles (sans section à ouvrir), rangées par groupe : **Repas** (déjeuner,
+dîner, souper, paniers de nourriture et épicerie), **Quand** (en semaine, fin de semaine, matin, après-midi, soir ou nuit,
+lus dans les plages « 9 h-16 h » de l’horaire), **Accès** (sans rendez-vous, gratuit), **Pour qui** (hommes, femmes,
+familles et enfants, jeunes, aînés, personnes immigrantes, autochtones ; « hommes et femmes » ne compte pour aucune des deux).
+Chaque puce montre son nombre de fiches.
 
 - Les filtres sont **lus dans le texte des fiches** (heures, commentaires publics, clientèle, frais) : rien d’inventé.
   Une puce n’apparaît que si au moins une fiche y répond. Au Québec : déjeuner = matin, dîner = midi, souper = soir ;
