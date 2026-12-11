@@ -2786,7 +2786,7 @@ function grilleAgenda(evenements) {
   const suivant = `${decalerMois(agenda.mois, 1)}-01`;
   return `${htmlNavAgenda({ libelle: libelle.charAt(0).toLocaleUpperCase("fr-CA") + libelle.slice(1), precedent, suivant, unite: "Mois", icone })}
     <div class="agenda-grille" role="group" aria-label="${libelle}">${entetes}${cellules}</div>
-    <p class="meta agenda-legende"><span class="agenda-marque agenda-marque-rdv"></span> Rendez-vous <span class="agenda-marque agenda-marque-echeance"></span> Échéance</p>`;
+    <p class="meta agenda-legende"><span class="agenda-legende-item"><span class="agenda-marque agenda-marque-rdv" aria-hidden="true"></span>Rendez-vous</span><span class="agenda-legende-item"><span class="agenda-marque agenda-marque-echeance" aria-hidden="true"></span>Échéance</span></p>`;
 }
 
 function evenementsVisibles(role) {

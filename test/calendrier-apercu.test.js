@@ -303,7 +303,7 @@ test("rendez-vous et échéances : la bande marque les jours occupés par une fo
   assert.match(boutonJour(html, "2026-12-01"), /rien de prévu/);
   assert.match(html, /<span class="calendrier-genre"><span class="calendrier-marque calendrier-marque-echeance" aria-hidden="true"><\/span>Échéance<\/span>/);
   assert.match(css, /\.calendrier-marque-rdv \{[^}]*border-radius: 50%/);
-  assert.match(css, /\.calendrier-marque-echeance \{[^}]*border: /);
+  assert.match(css, /\.calendrier-marque-echeance \{[^}]*mask: var\(--drapeau-echeance\)/);
   assert.match(css, /\.calendrier-apercu \{[^}]*max-width: 44rem/);
   assert.match(app, /evenements: evenementsAgenda\(personne\)/);
   assert.match(app, /ajusterApercu\(document, \{ actif: !window\.matchMedia\(MEDIA_PETIT_ECRAN\)\.matches \}\)/);
