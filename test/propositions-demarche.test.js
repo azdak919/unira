@@ -54,13 +54,21 @@ test("suggestions d’agenda : repérées, jamais ajoutées sans « Ajouter » ;
   assert.equal(personnes[0].rendezvous.length, 1);
 });
 
-test("suggestions d’agenda : montrées à l’accueil, et pas plus larges que l’agenda en dessous", async () => {
+test("suggestions d’agenda : une carte à l’accueil (à droite sur grand écran, sinon au-dessus du calendrier), et pas plus larges que l’agenda en dessous", async () => {
   const { readFileSync } = await import("node:fs");
   const app = readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
   const accueil = app.slice(app.indexOf("function vueAccueil("), app.indexOf("function vueCourrielMembre("));
-  assert.match(accueil, /htmlSuggestionsApercu\(personne\)/);
-  assert.match(app, /<a class="suggestions-apercu" href="#\/membre\/agenda">/);
+  assert.match(accueil, /htmlSuggestionsApercu\(personne, "colonne"\)/);
+  assert.match(accueil, /htmlSuggestionsApercu\(personne, "calendrier"\)/);
+  assert.match(accueil, /\$\{faits\}\$\{suggestions\}<\/div>/, "grand écran : à droite, à côté du numéro et du courriel");
+  assert.match(accueil, /<div class="accueil-calendrier">\$\{suggestionsHaut\}\$\{calendrier\}<\/div>/, "sinon : au-dessus du calendrier");
+  assert.match(app, /<section class="panel a-verifier a-verifier-\$\{place\}"[^>]*>[\s\S]*?<a class="btn primary" href="#\/membre\/agenda">Vérifier<\/a>/);
   const css = readFileSync(new URL("../css/unira.css", import.meta.url), "utf8");
   assert.match(css, /\.suggestions-agenda \{[^}]*max-width: var\(--largeur-lecture\)/);
   assert.match(css, /\.suggestions-agenda \{ max-width: calc\(var\(--largeur-lecture\) \+ 2rem \+ 30rem\); \}/);
+  assert.match(css, /> :is\(\.agenda-outils, \.agenda-barre\),\n\.agenda-liste \{ max-width: var\(--largeur-lecture\); \}/, "« Planifier une rencontre » ne dépasse pas la liste");
+  // Une seule des deux cartes est visible : celle de droite seulement quand la colonne a deux colonnes.
+  assert.match(css, /\.a-verifier-colonne \{ display: none; \}/);
+  const grand = css.slice(css.indexOf("@container contenu (min-width: 82.5rem) {\n  .accueil-col-secondaire"));
+  assert.match(grand, /^@container contenu \(min-width: 82\.5rem\) \{\n  \.accueil-col-secondaire \{ grid-template-columns: repeat\(2, minmax\(0, 1fr\)\); \}\n  \.accueil-calendrier > \.a-verifier-calendrier \{ display: none; \}\n  \.a-verifier-colonne \{ display: block; \}/);
 });
