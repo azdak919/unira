@@ -46,6 +46,10 @@ test("une demande de partage nomme l’intervenant et le module, sans phrase exp
   assert.match(html, /data-reponse-demande="demande-essai" data-decision="accepter"/);
   assert.doesNotMatch(html, /Si vous acceptez|demande à voir/);
   assert.match(ecrans, /htmlCarteDemandeElement/);
+  // La pièce demandée est nommée (sans phrase), pour ne pas accepter à l’aveugle.
+  const nommee = htmlCarteDemandeElement({ id: "d2", elementType: "document", intervenant: { nom: "Isabelle Tardif" } }, { icone: () => "", element: "Constat d’infraction" });
+  assert.match(nommee, /<p class="demande-objet">Constat d’infraction<\/p>/);
+  assert.doesNotMatch(html, /demande-objet/);
 });
 
 test("le coffre ouvert s’annonce dans la page, sans recouvrir les actions", () => {
