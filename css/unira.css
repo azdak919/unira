@@ -8718,7 +8718,24 @@ body:has(md-dialog[open])::after {
 }
 
 /* Agenda : suggestions à vérifier (rendez-vous repérés), au-dessus de l’agenda. */
-.suggestions-agenda { margin-bottom: 1rem; }
+/* Même largeur que la liste et le mois en dessous (page-duo) : pas d’étirement sur grand écran. */
+.suggestions-agenda { margin-bottom: 1rem; max-width: var(--largeur-lecture); }
+@container contenu (min-width: 68rem) {
+  .suggestions-agenda { max-width: calc(var(--largeur-lecture) + 2rem + 30rem); }
+}
+/* Accueil : une seule ligne au-dessus du calendrier, qui mène à l’agenda. */
+.suggestions-apercu {
+  display: flex; align-items: center; gap: 0.5rem; min-height: 2.75rem; margin-bottom: 0.5rem;
+  padding: 0.375rem 0.875rem; border: 1px solid var(--border); border-radius: var(--rayon-carte, 1rem);
+  background: var(--card); color: var(--foreground); text-decoration: none; min-width: 0;
+}
+@media (hover: hover) and (pointer: fine) {
+  .suggestions-apercu:hover { border-color: var(--prune); }
+}
+.suggestions-apercu strong { flex: none; }
+.suggestions-apercu-detail { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted-foreground); }
+.suggestions-apercu-action { flex: none; font-weight: 600; color: var(--prune); text-decoration: underline; }
+html.dark .suggestions-apercu-action { color: #e7b4d8; }
 .suggestions-agenda h2 { margin: 0 0 0.5rem; font-size: 1.125rem; }
 .suggestion-agenda p { margin: 0; }
 .suggestion-agenda .actions { margin-top: 0.5rem; }

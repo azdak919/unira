@@ -1099,6 +1099,9 @@ function vueAccueil(personne) {
       <article class="panel fait"><p class="etiquette">Ton numéro Unira</p><p class="fait-valeur">${echapper(personne.numero)}</p></article>
       <article class="panel fait fait-courriel"><p class="etiquette">Ton courriel Unira</p><p class="fait-valeur">${formaterAdresse(personne.courriel)}</p></article>
     </div>`;
+  // Suggestions à vérifier (rendez-vous repérés) : une ligne au-dessus du calendrier, qui mène à l’agenda
+  // (l’accueil tient sans défilement ; « Ajouter » et « Ignorer » sont dans l’agenda).
+  const suggestions = moduleActif("agenda", reglagesDemo) ? htmlSuggestionsApercu(personne) : "";
   const secondaire = `<div class="accueil-col accueil-col-secondaire">${banniere}${aide}${faits}</div>`;
   const calendrier = moduleActif("agenda", reglagesDemo)
     ? htmlCalendrierApercu({
@@ -1109,7 +1112,7 @@ function vueAccueil(personne) {
       })
     : "";
   return `<div class="accueil-grille">
-    <div class="accueil-calendrier">${calendrier}</div>
+    <div class="accueil-calendrier">${suggestions}${calendrier}</div>
     ${secondaire}
     ${avisVerrou(personne)}
   </div>`;
@@ -2830,6 +2833,16 @@ function vueAgenda(role, cible) {
 
 function vueAgendaMembre() {
   return `${htmlDemandes(membreDemo(), "rendez-vous", icone)}${htmlSuggestionsAgenda(membreDemo())}${vueAgenda("membre", null)}`;
+}
+
+function htmlSuggestionsApercu(personne) {
+  const liste = suggestionsAgendaEnAttente(personne);
+  if (!liste.length) return "";
+  const premier = liste[0];
+  const detail = liste.length === 1
+    ? `${echapper(premier.objet)} · ${echapper(formaterMoment(premier.date, premier.heure || ""))}`
+    : `${liste.length} rendez-vous repérés`;
+  return `<a class="suggestions-apercu" href="#/membre/agenda"><strong>${liste.length === 1 ? "Suggestion à vérifier" : "Suggestions à vérifier"}</strong><span class="suggestions-apercu-detail">${detail}</span><span class="suggestions-apercu-action">Vérifier</span></a>`;
 }
 
 // Suggestions à vérifier : un rendez-vous repéré (courriel, texto, assistant local). La personne décide.
