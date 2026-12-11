@@ -103,7 +103,7 @@ for (const [largeur, hauteur, theme] of [[1280, 900, "light"], [412, 915, "dark"
   const tops = await page.locator("md-filter-chip[data-categorie]").evaluateAll((l) => new Set(l.map((p) => Math.round(p.getBoundingClientRect().top))).size);
   verifier(tops === 1, `${etiquette} : les puces tiennent sur une seule ligne`);
   verifier(await page.locator("md-filter-chip[data-categorie][selected]").count() === 1, `${etiquette} : « Tout » est choisi`);
-  verifier(await page.locator(".ressources-affiner:not([open]) md-filter-chip[data-precis]").count() >= 1, `${etiquette} : « Affiner » existe, replié, avec des filtres lus dans les fiches`);
+  verifier(await page.locator(".ressources-affiner md-filter-chip[data-precis]").filter({ visible: true }).count() >= 1 && await page.locator(".ressources-affiner summary").count() === 0, `${etiquette} : les filtres lus dans les fiches sont visibles d’emblée, sans « Affiner » à ouvrir`);
 
   await page.click("[data-plus-211]");
   verifier(await OUTPUT(page).count() === 24, `${etiquette} : Voir plus ajoute des fiches`);

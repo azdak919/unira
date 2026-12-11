@@ -120,24 +120,21 @@ function contenu(role) {
   <p class="meta ressources-credit">${echapper(phraseCredit())}</p>`;
 }
 
-// Le compte de filtres actifs et « Effacer » suivent les choix, sans repeindre les puces (le focus reste).
+// « Effacer les filtres » suit les choix, sans repeindre les puces (le focus reste).
 function majAffiner(section) {
-  const resume = section.querySelector(".ressources-affiner > summary");
-  if (resume) resume.innerHTML = `Affiner${precis.size ? ` <span class="pill pill-recue">${precis.size}</span>` : ""}`;
   const corps = section.querySelector(".affiner-corps");
   const effacer = corps?.querySelector("[data-precis-effacer]");
   if (precis.size && !effacer) corps?.insertAdjacentHTML("beforeend", `<button type="button" class="btn btn-discret" data-precis-effacer>Effacer les filtres</button>`);
   if (!precis.size) effacer?.remove();
 }
 
-// « Affiner » : les filtres fins, rangés par groupe, repliés par défaut pour ne pas pousser la liste.
+// Filtres fins, rangés par groupe, toujours visibles : la personne choisit sans ouvrir de section.
 function htmlFiltresPrecis() {
   const presents = filtresPrecisPresents(repertoire?.ressources);
   if (!presents.length) return "";
   const groupes = [...new Set(presents.map((filtre) => filtre.groupe))];
   const lignes = groupes.map((groupe) => `<div class="affiner-groupe"><p class="affiner-titre" id="affiner-${sansAccents(groupe).replace(/\W+/g, "-")}">${echapper(groupe)}</p><md-chip-set aria-labelledby="affiner-${sansAccents(groupe).replace(/\W+/g, "-")}">${presents.filter((filtre) => filtre.groupe === groupe).map((filtre) => `<md-filter-chip label="${echapper(filtre.libelle)} (${filtre.nombre})" data-precis="${echapper(filtre.id)}"${precis.has(filtre.id) ? " selected" : ""}></md-filter-chip>`).join("")}</md-chip-set></div>`).join("");
-  const actifs = precis.size ? ` <span class="pill pill-recue">${precis.size}</span>` : "";
-  return `<details class="ressources-affiner"${precis.size ? " open" : ""}><summary>Affiner${actifs}</summary><div class="affiner-corps">${lignes}${precis.size ? `<button type="button" class="btn btn-discret" data-precis-effacer>Effacer les filtres</button>` : ""}</div></details>`;
+  return `<section class="ressources-affiner" aria-label="Filtres"><div class="affiner-corps">${lignes}${precis.size ? `<button type="button" class="btn btn-discret" data-precis-effacer>Effacer les filtres</button>` : ""}</div></section>`;
 }
 
 function phraseCredit() {

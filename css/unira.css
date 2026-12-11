@@ -8720,7 +8720,6 @@ body:has(md-dialog[open])::after {
 
 /* Ressources : « Affiner » sous les catégories, par groupe (Repas, Quand, Accès, Pour qui). */
 .ressources-affiner { margin: 0.25rem 0 0.5rem; }
-.ressources-affiner > summary { display: inline-flex; align-items: center; gap: 0.5rem; min-height: 2.75rem; cursor: pointer; font-weight: 600; }
 .affiner-corps { display: grid; gap: 0.5rem; padding: 0.25rem 0 0.5rem; }
 .affiner-groupe { display: grid; grid-template-columns: 6rem minmax(0, 1fr); align-items: center; gap: 0.5rem; }
 .affiner-titre { margin: 0; font-size: 0.875rem; color: var(--muted-foreground); }

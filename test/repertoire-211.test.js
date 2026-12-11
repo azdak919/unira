@@ -309,3 +309,10 @@ test("Affiner : filtres lus dans les fiches (déjeuner, dîner, souper…), seul
   assert.equal(filtresPrecisPresents(fiches).find((f) => f.id === "souper").nombre, 1);
   assert.ok(FILTRES_PRECIS_211.every((f) => f.motif instanceof RegExp && f.groupe && f.libelle));
 });
+
+test("filtres fins : toujours visibles, pas de section « Affiner » à ouvrir", async () => {
+  const { readFileSync } = await import("node:fs");
+  const source = readFileSync(new URL("../js/repertoire-211.js", import.meta.url), "utf8");
+  assert.doesNotMatch(source, /<details class="ressources-affiner"/);
+  assert.match(source, /<section class="ressources-affiner" aria-label="Filtres">/);
+});
