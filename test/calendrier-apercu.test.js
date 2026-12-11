@@ -276,7 +276,7 @@ test("accueil : le calendrier, sans cartes ; l’aide, le numéro et le courriel
   assert.match(accueil, /<a class="btn primary btn-aide" href="#\/membre\/support\/nouvelle">\$\{icone\("support"\)\}<span>Poser une question<\/span><\/a>/);
   assert.doesNotMatch(accueil, /Quelques mots suffisent/);
   assert.match(accueil, /const secondaire = `<div class="accueil-col accueil-col-secondaire">\$\{banniere\}\$\{aide\}\$\{faits\}<\/div>`;/);
-  assert.match(accueil, /<div class="accueil-calendrier">\$\{calendrier\}<\/div>/);
+  assert.match(accueil, /<div class="accueil-calendrier">\$\{suggestions\}\$\{calendrier\}<\/div>/);
 });
 
 test("téléphone : l’aide passe sous le calendrier, les actions à prendre restent en haut", () => {
