@@ -66,7 +66,7 @@ test("recherche : trop courte, rien ne part ; limite par personne, puis plafond 
 test("Photon en panne : 502 et un message court, rien ne casse", async () => {
   const reponse = await rechercherLieux(new Request("https://unira.test/api/lieux?q=CLSC"), { fetch: async () => new Response("", { status: 500 }) });
   assert.equal(reponse.status, 502);
-  assert.equal((await reponse.json()).erreur, "Recherche indisponible.");
+  assert.deepEqual(await reponse.json(), { erreur: "Recherche indisponible.", amont: 500 }, "le code de Photon aide au diagnostic");
   const reseau = await rechercherLieux(new Request("https://unira.test/api/lieux?q=CLSC"), { fetch: async () => { throw new Error("réseau"); } });
   assert.equal(reseau.status, 502);
 });
@@ -134,7 +134,7 @@ test("Voir sur la carte : pas pour « Au téléphone » ni « En ligne » ; Copi
   assert.equal(lieuCartographiable("En ligne"), false);
   assert.equal(lieuCartographiable(""), false);
   assert.equal(htmlBoutonCarte({ adresse: "Au téléphone" }), "");
-  assert.match(htmlBoutonCarte({ nom: "CLSC", adresse: "55, chemin Sainte-Foy" }), /data-lieu-carte data-lieu-nom="CLSC" data-lieu-adresse="55, chemin Sainte-Foy" aria-haspopup="dialog">.*<span>Voir sur la carte<\/span>/s);
+  assert.match(htmlBoutonCarte({ nom: "CLSC", adresse: "12, rue Fictive" }), /data-lieu-carte data-lieu-nom="CLSC" data-lieu-adresse="12, rue Fictive" aria-haspopup="dialog">.*<span>Voir sur la carte<\/span>/s);
   assert.match(htmlBoutonCopier("418 555-0162", "le numéro"), /class="btn btn-discret btn-avec-icone btn-copier" data-copier="418 555-0162" aria-label="Copier le numéro">.*<span>Copier<\/span>/s);
   const zone = htmlZoneAdresse({ nom: "Café", adresse: "796, rue Saint-Joseph Est, Québec" });
   assert.ok(zone.indexOf("Voir sur la carte") < zone.indexOf("Copier"));
@@ -187,4 +187,23 @@ test("licences : MapLibre, OpenFreeMap, OpenMapTiles et OpenStreetMap sont nomm�
     assert.ok(licences.includes(nom), `licences : ${nom}`);
   }
   assert.match(lire("vendor/maplibre-gl/LICENSE.txt"), /MapLibre contributors/);
+});
+
+test("lieux de la démo : la carte s’ouvre sans recherche (coordonnées connues), une autre adresse garde la recherche", async () => {
+  const { htmlBoutonCarte, coordonneesDemo } = await import("../js/lieu.js");
+  assert.match(htmlBoutonCarte({ nom: "Maison des Berges", adresse: "Maison des Berges, salle 2, 120, rue des Berges, Québec" }), /data-lieu-lat="46\.8178" data-lieu-lon="-71\.2262"/);
+  assert.match(htmlBoutonCarte({ nom: "CLSC", adresse: "CLSC de la Haute-Ville, local 2, 55, chemin Sainte-Foy, Québec" }), /data-lieu-lat="46\.806017"/);
+  assert.equal(coordonneesDemo("12, rue Inconnue, Lévis"), null);
+  assert.doesNotMatch(htmlBoutonCarte({ nom: "X", adresse: "12, rue Inconnue, Lévis" }), /data-lieu-lat/);
+  // Des coordonnées fournies l’emportent sur la table.
+  assert.match(htmlBoutonCarte({ nom: "X", adresse: "120, rue des Berges, Québec", lat: "1", lon: "2" }), /data-lieu-lat="1" data-lieu-lon="2"/);
+});
+
+test("adresse de la carte en deux lignes : la rue, puis la ville et le code postal, jamais coupé", async () => {
+  const { adresseEnDeuxLignes } = await import("../js/lieu.js");
+  assert.deepEqual(adresseEnDeuxLignes("Denis-Giguère, 305, rue Racine, SS-113, Québec, QC, Canada G2B 1E7"), ["Denis-Giguère, 305, rue Racine, SS-113", "Québec, QC, Canada G2B 1E7"]);
+  assert.deepEqual(adresseEnDeuxLignes("120, rue des Berges, Québec"), ["120, rue des Berges", "Québec"]);
+  assert.deepEqual(adresseEnDeuxLignes("55, chemin Sainte-Foy, Québec, G1R 2R8"), ["55, chemin Sainte-Foy", "Québec, G1R 2R8"]);
+  assert.deepEqual(adresseEnDeuxLignes("Québec"), ["Québec"]);
+  assert.deepEqual(adresseEnDeuxLignes(""), [""]);
 });

@@ -20,6 +20,7 @@ export const CATEGORIES_211 = {
   "FN-1900": "Droits et justice", // Soutien des victimes de crime
   "BD-5000": "Repas", // Distribution de repas : soupes populaires
   "BD-1800": "Repas", // Aide alimentaire d’urgence
+  "BM-6500.6500": "Hygiène et douches", // Besoins personnels et de toilette : douches, buanderie, articles d’hygiène
   "BM-6500": "Vêtements et articles de base", // Biens et articles personnels : friperies
   "BH-8300": "Logement", // Organismes d’administration du logement subventionné
   "BH-7000": "Logement", // Possibilités de logement

@@ -287,9 +287,9 @@ test("le numéro est séparé de son libellé et de son poste", () => {
 
 test("les catégories du 211 sont peu nombreuses, en mots simples, et une fiche reste filtrable sous chacune", () => {
   const puces = [...new Set(Object.values(CATEGORIES_211))];
-  assert.deepEqual(puces, ["Hébergement d’urgence", "Santé", "Droits et justice", "Repas", "Vêtements et articles de base", "Logement"]);
+  assert.deepEqual(puces, ["Hébergement d’urgence", "Santé", "Droits et justice", "Repas", "Hygiène et douches", "Vêtements et articles de base", "Logement"]);
   assert.ok(puces.length <= 7, "pas plus de sept puces");
-  for (const code of Object.keys(CATEGORIES_211)) assert.match(code, /^[A-Z]{2}(-\d{4})?$/);
+  for (const code of Object.keys(CATEGORIES_211)) assert.match(code, /^[A-Z]{2}(-\d{4}(\.\d{4})?)?$/);
   const fiche = lireFiche("", "QBC0001", "Repas", "Café fictif", ["Repas", "Vêtements et articles de base"]);
   assert.deepEqual(fiche.categories, ["Repas", "Vêtements et articles de base"]);
   assert.equal(fiche.categorie, "Repas");
@@ -374,4 +374,16 @@ test("Pour qui et Accès : hommes, femmes (pas « hommes et femmes »), immigran
   assert.deepEqual(ids("autochtones"), ["aut"]);
   assert.deepEqual(ids("sans-rdv"), ["rdv"]);
   assert.deepEqual(ids("gratuit"), ["frais"]);
+});
+
+test("Quoi ? : se laver ou faire sa lessive (douches, buanderie), et la catégorie Hygiène et douches du 211", async () => {
+  const { FILTRES_PRECIS_211, repond211 } = await import("../js/repertoire-211.js");
+  const filtre = FILTRES_PRECIS_211.find((f) => f.id === "hygiene");
+  assert.equal(filtre.groupe, "Quoi ?");
+  assert.equal(repond211({ nom: "Halte", horaire: "", avis: "Douches et buanderie sur place", public: "", apporter: "", frais: "" }, filtre), true);
+  assert.equal(repond211({ nom: "Comptoir", horaire: "", avis: "Paniers de nourriture", public: "", apporter: "", frais: "" }, filtre), false);
+  assert.equal(CATEGORIES_211["BM-6500.6500"], "Hygiène et douches");
+  // La sous-catégorie passe avant BM-6500 : une fiche trouvée sous les deux garde l’étiquette Hygiène.
+  const codes = Object.keys(CATEGORIES_211);
+  assert.ok(codes.indexOf("BM-6500.6500") < codes.indexOf("BM-6500"));
 });

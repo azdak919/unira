@@ -425,14 +425,14 @@ try {
       verifier(true, `${nom} : le fragment est effacé de l’adresse, le jeton est prêt`);
       await capture(page, `${nom}-confirmer-courriel`);
       await page.click("#formulaire-confirmation button[type=submit]");
-      await page.waitForFunction(() => /Courriel confirmé/.test(document.body.innerText), null, { timeout: 20000 });
+      await page.waitForFunction(() => /Courriel confirmé/.test(document.body?.innerText || ""), null, { timeout: 20000 });
       verifier(true, `${nom} : courriel confirmé par le lien`);
       await capture(page, `${nom}-courriel-confirme`);
     } else {
       await page.goto(`${ORIGINE}/confirmer-courriel#${"a".repeat(43)}`, { waitUntil: "domcontentloaded" });
       await capture(page, `${nom}-confirmer-courriel`);
       await page.click("#formulaire-confirmation button[type=submit]");
-      await page.waitForFunction(() => /Lien expiré ou déjà utilisé/.test(document.body.innerText), null, { timeout: 20000 });
+      await page.waitForFunction(() => /Lien expiré ou déjà utilisé/.test(document.body?.innerText || ""), null, { timeout: 20000 });
       verifier(true, `${nom} : un jeton inconnu est refusé`);
       await capture(page, `${nom}-lien-invalide`);
     }

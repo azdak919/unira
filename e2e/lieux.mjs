@@ -49,7 +49,7 @@ const REPERTOIRE_211 = {
   genere_le: "2026-12-07T07:23:00.000Z",
   ressources: [{
     id: "211-QBC0001", num: "QBC0001", nom: "Clinique fictive de la Haute-Ville", categorie: "Logement", horaire: "Lun-ven 9 h-16 h",
-    telephone: "418-555-0100", lieu: "55, chemin Sainte-Foy, Québec", acces: "Autobus 800", avis: "", public: "Adultes", apporter: "", frais: "", secteurs: "", maj: "2026-11-10",
+    telephone: "418-555-0100", lieu: "57, chemin Sainte-Foy, Québec", acces: "Autobus 800", avis: "", public: "Adultes", apporter: "", frais: "", secteurs: "", maj: "2026-11-10",
     url: "https://www.211quebecregions.ca/record/QBC0001",
   }],
 };
@@ -109,8 +109,8 @@ for (const [largeur, hauteur] of [[1280, 900], [412, 915]]) {
   verifier(webgl ? etat === "prete" : etat === "repli", `${largeur} px : la carte s’affiche (${etat}, WebGL ${webgl ? "oui" : "non"})`);
   verifier(requetes.some((u) => u.includes("/vendor/maplibre-gl/maplibre-classique.js")), `${largeur} px : MapLibre (version classique) chargé au clic seulement`);
   verifier(requetes.every((u) => u.startsWith(ORIGINE) || u.startsWith("data:") || u.startsWith("blob:")), `${largeur} px : aucune requête vers un tiers`);
-  verifier((await page.locator("#lieu-fenetre .lieu-adresse").innerText()).includes("55, chemin Sainte-Foy"), `${largeur} px : l’adresse est écrite`);
-  verifier(/Carte : 55, chemin Sainte-Foy/.test(await page.locator(".lieu-carte-cadre").getAttribute("aria-label")), `${largeur} px : texte de remplacement avec l’adresse`);
+  verifier((await page.locator("#lieu-fenetre .lieu-adresse").innerText()).includes("57, chemin Sainte-Foy"), `${largeur} px : l’adresse est écrite`);
+  verifier(/Carte : 57, chemin Sainte-Foy/.test(await page.locator(".lieu-carte-cadre").getAttribute("aria-label")), `${largeur} px : texte de remplacement avec l’adresse`);
   const href = await page.locator("#lieu-itineraire").getAttribute("href");
   verifier(largeur < 600 ? /^geo:|maps\.apple\.com|google\.com\/maps\/dir/.test(href) : href.startsWith("https://www.google.com/maps/dir/?api=1&destination=46.80608%2C-71.22787"), `${largeur} px : « Itinéraire » vise le lieu (${href.slice(0, 60)})`);
   if (etat === "prete") {

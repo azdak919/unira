@@ -104,6 +104,7 @@ for (const [largeur, hauteur, theme] of [[1280, 900, "light"], [412, 915, "dark"
   const quoi = await page.locator(".affiner-groupe").first().locator("md-filter-chip").evaluateAll((l) => l.map((p) => p.getAttribute("label").replace(/ \(\d+\)$/, "")));
   verifier(CATEGORIES.every((c) => quoi.includes(c)), `${etiquette} : les catégories sont des choix de « Quoi ? » (${quoi.join(" / ")})`);
   verifier(await page.locator("md-filter-chip[data-precis][selected]").count() === 0 && await OUTPUT(page).count() === 12, `${etiquette} : rien de coché, tout s’affiche`);
+  verifier(await page.locator("[data-precis-effacer]").isVisible() && await page.locator("[data-precis-effacer]").isDisabled(), `${etiquette} : « Réinitialiser les filtres » visible, inactif tant que rien n’est choisi`);
   if (largeur < 480) {
     const hauteurs = await page.locator(".affiner-groupe md-chip-set").evaluateAll((l) => l.map((c) => Math.round(c.getBoundingClientRect().height)));
     verifier(hauteurs.every((h) => h <= 48), `${etiquette} : téléphone, une ligne par question qui défile de côté (${hauteurs.join(", ")} px)`);
@@ -131,6 +132,13 @@ for (const [largeur, hauteur, theme] of [[1280, 900, "light"], [412, 915, "dark"
   await page.locator("md-filter-chip[data-precis='cat:Logement']").click();
   await page.waitForTimeout(150);
   verifier(await OUTPUT(page).count() === 12, `${etiquette} : décocher revient à tout`);
+  await page.locator("md-filter-chip[data-precis='cat:Logement']").click();
+  await page.fill("#recherche-211", "fictive");
+  await page.waitForTimeout(150);
+  verifier(await page.locator("[data-precis-effacer]").isEnabled(), `${etiquette} : un choix fait, le bouton s’active`);
+  await page.locator("[data-precis-effacer]").click();
+  await page.waitForTimeout(150);
+  verifier(await page.locator("md-filter-chip[data-precis][selected]").count() === 0 && await page.inputValue("#recherche-211") === "" && await OUTPUT(page).count() === 12 && await page.locator("[data-precis-effacer]").isDisabled(), `${etiquette} : « Réinitialiser » efface choix et recherche`);
 
   await page.evaluate(() => { window.scrollTo(0, 0); document.querySelectorAll("*").forEach((e) => { if (e.scrollTop > 0) e.scrollTop = 0; if (e.scrollLeft > 0) e.scrollLeft = 0; }); });
 

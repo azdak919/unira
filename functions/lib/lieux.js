@@ -133,13 +133,14 @@ export async function rechercherLieux(request, { fetch: chercher = fetch, limite
     const reponse = await depuisCache(cle, async () => {
       if (plafondAtteint()) return json({ erreur: "Recherche occupée. Réessaie dans une minute." }, 503);
       const amont = await chercher(requeteSortante(urlPhoton(q, limite)));
-      if (!amont.ok) return json({ erreur: "Recherche indisponible." }, 502);
+      // Le code de Photon (403, 429…) aide à comprendre une panne ; il ne dit rien de l’usager.
+      if (!amont.ok) return json({ erreur: "Recherche indisponible.", amont: amont.status }, 502);
       return json({ lieux: lieuxDePhoton(await amont.json()) });
     }, DUREE_RECHERCHE_S);
     const corps = await reponse.text();
     return new Response(corps, { status: reponse.status, headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" } });
-  } catch {
-    return json({ erreur: "Recherche indisponible." }, 502);
+  } catch (erreur) {
+    return json({ erreur: "Recherche indisponible.", amont: String(erreur?.name || "erreur").slice(0, 40) }, 502);
   }
 }
 

@@ -33,6 +33,7 @@ export const FILTRES_PRECIS_211 = Object.freeze([
   { id: "dejeuner", groupe: "Quoi ?", libelle: "Déjeuner", motif: /\b(petits?[- ])?d[eé]jeuners?\b/i },
   { id: "diner", groupe: "Quoi ?", libelle: "Dîner", motif: /\bd[iî]ners?\b/i },
   { id: "souper", groupe: "Quoi ?", libelle: "Souper", motif: /\bsoupers?\b/i },
+  { id: "hygiene", groupe: "Quoi ?", libelle: "Se laver, faire sa lessive", motif: /\bdouches?\b|se laver|buanderie|lessive|laveuse|hygi[eè]ne/i },
   { id: "depannage", groupe: "Quoi ?", libelle: "Paniers de nourriture et épicerie", motif: /d[eé]pannage|paniers?|[eé]picerie|comptoir alimentaire|banque alimentaire/i },
   // « Hommes et femmes » s’adresse à tout le monde : ni l’une ni l’autre puce.
   { id: "hommes", groupe: "Pour qui ?", libelle: "Hommes", motif: /(?!)/, teste: (texte) => /\bhommes?\b/i.test(texte) && !/\bfemmes?\b/i.test(texte), champs: ["public", "nom"] },
@@ -179,10 +180,8 @@ function contenu(role) {
 
 // « Effacer les filtres » suit les choix, sans repeindre les puces (le focus reste).
 function majAffiner(section) {
-  const corps = section.querySelector(".affiner-corps");
-  const effacer = corps?.querySelector("[data-precis-effacer]");
-  if (precis.size && !effacer) corps?.insertAdjacentHTML("beforeend", `<button type="button" class="btn btn-discret" data-precis-effacer>Effacer les filtres</button>`);
-  if (!precis.size) effacer?.remove();
+  const effacer = section.querySelector("[data-precis-effacer]");
+  if (effacer) effacer.disabled = !precis.size && !recherche;
 }
 
 // Les filtres, en questions (Quoi ? Pour qui ? Quand ? Comment ?), toujours visibles. Rien de coché : tout s’affiche.
@@ -191,7 +190,7 @@ function htmlFiltresPrecis() {
   if (!presents.length) return "";
   const groupes = [...new Set(presents.map((filtre) => filtre.groupe))];
   const lignes = groupes.map((groupe) => `<div class="affiner-groupe"><p class="affiner-titre" id="affiner-${sansAccents(groupe).replace(/\W+/g, "-")}">${echapper(groupe)}</p><md-chip-set aria-labelledby="affiner-${sansAccents(groupe).replace(/\W+/g, "-")}">${presents.filter((filtre) => filtre.groupe === groupe).map((filtre) => `<md-filter-chip label="${echapper(filtre.libelle)} (${filtre.nombre})" data-precis="${echapper(filtre.id)}"${precis.has(filtre.id) ? " selected" : ""}></md-filter-chip>`).join("")}</md-chip-set></div>`).join("");
-  return `<section class="ressources-affiner" aria-label="Filtres"><div class="affiner-corps">${lignes}${precis.size ? `<button type="button" class="btn btn-discret" data-precis-effacer>Effacer les filtres</button>` : ""}</div></section>`;
+  return `<section class="ressources-affiner" aria-label="Filtres"><div class="affiner-corps">${lignes}<button type="button" class="btn btn-discret btn-avec-icone" data-precis-effacer${precis.size || recherche ? "" : " disabled"}><svg class="icone" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 12a8 8 0 1 0 2.4-5.7M4 4v4.5h4.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Réinitialiser les filtres</span></button></div></section>`;
 }
 
 function phraseCredit() {
@@ -220,7 +219,7 @@ function rubrique(titre, valeur) {
    points-virgules ou virgules en fin de texte ou juste avant des points de suspension. */
 /** « 9 h 30-16 h » → « 9 h 30-16 h 00 » : une heure s’écrit toujours avec ses minutes. « 24 h/24 » reste tel quel. */
 export function heuresAvecMinutes(texte) {
-  return String(texte ?? "").replace(/\b([01]?\d|2[0-3]) ?h(?![\s\u00a0]?\d)(?![a-zA-ZÀ-ÿ])(?! ?\/ ?24| sur 24)/g, "$1\u00a0h\u00a000");
+  return String(texte ?? "").replace(/\b([01]?\d|2[0-3]) ?h(\d{2})\b/g, "$1\u00a0h\u00a0$2").replace(/\b([01]?\d|2[0-3]) ?h(?![\s\u00a0]?\d)(?![a-zA-ZÀ-ÿ])(?! ?\/ ?24| sur 24)/g, "$1\u00a0h\u00a000");
 }
 
 export function ponctuationPropre(texte) {
@@ -242,6 +241,22 @@ export function adresseCourte(lieu, nom = "") {
   // « 305, rue Racine » → « 305, rue Racine » gardé ; province QC retirée si la ville est là.
   parties = parties.map((p) => p.replace(/\bQC\b\s*/g, "").trim()).filter(Boolean);
   return ponctuationPropre(parties.join(", ")).replace(/,\s*,/g, ",");
+}
+
+/** Aperçu de la fiche : le numéro et la rue, puis la ville. Sans nom d’édifice, ni province, ni code postal. */
+export function adresseApercu(lieu, nom = "") {
+  let parties = adresseCourte(lieu, nom).split(",").map((p) => p.trim()).filter(Boolean);
+  const rue = parties.findIndex((p) => /^\d/.test(p));
+  if (rue > 0) parties = parties.slice(rue);
+  parties = parties.filter((p) => !/^[A-Z]\d[A-Z] ?\d[A-Z]\d$/i.test(p));
+  return parties.join(", ");
+}
+
+/** Aperçu de l’horaire : la première phrase, la plus utile (« Lun-jeu 9 h 30-16 h 00 ») ; le reste est dans les détails. */
+export function horaireApercu(horaire) {
+  const net = heuresAvecMinutes(ponctuationPropre(horaire));
+  const premiere = net.split(/\s*;\s*|\.\s+(?=[A-ZÀ-Ý])/)[0].replace(/\.$/, "").trim();
+  return premiere || net;
 }
 
 function lignesTexte(texte) {
@@ -305,8 +320,8 @@ export function detailsRessource211(r) {
 
 export function carte211(r, { choix = false } = {}) {
   const tel = decouperTelephone(r.telephone);
-  const horaire = HORAIRE_ABSENT.test(String(r.horaire || "").trim()) ? "" : heuresAvecMinutes(ponctuationPropre(r.horaire));
-  const adresse = adresseCourte(r.lieu, r.nom);
+  const horaire = HORAIRE_ABSENT.test(String(r.horaire || "").trim()) ? "" : horaireApercu(r.horaire);
+  const adresse = adresseApercu(r.lieu, r.nom);
   const caseChoix = choix
     ? `<label class="ligne-choix"><input type="checkbox" name="ressource" value="${echapper(r.id)}" form="mini-liste"> Inclure dans la mini-liste</label>`
     : "";
@@ -370,7 +385,7 @@ function brancherEcouteurs() {
     recherche = event.target.value || "";
     affichees = PAR_PAGE;
     const section = event.target.closest("[data-repertoire-211]");
-    if (section) peindreListe(section);
+    if (section) { peindreListe(section); majAffiner(section); }
   });
   document.addEventListener("keydown", (event) => {
     // La recherche ne doit jamais envoyer un formulaire.
@@ -389,6 +404,9 @@ function brancherEcouteurs() {
     }
     if (event.target.closest?.("[data-precis-effacer]") && section) {
       precis = new Set();
+      recherche = "";
+      const champ = section.querySelector("[data-filtre-211]");
+      if (champ) champ.value = "";
       section.querySelectorAll("md-filter-chip[data-precis]").forEach((p) => { p.selected = false; });
       affichees = PAR_PAGE;
       peindreListe(section);

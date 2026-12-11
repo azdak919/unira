@@ -4,7 +4,7 @@
    l’adresse et l’itinéraire restent : rien ne casse. Chargé au premier clic seulement. */
 
 import { echapper } from "./texte.js";
-import { lienItineraire } from "./lieu.js";
+import { adresseEnDeuxLignes, lienItineraire } from "./lieu.js";
 
 /**
  * Adresse à chercher pour la carte : le géocodeur (Photon) échoue sur un nom d’organisme ou un
@@ -99,7 +99,7 @@ export async function ouvrirLieu(doc, bouton) {
   doc.getElementById("lieu-fenetre-titre").textContent = lieu.nom || "Lieu";
   const description = `Carte : ${lieu.adresse}`;
   const itineraire = (l) => `<a class="btn primary btn-avec-icone" id="lieu-itineraire" href="${echapper(lienItineraire(l))}" target="_blank" rel="noopener noreferrer">Itinéraire</a>`;
-  corps.innerHTML = `<p class="lieu-adresse" data-prive>${echapper(lieu.adresse)}</p>
+  corps.innerHTML = `<p class="lieu-adresse" data-prive>${adresseEnDeuxLignes(lieu.adresse).map(echapper).join("<br>")}</p>
     <div class="lieu-carte-cadre" role="group" aria-label="${echapper(description)}"><div class="lieu-carte" id="lieu-carte" data-etat="chargement"></div></div>
     <p class="meta lieu-carte-repli" id="lieu-carte-repli" hidden>Carte indisponible.</p>
     <div class="actions lieu-actions">${itineraire(lieu)}<button type="button" class="btn" data-copier="${echapper(lieu.adresse)}">Copier l’adresse</button></div>`;
