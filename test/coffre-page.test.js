@@ -46,12 +46,16 @@ test("une demande de partage nomme l’intervenant et le module, sans phrase exp
   assert.match(html, /data-reponse-demande="demande-essai" data-decision="accepter"/);
   assert.doesNotMatch(html, /Si vous acceptez|demande à voir/);
   assert.match(ecrans, /htmlCarteDemandeElement/);
+  // La pièce demandée est nommée (sans phrase), pour ne pas accepter à l’aveugle.
+  const nommee = htmlCarteDemandeElement({ id: "d2", elementType: "document", intervenant: { nom: "Isabelle Tardif" } }, { icone: () => "", element: "Constat d’infraction" });
+  assert.match(nommee, /<p class="demande-objet">Constat d’infraction<\/p>/);
+  assert.doesNotMatch(html, /demande-objet/);
 });
 
 test("le coffre ouvert s’annonce dans la page, sans recouvrir les actions", () => {
   const papiers = app.slice(app.indexOf("function vuePapiers"), app.indexOf("function titreMobileTextos"));
   assert.match(papiers, /class="notice coffre-statut" role="status"/);
-  assert.match(papiers, /Coffre-fort ouvert\. Il se referme dès que vous en sortez\./);
+  assert.match(papiers, /Coffre-fort ouvert\. Il se referme dès que \$\{role === "membre" \? "tu en sors" : "vous en sortez"\}\./);
   assert.match(papiers, /avisCoffre\}\$\{corps/);
   const ouverture = app.slice(app.indexOf('form.dataset.action === "coffre"'), app.indexOf('form.dataset.action === "procuration"'));
   assert.doesNotMatch(ouverture, /toast\(/);

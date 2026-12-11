@@ -93,11 +93,12 @@ export function htmlCarteAccesMembre(acces, personne, { icone, piece = "", aujou
 }
 
 /** Demande sur un élément précis (hérité) : la carte reste la même, avec le module de l’élément. */
-export function htmlCarteDemandeElement(demande, { icone }) {
+export function htmlCarteDemandeElement(demande, { icone, element = "" }) {
   const module = demande.elementType === "rendez-vous" ? "agenda" : "coffre";
   const intervenant = demande.intervenant || {};
   return `<article class="panel demande-carte acces-carte acces-carte-modules" data-demande="${echapper(demande.id)}">
     ${enTete(intervenant.nom || intervenant.organisme || "Ton équipe", intervenant.role, intervenant.nom ? intervenant.organisme : "")}
+    ${element ? `<p class="demande-objet">${echapper(element)}</p>` : ""}
     ${htmlModules([module], icone)}
     <div class="actions">
       <button type="button" class="btn primary acces-bouton" data-reponse-demande="${echapper(demande.id)}" data-decision="accepter">Accepter</button>

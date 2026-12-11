@@ -561,7 +561,7 @@ export function htmlClavierTelephone({ numero = "", suspendu = false, mobile = f
     <div class="tel-affichage">
       <a class="tel-rond tel-rond-discret tel-masquer" href="${ROUTE_TELEPHONE}" aria-label="Masquer le clavier">${iconeTelephone("masquer")}</a>
       <label class="sr-only" for="numero-compose">Numéro à appeler</label>
-      <input id="numero-compose" class="tel-champ" inputmode="none" autocapitalize="off" spellcheck="false" maxlength="24" placeholder="Entrez un numéro" value="${echapper(formaterNumeroNA(numero))}"${bloque} ${SANS_GESTIONNAIRE}>
+      <input id="numero-compose" class="tel-champ" inputmode="none" autocapitalize="off" spellcheck="false" maxlength="24" placeholder="Entre un numéro" value="${echapper(formaterNumeroNA(numero))}"${bloque} ${SANS_GESTIONNAIRE}>
       <button type="button" class="tel-rond tel-rond-discret tel-effacer" data-effacer-touche aria-label="Effacer le dernier chiffre"${bloque}>${iconeTelephone("effacer")}</button>
     </div>
     <p class="sr-only" id="numero-annonce" role="status"></p>

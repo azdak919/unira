@@ -135,7 +135,7 @@ test("l’écran usager n’affiche aucun nom, ni de bouton d’organisme, et ga
   assert.equal((html.match(/btn primary/g) || []).length, 1);
   assert.doesNotMatch(html, /Samira|Marc-André|Julie|Camille|Étienne|Maison des Berges|Lauberivière|choix-intervenants|data-intervenant=/);
   const app = readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
-  assert.match(app, /C’est prêt\. Vous pouvez aller voir un·e intervenant·e\./);
+  assert.match(app, /C’est prêt\. Tu peux aller voir un·e intervenant·e\./);
   assert.doesNotMatch(app, /Passez avec \$\{/);
   // Le titre « En attente de réponse » appartient au parcours, pas à la récupération.
   assert.doesNotMatch(app, /En attente de \$\{/);
