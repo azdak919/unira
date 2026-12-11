@@ -4,7 +4,7 @@ Ressources n’a **qu’une source : le répertoire du 211 Québec et régions**
 
 ## Ce que montre la page
 
-- Une recherche (nom, quartier, service) et des **puces de filtre Material** sur une ligne qui défile : « Tout », puis les catégories **présentes dans les fiches**. Jamais de liste écrite à la main.
+- Une recherche (nom, quartier, service), puis les filtres en questions (ci-dessous). Les catégories **présentes dans les fiches** sont les premiers choix de « Quoi ? ». Jamais de liste écrite à la main.
 - Le nombre de ressources est annoncé aux lecteurs d’écran. « Voir plus » ajoute 12 fiches.
 - Chaque fiche : étiquette de catégorie, heures, adresse, **le numéro qui appelle** (action principale), « Voir sur la carte », « Copier ». Les rubriques S’y rendre, Public, Apporter, À savoir et Frais ne s’affichent que si le 211 a une donnée (transport en commun, clientèle desservie, modalité de demande et documents, commentaires publics, frais). Sur téléphone elles se replient sous la fiche.
 - Aucune mention de source par fiche. Le crédit du CIR et la date de mise à jour paraissent une fois, en bas.
@@ -28,10 +28,12 @@ Une fiche trouvée sous plusieurs codes garde la première catégorie de ce tabl
 
 ## Affiner (filtres fins)
 
-Sous les catégories, des puces toujours visibles (sans section à ouvrir), rangées par groupe : **Repas** (déjeuner,
-dîner, souper, paniers de nourriture et épicerie), **Quand** (en semaine, fin de semaine, matin, après-midi, soir ou nuit,
-lus dans les plages « 9 h-16 h » de l’horaire), **Accès** (sans rendez-vous, gratuit), **Pour qui** (hommes, femmes,
-familles et enfants, jeunes, aînés, personnes immigrantes, autochtones ; « hommes et femmes » ne compte pour aucune des deux).
+Des puces toujours visibles (sans section à ouvrir), rangées par question, comme dans un répertoire de ressources :
+**Quoi ?** (les catégories des fiches, puis déjeuner, dîner, souper, paniers de nourriture et épicerie), **Pour qui ?** (hommes,
+femmes, familles et enfants, jeunes, aînés, personnes immigrantes, autochtones ; « hommes et femmes » ne compte pour aucune des
+deux), **Quand ?** (en semaine, fin de semaine, matin, après-midi, soir ou nuit, lus dans les plages « 9 h-16 h » de l’horaire),
+**Comment ?** (sans rendez-vous, gratuit). Rien de coché : tout s’affiche. Plusieurs choix d’une même question s’additionnent ;
+d’une question à l’autre, ils se combinent.
 Chaque puce montre son nombre de fiches.
 
 - Les filtres sont **lus dans le texte des fiches** (heures, commentaires publics, clientèle, frais) : rien d’inventé.
