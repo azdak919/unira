@@ -4,7 +4,7 @@
 
 import { echapper, formaterAvecArticle, formaterJusqua, formaterMoment } from "./texte.js";
 import { IDS_MODULES, MODULES_ACCES, etatEcheance, libelleEquipe, libelleModule, modulesDeAcces, symboleModule } from "./acces-modules.js";
-import { ACTIONS_JOURNAL, entreesJournal, intervenantsDuJournal, lireJournalBrut, verifierJournal } from "./journal-acces.js";
+import { ACTIONS_JOURNAL, HEURE_FERMETURE, HEURE_OUVERTURE, entreesJournal, intervenantsDuJournal, lireJournalBrut, verifierJournal } from "./journal-acces.js";
 import { SANS_GESTIONNAIRE } from "./gestionnaires.js";
 
 export function qui(acces) {
@@ -134,6 +134,12 @@ function optionsFiltre(liste, courant, toutes) {
   return [`<option value="">${echapper(toutes)}</option>`, ...liste.map(([id, libelle]) => `<option value="${echapper(id)}"${id === courant ? " selected" : ""}>${echapper(libelle)}</option>`)].join("");
 }
 
+/** Pourquoi une consultation est marquée inhabituelle : dit en clair, dans la carte et au survol du triangle. */
+export const RAISONS_INHABITUEL = {
+  "hors-heures": `Consultation en dehors des heures habituelles (${HEURE_OUVERTURE}\u00a0h\u00a000 à ${HEURE_FERMETURE}\u00a0h\u00a000)`,
+  "hors-demande": "Consultation par l’accès de toute l’équipe, sans accès à son nom",
+};
+
 export function htmlJournal(personne, { icone, intervenant = "", module = "" }) {
   const journal = lireJournalBrut(personne);
   const verif = verifierJournal(journal);
@@ -143,9 +149,11 @@ export function htmlJournal(personne, { icone, intervenant = "", module = "" }) 
   const modules = MODULES_ACCES.map(([id, libelle]) => [id, libelle]);
   const lignes = entrees.map((entree) => {
     const inhabituel = entree.inhabituel ? entree.inhabituel.split(",") : [];
+    const raisons = inhabituel.map((code) => RAISONS_INHABITUEL[code] || "Accès inhabituel");
     const marque = inhabituel.length
-      ? `<span class="journal-alerte" role="img" aria-label="Accès inhabituel">${icone("alerte")}</span>`
+      ? `<span class="journal-alerte" role="img" aria-label="Accès inhabituel" title="${echapper(raisons.join(". "))}">${icone("alerte")}</span>`
       : "";
+    const raisonTexte = raisons.length ? `<p class="journal-raison">Inhabituel : ${echapper(raisons.map((r, i) => (i ? r.charAt(0).toLocaleLowerCase("fr-CA") + r.slice(1) : r)).join(" ; "))}.</p>` : "";
     const symbole = entree.module ? symboleModule(entree.module) : "agenda";
     const moduleTexte = entree.module ? libelleModule(entree.module) : libelleEquipe(entree.qui.organisme);
     const complement = [entree.objet, entree.motif].filter(Boolean).join(", ");
@@ -157,6 +165,7 @@ export function htmlJournal(personne, { icone, intervenant = "", module = "" }) 
         ${identite ? `<p class="meta">${echapper(identite)}</p>` : ""}
         <p class="journal-quoi"><span>${echapper(moduleTexte)}</span> <span class="pill pill-journal">${echapper(ACTIONS_JOURNAL[entree.action])}</span></p>
         ${complement ? `<p class="meta">${echapper(complement)}</p>` : ""}
+        ${raisonTexte}
       </div>
       <time class="journal-quand" datetime="${echapper(entree.date)}T${echapper(entree.heure)}">${echapper(formaterMoment(entree.date, entree.heure))}</time>
     </li>`;
