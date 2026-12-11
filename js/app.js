@@ -1100,10 +1100,12 @@ function vueAccueil(personne) {
       <article class="panel fait"><p class="etiquette">Ton numéro Unira</p><p class="fait-valeur">${echapper(personne.numero)}</p></article>
       <article class="panel fait fait-courriel"><p class="etiquette">Ton courriel Unira</p><p class="fait-valeur">${formaterAdresse(personne.courriel)}</p></article>
     </div>`;
-  // Suggestions à vérifier (rendez-vous repérés) : une ligne au-dessus du calendrier, qui mène à l’agenda
-  // (l’accueil tient sans défilement ; « Ajouter » et « Ignorer » sont dans l’agenda).
-  const suggestions = moduleActif("agenda", reglagesDemo) ? htmlSuggestionsApercu(personne) : "";
-  const secondaire = `<div class="accueil-col accueil-col-secondaire">${banniere}${aide}${faits}</div>`;
+  // Suggestions à vérifier (rendez-vous repérés) : une carte qui mène à l’agenda (« Ajouter » et « Ignorer » y
+  // sont). À droite, à côté du numéro et du courriel, sur grand écran ; au-dessus du calendrier, sinon.
+  const agenda = moduleActif("agenda", reglagesDemo);
+  const suggestions = agenda ? htmlSuggestionsApercu(personne, "colonne") : "";
+  const suggestionsHaut = agenda ? htmlSuggestionsApercu(personne, "calendrier") : "";
+  const secondaire = `<div class="accueil-col accueil-col-secondaire">${banniere}${aide}${faits}${suggestions}</div>`;
   const calendrier = moduleActif("agenda", reglagesDemo)
     ? htmlCalendrierApercu({
         evenements: evenementsAgenda(personne),
@@ -1113,7 +1115,7 @@ function vueAccueil(personne) {
       })
     : "";
   return `<div class="accueil-grille">
-    <div class="accueil-calendrier">${suggestions}${calendrier}</div>
+    <div class="accueil-calendrier">${suggestionsHaut}${calendrier}</div>
     ${secondaire}
     ${avisVerrou(personne)}
   </div>`;
@@ -2842,14 +2844,22 @@ function vueAgendaMembre() {
   return `${htmlDemandes(membreDemo(), "rendez-vous", icone)}${htmlSuggestionsAgenda(membreDemo())}${vueAgenda("membre", null)}`;
 }
 
-function htmlSuggestionsApercu(personne) {
+/** Carte « suggestions à vérifier » de l’accueil. Deux places : dans la colonne de droite, à côté du numéro et du
+ * courriel, quand elle a deux colonnes (grand écran) ; sinon en bandeau au-dessus du calendrier, qui se replie
+ * (« Voir plus ») pour que l’accueil tienne sans défilement. Le CSS n’en montre qu’une. */
+function htmlSuggestionsApercu(personne, place = "colonne") {
   const liste = suggestionsAgendaEnAttente(personne);
   if (!liste.length) return "";
   const premier = liste[0];
+  const titre = liste.length === 1 ? "1 suggestion à vérifier" : `${liste.length} suggestions à vérifier`;
   const detail = liste.length === 1
     ? `${echapper(premier.objet)} · ${echapper(formaterMoment(premier.date, premier.heure || ""))}`
-    : `${liste.length} rendez-vous repérés`;
-  return `<a class="suggestions-apercu" href="#/membre/agenda"><strong>${liste.length === 1 ? "Suggestion à vérifier" : "Suggestions à vérifier"}</strong><span class="suggestions-apercu-detail">${detail}</span><span class="suggestions-apercu-action">Vérifier</span></a>`;
+    : "Des rendez-vous repérés dans tes messages";
+  const id = `a-verifier-${place}-titre`;
+  return `<section class="panel a-verifier a-verifier-${place}" aria-labelledby="${id}">
+    <div class="a-verifier-texte"><h2 id="${id}">${titre}</h2><p class="a-verifier-detail">${detail}</p></div>
+    <a class="btn primary" href="#/membre/agenda">Vérifier</a>
+  </section>`;
 }
 
 // Suggestions à vérifier : un rendez-vous repéré (courriel, texto, assistant local). La personne décide.
