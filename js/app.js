@@ -948,6 +948,21 @@ function vueActionsMembre(personne) {
   return `<section class="section actions-section" id="a-decider" aria-label="Actions à prendre"><div class="pile acces-liste cartes-maconnerie">${cartes}</div></section>`;
 }
 
+/** Qui touche à mon courrier : des réglages d’accès, donc dans Accès (pas dans Courrier et documents). */
+function blocReglesCourrier(personne) {
+  if (!moduleActif("courrier", reglagesDemo)) return "";
+  const ouvre = personne.consentements.ouvrirCourrier;
+  const protection = personne.domiciliation?.protection ? " checked" : "";
+  return `<section class="section" aria-labelledby="courrier-regles-titre">
+      <h2 id="courrier-regles-titre">Qui touche à mon courrier</h2>
+      <div class="panel courrier-regles">
+        <label class="ligne-choix choix-ouvrir"><input type="checkbox" data-ouvrir-courrier${ouvre ? " checked" : ""}> <span><strong>Ouvrir et numériser mes lettres</strong></span></label>
+        <label class="ligne-choix choix-protection"><input type="checkbox" data-protection${protection}> <span><strong>Mode protection</strong></span></label>
+        <details class="replie courrier-procuration"><summary>Quelqu’un d’autre peut récupérer mon courrier</summary><div class="replie-corps">${blocProcuration(personne)}</div></details>
+      </div>
+    </section>`;
+}
+
 function vueAccesMembre(personne) {
   const route = lireRoute();
   if (route.sous === "signer") return vueSignatureMembre(personne, route.id);
@@ -964,6 +979,7 @@ function vueAccesMembre(personne) {
   return pageDuo("acces-page", principal, `${blocAideGenerale(personne)}
     ${panneauPreferences(personne)}
     ${htmlPartage(personne)}
+    ${blocReglesCourrier(personne)}
     <details class="panel replie plus-reglages"${route.sous === "consentements" ? " open" : ""}>
       <summary>Plus de réglages</summary>
       <div class="replie-corps">
@@ -1317,8 +1333,11 @@ function vueDocumentsMembre(personne) {
       <div class="coffre-entete"><h2 id="coffre-docs-titre">Mes documents <span class="meta">${documents.length}</span></h2></div>
       ${groupes || `<p class="empty-state">Pas encore de document.</p>`}
     </section>`;
-  const secondaire = `<details class="panel replie" id="depot-replie"><summary>Ajouter un document</summary><div class="replie-corps">${formulaireDepot("membre")}</div></details>
-    <details class="panel replie" id="identite-replie"${identiteUi.ouvert || identiteUi.jeton ? " open" : ""}><summary>Montrer une pièce d’identité par code QR</summary><div class="replie-corps">${htmlIdentite(identiteUi, Date.now())}</div></details>`;
+  // Un seul point d’entrée : « Ajouter un document ». La pièce d’identité photographiée avec le téléphone
+  // (code QR) en est une option, pas une section à part.
+  const identiteOuverte = identiteUi.ouvert || identiteUi.jeton;
+  const secondaire = `<details class="panel replie" id="depot-replie"${identiteOuverte ? " open" : ""}><summary>Ajouter un document</summary><div class="replie-corps">${formulaireDepot("membre")}
+    <div class="depot-option-identite">${htmlIdentite(identiteUi, Date.now())}</div></div></details>`;
   return pageDuo("coffre-page", principal, secondaire);
 }
 
@@ -1483,13 +1502,11 @@ function vueCourrierMembre(personne) {
   const plis = [...personne.plis]
     .sort((x, y) => (ORDRE_PLI[x.etat] ?? 9) - (ORDRE_PLI[y.etat] ?? 9) || String(y.date).localeCompare(String(x.date)))
     .map(lignePli).join("");
-  const ouvre = personne.consentements.ouvrirCourrier;
-  const protection = personne.domiciliation?.protection ? " checked" : "";
   const principal = `<section class="panel courrier-comptoir" aria-labelledby="courrier-comptoir-titre">
       <div>
         <p class="etiquette">${echapper(aLOrganismeCourrier({ capitale: true }))}</p>
         <h2 id="courrier-comptoir-titre" class="fait-valeur">${phraseEnveloppes(nombre)}</h2>
-        <p class="meta">Du lundi au vendredi, de 9 h à 16 h. Apporte une pièce d’identité si tu en as une.</p>
+        <p class="meta">Du lundi au vendredi, de 9 h 00 à 16 h 00. Apporte une pièce d’identité si tu en as une.</p>
       </div>
     </section>
 
@@ -1512,15 +1529,6 @@ function vueCourrierMembre(personne) {
         <li class="panel"><div><strong>Attestation de domiciliation</strong></div><button type="button" class="btn" data-attestation>Voir</button></li>
         <li class="panel"><div><strong>Attestation de résidence</strong><p class="meta">À montrer à Services Québec ou à l’Office municipal d’habitation.</p></div><button type="button" class="btn" data-attestation-residence>Voir</button></li>
       </ul>
-    </section>
-
-    <section class="section" aria-labelledby="courrier-regles-titre">
-      <h2 id="courrier-regles-titre">Qui touche à mon courrier</h2>
-      <div class="panel courrier-regles">
-        <label class="ligne-choix choix-ouvrir"><input type="checkbox" data-ouvrir-courrier${ouvre ? " checked" : ""}> <span><strong>Ouvrir et numériser mes lettres</strong></span></label>
-        <label class="ligne-choix choix-protection"><input type="checkbox" data-protection${protection}> <span><strong>Mode protection</strong></span></label>
-        <details class="replie courrier-procuration"><summary>Quelqu’un d’autre peut récupérer mon courrier</summary><div class="replie-corps">${blocProcuration(personne)}</div></details>
-      </div>
     </section>`;
   return pageDuo("courrier-page", principal, secondaire);
 }

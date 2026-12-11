@@ -18,16 +18,21 @@ test("la section s’appelle Courrier et documents", () => {
   assert.doesNotMatch(registre, /Courrier et papiers/);
 });
 
-test("le courrier répond dans l’ordre : organisme, enveloppes, adresse, preuves, règles", () => {
+test("le courrier répond dans l’ordre : organisme, enveloppes, adresse, preuves ; les règles sont dans Accès", () => {
   const vue = app.slice(app.indexOf("function vueCourrierMembre"), app.indexOf("function vueTextos"));
   assert.match(vue, /class="etiquette">\$\{echapper\(aLOrganismeCourrier\(\{ capitale: true \}\)\)\}/);
-  const ordre = ['aLOrganismeCourrier({ capitale: true })', "Mes enveloppes", "Mon adresse postale", "Prouver mon adresse", "Qui touche à mon courrier"]
+  const ordre = ['aLOrganismeCourrier({ capitale: true })', "Mes enveloppes", "Mon adresse postale", "Prouver mon adresse"]
     .map((titre) => vue.indexOf(titre));
   assert.ok(ordre.every((i, n) => i >= 0 && (n === 0 || i > ordre[n - 1])), String(ordre));
   assert.match(vue, /data-copier-adresse/);
   assert.match(vue, /data-attestation>Voir/);
   assert.match(vue, /data-attestation-residence>Voir/);
-  assert.match(vue, /data-ouvrir-courrier/);
+  assert.doesNotMatch(vue, /Qui touche à mon courrier|data-ouvrir-courrier/);
+  const acces = app.slice(app.indexOf("function vueAccesMembre("), app.indexOf("function", app.indexOf("function vueAccesMembre(") + 10));
+  assert.match(acces, /\$\{htmlPartage\(personne\)\}\n    \$\{blocReglesCourrier\(personne\)\}/, "Qui touche à mon courrier : dans Accès");
+  const regles = app.slice(app.indexOf("function blocReglesCourrier("), app.indexOf("function vueAccesMembre("));
+  assert.match(regles, /Qui touche à mon courrier/);
+  assert.match(regles, /data-ouvrir-courrier/);
   assert.doesNotMatch(vue, /Seule la personne responsable|ne dit à personne où vous vivez/);
   assert.match(app, /const ORDRE_PLI = \{ "a-retirer": 0,/);
 });

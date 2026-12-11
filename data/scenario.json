@@ -660,7 +660,10 @@
           "date": "2026-12-16",
           "heure": "13:30",
           "lieu": "CLSC de la Haute-Ville",
-          "origine": { "type": "texto", "objet": "Ton suivi est le mercredi 16 décembre à 13 h 30" },
+          "origine": {
+            "type": "texto",
+            "objet": "Ton suivi est le mercredi 16 décembre à 13 h 30"
+          },
           "statut": "en-attente",
           "creeLe": "2026-12-08"
         }
@@ -800,6 +803,86 @@
           "fil": "courriel-adresse",
           "pieces": [],
           "apercu": "Ton adresse de correspondance est active. Elle ne révèle pas ton lieu de vie."
+        },
+        {
+          "id": "courriel-omh-visite",
+          "dossier": "recus",
+          "classement": "dossier-logement",
+          "auteurNom": "Office municipal d’habitation",
+          "expediteur": "logement@omh.exemple",
+          "destinataire": "mathieu.berube.1@unira.ca",
+          "objet": "Visite d’un logement le 15 décembre",
+          "texte": "Bonjour,\n\nUn 3 ½ se libère dans le secteur Saint-Roch. Nous vous proposons une visite le mardi 15 décembre, à 13 h 30.\n\nRépondez à ce courriel pour confirmer votre présence.\n\nOffice municipal d’habitation",
+          "apercu": "Un 3 ½ se libère dans Saint-Roch : visite le mardi 15 décembre, à 13 h 30.",
+          "date": "2026-12-04",
+          "heure": "10:12",
+          "lu": true,
+          "fil": "courriel-omh-visite",
+          "pieces": []
+        },
+        {
+          "id": "courriel-omh-documents",
+          "dossier": "recus",
+          "classement": "dossier-logement",
+          "auteurNom": "Office municipal d’habitation",
+          "expediteur": "logement@omh.exemple",
+          "destinataire": "mathieu.berube.1@unira.ca",
+          "objet": "Documents à joindre à votre demande",
+          "texte": "Bonjour,\n\nPour compléter votre demande de logement, il nous manque une preuve de revenu récente. Vous pouvez la déposer au comptoir ou nous l’envoyer par courriel.\n\nOffice municipal d’habitation",
+          "apercu": "Il manque une preuve de revenu récente à votre demande.",
+          "date": "2026-11-18",
+          "heure": "14:05",
+          "lu": true,
+          "fil": "courriel-omh-documents",
+          "pieces": []
+        },
+        {
+          "id": "courriel-atelier-horaire",
+          "dossier": "recus",
+          "classement": "dossier-emploi",
+          "auteurNom": "Atelier du Quai",
+          "expediteur": "quarts@atelier-du-quai.exemple",
+          "destinataire": "mathieu.berube.1@unira.ca",
+          "objet": "Ton horaire de la semaine du 7 décembre",
+          "texte": "Bonjour Mathieu,\n\nMerci pour tes disponibilités. Tu es à l’horaire lundi et mardi, de 8 h 00 à 12 h 00, à la cuisine.\n\nÀ lundi !\nL’équipe de l’Atelier du Quai",
+          "apercu": "Tu es à l’horaire lundi et mardi, de 8 h 00 à 12 h 00.",
+          "date": "2026-11-29",
+          "heure": "09:30",
+          "lu": true,
+          "fil": "courriel-atelier-horaire",
+          "pieces": []
+        },
+        {
+          "id": "courriel-cje-atelier",
+          "dossier": "recus",
+          "classement": "dossier-emploi",
+          "auteurNom": "Service d’aide à l’emploi de Québec",
+          "expediteur": "ateliers@aide-emploi.exemple",
+          "destinataire": "mathieu.berube.1@unira.ca",
+          "objet": "Atelier CV le mercredi 16 décembre",
+          "texte": "Bonjour Mathieu,\n\nTu es inscrit à l’atelier « Mon CV en une page », le mercredi 16 décembre, de 13 h 00 à 15 h 00. Apporte une clé USB si tu en as une, sinon on t’en prête une.\n\nService d’aide à l’emploi de Québec",
+          "apercu": "Atelier « Mon CV en une page », mercredi 16 décembre, de 13 h 00 à 15 h 00.",
+          "date": "2026-12-02",
+          "heure": "11:45",
+          "lu": true,
+          "fil": "courriel-cje-atelier",
+          "pieces": []
+        },
+        {
+          "id": "courriel-clsc-vaccin",
+          "dossier": "recus",
+          "classement": "dossier-sante",
+          "auteurNom": "CLSC de la Haute-Ville",
+          "expediteur": "info@clsc-haute-ville.exemple",
+          "destinataire": "mathieu.berube.1@unira.ca",
+          "objet": "Vaccin contre la grippe : sans rendez-vous",
+          "texte": "Bonjour,\n\nLa clinique de vaccination contre la grippe est ouverte sans rendez-vous du lundi au vendredi, de 9 h 00 à 15 h 30, au 55, chemin Sainte-Foy. Apportez votre carte d’assurance maladie si vous l’avez.\n\nCLSC de la Haute-Ville",
+          "apercu": "Vaccination sans rendez-vous, du lundi au vendredi, de 9 h 00 à 15 h 30.",
+          "date": "2026-11-15",
+          "heure": "08:50",
+          "lu": true,
+          "fil": "courriel-clsc-vaccin",
+          "pieces": []
         }
       ],
       "documents": [
@@ -2980,6 +3063,20 @@
           "accesId": "acces-clsc",
           "par": "usager"
         }
+      ],
+      "dossiersCourriel": [
+        {
+          "id": "dossier-logement",
+          "nom": "Logement"
+        },
+        {
+          "id": "dossier-emploi",
+          "nom": "Emploi"
+        },
+        {
+          "id": "dossier-sante",
+          "nom": "Santé"
+        }
       ]
     },
     {
@@ -3063,7 +3160,7 @@
               "moment": "48 h avant",
               "date": "2026-12-02",
               "heure": "10:00",
-              "texte": "Rappel : rencontre le 2026-12-04 à 10 h.",
+              "texte": "Rappel : rencontre le 2026-12-04 à 10 h 00.",
               "envoye": false
             }
           ]

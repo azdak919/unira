@@ -1568,7 +1568,7 @@ export function preparerRenouvellement(personnes, personneId, documentId, moment
       objet: "Rappel de renouvellement",
       date: moment.date,
       heure: moment.heure,
-      texte: `Rappel : renouvellement de ${document.nom}, le ${dateRdv} à 10 h.`,
+      texte: `Rappel : renouvellement de ${document.nom}, le ${dateRdv} à 10 h 00.`,
       envoye: true,
       marque,
     });

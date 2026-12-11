@@ -77,7 +77,7 @@ test("le courriel de Mathieu reste illisible pour l’intervenante, le document 
   assert.match(apercuIntervenant(mathieu, convocation), /14 h 30/);
   assert.equal(mathieu.courriels.some((courriel) => courriel.objet.includes("2026-12-03")), true);
   assert.doesNotMatch(apercuIntervenant(mathieu, convocation), /\bvous\b/i);
-  assert.equal(resumeCourriel(mathieu).recus, 6);
+  assert.equal(resumeCourriel(mathieu).recus, 11, "6 dans la réception, 5 rangés dans les dossiers de démonstration");
   assert.equal(resumeCourriel(mathieu).envoyes, 2);
 });
 

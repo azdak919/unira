@@ -235,7 +235,7 @@ test("l’interface nomme les nouveaux écrans sans anglicisme ni terme clinique
     "Planifier une rencontre",
     "Ajouter une rencontre vidéo",
     "Rejoindre la rencontre",
-    "Ajouter une pièce d’identité (code QR)",
+    "Photographier une pièce d’identité avec mon téléphone",
     "Simuler la capture sur téléphone",
     "Ton équipe peut voir ceci",
     "Une personne de confiance peut voir ceci",

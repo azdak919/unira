@@ -821,7 +821,7 @@ function lignePlanifier(icone, contenu, classe = "") {
 /**
  * Planifier une rencontre, à la Google Agenda : le titre d’abord, puis une ligne par question
  * (quand, quel type, avec qui, où, comment), chacune avec son icône. Le jour choisi dans
- * l’agenda est déjà rempli ; la fin se choisit avec sa durée, « 11 h (1 h) ».
+ * l’agenda est déjà rempli ; la fin se choisit avec sa durée, « 11 h 00 (1 h) ».
  */
 export function htmlPlanifier(role, personneId = "", { fenetre = false, jour = "", aujourdhui = "" } = {}) {
   // Côté intervenant, le rendez-vous vise toujours l’usager du dossier ouvert.
@@ -875,7 +875,7 @@ export function htmlVisio(evenement) {
 
 export function htmlIdentite(etat, maintenant) {
   if (!etat.ouvert) {
-    return `<div class="actions"><button type="button" class="btn" data-ouvrir-identite>Ajouter une pièce d’identité (code QR)</button></div>`;
+    return `<p class="meta depot-ou">Ou</p><div class="actions"><button type="button" class="btn" data-ouvrir-identite>Photographier une pièce d’identité avec mon téléphone</button></div>`;
   }
   if (etat.etape === 1 || etat.etape === 2) {
     const face = etat.etape === 1 ? "Recto" : "Verso";
@@ -887,5 +887,5 @@ export function htmlIdentite(etat, maintenant) {
   }
   const decompte = texteDecompte(etat.jeton, maintenant);
   const code = etat.jeton?.jeton ? svgQr(chargeUtileJeton(etat.jeton.jeton)) : "";
-  return `<section class="identite-qr" id="identite"><h2>Ajouter une pièce d’identité (code QR)</h2><p class="decompte" data-decompte>${decompte}</p>${code}<ul class="garanties"><li>Aucune copie dans la galerie du téléphone</li><li>Retrait des métadonnées</li><li>Chiffrement avant transfert</li><li>Destruction immédiate du jeton</li></ul><div class="actions"><button type="button" class="btn" data-fermer-identite>Fermer</button><button type="button" class="btn primary" data-simuler-identite>Simuler la capture sur téléphone</button></div></section>`;
+  return `<section class="identite-qr" id="identite"><h2>Photographier une pièce d’identité avec mon téléphone</h2><p class="meta">Scanne ce code avec ton téléphone.</p><p class="decompte" data-decompte>${decompte}</p>${code}<ul class="garanties"><li>Aucune copie dans la galerie du téléphone</li><li>Retrait des métadonnées</li><li>Chiffrement avant transfert</li><li>Destruction immédiate du jeton</li></ul><div class="actions"><button type="button" class="btn" data-fermer-identite>Fermer</button><button type="button" class="btn primary" data-simuler-identite>Simuler la capture sur téléphone</button></div></section>`;
 }

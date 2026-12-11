@@ -5592,6 +5592,10 @@ html.dark .btn-retrait { color: #fda4af; }
 /* Formulaire dans un repli : pas de deuxième carte grise. */
 .replie-corps > form.panel { padding: 0; box-shadow: none; background: transparent; }
 .replie-corps > form.panel > h2:first-child { display: none; }
+/* « Ajouter un document » : la pièce d’identité par le téléphone (code QR) est une option, sous le formulaire. */
+.depot-option-identite { padding-top: 0.75rem; border-top: 1px solid var(--border); }
+.depot-option-identite .depot-ou { margin: 0 0 0.5rem; }
+.depot-option-identite .identite-qr h2 { font-size: 1rem; }
 /* Revue UI : formulaire de consentement sans boîte grise imbriquée. */
 .zone-acces .recueil-carte { padding: 0; background: transparent; }
 .zone-acces .recueil-carte fieldset { background: transparent; }
@@ -7625,13 +7629,6 @@ html.dark .source a { color: var(--md-sys-color-primary); }
   .journal-quand { grid-column: 2; text-align: left; }
 }
 
-.demandes-acces .modules-liste li {
-  justify-content: flex-start;
-  padding: 0;
-  border: 0;
-  border-radius: 0;
-  background: none;
-}
 
 .journal-icone { display: inline-flex; flex: none; padding-top: 0.125rem; color: var(--prune); }
 .journal-icone svg { width: 1.5rem; height: 1.5rem; }
