@@ -205,5 +205,7 @@ test("adresse de la carte en deux lignes : la rue, puis la ville et le code post
   assert.deepEqual(adresseEnDeuxLignes("120, rue des Berges, Québec"), ["120, rue des Berges", "Québec"]);
   assert.deepEqual(adresseEnDeuxLignes("55, chemin Sainte-Foy, Québec, G1R 2R8"), ["55, chemin Sainte-Foy", "Québec, G1R 2R8"]);
   assert.deepEqual(adresseEnDeuxLignes("Québec"), ["Québec"]);
+  assert.deepEqual(adresseEnDeuxLignes("120, rue des Berges"), ["120, rue des Berges"]);
+  assert.deepEqual(adresseEnDeuxLignes("12B, rue du Quai, Québec"), ["12B, rue du Quai", "Québec"]);
   assert.deepEqual(adresseEnDeuxLignes(""), [""]);
 });

@@ -67,7 +67,11 @@ export function htmlControlesPartage(personne, element, type) {
 export function htmlDemandes(personne, type, icone) {
   const demandes = demandesEnAttente(personne, type || "");
   if (!demandes.length) return "";
-  const cartes = demandes.map((demande) => htmlCarteDemandeElement(demande, { icone })).join("");
+  // La carte nomme la pièce ou le rendez-vous demandé : on ne répond pas à l’aveugle.
+  const element = (demande) => demande.elementType === "rendez-vous"
+    ? (personne.rendezvous || []).find((rdv) => rdv.id === demande.elementId)?.titre
+    : (personne.documents || []).find((document) => document.id === demande.elementId)?.nom;
+  const cartes = demandes.map((demande) => htmlCarteDemandeElement(demande, { icone, element: element(demande) || "" })).join("");
   return `<div class="pile demandes-acces">${cartes}</div>`;
 }
 

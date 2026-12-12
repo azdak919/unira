@@ -37,8 +37,9 @@ const ROUTES = [
   "accueil", "papiers/courrier", "papiers/documents", "papiers/formulaires", "demarches", "actions", "parcours", "parcours/echelle",
   "acces", "acces/signer/acces-clsc", "acces/journal", "support/nouvelle", "pres", "support", "support/perte", "messages/courriel", "messages/textos", "messages/telephone", "messages/telephone/numero", "compte",
 ];
-// Messages écrits par d’autres : ils gardent leur propre ton.
-const EXCLUS = ".courriel-message, .courriel-lecture, .liste-courriels, .courriel-liste, .fil, .fil-zone, .messagerie-fil, .bulle, .conversation, .liste-fils, .agenda-page, .agenda-liste, [data-exclu-tutoiement]";
+// Messages écrits par d’autres : ils gardent leur propre ton. Les spécimens du coffre-fort (lettres, cartes,
+// attestations) reproduisent des pièces d’organismes, qui vouvoient.
+const EXCLUS = ".specimen, .courriel-message, .courriel-lecture, .liste-courriels, .courriel-liste, .fil, .fil-zone, .messagerie-fil, .bulle, .conversation, .liste-fils, .agenda-page, .agenda-liste, [data-exclu-tutoiement]";
 const VOUVOIEMENT = /(?<![\p{L}-])(vous|votre|vos)(?![\p{L}-])/giu;
 const VERBES_EZ = /(?<![\p{L}-])(?!(?:chez|assez|nez|rez|dez|lez|ez)(?![\p{L}]))\p{L}{2,}(?:ez|ssez)(?![\p{L}])(?!-vous)/giu;
 
@@ -90,9 +91,13 @@ for (const [largeur, theme] of [[1280, "light"], [412, "light"]]) {
   for (const route of ROUTES) {
     await page.goto(`${ORIGINE}/index.html#/membre/${route}`);
     await page.waitForSelector("#admin-main > *").catch(() => {});
+    // Un changement d’ancre seul laisse #admin-main vide un instant : on attend son texte, sinon la page n’est pas lue.
+    await page.waitForFunction(() => (document.querySelector("#admin-main")?.innerText || "").trim().length > 0).catch(() => {});
     await page.waitForTimeout(400);
     if (await page.locator("#coffre-form").count()) { chercher(`${route} (coffre verrouillé)`, await lire(page)); await page.locator("#coffre-form button[type=submit]").click(); await page.waitForTimeout(500); }
-    chercher(`${largeur} ${route}`, await lire(page));
+    const lu = await lire(page);
+    if (!lu.trim()) { echecs += 1; console.log("ÉCHEC page vide", largeur, route); }
+    chercher(`${largeur} ${route}`, lu);
     // les panneaux repliés et les fenêtres que les boutons de la page ouvrent
     for (const resume of await page.locator("#admin-main details:not([open]) > summary").all()) { await resume.click().catch(() => {}); }
     chercher(`${largeur} ${route} (dépliée)`, await lire(page));
@@ -101,8 +106,7 @@ for (const [largeur, theme] of [[1280, "light"], [412, "light"]]) {
       await bouton.click().catch(() => {});
       await page.waitForTimeout(300);
       chercher(`${largeur} ${route} (fenêtre)`, await lire(page));
-      await page.keyboard.press("Escape").catch(() => {});
-      await page.waitForTimeout(200);
+      // Pas d’Échap : deux Échap rapprochés déclenchent « Quitter rapidement » et la suite tomberait sur « Session fermée ».
       await page.evaluate(() => document.querySelectorAll("dialog[open]").forEach((d) => d.close())).catch(() => {});
     }
   }

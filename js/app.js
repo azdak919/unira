@@ -983,7 +983,7 @@ function vueAccesMembre(personne) {
     <details class="panel replie plus-reglages"${route.sous === "consentements" ? " open" : ""}>
       <summary>Plus de réglages</summary>
       <div class="replie-corps">
-        <section class="section"><h2>Vos choix</h2>${vueConsentements(personne)}</section>
+        <section class="section"><h2>Tes choix</h2>${vueConsentements(personne)}</section>
         ${panneauAttestationResidence()}
         ${passes ? sectionAcces("Accès passés", passes, "") : ""}
         ${htmlHistoriqueAcces(repartition.historique)}
@@ -1428,11 +1428,11 @@ function panneauRecuperation(personne, role, options = {}) {
   const aujourdhui = momentDemo(scenario).date;
   if (role === "membre") {
     const etat = rec?.etat === "confirmee"
-      ? `C’est fait. Votre accès est rétabli ${formaterAvecArticle(rec.date, rec.heure)}.`
+      ? `C’est fait. Ton accès est rétabli ${formaterAvecArticle(rec.date, rec.heure)}.`
       : rec?.voie === "intervenant" || rec?.voie === "relais"
-          ? "C’est prêt. Vous pouvez aller voir un·e intervenant·e."
+          ? "C’est prêt. Tu peux aller voir un·e intervenant·e."
           : rec?.voie === "confiance"
-            ? "C’est prêt. Vous pouvez aller voir votre personne de confiance."
+            ? "C’est prêt. Tu peux aller voir ta personne de confiance."
             : "";
     const actions = htmlChoixRecuperation({ confiance: relais.confiance });
     if (options.sansTitre) return `<div id="recuperation">${etat ? `<p>${echapper(etat)}</p>` : ""}${rec?.etat === "confirmee" ? "" : actions}</div>`;
@@ -1577,7 +1577,7 @@ function vueConsentements(personne) {
         <label><input type="radio" name="originaux" value="destruction-30"${c.originaux === "destruction-30" ? " checked" : ""}> Garder 30 jours sous clé, puis détruire.</label>
         <label><input type="radio" name="originaux" value="casier"${c.originaux === "casier" ? " checked" : ""}> Garder les pièces officielles au casier jusqu’à ce que je les reprenne.</label>
       </fieldset>
-      <p class="meta">Les enveloppes rigides ne sont pas ouvertes. Les pièces officielles ne sont pas détruites sans vous avertir. Aucun colis volumineux n’est accepté.</p>
+      <p class="meta">Les enveloppes rigides ne sont pas ouvertes. Les pièces officielles ne sont pas détruites sans t’avertir. Aucun colis volumineux n’est accepté.</p>
     </form>`;
 }
 
@@ -3356,7 +3356,7 @@ function vuePapiers(role, sous, cible = null) {
   else if (courant === "documents") corps = vueDocumentsIntervenant(cible);
   else corps = vueCourrierIntervenant(cible);
   const avisCoffre = coffreOuvert === role
-    ? `<p class="notice coffre-statut" role="status">Coffre-fort ouvert. Il se referme dès que vous en sortez.</p>`
+    ? `<p class="notice coffre-statut" role="status">Coffre-fort ouvert. Il se referme dès que ${role === "membre" ? "tu en sors" : "vous en sortez"}.</p>`
     : "";
   return blocSegments({ libelle: "Courrier et documents", onglets, actif: courant, panneauId: "panneau-papiers" }, `${avisCoffre}${corps}`);
 }
@@ -6148,8 +6148,8 @@ function onClic(event) {
     sauvegarder();
     afficher({ focus: "recuperation" });
     toast(resultat.personne.recuperation.voie === "confiance"
-      ? "C’est prêt. Vous pouvez aller voir votre personne de confiance."
-      : "C’est prêt. Vous pouvez aller voir un·e intervenant·e.");
+      ? "C’est prêt. Tu peux aller voir ta personne de confiance."
+      : "C’est prêt. Tu peux aller voir un·e intervenant·e.");
     return;
   }
   const plusTard = event.target.closest("[data-confiance-plus-tard]");
@@ -7497,7 +7497,7 @@ function onEnvoyer(event) {
   }
   if (form.dataset.action === "coffre") {
     if (!motFourni(donnees.get("mot"))) {
-      montrerErreur(form, "Entrez votre mot de passe.", "#coffre-mot");
+      montrerErreur(form, lireRoute().role === "membre" ? "Entre ton mot de passe." : "Entrez votre mot de passe.", "#coffre-mot");
       return;
     }
     coffreOuvert = lireRoute().role;

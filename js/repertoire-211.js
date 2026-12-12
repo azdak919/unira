@@ -62,6 +62,17 @@ export function coordonnees211(r) {
   return r?.lat != null && r?.lon != null && Number.isFinite(lat) && Number.isFinite(lon) ? { lat: String(lat), lon: String(lon) } : {};
 }
 
+/**
+ * « Voir sur la carte » d’une fiche 211 : avec ses coordonnées, ou une adresse qui a un numéro.
+ * Une fiche réduite à la ville (adresse confidentielle, service à domicile) n’a pas de bouton :
+ * la carte ne montrerait que « Carte indisponible ».
+ */
+export function boutonCarte211(r) {
+  const coordonnees = coordonnees211(r);
+  if (!coordonnees.lat && !/\d/.test(String(r?.lieu || ""))) return "";
+  return htmlBoutonCarte({ nom: r.nom, adresse: r.lieu, ...coordonnees });
+}
+
 export function repond211(r, filtre) {
   if (filtre.categorie) return categoriesDe(r).includes(filtre.categorie);
   const champs = filtre.champs || CHAMPS_PRECIS;
@@ -306,7 +317,7 @@ export function detailsRessource211(r) {
   return `<div class="detail-211-tete">
       <h2 id="details-211-titre">${echapper(r.nom)}</h2>
       <span class="pill pill-cours">${echapper(r.categorie)}</span>
-      <div class="detail-211-actions">${boutonAppelerInterne(r, tel)}${htmlBoutonCarte({ nom: r.nom, adresse: r.lieu, ...coordonnees211(r) })}</div>
+      <div class="detail-211-actions">${boutonAppelerInterne(r, tel)}${boutonCarte211(r)}</div>
       ${telNote ? `<p class="meta">${echapper(telNote)}</p>` : ""}
     </div>
     ${sectionDetail("heures", "Heures", listeLignes(horaire))}
@@ -329,7 +340,7 @@ export function carte211(r, { choix = false } = {}) {
     <div class="ressource-entete"><h3>${echapper(r.nom)}</h3><span class="pill pill-cours">${echapper(r.categorie)}</span></div>
     ${adresse ? `<p class="ressource-adresse" data-prive>${echapper(adresse)}</p>` : ""}
     ${horaire ? `<p class="ressource-heures">${echapper(horaire)}</p>` : ""}
-    <div class="ressource-actions">${boutonAppelerInterne(r, tel)}${htmlBoutonCarte({ nom: r.nom, adresse: r.lieu, ...coordonnees211(r) })}</div>
+    <div class="ressource-actions">${boutonAppelerInterne(r, tel)}${boutonCarte211(r)}</div>
     <button type="button" class="ressource-details-lien" data-details-211="${echapper(r.id ?? r.num ?? r.nom)}" aria-haspopup="dialog">Voir les détails</button>
     ${caseChoix}
   </article>`;

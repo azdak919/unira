@@ -88,7 +88,8 @@ export function adresseEnDeuxLignes(adresse) {
   let ville = morceaux.length - 1;
   while (ville > 0 && QUEUE_ADRESSE.test(morceaux[ville])) ville -= 1;
   const insecable = (texte) => texte.replace(CODE_POSTAL, "$1\u00a0$2");
-  if (ville < 1) return [insecable(morceaux.join(", "))];
+  // « 120, rue des Berges » : le numéro seul n’est pas une ligne, la rue n’est pas une ville.
+  if (ville < 1 || /^\d+[A-Za-z]?$/.test(morceaux[ville - 1])) return [insecable(morceaux.join(", "))];
   return [morceaux.slice(0, ville).join(", "), insecable(morceaux.slice(ville).join(", "))];
 }
 

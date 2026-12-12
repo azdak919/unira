@@ -145,6 +145,11 @@ test("carte d’une fiche du 211 : les coordonnées de l’API vont sur le bouto
   assert.deepEqual(coordonnees211({}), {});
   const html = carte211({ id: "211-A", nom: "Y", categorie: "Logement", lieu: "1, rue X, Québec", telephone: "418-555-0100", url: "https://www.211quebecregions.ca/record/QBC0001", lat: 46.81, lon: -71.22 });
   assert.match(html, /data-lieu-lat="46\.81" data-lieu-lon="-71\.22"/);
+  // Fiche réduite à la ville, sans coordonnées : pas de bouton qui mènerait à « Carte indisponible ».
+  const ville = carte211({ id: "211-B", nom: "Z", categorie: "Logement", lieu: "Québec", telephone: "418-555-0100", url: "https://www.211quebecregions.ca/record/QBC0002" });
+  assert.doesNotMatch(ville, /data-lieu-carte/);
+  const villeSituee = carte211({ id: "211-C", nom: "Z", categorie: "Logement", lieu: "Québec", telephone: "418-555-0100", url: "https://www.211quebecregions.ca/record/QBC0003", lat: 46.8, lon: -71.2 });
+  assert.match(villeSituee, /data-lieu-carte/);
   const db = new DatabaseSync(":memory:");
   db.exec(readFileSync(new URL("../schema/012_ressources_211.sql", import.meta.url), "utf8"));
   const base = { nom: "Avec coordonnées", categorie: "Logement", url: "https://www.211quebecregions.ca/record/QBC0009" };

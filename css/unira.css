@@ -4514,6 +4514,8 @@ html.theme-fige *::after {
 
 .demande-carte .actions { margin-top: 0.25rem; }
 
+.demande-objet { margin: 0; font-weight: 600; line-height: 1.4; }
+
 .aide-generale { border: 2px solid var(--prune); scroll-margin-top: 7.5rem; }
 
 .acces-compact .pile {
@@ -6028,7 +6030,9 @@ dialog.feuille[open], .nip-dialogue[open] { display: block; }
     overflow: hidden;
     font-size: clamp(0.9375rem, 4.2vw, 1.125rem);
     line-height: 1.2;
-    /* Grand texte : le titre passe sur deux lignes au lieu d’être réduit à une lettre. */
+    /* Grand texte : le titre passe sur deux lignes au lieu d’être réduit à une lettre.
+       Sans white-space: normal, le nowrap de base gardait une ligne : « Courrier et docume… ». */
+    white-space: normal;
     display: -webkit-box;
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 2;
