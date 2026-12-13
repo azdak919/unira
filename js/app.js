@@ -749,10 +749,10 @@ function boutonsAcces(acces, personneId, role) {
       return `<button type="button" class="btn primary acces-bouton" data-acces-action="autoriser" ${base}>Accepter</button><button type="button" class="btn acces-bouton" data-acces-action="refuser" ${base}>Refuser</button>`;
     }
     if (etatEcheance(acces, scenario.aujourdhui) === "expire") return "";
-    return `<button type="button" class="btn btn-discret acces-bouton" data-acces-action="reactiver" ${base}>Redonner l’accès</button>`;
+    return `<button type="button" class="btn acces-bouton" data-acces-action="reactiver" ${base}>Redonner l’accès</button>`;
   }
   if (acces.statut === "actif" && (acces.equipeSoins || acces.elements || acces.consentement)) {
-    return `<button type="button" class="btn btn-discret acces-bouton" data-acces-action="retirer-equipe" ${base}>Me retirer cet accès</button>`;
+    return `<button type="button" class="btn acces-bouton" data-acces-action="retirer-equipe" ${base}>Me retirer cet accès</button>`;
   }
   if (acces.statut === "en-attente") {
     return `<button type="button" class="btn acces-bouton" data-acces-action="annuler" ${base}>Annuler la demande</button>`;
@@ -1902,7 +1902,7 @@ function elementsAFaire(personne) {
 function zoneAFaire(personne) {
   const items = elementsAFaire(personne);
   const liste = items.length
-    ? `<ul class="liste-claire">${items.map((item) => {
+    ? `<ul class="liste-claire liste-a-faire-dossier">${items.map((item) => {
       const texte = echapper(item.texte);
       if (item.recueil) return `<li><button type="button" class="lien-texte" data-recueil-ouvrir="${echapper(personne.id)}">${texte}</button></li>`;
       return item.href
