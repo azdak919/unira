@@ -374,7 +374,10 @@ Arrêtés par Charles le 7 décembre à 15 h 47 pour économiser le quota. Rien 
 État (12 décembre 2026) : dans « Ajouter un document », à côté de « Choisir un fichier », un bouton « Scanner avec mon téléphone » (code QR, jeton à usage unique) ou « Prendre une photo » sur un écran tactile (appareil photo direct). Recto, puis verso facultatif ; la numérisation sert ensuite de fichier au dépôt (type, expiration, « Déposer le document »).
 
 - Qualité : `js/qualite-photo.js`, dans le navigateur, rien n’est envoyé. Résolution, flou (variance du laplacien, pratique courante), photo sombre, reflets (pixels brûlés). Un avis, jamais un blocage.
-- Seuil de flou à 100 : valeur courante dans la littérature, **à calibrer** sur un lot de vraies photos de documents avant la production.
+- Seuil de flou à 200 (fourchette courante 100–200). Calibré sur les spécimens de la démo photographiés à 1600 px : nets 1900–10 000, flou léger de 2 px 300–580, flou de 3 px (petit texte illisible) 74–161. Avant la production, refaire la mesure sur un lot de vraies photos de téléphone.
+- Reflets : une tache brûlée sur une page qui ne l’est pas. Une lettre sur papier blanc (médiane ≥ 240) n’est pas un reflet.
+- Intervenant, tiers, organisme : même numérisation dans « Déposer dans sa banque de documents », au vouvoiement. La numérisation est liée à l’usager du dossier (`pour` = `intervenant:<id>`) : elle n’apparaît jamais dans le dossier d’un autre usager ni côté usager.
+- Compte archivé : ouvrir le coffre reste permis (lecture seule) ; le dépôt est remplacé par un avis.
 - Piste : recadrage et redressement automatiques de la feuille (détection des bords). Projets libres à évaluer : jscanify (OpenCV.js, lourd) et Scanic (JS + WebAssembly, plus léger). Vérifier licence, poids et maintenance avant d’en ajouter un.
 
 ## Lieux et carte en production
