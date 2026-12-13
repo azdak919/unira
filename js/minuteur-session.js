@@ -248,6 +248,8 @@ export function demarrerMinuteur({ toast = () => {}, avantDeconnexion = () => {}
       ({ exp, enPause, raison } = echeance());
     }
     dernierePause = raison;
+    // Lisible par les tests (et l’inspecteur) : la raison de la pause en cours, ou rien.
+    document.documentElement.dataset.sessionPause = raison;
     // Une pause garde le serveur éveillé ; sinon il fermerait la session dans son coin.
     if (enPause) signaler();
     const etat = etatMinuteur(exp, maintenant);
