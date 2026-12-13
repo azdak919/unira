@@ -484,10 +484,23 @@ export const TYPES_DOCUMENT = [
  * Nom du fichier d’une numérisation : le type et la date, lisibles et sûrs pour un téléchargement
  * (« carte-d-assurance-maladie-ramq-2026-12-13.jpg ») plutôt qu’un « numerisation.jpg » anonyme.
  */
-export function nomNumerisation(titre, date) {
+export function nomNumerisation(titre, date, extension = "jpg") {
   const base = String(titre || "document").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase()
     .replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60).replace(/-+$/, "") || "document";
-  return `${base}${/^\d{4}-\d{2}-\d{2}$/.test(String(date)) ? `-${date}` : ""}.jpg`;
+  const ext = String(extension || "").toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 5);
+  return `${base}${/^\d{4}-\d{2}-\d{2}$/.test(String(date)) ? `-${date}` : ""}${ext ? `.${ext}` : ""}`;
+}
+
+/**
+ * Nom final d’un document déposé : le type et la date aussi pour un fichier choisi, avec son extension
+ * (« IMG_4032.HEIC » devient « carte-d-assurance-maladie-ramq-2026-12-13.heic »). Le type se choisit
+ * avant le fichier (« Ajouter un document » par étapes), donc le nom suit toujours le type.
+ */
+export function nomDocumentDepose(titre, date, fichierChoisi = "") {
+  const choisi = String(fichierChoisi || "").trim();
+  if (!choisi) return nomNumerisation(titre, date);
+  const extension = /\.([A-Za-z0-9]{1,5})$/.exec(choisi)?.[1] || "";
+  return nomNumerisation(titre, date, extension);
 }
 
 /**
@@ -512,7 +525,8 @@ export function ajouterDocument(personnes, personneId, champs, moment) {
   if (!type && !choisi && !numerise) return { ok: false, erreur: "vide" };
   if (!type) return { ok: false, erreur: "type" };
   if (type.id === "autre" && !precision) return { ok: false, erreur: "precision" };
-  const fichier = numerise ? nomNumerisation(type.id === "autre" ? precision : type.libelle, moment?.date) : choisi;
+  const titreFichier = type.id === "autre" ? precision : type.libelle;
+  const fichier = numerise ? nomNumerisation(titreFichier, moment?.date) : choisi ? nomDocumentDepose(titreFichier, moment?.date, choisi) : "";
   if (!fichier) return { ok: false, erreur: "fichier" };
   const parIntervenant = champs.deposePar === "intervenant";
   const explicite = Boolean(champs.partage);
