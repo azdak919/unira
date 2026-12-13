@@ -232,3 +232,27 @@ export function stabiliserConseil(etat, code, maintenant, { tenir = 700, lire = 
   }
   return e;
 }
+
+/** Allongement d’un quadrilatère : moyenne des grands côtés sur moyenne des petits (1 = carré). */
+export function allongement(coins) {
+  const p = [coins.topLeft, coins.topRight, coins.bottomRight, coins.bottomLeft];
+  const cote = (i) => Math.hypot(p[i].x - p[(i + 1) % 4].x, p[i].y - p[(i + 1) % 4].y);
+  const a = (cote(0) + cote(2)) / 2, b = (cote(1) + cote(3)) / 2;
+  return Math.max(a, b) / Math.max(1, Math.min(a, b));
+}
+
+/**
+ * Parmi plusieurs détections, le document entier : la plus grande forme plausible, pas trop
+ * allongée. Essai réel : sur une carte RAMQ, la détection la plus « sûre » était la zone de
+ * signature du verso (un rectangle encadré, très allongé) au lieu de la carte.
+ */
+export const ALLONGEMENT_MAX = 2.2; // une carte fait 1,59 ; une page 1,29 à 1,41 ; la zone de signature 3,5
+export function choisirDocument(detections) {
+  let meilleur = null;
+  for (const d of detections) {
+    if (!d?.success || !d.corners || (d.confidence ?? 0) < 0.4) continue;
+    if (!quadPlausible(d.corners) || allongement(d.corners) > ALLONGEMENT_MAX) continue;
+    if (!meilleur || aireQuad(d.corners) > aireQuad(meilleur.corners)) meilleur = d;
+  }
+  return meilleur;
+}
