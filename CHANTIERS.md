@@ -15,6 +15,7 @@ Fichier de passation entre IA (Claude Code, Codex, Cursor, OpenCode…). Détail
 - [Gestionnaires de mots de passe](docs/gestionnaires.md)
 - [Compte, double authentification et administrateur](docs/compte-2fa-admin.md)
 - [Transcription des messages vocaux (serveur au Québec)](docs/transcription.md)
+- [Lieux et carte en production](#lieux-et-carte-en-production) (et ce qui est propre à la démo)
 
 ## Règles de travail (obligatoires pour toute IA)
 - Commits signés au nom de Charles Tison, avec l’identité git habituelle et `git commit -s`.
@@ -367,3 +368,28 @@ Arrêtés par Charles le 7 décembre à 15 h 47 pour économiser le quota. Rien 
 - **Autres points du lot 7** non repris dans le lot réduit.
 - **Bloc usager de l’intervenant** : ordre demandé (Dossier, Agenda, Courrier et documents, Démarches, Parcours, Accès), Ressources hors du bloc, « Perte ou vol » comme action du Dossier.
 - **Boutons « Appeler »** : les fiches 211 et « Appeler le 211 » ouvrent le Téléphone d’Unira ; vérifier les autres boutons « Appeler » de l’application.
+
+## Lieux et carte en production
+
+Notes du 12 décembre 2026. La démo s’appuie sur des services publics gratuits, faits pour un usage modéré ; le vrai logiciel ne doit pas en dépendre. Cible de production, rien de ceci n’est en place.
+
+**Recherche d’adresses (`/api/lieux`)**
+- Démo : Photon de komoot (`photon.komoot.io`), qui refuse les appels venus de Cloudflare (521) ; relais Nominatim de l’OpenStreetMap Foundation (`nominatim.openstreetmap.org`), sur Entrée ou « Voir sur la carte » seulement, 1 requête par seconde (sa politique).
+- Production : **héberger Photon au Québec**, sur le serveur de l’application ou à côté, avec l’extrait OpenStreetMap du Québec (Geofabrik), mis à jour chaque mois. Aucun tiers ne voit les adresses cherchées. La recherche lettre par lettre redevient permise (c’est notre serveur).
+- Alors : retirer le relais Nominatim de `functions/lib/lieux.js` (`urlNominatim`, `lieuxDeNominatim`, `&valide=1`, « Appuie sur Entrée pour chercher ») et retirer Photon de komoot et Nominatim de la politique de confidentialité, de l’EFVP, de `THIRD_PARTY.md` et de la page des licences. L’attribution OpenStreetMap (ODbL) reste.
+- Nominatim public ne doit jamais servir de géocodeur principal : pas de recherche lettre par lettre, 1 requête par seconde pour toute l’application.
+
+**Fond de carte (`/api/carte`)**
+- Démo : tuiles et polices d’OpenFreeMap (Hongrie), relayées par Unira.
+- Production : servir nos propres tuiles (fichier PMTiles ou MBTiles du Québec, construit avec Planetiler) depuis le serveur au Québec. Retirer OpenFreeMap de la politique et des licences ; garder l’attribution OpenMapTiles et OpenStreetMap.
+
+**Coordonnées connues**
+- Les fiches du 211 portent leurs coordonnées (import hebdomadaire) : à garder, la carte s’ouvre sans géocodage.
+- En production, géocoder une fois à l’enregistrement d’un rendez-vous ou d’une adresse (Photon au Québec) et garder les coordonnées avec le lieu, au lieu de chercher à chaque ouverture de la carte.
+
+**Propre à la démo, à retirer pour le vrai logiciel**
+- `LIEUX_DEMO` et `coordonneesDemo()` dans `js/lieu.js` : coordonnées écrites à la main pour les lieux du scénario.
+- Coffre-fort : mot de passe fictif déjà inscrit (`MOT_DE_PASSE_DEMO`, `js/coffre.js`) ; en production, le champ est vide et le mot de passe est vérifié par le serveur.
+- Sélecteur d’espace : dans la démo, tout compte voit Usager et Intervenant (et Administration pour un admin) ; le vrai logiciel montre seulement les espaces du rôle.
+- Bandeau « Démo — données fictives » et scénario (`data/scenario.json`) décalé sur la date du jour.
+

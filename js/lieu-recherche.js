@@ -1,6 +1,8 @@
 /* Démo Unira — AGPL-3.0-or-later. Copyright (C) 2026 Charles Tison.
    Recherche d’un lieu (liste déroulante accessible, motif « combobox » de l’ARIA).
    Les recherches passent par /api/lieux (Unira), jamais directement chez Photon.
+   En tapant : Photon seulement (suggestions). Entrée : recherche explicite (&valide=1), qui peut passer
+   par Nominatim si Photon est en panne ; la politique de Nominatim interdit la recherche lettre par lettre.
    Le choix remplit les champs séparés ; la saisie à la main reste possible.
    Chargé au premier focus du champ « Chercher un lieu ». */
 
@@ -77,7 +79,7 @@ export function activerRecherche(doc, champ, saisieEnCours = false) {
     champ.setAttribute("aria-expanded", ouvert ? "true" : "false");
     if (etat) etat.textContent = ouvert ? `${lieux.length} lieu${lieux.length > 1 ? "x" : ""} trouvé${lieux.length > 1 ? "s" : ""}` : "Aucun lieu trouvé.";
   };
-  const chercher = async () => {
+  const chercher = async (valide = false) => {
     const q = champ.value.trim();
     etat?.classList.remove("sr-only");
     controle?.abort();
@@ -89,8 +91,15 @@ export function activerRecherche(doc, champ, saisieEnCours = false) {
     }
     controle = new vue.AbortController();
     try {
-      const reponse = await vue.fetch(`/api/lieux?q=${encodeURIComponent(q)}`, { credentials: "same-origin", signal: controle.signal });
+      const reponse = await vue.fetch(`/api/lieux?q=${encodeURIComponent(q)}${valide ? "&valide=1" : ""}`, { credentials: "same-origin", signal: controle.signal });
       const donnees = await reponse.json().catch(() => ({}));
+      if (!reponse.ok && donnees.valider && !valide) {
+        // Suggestions indisponibles : la recherche se fait sur Entrée.
+        lieux = [];
+        fermer();
+        if (etat) etat.textContent = "Appuie sur Entrée pour chercher.";
+        return;
+      }
       if (!reponse.ok) throw new Error(donnees.erreur || "indisponible");
       lieux = Array.isArray(donnees.lieux) ? donnees.lieux : [];
       montrer();
@@ -118,6 +127,11 @@ export function activerRecherche(doc, champ, saisieEnCours = false) {
     } else if (event.key === "Enter" && !liste.hidden && actif >= 0) {
       event.preventDefault();
       choisir(actif);
+    } else if (event.key === "Enter" && champ.value.trim().length >= MINIMUM) {
+      // Entrée dans la recherche cherche, sans envoyer le formulaire.
+      event.preventDefault();
+      vue.clearTimeout(minuterie);
+      chercher(true);
     } else if (event.key === "Escape" && !liste.hidden) {
       // Échap ferme la liste d’abord, pas la fenêtre.
       event.preventDefault();

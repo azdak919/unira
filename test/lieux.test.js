@@ -6,10 +6,12 @@ import { readFileSync } from "node:fs";
 import {
   _reinitialiser,
   analyserCheminCarte,
+  lieuxDeNominatim,
   lieuxDePhoton,
   rechercherLieux,
   requeteSortante,
   servirCarte,
+  urlNominatim,
   urlPhoton,
 } from "../functions/lib/lieux.js";
 import { adresseComplete, composerLieu, htmlBoutonCarte, htmlBoutonCopier, htmlChampsLieu, htmlZoneAdresse, lieuCartographiable, lienItineraire } from "../js/lieu.js";
@@ -66,9 +68,46 @@ test("recherche : trop courte, rien ne part ; limite par personne, puis plafond 
 test("Photon en panne : 502 et un message court, rien ne casse", async () => {
   const reponse = await rechercherLieux(new Request("https://unira.test/api/lieux?q=CLSC"), { fetch: async () => new Response("", { status: 500 }) });
   assert.equal(reponse.status, 502);
-  assert.deepEqual(await reponse.json(), { erreur: "Recherche indisponible.", amont: 500 }, "le code de Photon aide au diagnostic");
+  assert.deepEqual(await reponse.json(), { erreur: "Recherche indisponible.", amont: 500, valider: true }, "le code de Photon aide au diagnostic ; Entrée peut chercher");
+  _reinitialiser();
   const reseau = await rechercherLieux(new Request("https://unira.test/api/lieux?q=CLSC"), { fetch: async () => { throw new Error("réseau"); } });
   assert.equal(reseau.status, 502);
+});
+
+const NOMINATIM = [{ lat: "46.8060804", lon: "-71.2278668", name: "CLSC de la Haute-Ville", address: { house_number: "55", road: "Chemin Sainte-Foy", city: "Québec", postcode: "G1R 2R8", state: "Québec" } }, { lat: "x", lon: "1" }];
+
+test("Nominatim : seulement sur un geste explicite, Québec d’abord, en français, sans rien de l’usager", async () => {
+  const url = new URL(urlNominatim("55 chemin Sainte-Foy", 9));
+  assert.equal(url.origin, "https://nominatim.openstreetmap.org");
+  assert.equal(url.searchParams.get("limit"), "5");
+  assert.equal(url.searchParams.get("countrycodes"), "ca");
+  assert.equal(url.searchParams.get("bounded"), "1");
+  assert.equal(url.searchParams.get("accept-language"), "fr");
+  assert.deepEqual(lieuxDeNominatim(NOMINATIM), [{ nom: "CLSC de la Haute-Ville", adresse: "55, Chemin Sainte-Foy", ville: "Québec", codePostal: "G1R 2R8", province: "Québec", lat: 46.80608, lon: -71.227867 }]);
+  const envoyees = [];
+  const chercher = async (requete) => {
+    envoyees.push(requete);
+    return requete.url.startsWith("https://photon.") ? new Response("", { status: 521 }) : new Response(JSON.stringify(NOMINATIM));
+  };
+  // En tapant : jamais Nominatim (sa politique interdit la recherche lettre par lettre).
+  const frappe = await rechercherLieux(requeteNavigateur("https://unira.test/api/lieux?q=CLSC"), { fetch: chercher });
+  assert.equal(frappe.status, 502);
+  assert.equal((await frappe.json()).valider, true);
+  assert.equal(envoyees.filter((r) => r.url.includes("nominatim")).length, 0);
+  // Entrée : Photon est en pause après sa panne, Nominatim répond.
+  const entree = await rechercherLieux(requeteNavigateur("https://unira.test/api/lieux?q=CLSC&valide=1"), { fetch: chercher });
+  assert.equal(entree.status, 200);
+  const corps = await entree.json();
+  assert.equal(corps.source, "nominatim");
+  assert.equal(corps.lieux[0].nom, "CLSC de la Haute-Ville");
+  assert.equal(envoyees.filter((r) => r.url.startsWith("https://photon.")).length, 1, "Photon en pause après une panne");
+  const sortante = envoyees.at(-1);
+  assert.match(sortante.headers.get("user-agent"), /^Unira-demo\//);
+  for (const entete of ["cookie", "referer", "cf-connecting-ip", "x-forwarded-for"]) assert.equal(sortante.headers.get(entete), null, entete);
+  // Une requête par seconde au plus vers Nominatim.
+  const tropTot = await rechercherLieux(new Request("https://unira.test/api/lieux?q=autre%20lieu&valide=1"), { fetch: chercher });
+  assert.equal(tropTot.status, 503);
+  assert.equal(envoyees.filter((r) => r.url.includes("nominatim")).length, 1);
 });
 
 test("lieux de Photon : dédoublonnés, sans coordonnées invalides", () => {
@@ -182,7 +221,7 @@ test("rien de lourd au chargement : la carte et la recherche sont importées au 
 test("licences : MapLibre, OpenFreeMap, OpenMapTiles et OpenStreetMap sont nommés", () => {
   const tiers = lire("THIRD_PARTY.md");
   const licences = lire("licences/index.html");
-  for (const nom of ["MapLibre GL JS", "OpenFreeMap", "OpenMapTiles", "OpenStreetMap", "Photon"]) {
+  for (const nom of ["MapLibre GL JS", "OpenFreeMap", "OpenMapTiles", "OpenStreetMap", "Photon", "Nominatim"]) {
     assert.ok(tiers.includes(nom), `THIRD_PARTY.md : ${nom}`);
     assert.ok(licences.includes(nom), `licences : ${nom}`);
   }

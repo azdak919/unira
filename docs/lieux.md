@@ -17,10 +17,16 @@ Le navigateur ne parle qu’à Unira. Les fonctions Pages servent de relais :
 | Route | Tiers | Ce qui part | Ce qui ne part pas |
 | --- | --- | --- | --- |
 | `/api/lieux?q=` | [Photon](https://photon.komoot.io/) (komoot) | le texte tapé, `lang=fr`, la zone du Québec | adresse IP, cookie, agent du navigateur, page d’origine, nom de l’usager |
+| `/api/lieux?q=…&valide=1` (relais) | [Nominatim](https://nominatim.org/) (OpenStreetMap Foundation) | l’adresse cherchée, `accept-language=fr`, la zone du Québec, `countrycodes=ca` | idem |
 | `/api/carte/tuiles/{z}/{x}/{y}.pbf` | [OpenFreeMap](https://openfreemap.org/) | les coordonnées de la tuile | idem |
 | `/api/carte/polices/{police}/{plage}.pbf` | OpenFreeMap | Noto Sans, plage de caractères | idem |
 
 - Les routes exigent une session, comme le reste de l’application.
+- **Relais Nominatim.** Photon refuse les appels venus de Cloudflare (521 depuis les Pages Functions, 200 depuis un poste ; constaté le 11 décembre 2026). Après une panne, Photon est mis de côté 5 minutes. La [politique de Nominatim](https://operations.osmfoundation.org/policies/nominatim/) interdit la recherche lettre par lettre et limite toute l’application à 1 requête par seconde. Donc :
+  - en tapant, seulement Photon ; s’il est en panne, la réponse porte `valider: true` et le champ dit « Appuie sur Entrée pour chercher. » ;
+  - sur Entrée (recherche) ou au clic sur « Voir sur la carte » (`&valide=1`), Nominatim prend le relais, une requête par seconde au plus par isolat, au-delà : 503 « Recherche occupée » ;
+  - même cache d’une heure, même agent `Unira-demo/1.0` ; la réponse porte `source: "nominatim"`.
+- **Production** : ni Photon public ni Nominatim public. Voir `CHANTIERS.md`, « Lieux et carte en production ».
 - Recherche : cache d’une heure (Cache API de Cloudflare), 40 recherches par minute et par personne (empreinte HMAC de l’adresse IP, jamais l’adresse elle-même), 30 par minute au plus vers Photon par isolat. C’est l’« usage raisonnable » demandé par komoot. Agent `Unira-demo/1.0` pour qu’on puisse nous joindre.
 - Tuiles : zoom 0 à 14 seulement, cache d’un jour. Polices : liste fermée.
 - La politique de sécurité du contenu ne change pas : `connect-src 'self'`, `img-src 'self' data: blob:`, `worker-src 'self' blob:`. Aucun hôte tiers n’y est ajouté.
