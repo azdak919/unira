@@ -5115,6 +5115,35 @@ dialog.appel-plein::backdrop { background: #140c12; }
   text-align: start;
 }
 
+/* À faire du dossier : des lignes cliquables séparées, pas une liste de liens à puces. */
+.liste-a-faire-dossier { margin: 0.25rem 0 0; padding: 0; list-style: none; }
+.liste-a-faire-dossier li + li { border-top: 1px solid var(--border); }
+.liste-a-faire-dossier a,
+.liste-a-faire-dossier .lien-texte {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  width: calc(100% + 1rem);
+  min-height: 2.75rem;
+  margin-inline: -0.5rem;
+  padding: 0.5rem;
+  border-radius: var(--rayon-controle);
+  color: var(--foreground);
+  font-weight: 400;
+  text-decoration: none;
+}
+.liste-a-faire-dossier a::after,
+.liste-a-faire-dossier .lien-texte::after { content: "›"; flex: none; color: var(--muted-foreground); font-size: 1.25rem; line-height: 1; }
+@media (hover: hover) { .liste-a-faire-dossier a:hover, .liste-a-faire-dossier .lien-texte:hover { background: var(--muted); } }
+.liste-a-faire-dossier > li:not(:has(a, .lien-texte)) { padding: 0.5rem 0; }
+
+/* Compte, sur un écran large : les faits côte à côte plutôt qu’une colonne au bord gauche. */
+@container contenu (min-width: 46rem) {
+  .zone-compte .compte-faits { grid-template-columns: repeat(3, max-content); column-gap: 2.5rem; row-gap: 0.75rem; }
+  .zone-compte .compte-faits > div { display: grid; gap: 0.125rem; align-content: start; }
+}
+
 @media (hover: hover) and (pointer: fine) {
   .carte-usager:hover { background: var(--muted); }
 }

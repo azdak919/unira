@@ -865,6 +865,16 @@ const STYLE = `
       }
       .etat strong { font-size: 0.875rem; }
     }
+    /* Espace d’administration : mêmes boutons et mêmes cartes que l’application (la connexion garde ses pilules). */
+    .avec-menu button:not(.icone), .avec-menu .lien-bouton { border-radius: 0.5rem; }
+    .avec-menu button.secondaire, .avec-menu a.lien-bouton.secondaire, .avec-menu .pilule {
+      border-color: var(--border);
+      background: var(--card);
+      color: var(--foreground);
+      box-shadow: 0 1px 2px rgb(28 25 23 / 6%);
+    }
+    .avec-menu button.secondaire:hover, .avec-menu a.lien-bouton.secondaire:hover, .avec-menu .pilule:hover { background: var(--muted); }
+    .avec-menu .etat li { background: var(--card); box-shadow: 0 1px 2px rgb(28 25 23 / 6%); }
 `;
 
 /* Compte administrateur : passer d’un espace à l’autre pour voir l’interface de chaque type de compte. */
