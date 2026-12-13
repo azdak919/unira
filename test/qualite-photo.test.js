@@ -127,3 +127,18 @@ test("capture en direct : formes impossibles écartées, cadre lissé", async ()
   const m = lisser([quad([100, 100], [900, 100], [900, 600], [100, 600]), quad([110, 104], [910, 104], [910, 604], [110, 604])]);
   assert.deepEqual(m.topLeft, { x: 105, y: 102 });
 });
+
+test("capture en direct : le conseil affiché ne change pas à chaque image", async () => {
+  const { stabiliserConseil } = await import("../js/qualite-photo.js");
+  let e = stabiliserConseil({}, "reculer", 0);
+  assert.equal(e.affiche, "reculer");
+  // Alternance rapide (150 ms) : reste sur le premier.
+  for (const [t, c] of [[150, "tenir"], [300, "reculer"], [450, "tenir"], [600, "reculer"], [750, "tenir"]]) e = stabiliserConseil(e, c, t);
+  assert.equal(e.affiche, "reculer");
+  // Le nouveau conseil tient 0,7 s mais l’affiché n’a pas eu 1,5 s : on attend encore.
+  for (let t = 900; t <= 1450; t += 150) e = stabiliserConseil(e, "tenir", t);
+  assert.equal(e.affiche, "reculer");
+  e = stabiliserConseil(e, "tenir", 1600);
+  assert.equal(e.affiche, "tenir");
+  assert.equal(e.depuis, 1600);
+});

@@ -25,11 +25,15 @@
     .vise video, .vise canvas { display: block; width: 100%; height: auto; }
     .vise canvas { position: absolute; inset: 0; height: 100%; pointer-events: none; }
     /* Conseil par-dessus la vidéo, en haut ; déclencheur rond en bas : toujours à l’écran. */
-    .conseil { position: absolute; top: 0.5rem; left: 0.5rem; right: 0.5rem; margin: 0; padding: 0.5rem 0.75rem; border-radius: 0.5rem; background: rgb(0 0 0 / 0.65); color: #fff; font-weight: 600; text-align: center; }
-    .declencheur { position: absolute; bottom: 0.75rem; left: 50%; translate: -50% 0; width: 4.25rem; height: 4.25rem; border-radius: 50%; border: 4px solid #fff; background: rgb(255 255 255 / 0.35); cursor: pointer; }
-    .declencheur.invite { background: #fff; box-shadow: 0 0 0 6px rgb(255 255 255 / 0.35); }
+    .conseil { position: absolute; top: 0.5rem; left: 50%; translate: -50% 0; max-width: calc(100% - 1rem); width: max-content; margin: 0; padding: 0.25rem 0.75rem; border-radius: 999px; background: rgb(0 0 0 / 0.65); color: #fff; font-size: 0.9375rem; font-weight: 600; text-align: center; }
+    /* Commandes sous la vidéo : rien ne couvre le document, sauf le court conseil en haut. */
+    .commandes-camera { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 0.75rem; }
+    .commandes-camera #annuler-camera { justify-self: start; }
+    .declencheur { width: 4.25rem; height: 4.25rem; border-radius: 50%; border: 4px solid var(--prune); background: var(--carte); cursor: pointer; }
+    .declencheur.invite { background: var(--prune); box-shadow: 0 0 0 6px color-mix(in srgb, var(--prune) 30%, transparent); }
+    .etiquette-declencheur { justify-self: start; font-size: 0.875rem; font-weight: 600; color: var(--texte); }
     @media (prefers-reduced-motion: no-preference) { .declencheur.invite { animation: invite 1.2s ease-in-out infinite; } }
-    @keyframes invite { 50% { box-shadow: 0 0 0 12px rgb(255 255 255 / 0.15); } }
+    @keyframes invite { 50% { box-shadow: 0 0 0 12px color-mix(in srgb, var(--prune) 12%, transparent); } }
     .cadre img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
     .btn { display: inline-flex; align-items: center; justify-content: center; min-height: 3rem; padding: 0.5rem 1.25rem; border: 1px solid var(--bord); border-radius: 0.5rem; background: var(--carte); color: var(--texte); font: inherit; font-weight: 600; cursor: pointer; }
     .btn.primaire { border-color: var(--prune); background: var(--prune); color: #fff; }
