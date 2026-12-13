@@ -3862,7 +3862,8 @@ function raisonPauseSession() {
   // si le panneau est vraiment à l’écran : coffre quitté ou « Ajouter un document » replié, la pause
   // tombe (sinon la session restait ouverte sans rien montrer).
   const panneau = document.getElementById("identite");
-  if (identiteUi.ouvert && panneau && panneau.getClientRects().length) return "numerisation";
+  // À l’étape « Transfert » (3), la photo est arrivée : la personne est revenue à l’ordinateur, pas de pause.
+  if (identiteUi.ouvert && identiteUi.etape < 3 && panneau && panneau.getClientRects().length) return "numerisation";
   const main = document.getElementById("admin-main");
   if (!main) return "";
   const champs = main.querySelectorAll("textarea, #courriel-composer input[name=\"objet\"], #courriel-composer input[name=\"destinataire\"]");
@@ -6860,7 +6861,10 @@ async function deposerDocument(form, donnees, moment) {
   const personneId = intervenant ? String(donnees.get("personne") || "") : scenario.membreDemo;
   // Sans fichier choisi, la numérisation reçue du téléphone en tient lieu.
   const cle = intervenant ? `intervenant:${personneId}` : "membre";
-  const scan = !fichier && identiteUi.pret && identiteUi.recto && identiteUi.pour === cle ? identiteUi : null;
+  // Photo reçue mais « Confirmer le transfert » pas cliqué : déposer vaut confirmation (sinon
+  // « Choisissez un fichier », alors que la photo est là sous les yeux).
+  const recue = identiteUi.ouvert && identiteUi.etape === 3;
+  const scan = !fichier && (identiteUi.pret || recue) && identiteUi.recto && identiteUi.pour === cle ? identiteUi : null;
   const image = scan ? scan.recto : await lireImage(fichier);
   const resultat = ajouterDocument(personnes, personneId, {
     type: donnees.get("type"),
