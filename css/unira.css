@@ -5756,6 +5756,17 @@ html.dark .etapes-question > li::before { background: #e7b4d8; color: #1a1418; }
 .etapes-question legend, .etapes-question label[for="billet-texte"] { font-size: 1rem; font-weight: 600; padding-top: 0.25rem; }
 .etapes-question .meta { margin: 0.125rem 0 0.375rem; }
 .question-simple .actions { margin-top: 1.25rem; }
+/* « Ajouter un document » : trois étapes, une à la fois. */
+.depot-etapes .assistant-progression { margin: 0 0 0.75rem; }
+/* Une seule étape visible à la fois : le rond porte son vrai numéro (le compteur CSS ne compte pas les cachées). */
+.depot-etapes .etapes-question > li::before { content: attr(data-etape-depot); }
+.depot-etapes .etape-corps { display: grid; gap: 0.75rem; min-width: 0; }
+.depot-etapes .etape-titre { margin: 0; padding-top: 0.25rem; font-size: 1rem; font-weight: 600; }
+.depot-etapes .etape-titre:focus { outline: none; }
+.depot-etapes .actions { margin-top: 1.25rem; }
+.depot-recap { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 0.25rem 1rem; margin: 0; }
+.depot-recap dt { color: var(--muted-foreground); }
+.depot-recap dd { margin: 0; overflow-wrap: anywhere; }
 .billet-carte .meta { margin: 0.375rem 0 0; }
 
 /* Prolonger : écran assombri et flouté, mot de passe fictif déjà inscrit. */

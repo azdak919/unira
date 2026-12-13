@@ -53,6 +53,7 @@ import {
   ajouterCourriel,
   ajouterDocument,
   nomNumerisation,
+  nomDocumentDepose,
   noterCopieRemise,
   TYPES_DOCUMENT,
   apercuIntervenant,
@@ -1295,10 +1296,90 @@ function ligneARenouveler(personne, document) {
   return `<li class="panel a-faire-ligne"><div><strong>${echapper(document.nom)}</strong><p class="meta">${echapper(etat.texte)}${document.delai ? ` · ${echapper(document.delai)}` : ""}</p></div>${action}</li>`;
 }
 
-function optionsTypesDocument() {
-  return [`<option value="">Choisir un type</option>`]
-    .concat(TYPES_DOCUMENT.map((type) => `<option value="${echapper(type.id)}">${echapper(type.libelle)}</option>`))
+// Les pièces d’identité d’abord (le plus fréquent), puis les lettres et avis, puis « Autre ».
+const GROUPES_TYPES_DOCUMENT = [["piece", "Pièces d’identité"], ["courrier", "Lettres et avis"], ["autre", "Autre"]];
+function optionsTypesDocument(choisi = "") {
+  const option = (type) => `<option value="${echapper(type.id)}"${type.id === choisi ? " selected" : ""}>${echapper(type.libelle)}</option>`;
+  return [`<option value="">Choisir dans la liste</option>`]
+    .concat(GROUPES_TYPES_DOCUMENT.map(([classe, titre]) => `<optgroup label="${titre}">${TYPES_DOCUMENT.filter((type) => type.classe === classe).map(option).join("")}</optgroup>`))
     .join("");
+}
+
+/*
+ * « Ajouter un document » : une étape à la fois, comme « Poser une question ».
+ *   1. Quel document ?  2. Le fichier (choisir, ou scanner avec le téléphone)  3. Vérifier et déposer.
+ * Le type vient d’abord : la page sait quoi demander (expiration au mois pour la RAMQ, aucune pour un
+ * certificat de naissance) et le nom du fichier final suit le type. L’étape et le type survivent à un
+ * nouveau rendu (la numérisation par le téléphone repeint la page pendant l’étape 2).
+ */
+const DEPOT_VIDE = () => ({ pour: "", adresse: "", etape: 1, type: "", precision: "" });
+let depotUi = DEPOT_VIDE();
+function depotCourant() {
+  return depotUi.pour === cleScanCourante() && depotUi.adresse === location.hash ? depotUi : DEPOT_VIDE();
+}
+function scanPretPour(cle) {
+  const recue = identiteUi.ouvert && identiteUi.etape === 3;
+  return Boolean((identiteUi.pret || recue) && identiteUi.recto && identiteUi.pour === cle);
+}
+function titreDepot(typeId, precision) {
+  const type = TYPES_DOCUMENT.find((item) => item.id === typeId);
+  if (!type) return "";
+  return type.id === "autre" ? String(precision || "").trim().slice(0, 120) : type.libelle;
+}
+/** Le récapitulatif de l’étape 3 : quel document, et le nom qu’aura le fichier. */
+function remplirRecapDepot(form) {
+  const recap = form.querySelector("[data-depot-recap]");
+  if (!recap) return;
+  const titre = titreDepot(form.querySelector("[name=type]")?.value, form.querySelector("[name=precision]")?.value);
+  const fichier = form.querySelector("input[type=file]")?.files?.[0];
+  const nom = nomDocumentDepose(titre, momentCycle().date, fichier ? fichier.name : "");
+  recap.querySelector("[data-recap-titre]").textContent = titre;
+  recap.querySelector("[data-recap-fichier]").textContent = nom;
+  recap.querySelector("[data-recap-source]").textContent = fichier ? "Fichier choisi sur cet appareil" : identiteUi.verso ? "Numérisé avec le téléphone : recto et verso" : "Numérisé avec le téléphone";
+}
+function montrerEtapeDepot(form, etape) {
+  const n = Math.max(1, Math.min(3, etape));
+  depotUi = { ...depotUi, pour: cleScanCourante(), adresse: location.hash, etape: n };
+  for (const li of form.querySelectorAll("[data-etape-depot]")) li.hidden = Number(li.dataset.etapeDepot) !== n;
+  form.querySelector("[data-depot-retour]").hidden = n === 1;
+  form.querySelector("[data-depot-suivant]").hidden = n === 3;
+  form.querySelector("button[type=submit]").hidden = n !== 3;
+  form.querySelector("[data-etape-numero]").textContent = String(n);
+  if (n === 2) {
+    const titre = titreDepot(form.querySelector("[name=type]")?.value, form.querySelector("[name=precision]")?.value);
+    const entete = form.querySelector('[data-etape-depot="2"] .etape-titre');
+    if (entete) entete.textContent = titre ? `Ajouter : ${titre}` : "Ajouter le fichier";
+  }
+  if (n === 3) remplirRecapDepot(form);
+  const erreur = form.querySelector(".field-error");
+  if (erreur) erreur.hidden = true;
+  form.querySelector(`[data-etape-depot="${n}"] .etape-titre`)?.focus();
+}
+function changerEtapeDepot(form, sens) {
+  const vous = form.dataset.action === "document-intervenant";
+  const courante = Number(form.querySelector("[data-etape-depot]:not([hidden])")?.dataset.etapeDepot || 1);
+  if (sens > 0 && courante === 1) {
+    const type = form.querySelector("[name=type]").value;
+    const precision = form.querySelector("[name=precision]").value.trim();
+    if (!type) {
+      montrerErreur(form, vous ? "Choisissez le type de document." : "Choisis le type de document.", "[name=type]");
+      return;
+    }
+    if (type === "autre" && !precision) {
+      montrerErreur(form, vous ? "Précisez ce que c’est." : "Précise ce que c’est.", "[name=precision]");
+      return;
+    }
+    depotUi = { ...depotUi, type, precision };
+  }
+  if (sens > 0 && courante === 2) {
+    const fichier = form.querySelector("input[type=file]")?.files?.[0];
+    const cle = vous ? `intervenant:${String(new FormData(form).get("personne") || "")}` : "membre";
+    if (!fichier && !scanPretPour(cle)) {
+      montrerErreur(form, vous ? "Choisissez un fichier, ou scannez le document avec votre téléphone." : "Choisis un fichier, ou scanne le document avec ton téléphone.", "input[type=file]");
+      return;
+    }
+  }
+  montrerEtapeDepot(form, courante + sens);
 }
 
 /** Écran tactile (téléphone, tablette) : on prend la photo sur place plutôt que par un code QR. */
@@ -1347,18 +1428,29 @@ function formulaireDepot(role) {
   const choixPersonne = membre
     ? ""
     : `<input type="hidden" name="personne" value="${echapper(usagerActif()?.id || "")}">`;
-  return `<form class="panel" id="depot-document" data-action="${action}" novalidate ${SANS_GESTIONNAIRE}>
+  const d = depotCourant();
+  const scanPret = scanPretPour(cleScanCourante());
+  // Un fichier choisi ne survit pas à un nouveau rendu : sans numérisation reçue, l’étape 3 revient à 2.
+  const e = d.etape === 3 && !scanPret ? 2 : d.etape;
+  const titre = titreDepot(d.type, d.precision);
+  const tu = (toi, vous) => (membre ? toi : vous);
+  const etape = (n, titreEtape, corps) => `<li data-etape-depot="${n}"${e === n ? "" : " hidden"}><div class="etape-corps"><h3 class="etape-titre" tabindex="-1">${titreEtape}</h3>${corps}</div></li>`;
+  return `<form class="panel depot-etapes" id="depot-document" data-action="${action}" data-depot-etapes novalidate ${SANS_GESTIONNAIRE}>
       <h2>${membre ? "Déposer un document" : "Déposer dans sa banque de documents"}</h2>
+      <p class="meta assistant-progression" aria-live="polite">Étape <span data-etape-numero>${e}</span> sur 3</p>
       ${choixPersonne}
-      ${champFichier(fichierId, { scan: true })}
-      <div class="field"><label for="${typeId}">Type de document</label><select id="${typeId}" name="type" data-type-document ${SANS_GESTIONNAIRE}>${optionsTypesDocument()}</select></div>
-      <div class="field" data-precision hidden>
-        <label for="${precisionId}">Quel est ce document ?</label>
-        <input id="${precisionId}" name="precision" maxlength="120" placeholder="Carte d’autobus, lettre d’employeur, jugement…" ${SANS_GESTIONNAIRE}>
-      </div>
-      <div data-expiration-document data-id="expiration-${fichierId}">${champExpiration(`expiration-${fichierId}`, "")}</div>
+      <ol class="etapes-question">
+        ${etape(1, "Quel document ?", `<div class="field"><label for="${typeId}">Type de document</label><select id="${typeId}" name="type" data-type-document ${SANS_GESTIONNAIRE}>${optionsTypesDocument(d.type)}</select></div>
+        <div class="field" data-precision${d.type === "autre" ? "" : " hidden"}>
+          <label for="${precisionId}">Quel est ce document ?</label>
+          <input id="${precisionId}" name="precision" maxlength="120" value="${echapper(d.precision)}" placeholder="Carte d’autobus, lettre d’employeur, jugement…" ${SANS_GESTIONNAIRE}>
+        </div>`)}
+        ${etape(2, titre ? `Ajouter : ${echapper(titre)}` : "Ajouter le fichier", `<p class="meta">${tu("Choisis un fichier sur cet appareil, ou scanne le document avec ton téléphone.", "Choisissez un fichier sur cet appareil, ou scannez le document avec votre téléphone.")}</p>${champFichier(fichierId, { scan: true })}`)}
+        ${etape(3, "Vérifier et déposer", `<dl class="depot-recap" data-depot-recap><dt>Document</dt><dd data-recap-titre>${echapper(titre)}</dd><dt>Ajouté</dt><dd data-recap-source>${scanPret ? (identiteUi.verso ? "Numérisé avec le téléphone : recto et verso" : "Numérisé avec le téléphone") : ""}</dd><dt>Nom du fichier</dt><dd data-recap-fichier>${scanPret ? echapper(nomNumerisation(titre, momentCycle().date)) : ""}</dd></dl>
+        <div data-expiration-document data-id="expiration-${fichierId}">${champExpiration(`expiration-${fichierId}`, d.type)}</div>`)}
+      </ol>
       <span class="field-error" id="${erreurId}" hidden></span>
-      <div class="actions"><button class="btn primary" type="submit">Déposer le document</button></div>
+      <div class="actions"><button type="button" class="btn" data-depot-retour${e === 1 ? " hidden" : ""}>Retour</button><button type="button" class="btn primary" data-depot-suivant${e === 3 ? " hidden" : ""}>Continuer</button><button class="btn primary" type="submit"${e === 3 ? "" : " hidden"}>Déposer le document</button></div>
     </form>`;
 }
 
@@ -1399,8 +1491,8 @@ function vueDocumentsMembre(personne) {
       ${groupes || `<p class="empty-state">Pas encore de document.</p>`}
     </section>`;
   // Un seul point d’entrée : « Ajouter un document ». Le partage d’un dépôt se règle dans Accès, pas ici.
-  const identiteOuverte = identiteUi.pour === "membre" && (identiteUi.ouvert || identiteUi.pret);
-  const secondaire = `<details class="panel replie" id="depot-replie"${identiteOuverte ? " open" : ""}><summary><span class="ajout-titre"><svg class="icone-ajout" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>Ajouter un document</span></summary><div class="replie-corps">${formulaireDepot("membre")}</div></details>`;
+  const identiteOuverte = (identiteUi.pour === "membre" && (identiteUi.ouvert || identiteUi.pret)) || depotCourant().etape > 1;
+  const secondaire = `<details class="panel replie" id="depot-replie"${identiteOuverte ? " open" : ""}><summary><span class="ajout-titre"><svg class="icone-ajout" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>Ajouter un document ou une pièce d’identité</span></summary><div class="replie-corps">${formulaireDepot("membre")}</div></details>`;
   // Une colonne (téléphone) : « Ajouter un document » passe en haut, au lieu de finir sous toute la liste.
   return pageDuo("coffre-page duo-dessus", principal, secondaire);
 }
@@ -4722,7 +4814,16 @@ document.addEventListener("click", (event) => {
   const resume = event.target.closest?.("#depot-replie > summary");
   // Le clic arrive avant le changement : ouvert maintenant, donc on replie.
   if (!resume?.parentElement.open) return;
-  if (!identiteUi.ouvert || identiteUi.etape !== 0) return;
+  // Replié : la prochaine ouverture repart de « Quel document ? ».
+  const enCours = depotCourant().etape > 1;
+  depotUi = DEPOT_VIDE();
+  if (!identiteUi.ouvert || identiteUi.etape !== 0) {
+    if (enCours) setTimeout(() => {
+      afficher();
+      document.querySelector("#depot-replie > summary")?.focus();
+    }, 0);
+    return;
+  }
   identiteUi = { ...SCAN_VIDE(), jeton: identiteUi.jeton };
   // Après le repli : le formulaire retrouve « Scanner avec mon téléphone » au lieu du vieux code.
   setTimeout(() => {
@@ -5748,8 +5849,11 @@ function gererClicInterface(event) {
     // La numérisation devient le fichier du formulaire : la personne choisit ensuite le type.
     const { pour, vous } = identiteUi;
     identiteUi = { ...SCAN_VIDE(), jeton: identiteUi.jeton, recto: identiteUi.recto, verso: identiteUi.verso, pret: true, pour, vous };
-    afficher({ focus: vous ? "type-document-intervenant" : "type-document" });
-    const suite = vous ? "Choisissez le type du document." : "Choisis le type du document.";
+    // Le type est déjà choisi (étape 1) : on passe à « Vérifier et déposer ».
+    if (depotCourant().etape === 2) depotUi = { ...depotUi, etape: 3 };
+    afficher();
+    document.querySelector('[data-etape-depot="3"]:not([hidden]) .etape-titre')?.focus();
+    const suite = vous ? "Vérifiez, puis déposez." : "Vérifie, puis dépose.";
     toast(direct ? `Photo prête. ${suite}` : `Numérisation reçue. Jeton détruit. ${suite}`);
     return true;
   }
@@ -6297,6 +6401,12 @@ function onClic(event) {
     ouvrirApercu(voir.dataset.personne || scenario.membreDemo, voir.dataset.voir);
     return;
   }
+  // « Ajouter un document » : une étape à la fois.
+  const etapeDepot = event.target.closest("[data-depot-etapes] [data-depot-suivant], [data-depot-etapes] [data-depot-retour]");
+  if (etapeDepot) {
+    changerEtapeDepot(etapeDepot.closest("form"), etapeDepot.hasAttribute("data-depot-suivant") ? 1 : -1);
+    return;
+  }
   // « Poser une question » : une étape à la fois, sans défilement.
   const etapeBouton = event.target.closest("[data-une-etape] [data-etape-suivante], [data-une-etape] [data-etape-retour]");
   if (etapeBouton) {
@@ -6826,6 +6936,7 @@ function onChangement(event) {
     return;
   }
   if (event.target.matches("[data-type-document]")) {
+    depotUi = { ...depotCourant(), pour: cleScanCourante(), adresse: location.hash, type: event.target.value };
     const bloc = event.target.form?.querySelector("[data-precision]");
     if (bloc) bloc.hidden = event.target.value !== "autre";
     const expiration = event.target.form?.querySelector("[data-expiration-document]");
@@ -6981,6 +7092,7 @@ async function deposerDocument(form, donnees, moment) {
       lu: false,
     });
   }
+  depotUi = DEPOT_VIDE();
   sauvegarder();
   if (intervenant) {
     afficher();

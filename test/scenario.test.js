@@ -124,7 +124,8 @@ test("un document déposé peut être partagé seulement si le consentement le p
   const garde = ajouterDocument(personnes, "mathieu", { type: "ramq", fichier: "carte.pdf", partage: false }, moment);
   assert.equal(garde.ok, true);
   assert.equal(trouverPersonne(personnes, "mathieu").documents[0].nom, "Carte d’assurance maladie (RAMQ)");
-  assert.equal(trouverPersonne(personnes, "mathieu").documents[0].fichier, "carte.pdf");
+  // Le nom suit le type et la date (plus le nom d’origine) ; l’extension reste.
+  assert.match(trouverPersonne(personnes, "mathieu").documents[0].fichier, /^carte-d-assurance-maladie-ramq-\d{4}-\d{2}-\d{2}\.pdf$/);
 });
 
 test("le dépôt accepte un type québécois, exige une précision pour Autre, et se voit des deux côtés", () => {
@@ -137,7 +138,7 @@ test("le dépôt accepte un type québécois, exige une précision pour Autre, e
   assert.equal(autre.ok, true);
   assert.equal(autre.document.nom, "Carte d’autobus");
   assert.equal(autre.document.categorie, "autre");
-  assert.equal(autre.document.fichier, "photo.jpg");
+  assert.match(autre.document.fichier, /^carte-d-autobus-\d{4}-\d{2}-\d{2}\.jpg$/);
   assert.equal(autre.document.deposePar, "membre");
   const parEquipe = ajouterDocument(personnes, "mathieu", { type: "logement", fichier: "bail.pdf", deposePar: "intervenant" }, moment);
   assert.equal(parEquipe.ok, true);
@@ -523,7 +524,7 @@ test("le report décale les textos et le renouvellement ne se prépare qu’une 
   assert.equal(evenementsAgenda(mathieu).some((evenement) => evenement.date === "2027-06-01"), true);
   const neutre = renduSpecimen(depose.document, mathieu);
   assert.match(neutre, /Déposé par la personne/);
-  assert.match(neutre, /bail\.pdf/);
+  assert.match(neutre, /bail-ou-lettre-de-logement-\d{4}-\d{2}-\d{2}\.pdf/);
   assert.doesNotMatch(neutre, /sceau|Le secrétariat fictif/);
 });
 
@@ -658,4 +659,15 @@ test("une numérisation porte un nom de fichier clair : le type et la date", asy
   const r = ajouterDocument(personnes, scenario.membreDemo, { type: "ramq", numerise: true, image: "data:image/jpeg;base64,aaaa" }, { date: "2026-12-13", heure: "10 h 00" });
   assert.equal(r.ok, true);
   assert.equal(r.document.fichier, "carte-d-assurance-maladie-ramq-2026-12-13.jpg");
+});
+
+test("un fichier choisi prend aussi le nom du type, avec son extension", async () => {
+  const { nomDocumentDepose, ajouterDocument } = await import("../js/store.js");
+  assert.equal(nomDocumentDepose("Certificat de naissance", "2026-12-13", "IMG_4032.HEIC"), "certificat-de-naissance-2026-12-13.heic");
+  assert.equal(nomDocumentDepose("Bail ou lettre de logement", "2026-12-13", "scan sans extension"), "bail-ou-lettre-de-logement-2026-12-13");
+  assert.equal(nomDocumentDepose("Avis", "2026-12-13", ""), "avis-2026-12-13.jpg");
+  const personnes = personnesInitiales(scenario);
+  const r = ajouterDocument(personnes, scenario.membreDemo, { type: "autre", precision: "Carte d’autobus", fichier: "photo.PDF" }, { date: "2026-12-13", heure: "10 h 00" });
+  assert.equal(r.ok, true);
+  assert.equal(r.document.fichier, "carte-d-autobus-2026-12-13.pdf");
 });

@@ -121,6 +121,14 @@ try {
   await ordi.waitForSelector("#coffre-form button[type=submit]");
   await ordi.locator("#coffre-form button[type=submit]").click();
   await ordi.locator("#depot-replie > summary").click();
+  // « Ajouter un document » par étapes : le type d’abord.
+  verifier(/Étape 1 sur 3/.test(await ordi.locator("#depot-document .assistant-progression").innerText()) && !(await ordi.locator("#depot-document [data-ouvrir-identite]").isVisible()), "étape 1 : « Quel document ? », pas encore de fichier");
+  await ordi.locator("#depot-document [data-depot-suivant]").click();
+  verifier(/type de document/.test(await ordi.locator("#erreur-document").innerText()), "sans type : on reste à l’étape 1");
+  verifier(await ordi.locator("#type-document optgroup").first().getAttribute("label") === "Pièces d’identité", "les pièces d’identité d’abord dans la liste");
+  await ordi.selectOption("#type-document", "ramq");
+  await ordi.locator("#depot-document [data-depot-suivant]").click();
+  verifier(/Ajouter : Carte d’assurance maladie \(RAMQ\)/.test(await ordi.locator("[data-etape-depot='2'] .etape-titre").innerText()), "étape 2 : le fichier, avec le type rappelé");
   await ordi.locator("#depot-document [data-ouvrir-identite]").click();
   await ordi.waitForSelector("[data-adresse]");
   const lien = await ordi.locator("[data-adresse]").getAttribute("data-adresse");
@@ -228,9 +236,11 @@ try {
   // Le minuteur repeint à son rythme : on attend son passage (instable sinon, vu en local).
   await ordi.waitForFunction(() => (document.documentElement.dataset.sessionPause || "") === "", null, { timeout: 5000 }).catch(() => {});
   verifier(await ordi.evaluate(() => document.documentElement.dataset.sessionPause || "") === "", "photo reçue (Transfert) : la session n’est plus en pause");
-  // Sans cliquer « Confirmer le transfert » : déposer suffit.
+  // Sans cliquer « Confirmer le transfert » : Continuer suffit.
   const avant = await ordi.locator(".doc-ligne").count();
-  await ordi.selectOption("#type-document", "ramq");
+  verifier(await ordi.locator("#type-document").inputValue() === "ramq", "le type choisi tient pendant la numérisation");
+  await ordi.locator("#depot-document [data-depot-suivant]").click();
+  verifier(/carte-d-assurance-maladie-ramq-\d{4}-\d{2}-\d{2}\.jpg/.test(await ordi.locator("[data-recap-fichier]").innerText()), "étape 3 : le nom du fichier final suit le type");
   // RAMQ : l’expiration se choisit au mois et à l’année ; l’année d’un coup dans le calendrier.
   const champMois = ordi.locator("[data-expiration-document] input");
   verifier(await champMois.getAttribute("placeholder") === "AAAA-MM", "RAMQ : expiration en mois et année (AAAA-MM)");
@@ -269,9 +279,27 @@ try {
   await ordi.locator(".doc-ligne").first().locator(".doc-details > summary").click();
   verifier(/Copie remise à Refuge du test \(demande d’hébergement\)/.test(await ordi.locator(".doc-ligne").first().locator(".doc-details").evaluate((d) => d.textContent)), "l’historique du document note la copie remise");
 
+  // Un fichier choisi sur l’ordinateur : il prend aussi le nom du type (plus de « IMG_4032.PNG »).
+  if (!(await ordi.locator("#depot-replie").evaluate((d) => d.open))) await ordi.locator("#depot-replie > summary").click();
+  verifier(/Étape 1 sur 3/.test(await ordi.locator("#depot-document .assistant-progression").innerText()), "après un dépôt, on repart de l’étape 1");
+  await ordi.selectOption("#type-document", "naissance");
+  await ordi.locator("#depot-document [data-depot-suivant]").click();
+  await ordi.locator("#depot-document [data-depot-suivant]").click();
+  verifier(/Choisis un fichier/.test(await ordi.locator("#erreur-document").innerText()), "sans fichier : on reste à l’étape 2");
+  await ordi.locator("#fichier-membre").setInputFiles({ name: "IMG_4032.PNG", mimeType: "image/png", buffer: Buffer.from(images.net, "base64") });
+  await ordi.locator("#depot-document [data-depot-suivant]").click();
+  verifier(/^certificat-de-naissance-\d{4}-\d{2}-\d{2}\.png$/.test(await ordi.locator("[data-recap-fichier]").innerText()), "fichier choisi : renommé selon le type, extension gardée");
+  verifier(!(await ordi.locator("[data-expiration-document] input").count()), "certificat de naissance : aucune expiration demandée");
+  const avantFichier = await ordi.locator(".doc-ligne").count();
+  await ordi.locator("#depot-document button[type=submit]").click();
+  await ordi.waitForFunction((n) => document.querySelectorAll(".doc-ligne").length === n + 1, avantFichier);
+  verifier(true, "le fichier choisi est déposé en trois étapes");
+
   // Pause de session : tant que le code QR est à l’écran seulement.
   await ordi.locator("#depot-replie > summary").click().catch(() => {});
   if (!(await ordi.locator("#depot-replie").evaluate((d) => d.open))) await ordi.locator("#depot-replie > summary").click();
+  await ordi.selectOption("#type-document", "permis");
+  await ordi.locator("#depot-document [data-depot-suivant]").click();
   await ordi.locator("#depot-document [data-ouvrir-identite]").click();
   await ordi.waitForFunction(() => document.documentElement.dataset.sessionPause === "numerisation", null, { timeout: 5000 });
   verifier(true, "code QR à l’écran : la session est en pause");
@@ -280,6 +308,9 @@ try {
   verifier(await ordi.evaluate(() => document.documentElement.dataset.sessionPause) === "", "« Ajouter un document » replié : plus de pause");
   await ordi.locator("#depot-replie > summary").click();
   verifier(!(await ordi.locator("#identite").count()), "replier ferme le code : il ne se rouvre pas tout seul");
+  verifier(/Étape 1 sur 3/.test(await ordi.locator("#depot-document .assistant-progression").innerText()), "replier puis rouvrir : on repart de « Quel document ? »");
+  await ordi.selectOption("#type-document", "permis");
+  await ordi.locator("#depot-document [data-depot-suivant]").click();
   await ordi.locator("#depot-document [data-ouvrir-identite]").click();
   await ordi.waitForFunction(() => document.documentElement.dataset.sessionPause === "numerisation", null, { timeout: 5000 });
   await ordi.evaluate(() => { location.hash = "#/membre/accueil"; });
@@ -300,6 +331,8 @@ try {
   await ordi2.waitForSelector("#coffre-form button[type=submit]");
   await ordi2.locator("#coffre-form button[type=submit]").click();
   await ordi2.locator("#depot-replie > summary").click();
+  await ordi2.selectOption("#type-document", "ramq");
+  await ordi2.locator("#depot-document [data-depot-suivant]").click();
   await ordi2.locator("#depot-document [data-ouvrir-identite]").click();
   await ordi2.waitForSelector("[data-adresse]");
   const ancien = await ordi2.locator("[data-adresse]").getAttribute("data-adresse");
