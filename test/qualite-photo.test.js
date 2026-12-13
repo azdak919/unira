@@ -38,13 +38,44 @@ test("trop sombre, reflet, trop petite : un conseil par problème", () => {
   assert.equal(avis.lignes.length, 2);
 });
 
-test("seuils : le flou suit la pratique courante (variance du laplacien, ~100)", () => {
-  assert.equal(SEUILS_QUALITE.nettete, 100);
-  assert.deepEqual(problemesQualite({ cote: 2000, nettete: 99, luminosite: 128, reflet: 0 }), ["flou"]);
-  assert.deepEqual(problemesQualite({ cote: 2000, nettete: 101, luminosite: 128, reflet: 0 }), []);
+test("seuils : flou à 200 (variance du laplacien, fourchette courante 100–200, calibrée sur les spécimens)", () => {
+  assert.equal(SEUILS_QUALITE.nettete, 200);
+  assert.deepEqual(problemesQualite({ cote: 2000, nettete: 199, luminosite: 128, mediane: 128, reflet: 0 }), ["flou"]);
+  assert.deepEqual(problemesQualite({ cote: 2000, nettete: 201, luminosite: 128, mediane: 128, reflet: 0 }), []);
+});
+
+test("une lettre sur papier blanc n’est pas un reflet ; une tache brûlée sur une carte, oui", () => {
+  const lettre = (x, y) => (y % 8 === 0 && x % 4 !== 0 ? 30 : 255);
+  assert.ok(!mesurerQualite(image(64, 40, lettre), grande).problemes.includes("reflet"));
+  const carte = (x, y) => (x < 20 && y < 20 ? 255 : texteNet(x, y));
+  assert.ok(mesurerQualite(image(64, 40, carte), grande).problemes.includes("reflet"));
+});
+
+test("un léger flou passe, un flou qui rend le texte illisible est signalé", () => {
+  const net = image(96, 60, texteNet);
+  const flouter = (src, r) => {
+    const { width: l, height: h, data } = src;
+    return image(l, h, (x, y) => {
+      let t = 0; let n = 0;
+      for (let dy = -r; dy <= r; dy += 1) for (let dx = -r; dx <= r; dx += 1) {
+        const xx = Math.min(l - 1, Math.max(0, x + dx)); const yy = Math.min(h - 1, Math.max(0, y + dy));
+        t += data[(yy * l + xx) * 4]; n += 1;
+      }
+      return t / n;
+    });
+  };
+  assert.ok(!mesurerQualite(net, grande).problemes.includes("flou"));
+  assert.ok(mesurerQualite(flouter(net, 3), grande).problemes.includes("flou"));
 });
 
 test("une feuille blanche bien exposée n’est pas jugée trop claire", () => {
   const papier = (x, y) => ((Math.floor(x / 3) + Math.floor(y / 5)) % 2 ? 120 : 240);
   assert.deepEqual(mesurerQualite(image(64, 40, papier), grande).problemes, []);
+});
+
+test("les conseils se vouvoient côté intervenant", () => {
+  const tu = avisQualite(["flou"]).lignes[0];
+  const vous = avisQualite(["flou"], { vous: true }).lignes[0];
+  assert.match(tu, /tiens le téléphone/);
+  assert.match(vous, /tenez le téléphone/);
 });

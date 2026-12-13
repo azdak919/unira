@@ -496,7 +496,9 @@ let focusDiffere = "";
 // coffreOuvert vaut "", "membre" ou "intervenant" : le côté qui l’a ouvert.
 let coffreOuvert = "";
 // Numérisation par téléphone : l’état de la capture, puis `pret` quand elle sert de fichier au dépôt.
-const SCAN_VIDE = () => ({ ouvert: false, etape: 0, jeton: null, recto: "", verso: "", qualite: {}, pret: false });
+// `pour` lie la numérisation à un seul dépôt : « membre », ou « intervenant:<usager> ». Une numérisation
+// faite pour un usager n’apparaît jamais dans le dossier d’un autre.
+const SCAN_VIDE = () => ({ ouvert: false, etape: 0, jeton: null, recto: "", verso: "", qualite: {}, pret: false, pour: "", vous: false });
 let identiteUi = SCAN_VIDE();
 let pdfEtat = { doc: null, page: 1, zoom: 1.15, url: "" };
 let canevasSignature = null;
@@ -1281,11 +1283,17 @@ function surTelephone() {
   return Boolean(window.matchMedia?.("(pointer: coarse)").matches);
 }
 
+/** À quel dépôt appartient une numérisation commencée ici. */
+function cleScanCourante() {
+  return lireRoute().role === "membre" ? "membre" : `intervenant:${usagerActif()?.id || ""}`;
+}
+
 function champFichier(id, { scan = false } = {}) {
   // Deux façons d’ajouter, en haut : un fichier de cet appareil, ou une numérisation par le téléphone.
-  const pret = scan && identiteUi.pret && identiteUi.recto;
+  const mien = scan && identiteUi.pour === cleScanCourante();
+  const pret = mien && identiteUi.pret && identiteUi.recto;
   const libelleScan = surTelephone() ? "Prendre une photo" : "Scanner avec mon téléphone";
-  const boutonScan = scan && !identiteUi.ouvert
+  const boutonScan = scan && !(mien && identiteUi.ouvert)
     ? `<button type="button" class="btn" data-ouvrir-identite>${pret ? "Numériser de nouveau" : libelleScan}</button>`
     : "";
   const nom = pret
@@ -1294,7 +1302,7 @@ function champFichier(id, { scan = false } = {}) {
   const apercu = pret
     ? `<div class="identite-apercus depot-scan-apercu"><img src="${identiteUi.recto}" alt="Numérisation, recto">${identiteUi.verso ? `<img src="${identiteUi.verso}" alt="Numérisation, verso">` : ""}</div>`
     : "";
-  const capture = scan ? htmlIdentite(identiteUi, Date.now()) : "";
+  const capture = mien ? htmlIdentite(identiteUi, Date.now()) : "";
   return `<div class="field">
     <span id="etiquette-${id}">Fichier</span>
     <div class="choix-fichier">
@@ -1319,7 +1327,7 @@ function formulaireDepot(role) {
   return `<form class="panel" id="depot-document" data-action="${action}" novalidate ${SANS_GESTIONNAIRE}>
       <h2>${membre ? "Déposer un document" : "Déposer dans sa banque de documents"}</h2>
       ${choixPersonne}
-      ${champFichier(fichierId, { scan: membre })}
+      ${champFichier(fichierId, { scan: true })}
       <div class="field"><label for="${typeId}">Type de document</label><select id="${typeId}" name="type" data-type-document ${SANS_GESTIONNAIRE}>${optionsTypesDocument()}</select></div>
       <div class="field" data-precision hidden>
         <label for="${precisionId}">Quel est ce document ?</label>
@@ -1354,7 +1362,7 @@ function vueDocumentsMembre(personne) {
       ${groupes || `<p class="empty-state">Pas encore de document.</p>`}
     </section>`;
   // Un seul point d’entrée : « Ajouter un document ». Le partage d’un dépôt se règle dans Accès, pas ici.
-  const identiteOuverte = identiteUi.ouvert || identiteUi.pret;
+  const identiteOuverte = identiteUi.pour === "membre" && (identiteUi.ouvert || identiteUi.pret);
   const secondaire = `<details class="panel replie" id="depot-replie"${identiteOuverte ? " open" : ""}><summary><span class="ajout-titre"><svg class="icone-ajout" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>Ajouter un document</span></summary><div class="replie-corps">${formulaireDepot("membre")}</div></details>`;
   // Une colonne (téléphone) : « Ajouter un document » passe en haut, au lieu de finir sous toute la liste.
   return pageDuo("coffre-page duo-dessus", principal, secondaire);
@@ -2370,7 +2378,7 @@ function vueDocumentsIntervenant(cible) {
     const personne = trouverPersonne(personnes, id);
     return personne ? nomComplet(personne) : "";
   })}
-    ${formulaireDepot("intervenant")}
+    ${compteModifiable(cible) ? formulaireDepot("intervenant") : `<p class="notice">Compte archivé : lecture seule. Le dépôt reprend si le compte est restauré.</p>`}
     <div class="pile">${cartes.join("") || `<p class="empty-state">Aucun document.</p>`}</div>`;
 }
 
@@ -4571,7 +4579,7 @@ function poserFaceScan(image) {
   afficher({ focus: "identite" });
   analyserImage(image).then((resultat) => {
     if (!resultat || identiteUi[cle] !== image) return;
-    identiteUi.qualite[cle] = avisQualite(resultat.problemes);
+    identiteUi.qualite[cle] = avisQualite(resultat.problemes, { vous: identiteUi.vous });
     afficher({ focus: "identite" });
   });
 }
@@ -5515,12 +5523,14 @@ function gererClicInterface(event) {
     return true;
   }
   if (event.target.closest("[data-ouvrir-identite]")) {
+    const pour = cleScanCourante();
+    const vous = pour !== "membre";
     if (surTelephone()) {
-      identiteUi = { ...SCAN_VIDE(), ouvert: true, etape: 1, direct: true };
+      identiteUi = { ...SCAN_VIDE(), ouvert: true, etape: 1, direct: true, pour, vous };
       afficher({ focus: "identite" });
       return true;
     }
-    identiteUi = { ...SCAN_VIDE(), ouvert: true };
+    identiteUi = { ...SCAN_VIDE(), ouvert: true, pour, vous };
     assurerJeton();
     afficher({ focus: "identite" });
     return true;
@@ -5548,7 +5558,7 @@ function gererClicInterface(event) {
   }
   if (event.target.closest("[data-identite-retour]")) {
     // Prise directe : pas d’étape « code QR » avant le recto, Retour referme.
-    if (identiteUi.direct && identiteUi.etape <= 1) identiteUi = SCAN_VIDE();
+    if (identiteUi.direct && identiteUi.etape <= 1) identiteUi = { ...SCAN_VIDE(), jeton: identiteUi.jeton };
     else identiteUi.etape = Math.max(0, identiteUi.etape - 1);
     afficher({ focus: "identite" });
     return true;
@@ -5574,9 +5584,11 @@ function gererClicInterface(event) {
       return true;
     }
     // La numérisation devient le fichier du formulaire : la personne choisit ensuite le type.
-    identiteUi = { ...SCAN_VIDE(), jeton: identiteUi.jeton, recto: identiteUi.recto, verso: identiteUi.verso, pret: true };
-    afficher({ focus: "type-document" });
-    toast(direct ? "Photo prête. Choisis le type du document." : "Numérisation reçue. Jeton détruit. Choisis le type du document.");
+    const { pour, vous } = identiteUi;
+    identiteUi = { ...SCAN_VIDE(), jeton: identiteUi.jeton, recto: identiteUi.recto, verso: identiteUi.verso, pret: true, pour, vous };
+    afficher({ focus: vous ? "type-document-intervenant" : "type-document" });
+    const suite = vous ? "Choisissez le type du document." : "Choisis le type du document.";
+    toast(direct ? `Photo prête. ${suite}` : `Numérisation reçue. Jeton détruit. ${suite}`);
     return true;
   }
   const demande = event.target.closest("[data-demander-acces]");
@@ -6738,7 +6750,8 @@ async function deposerDocument(form, donnees, moment) {
   const intervenant = form.dataset.action === "document-intervenant";
   const personneId = intervenant ? String(donnees.get("personne") || "") : scenario.membreDemo;
   // Sans fichier choisi, la numérisation reçue du téléphone en tient lieu.
-  const scan = !intervenant && !fichier && identiteUi.pret && identiteUi.recto ? identiteUi : null;
+  const cle = intervenant ? `intervenant:${personneId}` : "membre";
+  const scan = !fichier && identiteUi.pret && identiteUi.recto && identiteUi.pour === cle ? identiteUi : null;
   const image = scan ? scan.recto : await lireImage(fichier);
   const resultat = ajouterDocument(personnes, personneId, {
     type: donnees.get("type"),
@@ -7068,7 +7081,9 @@ function onEnvoyer(event) {
   if (routeEnvoi.role === "intervenant") {
     const cibleId = String(donnees.get("personne") || (routeEnvoi.vue === "personnes" ? routeEnvoi.id || "" : ""));
     const cible = cibleId ? trouverPersonne(personnes, cibleId) : null;
-    if (cible && !compteModifiable(cible) && form.dataset.action !== "restaurer-compte") {
+    // Compte archivé : lecture seule. Ouvrir le coffre, c’est lire : ça reste permis.
+    const lecture = ["restaurer-compte", "coffre"].includes(form.dataset.action);
+    if (cible && !compteModifiable(cible) && !lecture) {
       toast("Compte archivé : lecture seule.");
       return;
     }
