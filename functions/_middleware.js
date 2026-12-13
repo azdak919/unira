@@ -190,6 +190,11 @@ export async function onRequest(contexte) {
     const reponse = await proteger(await next());
     // Icônes : rien de personnel. Un cache d’un jour laisse le navigateur garder le favicon (favoris).
     if (reponse.ok && estIcone(chemin)) reponse.headers.set("Cache-Control", "public, max-age=86400");
+    // Détecteur par apprentissage : 3,4 Mo dans un dossier versionné, téléchargés une seule fois.
+    if (reponse.ok && chemin.startsWith("/vendor/scanic-ml/0.2.0/")) reponse.headers.set("Cache-Control", "public, max-age=31536000, immutable");
+    if (estPageNumeriser(chemin) && reponse.headers.has("Content-Security-Policy")) {
+      reponse.headers.set("Content-Security-Policy", politiqueNumeriser(reponse.headers.get("Content-Security-Policy")));
+    }
     return reponse;
   }
 
@@ -263,6 +268,20 @@ function estPageSortie(chemin) {
     || chemin === "/numeriser" || chemin === "/numeriser/" || chemin === "/numeriser/index.html";
 }
 
+function estPageNumeriser(chemin) {
+  return chemin === "/numeriser" || chemin === "/numeriser/" || chemin === "/numeriser/index.html";
+}
+
+/*
+ * Page du téléphone seulement : le détecteur de coins par apprentissage (Scanic, moteur ONNX) compile
+ * du WebAssembly, ce que 'wasm-unsafe-eval' permet. Ce n’est pas 'unsafe-eval' : aucun texte ne
+ * devient du JavaScript. Le WebAssembly vient de 'self' comme les scripts. Le reste du site garde
+ * script-src 'self' sans exception.
+ */
+export function politiqueNumeriser(csp) {
+  return String(csp).replace(/(^|;\s*)script-src 'self'/, "$1script-src 'self' 'wasm-unsafe-eval'");
+}
+
 function estIcone(chemin) {
   return chemin === "/favicon.ico" || chemin === "/favicon.svg" || /^\/icones\/[a-z0-9.-]+\.png$/i.test(chemin);
 }
@@ -281,8 +300,9 @@ function estActifPublic(chemin) {
   if (chemin === "/js/bibliotheques.js") return true;
   // Page /numeriser : son script et la mesure de qualité des photos. Aucune donnée.
   if (chemin === "/js/numeriser.js" || chemin === "/js/qualite-photo.js" || chemin === "/js/relais-chiffre.js") return true;
-  // Recadrage automatique sur le téléphone (Scanic, MIT). Code seulement.
-  if (chemin === "/vendor/scanic/scanic.js") return true;
+  // Recadrage automatique sur le téléphone (Scanic, MIT) et son détecteur par apprentissage (modèle et
+  // moteur ONNX, hébergés ici plutôt que sur le CDN par défaut). Code et poids du modèle seulement.
+  if (/^\/vendor\/scanic\/[a-z0-9.-]+$/i.test(chemin) || /^\/vendor\/scanic-ml\/0\.2\.0\/[a-z0-9._-]+$/i.test(chemin)) return true;
   if (/^\/vendor\/altcha\/[a-z0-9.-]+$/i.test(chemin)) return true;
   if (/^\/vendor\/material-web\/[a-z0-9.-]+$/i.test(chemin)) return true;
   if (/^\/fonts\/[a-z0-9.-]+$/i.test(chemin)) return true;

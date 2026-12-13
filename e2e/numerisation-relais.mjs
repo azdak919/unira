@@ -4,8 +4,8 @@
    QR (un lien vers /numeriser), le téléphone prend la photo, reçoit l’avis de qualité et l’envoie
    chiffrée ; l’ordinateur la reçoit, la déchiffre et la dépose. Le serveur est le vrai relais
    (functions/lib/numerisation.js) sur une base en mémoire. Il ne doit jamais voir l’image en clair.
-   La page du téléphone est servie avec la politique de sécurité du site (sans WebAssembly permis) :
-   le recadrage automatique (Scanic) doit y fonctionner quand même.
+   La page du téléphone est servie avec sa politique de sécurité réelle (WebAssembly permis, rien
+   d’autre) : le détecteur par apprentissage doit s’y charger depuis Unira, sans CDN.
    Nécessite playwright. Usage : node e2e/numerisation-relais.mjs */
 
 import { createServer } from "node:http";
@@ -16,9 +16,9 @@ import { fileURLToPath } from "node:url";
 import { traiterDepotNumerisation, traiterNumerisation } from "../functions/lib/numerisation.js";
 
 const RACINE = fileURLToPath(new URL("..", import.meta.url));
-// La CSP réelle des pages publiques (functions/_middleware.js) ; Scanic doit s’en contenter.
-const CSP = "script-src 'self'; default-src 'none'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob:; media-src 'self' data: blob:; connect-src 'self'; form-action 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'";
-const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".mjs": "text/javascript", ".css": "text/css", ".json": "application/json", ".svg": "image/svg+xml", ".png": "image/png", ".woff2": "font/woff2" };
+// La CSP réelle de /numeriser (functions/_middleware.js, politiqueNumeriser) ; Scanic doit s’en contenter.
+const CSP = "script-src 'self' 'wasm-unsafe-eval'; default-src 'none'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob:; media-src 'self' data: blob:; connect-src 'self'; form-action 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'";
+const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".mjs": "text/javascript", ".css": "text/css", ".json": "application/json", ".svg": "image/svg+xml", ".png": "image/png", ".woff2": "font/woff2", ".wasm": "application/wasm" };
 
 let moteur;
 for (const paquet of ["playwright", "playwright-core"]) {
@@ -68,7 +68,7 @@ const serveur = createServer(async (req, res) => {
   if (rel.endsWith("/")) rel += "index.html";
   const cible = normalize(join(RACINE, rel));
   if (!cible.startsWith(normalize(RACINE)) || !existsSync(cible)) { res.writeHead(404); return res.end("introuvable"); }
-  const publique = rel.startsWith("/numeriser") || rel.startsWith("/vendor/scanic/") || ["/js/numeriser.js", "/js/relais-chiffre.js", "/js/qualite-photo.js"].includes(rel);
+  const publique = rel.startsWith("/numeriser") || rel.startsWith("/vendor/scanic/") || rel.startsWith("/vendor/scanic-ml/") || ["/js/numeriser.js", "/js/relais-chiffre.js", "/js/qualite-photo.js"].includes(rel);
   res.writeHead(200, { "content-type": TYPES[extname(cible)] || "application/octet-stream", ...(publique ? { "content-security-policy": CSP } : {}) });
   res.end(readFileSync(cible));
 });
@@ -165,6 +165,8 @@ try {
 
   const telephone = await (await navigateur.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })).newPage();
   telephone.on("pageerror", (e) => erreurs.push(`téléphone : ${e}`));
+  // Le détecteur par apprentissage doit fonctionner sous la vraie CSP : aucune violation tolérée.
+  telephone.on("console", (m) => { if (/Content Security Policy|wasm|onnx/i.test(m.text())) erreurs.push(`téléphone (console) : ${m.text()}`); });
   await telephone.goto(lien.replace(/^https?:\/\/[^/]+/, ORIGINE));
   await telephone.waitForSelector("#photo");
   verifier(await telephone.locator("#photo").getAttribute("capture") === "environment", "le téléphone ouvre l’appareil photo arrière");
@@ -185,6 +187,12 @@ try {
   });
   verifier(recadre.l > recadre.h && recadre.l >= 800 && recadre.l < 1000, `carte recadrée au format carte (${recadre.l}×${recadre.h})`);
   verifier(recadre.dedans, "l’aperçu montre toute la photo, sans la couper");
+  await telephone.waitForFunction(() => ["pret", "echec"].includes(document.documentElement.dataset.apprentissage), null, { timeout: 30000 }).catch(() => {});
+  const ml = await telephone.evaluate(() => ({ ...document.documentElement.dataset }));
+  verifier(ml.apprentissage === "pret", `détecteur par apprentissage chargé sous la CSP de la page (${ml.apprentissage})`);
+  console.log(`   (carte sur clavier trouvée par le détecteur ${ml.detecteur})`);
+  const modele = await telephone.evaluate(async () => (await fetch("/vendor/scanic-ml/0.2.0/doccornernet_lean.ort", { method: "HEAD" })).ok);
+  verifier(modele, "le modèle est servi par Unira (aucun CDN)");
   await telephone.locator("#bascule").click();
   verifier(await telephone.evaluate(() => document.querySelector(".cadre img").naturalHeight) === 1600, "« Voir la photo entière » revient à la photo d’origine");
   await telephone.locator("#bascule").click();

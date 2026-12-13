@@ -13,11 +13,53 @@ const etat = { face: "recto", recto: "", verso: "", avis: {}, entiere: {}, recad
 
 /*
  * Recadrage automatique : Scanic (MIT, vendor/scanic) trouve les quatre coins du document et le
- * redresse. Chargé à la demande, sur ce téléphone seulement ; aucun appel réseau (le détecteur
- * « ml », qui irait chercher un modèle ailleurs, n’est pas utilisé). Sans WebAssembly (CSP), il
- * passe en JavaScript. Si la détection est douteuse, la photo reste entière.
+ * redresse, sur ce téléphone seulement. Deux détecteurs :
+ * - par apprentissage d’abord (réseau DocCornerNet, moteur ONNX minimal ; vendor/scanic-ml, hébergés
+ *   ici et non sur le CDN par défaut) : il trouve les coins d’une carte tenue à la main sur un fond
+ *   chargé, là où le détecteur classique s’accrochait au clavier ou à la zone de signature ;
+ * - classique (bords et contours) en secours, si le modèle n’est pas encore chargé ou doute.
+ * L’image n’est envoyée nulle part pour la détection. Si rien n’est sûr, la photo reste entière.
  */
 let scanic;
+const ML = { assetBaseUrl: "/vendor/scanic-ml/0.2.0/", numThreads: 1, modelFetchTimeoutMs: 30000 };
+// Probabilité « un document est là » exigée du modèle (sa valeur par défaut).
+const SCORE_ML = 0.5;
+const apprentissage = { etat: "", promesse: null };
+
+/** Charge une fois le modèle (3,4 Mo, puis en cache) ; l’état est lisible sur <html data-apprentissage>. */
+function chargerApprentissage() {
+  apprentissage.promesse ||= (async () => {
+    apprentissage.etat = "chargement";
+    document.documentElement.dataset.apprentissage = "chargement";
+    try {
+      scanic ||= import("/vendor/scanic/scanic.js");
+      await scanic;
+      const { initializeMl } = await import("/vendor/scanic/scanic-mlDetector.js");
+      await initializeMl(ML);
+      apprentissage.etat = "pret";
+    } catch {
+      apprentissage.etat = "echec";
+    }
+    document.documentElement.dataset.apprentissage = apprentissage.etat;
+  })();
+  return apprentissage.promesse;
+}
+
+/** Les coins selon le modèle, ou null s’il n’est pas prêt, doute, ou voit une forme impossible. */
+async function detecterApprentissage(source) {
+  if (apprentissage.etat !== "pret") return null;
+  try {
+    const { scanDocument } = await scanic;
+    const r = await scanDocument(source, { detector: "ml", mode: "detect", ml: ML });
+    const ok = r?.success && (r.score ?? r.confidence ?? 0) >= SCORE_ML && quadPlausible(r.corners) && allongement(r.corners) <= ALLONGEMENT_MAX;
+    return ok ? r.corners : null;
+  } catch {
+    return null;
+  }
+}
+
+const noterDetecteur = (nom) => { document.documentElement.dataset.detecteur = nom; };
+
 async function recadrer(image) {
   try {
     scanic ||= import("/vendor/scanic/scanic.js");
@@ -25,14 +67,20 @@ async function recadrer(image) {
     const img = new Image();
     img.src = image;
     await img.decode();
-    // Deux échelles : la plus fine voit mieux les bords d’une carte posée sur un fond chargé ; on garde
-    // la détection la plus sûre.
-    // Trois échelles ; on garde le document entier (la plus grande forme plausible), pas le rectangle
-    // le plus « sûr », qui peut être une zone encadrée à l’intérieur de la carte.
-    const essais = [];
-    for (const maxProcessingDimension of [400, 800, 1200]) essais.push(await scanDocument(img, { mode: "detect", maxProcessingDimension }));
-    const meilleur = choisirDocument(essais);
-    if (!meilleur?.corners) return "";
+    // Le modèle, s’il se charge à temps (8 s au plus pour une photo) ; sinon le détecteur classique.
+    await Promise.race([chargerApprentissage(), new Promise((ok) => { setTimeout(ok, 8000); })]);
+    let coins = await detecterApprentissage(img);
+    if (coins) noterDetecteur("apprentissage");
+    else {
+      // Classique : trois échelles ; on garde le document entier (la plus grande forme plausible),
+      // pas le rectangle le plus « sûr », qui peut être une zone encadrée à l’intérieur de la carte.
+      const essais = [];
+      for (const maxProcessingDimension of [400, 800, 1200]) essais.push(await scanDocument(img, { mode: "detect", maxProcessingDimension }));
+      coins = choisirDocument(essais)?.corners || null;
+      if (coins) noterDetecteur("classique");
+    }
+    if (!coins) return "";
+    const meilleur = { corners: coins };
     // Une marge autour du document (4 % de chaque côté) : on est sûr d’avoir les bords au complet,
     // même si la détection les rase.
     const resultat = await extractDocument(img, elargir(meilleur.corners, 0.04, img.naturalWidth, img.naturalHeight), { output: "canvas" });
@@ -73,6 +121,7 @@ async function ouvrirCamera() {
   video.srcObject = direct.flux;
   await video.play().catch(() => {});
   ajusterVisee(video);
+  chargerApprentissage(); // en parallèle : le détecteur classique sert en attendant
   try {
     scanic ||= import("/vendor/scanic/scanic.js");
     const { Scanner } = await scanic;
@@ -133,11 +182,17 @@ async function boucler() {
   const video = document.getElementById("video");
   if (!etat.camera || !video || direct.pris) return;
   const debut = performance.now();
-  if (!document.hidden && video.videoWidth && direct.scanner) {
+  if (!document.hidden && video.videoWidth && (direct.scanner || apprentissage.etat === "pret")) {
     try {
-      const r = await direct.scanner.scan(video, { mode: "detect", minDetectionConfidence: 0.5, maxProcessingDimension: 640 });
-      // Seulement une forme de feuille ou de carte ; le cadre affiché est la moyenne des dernières.
-      const brut = r?.success && r.isValid && quadPlausible(r.corners) && allongement(r.corners) <= ALLONGEMENT_MAX ? r.corners : null;
+      // Le modèle d’abord ; le détecteur classique s’il n’est pas prêt ou ne voit rien de sûr.
+      let brut = await detecterApprentissage(video);
+      if (brut) noterDetecteur("apprentissage");
+      else if (direct.scanner) {
+        const r = await direct.scanner.scan(video, { mode: "detect", minDetectionConfidence: 0.5, maxProcessingDimension: 640 });
+        // Seulement une forme de feuille ou de carte ; le cadre affiché est la moyenne des dernières.
+        brut = r?.success && r.isValid && quadPlausible(r.corners) && allongement(r.corners) <= ALLONGEMENT_MAX ? r.corners : null;
+        if (brut) noterDetecteur("classique");
+      }
       direct.stable = brut && deplacement(direct.coins, brut, video.videoWidth, video.videoHeight) < DIRECT.bouge ? direct.stable + 1 : 0;
       direct.coins = brut;
       direct.historique = brut ? [...direct.historique.slice(-2), brut] : [];
