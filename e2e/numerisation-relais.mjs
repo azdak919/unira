@@ -14,6 +14,7 @@ import { tmpdir } from "node:os";
 import { extname, join, normalize } from "node:path";
 import { fileURLToPath } from "node:url";
 import { traiterDepotNumerisation, traiterNumerisation } from "../functions/lib/numerisation.js";
+import { integrerPaquet, POLITIQUE_LECTEUR, politiqueApplication } from "../functions/_middleware.js";
 
 const RACINE = fileURLToPath(new URL("..", import.meta.url));
 // La CSP réelle de /numeriser (functions/_middleware.js, politiqueNumeriser) ; Scanic doit s’en contenter.
@@ -68,8 +69,16 @@ const serveur = createServer(async (req, res) => {
   if (rel.endsWith("/")) rel += "index.html";
   const cible = normalize(join(RACINE, rel));
   if (!cible.startsWith(normalize(RACINE)) || !existsSync(cible)) { res.writeHead(404); return res.end("introuvable"); }
-  const publique = rel.startsWith("/numeriser") || rel.startsWith("/vendor/scanic/") || rel.startsWith("/vendor/scanic-ml/") || ["/js/numeriser.js", "/js/relais-chiffre.js", "/js/qualite-photo.js", "/js/types-document.js"].includes(rel);
-  res.writeHead(200, { "content-type": TYPES[extname(cible)] || "application/octet-stream", ...(publique ? { "content-security-policy": CSP } : {}) });
+  const publique = rel.startsWith("/numeriser") || rel.startsWith("/vendor/scanic/") || rel.startsWith("/vendor/scanic-ml/") || rel.startsWith("/vendor/tesseract/") || ["/js/numeriser.js", "/js/relais-chiffre.js", "/js/qualite-photo.js", "/js/types-document.js", "/js/lecture-carte.js"].includes(rel);
+  // L’application comme sur le site : paquet intégré, CSP calculée sur la page servie (sans WebAssembly).
+  if (rel === "/index.html") {
+    const html = integrerPaquet(readFileSync(cible, "utf8"));
+    res.writeHead(200, { "content-type": TYPES[".html"], "content-security-policy": await politiqueApplication(html) });
+    return res.end(html);
+  }
+  // Le worker de lecture reçoit la même politique que sur le site (functions/_middleware.js).
+  const csp = rel === "/vendor/tesseract/7.0.0/worker.min.js" ? POLITIQUE_LECTEUR : CSP;
+  res.writeHead(200, { "content-type": TYPES[extname(cible)] || "application/octet-stream", ...(publique ? { "content-security-policy": csp } : {}) });
   res.end(readFileSync(cible));
 });
 await new Promise((ok) => serveur.listen(0, "127.0.0.1", ok));
@@ -365,6 +374,67 @@ try {
   await tel3.waitForFunction(() => /Code expiré/.test(document.querySelector("#etape h2")?.textContent || ""), null, { timeout: 5000 }).catch(() => {});
   verifier(/Code expiré/.test(await tel3.locator("#etape h2").innerText()) && !(await tel3.locator(".cadre img").count()), "dix minutes sans envoi : « Code expiré », la photo n’est plus à l’écran");
   await ordi2.close();
+
+  // Lecture de la date d’expiration sur le téléphone (Tesseract.js, sous la CSP réelle, worker compris) :
+  // la date seule revient à l’ordinateur et préremplit l’étape 3, à vérifier.
+  const ordi4 = await navigateur.newPage({ viewport: { width: 1440, height: 900 } });
+  ordi4.on("pageerror", (e) => erreurs.push(`ordinateur 4 : ${e}`));
+  await ordi4.goto(`${ORIGINE}/index.html#/membre/papiers/documents`);
+  await ordi4.waitForSelector("#coffre-form button[type=submit]");
+  await ordi4.locator("#coffre-form button[type=submit]").click();
+  await ordi4.locator("#depot-replie > summary").click();
+  await ordi4.selectOption("#type-document", "ramq");
+  await ordi4.locator("#depot-document [data-depot-suivant]").click();
+  await ordi4.locator("#depot-document [data-ouvrir-identite]").click();
+  await ordi4.waitForSelector("[data-adresse]");
+  const lienLecture = await ordi4.locator("[data-adresse]").getAttribute("data-adresse");
+  const carteTexte = await ordi4.evaluate(() => {
+    const toile = document.createElement("canvas");
+    toile.width = 1400; toile.height = 1000;
+    const c = toile.getContext("2d");
+    c.fillStyle = "#2b2d33"; c.fillRect(0, 0, 1400, 1000);
+    c.fillStyle = "#f6f3ec"; c.fillRect(150, 160, 1100, 690);
+    c.fillStyle = "#111"; c.font = "600 54px sans-serif";
+    c.fillText("ASSURANCE MALADIE", 210, 280);
+    c.font = "50px sans-serif";
+    c.fillText("NAISSANCE 1985 03 12", 210, 460);
+    c.fillText("EXPIRATION 2032 04", 210, 600);
+    return toile.toDataURL("image/png").split(",")[1];
+  });
+  const tel4 = await (await navigateur.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })).newPage();
+  tel4.on("pageerror", (e) => erreurs.push(`téléphone 4 : ${e}`));
+  const echecsLecture = [];
+  tel4.on("console", (m) => { if (m.type() === "error") echecsLecture.push(m.text()); });
+  await tel4.goto(lienLecture.replace(/^https?:\/\/[^/]+/, ORIGINE));
+  await tel4.locator("#photo").setInputFiles({ name: "carte.png", mimeType: "image/png", buffer: Buffer.from(carteTexte, "base64") });
+  await tel4.waitForFunction(() => /Expiration lue|non lue/.test(document.querySelector("#lecture-date")?.textContent || ""), null, { timeout: 90000 }).catch(() => {});
+  const luTel = await tel4.locator("#lecture-date").innerText().catch(() => "");
+  verifier(/avril 2032 \(2032-04\)/.test(luTel), `téléphone : « Expiration lue : avril 2032 (2032-04) » (${luTel || "rien"}${echecsLecture.length ? ` ; ${echecsLecture.slice(0, 2).join(" | ")}` : ""})`);
+  await tel4.locator("#continuer").click();
+  await tel4.locator("#sans-verso").click();
+  await tel4.waitForFunction(() => /C’est envoyé/.test(document.querySelector("#etape h2")?.textContent || ""), null, { timeout: 20000 });
+  await ordi4.waitForSelector("[data-identite-confirmer]", { timeout: 15000 });
+  await ordi4.locator("[data-identite-confirmer]").click();
+  await ordi4.waitForSelector("[data-etape-depot='3']:not([hidden])");
+  verifier(await ordi4.locator("[data-expiration-document] input").inputValue() === "2032-04" && await ordi4.locator(".lecture-carte:not([hidden])").count() === 1, "ordinateur : étape 3 préremplie avec 2032-04, « vérifie-la avant de déposer »");
+  // Image choisie sur l’ordinateur : lue dans l’application, sous sa CSP (sans 'wasm-unsafe-eval' : le
+  // moteur tourne dans son worker, qui a sa propre politique).
+  verifier(!/wasm-unsafe-eval/.test(await politiqueApplication(integrerPaquet(readFileSync(join(RACINE, "index.html"), "utf8")))), "la CSP de l’application reste sans WebAssembly");
+  await ordi4.locator("#depot-document button[type=submit]").click();
+  await ordi4.waitForSelector("#depot-document [data-etape-depot='1']:not([hidden])", { timeout: 15000 }).catch(async () => {
+    if (!(await ordi4.locator("#depot-replie").evaluate((d) => d.open))) await ordi4.locator("#depot-replie > summary").click();
+  });
+  if (!(await ordi4.locator("#depot-replie").evaluate((d) => d.open))) await ordi4.locator("#depot-replie > summary").click();
+  await ordi4.selectOption("#type-document", "ramq");
+  await ordi4.locator("#depot-document [data-depot-suivant]").click();
+  await ordi4.locator("#fichier-membre").setInputFiles({ name: "IMG_0001.PNG", mimeType: "image/png", buffer: Buffer.from(carteTexte, "base64") });
+  await ordi4.locator("#depot-document [data-depot-suivant]").click();
+  await ordi4.waitForFunction(() => /Date lue|non lue/.test(document.querySelector("[data-lecture-depot]")?.textContent || ""), null, { timeout: 90000 }).catch(() => {});
+  const luOrdi = await ordi4.locator("[data-lecture-depot]").innerText().catch(() => "");
+  verifier(/avril 2032 \(2032-04\)/.test(luOrdi) && await ordi4.locator("[data-expiration-document] input").inputValue() === "2032-04", `image choisie sur l’ordinateur : date lue dans l’application (${luOrdi || "rien"})`);
+  verifier(/Seule la date d’expiration est lue/.test(luOrdi), "la personne voit ce qui est lu, et ce qui ne l’est pas");
+  await tel4.close();
+  await ordi4.close();
 
   // Capture en direct : une fausse caméra (vidéo Y4M générée ici) filme une carte posée sur un fond
   // sombre. La page doit la trouver, conseiller, puis prendre la photo toute seule.

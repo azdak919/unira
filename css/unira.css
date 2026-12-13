@@ -5767,6 +5767,8 @@ html.dark .etapes-question > li::before { background: #e7b4d8; color: #1a1418; }
 .depot-recap { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 0.25rem 1rem; margin: 0; }
 .depot-recap dt { color: var(--muted-foreground); }
 .depot-recap dd { margin: 0; overflow-wrap: anywhere; }
+.lecture-carte { margin: 0; }
+.mention-lecture { display: block; margin-top: 0.25rem; }
 .billet-carte .meta { margin: 0.375rem 0 0; }
 
 /* Prolonger : écran assombri et flouté, mot de passe fictif déjà inscrit. */

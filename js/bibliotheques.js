@@ -45,4 +45,6 @@ export function chargerScriptClassique(chemin, nomGlobal = "") {
 export const chargerPdfjsClassique = () => chargerScriptClassique("../vendor/pdfjs/pdf-classique.js", "UniraPdfjs");
 export const chargerMaterialWebClassique = () => chargerScriptClassique("../vendor/material-web/material-web-classique.js").then(() => true, () => false);
 export const chargerAltchaClassique = () => chargerScriptClassique("../vendor/altcha/altcha-classique.js").then(() => true, () => false);
+// Lecture de la date d’expiration (Tesseract.js, Apache-2.0) : script classique, objet global « Tesseract ».
+export const chargerTesseractClassique = () => chargerScriptClassique("../vendor/tesseract/7.0.0/tesseract.min.js", "Tesseract");
 export const chargerMaplibreClassique = () => chargerScriptClassique("../vendor/maplibre-gl/maplibre-classique.js", "UniraMaplibre");
