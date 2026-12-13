@@ -257,6 +257,7 @@ import {
 } from "./sources-affichage.js";
 import { htmlReglageSources, htmlSourcesDocument } from "./sources-mention.js";
 import { analyserImage, avisQualite } from "./qualite-photo.js";
+import { adresseNumerisation, dechiffrer, empreinteJeton, genererCle } from "./relais-chiffre.js";
 import {
   ajusterApercu,
   ajusterDebordement,
@@ -498,7 +499,7 @@ let coffreOuvert = "";
 // Numérisation par téléphone : l’état de la capture, puis `pret` quand elle sert de fichier au dépôt.
 // `pour` lie la numérisation à un seul dépôt : « membre », ou « intervenant:<usager> ». Une numérisation
 // faite pour un usager n’apparaît jamais dans le dossier d’un autre.
-const SCAN_VIDE = () => ({ ouvert: false, etape: 0, jeton: null, recto: "", verso: "", qualite: {}, pret: false, pour: "", vous: false });
+const SCAN_VIDE = () => ({ ouvert: false, etape: 0, jeton: null, recto: "", verso: "", qualite: {}, pret: false, pour: "", vous: false, cle: "", adresse: "", relaisId: "", relaisPour: "" });
 let identiteUi = SCAN_VIDE();
 let pdfEtat = { doc: null, page: 1, zoom: 1.15, url: "" };
 let canevasSignature = null;
@@ -4635,6 +4636,69 @@ function imageSansMetadonnees(fichier) {
 
 function assurerJeton() {
   if (!jetonValide(identiteUi.jeton)) identiteUi.jeton = creerJetonIdentite();
+  preparerRelais();
+}
+
+/*
+ * Relais réel (functions/lib/numerisation.js) : le code QR devient un lien vers /numeriser, avec le
+ * jeton et une clé neuve dans le fragment. L’ordinateur réserve l’empreinte du jeton, puis guette
+ * la photo chiffrée. Sans serveur (copie locale), le code reste et « Simuler » fait la démonstration.
+ */
+async function preparerRelais() {
+  const jeton = identiteUi.jeton?.jeton;
+  if (!jeton || identiteUi.relaisPour === jeton) return;
+  identiteUi.relaisPour = jeton;
+  try {
+    const cle = await genererCle();
+    const id = await empreinteJeton(jeton);
+    if (identiteUi.jeton?.jeton !== jeton) return;
+    identiteUi.cle = cle;
+    identiteUi.adresse = adresseNumerisation(location.origin, jeton, cle, identiteUi.vous);
+    const reponse = await fetch("/api/numerisation", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id }),
+    });
+    identiteUi.relaisId = reponse.ok ? id : "";
+  } catch {
+    identiteUi.relaisId = "";
+  }
+  if (identiteUi.ouvert && identiteUi.etape === 0) afficher({ focus: "identite" });
+}
+
+let relaisEnCours = false;
+let tourRelais = 0;
+async function guetterRelais() {
+  if (relaisEnCours || !identiteUi.ouvert || identiteUi.etape !== 0 || !identiteUi.relaisId || !identiteUi.cle) return;
+  relaisEnCours = true;
+  const { relaisId, cle } = identiteUi;
+  try {
+    const reponse = await fetch(`/api/numerisation?id=${encodeURIComponent(relaisId)}`, { cache: "no-store" });
+    const corps = reponse.ok ? await reponse.json() : null;
+    if (corps?.pret && identiteUi.relaisId === relaisId) {
+      const { recto, verso } = await dechiffrer(cle, corps.donnees);
+      const image = (texte) => (typeof texte === "string" && texte.startsWith("data:image/") ? texte : "");
+      identiteUi.recto = image(recto);
+      identiteUi.verso = image(verso);
+      identiteUi.relaisId = "";
+      identiteUi.etape = identiteUi.recto ? 3 : 0;
+      afficher({ focus: "identite" });
+      toast(identiteUi.vous ? "Photo reçue du téléphone. Vérifiez-la, puis confirmez." : "Photo reçue du téléphone. Vérifie-la, puis confirme.");
+      for (const face of ["recto", "verso"]) {
+        const photo = identiteUi[face];
+        if (!photo) continue;
+        analyserImage(photo).then((resultat) => {
+          if (!resultat || identiteUi[face] !== photo) return;
+          identiteUi.qualite[face] = avisQualite(resultat.problemes, { vous: identiteUi.vous });
+          afficher({ focus: "identite" });
+        });
+      }
+    }
+  } catch {
+    // Réseau ou clé : on réessaie au prochain tour ; le bouton « Simuler » reste disponible.
+  } finally {
+    relaisEnCours = false;
+  }
 }
 
 async function rendrePagePdf() {
@@ -8166,8 +8230,14 @@ function demarrer() {
     // Code expiré, fenêtre encore ouverte : un nouveau code, court lui aussi, sans rien à refaire.
     if (decompte && identiteUi.ouvert && identiteUi.etape === 0 && !jetonValide(identiteUi.jeton)) {
       identiteUi.jeton = creerJetonIdentite();
+      identiteUi.adresse = "";
+      identiteUi.relaisId = "";
+      preparerRelais();
       afficher();
     } else if (decompte) decompte.textContent = texteDecompte(identiteUi.jeton);
+    // Une seconde sur deux : la photo du téléphone est-elle arrivée ?
+    tourRelais = (tourRelais + 1) % 2;
+    if (decompte && tourRelais === 0) guetterRelais();
     const horloge = document.querySelector("[data-horloge]");
     if (horloge) {
       const heure = heureActuelle();

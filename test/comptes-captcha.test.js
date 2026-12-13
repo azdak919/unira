@@ -281,6 +281,13 @@ test("la page de connexion montre la demande, ALTCHA en français et une politiq
   assert.equal(ferme.aSuivi, false);
   const style = await appel("/css/unira.css", { env: page.env });
   assert.equal(style.reponse.status, 401);
+  // Numérisation par le téléphone : la page et ses scripts sans session ; le relais côté ordinateur, non.
+  for (const chemin of ["/numeriser", "/numeriser/", "/js/numeriser.js", "/js/relais-chiffre.js", "/js/qualite-photo.js"]) {
+    assert.equal((await appel(chemin, { env: page.env })).aSuivi, true, chemin);
+  }
+  const relais = await appel("/api/numerisation", { env: page.env });
+  assert.equal(relais.reponse.status, 401);
+  assert.equal(relais.aSuivi, false);
 });
 
 test("le sel factice est stable, et le sel réel ne révèle pas le mot de passe", async () => {

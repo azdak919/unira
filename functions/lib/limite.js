@@ -37,6 +37,8 @@ const REGLES = {
   support: { max: 3, fenetre: 60 * 60 },
   // Recherche de lieux (mandataire vers Photon, relais Nominatim sur Entrée) : 40 par minute et par adresse, la frappe est déjà espacée.
   lieux: { max: 40, fenetre: 60 },
+  // Numérisation par le téléphone, page sans session : dépôts sous un jeton, 20 par quart d’heure et par adresse.
+  numerisation: { max: 20, fenetre: 15 * 60 },
 };
 
 function cacheParDefaut() {

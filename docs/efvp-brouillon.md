@@ -80,6 +80,7 @@ Décidé le 6 décembre 2026 : des intervenants créent un **vrai compte** sur l
 | Empreinte du mot de passe, secret de double authentification, empreintes des codes de secours | Cloudflare D1 | Oui | Aucun mot de passe en clair (HMAC poivré) ; secret TOTP chiffré ; codes de secours hachés |
 | Adresse IP, en-têtes | Cloudflare (façade) | Oui | Limitation de débit par empreinte HMAC tronquée, sans IP conservée |
 | Courriel de l’intervenant, lien de confirmation ; nom et rôle dans l’avis à l’administrateur | Resend (envoi des courriels) | Oui : entreprise et serveurs aux États-Unis **[À RECONFIRMER : région d’envoi]** | Le courriel ne contient ni mot de passe ni code ; le lien expire en 24 h et ne sert qu’une fois |
+| Photo d’un document envoyée du téléphone vers l’ordinateur (« Scanner avec mon téléphone ») | Cloudflare D1, table `numerisations` | Oui (comme la base) | Chiffrée AES-GCM sur le téléphone ; la clé voyage dans le fragment du code QR, jamais envoyé au serveur ; le serveur ne garde que l’empreinte du jeton ; un seul dépôt, une seule lecture, puis effacement ; 10 minutes au plus ; 20 dépôts par quart d’heure et par adresse |
 | Texte tapé dans « Chercher un lieu » ; zone de carte affichée (coordonnées de tuiles) | Photon (komoot), Nominatim (OpenStreetMap Foundation, relais sur Entrée seulement) et OpenFreeMap, par le relais d’Unira | Oui : Allemagne, Royaume-Uni, Pays-Bas et Hongrie | Ni adresse IP, ni cookie, ni nom ; cache d’une heure (recherche) et d’un jour (tuiles) ; limite de 40 recherches par minute |
 
 ### 5.2 Où sont les données (Québec, Canada, extérieur)
@@ -98,7 +99,7 @@ Chaque service qui reçoit ou garde des données d’Unira est rangé selon son 
 
 **À l’extérieur du Canada**
 
-- **Cloudflare** (`api.cloudflare.com`), **lieu non confirmé, rangé ici par prudence** : diffuse le site (Pages et Pages Functions), garde la base des comptes (D1 `unira-comptes`) et peut envoyer les courriels. Il voit l’adresse IP de chaque visite. Le 7 décembre 2026, la base indique la région « est de l’Amérique du Nord » (ENAM) et aucune juridiction. Cette région couvre les États-Unis et l’est du Canada ; Cloudflare n’offre pas de juridiction canadienne. **Le pays exact n’est pas vérifiable.** Les renseignements de compte y sont gardés.
+- **Cloudflare** (`api.cloudflare.com`), **lieu non confirmé, rangé ici par prudence** : diffuse le site (Pages et Pages Functions), garde la base des comptes (D1 `unira-comptes`) et peut envoyer les courriels. La même base sert de relais à « Scanner avec mon téléphone » : la photo y passe chiffrée sur le téléphone (la clé reste entre le téléphone et l’ordinateur), au plus 10 minutes. Il voit l’adresse IP de chaque visite. Le 7 décembre 2026, la base indique la région « est de l’Amérique du Nord » (ENAM) et aucune juridiction. Cette région couvre les États-Unis et l’est du Canada ; Cloudflare n’offre pas de juridiction canadienne. **Le pays exact n’est pas vérifiable.** Les renseignements de compte y sont gardés.
 - **Resend** (`api.resend.com`) : **États-Unis**. Envoie les courriels de confirmation et les avis aux administrateurs : adresse courriel, nom, lien de confirmation. **[À RECONFIRMER : région d’envoi]**
 - **Photon** de komoot (`photon.komoot.io`) : **Allemagne**. Reçoit, par Unira, le texte tapé dans « Chercher un lieu ». Ni adresse IP, ni cookie, ni nom.
 - **Nominatim** de l’OpenStreetMap Foundation (`nominatim.openstreetmap.org`) : **Royaume-Uni et Pays-Bas** (copies de sécurité dans l’Union européenne). Relais de Photon quand il est en panne : reçoit, par Unira, l’adresse cherchée, seulement sur Entrée ou « Voir sur la carte ». Ni adresse IP, ni cookie, ni nom.
@@ -137,6 +138,7 @@ Chaque service qui reçoit ou garde des données d’Unira est rangé selon son 
 | R6 | Incident non détecté ou non déclaré | — | Procédure, registre, surveillance |
 | R7 | Conservation excessive | Cycle de vie des comptes | Durées par catégorie, destruction des sauvegardes |
 | R8 | Collecte auprès d’un mineur sans consentement parental | 14 ans et plus, date de naissance exigée de l’usager | Vérification de la date par l’organisme à l’approbation |
+| R10 | Photo d’une pièce d’identité lue au passage par le relais de numérisation | Chiffrement de bout en bout (clé hors serveur), métadonnées retirées sur le téléphone, effacement à la lecture ou après 10 minutes, jeton à usage unique | Production : relais au Québec, comme le reste |
 | R9 | Transfert hors Québec sans évaluation | Modèle hybride ; phase pilote documentée (section 5.1) | Ententes Cloudflare et Resend ; information à la collecte ; fin du pilote avec destruction prouvée |
 
 ## 7. Plan de mesures (facteur C) et suivi
