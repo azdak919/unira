@@ -111,3 +111,19 @@ test("capture en direct : un conseil à la fois, prêt seulement quand tout est 
   assert.ok(deplacement(bien, carte(203, 121, 1082, 622), L, H) < DIRECT.bouge);
   assert.ok(deplacement(bien, carte(260, 160, 1120, 660), L, H) > DIRECT.bouge);
 });
+
+test("capture en direct : formes impossibles écartées, cadre lissé", async () => {
+  const { quadPlausible, lisser } = await import("../js/qualite-photo.js");
+  const quad = (a, b, c, d) => ({ topLeft: { x: a[0], y: a[1] }, topRight: { x: b[0], y: b[1] }, bottomRight: { x: c[0], y: c[1] }, bottomLeft: { x: d[0], y: d[1] } });
+  assert.equal(quadPlausible(quad([100, 100], [900, 110], [890, 600], [110, 590])), true, "carte un peu de biais");
+  assert.equal(quadPlausible(quad([150, 120], [880, 90], [920, 620], [100, 600])), true, "perspective modérée");
+  // Vu sur le téléphone : une pointe vers le haut à gauche, un « triangle » de travers.
+  assert.equal(quadPlausible(quad([20, 80], [1000, 330], [930, 1300], [800, 1280])), false);
+  // Trapèze très écrasé (lignes du clavier).
+  assert.equal(quadPlausible(quad([300, 100], [700, 100], [1000, 900], [0, 900])), false);
+  // Croisé (non convexe).
+  assert.equal(quadPlausible(quad([100, 100], [900, 600], [900, 100], [100, 600])), false);
+  assert.equal(quadPlausible(null), false);
+  const m = lisser([quad([100, 100], [900, 100], [900, 600], [100, 600]), quad([110, 104], [910, 104], [910, 604], [110, 604])]);
+  assert.deepEqual(m.topLeft, { x: 105, y: 102 });
+});

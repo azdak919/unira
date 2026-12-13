@@ -21,10 +21,15 @@
     .carte { display: grid; gap: 0.75rem; padding: 1rem; border: 1px solid var(--bord); border-radius: 0.75rem; background: var(--carte); }
     .cadre { position: relative; display: grid; place-items: center; aspect-ratio: 8 / 5; border: 2px dashed var(--bord); border-radius: 0.75rem; color: var(--doux); overflow: hidden; }
     .cadre span { padding: 1rem; text-align: center; }
-    .vise { position: relative; border-radius: 0.75rem; overflow: hidden; background: #000; }
+    .vise { position: relative; margin: 0 auto; width: 100%; border-radius: 0.75rem; overflow: hidden; background: #000; }
     .vise video, .vise canvas { display: block; width: 100%; height: auto; }
-    .vise canvas { position: absolute; inset: 0; height: 100%; }
-    .conseil { margin: 0; padding: 0.75rem 1rem; border-radius: 0.5rem; background: var(--carte); border: 1px solid var(--bord); font-weight: 600; text-align: center; }
+    .vise canvas { position: absolute; inset: 0; height: 100%; pointer-events: none; }
+    /* Conseil par-dessus la vidéo, en haut ; déclencheur rond en bas : toujours à l’écran. */
+    .conseil { position: absolute; top: 0.5rem; left: 0.5rem; right: 0.5rem; margin: 0; padding: 0.5rem 0.75rem; border-radius: 0.5rem; background: rgb(0 0 0 / 0.65); color: #fff; font-weight: 600; text-align: center; }
+    .declencheur { position: absolute; bottom: 0.75rem; left: 50%; translate: -50% 0; width: 4.25rem; height: 4.25rem; border-radius: 50%; border: 4px solid #fff; background: rgb(255 255 255 / 0.35); cursor: pointer; }
+    .declencheur.invite { background: #fff; box-shadow: 0 0 0 6px rgb(255 255 255 / 0.35); }
+    @media (prefers-reduced-motion: no-preference) { .declencheur.invite { animation: invite 1.2s ease-in-out infinite; } }
+    @keyframes invite { 50% { box-shadow: 0 0 0 12px rgb(255 255 255 / 0.15); } }
     .cadre img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
     .btn { display: inline-flex; align-items: center; justify-content: center; min-height: 3rem; padding: 0.5rem 1.25rem; border: 1px solid var(--bord); border-radius: 0.5rem; background: var(--carte); color: var(--texte); font: inherit; font-weight: 600; cursor: pointer; }
     .btn.primaire { border-color: var(--prune); background: var(--prune); color: #fff; }

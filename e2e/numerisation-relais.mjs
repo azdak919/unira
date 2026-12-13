@@ -99,6 +99,15 @@ function videoCarte(largeur, hauteur, images) {
   return Buffer.concat(morceaux);
 }
 
+/** Vidéo Y4M sans document : un fond gris uni. */
+function videoVide(largeur, hauteur, images) {
+  const y = Buffer.alloc(largeur * hauteur, 70);
+  const uv = Buffer.alloc((largeur / 2) * (hauteur / 2) * 2, 128);
+  const morceaux = [Buffer.from(`YUV4MPEG2 W${largeur} H${hauteur} F15:1 Ip A1:1 C420jpeg\n`)];
+  for (let k = 0; k < images; k += 1) morceaux.push(Buffer.from("FRAME\n"), y, uv);
+  return Buffer.concat(morceaux);
+}
+
 let echecs = 0;
 const verifier = (condition, message) => {
   if (!condition) { echecs += 1; console.log("ÉCHEC", message); } else console.log("ok", message);
@@ -248,6 +257,31 @@ try {
     verifier(await tel.evaluate(() => !document.querySelector("video")), "la caméra est éteinte après la prise");
   } finally {
     await camera.close();
+  }
+
+  // Rien de reconnaissable (vidéo en hauteur, sans document) : après quelques secondes, la page
+  // invite à prendre la photo soi-même ; le bouton rond reste dans l’écran et la prend.
+  const vide = join(tmpdir(), `unira-vide-${process.pid}.y4m`);
+  writeFileSync(vide, videoVide(720, 1280, 4));
+  const camera2 = await moteur.launch({ executablePath: chrome, args: ["--no-sandbox", "--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream", `--use-file-for-fake-video-capture=${vide}`] });
+  try {
+    const tel = await (await camera2.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, permissions: ["camera"] })).newPage();
+    tel.on("pageerror", (e) => erreurs.push(`caméra 2 : ${e}`));
+    await tel.goto(`${ORIGINE}/numeriser#0123456789abcdef0123456789abcdef.${"A".repeat(43)}`);
+    await tel.locator("#ouvrir-camera").click();
+    await tel.waitForFunction(() => document.querySelector("#prendre-maintenant.invite"), null, { timeout: 15000 });
+    verifier(/touche le bouton/i.test(await tel.locator("#conseil").innerText()), "sans prise automatique : « Ou touche le bouton pour prendre la photo. »");
+    const place = await tel.evaluate(() => {
+      const b = document.getElementById("prendre-maintenant").getBoundingClientRect();
+      const c = document.getElementById("conseil").getBoundingClientRect();
+      return b.bottom <= innerHeight && c.top >= 0 && c.bottom <= innerHeight;
+    });
+    verifier(place, "vidéo en hauteur : le conseil et le bouton rond restent dans l’écran");
+    await tel.locator("#prendre-maintenant").click();
+    await tel.waitForFunction(() => document.querySelector(".cadre img"), null, { timeout: 15000 });
+    verifier(true, "le bouton rond prend la photo");
+  } finally {
+    await camera2.close();
   }
   verifier(!erreurs.length, `aucune erreur de page (caméra)${erreurs.length ? ` : ${erreurs.join(" | ")}` : ""}`);
 } finally {
