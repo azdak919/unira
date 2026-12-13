@@ -90,6 +90,16 @@ export function moisEnLettres(valeur) {
   return m && Number(m[2]) >= 1 && Number(m[2]) <= 12 ? `${MOIS[Number(m[2]) - 1]} ${m[1]}` : "";
 }
 
+/**
+ * « janvier 2027 (2027-01) » : le nom et le chiffre du mois, comme sur la carte. Beaucoup de
+ * personnes ne font pas le lien entre « avril » et « 04 », alors qu’une carte RAMQ n’imprime que
+ * « 2032 04 » (essai réel, 13 déc.).
+ */
+export function moisAvecChiffre(valeur) {
+  const lettres = moisEnLettres(valeur);
+  return lettres ? `${lettres} (${valeur})` : "";
+}
+
 /** Dernier jour du mois : « 2027-01 » → « 2027-01-31 ». */
 export function finDuMois(valeur) {
   const m = String(valeur || "").match(/^(\d{4})-(\d{2})$/);
@@ -101,7 +111,7 @@ const estMois = (champ) => champ?.dataset?.datePrecision === "mois";
 const normaliser = (champ, texte) => (estMois(champ) ? normaliserMois(texte) : normaliserDate(texte));
 
 function indice(valeur, precision = "jour") {
-  if (precision === "mois") return moisEnLettres(valeur) || "Format : AAAA-MM";
+  if (precision === "mois") return moisAvecChiffre(valeur) || "Format : AAAA-MM";
   return dateEnLettres(valeur) || "Format : AAAA-MM-JJ";
 }
 
@@ -238,7 +248,8 @@ function grilleMois(pop, mois, choisie, aujourdhui, min) {
       min && valeur < min.slice(0, 7) ? " disabled" : "",
       valeur === (choisie?.startsWith(String(annee)) ? choisie : mois) ? "" : ` tabindex="-1"`,
     ].join("");
-    return `<button type="button" class="cal-annee" data-cal-choisir="${valeur}" aria-label="${MOIS[index]} ${annee}"${attrs}>${court}</button>`;
+    // Le chiffre en gros, le nom dessous : on retrouve le « 04 » imprimé sur la carte.
+    return `<button type="button" class="cal-annee" data-cal-choisir="${valeur}" aria-label="${MOIS[index]} ${annee}, mois ${deux(index + 1)}"${attrs}><span class="cal-mois-chiffre">${deux(index + 1)}</span><span class="cal-mois-nom">${court}</span></button>`;
   });
   const facultative = pop._champ?.hasAttribute("data-date-facultative");
   pop.dataset.mois = mois;

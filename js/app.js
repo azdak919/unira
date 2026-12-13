@@ -7,7 +7,7 @@ import { ameliorerSelects } from "./select-materiel.js";
 import { brancherFeuilles, fermerFeuille, htmlFeuille } from "./feuille.js";
 import { brancherAssistants, htmlQuestions } from "./assistant.js";
 import { htmlModeRencontre, ouEvenement } from "./lieu-texte.js";
-import { brancherChampsDate, htmlChampDate, moisEnLettres } from "./champ-date.js";
+import { brancherChampsDate, htmlChampDate, moisAvecChiffre } from "./champ-date.js";
 import { brancherLieux, composerLieu, htmlBoutonCarte, htmlBoutonCopier, htmlZoneAdresse, lieuCartographiable } from "./lieu.js";
 import { placerMaconnerie, surveillerMaconnerie } from "./maconnerie.js";
 import {
@@ -51,6 +51,7 @@ import {
   ajouterAppelRecent,
   ajouterCourriel,
   ajouterDocument,
+  nomNumerisation,
   TYPES_DOCUMENT,
   apercuIntervenant,
   contenuDocumentVisible,
@@ -1229,15 +1230,18 @@ function boutonTelechargerDocument(personne, document) {
 // Une seule phrase d’état : on ne répète pas « Échéance », « Expire bientôt » et la date.
 function etatDocument(document) {
   if (document.expirationPrecision === "mois" && document.expiration) {
-    const mois = moisEnLettres(document.expiration.slice(0, 7));
+    const mois = moisAvecChiffre(document.expiration.slice(0, 7));
     if (document.validite === "expire") return { classe: "pill pill-expire", texte: `${document.genre === "f" ? "Expirée" : "Expiré"} fin ${mois}` };
     if (document.validite === "bientot") return { classe: "pill pill-recue", texte: `Expire fin ${mois}` };
-    return { classe: "", texte: `Valide jusqu’à la fin de ${mois}` };
+    return { classe: "pill pill-repondue", texte: `Valide jusqu’à la fin de ${mois}` };
   }
   const quand = document.expiration ? formaterAvecArticle(document.expiration) : "";
   if (document.validite === "expire") return { classe: "pill pill-expire", texte: quand ? `Expiré ${quand}` : "Expiré" };
   if (document.validite === "bientot") return { classe: "pill pill-recue", texte: quand ? `Expire ${quand}` : "Expire bientôt" };
-  return { classe: "", texte: quand ? `Valide jusqu’${quand.startsWith("le ") ? "au " + quand.slice(3) : "à " + quand}` : "Valide" };
+  // Une date lointaine : en vert, comme une bonne nouvelle. Sans date, le texte seul.
+  return quand
+    ? { classe: "pill pill-repondue", texte: `Valide jusqu’${quand.startsWith("le ") ? "au " + quand.slice(3) : "à " + quand}` }
+    : { classe: "", texte: "Valide" };
 }
 
 function boutonVoirDocument(personne, document) {
@@ -1258,7 +1262,7 @@ function carteDocument(personne, document) {
   const original = document.conservation || document.papier || "";
   const parEquipe = document.deposePar === "intervenant" ? ` · Déposé par ${echapper(scenario.organisme.nom)}` : "";
   return `<li class="doc-ligne" id="document-${echapper(document.id)}">
-    ${verrouille ? "" : `<div class="doc-vignette">${visuel}</div>`}
+    ${verrouille ? "" : `<div class="doc-vignette" title="Voir le document">${visuel}</div>`}
     <div class="doc-texte">
       <h4>${echapper(document.nom)}</h4>
       <p class="meta">${echapper(document.organisme || "")}${parEquipe}</p>
@@ -6236,6 +6240,13 @@ function onClic(event) {
     afficher({ focus: "agenda-detail" });
     return;
   }
+  // La vignette d’un document ouvre comme son bouton « Voir » / « Ouvrir » (essai réel : on clique
+  // naturellement sur l’image). Au clavier, le bouton reste le seul arrêt : pas de doublon.
+  const vignette = event.target.closest(".doc-ligne .doc-vignette");
+  if (vignette) {
+    vignette.closest(".doc-ligne")?.querySelector(".doc-actions button")?.click();
+    return;
+  }
   const voir = event.target.closest("[data-voir]");
   if (voir) {
     ouvrirApercu(voir.dataset.personne || scenario.membreDemo, voir.dataset.voir);
@@ -6887,7 +6898,8 @@ async function deposerDocument(form, donnees, moment) {
   const resultat = ajouterDocument(personnes, personneId, {
     type: donnees.get("type"),
     precision: donnees.get("precision"),
-    fichier: scan ? "numerisation.jpg" : fichier?.name || "",
+    fichier: scan ? "" : fichier?.name || "",
+    numerise: Boolean(scan),
     image,
     // Visible par l’équipe par défaut (si le partage est ouvert dans Accès) ; la case de la carte le retire.
     partage: intervenant ? false : Boolean(membreDemo()?.consentements?.partage),
@@ -7936,9 +7948,41 @@ function ouvrirAttestation(personneId, genre = "domiciliation") {
   if (!boite.open) boite.showModal();
 }
 
+/** Une vraie pièce (téléversée ou numérisée) : on télécharge l’image, recto et verso réunis. */
+async function telechargerPieceReelle(fiche) {
+  const sources = [fiche.image, fiche.verso].filter((src) => typeof src === "string" && src.startsWith("data:image/"));
+  if (!sources.length) return false;
+  const images = await Promise.all(sources.map(async (src) => { const img = new Image(); img.src = src; await img.decode(); return img; }));
+  const marge = 24;
+  const largeur = Math.max(...images.map((img) => img.naturalWidth));
+  const hauteur = images.reduce((somme, img) => somme + img.naturalHeight, 0) + marge * (images.length - 1);
+  const toile = document.createElement("canvas");
+  toile.width = largeur; toile.height = hauteur;
+  const c = toile.getContext("2d");
+  c.fillStyle = "#ffffff";
+  c.fillRect(0, 0, largeur, hauteur);
+  let y = 0;
+  for (const img of images) { c.drawImage(img, Math.round((largeur - img.naturalWidth) / 2), y); y += img.naturalHeight + marge; }
+  const blob = await new Promise((ok) => toile.toBlob(ok, "image/jpeg", 0.92));
+  if (!blob) return false;
+  // Nom clair : celui du fichier choisi s’il est une image, sinon le type et la date (ancien « numerisation.jpg » compris).
+  const nom = /\.(jpe?g|png|webp)$/i.test(fiche.fichier || "") && fiche.fichier !== "numerisation.jpg" && images.length === 1
+    ? fiche.fichier
+    : nomNumerisation(fiche.nom, fiche.date);
+  const lien = document.createElement("a");
+  const url = URL.createObjectURL(blob);
+  lien.href = url;
+  lien.download = nom.replace(/\.(png|webp|jpeg)$/i, ".jpg");
+  lien.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1500);
+  toast("Document téléchargé dans ce navigateur.");
+  return true;
+}
+
 async function telechargerSpecimenOuvert() {
   const { fiche, personne } = specimenOuvert || {};
   if (!fiche) return;
+  if ((fiche.origine === "telephone" || fiche.origine === "televerse") && await telechargerPieceReelle(fiche).catch(() => false)) return;
   let feuilleStyle = "";
   try { feuilleStyle = await (await fetch(new URL("css/unira.css", document.baseURI))).text(); } catch { /* la page reste lisible sans la mise en forme */ }
   const page = `<!DOCTYPE html><html lang="fr-CA"><head><meta charset="utf-8"><title>${echapper(fiche.nom)} — spécimen</title><style>${feuilleStyle}</style></head><body style="background:#efeae4;padding:1rem">${renduSpecimen(fiche, personne)}</body></html>`;

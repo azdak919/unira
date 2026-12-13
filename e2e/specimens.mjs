@@ -112,6 +112,12 @@ for (const [largeur, theme] of [[1280, "light"], [1280, "dark"], [412, "light"]]
       await page.locator("#apercu [data-fermer-apercu]").click();
       await page.waitForTimeout(150);
     }
+    // La vignette ouvre comme « Voir » (on clique naturellement sur l’image).
+    const ligne = page.locator("#admin-main .doc-ligne").filter({ has: page.locator("[data-voir]") }).first();
+    await ligne.locator(".doc-vignette").click();
+    await page.waitForSelector("#apercu[open]", { timeout: 5000 }).catch(() => {});
+    verifier(await page.locator("#apercu[open]").count() === 1, `${etiquette} un clic sur la vignette ouvre le document, comme « Voir »`);
+    await page.locator("#apercu [data-fermer-apercu]").click();
     await contexte.close();
   }
 }

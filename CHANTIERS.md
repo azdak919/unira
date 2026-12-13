@@ -371,6 +371,8 @@ Arrêtés par Charles le 7 décembre à 15 h 47 pour économiser le quota. Rien 
 
 ## Numériser un document avec le téléphone
 
+**Exigence pour la version officielle (hors démo), demandée par Charles le 13 déc. 2026 :** aucune mention « spécimen », « données fictives » ni filigrane de démonstration sur les pièces des personnes. Dans la démo, ces marques ne vont que sur les spécimens fictifs (`js/specimens.js`) ; une vraie pièce, téléversée ou numérisée, s’affiche telle quelle (`ficheNeutre`, test « une vraie pièce… ne porte jamais le filigrane »). À la bascule, les spécimens fictifs et leur bandeau sont retirés du logiciel, pas seulement cachés.
+
 État (12 décembre 2026) : dans « Ajouter un document », à côté de « Choisir un fichier », un bouton « Scanner avec mon téléphone » (code QR, jeton à usage unique) ou « Prendre une photo » sur un écran tactile (appareil photo direct). Recto, puis verso facultatif ; la numérisation sert ensuite de fichier au dépôt (type, expiration, « Déposer le document »).
 
 - Qualité : `js/qualite-photo.js`, dans le navigateur, rien n’est envoyé. Résolution, flou (variance du laplacien, pratique courante), photo sombre, reflets (pixels brûlés). Un avis, jamais un blocage.
