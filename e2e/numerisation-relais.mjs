@@ -208,6 +208,8 @@ try {
   await ordi.waitForFunction(() => document.querySelector(".identite-face .qualite-photo"), null, { timeout: 8000 });
   verifier(await ordi.evaluate(() => [...document.querySelectorAll(".identite-face")].every((f) => f.querySelector("figcaption") && f.querySelector(".qualite-photo"))), "chaque photo reçue a son nom et son propre avis de qualité");
   verifier(await ordi.evaluate(() => getComputedStyle(document.querySelector(".identite-face img")).objectFit) === "contain", "aperçu sur l’ordinateur : photo entière, pas rognée");
+  // Le minuteur repeint à son rythme : on attend son passage (instable sinon, vu en local).
+  await ordi.waitForFunction(() => (document.documentElement.dataset.sessionPause || "") === "", null, { timeout: 5000 }).catch(() => {});
   verifier(await ordi.evaluate(() => document.documentElement.dataset.sessionPause || "") === "", "photo reçue (Transfert) : la session n’est plus en pause");
   // Sans cliquer « Confirmer le transfert » : déposer suffit.
   const avant = await ordi.locator(".doc-ligne").count();
@@ -224,7 +226,18 @@ try {
   await ordi.locator("#depot-document button[type=submit]").click();
   await ordi.waitForFunction((n) => document.querySelectorAll(".doc-ligne").length === n + 1, avant);
   verifier(true, "le document numérisé est déposé dans le coffre");
-  verifier(/Expire fin janvier 2031/.test(await ordi.locator(".doc-ligne").first().innerText()), "la carte affiche « Expire fin janvier 2031 » (jamais un jour inventé)");
+  const etatCarte = ordi.locator(".doc-ligne").first().locator(".doc-etat .pill");
+  verifier(/Valide jusqu’à la fin de janvier 2031 \(2031-01\)/.test(await etatCarte.innerText()), "la carte affiche « Valide jusqu’à la fin de janvier 2031 (2031-01) » (jamais un jour inventé, le chiffre du mois avec le nom)");
+  verifier(await etatCarte.evaluate((e) => e.classList.contains("pill-repondue")), "expiration lointaine : pastille verte");
+  // La vraie pièce : ni filigrane « données fictives », ni page HTML au téléchargement.
+  await ordi.locator(".doc-ligne").first().locator(".doc-vignette").click();
+  await ordi.waitForSelector("#apercu[open] .fiche-neutre");
+  const filigrane = await ordi.evaluate(() => getComputedStyle(document.querySelector("#apercu .fiche-neutre"), "::after").content);
+  verifier(!/FICTIV|SPÉCIMEN/i.test(filigrane), `vraie pièce : aucun filigrane « données fictives » (${filigrane})`);
+  verifier(/carte-d-assurance-maladie-ramq-\d{4}-\d{2}-\d{2}\.jpg/.test(await ordi.locator("#apercu .fiche-neutre").innerText()), "nom de fichier clair : type et date");
+  const [telechargement] = await Promise.all([ordi.waitForEvent("download"), ordi.locator("#telecharger-attestation").click()]);
+  verifier(/^carte-d-assurance-maladie-ramq-\d{4}-\d{2}-\d{2}\.jpg$/.test(telechargement.suggestedFilename()), `« Télécharger » donne l’image (${telechargement.suggestedFilename()})`);
+  await ordi.locator("#apercu [data-fermer-apercu]").click();
 
   // Pause de session : tant que le code QR est à l’écran seulement.
   await ordi.locator("#depot-replie > summary").click().catch(() => {});
@@ -265,6 +278,7 @@ try {
   verifier(true, "après 5 minutes, l’ordinateur affiche un nouveau code");
   verifier(!(await ordi2.evaluate(() => [...document.querySelectorAll("#identite svg")].length > 1)), "un seul code à l’écran, jamais un code de démonstration pendant le renouvellement");
   const tel2 = await (await navigateur.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })).newPage();
+  await tel2.clock.install();
   await tel2.goto(ancien.replace(/^https?:\/\/[^/]+/, ORIGINE));
   await tel2.locator("#photo").setInputFiles({ name: "net.png", mimeType: "image/png", buffer: Buffer.from(images.net, "base64") });
   await tel2.waitForSelector("#continuer:not([disabled])");
@@ -273,6 +287,19 @@ try {
   await tel2.waitForFunction(() => /C’est envoyé/.test(document.querySelector("#etape h2")?.textContent || ""));
   await ordi2.waitForFunction(() => /Transfert/.test(document.querySelector("#identite h3")?.textContent || ""), null, { timeout: 15000 }).catch(() => {});
   verifier(/Transfert/.test(await ordi2.locator("#identite h3").innerText()), "envoi avec l’ancien code (déjà scanné) : reçu quand même");
+  // Une minute après l’envoi, la page du téléphone se vide d’elle-même.
+  await tel2.clock.fastForward("01:05");
+  await tel2.waitForFunction(() => /Page fermée/.test(document.querySelector("#etape h2")?.textContent || ""), null, { timeout: 5000 }).catch(() => {});
+  verifier(/Page fermée/.test(await tel2.locator("#etape h2").innerText()) && !(await tel2.evaluate(() => location.hash)), "une minute après l’envoi : page du téléphone vidée, lien effacé");
+  // Sans envoi, dix minutes après l’ouverture : « Code expiré », photo oubliée.
+  const tel3 = await (await navigateur.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })).newPage();
+  await tel3.clock.install();
+  await tel3.goto(`${ORIGINE}/numeriser#0123456789abcdef0123456789abcdef.${"A".repeat(43)}`);
+  await tel3.locator("#photo").setInputFiles({ name: "net.png", mimeType: "image/png", buffer: Buffer.from(images.net, "base64") });
+  await tel3.waitForSelector(".cadre img");
+  await tel3.clock.fastForward("10:05");
+  await tel3.waitForFunction(() => /Code expiré/.test(document.querySelector("#etape h2")?.textContent || ""), null, { timeout: 5000 }).catch(() => {});
+  verifier(/Code expiré/.test(await tel3.locator("#etape h2").innerText()) && !(await tel3.locator(".cadre img").count()), "dix minutes sans envoi : « Code expiré », la photo n’est plus à l’écran");
   await ordi2.close();
 
   // Capture en direct : une fausse caméra (vidéo Y4M générée ici) filme une carte posée sur un fond

@@ -460,15 +460,39 @@ export const TYPES_DOCUMENT = [
   { id: "autre", libelle: "Autre", categorie: "autre", classe: "autre", genre: "m" },
 ];
 
+/**
+ * Nom du fichier d’une numérisation : le type et la date, lisibles et sûrs pour un téléchargement
+ * (« carte-d-assurance-maladie-ramq-2026-12-13.jpg ») plutôt qu’un « numerisation.jpg » anonyme.
+ */
+export function nomNumerisation(titre, date) {
+  const base = String(titre || "document").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60).replace(/-+$/, "") || "document";
+  return `${base}${/^\d{4}-\d{2}-\d{2}$/.test(String(date)) ? `-${date}` : ""}.jpg`;
+}
+
+/**
+ * État d’une pièce selon sa date d’expiration : expirée, bientôt (dans les 90 jours, le temps de la
+ * renouveler) ou valide. Essai réel : une carte RAMQ valide jusqu’en 2032 s’affichait en jaune.
+ */
+export const DOCUMENT_BIENTOT_JOURS = 90;
+export function validiteSelonDate(expiration, aujourdhui) {
+  const jours = (Date.parse(`${expiration}T00:00:00Z`) - Date.parse(`${aujourdhui}T00:00:00Z`)) / 86400000;
+  if (!Number.isFinite(jours)) return "bientot";
+  if (jours < 0) return "expire";
+  return jours <= DOCUMENT_BIENTOT_JOURS ? "bientot" : "valide";
+}
+
 export function ajouterDocument(personnes, personneId, champs, moment) {
   const personne = trouverPersonne(personnes, personneId);
   if (!personne) return { ok: false, erreur: "personne" };
   const type = TYPES_DOCUMENT.find((item) => item.id === champs.type);
   const precision = String(champs.precision ?? "").trim();
-  const fichier = String(champs.fichier ?? "").trim();
-  if (!type && !fichier) return { ok: false, erreur: "vide" };
+  const numerise = Boolean(champs.numerise);
+  const choisi = String(champs.fichier ?? "").trim();
+  if (!type && !choisi && !numerise) return { ok: false, erreur: "vide" };
   if (!type) return { ok: false, erreur: "type" };
   if (type.id === "autre" && !precision) return { ok: false, erreur: "precision" };
+  const fichier = numerise ? nomNumerisation(type.id === "autre" ? precision : type.libelle, moment?.date) : choisi;
   if (!fichier) return { ok: false, erreur: "fichier" };
   const parIntervenant = champs.deposePar === "intervenant";
   const explicite = Boolean(champs.partage);
@@ -506,7 +530,7 @@ export function ajouterDocument(personnes, personneId, champs, moment) {
     partage: demandePartage,
     papier: "Aucun original papier.",
     consultations: [],
-    ...(expiration ? { expiration, validite: "bientot" } : {}),
+    ...(expiration ? { expiration, validite: validiteSelonDate(expiration, moment?.date) } : {}),
     ...(expiration && auMois ? { expirationPrecision: "mois" } : {}),
   };
   personne.documents.unshift(document);

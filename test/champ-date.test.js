@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { dateEnLettres, dureeEnLettres, finDuMois, heuresProposees, htmlChampDate, htmlChampFin, htmlChampHeure, libelleFin, moisEnLettres, normaliserDate, normaliserMois } from "../js/champ-date.js";
+import { dateEnLettres, dureeEnLettres, finDuMois, heuresProposees, htmlChampDate, htmlChampFin, htmlChampHeure, libelleFin, moisAvecChiffre, moisEnLettres, normaliserDate, normaliserMois } from "../js/champ-date.js";
 
 const sources = ["js/app.js", "js/ecrans.js", "js/calendrier-apercu.js", "js/cycle-vie-ui.js"].map((f) => readFileSync(new URL(`../${f}`, import.meta.url), "utf8")).join("\n");
 
@@ -71,4 +71,10 @@ test("précision au mois (carte RAMQ) : saisie souple, lecture en lettres, fin d
   assert.match(champ, /data-date-precision="mois"/);
   assert.match(champ, /Format : AAAA-MM</);
   assert.match(champ, /aria-label="Choisir le mois"/);
+});
+
+test("mois : le nom et le chiffre ensemble, comme sur la carte (« 2032 04 »)", () => {
+  assert.equal(moisAvecChiffre("2032-04"), "avril 2032 (2032-04)");
+  assert.equal(moisAvecChiffre("2032-13"), "");
+  assert.equal(moisAvecChiffre(""), "");
 });

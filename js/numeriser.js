@@ -237,13 +237,42 @@ function echapper(texte) {
 
 if (vous) document.querySelector("header p").textContent = "Unira — la photo part chiffrée vers votre ordinateur.";
 
+/*
+ * La page se ferme seule (essai réel, 13 déc.) : une minute après l’envoi, ou dix minutes après
+ * l’ouverture sans envoi (le code ne vaut plus rien côté serveur). Un navigateur ne laisse fermer
+ * qu’un onglet ouvert par script : on essaie, sinon la page se vide (photos oubliées, caméra
+ * éteinte, lien effacé de l’adresse) et le dit.
+ */
+const FERMETURE_APRES_ENVOI_MS = 60 * 1000;
+const FERMETURE_SANS_ENVOI_MS = 10 * 60 * 1000;
+let minuterieFermeture = 0;
+function programmerFermeture(delai) {
+  clearTimeout(minuterieFermeture);
+  minuterieFermeture = setTimeout(fermerPage, delai);
+}
+function fermerPage() {
+  if (etat.face === "envoi") { programmerFermeture(5000); return; }
+  if (etat.camera) fermerCamera();
+  const envoye = etat.face === "envoye";
+  Object.assign(etat, { face: envoye ? "ferme" : "expire", recto: "", verso: "", avis: {}, entiere: {}, recadree: {}, enCours: {} });
+  history.replaceState(null, "", location.pathname);
+  try { window.close(); } catch { /* onglet non ouvert par script : on vide la page */ }
+  rendre();
+}
+
 function rendre() {
+  if (etat.face === "ferme" || etat.face === "expire") {
+    zone.innerHTML = etat.face === "ferme"
+      ? `<h2>Page fermée</h2><p class="meta">${t("Par sécurité, cette page s’est vidée après l’envoi. Tu peux fermer l’onglet.", "Par sécurité, cette page s’est vidée après l’envoi. Vous pouvez fermer l’onglet.")}</p>`
+      : `<h2>Code expiré</h2><p class="meta">${t("Par sécurité, cette page s’est vidée. Pour numériser, affiche un nouveau code sur l’ordinateur et scanne-le.", "Par sécurité, cette page s’est vidée. Pour numériser, affichez un nouveau code sur l’ordinateur et scannez-le.")}</p>`;
+    return;
+  }
   if (!lien) {
     zone.innerHTML = `<h2>Lien non valide</h2><p class="meta">${t("Affiche un nouveau code sur l’ordinateur et scanne-le de nouveau.", "Affichez un nouveau code sur l’ordinateur et scannez-le de nouveau.")}</p>`;
     return;
   }
   if (etat.face === "envoye") {
-    zone.innerHTML = `<h2>C’est envoyé</h2><p class="meta">${t("Continue sur l’ordinateur : choisis le type du document, puis dépose-le.", "Continuez sur l’ordinateur : choisissez le type du document, puis déposez-le.")}</p><p class="meta">${t("Tu peux fermer cette page.", "Vous pouvez fermer cette page.")}</p>`;
+    zone.innerHTML = `<h2>C’est envoyé</h2><p class="meta">${t("Continue sur l’ordinateur : choisis le type du document, puis dépose-le.", "Continuez sur l’ordinateur : choisissez le type du document, puis déposez-le.")}</p><p class="meta">${t("Tu peux fermer cette page. Elle se vide seule dans une minute.", "Vous pouvez fermer cette page. Elle se vide seule dans une minute.")}</p>`;
     return;
   }
   if (etat.face === "envoi") {
@@ -344,6 +373,7 @@ async function envoyer() {
     history.replaceState(null, "", location.pathname);
     etat.face = "envoye";
     rendre();
+    programmerFermeture(FERMETURE_APRES_ENVOI_MS);
   } catch (erreur) {
     etat.face = etat.verso ? "verso" : "recto";
     rendre();
@@ -373,3 +403,4 @@ zone.addEventListener("click", (event) => {
 window.addEventListener("pagehide", fermerCamera);
 
 rendre();
+if (lien) programmerFermeture(FERMETURE_SANS_ENVOI_MS);

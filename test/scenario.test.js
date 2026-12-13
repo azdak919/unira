@@ -514,8 +514,12 @@ test("le report décale les textos et le renouvellement ne se prépare qu’une 
     fichier: "bail.pdf",
     expiration: "2027-06-01",
   }, moment);
-  assert.equal(depose.document.validite, "bientot");
+  // Six mois plus tard : valide (vert) ; dans moins de 90 jours : bientôt ; passée : expirée.
+  assert.equal(depose.document.validite, "valide");
   assert.equal(depose.document.expiration, "2027-06-01");
+  assert.equal(ajouterDocument(personnes, "mathieu", { type: "logement", fichier: "b.pdf", expiration: "2027-01-15" }, moment).document.validite, "bientot");
+  assert.equal(ajouterDocument(personnes, "mathieu", { type: "logement", fichier: "c.pdf", expiration: "2026-10-01" }, moment).document.validite, "expire");
+  assert.equal(ajouterDocument(personnes, "mathieu", { type: "ramq", fichier: "r.jpg", expiration: "2032-04" }, moment).document.validite, "valide");
   assert.equal(evenementsAgenda(mathieu).some((evenement) => evenement.date === "2027-06-01"), true);
   const neutre = renduSpecimen(depose.document, mathieu);
   assert.match(neutre, /Déposé par la personne/);
@@ -625,4 +629,33 @@ test("une photo numérisée avec le téléphone s’affiche seule, sans lettre f
   assert.match(rendu, /alt="Recto"/);
   assert.match(rendu, /alt="Verso"/);
   assert.doesNotMatch(rendu, /DONNÉES FICTIVES|secrétariat fictif/i);
+});
+
+test("une vraie pièce (fichier ou numérisation) ne porte jamais le filigrane « données fictives » ni « spécimen »", () => {
+  const personnes = personnesInitiales(scenario);
+  const personne = personnes.find((p) => p.id === "mathieu");
+  for (const origine of ["telephone", "televerse"]) {
+    for (const categorie of ["identite", "impots", "sante", "logement", "aide", "justice", "autre"]) {
+      const rendu = renduSpecimen({ nom: "Pièce réelle", categorie, origine, fichier: "piece.jpg", image: "data:image/jpeg;base64,aaaa", deposePar: "membre" }, personne);
+      assert.doesNotMatch(rendu, /fictif|fictive|spécimen/i, `${origine} / ${categorie}`);
+    }
+  }
+});
+
+test("le filigrane « données fictives » du CSS ne s’applique pas aux vraies pièces (.fiche-neutre)", async () => {
+  const { readFileSync } = await import("node:fs");
+  const css = readFileSync(new URL("../css/unira.css", import.meta.url), "utf8");
+  const regles = [...css.matchAll(/([^{}]+)\{[^}]*content:\s*"[^"]*FICTIV[^"]*"/gi)].map((m) => m[1].trim());
+  assert.ok(regles.length >= 1);
+  for (const selecteur of regles) assert.match(selecteur, /:not\(\.fiche-neutre\)/, selecteur);
+});
+
+test("une numérisation porte un nom de fichier clair : le type et la date", async () => {
+  const { nomNumerisation, ajouterDocument } = await import("../js/store.js");
+  assert.equal(nomNumerisation("Carte d’assurance maladie (RAMQ)", "2026-12-13"), "carte-d-assurance-maladie-ramq-2026-12-13.jpg");
+  assert.equal(nomNumerisation("", ""), "document.jpg");
+  const personnes = personnesInitiales(scenario);
+  const r = ajouterDocument(personnes, scenario.membreDemo, { type: "ramq", numerise: true, image: "data:image/jpeg;base64,aaaa" }, { date: "2026-12-13", heure: "10 h 00" });
+  assert.equal(r.ok, true);
+  assert.equal(r.document.fichier, "carte-d-assurance-maladie-ramq-2026-12-13.jpg");
 });
