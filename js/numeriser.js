@@ -3,7 +3,7 @@
    chiffré à l’ordinateur par le relais (functions/lib/numerisation.js). Aucune session ici. */
 
 import { chiffrer, lireFragment, reduireImage } from "./relais-chiffre.js";
-import { analyserImage, avisQualite, conseilDirect, deplacement, DIRECT, elargir, lisser, mesurerQualite, quadPlausible, stabiliserConseil } from "./qualite-photo.js";
+import { allongement, ALLONGEMENT_MAX, analyserImage, avisQualite, conseilDirect, deplacement, DIRECT, choisirDocument, elargir, lisser, mesurerQualite, quadPlausible, stabiliserConseil } from "./qualite-photo.js";
 
 const zone = document.getElementById("etape");
 const lien = lireFragment(location.hash);
@@ -27,11 +27,11 @@ async function recadrer(image) {
     await img.decode();
     // Deux échelles : la plus fine voit mieux les bords d’une carte posée sur un fond chargé ; on garde
     // la détection la plus sûre.
-    let meilleur = null;
-    for (const maxProcessingDimension of [1200, 800]) {
-      const essai = await scanDocument(img, { mode: "detect", maxProcessingDimension });
-      if (essai?.success && essai.isValid && (essai.confidence ?? 0) >= 0.5 && (!meilleur || essai.confidence > meilleur.confidence)) meilleur = essai;
-    }
+    // Trois échelles ; on garde le document entier (la plus grande forme plausible), pas le rectangle
+    // le plus « sûr », qui peut être une zone encadrée à l’intérieur de la carte.
+    const essais = [];
+    for (const maxProcessingDimension of [400, 800, 1200]) essais.push(await scanDocument(img, { mode: "detect", maxProcessingDimension }));
+    const meilleur = choisirDocument(essais);
     if (!meilleur?.corners) return "";
     // Une marge autour du document (4 % de chaque côté) : on est sûr d’avoir les bords au complet,
     // même si la détection les rase.
@@ -137,7 +137,7 @@ async function boucler() {
     try {
       const r = await direct.scanner.scan(video, { mode: "detect", minDetectionConfidence: 0.5, maxProcessingDimension: 640 });
       // Seulement une forme de feuille ou de carte ; le cadre affiché est la moyenne des dernières.
-      const brut = r?.success && r.isValid && quadPlausible(r.corners) ? r.corners : null;
+      const brut = r?.success && r.isValid && quadPlausible(r.corners) && allongement(r.corners) <= ALLONGEMENT_MAX ? r.corners : null;
       direct.stable = brut && deplacement(direct.coins, brut, video.videoWidth, video.videoHeight) < DIRECT.bouge ? direct.stable + 1 : 0;
       direct.coins = brut;
       direct.historique = brut ? [...direct.historique.slice(-2), brut] : [];
@@ -215,17 +215,21 @@ function rendre() {
   const titre = recto ? "Recto ou première page" : "Verso ou deuxième page (facultatif)";
   const lignesAvis = avis ? `<ul class="avis ${avis.ok ? "ok" : "reprendre"}">${avis.lignes.map((l) => `<li>${echapper(l)}</li>`).join("")}</ul>` : (image ? `<p class="meta">Vérification de la photo…</p>` : "");
   // Caméra en direct d’abord (capture automatique guidée) ; l’appareil photo du téléphone en secours.
-  const camera = cameraDisponible()
-    ? `<button type="button" class="btn${image ? "" : " primaire"}" id="ouvrir-camera">${image ? "Reprendre avec la caméra" : "Ouvrir la caméra"}</button>`
-    : "";
-  const prendre = `${camera}<label class="btn${image || camera ? "" : " primaire"}">${camera ? "Appareil photo du téléphone" : image ? "Reprendre la photo" : "Prendre la photo"}<input type="file" accept="image/*" capture="environment" id="photo"></label>`;
+  // Avant la photo : la caméra guidée, et l’appareil photo du téléphone en lien discret. Après : un seul
+  // « Reprendre » (essai réel : cinq boutons empilés, c’était trop).
+  const fichierPhoto = (texte, classe) => `<label class="${classe}">${texte}<input type="file" accept="image/*" capture="environment" id="photo"></label>`;
+  const prendre = cameraDisponible()
+    ? image
+      ? `<button type="button" class="btn" id="ouvrir-camera">Reprendre</button>${fichierPhoto(t("ou reprendre avec l’appareil photo du téléphone", "ou reprendre avec l’appareil photo du téléphone"), "lien-fichier")}`
+      : `<button type="button" class="btn primaire" id="ouvrir-camera">Ouvrir la caméra</button>${fichierPhoto(t("ou utiliser l’appareil photo du téléphone", "ou utiliser l’appareil photo du téléphone"), "lien-fichier")}`
+    : fichierPhoto(image ? "Reprendre" : "Prendre la photo", `btn${image ? "" : " primaire"}`);
   const recadree = etat.recadree[etat.face];
   const bascule = recadree
-    ? `<button type="button" class="btn" id="bascule">${image === recadree ? "Garder la photo entière" : "Recadrer le document"}</button>`
+    ? ` <button type="button" class="lien" id="bascule">${image === recadree ? "Voir la photo entière" : "Recadrer le document"}</button>`
     : "";
   const noteRecadrage = etat.enCours[etat.face]
     ? `<p class="meta">Recherche des bords du document…</p>`
-    : recadree && image === recadree ? `<p class="meta">${t("Recadré automatiquement sur le document.", "Recadré automatiquement sur le document.")}</p>` : "";
+    : recadree ? `<p class="meta">${image === recadree ? "Recadré automatiquement sur le document." : "Photo entière."}${bascule}</p>` : "";
   const suite = recto
     ? `<button type="button" class="btn primaire" id="continuer"${image ? "" : " disabled"}>Continuer</button>`
     : `<button type="button" class="btn" id="sans-verso">Envoyer sans verso</button><button type="button" class="btn primaire" id="envoyer"${image ? "" : " disabled"}>Envoyer</button>`;
@@ -234,7 +238,7 @@ function rendre() {
     <div class="cadre">${image ? `<img src="${image}" alt="Aperçu : ${titre}">` : `<span>${t("Pose le document à plat, bien éclairé, avec un peu d’espace autour.", "Posez le document à plat, bien éclairé, avec un peu d’espace autour.")}</span>`}</div>
     ${noteRecadrage}
     ${lignesAvis}
-    <div class="actions">${prendre}${bascule}</div>
+    <div class="actions">${prendre}</div>
     <div class="actions">${retour}${suite}</div>
     <p class="meta" id="erreur" role="alert"></p>`;
 }

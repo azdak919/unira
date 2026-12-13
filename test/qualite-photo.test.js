@@ -142,3 +142,16 @@ test("capture en direct : le conseil affiché ne change pas à chaque image", as
   assert.equal(e.affiche, "tenir");
   assert.equal(e.depuis, 1600);
 });
+
+test("recadrage : la carte entière plutôt qu’un rectangle à l’intérieur (zone de signature)", async () => {
+  const { choisirDocument, allongement } = await import("../js/qualite-photo.js");
+  const quad = (x0, y0, x1, y1) => ({ topLeft: { x: x0, y: y0 }, topRight: { x: x1, y: y0 }, bottomRight: { x: x1, y: y1 }, bottomLeft: { x: x0, y: y1 } });
+  const carte = { success: true, confidence: 0.6, corners: quad(100, 100, 960, 640) };
+  const signature = { success: true, confidence: 0.9, corners: quad(150, 300, 900, 520) };
+  const bande = { success: true, confidence: 0.95, corners: quad(150, 400, 900, 470) };
+  assert.ok(allongement(bande.corners) > 2.2);
+  assert.equal(choisirDocument([signature, carte]), carte, "la plus grande forme plausible gagne");
+  assert.equal(choisirDocument([bande]), null, "bande très allongée : écartée");
+  assert.equal(choisirDocument([{ success: true, confidence: 0.2, corners: carte.corners }]), null, "confiance trop basse");
+  assert.equal(choisirDocument([]), null);
+});

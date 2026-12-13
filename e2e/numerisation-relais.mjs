@@ -143,7 +143,9 @@ try {
       c.save(); c.translate(600, 1000); c.rotate(-0.06);
       c.fillStyle = "#f4ead8"; c.fillRect(-430, -270, 860, 540);
       c.fillStyle = "#334"; c.font = "36px sans-serif";
-      for (let i = 0; i < 6; i += 1) c.fillText("BERM 0000 0000  2027 01", -380, -170 + i * 70);
+      for (let i = 0; i < 4; i += 1) c.fillText("BERM 0000 0000  2027 01", -380, -170 + i * 70);
+      // Une zone encadrée à l’intérieur (comme la signature au verso de la RAMQ) : piège à recadrage.
+      c.strokeStyle = "#1c1917"; c.lineWidth = 6; c.strokeRect(-380, 110, 760, 120);
       c.restore();
       return toile.toDataURL("image/jpeg", 0.9).split(",")[1];
     };
@@ -184,7 +186,7 @@ try {
   verifier(recadre.l > recadre.h && recadre.l >= 800 && recadre.l < 1000, `carte recadrée au format carte (${recadre.l}×${recadre.h})`);
   verifier(recadre.dedans, "l’aperçu montre toute la photo, sans la couper");
   await telephone.locator("#bascule").click();
-  verifier(await telephone.evaluate(() => document.querySelector(".cadre img").naturalHeight) === 1600, "« Garder la photo entière » revient à la photo d’origine");
+  verifier(await telephone.evaluate(() => document.querySelector(".cadre img").naturalHeight) === 1600, "« Voir la photo entière » revient à la photo d’origine");
   await telephone.locator("#bascule").click();
   await telephone.waitForFunction(() => document.querySelector(".avis"));
   await telephone.locator("#continuer").click();
