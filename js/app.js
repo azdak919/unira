@@ -7,7 +7,7 @@ import { ameliorerSelects } from "./select-materiel.js";
 import { brancherFeuilles, fermerFeuille, htmlFeuille } from "./feuille.js";
 import { brancherAssistants, htmlQuestions } from "./assistant.js";
 import { htmlModeRencontre, ouEvenement } from "./lieu-texte.js";
-import { brancherChampsDate, htmlChampDate } from "./champ-date.js";
+import { brancherChampsDate, htmlChampDate, moisEnLettres } from "./champ-date.js";
 import { brancherLieux, composerLieu, htmlBoutonCarte, htmlBoutonCopier, htmlZoneAdresse, lieuCartographiable } from "./lieu.js";
 import { placerMaconnerie, surveillerMaconnerie } from "./maconnerie.js";
 import {
@@ -1228,6 +1228,12 @@ function boutonTelechargerDocument(personne, document) {
 
 // Une seule phrase d’état : on ne répète pas « Échéance », « Expire bientôt » et la date.
 function etatDocument(document) {
+  if (document.expirationPrecision === "mois" && document.expiration) {
+    const mois = moisEnLettres(document.expiration.slice(0, 7));
+    if (document.validite === "expire") return { classe: "pill pill-expire", texte: `${document.genre === "f" ? "Expirée" : "Expiré"} fin ${mois}` };
+    if (document.validite === "bientot") return { classe: "pill pill-recue", texte: `Expire fin ${mois}` };
+    return { classe: "", texte: `Valide jusqu’à la fin de ${mois}` };
+  }
   const quand = document.expiration ? formaterAvecArticle(document.expiration) : "";
   if (document.validite === "expire") return { classe: "pill pill-expire", texte: quand ? `Expiré ${quand}` : "Expiré" };
   if (document.validite === "bientot") return { classe: "pill pill-recue", texte: quand ? `Expire ${quand}` : "Expire bientôt" };
@@ -1334,10 +1340,24 @@ function formulaireDepot(role) {
         <label for="${precisionId}">Quel est ce document ?</label>
         <input id="${precisionId}" name="precision" maxlength="120" placeholder="Carte d’autobus, lettre d’employeur, jugement…" ${SANS_GESTIONNAIRE}>
       </div>
-      ${htmlChampDate({ id: `expiration-${fichierId}`, nom: "expiration", libelle: "Date d’expiration", facultatif: true, aujourdhui: momentCycle().date })}
+      <div data-expiration-document data-id="expiration-${fichierId}">${champExpiration(`expiration-${fichierId}`, "")}</div>
       <span class="field-error" id="${erreurId}" hidden></span>
       <div class="actions"><button class="btn primary" type="submit">Déposer le document</button></div>
     </form>`;
+}
+
+/** Le champ d’expiration suit le type : mois et année (RAMQ), rien (certificat de naissance) ou date. */
+function champExpiration(id, typeId) {
+  const precision = TYPES_DOCUMENT.find((type) => type.id === typeId)?.expiration || "jour";
+  if (precision === "aucune") return "";
+  return htmlChampDate({
+    id,
+    nom: "expiration",
+    libelle: precision === "mois" ? "Expiration (mois et année)" : "Date d’expiration",
+    facultatif: true,
+    aujourdhui: momentCycle().date,
+    precision,
+  });
 }
 
 function vueDocumentsMembre(personne) {
@@ -6715,6 +6735,11 @@ function onChangement(event) {
   if (event.target.matches("[data-type-document]")) {
     const bloc = event.target.form?.querySelector("[data-precision]");
     if (bloc) bloc.hidden = event.target.value !== "autre";
+    const expiration = event.target.form?.querySelector("[data-expiration-document]");
+    const precision = TYPES_DOCUMENT.find((type) => type.id === event.target.value)?.expiration || "jour";
+    const actuel = expiration?.querySelector("input")?.dataset.datePrecision === "mois" ? "mois" : expiration?.querySelector("input") ? "jour" : "aucune";
+    // On ne refait le champ que si sa précision change : une date déjà tapée reste.
+    if (expiration && precision !== actuel) expiration.innerHTML = champExpiration(expiration.dataset.id, event.target.value);
     return;
   }
   const caseConsentement = event.target.closest("[data-consentement]");
@@ -6842,7 +6867,7 @@ async function deposerDocument(form, donnees, moment) {
   }
   if (scan) {
     resultat.document.verso = scan.verso || "";
-    resultat.document.origine = "capture-qr";
+    resultat.document.origine = "telephone";
     resultat.document.texte = "Numérisé avec le téléphone. Transfert chiffré, métadonnées retirées.";
     identiteUi = { ...SCAN_VIDE(), jeton: identiteUi.jeton };
   }

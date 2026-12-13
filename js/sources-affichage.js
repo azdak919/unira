@@ -11,7 +11,8 @@ export const DELAI_SOURCES_DEFAUT = 30;
 const ORIGINES = {
   numerisation: "Copie numérisée.",
   televerse: "Fichier déposé dans le coffre.",
-  "capture-qr": "Ajout par la lecture d’un code.",
+  "capture-qr": "Numérisé avec le téléphone.",
+  telephone: "Numérisé avec le téléphone.",
   "depot-consentement": "Dépôt avec un consentement.",
   signature: "Document signé dans Unira.",
 };

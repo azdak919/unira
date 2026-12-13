@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { dateEnLettres, dureeEnLettres, heuresProposees, htmlChampDate, htmlChampFin, htmlChampHeure, libelleFin, normaliserDate } from "../js/champ-date.js";
+import { dateEnLettres, dureeEnLettres, finDuMois, heuresProposees, htmlChampDate, htmlChampFin, htmlChampHeure, libelleFin, moisEnLettres, normaliserDate, normaliserMois } from "../js/champ-date.js";
 
 const sources = ["js/app.js", "js/ecrans.js", "js/calendrier-apercu.js", "js/cycle-vie-ui.js"].map((f) => readFileSync(new URL(`../${f}`, import.meta.url), "utf8")).join("\n");
 
@@ -53,4 +53,22 @@ test("heure à côté d’une date : alignée en haut, l’étiquette ne s’ét
   const { readFileSync } = await import("node:fs");
   const css = readFileSync(new URL("../css/unira.css", import.meta.url), "utf8");
   assert.match(css, /\.champ-heure \{ align-content: start; align-self: start; \}/);
+});
+
+test("précision au mois (carte RAMQ) : saisie souple, lecture en lettres, fin du mois", () => {
+  assert.equal(normaliserMois("2027-01"), "2027-01");
+  assert.equal(normaliserMois("2027 1"), "2027-01");
+  assert.equal(normaliserMois("202701"), "2027-01");
+  assert.equal(normaliserMois("01/2027"), "2027-01");
+  assert.equal(normaliserMois("2027-13"), "");
+  assert.equal(normaliserMois("2027-01-15"), "");
+  assert.equal(moisEnLettres("2027-01"), "janvier 2027");
+  assert.equal(finDuMois("2027-02"), "2027-02-28");
+  assert.equal(finDuMois("2028-02"), "2028-02-29");
+  const champ = htmlChampDate({ id: "exp", nom: "expiration", precision: "mois", facultatif: true });
+  assert.match(champ, /placeholder="AAAA-MM"/);
+  assert.match(champ, /maxlength="7"/);
+  assert.match(champ, /data-date-precision="mois"/);
+  assert.match(champ, /Format : AAAA-MM</);
+  assert.match(champ, /aria-label="Choisir le mois"/);
 });

@@ -9,7 +9,41 @@ const zone = document.getElementById("etape");
 const lien = lireFragment(location.hash);
 const vous = Boolean(lien?.vous);
 const t = (tu, v) => (vous ? v : tu);
-const etat = { face: "recto", recto: "", verso: "", avis: {} };
+const etat = { face: "recto", recto: "", verso: "", avis: {}, entiere: {}, recadree: {}, enCours: {} };
+
+/*
+ * Recadrage automatique : Scanic (MIT, vendor/scanic) trouve les quatre coins du document et le
+ * redresse. Chargé à la demande, sur ce téléphone seulement ; aucun appel réseau (le détecteur
+ * « ml », qui irait chercher un modèle ailleurs, n’est pas utilisé). Sans WebAssembly (CSP), il
+ * passe en JavaScript. Si la détection est douteuse, la photo reste entière.
+ */
+let scanic;
+async function recadrer(image) {
+  try {
+    scanic ||= import("/vendor/scanic/scanic.js");
+    const { extractDocument, scanDocument } = await scanic;
+    const img = new Image();
+    img.src = image;
+    await img.decode();
+    // Deux échelles : la plus fine voit mieux les bords d’une carte posée sur un fond chargé ; on garde
+    // la détection la plus sûre.
+    let meilleur = null;
+    for (const maxProcessingDimension of [1200, 800]) {
+      const essai = await scanDocument(img, { mode: "detect", maxProcessingDimension });
+      if (essai?.success && essai.isValid && (essai.confidence ?? 0) >= 0.5 && (!meilleur || essai.confidence > meilleur.confidence)) meilleur = essai;
+    }
+    if (!meilleur?.corners) return "";
+    const resultat = await extractDocument(img, meilleur.corners, { output: "canvas" });
+    const toile = resultat?.output;
+    if (!toile?.width) return "";
+    // Un recadrage minuscule ou presque égal à la photo n’apporte rien.
+    const part = (toile.width * toile.height) / (img.naturalWidth * img.naturalHeight);
+    if (part < 0.05 || part > 0.95) return "";
+    return toile.toDataURL("image/jpeg", 0.85);
+  } catch {
+    return "";
+  }
+}
 
 function echapper(texte) {
   return String(texte).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -36,23 +70,28 @@ function rendre() {
   const titre = recto ? "Recto ou première page" : "Verso ou deuxième page (facultatif)";
   const lignesAvis = avis ? `<ul class="avis ${avis.ok ? "ok" : "reprendre"}">${avis.lignes.map((l) => `<li>${echapper(l)}</li>`).join("")}</ul>` : (image ? `<p class="meta">Vérification de la photo…</p>` : "");
   const prendre = `<label class="btn${image ? "" : " primaire"}">${image ? "Reprendre la photo" : "Prendre la photo"}<input type="file" accept="image/*" capture="environment" id="photo"></label>`;
+  const recadree = etat.recadree[etat.face];
+  const bascule = recadree
+    ? `<button type="button" class="btn" id="bascule">${image === recadree ? "Garder la photo entière" : "Recadrer le document"}</button>`
+    : "";
+  const noteRecadrage = etat.enCours[etat.face]
+    ? `<p class="meta">Recherche des bords du document…</p>`
+    : recadree && image === recadree ? `<p class="meta">${t("Recadré automatiquement sur le document.", "Recadré automatiquement sur le document.")}</p>` : "";
   const suite = recto
     ? `<button type="button" class="btn primaire" id="continuer"${image ? "" : " disabled"}>Continuer</button>`
     : `<button type="button" class="btn" id="sans-verso">Envoyer sans verso</button><button type="button" class="btn primaire" id="envoyer"${image ? "" : " disabled"}>Envoyer</button>`;
   const retour = recto ? "" : `<button type="button" class="btn" id="retour">Retour</button>`;
   zone.innerHTML = `<h2>${titre}</h2>
     <div class="cadre">${image ? `<img src="${image}" alt="Aperçu : ${titre}">` : `<span>${t("Pose le document à plat, bien éclairé.", "Posez le document à plat, bien éclairé.")}</span>`}</div>
+    ${noteRecadrage}
     ${lignesAvis}
-    <div class="actions">${prendre}</div>
+    <div class="actions">${prendre}${bascule}</div>
     <div class="actions">${retour}${suite}</div>
     <p class="meta" id="erreur" role="alert"></p>`;
 }
 
-async function poserPhoto(fichier) {
-  const face = etat.face;
-  const image = await reduireImage(fichier);
-  if (!image) return;
-  etat[face] = image;
+async function evaluer(face) {
+  const image = etat[face];
   delete etat.avis[face];
   rendre();
   const resultat = await analyserImage(image);
@@ -60,6 +99,24 @@ async function poserPhoto(fichier) {
     etat.avis[face] = avisQualite(resultat.problemes, { vous });
     rendre();
   }
+}
+
+async function poserPhoto(fichier) {
+  const face = etat.face;
+  const entiere = await reduireImage(fichier);
+  if (!entiere) return;
+  etat.entiere[face] = entiere;
+  etat.recadree[face] = "";
+  etat[face] = entiere;
+  etat.enCours[face] = true;
+  delete etat.avis[face];
+  rendre();
+  const recadree = await recadrer(entiere);
+  if (etat.entiere[face] !== entiere) return;
+  etat.enCours[face] = false;
+  etat.recadree[face] = recadree;
+  if (recadree) etat[face] = recadree;
+  evaluer(face);
 }
 
 async function envoyer() {
@@ -91,7 +148,11 @@ zone.addEventListener("change", (event) => {
 });
 zone.addEventListener("click", (event) => {
   const id = event.target.closest("button")?.id;
-  if (id === "continuer" && etat.recto) { etat.face = "verso"; rendre(); }
+  if (id === "bascule") {
+    const face = etat.face;
+    etat[face] = etat[face] === etat.recadree[face] ? etat.entiere[face] : etat.recadree[face];
+    evaluer(face);
+  } else if (id === "continuer" && etat.recto) { etat.face = "verso"; rendre(); }
   else if (id === "retour") { etat.face = "recto"; rendre(); }
   else if (id === "sans-verso") { etat.verso = ""; envoyer(); }
   else if (id === "envoyer" && etat.verso) envoyer();

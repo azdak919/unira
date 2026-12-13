@@ -4,6 +4,8 @@
    QR (un lien vers /numeriser), le téléphone prend la photo, reçoit l’avis de qualité et l’envoie
    chiffrée ; l’ordinateur la reçoit, la déchiffre et la dépose. Le serveur est le vrai relais
    (functions/lib/numerisation.js) sur une base en mémoire. Il ne doit jamais voir l’image en clair.
+   La page du téléphone est servie avec la politique de sécurité du site (sans WebAssembly permis) :
+   le recadrage automatique (Scanic) doit y fonctionner quand même.
    Nécessite playwright. Usage : node e2e/numerisation-relais.mjs */
 
 import { createServer } from "node:http";
@@ -13,6 +15,8 @@ import { fileURLToPath } from "node:url";
 import { traiterDepotNumerisation, traiterNumerisation } from "../functions/lib/numerisation.js";
 
 const RACINE = fileURLToPath(new URL("..", import.meta.url));
+// La CSP réelle des pages publiques (functions/_middleware.js) ; Scanic doit s’en contenter.
+const CSP = "script-src 'self'; default-src 'none'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob:; media-src 'self' data: blob:; connect-src 'self'; form-action 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'";
 const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".mjs": "text/javascript", ".css": "text/css", ".json": "application/json", ".svg": "image/svg+xml", ".png": "image/png", ".woff2": "font/woff2" };
 
 let moteur;
@@ -63,7 +67,8 @@ const serveur = createServer(async (req, res) => {
   if (rel.endsWith("/")) rel += "index.html";
   const cible = normalize(join(RACINE, rel));
   if (!cible.startsWith(normalize(RACINE)) || !existsSync(cible)) { res.writeHead(404); return res.end("introuvable"); }
-  res.writeHead(200, { "content-type": TYPES[extname(cible)] || "application/octet-stream" });
+  const publique = rel.startsWith("/numeriser") || rel.startsWith("/vendor/scanic/") || ["/js/numeriser.js", "/js/relais-chiffre.js", "/js/qualite-photo.js"].includes(rel);
+  res.writeHead(200, { "content-type": TYPES[extname(cible)] || "application/octet-stream", ...(publique ? { "content-security-policy": CSP } : {}) });
   res.end(readFileSync(cible));
 });
 await new Promise((ok) => serveur.listen(0, "127.0.0.1", ok));
@@ -92,8 +97,24 @@ try {
   verifier(/^#[0-9a-f]{32}\.[A-Za-z0-9_-]{43}$/.test(adresse.hash), "jeton et clé dans le fragment");
   verifier(lignes.size === 1 && !vuParLeServeur.join("").includes(adresse.hash.slice(1, 33)), "le serveur a réservé l’empreinte, pas le jeton");
 
-  // Images de test : un document net, puis le même flou.
+  // Images de test : un document net, le même flou, et une carte posée sur un fond chargé (à recadrer).
   const images = await ordi.evaluate(() => {
+    const carteSurFond = () => {
+      const toile = document.createElement("canvas");
+      toile.width = 1200; toile.height = 1600;
+      const c = toile.getContext("2d");
+      c.fillStyle = "#1a1a22"; c.fillRect(0, 0, 1200, 1600);
+      c.strokeStyle = "#7a5a90"; c.lineWidth = 4;
+      for (let y = 60; y < 1600; y += 110) { c.beginPath(); c.moveTo(0, y); c.lineTo(1200, y + 30); c.stroke(); }
+      c.fillStyle = "#ddd"; c.font = "48px sans-serif";
+      for (let y = 100; y < 1600; y += 110) c.fillText("Trimming edit  Ctrl + D", 200, y);
+      c.save(); c.translate(600, 1000); c.rotate(-0.06);
+      c.fillStyle = "#f4ead8"; c.fillRect(-430, -270, 860, 540);
+      c.fillStyle = "#334"; c.font = "36px sans-serif";
+      for (let i = 0; i < 6; i += 1) c.fillText("BERM 0000 0000  2027 01", -380, -170 + i * 70);
+      c.restore();
+      return toile.toDataURL("image/jpeg", 0.9).split(",")[1];
+    };
     const dessiner = (flou) => {
       const toile = document.createElement("canvas");
       toile.width = 1280; toile.height = 800;
@@ -105,7 +126,7 @@ try {
       for (let i = 0; i < 9; i += 1) c.fillText(`Ligne ${i + 1} : BERM 0000 0000 · 1992-04-27`, 60, 190 + i * 62);
       return toile.toDataURL("image/png").split(",")[1];
     };
-    return { net: dessiner(false), flou: dessiner(true) };
+    return { net: dessiner(false), flou: dessiner(true), carte: carteSurFond() };
   });
 
   const telephone = await (await navigateur.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })).newPage();
@@ -119,6 +140,21 @@ try {
   await telephone.locator("#photo").setInputFiles({ name: "net.png", mimeType: "image/png", buffer: Buffer.from(images.net, "base64") });
   await telephone.waitForFunction(() => /nette et lisible/.test(document.querySelector(".avis")?.textContent || ""));
   verifier(true, "photo nette : « Photo nette et lisible »");
+  // Carte posée sur un clavier : recadrée et redressée automatiquement, en entier dans l’aperçu.
+  await telephone.locator("#photo").setInputFiles({ name: "carte.jpg", mimeType: "image/jpeg", buffer: Buffer.from(images.carte, "base64") });
+  await telephone.waitForFunction(() => /Recadré automatiquement/.test(document.querySelector("#etape")?.textContent || ""), null, { timeout: 20000 });
+  const recadre = await telephone.evaluate(() => {
+    const img = document.querySelector(".cadre img");
+    const cadre = document.querySelector(".cadre").getBoundingClientRect();
+    const boite = img.getBoundingClientRect();
+    return { l: img.naturalWidth, h: img.naturalHeight, dedans: boite.top >= cadre.top - 1 && boite.bottom <= cadre.bottom + 1 };
+  });
+  verifier(recadre.l > recadre.h && recadre.l >= 800 && recadre.l < 1000, `carte recadrée au format carte (${recadre.l}×${recadre.h})`);
+  verifier(recadre.dedans, "l’aperçu montre toute la photo, sans la couper");
+  await telephone.locator("#bascule").click();
+  verifier(await telephone.evaluate(() => document.querySelector(".cadre img").naturalHeight) === 1600, "« Garder la photo entière » revient à la photo d’origine");
+  await telephone.locator("#bascule").click();
+  await telephone.waitForFunction(() => document.querySelector(".avis"));
   await telephone.locator("#continuer").click();
   await telephone.locator("#sans-verso").click();
   await telephone.waitForFunction(() => /C’est envoyé/.test(document.querySelector("#etape h2")?.textContent || ""));
@@ -129,10 +165,20 @@ try {
   verifier(lignes.size === 0, "relais vidé dès que l’ordinateur a reçu la photo");
   await ordi.locator("[data-identite-confirmer]").click();
   const avant = await ordi.locator(".doc-ligne").count();
-  await ordi.selectOption("#type-document", { index: 1 });
+  await ordi.selectOption("#type-document", "ramq");
+  // RAMQ : l’expiration se choisit au mois et à l’année ; l’année d’un coup dans le calendrier.
+  const champMois = ordi.locator("[data-expiration-document] input");
+  verifier(await champMois.getAttribute("placeholder") === "AAAA-MM", "RAMQ : expiration en mois et année (AAAA-MM)");
+  await ordi.locator("[data-expiration-document] .champ-date-ouvrir").click();
+  await ordi.locator("[data-expiration-document] [data-cal-annees]").click();
+  await ordi.locator("[data-expiration-document] [data-cal-annee='2031']").click();
+  await ordi.locator("[data-expiration-document] [data-cal-choisir='2031-01']").click();
+  verifier(await champMois.inputValue() === "2031-01", "année puis mois choisis dans le calendrier : 2031-01");
+  verifier(/janvier 2031/.test(await ordi.locator("[data-expiration-document] .champ-date-lisible").innerText()), "lu en lettres : janvier 2031");
   await ordi.locator("#depot-document button[type=submit]").click();
   await ordi.waitForFunction((n) => document.querySelectorAll(".doc-ligne").length === n + 1, avant);
   verifier(true, "le document numérisé est déposé dans le coffre");
+  verifier(/Expire fin janvier 2031/.test(await ordi.locator(".doc-ligne").first().innerText()), "la carte affiche « Expire fin janvier 2031 » (jamais un jour inventé)");
 
   const jeton = adresse.hash.slice(1, 33);
   const rejeu = await telephone.evaluate(async (j) => (await fetch("/numeriser/depot", { method: "POST", body: JSON.stringify({ jeton: j, donnees: { iv: "AAAAAAAAAAAAAAAA", chiffre: "QUJD" } }) })).status, jeton);

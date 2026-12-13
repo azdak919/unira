@@ -281,6 +281,8 @@ function estActifPublic(chemin) {
   if (chemin === "/js/bibliotheques.js") return true;
   // Page /numeriser : son script et la mesure de qualité des photos. Aucune donnée.
   if (chemin === "/js/numeriser.js" || chemin === "/js/qualite-photo.js" || chemin === "/js/relais-chiffre.js") return true;
+  // Recadrage automatique sur le téléphone (Scanic, MIT). Code seulement.
+  if (chemin === "/vendor/scanic/scanic.js") return true;
   if (/^\/vendor\/altcha\/[a-z0-9.-]+$/i.test(chemin)) return true;
   if (/^\/vendor\/material-web\/[a-z0-9.-]+$/i.test(chemin)) return true;
   if (/^\/fonts\/[a-z0-9.-]+$/i.test(chemin)) return true;

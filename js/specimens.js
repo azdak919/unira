@@ -311,20 +311,30 @@ export function htmlAttestationResidence(personne, aujourdhui) {
   return `<!DOCTYPE html><html lang="fr-CA"><head><meta charset="utf-8"><title>Attestation de résidence — spécimen</title><style>${STYLE_ATTESTATION}</style></head><body><button type="button" onclick="window.print()">Imprimer</button>${renduAttestationResidence(personne, aujourdhui)}</body></html>`;
 }
 
+const estImage = (valeur) => typeof valeur === "string" && valeur.startsWith("data:image/");
+
+/*
+ * Un fichier ou une photo que la personne a déposé : montré tel quel, sans lettre fictive autour
+ * ni bandeau « données fictives » (ce n’en sont pas). Recto et verso si la numérisation en a deux.
+ */
 function ficheNeutre(document) {
-  const image = typeof document.image === "string" && document.image.startsWith("data:image/")
-    ? `<img class="specimen-image" alt="Aperçu du fichier déposé" src="${document.image.replace(/"/g, "")}">`
+  const faces = [[document.image, document.verso ? "Recto" : "Aperçu du fichier déposé"], [document.verso, "Verso"]]
+    .filter(([src]) => estImage(src))
+    .map(([src, alt]) => `<img class="specimen-image" alt="${alt}" src="${src.replace(/"/g, "")}">`);
+  const image = faces.length
+    ? `<div class="fiche-faces">${faces.join("")}</div>`
     : `<svg class="icone-document" viewBox="0 0 64 80" aria-hidden="true"><path d="M8 4h32l16 16v56H8z" fill="#f5f5f4" stroke="#44403c" stroke-width="2"/><path d="M40 4v16h16" fill="none" stroke="#44403c" stroke-width="2"/></svg>`;
   const par = document.deposePar === "intervenant" ? "Déposé par l’équipe d’accompagnement" : "Déposé par la personne";
   const types = { identite: "Identité", impots: "Impôts", sante: "Santé", logement: "Logement", aide: "Aide financière", justice: "Justice", autre: "Autre" };
   const type = types[document.categorie] || "Document";
+  const numerise = document.origine === "telephone" ? "<p>Numérisé avec le téléphone. Transfert chiffré, métadonnées retirées.</p>" : "";
   return `<article class="specimen fiche-neutre">
-    ${bandeau()}
     ${image}
     <h2>${echapper(document.nom)}</h2>
     <p>${echapper(type)}</p>
     <p>Fichier : ${echapper(document.fichier || "—")}</p>
     <p>${par}</p>
+    ${numerise}
   </article>`;
 }
 
@@ -472,7 +482,7 @@ export function renduSpecimen(document, personne) {
         <p>Une copie numérique n’est pas acceptée comme pièce d’identité avec photo.</p>
       `);
     default: {
-      if (document.origine === "televerse") return ficheNeutre(document);
+      if (document.origine === "televerse" || document.origine === "telephone") return ficheNeutre(document);
       const image = typeof document.image === "string" && document.image.startsWith("data:image/")
         ? `<img class="specimen-image" alt="Aperçu du fichier déposé" src="${document.image.replace(/"/g, "")}">`
         : "";
