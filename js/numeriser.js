@@ -3,7 +3,7 @@
    chiffré à l’ordinateur par le relais (functions/lib/numerisation.js). Aucune session ici. */
 
 import { chiffrer, lireFragment, reduireImage } from "./relais-chiffre.js";
-import { analyserImage, avisQualite } from "./qualite-photo.js";
+import { analyserImage, avisQualite, elargir } from "./qualite-photo.js";
 
 const zone = document.getElementById("etape");
 const lien = lireFragment(location.hash);
@@ -33,7 +33,9 @@ async function recadrer(image) {
       if (essai?.success && essai.isValid && (essai.confidence ?? 0) >= 0.5 && (!meilleur || essai.confidence > meilleur.confidence)) meilleur = essai;
     }
     if (!meilleur?.corners) return "";
-    const resultat = await extractDocument(img, meilleur.corners, { output: "canvas" });
+    // Une marge autour du document (4 % de chaque côté) : on est sûr d’avoir les bords au complet,
+    // même si la détection les rase.
+    const resultat = await extractDocument(img, elargir(meilleur.corners, 0.04, img.naturalWidth, img.naturalHeight), { output: "canvas" });
     const toile = resultat?.output;
     if (!toile?.width) return "";
     // Un recadrage minuscule ou presque égal à la photo n’apporte rien.
@@ -82,7 +84,7 @@ function rendre() {
     : `<button type="button" class="btn" id="sans-verso">Envoyer sans verso</button><button type="button" class="btn primaire" id="envoyer"${image ? "" : " disabled"}>Envoyer</button>`;
   const retour = recto ? "" : `<button type="button" class="btn" id="retour">Retour</button>`;
   zone.innerHTML = `<h2>${titre}</h2>
-    <div class="cadre">${image ? `<img src="${image}" alt="Aperçu : ${titre}">` : `<span>${t("Pose le document à plat, bien éclairé.", "Posez le document à plat, bien éclairé.")}</span>`}</div>
+    <div class="cadre">${image ? `<img src="${image}" alt="Aperçu : ${titre}">` : `<span>${t("Pose le document à plat, bien éclairé, avec un peu d’espace autour.", "Posez le document à plat, bien éclairé, avec un peu d’espace autour.")}</span>`}</div>
     ${noteRecadrage}
     ${lignesAvis}
     <div class="actions">${prendre}${bascule}</div>
