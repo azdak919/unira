@@ -133,7 +133,7 @@ export function elargir(coins, part, largeur, hauteur) {
 export const DIRECT = {
   partMin: 0.2, // le document couvre au moins 20 % de l’image…
   bord: 0.02, // …sans toucher le bord (2 %) : il faut un espace autour
-  bouge: 0.015, // déplacement des coins toléré entre deux images, en part de la diagonale
+  bouge: 0.03, // déplacement des coins toléré entre deux images, en part de la diagonale (carte tenue à la main)
   stableMin: 6, // images stables de suite (environ une seconde à 150 ms)
 };
 
@@ -212,4 +212,23 @@ export function lisser(historique) {
     x: historique.reduce((t, c) => t + c[k].x, 0) / historique.length,
     y: historique.reduce((t, c) => t + c[k].y, 0) / historique.length,
   }]));
+}
+
+/**
+ * Un conseil lisible : il ne remplace l’affiché que s’il dure depuis `tenir` ms et que l’affiché est
+ * resté au moins `lire` ms (essai réel : le texte changeait à chaque image, illisible). `etat` :
+ * { affiche, depuis, candidat, candidatDepuis } ; retourne le nouvel état.
+ */
+// Les textes des conseils, pour afficher celui qui est retenu (stabiliserConseil) plutôt que le dernier vu.
+conseilDirect.textes = CONSEILS_DIRECT;
+
+export function stabiliserConseil(etat, code, maintenant, { tenir = 700, lire = 1500 } = {}) {
+  const e = { ...etat };
+  if (!e.affiche) return { affiche: code, depuis: maintenant, candidat: code, candidatDepuis: maintenant };
+  if (code !== e.candidat) { e.candidat = code; e.candidatDepuis = maintenant; }
+  if (code !== e.affiche && maintenant - e.candidatDepuis >= tenir && maintenant - e.depuis >= lire) {
+    e.affiche = code;
+    e.depuis = maintenant;
+  }
+  return e;
 }

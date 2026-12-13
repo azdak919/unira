@@ -3,7 +3,7 @@
    chiffré à l’ordinateur par le relais (functions/lib/numerisation.js). Aucune session ici. */
 
 import { chiffrer, lireFragment, reduireImage } from "./relais-chiffre.js";
-import { analyserImage, avisQualite, conseilDirect, deplacement, DIRECT, elargir, lisser, mesurerQualite, quadPlausible } from "./qualite-photo.js";
+import { analyserImage, avisQualite, conseilDirect, deplacement, DIRECT, elargir, lisser, mesurerQualite, quadPlausible, stabiliserConseil } from "./qualite-photo.js";
 
 const zone = document.getElementById("etape");
 const lien = lireFragment(location.hash);
@@ -54,7 +54,7 @@ async function recadrer(image) {
  * est bon et que le document ne bouge plus pendant environ une seconde, la photo se prend seule.
  * « Prendre maintenant » reste là. L’image ne quitte le téléphone que chiffrée, comme avant.
  */
-const direct = { flux: null, minuterie: 0, scanner: null, coins: null, stable: 0, dernier: "", pris: false, historique: [], debut: 0, manuel: false };
+const direct = { flux: null, minuterie: 0, scanner: null, coins: null, stable: 0, dernier: "", pris: false, historique: [], debut: 0, manuel: false, lecture: {} };
 // Après ce délai sans prise automatique, la page propose clairement de prendre la photo soi-même.
 const DELAI_MANUEL_MS = 6000;
 const cameraDisponible = () => Boolean(navigator.mediaDevices?.getUserMedia);
@@ -67,7 +67,7 @@ async function ouvrirCamera() {
     return;
   }
   etat.camera = true;
-  Object.assign(direct, { coins: null, stable: 0, dernier: "", pris: false, historique: [], debut: Date.now(), manuel: false });
+  Object.assign(direct, { coins: null, stable: 0, dernier: "", pris: false, historique: [], debut: Date.now(), manuel: false, lecture: {} });
   rendre();
   const video = document.getElementById("video");
   video.srcObject = direct.flux;
@@ -148,10 +148,12 @@ async function boucler() {
       if (!direct.manuel && Date.now() - direct.debut > DELAI_MANUEL_MS) {
         direct.manuel = true;
         document.getElementById("prendre-maintenant")?.classList.add("invite");
+        const etiquette = document.getElementById("etiquette-declencheur");
+        if (etiquette) etiquette.hidden = false;
       }
-      const texte = direct.manuel && !conseil.pret
-        ? `${conseil.texte} ${t("Ou touche le bouton pour prendre la photo.", "Ou touchez le bouton pour prendre la photo.")}`
-        : conseil.texte;
+      // Conseil lisible : il ne change que s’il dure, et reste affiché le temps d’être lu.
+      direct.lecture = stabiliserConseil(direct.lecture, conseil.code, Date.now());
+      const texte = conseilDirect.textes[direct.lecture.affiche]?.[vous ? 1 : 0] || conseil.texte;
       const zoneConseil = document.getElementById("conseil");
       if (zoneConseil && texte !== direct.dernier) { zoneConseil.textContent = texte; direct.dernier = texte; }
       if (conseil.pret) { capturer(); return; }
@@ -198,10 +200,13 @@ function rendre() {
     zone.innerHTML = `<h2>${recto ? "Recto ou première page" : "Verso ou deuxième page"}</h2>
       <div class="vise"><video id="video" playsinline muted></video><canvas id="calque" aria-hidden="true"></canvas>
         <p class="conseil" id="conseil" role="status">${t("Place le document dans le cadre.", "Placez le document dans le cadre.")}</p>
+      </div>
+      <div class="commandes-camera">
+        <button type="button" class="btn" id="annuler-camera">Annuler</button>
         <button type="button" class="declencheur" id="prendre-maintenant" aria-label="Prendre la photo"></button>
+        <span class="etiquette-declencheur" id="etiquette-declencheur" hidden>${t("Touche pour prendre la photo", "Touchez pour prendre la photo")}</span>
       </div>
       <p class="meta">${t("La photo se prend toute seule quand c’est bon. Le bouton rond la prend tout de suite.", "La photo se prend toute seule quand c’est bon. Le bouton rond la prend tout de suite.")}</p>
-      <div class="actions"><button type="button" class="btn" id="annuler-camera">Annuler</button></div>
       <p class="meta" id="erreur" role="alert"></p>`;
     return;
   }

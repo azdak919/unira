@@ -297,13 +297,17 @@ try {
     await tel.goto(`${ORIGINE}/numeriser#0123456789abcdef0123456789abcdef.${"A".repeat(43)}`);
     await tel.locator("#ouvrir-camera").click();
     await tel.waitForFunction(() => document.querySelector("#prendre-maintenant.invite"), null, { timeout: 15000 });
-    verifier(/touche le bouton/i.test(await tel.locator("#conseil").innerText()), "sans prise automatique : « Ou touche le bouton pour prendre la photo. »");
+    verifier(await tel.locator("#etiquette-declencheur").isVisible() && /Touche pour prendre la photo/.test(await tel.locator("#etiquette-declencheur").innerText()), "sans prise automatique : étiquette fixe « Touche pour prendre la photo » au-dessus du bouton");
+    verifier(!/touche/i.test(await tel.locator("#conseil").innerText()), "le conseil reste court (l’invitation n’y est pas ajoutée)");
     const place = await tel.evaluate(() => {
       const b = document.getElementById("prendre-maintenant").getBoundingClientRect();
       const c = document.getElementById("conseil").getBoundingClientRect();
-      return b.bottom <= innerHeight && c.top >= 0 && c.bottom <= innerHeight;
+      const e = document.getElementById("etiquette-declencheur").getBoundingClientRect();
+      const v = document.querySelector(".vise").getBoundingClientRect();
+      // Rien ne couvre la vidéo sauf le conseil : bouton et étiquette dessous, et dans l’écran.
+      return b.bottom <= innerHeight && b.top >= v.bottom && e.top >= v.bottom && c.top >= 0 && c.bottom <= innerHeight;
     });
-    verifier(place, "vidéo en hauteur : le conseil et le bouton rond restent dans l’écran");
+    verifier(place, "vidéo en hauteur : conseil dans l’écran, bouton rond et étiquette sous la vidéo, dans l’écran");
     await tel.locator("#prendre-maintenant").click();
     await tel.waitForFunction(() => document.querySelector(".cadre img"), null, { timeout: 15000 });
     verifier(true, "le bouton rond prend la photo");
