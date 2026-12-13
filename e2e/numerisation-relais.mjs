@@ -163,6 +163,9 @@ try {
 
   await ordi.waitForFunction(() => /Transfert/.test(document.querySelector("#identite h3")?.textContent || ""), null, { timeout: 8000 });
   verifier(lignes.size === 0, "relais vidé dès que l’ordinateur a reçu la photo");
+  await ordi.waitForFunction(() => document.querySelector(".identite-face .qualite-photo"), null, { timeout: 8000 });
+  verifier(await ordi.evaluate(() => [...document.querySelectorAll(".identite-face")].every((f) => f.querySelector("figcaption") && f.querySelector(".qualite-photo"))), "chaque photo reçue a son nom et son propre avis de qualité");
+  verifier(await ordi.evaluate(() => getComputedStyle(document.querySelector(".identite-face img")).objectFit) === "contain", "aperçu sur l’ordinateur : photo entière, pas rognée");
   await ordi.locator("[data-identite-confirmer]").click();
   const avant = await ordi.locator(".doc-ligne").count();
   await ordi.selectOption("#type-document", "ramq");

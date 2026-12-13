@@ -901,8 +901,10 @@ export function htmlIdentite(etat, maintenant) {
     return `<section class="identite-qr" id="identite"><h3>${face}${recto ? "" : ` <span class="facultatif">Facultatif</span>`}</h3><div class="cadre-piece">${image ? `<img src="${image}" alt="Aperçu : ${face}">` : `<span>${face}</span>`}</div>${htmlAvisQualite(avis)}<div class="field"><label class="btn choix-fichier-bouton" for="photo-identite">${prendre}<input id="photo-identite" class="choix-fichier-input" type="file" accept="image/*"${capture}></label><button type="button" class="btn" data-specimen-identite="${cle}">Utiliser l’image de démonstration</button></div><div class="actions"><button type="button" class="btn" data-identite-retour>Retour</button>${passer}<button type="button" class="btn primary" data-identite-suite ${image ? "" : "disabled"}>Continuer</button></div></section>`;
   }
   if (etat.etape === 3) {
-    const apercus = `<img src="${etat.recto}" alt="Recto">${etat.verso ? `<img src="${etat.verso}" alt="Verso">` : ""}`;
-    const avis = `${htmlAvisQualite(etat.qualite?.recto)}${etat.verso ? htmlAvisQualite(etat.qualite?.verso) : ""}`;
+    // Chaque photo avec son propre avis, sous son nom : sinon « floue » et « nette » côte à côte se contredisent.
+    const face = (image, nom, avis) => `<figure class="identite-face"><img src="${image}" alt="${nom}"><figcaption>${nom}</figcaption>${htmlAvisQualite(avis)}</figure>`;
+    const apercus = `${face(etat.recto, etat.verso ? "Recto" : "Photo", etat.qualite?.recto)}${etat.verso ? face(etat.verso, "Verso", etat.qualite?.verso) : ""}`;
+    const avis = "";
     return `<section class="identite-qr" id="identite"><h3>${etat.direct ? "Vérifier" : "Transfert"}</h3><div class="identite-apercus">${apercus}</div>${avis}<div class="actions"><button type="button" class="btn" data-identite-retour>Retour</button><button type="button" class="btn primary" data-identite-confirmer>${etat.direct ? "Utiliser ces photos" : "Confirmer le transfert"}</button></div></section>`;
   }
   const decompte = texteDecompte(etat.jeton, maintenant);

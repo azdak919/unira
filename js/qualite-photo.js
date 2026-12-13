@@ -112,3 +112,14 @@ export function analyserImage(source) {
     image.src = source;
   });
 }
+
+/**
+ * Recadrage : écarte chaque coin du centre du document, d’une part de sa taille, sans sortir de la photo. */
+export function elargir(coins, part, largeur, hauteur) {
+  const points = [coins.topLeft, coins.topRight, coins.bottomRight, coins.bottomLeft];
+  const cx = points.reduce((t, p) => t + p.x, 0) / 4;
+  const cy = points.reduce((t, p) => t + p.y, 0) / 4;
+  const borne = (v, max) => Math.min(max, Math.max(0, v));
+  const pousser = (p) => ({ x: borne(p.x + (p.x - cx) * part * 2, largeur - 1), y: borne(p.y + (p.y - cy) * part * 2, hauteur - 1) });
+  return { topLeft: pousser(coins.topLeft), topRight: pousser(coins.topRight), bottomRight: pousser(coins.bottomRight), bottomLeft: pousser(coins.bottomLeft) };
+}

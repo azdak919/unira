@@ -79,3 +79,15 @@ test("les conseils se vouvoient côté intervenant", () => {
   assert.match(tu, /tiens le téléphone/);
   assert.match(vous, /tenez le téléphone/);
 });
+
+test("recadrage : une marge autour du document, sans sortir de la photo", async () => {
+  const { elargir } = await import("../js/qualite-photo.js");
+  const coins = { topLeft: { x: 100, y: 100 }, topRight: { x: 900, y: 100 }, bottomRight: { x: 900, y: 600 }, bottomLeft: { x: 100, y: 600 } };
+  const large = elargir(coins, 0.04, 1200, 1600);
+  // 4 % de chaque côté : 800 px de large → 32 px de marge, 500 px de haut → 20 px.
+  assert.deepEqual(large.topLeft, { x: 68, y: 80 });
+  assert.deepEqual(large.bottomRight, { x: 932, y: 620 });
+  const auBord = elargir({ topLeft: { x: 2, y: 2 }, topRight: { x: 1198, y: 2 }, bottomRight: { x: 1198, y: 1598 }, bottomLeft: { x: 2, y: 1598 } }, 0.04, 1200, 1600);
+  assert.deepEqual(auBord.topLeft, { x: 0, y: 0 });
+  assert.deepEqual(auBord.bottomRight, { x: 1199, y: 1599 });
+});
