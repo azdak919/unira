@@ -76,7 +76,8 @@ test("demi-écran d’abord : une colonne de lecture, puis une colonne d’appoi
   assert.match(css, /@container contenu \(min-width: 68rem\) \{\s*\.page-duo \{\s*grid-template-columns: minmax\(0, 1fr\) minmax\(18rem, 30rem\);/);
   assert.match(css, /@container contenu \(min-width: 68rem\) \{\s*\.flux-duo \{/);
   for (const page of ["courrier-page", "coffre-page", "acces-page", "perte-page", "courrier-intervenant", "agenda-liste-page"]) {
-    assert.match(app, new RegExp(`pageDuo\\("${page}"`), page);
+    // Une classe d’appoint peut suivre (ex. « coffre-page duo-dessus »).
+    assert.match(app, new RegExp(`pageDuo\\("${page}[ "]`), page);
   }
   assert.match(app, /<div class="formulaires-page flux-duo">/);
   // Les cinq stades tiennent sur une ligne en demi-écran.

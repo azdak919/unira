@@ -33,7 +33,8 @@ export const FILTRES_PRECIS_211 = Object.freeze([
   { id: "dejeuner", groupe: "Quoi ?", libelle: "Déjeuner", motif: /\b(petits?[- ])?d[eé]jeuners?\b/i },
   { id: "diner", groupe: "Quoi ?", libelle: "Dîner", motif: /\bd[iî]ners?\b/i },
   { id: "souper", groupe: "Quoi ?", libelle: "Souper", motif: /\bsoupers?\b/i },
-  { id: "hygiene", groupe: "Quoi ?", libelle: "Se laver, faire sa lessive", motif: /\bdouches?\b|se laver|buanderie|lessive|laveuse|hygi[eè]ne/i },
+  // La catégorie du 211 (BM-6500.6500), plus les fiches qui parlent de douches ou de lessive ; elle n’a pas sa propre puce.
+  { id: "hygiene", groupe: "Quoi ?", libelle: "Se laver, faire sa lessive", categorie: "Hygiène et douches", motif: /\bdouches?\b|se laver|buanderie|lessive|laveuse|hygi[eè]ne/i },
   { id: "depannage", groupe: "Quoi ?", libelle: "Paniers de nourriture et épicerie", motif: /d[eé]pannage|paniers?|[eé]picerie|comptoir alimentaire|banque alimentaire/i },
   // « Hommes et femmes » s’adresse à tout le monde : ni l’une ni l’autre puce.
   { id: "hommes", groupe: "Pour qui ?", libelle: "Hommes", motif: /(?!)/, teste: (texte) => /\bhommes?\b/i.test(texte) && !/\bfemmes?\b/i.test(texte), champs: ["public", "nom"] },
@@ -74,7 +75,8 @@ export function boutonCarte211(r) {
 }
 
 export function repond211(r, filtre) {
-  if (filtre.categorie) return categoriesDe(r).includes(filtre.categorie);
+  if (filtre.categorie && categoriesDe(r).includes(filtre.categorie)) return true;
+  if (!filtre.motif) return false;
   const champs = filtre.champs || CHAMPS_PRECIS;
   const texte = champs.map((champ) => r?.[champ] || "").join(" \n ");
   return filtre.motif.test(texte) || Boolean(filtre.teste?.(texte));
@@ -125,7 +127,9 @@ function filtreParId(id) {
 
 /** Les filtres qui ont au moins une fiche, avec leur nombre : les catégories d’abord, puis les filtres lus dans le texte. */
 export function filtresPrecisPresents(ressources) {
-  return [...categories211(ressources).map(filtreCategorie), ...FILTRES_PRECIS_211]
+  // Une catégorie reprise par un filtre en mots simples (« Se laver… ») n’a pas de puce à elle.
+  const reprises = new Set(FILTRES_PRECIS_211.map((filtre) => filtre.categorie).filter(Boolean));
+  return [...categories211(ressources).filter((nom) => !reprises.has(nom)).map(filtreCategorie), ...FILTRES_PRECIS_211]
     .map((filtre) => ({ ...filtre, nombre: (ressources || []).filter((r) => repond211(r, filtre)).length }))
     .filter((filtre) => filtre.nombre > 0);
 }

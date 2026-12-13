@@ -875,6 +875,7 @@ const STYLE = `
     }
     .avec-menu button.secondaire:hover, .avec-menu a.lien-bouton.secondaire:hover, .avec-menu .pilule:hover { background: var(--muted); }
     .avec-menu .etat li { background: var(--card); box-shadow: 0 1px 2px rgb(28 25 23 / 6%); }
+    .avec-menu .confirmer summary, .avec-menu .onglets-admin a { border-radius: 0.5rem; }
 `;
 
 /* Compte administrateur : passer d’un espace à l’autre pour voir l’interface de chaque type de compte. */

@@ -38,20 +38,23 @@ function htmlLigneSource(ligne, cheminEchelle) {
   return "";
 }
 
-export function htmlMentionSources(lignes, { visible = true, id, cheminEchelle } = {}) {
+export function htmlMentionSources(lignes, { visible = true, id, cheminEchelle, libelle = "Sources", libelleLong = "Sources de cette information" } = {}) {
   if (!lignes?.length) return "";
   const liste = lignes.map((ligne) => htmlLigneSource(ligne, cheminEchelle)).join("");
   const classe = visible ? "sources-mention" : "sources-mention sources-discrete";
-  const etiquette = visible ? "Sources" : "Sources de cette information";
+  const etiquette = visible ? libelle : libelleLong;
   const identifiant = id ? ` id="${echapper(id)}"` : "";
   return `<details class="${classe}"${identifiant}>
-    <summary aria-label="${echapper(etiquette)}">${ICONE}<span class="sources-libelle">Sources</span></summary>
+    <summary aria-label="${echapper(etiquette)}">${ICONE}<span class="sources-libelle">${echapper(libelle)}</span></summary>
     <ul class="sources-lignes">${liste}</ul>
   </details>`;
 }
 
+// Sur une pièce : d’où elle vient (émetteur, réception, dépôt). « Sources » reste pour Mon parcours.
 export function htmlSourcesDocument(document, options = {}) {
   return htmlMentionSources(lignesSourcesDocument(document), {
+    libelle: "Provenance",
+    libelleLong: "Provenance de ce document",
     ...options,
     id: options.id || (document?.id ? `sources-doc-${document.id}` : undefined),
   });
@@ -70,7 +73,7 @@ export function htmlReglageSources(prefixe, prefs, aujourdHui) {
   const id = (suffixe) => `${prefixe}-${suffixe}`;
   const coche = (valeur) => (mode === valeur ? " checked" : "");
   return `<fieldset class="sources-reglage">
-    <legend>Mentions de sources</legend>
+    <legend>Provenance et sources</legend>
     <label class="ligne-choix"><input type="radio" name="${echapper(id("choix"))}" data-sources-choix="auto"${coche("auto")}> Automatique</label>
     <label class="ligne-choix"><input type="radio" name="${echapper(id("choix"))}" data-sources-choix="afficher"${coche("afficher")}> Toujours les afficher</label>
     <label class="ligne-choix"><input type="radio" name="${echapper(id("choix"))}" data-sources-choix="masquer"${coche("masquer")}> Les masquer</label>

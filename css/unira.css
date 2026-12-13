@@ -1380,7 +1380,8 @@ html.dark .fil a { color: var(--md-sys-color-primary); }
   #toast { left: calc(15.5rem + 1.5rem); }
 }
 
-.coffre-statut { margin: 0 0 1rem; }
+/* Alignée sur la grille du coffre (deux colonnes), pas sur la largeur de lecture des avis. */
+.notice.coffre-statut { margin: 0 0 1rem; max-width: none; }
 
 .quitter-rapidement {
   --hauteur-pilule: 2.75rem;
@@ -5624,9 +5625,26 @@ html.dark .btn-retrait { color: #fda4af; }
 .replie-corps > form.panel { padding: 0; box-shadow: none; background: transparent; }
 .replie-corps > form.panel > h2:first-child { display: none; }
 /* « Ajouter un document » : la pièce d’identité par le téléphone (code QR) est une option, sous le formulaire. */
-.depot-option-identite { padding-top: 0.75rem; border-top: 1px solid var(--border); }
-.depot-option-identite .depot-ou { margin: 0 0 0.5rem; }
-.depot-option-identite .identite-qr h2 { font-size: 1rem; }
+/* « + Ajouter un document » : en haut de la colonne d’appoint, et en haut de la page en une colonne. */
+#depot-replie .ajout-titre { display: inline-flex; align-items: center; gap: 0.5rem; }
+#depot-replie .icone-ajout { width: 1.25rem; height: 1.25rem; flex: none; color: var(--prune); }
+html.dark #depot-replie .icone-ajout { color: var(--accent-foreground); }
+/* Tous les champs du dépôt à la largeur commune des formulaires : la date ne dépasse plus la liste « Type ». */
+#depot-document > .field { max-width: var(--largeur-formulaire); }
+/* Numérisation par téléphone, dans le champ Fichier du dépôt. */
+.choix-fichier .btn[data-ouvrir-identite] { flex: 0 0 auto; }
+#depot-document .identite-qr { margin: 0.75rem 0 0; padding: 0.75rem; border: 1px solid var(--border); border-radius: var(--rayon-encart); }
+#depot-document .identite-qr h3 { margin: 0; font-size: 1rem; }
+#depot-document .identite-qr h3 .facultatif { margin-left: 0.25rem; color: var(--muted-foreground); font-size: 0.8125rem; font-weight: 400; }
+.depot-scan-apercu { max-width: 20rem; margin-top: 0.5rem; }
+.depot-scan-apercu img { aspect-ratio: 8 / 5; border-radius: 0.5rem; border: 1px solid var(--border); }
+/* Avis de qualité de la photo : vert si lisible, conseil sinon. Jamais bloquant. */
+.qualite-photo { margin: 0; padding: 0.5rem 0.75rem; list-style: none; border-radius: 0.5rem; font-size: 0.875rem; }
+.qualite-photo li + li { margin-top: 0.25rem; }
+.qualite-ok { background: var(--succes-fond, #e7f4ea); color: var(--succes-texte, #1d5c2e); }
+.qualite-a-reprendre { background: var(--avertissement-fond, #fdf3dc); color: var(--avertissement-texte, #6b4a00); }
+html.dark .qualite-ok { background: #173523; color: #bfe6c8; }
+html.dark .qualite-a-reprendre { background: #3a2e10; color: #f3dfa6; }
 /* Revue UI : formulaire de consentement sans boîte grise imbriquée. */
 .zone-acces .recueil-carte { padding: 0; background: transparent; }
 .zone-acces .recueil-carte fieldset { background: transparent; }
@@ -6006,6 +6024,23 @@ html.dark .billet-carte h3 .nom-lien,
 .doc-etat { display: block; font-size: 0.875rem; }
 .doc-etat .meta { display: inline; width: auto; }
 .doc-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; justify-content: flex-end; }
+/* Carte d’une pièce, plus compacte : les deux cases de partage côte à côte,
+   « Historique » et « Provenance » sur une même ligne, discrets ; un repli ouvert prend toute la largeur. */
+.liste-docs .doc-texte { display: flex; flex-wrap: wrap; align-items: center; column-gap: 0.25rem; }
+.liste-docs .doc-texte > * { flex: 1 1 100%; min-width: 0; }
+.liste-docs .doc-texte > details.doc-details,
+.liste-docs .doc-texte > .sources-mention { flex: 0 0 auto; margin-top: 0.25rem; }
+.liste-docs .doc-texte > details[open] { flex-basis: 100%; }
+.liste-docs .partage-controles { gap: 0 1.25rem; margin-top: 0.25rem; }
+.liste-docs details.doc-details > summary {
+  min-height: 2.75rem;
+  padding: 0.25rem 0.5rem;
+  border: 0;
+  background: transparent;
+  color: var(--muted-foreground);
+  font-size: 0.875rem;
+}
+.liste-docs details.doc-details > summary::after { width: 0.45rem; height: 0.45rem; border-color: currentColor; }
 .coffre-note { margin: 0; text-align: center; }
 @media (max-width: 40rem) {
   .doc-ligne { grid-template-columns: 4rem minmax(0, 1fr); }

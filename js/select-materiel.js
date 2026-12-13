@@ -57,6 +57,8 @@ function optionsHtml(select) {
 }
 
 function peindre(select) {
+  // Le select natif devient caché : s’il avait le focus (afficher({ focus })), on le passe au menu.
+  const avaitFocus = document.activeElement === select;
   let boite = select.closest(".select-materiel");
   if (!boite) {
     boite = document.createElement("span");
@@ -92,6 +94,11 @@ function peindre(select) {
     menu.dataset.options = html;
   }
   if (menu.value !== select.value) menu.value = select.value;
+  if (avaitFocus) {
+    const poser = () => menu.focus({ preventScroll: true });
+    if (menu.updateComplete) menu.updateComplete.then(poser);
+    else poser();
+  }
 }
 
 export function ignorerSelectMateriel(select) {

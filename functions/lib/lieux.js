@@ -66,6 +66,12 @@ export function urlPhoton(q, limite = 5) {
   return url.toString();
 }
 
+// Au Québec : « 55, chemin Sainte-Foy » ; OpenStreetMap écrit souvent « Chemin », « Rue », « Boulevard ».
+const TYPES_VOIE = /^(Rue|Chemin|Boulevard|Avenue|Route|Rang|Côte|Place|Montée|Promenade|Ruelle|Allée|Carré|Impasse|Croissant|Terrasse|Autoroute|Sentier|Quai|Passage|Voie)\b/;
+export function voieQuebec(rue) {
+  return String(rue || "").replace(TYPES_VOIE, (type) => type.toLocaleLowerCase("fr-CA"));
+}
+
 export function urlNominatim(q, limite = 5) {
   const url = new URL(NOMINATIM);
   url.searchParams.set("q", q);
@@ -88,10 +94,11 @@ export function lieuxDeNominatim(donnees) {
     const lon = Number(resultat?.lon);
     if (!Number.isFinite(lat) || !Number.isFinite(lon)) continue;
     const a = resultat?.address || {};
-    const rue = a.road || a.pedestrian || a.footway || "";
+    const brute = a.road || a.pedestrian || a.footway || "";
+    const rue = voieQuebec(brute);
     const adresse = rue ? (a.house_number ? `${a.house_number}, ${rue}` : String(rue)) : "";
     const ville = String(a.city || a.town || a.village || a.municipality || a.county || "");
-    const nom = resultat?.name && resultat.name !== rue ? String(resultat.name) : "";
+    const nom = resultat?.name && resultat.name !== brute ? String(resultat.name) : "";
     const lieu = {
       nom: nom.slice(0, 120),
       adresse: adresse.slice(0, 160),
@@ -118,7 +125,8 @@ export function lieuxDePhoton(donnees) {
     const [lon, lat] = entite?.geometry?.coordinates || [];
     if (!Number.isFinite(lat) || !Number.isFinite(lon)) continue;
     // Au Québec, on écrit « 485, rue du Pont ».
-    const adresse = p.street ? (p.housenumber ? `${p.housenumber}, ${p.street}` : String(p.street)) : "";
+    const rue = voieQuebec(p.street);
+    const adresse = rue ? (p.housenumber ? `${p.housenumber}, ${rue}` : rue) : "";
     const ville = String(p.city || p.town || p.village || p.locality || p.county || "");
     const nom = p.name && p.name !== p.street ? String(p.name) : "";
     const lieu = {

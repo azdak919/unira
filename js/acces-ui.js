@@ -78,7 +78,7 @@ export function htmlCarteAccesMembre(acces, personne, { icone, piece = "", aujou
   } else {
     const action = etatEcheance(acces, aujourdhui) === "expire"
       ? ""
-      : `<button type="button" class="btn btn-discret acces-bouton" data-acces-action="reactiver" ${base}>Redonner l’accès</button>`;
+      : `<button type="button" class="btn acces-bouton" data-acces-action="reactiver" ${base}>Redonner l’accès</button>`;
     return htmlCartePassee(acces, action);
   }
   const lien = acces.statut === "actif" ? lienJournal(acces, icone) : "";
