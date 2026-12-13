@@ -603,3 +603,26 @@ test("confirmer un rendez-vous : par courriel si l’organisme est dans les cont
   assert.ok(faits.every((f) => f.courriel?.envoiAutomatique === true), "le courriel envoyé seul porte sa trace");
   assert.equal(autres.find((p) => p.id === "mathieu").rendezvous.find((r) => r.id === "rdv-identite").statut, "a-confirmer");
 });
+
+test("expiration selon la pièce : RAMQ au mois (jusqu’au dernier jour), certificat de naissance sans", () => {
+  const moment = { date: "2026-12-12", heure: "10:00" };
+  const personnes = personnesInitiales(scenario);
+  const carte = ajouterDocument(personnes, "mathieu", { type: "ramq", fichier: "carte.jpg", expiration: "2027-01" }, moment);
+  assert.equal(carte.document.expiration, "2027-01-31");
+  assert.equal(carte.document.expirationPrecision, "mois");
+  const permis = ajouterDocument(personnes, "mathieu", { type: "permis", fichier: "permis.jpg", expiration: "2029-04-27" }, moment);
+  assert.equal(permis.document.expiration, "2029-04-27");
+  assert.equal(permis.document.expirationPrecision, undefined);
+  const naissance = ajouterDocument(personnes, "mathieu", { type: "naissance", fichier: "acte.jpg", expiration: "2030-01-01" }, moment);
+  assert.equal(naissance.document.expiration, undefined);
+});
+
+test("une photo numérisée avec le téléphone s’affiche seule, sans lettre fictive ni bandeau « données fictives »", () => {
+  const personnes = personnesInitiales(scenario);
+  const personne = personnes.find((p) => p.id === "mathieu");
+  const rendu = renduSpecimen({ nom: "Carte d’assurance maladie (RAMQ)", categorie: "identite", origine: "telephone", fichier: "numerisation.jpg", image: "data:image/jpeg;base64,aaaa", verso: "data:image/jpeg;base64,bbbb", deposePar: "membre" }, personne);
+  assert.match(rendu, /fiche-neutre/);
+  assert.match(rendu, /alt="Recto"/);
+  assert.match(rendu, /alt="Verso"/);
+  assert.doesNotMatch(rendu, /DONNÉES FICTIVES|secrétariat fictif/i);
+});

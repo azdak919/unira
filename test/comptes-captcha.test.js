@@ -282,7 +282,7 @@ test("la page de connexion montre la demande, ALTCHA en français et une politiq
   const style = await appel("/css/unira.css", { env: page.env });
   assert.equal(style.reponse.status, 401);
   // Numérisation par le téléphone : la page et ses scripts sans session ; le relais côté ordinateur, non.
-  for (const chemin of ["/numeriser", "/numeriser/", "/js/numeriser.js", "/js/relais-chiffre.js", "/js/qualite-photo.js"]) {
+  for (const chemin of ["/numeriser", "/numeriser/", "/js/numeriser.js", "/js/relais-chiffre.js", "/js/qualite-photo.js", "/vendor/scanic/scanic.js"]) {
     assert.equal((await appel(chemin, { env: page.env })).aSuivi, true, chemin);
   }
   const relais = await appel("/api/numerisation", { env: page.env });

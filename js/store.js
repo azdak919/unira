@@ -436,10 +436,12 @@ export function suivreCourriel(personnes, personneId, courrielId, date) {
 }
 
 export const TYPES_DOCUMENT = [
-  { id: "ramq", libelle: "Carte d’assurance maladie (RAMQ)", categorie: "identite", classe: "piece", genre: "f" },
+  // expiration : « mois » si la pièce n’indique que le mois et l’année (carte RAMQ, valide jusqu’au
+  // dernier jour du mois inscrit) ; « aucune » si elle n’expire pas ; sinon la date complète.
+  { id: "ramq", libelle: "Carte d’assurance maladie (RAMQ)", categorie: "identite", classe: "piece", genre: "f", expiration: "mois" },
   { id: "pacam-4622", libelle: "Confirmation d’identité et de domicile (formulaire 4622 — PACAM)", categorie: "identite", classe: "piece", genre: "f" },
   { id: "permis", libelle: "Permis de conduire ou carte d’identité", categorie: "identite", classe: "piece", genre: "m" },
-  { id: "naissance", libelle: "Certificat de naissance", categorie: "identite", classe: "piece", genre: "m" },
+  { id: "naissance", libelle: "Certificat de naissance", categorie: "identite", classe: "piece", genre: "m", expiration: "aucune" },
   { id: "repondant", libelle: "Déclaration du répondant (Directeur de l’état civil)", categorie: "identite", classe: "piece", genre: "f" },
   { id: "nas", libelle: "Confirmation de numéro d’assurance sociale (NAS)", categorie: "identite", classe: "piece", genre: "f" },
   { id: "impots", libelle: "Avis de cotisation (impôts)", categorie: "impots", classe: "courrier", genre: "m" },
@@ -478,9 +480,14 @@ export function ajouterDocument(personnes, personneId, champs, moment) {
   if (demandePartage && !personne.consentements.partage) return { ok: false, erreur: "consentement" };
   const titre = type.id === "autre" ? precision.slice(0, 120) : type.libelle;
   const image = typeof champs.image === "string" && champs.image.startsWith("data:image/") ? champs.image : "";
-  const expiration = /^\d{4}-\d{2}-\d{2}$/.test(String(champs.expiration ?? "").trim())
-    ? String(champs.expiration).trim()
-    : "";
+  // Expiration au mois (AAAA-MM) : valide jusqu’au dernier jour de ce mois.
+  const saisie = String(champs.expiration ?? "").trim();
+  const auMois = type.expiration === "mois" && /^\d{4}-(0[1-9]|1[0-2])$/.test(saisie);
+  const expiration = type.expiration === "aucune"
+    ? ""
+    : auMois
+      ? new Date(Date.UTC(Number(saisie.slice(0, 4)), Number(saisie.slice(5, 7)), 0)).toISOString().slice(0, 10)
+      : /^\d{4}-\d{2}-\d{2}$/.test(saisie) ? saisie : "";
   const document = {
     id: nouvelId("document"),
     nom: titre,
@@ -500,6 +507,7 @@ export function ajouterDocument(personnes, personneId, champs, moment) {
     papier: "Aucun original papier.",
     consultations: [],
     ...(expiration ? { expiration, validite: "bientot" } : {}),
+    ...(expiration && auMois ? { expirationPrecision: "mois" } : {}),
   };
   personne.documents.unshift(document);
   return { ok: true, document, personne };

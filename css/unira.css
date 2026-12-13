@@ -2755,6 +2755,8 @@ html.dark .acces-attente { background: #4a3410; color: #fde68a; }
 
 .fiche-neutre { display: grid; gap: 0.5rem; justify-items: start; padding: 1rem; }
 .fiche-neutre h2 { margin: 0; font-size: 1.125rem; }
+.fiche-faces { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.fiche-faces .specimen-image { max-width: min(100%, 24rem); height: auto; }
 .icone-document { width: 4rem; height: auto; }
 .coup-oeil-liste { margin: 0.375rem 0 0; padding-left: 1rem; }
 .filtres-documents { flex-wrap: wrap; margin-bottom: 1rem; }
@@ -8442,7 +8444,15 @@ html.dark .lieu-carte .maplibregl-ctrl-icon { filter: invert(1); }
 .champ-date-lisible { margin: 0.25rem 0 0; }
 .champ-date-calendrier { position: fixed; inset: auto; width: 18rem; margin: 0; padding: 0.75rem; border: 1px solid var(--border); border-radius: var(--rayon-menu, 12px); background: var(--card); color: var(--foreground); box-shadow: 0 8px 24px rgb(0 0 0 / 0.16); }
 .cal-entete { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; margin-bottom: 0.5rem; }
-.cal-titre { margin: 0; font-weight: 600; }
+.cal-titre { display: inline-flex; align-items: center; gap: 0.25rem; min-height: 2.5rem; margin: 0; padding: 0 0.75rem; border: 0; border-radius: var(--rayon-pilule, 999px); background: transparent; color: inherit; font: inherit; font-weight: 600; cursor: pointer; }
+.cal-entete:has([data-cal-retour]) { justify-content: center; }
+.cal-fleche { font-size: 0.75rem; color: var(--muted-foreground); }
+.cal-annees { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.25rem; max-height: 16.5rem; overflow-y: auto; overscroll-behavior: contain; }
+.cal-annee { min-height: 2.5rem; padding: 0; border: 0; border-radius: var(--rayon-pilule, 999px); background: transparent; color: inherit; font: inherit; font-variant-numeric: tabular-nums; cursor: pointer; }
+.cal-annee[aria-current="date"] { box-shadow: inset 0 0 0 1px var(--prune); color: var(--prune); font-weight: 600; }
+.cal-annee[aria-pressed="true"] { background: var(--md-sys-color-primary, var(--prune)); color: var(--md-sys-color-on-primary, #fff); font-weight: 600; }
+.cal-annee:disabled { opacity: 0.35; cursor: default; }
+html.dark .cal-annee[aria-current="date"] { box-shadow: inset 0 0 0 1px var(--md-sys-color-primary); color: var(--md-sys-color-primary); }
 .cal-nav { display: grid; place-items: center; width: 2.5rem; height: 2.5rem; padding: 0; border: 0; border-radius: var(--rayon-pilule, 999px); background: transparent; color: inherit; font-size: 1.25rem; cursor: pointer; }
 .cal-semaine, .cal-jours { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 0.25rem; text-align: center; }
 .cal-semaine span { padding-block: 0.25rem; color: var(--muted-foreground); font-size: 0.75rem; }
@@ -8454,7 +8464,7 @@ html.dark .lieu-carte .maplibregl-ctrl-icon { filter: invert(1); }
 .cal-pied .btn { min-height: 2.5rem; }
 html.dark .cal-jour[aria-current="date"] { box-shadow: inset 0 0 0 1px var(--md-sys-color-primary); color: var(--md-sys-color-primary); }
 @media (hover: hover) and (pointer: fine) {
-  .champ-date-ouvrir:hover, .cal-nav:hover, .cal-jour:not(:disabled):not([aria-pressed="true"]):hover { background: color-mix(in srgb, var(--foreground) 8%, transparent); color: var(--foreground); }
+  .champ-date-ouvrir:hover, .cal-nav:hover, .cal-titre:hover, .cal-annee:not(:disabled):not([aria-pressed="true"]):hover, .cal-jour:not(:disabled):not([aria-pressed="true"]):hover { background: color-mix(in srgb, var(--foreground) 8%, transparent); color: var(--foreground); }
 }
 
 /* Planifier une rencontre, à la Google Agenda : le titre en grand, puis une ligne par question

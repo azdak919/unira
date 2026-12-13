@@ -67,7 +67,41 @@ export function dateEnLettres(iso) {
   return `${JOURS[date.getUTCDay()]} ${jour === 1 ? "1er" : jour} ${MOIS[date.getUTCMonth()]} ${date.getUTCFullYear()}`;
 }
 
-function indice(valeur) {
+/**
+ * Un mois, ramené à AAAA-MM : « 2027-01 », « 2027 1 », « 202701 », « 01/2027 ». Vide sinon.
+ * Pour les pièces dont l’expiration ne porte que le mois et l’année (carte RAMQ : valide jusqu’au
+ * dernier jour du mois inscrit).
+ */
+export function normaliserMois(texte) {
+  const brut = String(texte ?? "").trim();
+  let m = brut.match(/^(\d{4})\D?(\d{1,2})$/);
+  if (!m) {
+    const inverse = brut.match(/^(\d{1,2})\D(\d{4})$/);
+    if (inverse) m = [brut, inverse[2], inverse[1]];
+  }
+  if (!m) return "";
+  const mois = Number(m[2]);
+  return mois >= 1 && mois <= 12 ? `${m[1]}-${deux(mois)}` : "";
+}
+
+/** « janvier 2027 ». */
+export function moisEnLettres(valeur) {
+  const m = String(valeur || "").match(/^(\d{4})-(\d{2})$/);
+  return m && Number(m[2]) >= 1 && Number(m[2]) <= 12 ? `${MOIS[Number(m[2]) - 1]} ${m[1]}` : "";
+}
+
+/** Dernier jour du mois : « 2027-01 » → « 2027-01-31 ». */
+export function finDuMois(valeur) {
+  const m = String(valeur || "").match(/^(\d{4})-(\d{2})$/);
+  if (!m) return "";
+  return versIso(new Date(Date.UTC(Number(m[1]), Number(m[2]), 0)));
+}
+
+const estMois = (champ) => champ?.dataset?.datePrecision === "mois";
+const normaliser = (champ, texte) => (estMois(champ) ? normaliserMois(texte) : normaliserDate(texte));
+
+function indice(valeur, precision = "jour") {
+  if (precision === "mois") return moisEnLettres(valeur) || "Format : AAAA-MM";
   return dateEnLettres(valeur) || "Format : AAAA-MM-JJ";
 }
 
@@ -75,19 +109,20 @@ function indice(valeur) {
  * Le champ date. `attributs` passe tel quel à l’input (data-*, name…) ; l’id reste celui
  * de l’input, pour les étiquettes, le focus et les tests.
  */
-export function htmlChampDate({ id, nom = "", valeur = "", libelle = "Date", facultatif = false, min = "", aujourdhui = "", attributs = "", etiquetteCachee = false } = {}) {
+export function htmlChampDate({ id, nom = "", valeur = "", libelle = "Date", facultatif = false, min = "", aujourdhui = "", attributs = "", etiquetteCachee = false, precision = "jour" } = {}) {
   const i = echapper(id);
+  const mois = precision === "mois";
   const nomAttr = nom ? ` name="${echapper(nom)}"` : "";
   const aide = facultatif ? ` <span class="aide">Facultatif</span>` : "";
-  const donnees = [min ? ` data-date-min="${echapper(min)}"` : "", aujourdhui ? ` data-aujourdhui="${echapper(aujourdhui)}"` : "", facultatif ? " data-date-facultative" : ""].join("");
+  const donnees = [min ? ` data-date-min="${echapper(min)}"` : "", aujourdhui ? ` data-aujourdhui="${echapper(aujourdhui)}"` : "", facultatif ? " data-date-facultative" : "", mois ? ` data-date-precision="mois"` : ""].join("");
   return `<div class="field champ-date" data-champ-date>
     <label for="${i}"${etiquetteCachee ? ' class="sr-only"' : ""}><span class="intitule">${echapper(libelle)}${aide}</span></label>
     <div class="champ-date-saisie">
-      <input id="${i}"${nomAttr} type="text" inputmode="numeric" autocomplete="off" maxlength="10" placeholder="AAAA-MM-JJ" value="${echapper(valeur)}" aria-describedby="${i}-lisible"${donnees} ${attributs} ${SANS_GESTIONNAIRE}>
+      <input id="${i}"${nomAttr} type="text" inputmode="numeric" autocomplete="off" maxlength="${mois ? 7 : 10}" placeholder="${mois ? "AAAA-MM" : "AAAA-MM-JJ"}" value="${echapper(valeur)}" aria-describedby="${i}-lisible"${donnees} ${attributs} ${SANS_GESTIONNAIRE}>
       <button type="button" class="champ-date-ouvrir" popovertarget="${i}-calendrier" aria-label="Choisir dans le calendrier" title="Calendrier">${CALENDRIER}</button>
     </div>
-    <p class="meta champ-date-lisible" id="${i}-lisible">${echapper(indice(valeur))}</p>
-    <div class="champ-date-calendrier" id="${i}-calendrier" popover data-pour="${i}" role="dialog" aria-label="Choisir la date"></div>
+    <p class="meta champ-date-lisible" id="${i}-lisible">${echapper(indice(valeur, precision))}</p>
+    <div class="champ-date-calendrier" id="${i}-calendrier" popover data-pour="${i}" role="dialog" aria-label="${mois ? "Choisir le mois" : "Choisir la date"}"></div>
   </div>`;
 }
 
@@ -154,12 +189,75 @@ function grille(pop, mois, choisie, aujourdhui, min) {
   pop.dataset.mois = mois;
   pop.innerHTML = `<div class="cal-entete">
       <button type="button" class="cal-nav" data-cal-mois="-1" aria-label="Mois précédent">‹</button>
-      <p class="cal-titre" aria-live="polite">${MOIS[m - 1]} ${annee}</p>
+      <button type="button" class="cal-titre" data-cal-annees aria-live="polite" aria-label="${MOIS[m - 1]} ${annee}, choisir l’année">${MOIS[m - 1]} ${annee}<span class="cal-fleche" aria-hidden="true">▾</span></button>
       <button type="button" class="cal-nav" data-cal-mois="1" aria-label="Mois suivant">›</button>
     </div>
     <div class="cal-semaine" aria-hidden="true">${ENTETE.map((l, i) => `<span title="${ENTETE_LONG[i]}">${l}</span>`).join("")}</div>
     <div class="cal-jours" role="group" aria-label="${MOIS[m - 1]} ${annee}">${cases.join("")}</div>
     <div class="cal-pied"><button type="button" class="btn btn-lien" data-cal-choisir="${aujourdhui}">Aujourd’hui</button>${facultative ? `<button type="button" class="btn btn-lien" data-cal-choisir="">Effacer</button>` : ""}</div>`;
+}
+
+/*
+ * Choisir l’année d’un coup (date de naissance, expiration lointaine), comme le sélecteur de
+ * Material 3 : le titre ouvre la liste des années, une année ramène à la grille du même mois.
+ */
+function grilleAnnees(pop, mois, aujourdhui, min) {
+  const [annee, m] = mois.split("-").map(Number);
+  const courante = Number(aujourdhui.slice(0, 4));
+  const premiere = Math.min(annee, courante - 110);
+  const derniere = Math.max(annee, courante + 30);
+  const anneeMin = min ? Number(min.slice(0, 4)) : 0;
+  const cases = [];
+  for (let a = premiere; a <= derniere; a += 1) {
+    const attrs = [
+      a === annee ? ` aria-pressed="true"` : ` aria-pressed="false" tabindex="-1"`,
+      a === courante ? ` aria-current="date"` : "",
+      a < anneeMin ? " disabled" : "",
+    ].join("");
+    cases.push(`<button type="button" class="cal-annee" data-cal-annee="${a}"${attrs}>${a}</button>`);
+  }
+  pop.dataset.mois = mois;
+  pop.innerHTML = `<div class="cal-entete">
+      <button type="button" class="cal-titre" data-cal-retour aria-label="${MOIS[m - 1]} ${annee}, revenir aux jours">${MOIS[m - 1]} ${annee}<span class="cal-fleche" aria-hidden="true">▴</span></button>
+    </div>
+    <div class="cal-annees" role="group" aria-label="Choisir l’année">${cases.join("")}</div>`;
+  const choisie = pop.querySelector(".cal-annee[aria-pressed='true']");
+  choisie?.scrollIntoView({ block: "center" });
+  choisie?.focus();
+}
+
+/** Précision « mois » : les douze mois de l’année ; le titre (l’année) ouvre la liste des années. */
+const MOIS_COURTS = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."];
+function grilleMois(pop, mois, choisie, aujourdhui, min) {
+  const annee = Number(mois.slice(0, 4));
+  const cases = MOIS_COURTS.map((court, index) => {
+    const valeur = `${annee}-${deux(index + 1)}`;
+    const attrs = [
+      valeur === choisie ? ` aria-pressed="true"` : ` aria-pressed="false"`,
+      valeur === aujourdhui.slice(0, 7) ? ` aria-current="date"` : "",
+      min && valeur < min.slice(0, 7) ? " disabled" : "",
+      valeur === (choisie?.startsWith(String(annee)) ? choisie : mois) ? "" : ` tabindex="-1"`,
+    ].join("");
+    return `<button type="button" class="cal-annee" data-cal-choisir="${valeur}" aria-label="${MOIS[index]} ${annee}"${attrs}>${court}</button>`;
+  });
+  const facultative = pop._champ?.hasAttribute("data-date-facultative");
+  pop.dataset.mois = mois;
+  pop.innerHTML = `<div class="cal-entete">
+      <button type="button" class="cal-nav" data-cal-mois="-12" aria-label="Année précédente">‹</button>
+      <button type="button" class="cal-titre" data-cal-annees aria-live="polite" aria-label="${annee}, choisir l’année">${annee}<span class="cal-fleche" aria-hidden="true">▾</span></button>
+      <button type="button" class="cal-nav" data-cal-mois="12" aria-label="Année suivante">›</button>
+    </div>
+    <div class="cal-annees cal-mois" role="group" aria-label="${annee}">${cases.join("")}</div>
+    <div class="cal-pied"><button type="button" class="btn btn-lien" data-cal-choisir="${aujourdhui.slice(0, 7)}">Ce mois-ci</button>${facultative ? `<button type="button" class="btn btn-lien" data-cal-choisir="">Effacer</button>` : ""}</div>`;
+}
+
+/** La bonne grille selon la précision du champ. */
+function grillePour(pop, champ, mois) {
+  const valeur = normaliser(champ, champ.value);
+  const aujourdhui = champ.dataset.aujourdhui || aujourdhuiLocal();
+  const min = champ.dataset.dateMin || "";
+  if (estMois(champ)) grilleMois(pop, mois, valeur, aujourdhui, min);
+  else grille(pop, mois, valeur, aujourdhui, min);
 }
 
 function placer(pop, ancre) {
@@ -177,7 +275,7 @@ function placer(pop, ancre) {
 function poser(champ, iso) {
   champ.value = iso;
   const lisible = champ.ownerDocument.getElementById(`${champ.id}-lisible`);
-  if (lisible) lisible.textContent = indice(iso);
+  if (lisible) lisible.textContent = indice(iso, estMois(champ) ? "mois" : "jour");
   champ.dispatchEvent(new Event("input", { bubbles: true }));
   champ.dispatchEvent(new Event("change", { bubbles: true }));
 }
@@ -194,22 +292,34 @@ export function brancherChampsDate(doc) {
     const champ = champDe(pop);
     if (!champ) return;
     pop._champ = champ;
-    const valeur = normaliserDate(champ.value);
+    const valeur = normaliser(champ, champ.value);
     const aujourdhui = champ.dataset.aujourdhui || aujourdhuiLocal();
-    grille(pop, (valeur || aujourdhui).slice(0, 7), valeur, aujourdhui, champ.dataset.dateMin || "");
+    grillePour(pop, champ, (valeur || aujourdhui).slice(0, 7));
     placer(pop, champ.closest(".champ-date-saisie") || champ);
-    pop.querySelector(".cal-jour[tabindex]:not([tabindex='-1']), .cal-jour:not([tabindex])")?.focus();
+    pop.querySelector(".cal-jour:not([tabindex='-1']), .cal-mois .cal-annee:not([tabindex='-1'])")?.focus();
   }, true);
 
   doc.addEventListener("click", (event) => {
     const pop = event.target.closest?.(".champ-date-calendrier");
     if (!pop) return;
     const champ = pop._champ || champDe(pop);
+    if (event.target.closest("[data-cal-annees]")) {
+      grilleAnnees(pop, pop.dataset.mois, champ.dataset.aujourdhui || aujourdhuiLocal(), champ.dataset.dateMin || "");
+      return;
+    }
+    const annee = event.target.closest("[data-cal-annee]");
+    if (annee || event.target.closest("[data-cal-retour]")) {
+      if (annee?.disabled) return;
+      const mois = annee ? `${annee.dataset.calAnnee}-${pop.dataset.mois.slice(5)}` : pop.dataset.mois;
+      grillePour(pop, champ, mois);
+      pop.querySelector("[data-cal-annees]")?.focus();
+      return;
+    }
     const nav = event.target.closest("[data-cal-mois]");
     if (nav) {
       const [a, m] = pop.dataset.mois.split("-").map(Number);
       const suivant = new Date(Date.UTC(a, m - 1 + Number(nav.dataset.calMois), 1));
-      grille(pop, versIso(suivant).slice(0, 7), normaliserDate(champ.value), champ.dataset.aujourdhui || aujourdhuiLocal(), champ.dataset.dateMin || "");
+      grillePour(pop, champ, versIso(suivant).slice(0, 7));
       pop.querySelector(`[data-cal-mois="${nav.dataset.calMois}"]`)?.focus();
       return;
     }
@@ -250,17 +360,45 @@ export function brancherChampsDate(doc) {
     pop.querySelector(`.cal-jour[data-cal-choisir="${iso}"]`)?.focus();
   });
 
+  // Liste des années : gauche et droite d’une année, haut et bas d’une rangée (trois par rangée).
+  doc.addEventListener("keydown", (event) => {
+    const bouton = event.target.closest?.(".cal-annee");
+    if (!bouton) return;
+    if (!bouton.dataset.calAnnee) {
+      // Grille des mois : même déplacement, de mois en mois.
+      const pas = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -3, ArrowDown: 3 }[event.key];
+      if (pas == null) return;
+      event.preventDefault();
+      const boutons = [...bouton.parentElement.querySelectorAll(".cal-annee")];
+      const cible = boutons[boutons.indexOf(bouton) + pas];
+      if (!cible) return;
+      bouton.tabIndex = -1;
+      cible.tabIndex = 0;
+      cible.focus();
+      return;
+    }
+    const pas = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -3, ArrowDown: 3 }[event.key];
+    if (pas == null) return;
+    event.preventDefault();
+    const cible = bouton.parentElement.querySelector(`[data-cal-annee="${Number(bouton.dataset.calAnnee) + pas}"]`);
+    if (!cible) return;
+    bouton.tabIndex = -1;
+    cible.tabIndex = 0;
+    cible.focus();
+    cible.scrollIntoView({ block: "nearest" });
+  });
+
   // Ce qu’on tape : la date en lettres suit ; à la sortie du champ, on remet au format.
   doc.addEventListener("input", (event) => {
     const champ = event.target.closest?.("[data-champ-date] input");
     if (!champ) return;
     const lisible = doc.getElementById(`${champ.id}-lisible`);
-    if (lisible) lisible.textContent = indice(normaliserDate(champ.value));
+    if (lisible) lisible.textContent = indice(normaliser(champ, champ.value), estMois(champ) ? "mois" : "jour");
   });
   doc.addEventListener("focusout", (event) => {
     const champ = event.target.closest?.("[data-champ-date] input");
     if (!champ || !champ.value.trim()) return;
-    const iso = normaliserDate(champ.value);
+    const iso = normaliser(champ, champ.value);
     if (iso && iso !== champ.value) poser(champ, iso);
   });
 
