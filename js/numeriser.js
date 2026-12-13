@@ -3,7 +3,7 @@
    chiffré à l’ordinateur par le relais (functions/lib/numerisation.js). Aucune session ici. */
 
 import { chiffrer, lireFragment, reduireImage } from "./relais-chiffre.js";
-import { analyserImage, avisQualite, conseilDirect, deplacement, DIRECT, elargir, mesurerQualite } from "./qualite-photo.js";
+import { analyserImage, avisQualite, conseilDirect, deplacement, DIRECT, elargir, lisser, mesurerQualite, quadPlausible } from "./qualite-photo.js";
 
 const zone = document.getElementById("etape");
 const lien = lireFragment(location.hash);
@@ -54,7 +54,9 @@ async function recadrer(image) {
  * est bon et que le document ne bouge plus pendant environ une seconde, la photo se prend seule.
  * « Prendre maintenant » reste là. L’image ne quitte le téléphone que chiffrée, comme avant.
  */
-const direct = { flux: null, minuterie: 0, scanner: null, coins: null, stable: 0, dernier: "", pris: false };
+const direct = { flux: null, minuterie: 0, scanner: null, coins: null, stable: 0, dernier: "", pris: false, historique: [], debut: 0, manuel: false };
+// Après ce délai sans prise automatique, la page propose clairement de prendre la photo soi-même.
+const DELAI_MANUEL_MS = 6000;
 const cameraDisponible = () => Boolean(navigator.mediaDevices?.getUserMedia);
 
 async function ouvrirCamera() {
@@ -65,11 +67,12 @@ async function ouvrirCamera() {
     return;
   }
   etat.camera = true;
-  Object.assign(direct, { coins: null, stable: 0, dernier: "", pris: false });
+  Object.assign(direct, { coins: null, stable: 0, dernier: "", pris: false, historique: [], debut: Date.now(), manuel: false });
   rendre();
   const video = document.getElementById("video");
   video.srcObject = direct.flux;
   await video.play().catch(() => {});
+  ajusterVisee(video);
   try {
     scanic ||= import("/vendor/scanic/scanic.js");
     const { Scanner } = await scanic;
@@ -79,6 +82,14 @@ async function ouvrirCamera() {
     direct.scanner = null;
   }
   boucler();
+}
+
+/** La visée tient dans l’écran (conseil et bouton visibles), quelle que soit l’orientation de la vidéo. */
+function ajusterVisee(video) {
+  const vise = video.closest(".vise");
+  if (!vise || !video.videoWidth) return;
+  const hauteurMax = window.innerHeight * 0.55;
+  vise.style.maxWidth = `${Math.round(hauteurMax * (video.videoWidth / video.videoHeight))}px`;
 }
 
 function fermerCamera() {
@@ -125,14 +136,24 @@ async function boucler() {
   if (!document.hidden && video.videoWidth && direct.scanner) {
     try {
       const r = await direct.scanner.scan(video, { mode: "detect", minDetectionConfidence: 0.5, maxProcessingDimension: 640 });
-      const coins = r?.success && r.isValid ? r.corners : null;
-      direct.stable = coins && deplacement(direct.coins, coins, video.videoWidth, video.videoHeight) < DIRECT.bouge ? direct.stable + 1 : 0;
-      direct.coins = coins;
+      // Seulement une forme de feuille ou de carte ; le cadre affiché est la moyenne des dernières.
+      const brut = r?.success && r.isValid && quadPlausible(r.corners) ? r.corners : null;
+      direct.stable = brut && deplacement(direct.coins, brut, video.videoWidth, video.videoHeight) < DIRECT.bouge ? direct.stable + 1 : 0;
+      direct.coins = brut;
+      direct.historique = brut ? [...direct.historique.slice(-2), brut] : [];
+      const coins = brut ? lisser(direct.historique) : null;
       const mesures = coins ? mesurerZone(video, coins) : null;
       const conseil = conseilDirect({ coins, largeur: video.videoWidth, hauteur: video.videoHeight, mesures, stable: direct.stable }, { vous });
       dessinerCadre(video, coins, conseil.pret);
+      if (!direct.manuel && Date.now() - direct.debut > DELAI_MANUEL_MS) {
+        direct.manuel = true;
+        document.getElementById("prendre-maintenant")?.classList.add("invite");
+      }
+      const texte = direct.manuel && !conseil.pret
+        ? `${conseil.texte} ${t("Ou touche le bouton pour prendre la photo.", "Ou touchez le bouton pour prendre la photo.")}`
+        : conseil.texte;
       const zoneConseil = document.getElementById("conseil");
-      if (zoneConseil && conseil.texte !== direct.dernier) { zoneConseil.textContent = conseil.texte; direct.dernier = conseil.texte; }
+      if (zoneConseil && texte !== direct.dernier) { zoneConseil.textContent = texte; direct.dernier = texte; }
       if (conseil.pret) { capturer(); return; }
     } catch { /* image suivante */ }
   }
@@ -175,10 +196,12 @@ function rendre() {
   const recto = etat.face === "recto";
   if (etat.camera) {
     zone.innerHTML = `<h2>${recto ? "Recto ou première page" : "Verso ou deuxième page"}</h2>
-      <div class="vise"><video id="video" playsinline muted></video><canvas id="calque" aria-hidden="true"></canvas></div>
-      <p class="conseil" id="conseil" role="status">${t("Place le document dans le cadre.", "Placez le document dans le cadre.")}</p>
-      <p class="meta">${t("La photo se prend toute seule quand c’est bon.", "La photo se prend toute seule quand c’est bon.")}</p>
-      <div class="actions"><button type="button" class="btn" id="annuler-camera">Annuler</button><button type="button" class="btn primaire" id="prendre-maintenant">Prendre maintenant</button></div>
+      <div class="vise"><video id="video" playsinline muted></video><canvas id="calque" aria-hidden="true"></canvas>
+        <p class="conseil" id="conseil" role="status">${t("Place le document dans le cadre.", "Placez le document dans le cadre.")}</p>
+        <button type="button" class="declencheur" id="prendre-maintenant" aria-label="Prendre la photo"></button>
+      </div>
+      <p class="meta">${t("La photo se prend toute seule quand c’est bon. Le bouton rond la prend tout de suite.", "La photo se prend toute seule quand c’est bon. Le bouton rond la prend tout de suite.")}</p>
+      <div class="actions"><button type="button" class="btn" id="annuler-camera">Annuler</button></div>
       <p class="meta" id="erreur" role="alert"></p>`;
     return;
   }

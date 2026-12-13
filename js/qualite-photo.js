@@ -178,3 +178,38 @@ export function conseilDirect({ coins, largeur, hauteur, mesures = null, stable 
   if (stable < direct.stableMin) return dire("tenir");
   return dire("pret", true);
 }
+
+/**
+ * Un quadrilatère qui ressemble à une feuille ou une carte vue en perspective : convexe, angles entre
+ * 55° et 125°, côtés opposés de longueurs comparables. Écarte les « documents » faits de lignes de
+ * clavier, d’une main ou d’un coin de table, qui faisaient sauter le cadre.
+ */
+export function quadPlausible(coins) {
+  if (!coins) return false;
+  const p = [coins.topLeft, coins.topRight, coins.bottomRight, coins.bottomLeft];
+  if (p.some((q) => !Number.isFinite(q?.x) || !Number.isFinite(q?.y))) return false;
+  let signe = 0;
+  for (let i = 0; i < 4; i += 1) {
+    const a = p[(i + 3) % 4], b = p[i], c = p[(i + 1) % 4];
+    const u = { x: a.x - b.x, y: a.y - b.y }, v = { x: c.x - b.x, y: c.y - b.y };
+    const croix = u.x * v.y - u.y * v.x;
+    if (!croix) return false;
+    if (signe && Math.sign(croix) !== signe) return false;
+    signe = Math.sign(croix);
+    const angle = Math.acos(Math.max(-1, Math.min(1, (u.x * v.x + u.y * v.y) / (Math.hypot(u.x, u.y) * Math.hypot(v.x, v.y))))) * 180 / Math.PI;
+    if (angle < 55 || angle > 125) return false;
+  }
+  const cote = (i) => Math.hypot(p[i].x - p[(i + 1) % 4].x, p[i].y - p[(i + 1) % 4].y);
+  const rapport = (a, b) => Math.min(a, b) / Math.max(a, b);
+  return rapport(cote(0), cote(2)) >= 0.6 && rapport(cote(1), cote(3)) >= 0.6;
+}
+
+/** Moyenne de quelques détections : le cadre affiché ne tremble plus. */
+export function lisser(historique) {
+  const cles = ["topLeft", "topRight", "bottomRight", "bottomLeft"];
+  if (!historique.length) return null;
+  return Object.fromEntries(cles.map((k) => [k, {
+    x: historique.reduce((t, c) => t + c[k].x, 0) / historique.length,
+    y: historique.reduce((t, c) => t + c[k].y, 0) / historique.length,
+  }]));
+}
