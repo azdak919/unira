@@ -133,6 +133,12 @@ async function ouvrirAccueil(largeur, hauteur) {
   const contexte = await navigateur.newContext({ viewport: { width: largeur, height: hauteur }, hasTouch: largeur < 600, isMobile: largeur < 600 });
   const page = await contexte.newPage();
   page.on("pageerror", (erreur) => { echecs += 1; console.log("ERREUR DE PAGE", erreur.message); });
+  // La carte montre le reste de la semaine (jusqu’à dimanche) : un samedi, il n’y reste que deux jours.
+  // On se place au lundi de la semaine courante, 8 h 00, pour voir toute la semaine du scénario.
+  const lundi = new Date();
+  lundi.setDate(lundi.getDate() - ((lundi.getDay() + 6) % 7));
+  lundi.setHours(8, 0, 0, 0);
+  await page.clock.setFixedTime(lundi);
   await page.goto(`${ORIGINE}/index.html#/membre/accueil`);
   await page.waitForSelector("#calendrier-apercu .calendrier-groupes");
   await page.waitForTimeout(300);
