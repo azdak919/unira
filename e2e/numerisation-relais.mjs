@@ -180,6 +180,23 @@ try {
   verifier(true, "le document numérisé est déposé dans le coffre");
   verifier(/Expire fin janvier 2031/.test(await ordi.locator(".doc-ligne").first().innerText()), "la carte affiche « Expire fin janvier 2031 » (jamais un jour inventé)");
 
+  // Pause de session : tant que le code QR est à l’écran seulement.
+  await ordi.locator("#depot-replie > summary").click().catch(() => {});
+  if (!(await ordi.locator("#depot-replie").evaluate((d) => d.open))) await ordi.locator("#depot-replie > summary").click();
+  await ordi.locator("#depot-document [data-ouvrir-identite]").click();
+  await ordi.waitForFunction(() => document.documentElement.dataset.sessionPause === "numerisation", null, { timeout: 5000 });
+  verifier(true, "code QR à l’écran : la session est en pause");
+  await ordi.locator("#depot-replie > summary").click();
+  await ordi.waitForFunction(() => document.documentElement.dataset.sessionPause === "", null, { timeout: 5000 }).catch(() => {});
+  verifier(await ordi.evaluate(() => document.documentElement.dataset.sessionPause) === "", "« Ajouter un document » replié : plus de pause");
+  await ordi.locator("#depot-replie > summary").click();
+  verifier(!(await ordi.locator("#identite").count()), "replier ferme le code : il ne se rouvre pas tout seul");
+  await ordi.locator("#depot-document [data-ouvrir-identite]").click();
+  await ordi.waitForFunction(() => document.documentElement.dataset.sessionPause === "numerisation", null, { timeout: 5000 });
+  await ordi.evaluate(() => { location.hash = "#/membre/accueil"; });
+  await ordi.waitForFunction(() => document.documentElement.dataset.sessionPause === "", null, { timeout: 5000 }).catch(() => {});
+  verifier(await ordi.evaluate(() => document.documentElement.dataset.sessionPause) === "", "coffre quitté avec le code ouvert : plus de pause");
+
   const jeton = adresse.hash.slice(1, 33);
   const rejeu = await telephone.evaluate(async (j) => (await fetch("/numeriser/depot", { method: "POST", body: JSON.stringify({ jeton: j, donnees: { iv: "AAAAAAAAAAAAAAAA", chiffre: "QUJD" } }) })).status, jeton);
   verifier(rejeu === 410, "le même lien ne sert pas deux fois");

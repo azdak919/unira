@@ -3858,8 +3858,11 @@ function toast(texte, action = null) {
 // Le décompte de session s’arrête pendant un appel et pendant la rédaction d’un message.
 function raisonPauseSession() {
   if (appelUi && appelUi.phase === "encours") return "appel";
-  // Code QR affiché ou photo en cours : la personne a le téléphone en main, pas la souris.
-  if (identiteUi.ouvert) return "numerisation";
+  // Code QR affiché ou photo en cours : la personne a le téléphone en main, pas la souris. Seulement
+  // si le panneau est vraiment à l’écran : coffre quitté ou « Ajouter un document » replié, la pause
+  // tombe (sinon la session restait ouverte sans rien montrer).
+  const panneau = document.getElementById("identite");
+  if (identiteUi.ouvert && panneau && panneau.getClientRects().length) return "numerisation";
   const main = document.getElementById("admin-main");
   if (!main) return "";
   const champs = main.querySelectorAll("textarea, #courriel-composer input[name=\"objet\"], #courriel-composer input[name=\"destinataire\"]");
@@ -4685,6 +4688,21 @@ async function preparerRelais() {
   }
   if (identiteUi.ouvert && identiteUi.etape === 0) afficher({ focus: "identite" });
 }
+
+// Replier « Ajouter un document » pendant que le code QR est affiché, c’est le fermer : sinon le
+// prochain rafraîchissement le rouvrirait, et la pause de session tiendrait sans raison.
+document.addEventListener("click", (event) => {
+  const resume = event.target.closest?.("#depot-replie > summary");
+  // Le clic arrive avant le changement : ouvert maintenant, donc on replie.
+  if (!resume?.parentElement.open) return;
+  if (!identiteUi.ouvert || identiteUi.etape !== 0) return;
+  identiteUi = { ...SCAN_VIDE(), jeton: identiteUi.jeton };
+  // Après le repli : le formulaire retrouve « Scanner avec mon téléphone » au lieu du vieux code.
+  setTimeout(() => {
+    afficher();
+    document.querySelector("#depot-replie > summary")?.focus();
+  }, 0);
+}, true);
 
 let relaisEnCours = false;
 let tourRelais = 0;

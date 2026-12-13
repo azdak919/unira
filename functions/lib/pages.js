@@ -1002,7 +1002,7 @@ export function htmlConnexion({
         <p data-retour role="status"></p>
         <button type="submit">Se connecter</button>
       </form>
-      ${choixEspace === "admin" ? "" : `<p class="liens-aide"><a href="/connexion/oubli">Mot de passe oublié ?</a><a href="/connexion/aide">Courriel oublié ou plus de téléphone ?</a></p>`}
+      ${choixEspace === "admin" ? "" : `<p class="liens-aide"><a href="/connexion/oubli">Mot de passe oublié ?</a><a href="/connexion/aide">Courriel oublié ou téléphone perdu ?</a></p>`}
       <noscript><p class="notice" role="note">La connexion et la demande de compte ont besoin de JavaScript : la vérification antirobot se fait dans le navigateur.</p></noscript>
     </div>
     <div id="panneau-demande" role="tabpanel" aria-labelledby="onglet-demande"${vueDemande ? "" : " hidden"}>
