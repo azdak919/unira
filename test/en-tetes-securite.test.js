@@ -76,3 +76,15 @@ test("page du téléphone : WebAssembly permis là seulement (détecteur par app
   const modele = await servir("/vendor/scanic-ml/0.2.0/doccornernet_lean.ort", "x", "application/octet-stream");
   assert.match(modele.headers.get("Cache-Control"), /immutable/);
 });
+
+test("lecture de la date sur le téléphone : Tesseract.js servi ici, worker sous une politique stricte", async () => {
+  const worker = await servir("/vendor/tesseract/7.0.0/worker.min.js", "x", "text/javascript");
+  const politique = worker.headers.get("Content-Security-Policy");
+  assert.match(politique, /default-src 'none'/);
+  assert.match(politique, /script-src 'self' 'wasm-unsafe-eval'/);
+  assert.match(politique, /connect-src 'self'/);
+  assert.doesNotMatch(politique.replace(/'wasm-unsafe-eval'/g, ""), /unsafe-eval|https?:/);
+  assert.match(worker.headers.get("Cache-Control"), /immutable/);
+  const langue = await servir("/vendor/tesseract/7.0.0/lang/fra.traineddata.gz", "x", "application/octet-stream");
+  assert.match(langue.headers.get("Cache-Control"), /immutable/);
+});

@@ -191,7 +191,10 @@ export async function onRequest(contexte) {
     // Icônes : rien de personnel. Un cache d’un jour laisse le navigateur garder le favicon (favoris).
     if (reponse.ok && estIcone(chemin)) reponse.headers.set("Cache-Control", "public, max-age=86400");
     // Détecteur par apprentissage : 3,4 Mo dans un dossier versionné, téléchargés une seule fois.
-    if (reponse.ok && chemin.startsWith("/vendor/scanic-ml/0.2.0/")) reponse.headers.set("Cache-Control", "public, max-age=31536000, immutable");
+    if (reponse.ok && (chemin.startsWith("/vendor/scanic-ml/0.2.0/") || chemin.startsWith("/vendor/tesseract/7.0.0/"))) reponse.headers.set("Cache-Control", "public, max-age=31536000, immutable");
+    // Le moteur de lecture tourne dans un worker : sa propre politique (celle de son script), aussi
+    // stricte que la page : scripts et données d’ici, WebAssembly permis, rien d’autre.
+    if (reponse.ok && chemin === "/vendor/tesseract/7.0.0/worker.min.js") reponse.headers.set("Content-Security-Policy", POLITIQUE_LECTEUR);
     if (estPageNumeriser(chemin) && reponse.headers.has("Content-Security-Policy")) {
       reponse.headers.set("Content-Security-Policy", politiqueNumeriser(reponse.headers.get("Content-Security-Policy")));
     }
@@ -278,6 +281,8 @@ function estPageNumeriser(chemin) {
  * devient du JavaScript. Le WebAssembly vient de 'self' comme les scripts. Le reste du site garde
  * script-src 'self' sans exception.
  */
+export const POLITIQUE_LECTEUR = "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'; base-uri 'none'";
+
 export function politiqueNumeriser(csp) {
   return String(csp).replace(/(^|;\s*)script-src 'self'/, "$1script-src 'self' 'wasm-unsafe-eval'");
 }
@@ -299,7 +304,10 @@ function estActifPublic(chemin) {
   // (champs-publics → select-materiel), donc lisible sans session. Aucune donnée.
   if (chemin === "/js/bibliotheques.js") return true;
   // Page /numeriser : son script et la mesure de qualité des photos. Aucune donnée.
-  if (chemin === "/js/numeriser.js" || chemin === "/js/qualite-photo.js" || chemin === "/js/relais-chiffre.js" || chemin === "/js/types-document.js") return true;
+  if (chemin === "/js/numeriser.js" || chemin === "/js/qualite-photo.js" || chemin === "/js/relais-chiffre.js" || chemin === "/js/types-document.js" || chemin === "/js/lecture-carte.js") return true;
+  // Lecture de la date d’expiration sur le téléphone (Tesseract.js, Apache-2.0) : code, moteur et
+  // données de la langue française. Hébergés ici, jamais sur le CDN par défaut. Aucune donnée.
+  if (/^\/vendor\/tesseract\/7\.0\.0\/(lang\/)?[a-z0-9._-]+$/i.test(chemin)) return true;
   // Recadrage automatique sur le téléphone (Scanic, MIT) et son détecteur par apprentissage (modèle et
   // moteur ONNX, hébergés ici plutôt que sur le CDN par défaut). Code et poids du modèle seulement.
   if (/^\/vendor\/scanic\/[a-z0-9.-]+$/i.test(chemin) || /^\/vendor\/scanic-ml\/0\.2\.0\/[a-z0-9._-]+$/i.test(chemin)) return true;

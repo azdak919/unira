@@ -503,7 +503,7 @@ let coffreOuvert = "";
 // Numérisation par téléphone : l’état de la capture, puis `pret` quand elle sert de fichier au dépôt.
 // `pour` lie la numérisation à un seul dépôt : « membre », ou « intervenant:<usager> ». Une numérisation
 // faite pour un usager n’apparaît jamais dans le dossier d’un autre.
-const SCAN_VIDE = () => ({ ouvert: false, etape: 0, jeton: null, recto: "", verso: "", qualite: {}, pret: false, pour: "", vous: false, cle: "", adresse: "", relaisId: "", relaisPour: "", relais: [], relaisEtat: "", reprendre: "" });
+const SCAN_VIDE = () => ({ ouvert: false, etape: 0, jeton: null, recto: "", verso: "", qualite: {}, pret: false, pour: "", vous: false, cle: "", adresse: "", relaisId: "", relaisPour: "", relais: [], relaisEtat: "", reprendre: "", expirationLue: "" });
 let identiteUi = SCAN_VIDE();
 let pdfEtat = { doc: null, page: 1, zoom: 1.15, url: "" };
 let canevasSignature = null;
@@ -1447,7 +1447,8 @@ function formulaireDepot(role) {
         </div>`)}
         ${etape(2, titre ? `Ajouter : ${echapper(titre)}` : "Ajouter le fichier", `<p class="meta">${tu("Choisis un fichier sur cet appareil, ou scanne le document avec ton téléphone.", "Choisissez un fichier sur cet appareil, ou scannez le document avec votre téléphone.")}</p>${champFichier(fichierId, { scan: true })}`)}
         ${etape(3, "Vérifier et déposer", `<dl class="depot-recap" data-depot-recap><dt>Document</dt><dd data-recap-titre>${echapper(titre)}</dd><dt>Ajouté</dt><dd data-recap-source>${scanPret ? (identiteUi.verso ? "Numérisé avec le téléphone : recto et verso" : "Numérisé avec le téléphone") : ""}</dd><dt>Nom du fichier</dt><dd data-recap-fichier>${scanPret ? echapper(nomNumerisation(titre, momentCycle().date)) : ""}</dd></dl>
-        <div data-expiration-document data-id="expiration-${fichierId}">${champExpiration(`expiration-${fichierId}`, d.type)}</div>`)}
+        <div data-expiration-document data-id="expiration-${fichierId}">${champExpiration(`expiration-${fichierId}`, d.type, scanPret ? identiteUi.expirationLue : "")}</div>
+        ${scanPret && identiteUi.expirationLue ? `<p class="meta lecture-carte">${tu("Date lue sur la photo par ton téléphone. Vérifie-la avant de déposer.", "Date lue sur la photo par votre téléphone. Vérifiez-la avant de déposer.")}</p>` : ""}`)}
       </ol>
       <span class="field-error" id="${erreurId}" hidden></span>
       <div class="actions"><button type="button" class="btn" data-depot-retour${e === 1 ? " hidden" : ""}>Retour</button><button type="button" class="btn primary" data-depot-suivant${e === 3 ? " hidden" : ""}>Continuer</button><button class="btn primary" type="submit"${e === 3 ? "" : " hidden"}>Déposer le document</button></div>
@@ -1455,12 +1456,14 @@ function formulaireDepot(role) {
 }
 
 /** Le champ d’expiration suit le type : mois et année (RAMQ), rien (certificat de naissance) ou date. */
-function champExpiration(id, typeId) {
+function champExpiration(id, typeId, valeur = "") {
   const precision = TYPES_DOCUMENT.find((type) => type.id === typeId)?.expiration || "jour";
   if (precision === "aucune") return "";
+  const valide = precision === "mois" ? /^\d{4}-\d{2}$/.test(valeur) : /^\d{4}-\d{2}-\d{2}$/.test(valeur);
   return htmlChampDate({
     id,
     nom: "expiration",
+    valeur: valide ? valeur : "",
     libelle: precision === "mois" ? "Expiration (mois et année)" : "Date d’expiration",
     facultatif: true,
     aujourdhui: momentCycle().date,
@@ -4849,7 +4852,10 @@ async function guetterRelais() {
       if (corps?.pret) { recu = { relais, donnees: corps.donnees }; break; }
     }
     if (recu && identiteUi === etat) {
-      const { recto, verso, seule } = await dechiffrer(recu.relais.cle, recu.donnees);
+      const { recto, verso, seule, lecture } = await dechiffrer(recu.relais.cle, recu.donnees);
+      // Date d’expiration lue sur le téléphone (rien d’autre n’en vient) : proposée à l’étape 3, à vérifier.
+      const lue = typeof lecture?.expiration === "string" && /^\d{4}-\d{2}(-\d{2})?$/.test(lecture.expiration) ? lecture.expiration : "";
+      if (seule !== "verso") identiteUi.expirationLue = lue;
       identiteUi.relais = identiteUi.relais.filter((r) => r !== recu.relais);
       const image = (texte) => (typeof texte === "string" && texte.startsWith("data:image/") ? texte : "");
       if (seule === "recto" || seule === "verso") {
@@ -5848,7 +5854,7 @@ function gererClicInterface(event) {
     }
     // La numérisation devient le fichier du formulaire : la personne choisit ensuite le type.
     const { pour, vous } = identiteUi;
-    identiteUi = { ...SCAN_VIDE(), jeton: identiteUi.jeton, recto: identiteUi.recto, verso: identiteUi.verso, pret: true, pour, vous };
+    identiteUi = { ...SCAN_VIDE(), jeton: identiteUi.jeton, recto: identiteUi.recto, verso: identiteUi.verso, expirationLue: identiteUi.expirationLue, pret: true, pour, vous };
     // Le type est déjà choisi (étape 1) : on passe à « Vérifier et déposer ».
     if (depotCourant().etape === 2) depotUi = { ...depotUi, etape: 3 };
     afficher();

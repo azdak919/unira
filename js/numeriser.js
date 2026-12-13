@@ -3,7 +3,8 @@
    chiffré à l’ordinateur par le relais (functions/lib/numerisation.js). Aucune session ici. */
 
 import { chiffrer, lireFragment, reduireImage } from "./relais-chiffre.js";
-import { facesDocument } from "./types-document.js";
+import { facesDocument, typeDocument } from "./types-document.js";
+import { libelleExpiration, lireExpiration } from "./lecture-carte.js";
 import { allongement, ALLONGEMENT_MAX, analyserImage, avisQualite, conseilDirect, deplacement, DIRECT, choisirDocument, elargir, lisser, mesurerQualite, quadPlausible, stabiliserConseil } from "./qualite-photo.js";
 
 const zone = document.getElementById("etape");
@@ -17,6 +18,53 @@ const seule = lien?.face || "";
 const faces = facesDocument(lien?.type || "");
 const nomDocument = faces.document ? `<p class="document-nom">${echapper(faces.document)}</p>` : "";
 const etat = { face: seule || "recto", recto: "", verso: "", avis: {}, entiere: {}, recadree: {}, enCours: {} };
+
+/*
+ * Lecture de la date d’expiration (Tesseract.js, Apache-2.0, vendor/tesseract/7.0.0, hébergé ici et
+ * non sur le CDN par défaut) : sur le recto d’une pièce qui expire, ici sur le téléphone. Le texte lu
+ * reste ici ; seule la date part, chiffrée avec la photo. Rien n’est gardé dans le navigateur
+ * (cacheMethod « none ») ; le moteur s’arrête après chaque lecture.
+ */
+const TESSERACT = "/vendor/tesseract/7.0.0";
+// Seulement une pièce d’identité (carte, permis…) : une lettre n’a pas de date d’expiration à lire.
+const typeLu = typeDocument(lien?.type || "");
+const precisionLecture = typeLu?.classe === "piece" ? typeLu.expiration || "jour" : "aucune";
+const lecture = { image: "", expiration: "", promesse: null, etat: "" };
+function lireDate(image) {
+  if (precisionLecture === "aucune" || !image || lecture.image === image) return;
+  lecture.image = image;
+  lecture.expiration = "";
+  lecture.etat = "lecture";
+  rendre();
+  const promesse = (async () => {
+    let moteur = null;
+    try {
+      // Le module n’exporte que « default » (l’objet Tesseract).
+      const { createWorker } = (await import(`${TESSERACT}/tesseract.esm.min.js`)).default;
+      moteur = await createWorker("fra", 1, {
+        workerPath: `${TESSERACT}/worker.min.js`,
+        corePath: `${TESSERACT}/tesseract-core-simd-lstm.wasm.js`,
+        langPath: `${TESSERACT}/lang`,
+        workerBlobURL: false,
+        cacheMethod: "none",
+        gzip: true,
+      });
+      const { data } = await moteur.recognize(image);
+      return lireExpiration(data?.text || "", precisionLecture);
+    } catch {
+      return "";
+    } finally {
+      moteur?.terminate().catch(() => {});
+    }
+  })();
+  lecture.promesse = promesse;
+  promesse.then((date) => {
+    if (lecture.promesse !== promesse) return;
+    lecture.expiration = date;
+    lecture.etat = date ? "lue" : "rien";
+    rendre();
+  });
+}
 
 /*
  * Recadrage automatique : Scanic (MIT, vendor/scanic) trouve les quatre coins du document et le
@@ -337,10 +385,20 @@ function rendre() {
     ? `<button type="button" class="btn primaire" id="continuer"${image ? "" : " disabled"}>Continuer</button>`
     : `<button type="button" class="btn" id="sans-verso">${faces.sansVerso}</button><button type="button" class="btn primaire" id="envoyer"${image ? "" : " disabled"}>Envoyer</button>`;
   const retour = recto || seule ? "" : `<button type="button" class="btn" id="retour">Retour</button>`;
+  const noteLecture = !recto || precisionLecture === "aucune" || !image
+    ? ""
+    : lecture.etat === "lecture"
+      ? `<p class="meta" id="lecture-date">Lecture de la date d’expiration…</p>`
+      : lecture.etat === "lue"
+        ? `<p class="meta" id="lecture-date">${t("Expiration lue", "Expiration lue")} : <strong>${echapper(libelleExpiration(lecture.expiration))}</strong>. ${t("Tu pourras la corriger sur l’ordinateur.", "Vous pourrez la corriger sur l’ordinateur.")}</p>`
+        : lecture.etat === "rien"
+          ? `<p class="meta" id="lecture-date">${t("Date d’expiration non lue : tu pourras l’écrire sur l’ordinateur.", "Date d’expiration non lue : vous pourrez l’écrire sur l’ordinateur.")}</p>`
+          : "";
   zone.innerHTML = `${nomDocument}<h2>${titre}</h2>
     <div class="cadre">${image ? `<img src="${image}" alt="Aperçu : ${titre}">` : `<span>${t("Pose le document à plat, bien éclairé, avec un peu d’espace autour.", "Posez le document à plat, bien éclairé, avec un peu d’espace autour.")}</span>`}</div>
     ${noteRecadrage}
     ${lignesAvis}
+    ${noteLecture}
     <div class="actions">${prendre}</div>
     <div class="actions">${retour}${suite}</div>
     <p class="meta" id="erreur" role="alert"></p>`;
@@ -355,6 +413,8 @@ async function evaluer(face) {
     etat.avis[face] = avisQualite(resultat.problemes, { vous });
     rendre();
   }
+  // Le recto final (recadré ou entier) : on y cherche la date d’expiration.
+  if (face === "recto" && etat.recto === image && !etat.enCours.recto) lireDate(image);
 }
 
 async function poserPhoto(fichier) {
@@ -390,7 +450,10 @@ async function envoyer() {
   etat.face = "envoi";
   rendre();
   try {
-    const donnees = await chiffrer(lien.cle, { recto: etat.recto, verso: etat.verso || "", ...(seule ? { seule } : {}) });
+    // La lecture en cours a quelques secondes pour finir ; sans date, la photo part quand même.
+    if (lecture.promesse && lecture.etat === "lecture") await Promise.race([lecture.promesse, new Promise((ok) => { setTimeout(ok, 8000); })]);
+    const date = seule === "verso" ? "" : lecture.image === etat.recto ? lecture.expiration : "";
+    const donnees = await chiffrer(lien.cle, { recto: etat.recto, verso: etat.verso || "", ...(seule ? { seule } : {}), ...(date ? { lecture: { expiration: date } } : {}) });
     const reponse = await fetch("/numeriser/depot", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -399,6 +462,7 @@ async function envoyer() {
     const corps = await reponse.json().catch(() => ({}));
     if (!reponse.ok) throw new Error(corps.erreur || "L’envoi n’a pas fonctionné.");
     etat.recto = ""; etat.verso = "";
+    lecture.image = ""; lecture.expiration = ""; lecture.etat = "";
     // Le lien a servi : on l’efface de l’historique (le jeton et la clé ne restent pas sur le téléphone).
     history.replaceState(null, "", location.pathname);
     etat.face = "envoye";
