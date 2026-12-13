@@ -63,3 +63,16 @@ test("les pages de connexion et les redirections portent aussi HSTS et Permissio
   assert.equal(redirection.status, 302);
   assert.match(redirection.headers.get("Strict-Transport-Security"), /max-age=/);
 });
+
+test("page du téléphone : WebAssembly permis là seulement (détecteur par apprentissage), jamais unsafe-eval", async () => {
+  const html = readFileSync(new URL("../numeriser/index.html", import.meta.url), "utf8");
+  const numeriser = (await servir("/numeriser", html)).headers.get("Content-Security-Policy");
+  assert.match(numeriser, /script-src 'self' 'wasm-unsafe-eval'/);
+  assert.doesNotMatch(numeriser.replace(/'wasm-unsafe-eval'/g, ""), /unsafe-eval/);
+  assert.match(numeriser, /connect-src 'self'/);
+  assert.doesNotMatch(numeriser, /https?:\/\//);
+  const sortie = (await servir("/sortie/", readFileSync(new URL("../sortie/index.html", import.meta.url), "utf8"))).headers.get("Content-Security-Policy");
+  assert.doesNotMatch(sortie, /wasm/);
+  const modele = await servir("/vendor/scanic-ml/0.2.0/doccornernet_lean.ort", "x", "application/octet-stream");
+  assert.match(modele.headers.get("Cache-Control"), /immutable/);
+});
