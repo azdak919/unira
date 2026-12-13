@@ -24,6 +24,9 @@ export const PLAFOND_INTERVENANT_MS = 10 * 60 * 60 * 1000;
 export const INTERVALLE_ACTIVITE_MS = 15 * 1000;
 // Rédaction : la pause tient tant qu’on a tapé dans les 30 dernières minutes.
 export const PAUSE_REDACTION_MAX_MS = 30 * 60 * 1000;
+// Numérisation par le téléphone : la pause tient tant que la fenêtre est ouverte, au plus 10 minutes
+// sans activité (un poste public laissé sur le code QR ne reste pas ouvert indéfiniment).
+export const PAUSE_NUMERISATION_MAX_MS = 10 * 60 * 1000;
 // L’avertissement s’ouvre 30 secondes avant la fermeture : assez pour réagir (WCAG 2.2.1 : au
 // moins 20 s), assez court pour qu’un écran laissé ouvert ne reste pas exposé. L’écran est masqué
 // dès l’ouverture de l’avertissement.
@@ -75,18 +78,22 @@ export function doitSignalerActivite(expServeur, maintenant, duree) {
 
 /**
  * Pause : « appel » tient tout l’appel ; « redaction » tient tant qu’on a tapé dans les 30 dernières
- * minutes. Le plafond absolu s’applique toujours.
+ * minutes ; « numerisation » tient pendant la prise de photo avec le téléphone, au plus 10 minutes
+ * sans activité. Le plafond absolu s’applique toujours.
  */
 export function pauseActive(raison, derniereActivite, maintenant, appli = true) {
   if (raison === "appel") return true;
   // Rédaction : seulement dans l’application installée (son propre téléphone).
   if (raison === "redaction") return appli && Number(maintenant) - Number(derniereActivite) < PAUSE_REDACTION_MAX_MS;
+  // Numérisation : navigateur ou application. Sur l’ordinateur, la personne a le téléphone en main.
+  if (raison === "numerisation") return Number(maintenant) - Number(derniereActivite) < PAUSE_NUMERISATION_MAX_MS;
   return false;
 }
 
 export function libellePause(raison) {
   if (raison === "appel") return "En pause : appel en cours";
   if (raison === "redaction") return "En pause : rédaction en cours";
+  if (raison === "numerisation") return "En pause : numérisation en cours";
   return "";
 }
 

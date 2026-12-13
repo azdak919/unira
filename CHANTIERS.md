@@ -378,6 +378,8 @@ Arrêtés par Charles le 7 décembre à 15 h 47 pour économiser le quota. Rien 
 - Reflets : une tache brûlée sur une page qui ne l’est pas. Une lettre sur papier blanc (médiane ≥ 240) n’est pas un reflet.
 - Intervenant, tiers, organisme : même numérisation dans « Déposer dans sa banque de documents », au vouvoiement. La numérisation est liée à l’usager du dossier (`pour` = `intervenant:<id>`) : elle n’apparaît jamais dans le dossier d’un autre usager ni côté usager.
 - Compte archivé : ouvrir le coffre reste permis (lecture seule) ; le dépôt est remplacé par un avis.
+- Code QR : jeton de 5 minutes, renouvelé tout seul tant que la fenêtre est ouverte (comme le jumelage de WhatsApp Web). Le minuteur de session est en pause pendant la numérisation, au plus 10 minutes sans activité.
+- Démo : le code QR contient un jeton (`unira:identite:…`), pas une adresse ; le transfert est simulé (« Simuler la capture sur téléphone »). Pour un vrai transfert du téléphone vers l’ordinateur, il faut un relais serveur (photo chiffrée sur le téléphone, déposée sous le jeton, récupérée puis effacée par l’ordinateur). À décider avant de le construire : ça fait passer des pièces d’identité par le serveur.
 - Piste : recadrage et redressement automatiques de la feuille (détection des bords). Projets libres à évaluer : jscanify (OpenCV.js, lourd) et Scanic (JS + WebAssembly, plus léger). Vérifier licence, poids et maintenance avant d’en ajouter un.
 
 ## Lieux et carte en production

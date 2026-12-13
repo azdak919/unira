@@ -3837,6 +3837,8 @@ function toast(texte, action = null) {
 // Le décompte de session s’arrête pendant un appel et pendant la rédaction d’un message.
 function raisonPauseSession() {
   if (appelUi && appelUi.phase === "encours") return "appel";
+  // Code QR affiché ou photo en cours : la personne a le téléphone en main, pas la souris.
+  if (identiteUi.ouvert) return "numerisation";
   const main = document.getElementById("admin-main");
   if (!main) return "";
   const champs = main.querySelectorAll("textarea, #courriel-composer input[name=\"objet\"], #courriel-composer input[name=\"destinataire\"]");
@@ -8161,7 +8163,11 @@ function demarrer() {
   });
   setInterval(() => {
     const decompte = document.querySelector("[data-decompte]");
-    if (decompte) decompte.textContent = texteDecompte(identiteUi.jeton);
+    // Code expiré, fenêtre encore ouverte : un nouveau code, court lui aussi, sans rien à refaire.
+    if (decompte && identiteUi.ouvert && identiteUi.etape === 0 && !jetonValide(identiteUi.jeton)) {
+      identiteUi.jeton = creerJetonIdentite();
+      afficher();
+    } else if (decompte) decompte.textContent = texteDecompte(identiteUi.jeton);
     const horloge = document.querySelector("[data-horloge]");
     if (horloge) {
       const heure = heureActuelle();

@@ -1380,8 +1380,11 @@ html.dark .fil a { color: var(--md-sys-color-primary); }
   #toast { left: calc(15.5rem + 1.5rem); }
 }
 
-/* Alignée sur la grille du coffre (deux colonnes), pas sur la largeur de lecture des avis. */
-.notice.coffre-statut { margin: 0 0 1rem; max-width: none; }
+/* Alignée sur la grille du coffre : la largeur de lecture en une colonne, les deux colonnes au-delà de 68 rem. */
+.notice.coffre-statut { margin: 0 0 1rem; max-width: var(--largeur-lecture); }
+@container contenu (min-width: 68rem) {
+  .notice.coffre-statut { max-width: calc(var(--largeur-lecture) + 2rem + 30rem); }
+}
 
 .quitter-rapidement {
   --hauteur-pilule: 2.75rem;
