@@ -14,7 +14,7 @@ import { tmpdir } from "node:os";
 import { extname, join, normalize } from "node:path";
 import { fileURLToPath } from "node:url";
 import { traiterDepotNumerisation, traiterNumerisation } from "../functions/lib/numerisation.js";
-import { POLITIQUE_LECTEUR } from "../functions/_middleware.js";
+import { integrerPaquet, POLITIQUE_LECTEUR, politiqueApplication } from "../functions/_middleware.js";
 
 const RACINE = fileURLToPath(new URL("..", import.meta.url));
 // La CSP réelle de /numeriser (functions/_middleware.js, politiqueNumeriser) ; Scanic doit s’en contenter.
@@ -70,6 +70,12 @@ const serveur = createServer(async (req, res) => {
   const cible = normalize(join(RACINE, rel));
   if (!cible.startsWith(normalize(RACINE)) || !existsSync(cible)) { res.writeHead(404); return res.end("introuvable"); }
   const publique = rel.startsWith("/numeriser") || rel.startsWith("/vendor/scanic/") || rel.startsWith("/vendor/scanic-ml/") || rel.startsWith("/vendor/tesseract/") || ["/js/numeriser.js", "/js/relais-chiffre.js", "/js/qualite-photo.js", "/js/types-document.js", "/js/lecture-carte.js"].includes(rel);
+  // L’application comme sur le site : paquet intégré, CSP calculée sur la page servie (sans WebAssembly).
+  if (rel === "/index.html") {
+    const html = integrerPaquet(readFileSync(cible, "utf8"));
+    res.writeHead(200, { "content-type": TYPES[".html"], "content-security-policy": await politiqueApplication(html) });
+    return res.end(html);
+  }
   // Le worker de lecture reçoit la même politique que sur le site (functions/_middleware.js).
   const csp = rel === "/vendor/tesseract/7.0.0/worker.min.js" ? POLITIQUE_LECTEUR : CSP;
   res.writeHead(200, { "content-type": TYPES[extname(cible)] || "application/octet-stream", ...(publique ? { "content-security-policy": csp } : {}) });
@@ -410,7 +416,23 @@ try {
   await ordi4.waitForSelector("[data-identite-confirmer]", { timeout: 15000 });
   await ordi4.locator("[data-identite-confirmer]").click();
   await ordi4.waitForSelector("[data-etape-depot='3']:not([hidden])");
-  verifier(await ordi4.locator("[data-expiration-document] input").inputValue() === "2032-04" && await ordi4.locator(".lecture-carte").count() === 1, "ordinateur : étape 3 préremplie avec 2032-04, « vérifie-la avant de déposer »");
+  verifier(await ordi4.locator("[data-expiration-document] input").inputValue() === "2032-04" && await ordi4.locator(".lecture-carte:not([hidden])").count() === 1, "ordinateur : étape 3 préremplie avec 2032-04, « vérifie-la avant de déposer »");
+  // Image choisie sur l’ordinateur : lue dans l’application, sous sa CSP (sans 'wasm-unsafe-eval' : le
+  // moteur tourne dans son worker, qui a sa propre politique).
+  verifier(!/wasm-unsafe-eval/.test(await politiqueApplication(integrerPaquet(readFileSync(join(RACINE, "index.html"), "utf8")))), "la CSP de l’application reste sans WebAssembly");
+  await ordi4.locator("#depot-document button[type=submit]").click();
+  await ordi4.waitForSelector("#depot-document [data-etape-depot='1']:not([hidden])", { timeout: 15000 }).catch(async () => {
+    if (!(await ordi4.locator("#depot-replie").evaluate((d) => d.open))) await ordi4.locator("#depot-replie > summary").click();
+  });
+  if (!(await ordi4.locator("#depot-replie").evaluate((d) => d.open))) await ordi4.locator("#depot-replie > summary").click();
+  await ordi4.selectOption("#type-document", "ramq");
+  await ordi4.locator("#depot-document [data-depot-suivant]").click();
+  await ordi4.locator("#fichier-membre").setInputFiles({ name: "IMG_0001.PNG", mimeType: "image/png", buffer: Buffer.from(carteTexte, "base64") });
+  await ordi4.locator("#depot-document [data-depot-suivant]").click();
+  await ordi4.waitForFunction(() => /Date lue|non lue/.test(document.querySelector("[data-lecture-depot]")?.textContent || ""), null, { timeout: 90000 }).catch(() => {});
+  const luOrdi = await ordi4.locator("[data-lecture-depot]").innerText().catch(() => "");
+  verifier(/avril 2032 \(2032-04\)/.test(luOrdi) && await ordi4.locator("[data-expiration-document] input").inputValue() === "2032-04", `image choisie sur l’ordinateur : date lue dans l’application (${luOrdi || "rien"})`);
+  verifier(/Seule la date d’expiration est lue/.test(luOrdi), "la personne voit ce qui est lu, et ce qui ne l’est pas");
   await tel4.close();
   await ordi4.close();
 

@@ -190,7 +190,7 @@ import {
 import { catalogue211, preparerRepertoire211, sectionRepertoire211 } from "./repertoire-211.js";
 import { htmlAvis, htmlCompteSuspendu, htmlEtapeConfiance, htmlZoneCompte, pastilleCycle } from "./cycle-vie-ui.js";
 import { htmlAttestation, htmlAttestationResidence, renduAttestation, renduAttestationResidence, renduSpecimen } from "./specimens.js";
-import { adresseDepuisJs, chargerAltchaClassique, chargerMaterialWebClassique, chargerPdfjsClassique } from "./bibliotheques.js";
+import { adresseDepuisJs, chargerAltchaClassique, chargerMaterialWebClassique, chargerPdfjsClassique, chargerTesseractClassique } from "./bibliotheques.js";
 import {
   assurerConversations,
   dernierMessage,
@@ -309,6 +309,7 @@ import { oublierSignalement, ouvrirSignalement, piecesJointes, titreEcranNeutre 
 import { demarrerMinuteur } from "./minuteur-session.js";
 import { demarrerBarreMobile, libelleCourt, rendreBarreMobile } from "./barre-mobile.js";
 import { CADENCE_SYNCHRO_MS, DELAI_ENREGISTREMENT_MS, creerBrouillonsStore } from "./brouillons-store.js";
+import { libelleExpiration, lireDateSurImage, MENTION_LECTURE, precisionALire } from "./lecture-carte.js";
 import { demarrerAppli, destinationFermeture } from "./appli.js";
 import { demarrerTestAudio, lireEtatAudio } from "./test-audio.js";
 import { composeBoiteVocale } from "./boite-vocale.js";
@@ -1337,6 +1338,39 @@ function remplirRecapDepot(form) {
   recap.querySelector("[data-recap-fichier]").textContent = nom;
   recap.querySelector("[data-recap-source]").textContent = fichier ? "Fichier choisi sur cet appareil" : identiteUi.verso ? "Numérisé avec le téléphone : recto et verso" : "Numérisé avec le téléphone";
 }
+/*
+ * Étape 3 : la date d’expiration lue sur l’image, dans ce navigateur (js/lecture-carte.js : seule la
+ * date, jamais les numéros ni le nom). Photo prise dans l’application, image choisie sur l’ordinateur,
+ * ou photo du téléphone dont la date n’a pas été lue là-bas. Proposée dans le champ, jamais imposée :
+ * une date déjà tapée n’est pas remplacée.
+ */
+let lectureDepot = 0;
+function lancerLectureDepot(form) {
+  const zone = form.querySelector("[data-lecture-depot]");
+  const champ = form.querySelector("[data-expiration-document] input");
+  const precision = precisionALire(TYPES_DOCUMENT.find((type) => type.id === form.querySelector("[name=type]")?.value));
+  if (!zone || !champ || champ.value || precision === "aucune") return;
+  const vous = form.dataset.action === "document-intervenant";
+  const fichier = form.querySelector("input[type=file]")?.files?.[0];
+  const cle = vous ? `intervenant:${String(new FormData(form).get("personne") || "")}` : "membre";
+  if (fichier && !/^image\//.test(fichier.type)) return;
+  if (!fichier && !scanPretPour(cle)) return;
+  const tour = ++lectureDepot;
+  zone.hidden = false;
+  zone.textContent = "Lecture de la date d’expiration…";
+  // Une URL data: : Tesseract la décode sans la télécharger (connect-src 'self' refuse blob: et data:).
+  (fichier ? lireImage(fichier) : Promise.resolve(identiteUi.recto)).then((image) => lireDateSurImage(image, precision, chargerTesseractClassique)).then((date) => {
+    if (tour !== lectureDepot || !zone.isConnected) return;
+    if (date && !champ.value) {
+      champ.value = date;
+      champ.dispatchEvent(new Event("input", { bubbles: true }));
+      zone.innerHTML = `Date lue sur l’image : <strong>${echapper(libelleExpiration(date))}</strong>. ${vous ? "Vérifiez-la avant de déposer." : "Vérifie-la avant de déposer."} <span class="mention-lecture">${echapper(MENTION_LECTURE)}</span>`;
+    } else if (!date) {
+      zone.textContent = vous ? "Date d’expiration non lue : écrivez-la si vous la connaissez." : "Date d’expiration non lue : écris-la si tu la connais.";
+    } else zone.hidden = true;
+  });
+}
+
 function montrerEtapeDepot(form, etape) {
   const n = Math.max(1, Math.min(3, etape));
   depotUi = { ...depotUi, pour: cleScanCourante(), adresse: location.hash, etape: n };
@@ -1350,7 +1384,10 @@ function montrerEtapeDepot(form, etape) {
     const entete = form.querySelector('[data-etape-depot="2"] .etape-titre');
     if (entete) entete.textContent = titre ? `Ajouter : ${titre}` : "Ajouter le fichier";
   }
-  if (n === 3) remplirRecapDepot(form);
+  if (n === 3) {
+    remplirRecapDepot(form);
+    lancerLectureDepot(form);
+  }
   const erreur = form.querySelector(".field-error");
   if (erreur) erreur.hidden = true;
   form.querySelector(`[data-etape-depot="${n}"] .etape-titre`)?.focus();
@@ -1448,7 +1485,8 @@ function formulaireDepot(role) {
         ${etape(2, titre ? `Ajouter : ${echapper(titre)}` : "Ajouter le fichier", `<p class="meta">${tu("Choisis un fichier sur cet appareil, ou scanne le document avec ton téléphone.", "Choisissez un fichier sur cet appareil, ou scannez le document avec votre téléphone.")}</p>${champFichier(fichierId, { scan: true })}`)}
         ${etape(3, "Vérifier et déposer", `<dl class="depot-recap" data-depot-recap><dt>Document</dt><dd data-recap-titre>${echapper(titre)}</dd><dt>Ajouté</dt><dd data-recap-source>${scanPret ? (identiteUi.verso ? "Numérisé avec le téléphone : recto et verso" : "Numérisé avec le téléphone") : ""}</dd><dt>Nom du fichier</dt><dd data-recap-fichier>${scanPret ? echapper(nomNumerisation(titre, momentCycle().date)) : ""}</dd></dl>
         <div data-expiration-document data-id="expiration-${fichierId}">${champExpiration(`expiration-${fichierId}`, d.type, scanPret ? identiteUi.expirationLue : "")}</div>
-        ${scanPret && identiteUi.expirationLue ? `<p class="meta lecture-carte">${tu("Date lue sur la photo par ton téléphone. Vérifie-la avant de déposer.", "Date lue sur la photo par votre téléphone. Vérifiez-la avant de déposer.")}</p>` : ""}`)}
+        ${scanPret && identiteUi.expirationLue ? `<p class="meta lecture-carte">${tu("Date lue sur la photo par ton téléphone. Vérifie-la avant de déposer.", "Date lue sur la photo par votre téléphone. Vérifiez-la avant de déposer.")} <span class="mention-lecture">${MENTION_LECTURE}</span></p>` : ""}
+        <p class="meta lecture-carte" data-lecture-depot aria-live="polite" hidden></p>`)}
       </ol>
       <span class="field-error" id="${erreurId}" hidden></span>
       <div class="actions"><button type="button" class="btn" data-depot-retour${e === 1 ? " hidden" : ""}>Retour</button><button type="button" class="btn primary" data-depot-suivant${e === 3 ? " hidden" : ""}>Continuer</button><button class="btn primary" type="submit"${e === 3 ? "" : " hidden"}>Déposer le document</button></div>
@@ -5859,6 +5897,8 @@ function gererClicInterface(event) {
     if (depotCourant().etape === 2) depotUi = { ...depotUi, etape: 3 };
     afficher();
     document.querySelector('[data-etape-depot="3"]:not([hidden]) .etape-titre')?.focus();
+    const formDepot = document.querySelector('#depot-document [data-etape-depot="3"]:not([hidden])')?.closest("form");
+    if (formDepot) lancerLectureDepot(formDepot);
     const suite = vous ? "Vérifiez, puis déposez." : "Vérifie, puis dépose.";
     toast(direct ? `Photo prête. ${suite}` : `Numérisation reçue. Jeton détruit. ${suite}`);
     return true;

@@ -4,7 +4,7 @@
 
 import { chiffrer, lireFragment, reduireImage } from "./relais-chiffre.js";
 import { facesDocument, typeDocument } from "./types-document.js";
-import { libelleExpiration, lireExpiration } from "./lecture-carte.js";
+import { libelleExpiration, lireDateSurImage, MENTION_LECTURE, precisionALire, TESSERACT } from "./lecture-carte.js";
 import { allongement, ALLONGEMENT_MAX, analyserImage, avisQualite, conseilDirect, deplacement, DIRECT, choisirDocument, elargir, lisser, mesurerQualite, quadPlausible, stabiliserConseil } from "./qualite-photo.js";
 
 const zone = document.getElementById("etape");
@@ -19,16 +19,9 @@ const faces = facesDocument(lien?.type || "");
 const nomDocument = faces.document ? `<p class="document-nom">${echapper(faces.document)}</p>` : "";
 const etat = { face: seule || "recto", recto: "", verso: "", avis: {}, entiere: {}, recadree: {}, enCours: {} };
 
-/*
- * Lecture de la date d’expiration (Tesseract.js, Apache-2.0, vendor/tesseract/7.0.0, hébergé ici et
- * non sur le CDN par défaut) : sur le recto d’une pièce qui expire, ici sur le téléphone. Le texte lu
- * reste ici ; seule la date part, chiffrée avec la photo. Rien n’est gardé dans le navigateur
- * (cacheMethod « none ») ; le moteur s’arrête après chaque lecture.
- */
-const TESSERACT = "/vendor/tesseract/7.0.0";
-// Seulement une pièce d’identité (carte, permis…) : une lettre n’a pas de date d’expiration à lire.
-const typeLu = typeDocument(lien?.type || "");
-const precisionLecture = typeLu?.classe === "piece" ? typeLu.expiration || "jour" : "aucune";
+// Lecture de la date d’expiration, ici sur le téléphone (js/lecture-carte.js : quoi lire et pourquoi).
+// Seulement une pièce d’identité qui expire ; une lettre n’a pas de date d’expiration à lire.
+const precisionLecture = precisionALire(typeDocument(lien?.type || ""));
 const lecture = { image: "", expiration: "", promesse: null, etat: "" };
 function lireDate(image) {
   if (precisionLecture === "aucune" || !image || lecture.image === image) return;
@@ -36,27 +29,8 @@ function lireDate(image) {
   lecture.expiration = "";
   lecture.etat = "lecture";
   rendre();
-  const promesse = (async () => {
-    let moteur = null;
-    try {
-      // Le module n’exporte que « default » (l’objet Tesseract).
-      const { createWorker } = (await import(`${TESSERACT}/tesseract.esm.min.js`)).default;
-      moteur = await createWorker("fra", 1, {
-        workerPath: `${TESSERACT}/worker.min.js`,
-        corePath: `${TESSERACT}/tesseract-core-simd-lstm.wasm.js`,
-        langPath: `${TESSERACT}/lang`,
-        workerBlobURL: false,
-        cacheMethod: "none",
-        gzip: true,
-      });
-      const { data } = await moteur.recognize(image);
-      return lireExpiration(data?.text || "", precisionLecture);
-    } catch {
-      return "";
-    } finally {
-      moteur?.terminate().catch(() => {});
-    }
-  })();
+  // Le module n’exporte que « default » (l’objet Tesseract).
+  const promesse = lireDateSurImage(image, precisionLecture, async () => (await import(`${TESSERACT}/tesseract.esm.min.js`)).default);
   lecture.promesse = promesse;
   promesse.then((date) => {
     if (lecture.promesse !== promesse) return;
@@ -390,7 +364,7 @@ function rendre() {
     : lecture.etat === "lecture"
       ? `<p class="meta" id="lecture-date">Lecture de la date d’expiration…</p>`
       : lecture.etat === "lue"
-        ? `<p class="meta" id="lecture-date">${t("Expiration lue", "Expiration lue")} : <strong>${echapper(libelleExpiration(lecture.expiration))}</strong>. ${t("Tu pourras la corriger sur l’ordinateur.", "Vous pourrez la corriger sur l’ordinateur.")}</p>`
+        ? `<p class="meta" id="lecture-date">${t("Expiration lue", "Expiration lue")} : <strong>${echapper(libelleExpiration(lecture.expiration))}</strong>. ${t("Tu pourras la corriger sur l’ordinateur.", "Vous pourrez la corriger sur l’ordinateur.")}</p><p class="meta">${MENTION_LECTURE}</p>`
         : lecture.etat === "rien"
           ? `<p class="meta" id="lecture-date">${t("Date d’expiration non lue : tu pourras l’écrire sur l’ordinateur.", "Date d’expiration non lue : vous pourrez l’écrire sur l’ordinateur.")}</p>`
           : "";

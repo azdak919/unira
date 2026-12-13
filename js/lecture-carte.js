@@ -1,10 +1,61 @@
 /*
- * Lecture de la date d’expiration sur la photo d’une pièce, sur le téléphone (page /numeriser).
- * Tesseract.js (Apache-2.0), hébergé par Unira dans vendor/tesseract/, lit le texte de la photo ;
- * ce module n’en garde que la date d’expiration. Le texte lu (nom, numéro…) ne quitte jamais le
- * téléphone : seule la date part, chiffrée avec la photo, et l’ordinateur la propose à vérifier.
- * Module sans donnée, lisible sans session.
+ * Lecture de la date d’expiration sur la photo d’une pièce, dans l’appareil de la personne : page du
+ * téléphone (/numeriser), photo prise dans l’application, ou image choisie sur l’ordinateur.
+ * Tesseract.js (Apache-2.0), hébergé par Unira dans vendor/tesseract/, lit le texte ; ce module n’en
+ * garde que la date d’expiration. Module sans donnée, lisible sans session.
+ *
+ * Ce qui est lu, et pourquoi seulement ça (Unira veut être la plateforme de dernier recours : les
+ * personnes doivent pouvoir s’y fier sans réserve ; Loi 25 : ne recueillir que le nécessaire) :
+ * - LU : la date d’expiration. But clair et utile à la personne : rappeler le renouvellement avant
+ *   que la pièce expire (une pièce expirée bloque l’aide sociale, un logement, des soins).
+ * - JAMAIS LU NI GARDÉ : numéro d’assurance maladie, NAS, numéro de permis, nom, date de naissance,
+ *   adresse, photo du visage, signature. Ce sont les clés d’un vol d’identité ; la pièce elle-même
+ *   est déjà dans le coffre, chiffrée, pour qui en a besoin. Les numéros ne seront recueillis que
+ *   sous autorisation explicite, et jamais déduits d’une photo à l’insu de la personne.
+ * - Le texte reconnu n’existe qu’en mémoire, le temps d’en tirer la date ; il n’est ni gardé, ni
+ *   envoyé, ni journalisé. Rien n’est mis en cache dans le navigateur (cacheMethod « none »).
+ * - La date lue n’est qu’une proposition : la personne la voit, la corrige ou l’efface avant de
+ *   déposer. Rien n’est enregistré sans elle.
  */
+
+export const TESSERACT = "/vendor/tesseract/7.0.0";
+
+/**
+ * Lit la date d’expiration sur une image (URL data:), dans un worker qui a sa propre politique de
+ * sécurité (WebAssembly permis là seulement). "" si rien de sûr, ou en cas d’échec.
+ * chargerTesseract rend l’objet Tesseract : module ESM sur la page du téléphone, script classique
+ * dans l’application (dont le paquet n’a aucun import()).
+ */
+export async function lireDateSurImage(image, precision, chargerTesseract) {
+  if ((precision !== "mois" && precision !== "jour") || !image || typeof chargerTesseract !== "function") return "";
+  let moteur = null;
+  try {
+    const { createWorker } = await chargerTesseract();
+    moteur = await createWorker("fra", 1, {
+      workerPath: `${TESSERACT}/worker.min.js`,
+      corePath: `${TESSERACT}/tesseract-core-simd-lstm.wasm.js`,
+      langPath: `${TESSERACT}/lang`,
+      workerBlobURL: false,
+      cacheMethod: "none",
+      gzip: true,
+    });
+    const { data } = await moteur.recognize(image);
+    return lireExpiration(data?.text || "", precision);
+  } catch {
+    return "";
+  } finally {
+    moteur?.terminate().catch(() => {});
+  }
+}
+
+/** Quelle précision lire pour un type : seulement une pièce d’identité qui expire. */
+export function precisionALire(type) {
+  if (!type || type.classe !== "piece") return "aucune";
+  return type.expiration || "jour";
+}
+
+/** La phrase de transparence, la même partout où la lecture a lieu. */
+export const MENTION_LECTURE = "Seule la date d’expiration est lue, dans cet appareil. Le reste du texte (nom, numéros) n’est ni gardé ni envoyé.";
 
 const MOIS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
 
