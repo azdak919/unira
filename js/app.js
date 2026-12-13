@@ -4787,7 +4787,7 @@ async function preparerRelais() {
     const id = await empreinteJeton(jeton);
     if (identiteUi.jeton?.jeton !== jeton) return;
     identiteUi.cle = cle;
-    identiteUi.adresse = adresseNumerisation(location.origin, jeton, cle, identiteUi.vous, identiteUi.reprendre);
+    identiteUi.adresse = adresseNumerisation(location.origin, jeton, cle, identiteUi.vous, identiteUi.reprendre, depotCourant().type);
     const reponse = await fetch("/api/numerisation", {
       method: "POST",
       headers: { "Content-Type": "application/json" },

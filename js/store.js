@@ -5,6 +5,7 @@
 import { adresseUnira, attribuerAdressesUnira, renommerDansCourriels } from "./adresse-unira.js";
 import { ETIQUETTES_AVEC_ORGANISME, ETIQUETTES_CONTACT } from "./etiquettes-contact.js";
 import { ACCES_STANDARDS } from "./choix.js";
+import { TYPES_DOCUMENT } from "./types-document.js";
 import { assurerTextosVocaux } from "./vocal-textos.js";
 import {
   IDS_MODULES,
@@ -455,30 +456,7 @@ export function suivreCourriel(personnes, personneId, courrielId, date) {
   return { ok: true, courriel };
 }
 
-export const TYPES_DOCUMENT = [
-  // expiration : « mois » si la pièce n’indique que le mois et l’année (carte RAMQ, valide jusqu’au
-  // dernier jour du mois inscrit) ; « aucune » si elle n’expire pas ; sinon la date complète.
-  { id: "ramq", libelle: "Carte d’assurance maladie (RAMQ)", categorie: "identite", classe: "piece", genre: "f", expiration: "mois" },
-  { id: "pacam-4622", libelle: "Confirmation d’identité et de domicile (formulaire 4622 — PACAM)", categorie: "identite", classe: "piece", genre: "f" },
-  { id: "permis", libelle: "Permis de conduire ou carte d’identité", categorie: "identite", classe: "piece", genre: "m" },
-  { id: "naissance", libelle: "Certificat de naissance", categorie: "identite", classe: "piece", genre: "m", expiration: "aucune" },
-  { id: "repondant", libelle: "Déclaration du répondant (Directeur de l’état civil)", categorie: "identite", classe: "piece", genre: "f" },
-  { id: "nas", libelle: "Confirmation de numéro d’assurance sociale (NAS)", categorie: "identite", classe: "piece", genre: "f" },
-  { id: "impots", libelle: "Avis de cotisation (impôts)", categorie: "impots", classe: "courrier", genre: "m" },
-  { id: "aide-sociale", libelle: "Lettre d’aide sociale ou de solidarité sociale", categorie: "aide", classe: "courrier", genre: "f" },
-  { id: "services-quebec", libelle: "Lettre de Services Québec", categorie: "aide", classe: "courrier", genre: "f" },
-  { id: "carnet-reclamation", libelle: "Carnet de réclamation", categorie: "aide", classe: "courrier", genre: "m" },
-  { id: "attestation-residence", libelle: "Attestation de résidence", categorie: "aide", classe: "courrier", genre: "f" },
-  { id: "logement", libelle: "Bail ou lettre de logement", categorie: "logement", classe: "courrier", genre: "m" },
-  { id: "registre-logement", libelle: "Avis d’inscription au registre des demandes de logement", categorie: "logement", classe: "courrier", genre: "m" },
-  { id: "domiciliation", libelle: "Attestation de domiciliation", categorie: "logement", classe: "courrier", genre: "f" },
-  { id: "medical", libelle: "Ordonnance ou document médical", categorie: "sante", classe: "courrier", genre: "f" },
-  { id: "revenu", libelle: "Relevé d’emploi ou preuve de revenu", categorie: "impots", classe: "courrier", genre: "m" },
-  { id: "organisme", libelle: "Lettre d’un organisme ou d’un service public", categorie: "logement", classe: "courrier", genre: "f" },
-  { id: "constat", libelle: "Constat d’infraction municipal", categorie: "justice", classe: "courrier", genre: "m" },
-  { id: "pajic", libelle: "Avis de démarche d’accompagnement justice", categorie: "justice", classe: "courrier", genre: "m" },
-  { id: "autre", libelle: "Autre", categorie: "autre", classe: "autre", genre: "m" },
-];
+export { TYPES_DOCUMENT };
 
 /**
  * Nom du fichier d’une numérisation : le type et la date, lisibles et sûrs pour un téléchargement

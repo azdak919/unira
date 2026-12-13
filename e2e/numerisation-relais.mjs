@@ -68,7 +68,7 @@ const serveur = createServer(async (req, res) => {
   if (rel.endsWith("/")) rel += "index.html";
   const cible = normalize(join(RACINE, rel));
   if (!cible.startsWith(normalize(RACINE)) || !existsSync(cible)) { res.writeHead(404); return res.end("introuvable"); }
-  const publique = rel.startsWith("/numeriser") || rel.startsWith("/vendor/scanic/") || rel.startsWith("/vendor/scanic-ml/") || ["/js/numeriser.js", "/js/relais-chiffre.js", "/js/qualite-photo.js"].includes(rel);
+  const publique = rel.startsWith("/numeriser") || rel.startsWith("/vendor/scanic/") || rel.startsWith("/vendor/scanic-ml/") || ["/js/numeriser.js", "/js/relais-chiffre.js", "/js/qualite-photo.js", "/js/types-document.js"].includes(rel);
   res.writeHead(200, { "content-type": TYPES[extname(cible)] || "application/octet-stream", ...(publique ? { "content-security-policy": CSP } : {}) });
   res.end(readFileSync(cible));
 });
@@ -134,7 +134,7 @@ try {
   const lien = await ordi.locator("[data-adresse]").getAttribute("data-adresse");
   const adresse = new URL(lien);
   verifier(adresse.pathname === "/numeriser" && adresse.search === "", "le code QR est un lien vers /numeriser, sans paramètre envoyé au serveur");
-  verifier(/^#[0-9a-f]{32}\.[A-Za-z0-9_-]{43}$/.test(adresse.hash), "jeton et clé dans le fragment");
+  verifier(/^#[0-9a-f]{32}\.[A-Za-z0-9_-]{43}\.t-ramq$/.test(adresse.hash), "jeton, clé et type dans le fragment");
   verifier(lignes.size === 1 && !vuParLeServeur.join("").includes(adresse.hash.slice(1, 33)), "le serveur a réservé l’empreinte, pas le jeton");
 
   // Images de test : un document net, le même flou, et une carte posée sur un fond chargé (à recadrer).
@@ -177,6 +177,7 @@ try {
   telephone.on("console", (m) => { if (/Content Security Policy|wasm|onnx/i.test(m.text())) erreurs.push(`téléphone (console) : ${m.text()}`); });
   await telephone.goto(lien.replace(/^https?:\/\/[^/]+/, ORIGINE));
   await telephone.waitForSelector("#photo");
+  verifier(/\.t-ramq$/.test(adresse.hash) && await telephone.locator(".document-nom").innerText() === "Carte d’assurance maladie (RAMQ)" && await telephone.locator("#etape h2").innerText() === "Recto", "le téléphone sait quel document : « Carte d’assurance maladie (RAMQ) — Recto »");
   verifier(await telephone.locator("#photo").getAttribute("capture") === "environment", "le téléphone ouvre l’appareil photo arrière");
   await telephone.locator("#photo").setInputFiles({ name: "flou.png", mimeType: "image/png", buffer: Buffer.from(images.flou, "base64") });
   await telephone.waitForSelector(".avis");
@@ -221,10 +222,10 @@ try {
   await ordi.locator("[data-identite-telephone='verso']").click();
   await ordi.waitForSelector("[data-adresse]");
   const adresseVerso = await ordi.locator("[data-adresse]").getAttribute("data-adresse");
-  verifier(/\.verso$/.test(adresseVerso) && /Reprendre le verso/.test(await ordi.locator("#identite h3").innerText()), "« Ajouter le verso avec mon téléphone » : un code neuf pour le verso seulement");
+  verifier(/\.verso\.t-ramq$/.test(adresseVerso) && /Reprendre le verso/.test(await ordi.locator("#identite h3").innerText()), "« Ajouter le verso avec mon téléphone » : un code neuf pour le verso seulement");
   const telVerso = await (await navigateur.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })).newPage();
   await telVerso.goto(adresseVerso.replace(/^https?:\/\/[^/]+/, ORIGINE));
-  verifier(/^Verso ou deuxième page$/.test(await telVerso.locator("#etape h2").innerText()), "le téléphone ne demande que le verso");
+  verifier(await telVerso.locator("#etape h2").innerText() === "Verso", "le téléphone ne demande que le verso");
   await telVerso.locator("#photo").setInputFiles({ name: "net.png", mimeType: "image/png", buffer: Buffer.from(images.net, "base64") });
   await telVerso.waitForSelector("#envoyer:not([disabled])");
   await telVerso.locator("#envoyer").click();

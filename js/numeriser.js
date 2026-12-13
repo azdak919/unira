@@ -3,6 +3,7 @@
    chiffré à l’ordinateur par le relais (functions/lib/numerisation.js). Aucune session ici. */
 
 import { chiffrer, lireFragment, reduireImage } from "./relais-chiffre.js";
+import { facesDocument } from "./types-document.js";
 import { allongement, ALLONGEMENT_MAX, analyserImage, avisQualite, conseilDirect, deplacement, DIRECT, choisirDocument, elargir, lisser, mesurerQualite, quadPlausible, stabiliserConseil } from "./qualite-photo.js";
 
 const zone = document.getElementById("etape");
@@ -11,6 +12,10 @@ const vous = Boolean(lien?.vous);
 const t = (tu, v) => (vous ? v : tu);
 // Reprise d’une seule face (lien « …​.verso ») : la page ne demande que celle-là, puis envoie.
 const seule = lien?.face || "";
+// Le type choisi sur l’ordinateur (étape 1) : « Carte d’assurance maladie (RAMQ) », recto et verso pour
+// une carte, première et deuxième page pour une lettre.
+const faces = facesDocument(lien?.type || "");
+const nomDocument = faces.document ? `<p class="document-nom">${echapper(faces.document)}</p>` : "";
 const etat = { face: seule || "recto", recto: "", verso: "", avis: {}, entiere: {}, recadree: {}, enCours: {} };
 
 /*
@@ -284,7 +289,7 @@ function rendre() {
     return;
   }
   if (etat.face === "envoye") {
-    zone.innerHTML = `<h2>C’est envoyé</h2><p class="meta">${t("Continue sur l’ordinateur : choisis le type du document, puis dépose-le.", "Continuez sur l’ordinateur : choisissez le type du document, puis déposez-le.")}</p><p class="meta">${t("Tu peux fermer cette page. Elle se vide seule dans une minute.", "Vous pouvez fermer cette page. Elle se vide seule dans une minute.")}</p>`;
+    zone.innerHTML = `<h2>C’est envoyé</h2><p class="meta">${t("Continue sur l’ordinateur : vérifie, puis dépose le document.", "Continuez sur l’ordinateur : vérifiez, puis déposez le document.")}</p><p class="meta">${t("Tu peux fermer cette page. Elle se vide seule dans une minute.", "Vous pouvez fermer cette page. Elle se vide seule dans une minute.")}</p>`;
     return;
   }
   if (etat.face === "envoi") {
@@ -293,7 +298,7 @@ function rendre() {
   }
   const recto = etat.face === "recto";
   if (etat.camera) {
-    zone.innerHTML = `<h2>${recto ? "Recto ou première page" : "Verso ou deuxième page"}</h2>
+    zone.innerHTML = `${nomDocument}<h2>${recto ? faces.recto : faces.verso}</h2>
       <div class="vise"><video id="video" playsinline muted></video><canvas id="calque" aria-hidden="true"></canvas>
         <p class="conseil" id="conseil" role="status">${t("Place le document dans le cadre.", "Placez le document dans le cadre.")}</p>
       </div>
@@ -308,7 +313,7 @@ function rendre() {
   }
   const image = etat[etat.face];
   const avis = etat.avis[etat.face];
-  const titre = recto ? "Recto ou première page" : seule ? "Verso ou deuxième page" : "Verso ou deuxième page (facultatif)";
+  const titre = recto ? faces.recto : seule ? faces.verso : `${faces.verso} (facultatif)`;
   const lignesAvis = avis ? `<ul class="avis ${avis.ok ? "ok" : "reprendre"}">${avis.lignes.map((l) => `<li>${echapper(l)}</li>`).join("")}</ul>` : (image ? `<p class="meta">Vérification de la photo…</p>` : "");
   // Caméra en direct d’abord (capture automatique guidée) ; l’appareil photo du téléphone en secours.
   // Avant la photo : la caméra guidée, et l’appareil photo du téléphone en lien discret. Après : un seul
@@ -330,9 +335,9 @@ function rendre() {
     ? `<button type="button" class="btn primaire" id="envoyer"${image ? "" : " disabled"}>Envoyer</button>`
     : recto
     ? `<button type="button" class="btn primaire" id="continuer"${image ? "" : " disabled"}>Continuer</button>`
-    : `<button type="button" class="btn" id="sans-verso">Envoyer sans verso</button><button type="button" class="btn primaire" id="envoyer"${image ? "" : " disabled"}>Envoyer</button>`;
+    : `<button type="button" class="btn" id="sans-verso">${faces.sansVerso}</button><button type="button" class="btn primaire" id="envoyer"${image ? "" : " disabled"}>Envoyer</button>`;
   const retour = recto || seule ? "" : `<button type="button" class="btn" id="retour">Retour</button>`;
-  zone.innerHTML = `<h2>${titre}</h2>
+  zone.innerHTML = `${nomDocument}<h2>${titre}</h2>
     <div class="cadre">${image ? `<img src="${image}" alt="Aperçu : ${titre}">` : `<span>${t("Pose le document à plat, bien éclairé, avec un peu d’espace autour.", "Posez le document à plat, bien éclairé, avec un peu d’espace autour.")}</span>`}</div>
     ${noteRecadrage}
     ${lignesAvis}
