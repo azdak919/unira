@@ -187,6 +187,10 @@ test("pause : tout l’appel ; la rédaction seulement dans l’application, 30 
   // Navigateur (ordinateur public possible) : un message à moitié écrit ne garde pas la session ouverte.
   assert.equal(pauseActive("redaction", t - MIN, t, false), false);
   assert.equal(pauseActive("", t, t), false);
+  // Numérisation par le téléphone : navigateur compris, au plus 10 minutes sans activité.
+  assert.equal(pauseActive("numerisation", t - 9 * MIN, t, false), true);
+  assert.equal(pauseActive("numerisation", t - 10 * MIN, t, false), false);
+  assert.equal(libellePause("numerisation"), "En pause : numérisation en cours");
   assert.equal(libellePause("appel"), "En pause : appel en cours");
   const app = readFileSync(new URL("../js/app.js", import.meta.url), "utf8");
   assert.match(app, /function raisonPauseSession\(\) \{\s*if \(appelUi && appelUi\.phase === "encours"\) return "appel";/);
