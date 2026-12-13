@@ -188,7 +188,6 @@ import { htmlAvis, htmlCompteSuspendu, htmlEtapeConfiance, htmlZoneCompte, pasti
 import { htmlAttestation, htmlAttestationResidence, renduAttestation, renduAttestationResidence, renduSpecimen } from "./specimens.js";
 import { adresseDepuisJs, chargerAltchaClassique, chargerMaterialWebClassique, chargerPdfjsClassique } from "./bibliotheques.js";
 import {
-  ajouterPieceIdentite,
   assurerConversations,
   dernierMessage,
   consommerJeton,
@@ -257,6 +256,7 @@ import {
   simulerAncienneteSources,
 } from "./sources-affichage.js";
 import { htmlReglageSources, htmlSourcesDocument } from "./sources-mention.js";
+import { analyserImage, avisQualite } from "./qualite-photo.js";
 import {
   ajusterApercu,
   ajusterDebordement,
@@ -495,7 +495,9 @@ let focusDiffere = "";
 // Le coffre-fort redemande le mot de passe à chaque entrée, des deux côtés ; rien n’est gardé hors de la mémoire.
 // coffreOuvert vaut "", "membre" ou "intervenant" : le côté qui l’a ouvert.
 let coffreOuvert = "";
-let identiteUi = { ouvert: false, etape: 0, jeton: null, recto: "", verso: "" };
+// Numérisation par téléphone : l’état de la capture, puis `pret` quand elle sert de fichier au dépôt.
+const SCAN_VIDE = () => ({ ouvert: false, etape: 0, jeton: null, recto: "", verso: "", qualite: {}, pret: false });
+let identiteUi = SCAN_VIDE();
 let pdfEtat = { doc: null, page: 1, zoom: 1.15, url: "" };
 let canevasSignature = null;
 let apercuFichierUrl = "";
@@ -1274,13 +1276,33 @@ function optionsTypesDocument() {
     .join("");
 }
 
-function champFichier(id) {
+/** Écran tactile (téléphone, tablette) : on prend la photo sur place plutôt que par un code QR. */
+function surTelephone() {
+  return Boolean(window.matchMedia?.("(pointer: coarse)").matches);
+}
+
+function champFichier(id, { scan = false } = {}) {
+  // Deux façons d’ajouter, en haut : un fichier de cet appareil, ou une numérisation par le téléphone.
+  const pret = scan && identiteUi.pret && identiteUi.recto;
+  const libelleScan = surTelephone() ? "Prendre une photo" : "Scanner avec mon téléphone";
+  const boutonScan = scan && !identiteUi.ouvert
+    ? `<button type="button" class="btn" data-ouvrir-identite>${pret ? "Numériser de nouveau" : libelleScan}</button>`
+    : "";
+  const nom = pret
+    ? `Numérisation reçue : ${identiteUi.verso ? "recto et verso" : "une page"}`
+    : "Aucun fichier choisi";
+  const apercu = pret
+    ? `<div class="identite-apercus depot-scan-apercu"><img src="${identiteUi.recto}" alt="Numérisation, recto">${identiteUi.verso ? `<img src="${identiteUi.verso}" alt="Numérisation, verso">` : ""}</div>`
+    : "";
+  const capture = scan ? htmlIdentite(identiteUi, Date.now()) : "";
   return `<div class="field">
     <span id="etiquette-${id}">Fichier</span>
     <div class="choix-fichier">
       <label class="btn choix-fichier-bouton">Choisir un fichier<input id="${id}" name="fichier" type="file" class="choix-fichier-input" aria-labelledby="etiquette-${id}"></label>
-      <span data-nom-fichier>Aucun fichier choisi</span>
+      ${boutonScan}
+      <span data-nom-fichier>${nom}</span>
     </div>
+    ${apercu}${capture}
   </div>`;
 }
 
@@ -1294,20 +1316,16 @@ function formulaireDepot(role) {
   const choixPersonne = membre
     ? ""
     : `<input type="hidden" name="personne" value="${echapper(usagerActif()?.id || "")}">`;
-  const partage = membre
-    ? `<label class="ligne-choix"><input type="checkbox" name="partage"> Ton équipe peut voir ce document</label>`
-    : "";
   return `<form class="panel" id="depot-document" data-action="${action}" novalidate ${SANS_GESTIONNAIRE}>
       <h2>${membre ? "Déposer un document" : "Déposer dans sa banque de documents"}</h2>
       ${choixPersonne}
-      ${champFichier(fichierId)}
+      ${champFichier(fichierId, { scan: membre })}
       <div class="field"><label for="${typeId}">Type de document</label><select id="${typeId}" name="type" data-type-document ${SANS_GESTIONNAIRE}>${optionsTypesDocument()}</select></div>
       <div class="field" data-precision hidden>
         <label for="${precisionId}">Quel est ce document ?</label>
         <input id="${precisionId}" name="precision" maxlength="120" placeholder="Carte d’autobus, lettre d’employeur, jugement…" ${SANS_GESTIONNAIRE}>
       </div>
       ${htmlChampDate({ id: `expiration-${fichierId}`, nom: "expiration", libelle: "Date d’expiration", facultatif: true, aujourdhui: momentCycle().date })}
-      ${partage}
       <span class="field-error" id="${erreurId}" hidden></span>
       <div class="actions"><button class="btn primary" type="submit">Déposer le document</button></div>
     </form>`;
@@ -1335,12 +1353,11 @@ function vueDocumentsMembre(personne) {
       <div class="coffre-entete"><h2 id="coffre-docs-titre">Mes documents <span class="meta">${documents.length}</span></h2></div>
       ${groupes || `<p class="empty-state">Pas encore de document.</p>`}
     </section>`;
-  // Un seul point d’entrée : « Ajouter un document ». La pièce d’identité photographiée avec le téléphone
-  // (code QR) en est une option, pas une section à part.
-  const identiteOuverte = identiteUi.ouvert || identiteUi.jeton;
-  const secondaire = `<details class="panel replie" id="depot-replie"${identiteOuverte ? " open" : ""}><summary>Ajouter un document</summary><div class="replie-corps">${formulaireDepot("membre")}
-    <div class="depot-option-identite">${htmlIdentite(identiteUi, Date.now())}</div></div></details>`;
-  return pageDuo("coffre-page", principal, secondaire);
+  // Un seul point d’entrée : « Ajouter un document ». Le partage d’un dépôt se règle dans Accès, pas ici.
+  const identiteOuverte = identiteUi.ouvert || identiteUi.pret;
+  const secondaire = `<details class="panel replie" id="depot-replie"${identiteOuverte ? " open" : ""}><summary><span class="ajout-titre"><svg class="icone-ajout" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>Ajouter un document</span></summary><div class="replie-corps">${formulaireDepot("membre")}</div></details>`;
+  // Une colonne (téléphone) : « Ajouter un document » passe en haut, au lieu de finir sous toute la liste.
+  return pageDuo("coffre-page duo-dessus", principal, secondaire);
 }
 
 function quandAppel(date) {
@@ -4546,11 +4563,26 @@ async function deconnecter() {
   }
 }
 
+/** Pose l’image de la face en cours, puis mesure sa qualité sur place (rien n’est envoyé). */
+function poserFaceScan(image) {
+  const cle = identiteUi.etape === 1 ? "recto" : "verso";
+  identiteUi[cle] = image;
+  delete identiteUi.qualite[cle];
+  afficher({ focus: "identite" });
+  analyserImage(image).then((resultat) => {
+    if (!resultat || identiteUi[cle] !== image) return;
+    identiteUi.qualite[cle] = avisQualite(resultat.problemes);
+    afficher({ focus: "identite" });
+  });
+}
+
 function imageSpecimen(face) {
+  // Dessinée en 1280 × 800 : la taille d’une vraie photo lisible, pour que l’avis de qualité soit juste.
   const canvas = document.createElement("canvas");
-  canvas.width = 640;
-  canvas.height = 400;
+  canvas.width = 1280;
+  canvas.height = 800;
   const ctx = canvas.getContext("2d");
+  ctx.scale(2, 2);
   ctx.fillStyle = "#f7f4ef";
   ctx.fillRect(0, 0, 640, 400);
   ctx.strokeStyle = "#1c1917";
@@ -5483,7 +5515,12 @@ function gererClicInterface(event) {
     return true;
   }
   if (event.target.closest("[data-ouvrir-identite]")) {
-    identiteUi = { ouvert: true, etape: 0, jeton: null, recto: "", verso: "" };
+    if (surTelephone()) {
+      identiteUi = { ...SCAN_VIDE(), ouvert: true, etape: 1, direct: true };
+      afficher({ focus: "identite" });
+      return true;
+    }
+    identiteUi = { ...SCAN_VIDE(), ouvert: true };
     assurerJeton();
     afficher({ focus: "identite" });
     return true;
@@ -5506,14 +5543,20 @@ function gererClicInterface(event) {
   }
   const specimen = event.target.closest("[data-specimen-identite]");
   if (specimen) {
-    const image = imageSpecimen(specimen.dataset.specimenIdentite);
-    if (identiteUi.etape === 1) identiteUi.recto = image;
-    else identiteUi.verso = image;
-    afficher({ focus: "identite" });
+    poserFaceScan(imageSpecimen(specimen.dataset.specimenIdentite));
     return true;
   }
   if (event.target.closest("[data-identite-retour]")) {
-    identiteUi.etape = Math.max(0, identiteUi.etape - 1);
+    // Prise directe : pas d’étape « code QR » avant le recto, Retour referme.
+    if (identiteUi.direct && identiteUi.etape <= 1) identiteUi = SCAN_VIDE();
+    else identiteUi.etape = Math.max(0, identiteUi.etape - 1);
+    afficher({ focus: "identite" });
+    return true;
+  }
+  if (event.target.closest("[data-identite-sans-verso]")) {
+    identiteUi.verso = "";
+    delete identiteUi.qualite.verso;
+    identiteUi.etape = 3;
     afficher({ focus: "identite" });
     return true;
   }
@@ -5524,20 +5567,16 @@ function gererClicInterface(event) {
     return true;
   }
   if (event.target.closest("[data-identite-confirmer]")) {
-    const consommation = consommerJeton(identiteUi.jeton);
+    const direct = Boolean(identiteUi.direct);
+    const consommation = direct ? { ok: true } : consommerJeton(identiteUi.jeton);
     if (!consommation.ok) {
       toast(consommation.erreur === "utilise" ? "Jeton déjà détruit." : "Jeton expiré.");
       return true;
     }
-    const resultat = ajouterPieceIdentite(personnes, scenario.membreDemo, {
-      recto: identiteUi.recto,
-      verso: identiteUi.verso,
-    }, momentDemo(scenario));
-    identiteUi = { ouvert: false, etape: 0, jeton: identiteUi.jeton, recto: "", verso: "" };
-    if (!resultat.ok) return true;
-    sauvegarder();
-    afficher({ focus: `document-${resultat.document.id}` });
-    toast("Pièce ajoutée au coffre-fort. Jeton détruit.");
+    // La numérisation devient le fichier du formulaire : la personne choisit ensuite le type.
+    identiteUi = { ...SCAN_VIDE(), jeton: identiteUi.jeton, recto: identiteUi.recto, verso: identiteUi.verso, pret: true };
+    afficher({ focus: "type-document" });
+    toast(direct ? "Photo prête. Choisis le type du document." : "Numérisation reçue. Jeton détruit. Choisis le type du document.");
     return true;
   }
   const demande = event.target.closest("[data-demander-acces]");
@@ -6546,10 +6585,7 @@ function onChangement(event) {
   }
   if (event.target.id === "photo-identite") {
     imageSansMetadonnees(event.target.files?.[0]).then((image) => {
-      if (!image) return;
-      if (identiteUi.etape === 1) identiteUi.recto = image;
-      else identiteUi.verso = image;
-      afficher({ focus: "identite" });
+      if (image) poserFaceScan(image);
     });
     return;
   }
@@ -6701,13 +6737,16 @@ async function deposerDocument(form, donnees, moment) {
   const fichier = form.querySelector("input[type=file]")?.files?.[0];
   const intervenant = form.dataset.action === "document-intervenant";
   const personneId = intervenant ? String(donnees.get("personne") || "") : scenario.membreDemo;
-  const image = await lireImage(fichier);
+  // Sans fichier choisi, la numérisation reçue du téléphone en tient lieu.
+  const scan = !intervenant && !fichier && identiteUi.pret && identiteUi.recto ? identiteUi : null;
+  const image = scan ? scan.recto : await lireImage(fichier);
   const resultat = ajouterDocument(personnes, personneId, {
     type: donnees.get("type"),
     precision: donnees.get("precision"),
-    fichier: fichier?.name || "",
+    fichier: scan ? "numerisation.jpg" : fichier?.name || "",
     image,
-    partage: donnees.get("partage") === "on",
+    // Visible par l’équipe par défaut (si le partage est ouvert dans Accès) ; la case de la carte le retire.
+    partage: intervenant ? false : Boolean(membreDemo()?.consentements?.partage),
     deposePar: intervenant ? "intervenant" : "membre",
     expiration: donnees.get("expiration"),
   }, moment);
@@ -6721,6 +6760,12 @@ async function deposerDocument(form, donnees, moment) {
     };
     montrerErreur(form, messages[resultat.erreur] || "Le document n’a pas pu être déposé.");
     return;
+  }
+  if (scan) {
+    resultat.document.verso = scan.verso || "";
+    resultat.document.origine = "capture-qr";
+    resultat.document.texte = "Numérisé avec le téléphone. Transfert chiffré, métadonnées retirées.";
+    identiteUi = { ...SCAN_VIDE(), jeton: identiteUi.jeton };
   }
   if (resultat.document.partage) {
     resultat.document.partageEquipe = true;
@@ -8015,7 +8060,7 @@ function demarrer() {
     texteUi = { contactId: "" };
     appelUi = null;
     numeroCompose = "";
-    identiteUi = { ouvert: false, etape: 0, jeton: null, recto: "", verso: "" };
+    identiteUi = SCAN_VIDE();
     afficher({ focus: "titre" });
     toast("Données de départ rétablies.");
   });

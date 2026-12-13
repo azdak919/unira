@@ -387,6 +387,11 @@ test("Quoi ? : se laver ou faire sa lessive (douches, buanderie), et la catégor
   assert.equal(filtre.groupe, "Quoi ?");
   assert.equal(repond211({ nom: "Halte", horaire: "", avis: "Douches et buanderie sur place", public: "", apporter: "", frais: "" }, filtre), true);
   assert.equal(repond211({ nom: "Comptoir", horaire: "", avis: "Paniers de nourriture", public: "", apporter: "", frais: "" }, filtre), false);
+  // La catégorie du 211 répond aussi, même sans le mot « douche » dans la fiche ; elle n’a pas sa propre puce.
+  assert.equal(repond211({ nom: "Projet L.U.N.E.", categorie: "Hygiène et douches", horaire: "", avis: "", public: "", apporter: "", frais: "" }, filtre), true);
+  const { filtresPrecisPresents } = await import("../js/repertoire-211.js");
+  const presents = filtresPrecisPresents([{ nom: "L.U.N.E.", categorie: "Hygiène et douches", avis: "" }, { nom: "Comptoir", categorie: "Repas", avis: "" }]);
+  assert.deepEqual(presents.filter((f) => f.groupe === "Quoi ?").map((f) => `${f.libelle} (${f.nombre})`), ["Repas (1)", "Se laver, faire sa lessive (1)"]);
   assert.equal(CATEGORIES_211["BM-6500.6500"], "Hygiène et douches");
   // La sous-catégorie passe avant BM-6500 : une fiche trouvée sous les deux garde l’étiquette Hygiène.
   const codes = Object.keys(CATEGORIES_211);

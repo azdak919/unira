@@ -17,8 +17,11 @@ export const PARTIES_DOSSIER = [
   ["demarches", "Démarches", "demarches", "demarches", ["demarches"]],
   ["parcours", "Parcours", "parcours", "parcours", []],
   ["acces", "Accès", "acces", "acces", []],
-  ["ressources", "Ressources", "ressources", "ressources", ["*"]],
-  ["perte", "Perte ou vol", "perte", "perte", ["*"]],
+  // Ressources ne lit rien du dossier (répertoire public) : toujours ouvert.
+  ["ressources", "Ressources", "ressources", "ressources", []],
+  // Perte ou vol sert quand la personne a perdu son téléphone et ne peut plus ouvrir d’accès :
+  // ouvert dès qu’elle a un lien avec l’organisme (un accès, même en attente ou expiré).
+  ["perte", "Perte ou vol", "perte", "perte", ["lien"]],
 ];
 
 /** Anciennes entrées transversales du menu : sans usager choisi, elles ramènent au choix. */
@@ -48,6 +51,10 @@ export function partieAutorisee(personne, id, intervenant, options = {}) {
   // Un module masqué par l’administration de la démo disparaît aussi du dossier.
   if (typeof options.partieActive === "function" && !options.partieActive(id)) return false;
   if (id === "parcours") return options.parcoursVisible === true;
+  if (partie[4].includes("lien")) {
+    const lien = (personne.acces || []).some((acces) => acces?.organisme && acces.organisme === intervenant.organisme);
+    return lien || IDS_MODULES.some((module) => ouvre(personne, module, intervenant, options));
+  }
   const modules = partie[4].includes("*") ? IDS_MODULES : partie[4];
   if (!modules.length) return true;
   return modules.some((module) => ouvre(personne, module, intervenant, options));

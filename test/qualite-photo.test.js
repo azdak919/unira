@@ -1,0 +1,50 @@
+/* Démo Unira — AGPL-3.0-or-later. Copyright (C) 2026 Charles Tison. */
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { avisQualite, mesurerQualite, problemesQualite, SEUILS_QUALITE } from "../js/qualite-photo.js";
+
+function image(largeur, hauteur, couleur) {
+  const data = new Uint8ClampedArray(largeur * hauteur * 4);
+  for (let y = 0; y < hauteur; y += 1) {
+    for (let x = 0; x < largeur; x += 1) {
+      const v = couleur(x, y);
+      const i = (y * largeur + x) * 4;
+      data[i] = v; data[i + 1] = v; data[i + 2] = v; data[i + 3] = 255;
+    }
+  }
+  return { data, width: largeur, height: hauteur };
+}
+
+const texteNet = (x, y) => ((Math.floor(x / 3) + Math.floor(y / 5)) % 2 ? 40 : 200);
+const grande = { width: 1600, height: 1000 };
+
+test("une photo nette, bien éclairée et assez grande passe", () => {
+  const { problemes } = mesurerQualite(image(64, 40, texteNet), grande);
+  assert.deepEqual(problemes, []);
+  assert.deepEqual(avisQualite(problemes), { ok: true, lignes: ["Photo nette et lisible."] });
+});
+
+test("une photo floue (aplat) est signalée", () => {
+  const { problemes } = mesurerQualite(image(64, 40, () => 150), grande);
+  assert.ok(problemes.includes("flou"));
+});
+
+test("trop sombre, reflet, trop petite : un conseil par problème", () => {
+  assert.ok(mesurerQualite(image(64, 40, (x, y) => texteNet(x, y) / 6), grande).problemes.includes("sombre"));
+  assert.ok(mesurerQualite(image(64, 40, (x, y) => (x < 32 ? 255 : texteNet(x, y))), grande).problemes.includes("reflet"));
+  assert.ok(mesurerQualite(image(64, 40, texteNet), { width: 640, height: 400 }).problemes.includes("resolution"));
+  const avis = avisQualite(["flou", "reflet"]);
+  assert.equal(avis.ok, false);
+  assert.equal(avis.lignes.length, 2);
+});
+
+test("seuils : le flou suit la pratique courante (variance du laplacien, ~100)", () => {
+  assert.equal(SEUILS_QUALITE.nettete, 100);
+  assert.deepEqual(problemesQualite({ cote: 2000, nettete: 99, luminosite: 128, reflet: 0 }), ["flou"]);
+  assert.deepEqual(problemesQualite({ cote: 2000, nettete: 101, luminosite: 128, reflet: 0 }), []);
+});
+
+test("une feuille blanche bien exposée n’est pas jugée trop claire", () => {
+  const papier = (x, y) => ((Math.floor(x / 3) + Math.floor(y / 5)) % 2 ? 120 : 240);
+  assert.deepEqual(mesurerQualite(image(64, 40, papier), grande).problemes, []);
+});

@@ -45,7 +45,7 @@ test("rien de l’usager ne part chez le tiers : ni cookie, ni IP, ni agent, ni 
   assert.match(envoyee.headers.get("user-agent"), /^Unira-demo/);
   assert.deepEqual([...new URL(envoyee.url).searchParams.keys()].sort(), ["bbox", "lang", "lat", "limit", "lon", "q"]);
   const { lieux } = await reponse.json();
-  assert.deepEqual(lieux[0], { nom: "CLSC de la Haute-Ville", adresse: "55, Chemin Sainte-Foy", ville: "Québec", codePostal: "G1R 2R8", province: "Québec", lat: 46.80608, lon: -71.227867 });
+  assert.deepEqual(lieux[0], { nom: "CLSC de la Haute-Ville", adresse: "55, chemin Sainte-Foy", ville: "Québec", codePostal: "G1R 2R8", province: "Québec", lat: 46.80608, lon: -71.227867 });
   assert.equal(reponse.headers.get("cache-control"), "no-store");
   assert.equal(requeteSortante("https://photon.komoot.io/api/?q=x").headers.get("cookie"), null);
 });
@@ -83,7 +83,7 @@ test("Nominatim : seulement sur un geste explicite, Québec d’abord, en franç
   assert.equal(url.searchParams.get("countrycodes"), "ca");
   assert.equal(url.searchParams.get("bounded"), "1");
   assert.equal(url.searchParams.get("accept-language"), "fr");
-  assert.deepEqual(lieuxDeNominatim(NOMINATIM), [{ nom: "CLSC de la Haute-Ville", adresse: "55, Chemin Sainte-Foy", ville: "Québec", codePostal: "G1R 2R8", province: "Québec", lat: 46.80608, lon: -71.227867 }]);
+  assert.deepEqual(lieuxDeNominatim(NOMINATIM), [{ nom: "CLSC de la Haute-Ville", adresse: "55, chemin Sainte-Foy", ville: "Québec", codePostal: "G1R 2R8", province: "Québec", lat: 46.80608, lon: -71.227867 }]);
   const envoyees = [];
   const chercher = async (requete) => {
     envoyees.push(requete);

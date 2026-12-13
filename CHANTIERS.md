@@ -369,6 +369,14 @@ Arrêtés par Charles le 7 décembre à 15 h 47 pour économiser le quota. Rien 
 - **Bloc usager de l’intervenant** : ordre demandé (Dossier, Agenda, Courrier et documents, Démarches, Parcours, Accès), Ressources hors du bloc, « Perte ou vol » comme action du Dossier.
 - **Boutons « Appeler »** : les fiches 211 et « Appeler le 211 » ouvrent le Téléphone d’Unira ; vérifier les autres boutons « Appeler » de l’application.
 
+## Numériser un document avec le téléphone
+
+État (12 décembre 2026) : dans « Ajouter un document », à côté de « Choisir un fichier », un bouton « Scanner avec mon téléphone » (code QR, jeton à usage unique) ou « Prendre une photo » sur un écran tactile (appareil photo direct). Recto, puis verso facultatif ; la numérisation sert ensuite de fichier au dépôt (type, expiration, « Déposer le document »).
+
+- Qualité : `js/qualite-photo.js`, dans le navigateur, rien n’est envoyé. Résolution, flou (variance du laplacien, pratique courante), photo sombre, reflets (pixels brûlés). Un avis, jamais un blocage.
+- Seuil de flou à 100 : valeur courante dans la littérature, **à calibrer** sur un lot de vraies photos de documents avant la production.
+- Piste : recadrage et redressement automatiques de la feuille (détection des bords). Projets libres à évaluer : jscanify (OpenCV.js, lourd) et Scanic (JS + WebAssembly, plus léger). Vérifier licence, poids et maintenance avant d’en ajouter un.
+
 ## Lieux et carte en production
 
 Notes du 12 décembre 2026. La démo s’appuie sur des services publics gratuits, faits pour un usage modéré ; le vrai logiciel ne doit pas en dépendre. Cible de production, rien de ceci n’est en place.

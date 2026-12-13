@@ -79,6 +79,10 @@ test("l’icône d’information est toujours présente, mentions visibles ou ma
   assert.match(discrete, /sources-discrete/);
   assert.doesNotMatch(ouverte, /sources-discrete/);
   assert.match(ouverte, /<span class="sources-libelle">Sources<\/span>/);
+  // Sur une pièce du coffre, « Sources » était ambigu : c’est sa provenance.
+  const piece = htmlSourcesDocument({ id: "d", organisme: "SAAQ", date: "2026-08-11" }, { visible: true });
+  assert.match(piece, /<span class="sources-libelle">Provenance<\/span>/);
+  assert.doesNotMatch(piece, />Sources</);
 });
 
 test("document : on ne cite que ce qui est dans la démo, sans inventer qui a déposé", () => {
@@ -142,7 +146,7 @@ test("réglages : les trois choix et la simulation du délai sont proposés", ()
   assert.match(html, /data-sources-delai/);
   assert.match(html, /value="15"/);
   assert.match(html, /data-sources-simuler/);
-  assert.match(html, /<legend>Mentions de sources<\/legend>/);
+  assert.match(html, /<legend>Provenance et sources<\/legend>/);
   assert.doesNotMatch(html, /Pour les professionnelles et professionnels/);
   assert.doesNotMatch(html, /Une icône d’information reste toujours là/);
 });

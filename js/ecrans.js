@@ -8,7 +8,6 @@ import { CHOIX, htmlCases } from "./choix.js";
 import { htmlCarteDemandeElement } from "./acces-ui.js";
 import { LONGUEUR_NOM_DOSSIER, MAX_DOSSIERS_PERSO } from "./store.js";
 import {
-  TIERS,
   chargeUtileJeton,
   courrielNonLu,
   demandesEnAttente,
@@ -53,15 +52,14 @@ export function htmlBadgesPartage(personne, element) {
   return badges.join("");
 }
 
+// Une seule case sur la pièce : l’équipe. La personne de confiance se règle dans Accès.
 export function htmlControlesPartage(personne, element, type) {
   if (!element) return "";
   const equipe = estPartageEquipe(personne, element);
-  const tiers = Boolean(element.partageTiers);
-  const options = TIERS.map(([id, libelle]) => `<option value="${echapper(id)}"${element.tiersType === id ? " selected" : ""}>${echapper(libelle)}</option>`).join("");
-  const select = tiers
-    ? `<select data-tiers-type data-element-type="${echapper(type)}" data-element-id="${echapper(element.id)}" aria-label="Qui peut voir ceci" ${SANS_GESTIONNAIRE}>${options}</select>`
+  const tiers = element.partageTiers
+    ? `<p class="meta">Aussi visible par une personne de confiance. Ça se change dans <a href="#/membre/acces">Accès</a>.</p>`
     : "";
-  return `<div class="partage-controles"><label class="ligne-choix"><input type="checkbox" data-partage-cible="equipe" data-element-type="${echapper(type)}" data-element-id="${echapper(element.id)}"${equipe ? " checked" : ""}> Ton équipe peut voir ceci</label><label class="ligne-choix"><input type="checkbox" data-partage-cible="tiers" data-element-type="${echapper(type)}" data-element-id="${echapper(element.id)}"${tiers ? " checked" : ""}> Une personne de confiance peut voir ceci</label>${select}</div>`;
+  return `<div class="partage-controles"><label class="ligne-choix"><input type="checkbox" data-partage-cible="equipe" data-element-type="${echapper(type)}" data-element-id="${echapper(element.id)}"${equipe ? " checked" : ""}> Visible par ton équipe</label>${tiers}</div>`;
 }
 
 export function htmlDemandes(personne, type, icone) {
@@ -877,19 +875,36 @@ export function htmlVisio(evenement) {
   return `<div class="actions visio-ligne"><button type="button" class="btn primary" data-rejoindre data-visio-url="${url}" data-visio-titre="${echapper(evenement.titre)}">Rejoindre la rencontre</button></div>`;
 }
 
+function htmlAvisQualite(avis) {
+  if (!avis) return "";
+  const classe = avis.ok ? "qualite-photo qualite-ok" : "qualite-photo qualite-a-reprendre";
+  return `<ul class="${classe}" aria-live="polite">${avis.lignes.map((ligne) => `<li>${echapper(ligne)}</li>`).join("")}</ul>`;
+}
+
+/**
+ * Numériser un document avec son téléphone (code QR, jeton à usage unique).
+ * Étapes : 0 code, 1 recto ou première page, 2 verso facultatif, 3 transfert.
+ * Le résultat sert de fichier au formulaire « Ajouter un document ».
+ */
 export function htmlIdentite(etat, maintenant) {
-  if (!etat.ouvert) {
-    return `<p class="meta depot-ou">Ou</p><div class="actions"><button type="button" class="btn" data-ouvrir-identite>Photographier une pièce d’identité avec mon téléphone</button></div>`;
-  }
+  if (!etat.ouvert) return "";
   if (etat.etape === 1 || etat.etape === 2) {
-    const face = etat.etape === 1 ? "Recto" : "Verso";
-    const image = etat.etape === 1 ? etat.recto : etat.verso;
-    return `<section class="identite-qr" id="identite"><h2>${face}</h2><div class="cadre-piece">${image ? `<img src="${image}" alt="Aperçu ${face}">` : `<span>${face}</span>`}</div><div class="field"><label class="btn choix-fichier-bouton" for="photo-identite">Choisir une image<input id="photo-identite" class="choix-fichier-input" type="file" accept="image/*"></label><button type="button" class="btn" data-specimen-identite="${face.toLowerCase()}">Utiliser l’image de démonstration</button></div><div class="actions"><button type="button" class="btn" data-identite-retour>Retour</button><button type="button" class="btn primary" data-identite-suite ${image ? "" : "disabled"}>Continuer</button></div></section>`;
+    const recto = etat.etape === 1;
+    const face = recto ? "Recto ou première page" : "Verso ou deuxième page";
+    const cle = recto ? "recto" : "verso";
+    const image = recto ? etat.recto : etat.verso;
+    const avis = etat.qualite?.[cle] || null;
+    const passer = recto ? "" : `<button type="button" class="btn" data-identite-sans-verso>Terminer sans verso</button>`;
+    // Déjà sur le téléphone : l’appareil photo s’ouvre directement, sans code QR.
+    const prendre = etat.direct ? (image ? "Reprendre la photo" : "Prendre la photo") : (image ? "Reprendre la photo" : "Choisir une image");
+    const capture = etat.direct ? ` capture="environment"` : "";
+    return `<section class="identite-qr" id="identite"><h3>${face}${recto ? "" : ` <span class="facultatif">Facultatif</span>`}</h3><div class="cadre-piece">${image ? `<img src="${image}" alt="Aperçu : ${face}">` : `<span>${face}</span>`}</div>${htmlAvisQualite(avis)}<div class="field"><label class="btn choix-fichier-bouton" for="photo-identite">${prendre}<input id="photo-identite" class="choix-fichier-input" type="file" accept="image/*"${capture}></label><button type="button" class="btn" data-specimen-identite="${cle}">Utiliser l’image de démonstration</button></div><div class="actions"><button type="button" class="btn" data-identite-retour>Retour</button>${passer}<button type="button" class="btn primary" data-identite-suite ${image ? "" : "disabled"}>Continuer</button></div></section>`;
   }
   if (etat.etape === 3) {
-    return `<section class="identite-qr" id="identite"><h2>Transfert</h2><div class="identite-apercus"><img src="${etat.recto}" alt="Recto"><img src="${etat.verso}" alt="Verso"></div><div class="actions"><button type="button" class="btn" data-identite-retour>Retour</button><button type="button" class="btn primary" data-identite-confirmer>Confirmer le transfert</button></div></section>`;
+    const apercus = `<img src="${etat.recto}" alt="Recto">${etat.verso ? `<img src="${etat.verso}" alt="Verso">` : ""}`;
+    return `<section class="identite-qr" id="identite"><h3>${etat.direct ? "Vérifier" : "Transfert"}</h3><div class="identite-apercus">${apercus}</div><div class="actions"><button type="button" class="btn" data-identite-retour>Retour</button><button type="button" class="btn primary" data-identite-confirmer>${etat.direct ? "Utiliser ces photos" : "Confirmer le transfert"}</button></div></section>`;
   }
   const decompte = texteDecompte(etat.jeton, maintenant);
   const code = etat.jeton?.jeton ? svgQr(chargeUtileJeton(etat.jeton.jeton)) : "";
-  return `<section class="identite-qr" id="identite"><h2>Photographier une pièce d’identité avec mon téléphone</h2><p class="meta">Scanne ce code avec ton téléphone.</p><p class="decompte" data-decompte>${decompte}</p>${code}<ul class="garanties"><li>Aucune copie dans la galerie du téléphone</li><li>Retrait des métadonnées</li><li>Chiffrement avant transfert</li><li>Destruction immédiate du jeton</li></ul><div class="actions"><button type="button" class="btn" data-fermer-identite>Fermer</button><button type="button" class="btn primary" data-simuler-identite>Simuler la capture sur téléphone</button></div></section>`;
+  return `<section class="identite-qr" id="identite"><h3>Scanner avec mon téléphone</h3><p class="meta">Scanne ce code avec ton téléphone.</p><p class="decompte" data-decompte>${decompte}</p>${code}<ul class="garanties"><li>Aucune copie dans la galerie du téléphone</li><li>Retrait des métadonnées</li><li>Chiffrement avant transfert</li><li>Destruction immédiate du jeton</li></ul><div class="actions"><button type="button" class="btn" data-fermer-identite>Fermer</button><button type="button" class="btn primary" data-simuler-identite>Simuler la capture sur téléphone</button></div></section>`;
 }

@@ -40,9 +40,10 @@ const personnes = [lea, omar, iris, autreOrganisme];
 test("le menu du dossier ne montre que les modules que cet usager a partagés", () => {
   const ids = (personne, extra = {}) => entreesDossier(personne, moi, { ...options, ...extra }).map((entree) => entree.id);
   assert.deepEqual(ids(lea), ["dossier", "agenda", "papiers", "acces", "ressources", "perte"]);
-  assert.deepEqual(ids(omar), ["dossier", "acces"]);
+  assert.deepEqual(ids(omar), ["dossier", "acces", "ressources"]);
   assert.deepEqual(ids(iris), ["dossier", "courriel", "papiers", "acces", "ressources", "perte"]);
-  assert.deepEqual(ids(autreOrganisme), ["dossier", "acces"]);
+  // Ressources ne lit rien du dossier ; Perte ou vol demande un lien avec l’organisme.
+  assert.deepEqual(ids(autreOrganisme), ["dossier", "acces", "ressources"]);
   assert.ok(ids(lea, { parcoursVisible: true }).includes("parcours"));
   assert.ok(!ids(lea).includes("demarches"));
 });
@@ -189,7 +190,7 @@ test("accès partiel : chaque module n’ouvre que sa propre entrée, les autres
   for (const module of IDS_MODULES) {
     const personne = { id: `p-${module}`, prenom: "Pat", nom: "Roy", acces: [accesActif([module])] };
     const ouverts = entreesDossierToutes(personne, moi, options).filter((entree) => !entree.bloque).map((entree) => entree.id);
-    const attendues = PARTIES_DOSSIER.filter(([, , , , modules]) => !modules.length || modules.includes("*") || modules.includes(module)).map(([id]) => id);
+    const attendues = PARTIES_DOSSIER.filter(([, , , , modules]) => !modules.length || modules.includes("*") || modules.includes("lien") || modules.includes(module)).map(([id]) => id);
     for (const id of ouverts) assert.ok(attendues.includes(id), `${id} ouvert par ${module}`);
     for (const [id, , , , modules] of PARTIES_DOSSIER) {
       if ((modules || []).includes(module)) assert.ok(ouverts.includes(id), `${module} ouvre ${id}`);
@@ -200,12 +201,22 @@ test("accès partiel : chaque module n’ouvre que sa propre entrée, les autres
   }
 });
 
+test("Perte ou vol : ouvert dès un lien avec l’organisme (même en attente ou expiré), fermé pour un autre organisme", () => {
+  const enAttente = { id: "noa", prenom: "Noa", nom: "Roy", acces: [{ ...accesActif(["agenda"]), statut: "en-attente" }] };
+  const expire = { id: "eli", prenom: "Éli", nom: "Roy", acces: [{ ...accesActif(["agenda"]), statut: "inactif" }] };
+  const ouvert = (personne) => !entreesDossierToutes(personne, moi, options).find((entree) => entree.id === "perte").bloque;
+  assert.equal(ouvert(enAttente), true);
+  assert.equal(ouvert(expire), true);
+  assert.equal(ouvert(autreOrganisme), false);
+  assert.equal(ouvert({ id: "zoe", prenom: "Zoé", nom: "Roy", acces: [] }), false);
+});
+
 test("une partie bloquée reste ouverte à la demande d’accès : le dossier et l’accès restent lisibles", () => {
   const aucun = { id: "zoe", prenom: "Zoé", nom: "Roy", acces: [] };
   const tous = entreesDossierToutes(aucun, moi, options);
-  assert.deepEqual(tous.filter((entree) => !entree.bloque).map((entree) => entree.id), ["dossier", "acces"]);
+  assert.deepEqual(tous.filter((entree) => !entree.bloque).map((entree) => entree.id), ["dossier", "acces", "ressources"]);
   for (const [id, , , sous] of PARTIES_DOSSIER) {
-    if (["dossier", "acces"].includes(id)) continue;
+    if (["dossier", "acces", "ressources"].includes(id)) continue;
     assert.equal(lectureDossier([aucun], { id: "zoe", sous }, moi, options).erreur, "ferme", id);
   }
 });
