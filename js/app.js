@@ -502,7 +502,7 @@ let coffreOuvert = "";
 // Numérisation par téléphone : l’état de la capture, puis `pret` quand elle sert de fichier au dépôt.
 // `pour` lie la numérisation à un seul dépôt : « membre », ou « intervenant:<usager> ». Une numérisation
 // faite pour un usager n’apparaît jamais dans le dossier d’un autre.
-const SCAN_VIDE = () => ({ ouvert: false, etape: 0, jeton: null, recto: "", verso: "", qualite: {}, pret: false, pour: "", vous: false, cle: "", adresse: "", relaisId: "", relaisPour: "", relais: [], relaisEtat: "" });
+const SCAN_VIDE = () => ({ ouvert: false, etape: 0, jeton: null, recto: "", verso: "", qualite: {}, pret: false, pour: "", vous: false, cle: "", adresse: "", relaisId: "", relaisPour: "", relais: [], relaisEtat: "", reprendre: "" });
 let identiteUi = SCAN_VIDE();
 let pdfEtat = { doc: null, page: 1, zoom: 1.15, url: "" };
 let canevasSignature = null;
@@ -4695,7 +4695,7 @@ async function preparerRelais() {
     const id = await empreinteJeton(jeton);
     if (identiteUi.jeton?.jeton !== jeton) return;
     identiteUi.cle = cle;
-    identiteUi.adresse = adresseNumerisation(location.origin, jeton, cle, identiteUi.vous);
+    identiteUi.adresse = adresseNumerisation(location.origin, jeton, cle, identiteUi.vous, identiteUi.reprendre);
     const reponse = await fetch("/api/numerisation", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -4748,11 +4748,18 @@ async function guetterRelais() {
       if (corps?.pret) { recu = { relais, donnees: corps.donnees }; break; }
     }
     if (recu && identiteUi === etat) {
-      const { recto, verso } = await dechiffrer(recu.relais.cle, recu.donnees);
+      const { recto, verso, seule } = await dechiffrer(recu.relais.cle, recu.donnees);
       identiteUi.relais = identiteUi.relais.filter((r) => r !== recu.relais);
       const image = (texte) => (typeof texte === "string" && texte.startsWith("data:image/") ? texte : "");
-      identiteUi.recto = image(recto);
-      identiteUi.verso = image(verso);
+      if (seule === "recto" || seule === "verso") {
+        // Une face reprise : l’autre reste telle quelle.
+        const nouvelle = image(seule === "recto" ? recto : verso);
+        if (nouvelle) { identiteUi[seule] = nouvelle; delete identiteUi.qualite[seule]; }
+      } else {
+        identiteUi.recto = image(recto);
+        identiteUi.verso = image(verso);
+      }
+      identiteUi.reprendre = "";
       identiteUi.relaisId = "";
       identiteUi.etape = identiteUi.recto ? 3 : 0;
       afficher({ focus: "identite" });
@@ -5695,7 +5702,23 @@ function gererClicInterface(event) {
     poserFaceScan(imageSpecimen(specimen.dataset.specimenIdentite));
     return true;
   }
+  const reprendreFace = event.target.closest("[data-identite-telephone]");
+  if (reprendreFace) {
+    // Reprendre une seule face avec le téléphone : un code neuf, qui ne demande que cette face.
+    const face = reprendreFace.dataset.identiteTelephone === "verso" ? "verso" : "recto";
+    identiteUi = { ...identiteUi, etape: 0, reprendre: face, jeton: creerJetonIdentite(), cle: "", adresse: "", relaisId: "", relaisPour: "", relais: [], relaisEtat: "" };
+    assurerJeton();
+    afficher({ focus: "identite" });
+    return true;
+  }
   if (event.target.closest("[data-identite-retour]")) {
+    // Reprise d’une face annulée : retour au transfert, rien n’est perdu.
+    if (identiteUi.reprendre && identiteUi.etape === 0) {
+      identiteUi.reprendre = "";
+      identiteUi.etape = 3;
+      afficher({ focus: "identite" });
+      return true;
+    }
     // Prise directe : pas d’étape « code QR » avant le recto, Retour referme.
     if (identiteUi.direct && identiteUi.etape <= 1) identiteUi = { ...SCAN_VIDE(), jeton: identiteUi.jeton };
     else identiteUi.etape = Math.max(0, identiteUi.etape - 1);

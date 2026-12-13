@@ -9,7 +9,9 @@ const zone = document.getElementById("etape");
 const lien = lireFragment(location.hash);
 const vous = Boolean(lien?.vous);
 const t = (tu, v) => (vous ? v : tu);
-const etat = { face: "recto", recto: "", verso: "", avis: {}, entiere: {}, recadree: {}, enCours: {} };
+// Reprise d’une seule face (lien « …​.verso ») : la page ne demande que celle-là, puis envoie.
+const seule = lien?.face || "";
+const etat = { face: seule || "recto", recto: "", verso: "", avis: {}, entiere: {}, recadree: {}, enCours: {} };
 
 /*
  * Recadrage automatique : Scanic (MIT, vendor/scanic) trouve les quatre coins du document et le
@@ -60,6 +62,25 @@ async function detecterApprentissage(source) {
 
 const noterDetecteur = (nom) => { document.documentElement.dataset.detecteur = nom; };
 
+/** Découpe le document (avec 4 % de marge), ramené à 1600 px ; "" si le cadre n’apporte rien. */
+async function decouper(extractDocument, img, coins) {
+  // Une marge autour du document : on est sûr d’avoir les bords au complet, même si la détection les rase.
+  const resultat = await extractDocument(img, elargir(coins, 0.04, img.naturalWidth, img.naturalHeight), { output: "canvas" });
+  const toile = resultat?.output;
+  if (!toile?.width) return "";
+  // Un recadrage minuscule ou presque égal à la photo n’apporte rien.
+  const part = (toile.width * toile.height) / (img.naturalWidth * img.naturalHeight);
+  if (part < 0.05 || part > 0.95) return "";
+  const echelle = Math.min(1, 1600 / Math.max(toile.width, toile.height));
+  if (echelle === 1) return toile.toDataURL("image/jpeg", 0.85);
+  const reduite = document.createElement("canvas");
+  reduite.width = Math.round(toile.width * echelle); reduite.height = Math.round(toile.height * echelle);
+  const c = reduite.getContext("2d");
+  c.imageSmoothingQuality = "high";
+  c.drawImage(toile, 0, 0, reduite.width, reduite.height);
+  return reduite.toDataURL("image/jpeg", 0.85);
+}
+
 async function recadrer(image) {
   try {
     scanic ||= import("/vendor/scanic/scanic.js");
@@ -67,29 +88,20 @@ async function recadrer(image) {
     const img = new Image();
     img.src = image;
     await img.decode();
-    // Le modèle, s’il se charge à temps (8 s au plus pour une photo) ; sinon le détecteur classique.
+    // Le modèle, s’il se charge à temps (8 s au plus pour une photo) ; puis le détecteur classique si
+    // le modèle ne donne rien d’utile (cadre presque égal à la photo, ou minuscule).
     await Promise.race([chargerApprentissage(), new Promise((ok) => { setTimeout(ok, 8000); })]);
-    let coins = await detecterApprentissage(img);
-    if (coins) noterDetecteur("apprentissage");
-    else {
-      // Classique : trois échelles ; on garde le document entier (la plus grande forme plausible),
-      // pas le rectangle le plus « sûr », qui peut être une zone encadrée à l’intérieur de la carte.
-      const essais = [];
-      for (const maxProcessingDimension of [400, 800, 1200]) essais.push(await scanDocument(img, { mode: "detect", maxProcessingDimension }));
-      coins = choisirDocument(essais)?.corners || null;
-      if (coins) noterDetecteur("classique");
-    }
-    if (!coins) return "";
-    const meilleur = { corners: coins };
-    // Une marge autour du document (4 % de chaque côté) : on est sûr d’avoir les bords au complet,
-    // même si la détection les rase.
-    const resultat = await extractDocument(img, elargir(meilleur.corners, 0.04, img.naturalWidth, img.naturalHeight), { output: "canvas" });
-    const toile = resultat?.output;
-    if (!toile?.width) return "";
-    // Un recadrage minuscule ou presque égal à la photo n’apporte rien.
-    const part = (toile.width * toile.height) / (img.naturalWidth * img.naturalHeight);
-    if (part < 0.05 || part > 0.95) return "";
-    return toile.toDataURL("image/jpeg", 0.85);
+    const parModele = await detecterApprentissage(img);
+    const decoupe = parModele ? await decouper(extractDocument, img, parModele) : "";
+    if (decoupe) { noterDetecteur("apprentissage"); return decoupe; }
+    // Classique : trois échelles ; on garde le document entier (la plus grande forme plausible),
+    // pas le rectangle le plus « sûr », qui peut être une zone encadrée à l’intérieur de la carte.
+    const essais = [];
+    for (const maxProcessingDimension of [400, 800, 1200]) essais.push(await scanDocument(img, { mode: "detect", maxProcessingDimension }));
+    const coins = choisirDocument(essais)?.corners || null;
+    const classique = coins ? await decouper(extractDocument, img, coins) : "";
+    if (classique) noterDetecteur("classique");
+    return classique;
   } catch {
     return "";
   }
@@ -296,7 +308,7 @@ function rendre() {
   }
   const image = etat[etat.face];
   const avis = etat.avis[etat.face];
-  const titre = recto ? "Recto ou première page" : "Verso ou deuxième page (facultatif)";
+  const titre = recto ? "Recto ou première page" : seule ? "Verso ou deuxième page" : "Verso ou deuxième page (facultatif)";
   const lignesAvis = avis ? `<ul class="avis ${avis.ok ? "ok" : "reprendre"}">${avis.lignes.map((l) => `<li>${echapper(l)}</li>`).join("")}</ul>` : (image ? `<p class="meta">Vérification de la photo…</p>` : "");
   // Caméra en direct d’abord (capture automatique guidée) ; l’appareil photo du téléphone en secours.
   // Avant la photo : la caméra guidée, et l’appareil photo du téléphone en lien discret. Après : un seul
@@ -314,10 +326,12 @@ function rendre() {
   const noteRecadrage = etat.enCours[etat.face]
     ? `<p class="meta">Recherche des bords du document…</p>`
     : recadree ? `<p class="meta">${image === recadree ? "Recadré automatiquement sur le document." : "Photo entière."}${bascule}</p>` : "";
-  const suite = recto
+  const suite = seule
+    ? `<button type="button" class="btn primaire" id="envoyer"${image ? "" : " disabled"}>Envoyer</button>`
+    : recto
     ? `<button type="button" class="btn primaire" id="continuer"${image ? "" : " disabled"}>Continuer</button>`
     : `<button type="button" class="btn" id="sans-verso">Envoyer sans verso</button><button type="button" class="btn primaire" id="envoyer"${image ? "" : " disabled"}>Envoyer</button>`;
-  const retour = recto ? "" : `<button type="button" class="btn" id="retour">Retour</button>`;
+  const retour = recto || seule ? "" : `<button type="button" class="btn" id="retour">Retour</button>`;
   zone.innerHTML = `<h2>${titre}</h2>
     <div class="cadre">${image ? `<img src="${image}" alt="Aperçu : ${titre}">` : `<span>${t("Pose le document à plat, bien éclairé, avec un peu d’espace autour.", "Posez le document à plat, bien éclairé, avec un peu d’espace autour.")}</span>`}</div>
     ${noteRecadrage}
@@ -340,15 +354,26 @@ async function evaluer(face) {
 
 async function poserPhoto(fichier) {
   const face = etat.face;
-  const entiere = await reduireImage(fichier);
-  if (!entiere) return;
+  // Tout de suite : l’ancienne photo et sa note disparaissent (sinon « Recadré automatiquement »
+  // resterait affiché sur la photo précédente pendant la préparation de la nouvelle).
+  const jeton = Symbol("photo");
+  etat.enCours[face] = jeton;
+  etat.recadree[face] = "";
+  etat[face] = "";
+  delete etat.avis[face];
+  rendre();
+  // Le recadrage part de la photo en pleine résolution (3200 px) : une carte un peu loin restait sous
+  // les 800 px une fois découpée dans la photo réduite (essai réel : « Image trop petite »).
+  const [entiere, source] = await Promise.all([reduireImage(fichier), reduireImage(fichier, 3200, 0.9)]);
+  if (etat.enCours[face] !== jeton) return; // une autre photo a été choisie entre-temps
+  if (!entiere) { etat.enCours[face] = false; rendre(); return; }
   etat.entiere[face] = entiere;
   etat.recadree[face] = "";
   etat[face] = entiere;
-  etat.enCours[face] = true;
+  etat.enCours[face] = jeton;
   delete etat.avis[face];
   rendre();
-  const recadree = await recadrer(entiere);
+  const recadree = await recadrer(source || entiere);
   if (etat.entiere[face] !== entiere) return;
   etat.enCours[face] = false;
   etat.recadree[face] = recadree;
@@ -360,7 +385,7 @@ async function envoyer() {
   etat.face = "envoi";
   rendre();
   try {
-    const donnees = await chiffrer(lien.cle, { recto: etat.recto, verso: etat.verso || "" });
+    const donnees = await chiffrer(lien.cle, { recto: etat.recto, verso: etat.verso || "", ...(seule ? { seule } : {}) });
     const reponse = await fetch("/numeriser/depot", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -396,7 +421,7 @@ zone.addEventListener("click", (event) => {
   } else if (id === "continuer" && etat.recto) { etat.face = "verso"; rendre(); }
   else if (id === "retour") { etat.face = "recto"; rendre(); }
   else if (id === "sans-verso") { etat.verso = ""; envoyer(); }
-  else if (id === "envoyer" && etat.verso) envoyer();
+  else if (id === "envoyer" && etat[etat.face]) envoyer();
 });
 
 // Quitter la page éteint la caméra.
