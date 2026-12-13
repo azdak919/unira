@@ -20,6 +20,7 @@ import {
   SEUIL_AVERTIR_MS,
   annoncePalier,
   doitSignalerActivite,
+  dureeEffective,
   dureeEspace,
   echeanceInactivite,
   espaceDepuisAdresse,
@@ -267,4 +268,16 @@ test("/licences/ se lit sans session ; le reste reste fermé", async () => {
   assert.notEqual(reponse.status, 200);
   const accueil = await appel("/", { headers: { Accept: "text/html" } });
   assert.equal(accueil.reponse.status, 302);
+});
+
+test("durée appliquée : la plus courte entre le compte et l’espace affiché", () => {
+  const quinze = 15 * 60 * 1000, trois = 3 * 60 * 1000, cinq = 5 * 60 * 1000;
+  // Compte d’intervenant qui regarde l’espace Usager : 3 min, comme un usager (essai du 13 déc. 2026).
+  assert.equal(dureeEffective(quinze, "membre"), trois);
+  assert.equal(dureeEffective(quinze, "membre", true), cinq);
+  assert.equal(dureeEffective(quinze, "intervenant"), quinze);
+  // Compte usager : basculer vers une vue d’intervenant n’allonge rien.
+  assert.equal(dureeEffective(trois, "intervenant"), trois);
+  // Sans réponse du serveur : la durée de l’espace affiché.
+  assert.equal(dureeEffective(NaN, "membre"), trois);
 });

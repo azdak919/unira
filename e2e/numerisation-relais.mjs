@@ -238,6 +238,33 @@ try {
   verifier(rejeu === 410, "le même lien ne sert pas deux fois");
   verifier(!erreurs.length, `aucune erreur de page${erreurs.length ? ` : ${erreurs.join(" | ")}` : ""}`);
 
+  // Code scanné, puis renouvelé sur l’ordinateur pendant qu’on prend la photo : l’envoi avec l’ancien
+  // code arrive quand même (bogue vu en essai : « prends ton temps » n’était pas vrai).
+  const ordi2 = await navigateur.newPage({ viewport: { width: 1440, height: 900 } });
+  ordi2.on("pageerror", (e) => erreurs.push(`ordinateur 2 : ${e}`));
+  await ordi2.clock.install();
+  await ordi2.goto(`${ORIGINE}/index.html#/membre/papiers/documents`);
+  await ordi2.waitForSelector("#coffre-form button[type=submit]");
+  await ordi2.locator("#coffre-form button[type=submit]").click();
+  await ordi2.locator("#depot-replie > summary").click();
+  await ordi2.locator("#depot-document [data-ouvrir-identite]").click();
+  await ordi2.waitForSelector("[data-adresse]");
+  const ancien = await ordi2.locator("[data-adresse]").getAttribute("data-adresse");
+  await ordi2.clock.fastForward("05:10");
+  await ordi2.waitForFunction((a) => { const n = document.querySelector("[data-adresse]")?.getAttribute("data-adresse"); return n && n !== a; }, ancien, { timeout: 10000 });
+  verifier(true, "après 5 minutes, l’ordinateur affiche un nouveau code");
+  verifier(!(await ordi2.evaluate(() => [...document.querySelectorAll("#identite svg")].length > 1)), "un seul code à l’écran, jamais un code de démonstration pendant le renouvellement");
+  const tel2 = await (await navigateur.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })).newPage();
+  await tel2.goto(ancien.replace(/^https?:\/\/[^/]+/, ORIGINE));
+  await tel2.locator("#photo").setInputFiles({ name: "net.png", mimeType: "image/png", buffer: Buffer.from(images.net, "base64") });
+  await tel2.waitForSelector("#continuer:not([disabled])");
+  await tel2.locator("#continuer").click();
+  await tel2.locator("#sans-verso").click();
+  await tel2.waitForFunction(() => /C’est envoyé/.test(document.querySelector("#etape h2")?.textContent || ""));
+  await ordi2.waitForFunction(() => /Transfert/.test(document.querySelector("#identite h3")?.textContent || ""), null, { timeout: 15000 }).catch(() => {});
+  verifier(/Transfert/.test(await ordi2.locator("#identite h3").innerText()), "envoi avec l’ancien code (déjà scanné) : reçu quand même");
+  await ordi2.close();
+
   // Capture en direct : une fausse caméra (vidéo Y4M générée ici) filme une carte posée sur un fond
   // sombre. La page doit la trouver, conseiller, puis prendre la photo toute seule.
   const video = join(tmpdir(), `unira-carte-${process.pid}.y4m`);

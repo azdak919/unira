@@ -910,8 +910,12 @@ export function htmlIdentite(etat, maintenant) {
   const decompte = texteDecompte(etat.jeton, maintenant);
   // Avec le relais : un vrai lien vers /numeriser. Sans serveur (copie locale) : le jeton seul, et « Simuler ».
   // data-adresse : le même lien que le code (rien de plus que ce qui est déjà affiché), pour les tests.
-  const code = etat.adresse
+  // Pendant la réservation (ou le renouvellement) : un espace réservé, pas un code de démonstration
+  // qui ne mènerait nulle part. Le code jeton seul ne sert qu’à une copie locale, sans serveur.
+  const code = etat.adresse && etat.relaisEtat === "pret"
     ? `<div class="qr-relais" data-adresse="${echapper(etat.adresse)}">${svgQr(etat.adresse)}</div>`
-    : etat.jeton?.jeton ? svgQr(chargeUtileJeton(etat.jeton.jeton)) : "";
-  return `<section class="identite-qr" id="identite"><h3>Scanner avec mon téléphone</h3><p class="meta">${etat.vous ? "Scannez ce code avec l’appareil photo de votre téléphone : une page Unira s’ouvre pour prendre la photo." : "Scanne ce code avec l’appareil photo de ton téléphone : une page Unira s’ouvre pour prendre la photo."}</p><p class="decompte" data-decompte>${decompte}</p><p class="meta">${etat.vous ? "Le code se renouvelle tout seul. Prenez votre temps." : "Le code se renouvelle tout seul. Prends ton temps."}</p>${code}<ul class="garanties"><li>Chiffrée sur le téléphone, déchiffrée seulement ici</li><li>Métadonnées retirées (lieu, modèle, date)</li><li>Effacée du serveur dès réception, au plus 10 minutes</li><li>Code à usage unique</li></ul><div class="actions"><button type="button" class="btn" data-fermer-identite>Fermer</button><button type="button" class="btn primary" data-simuler-identite>Simuler la capture sur téléphone</button></div></section>`;
+    : etat.relaisEtat === "absent" && etat.jeton?.jeton
+      ? svgQr(chargeUtileJeton(etat.jeton.jeton))
+      : `<div class="qr-attente" role="status">Préparation du code…</div>`;
+  return `<section class="identite-qr" id="identite"><h3>Scanner avec mon téléphone</h3><p class="meta">${etat.vous ? "Scannez ce code avec l’appareil photo de votre téléphone : une page Unira s’ouvre pour prendre la photo." : "Scanne ce code avec l’appareil photo de ton téléphone : une page Unira s’ouvre pour prendre la photo."}</p><p class="decompte" data-decompte>${decompte}</p><p class="meta">${etat.vous ? "Une fois le code scanné, vous avez 10 minutes pour envoyer la photo. Le code affiché se renouvelle tout seul." : "Une fois le code scanné, tu as 10 minutes pour envoyer la photo. Le code affiché se renouvelle tout seul."}</p>${code}<ul class="garanties"><li>Chiffrée sur le téléphone, déchiffrée seulement ici</li><li>Métadonnées retirées (lieu, modèle, date)</li><li>Effacée du serveur dès réception, au plus 10 minutes</li><li>Code à usage unique</li></ul><div class="actions"><button type="button" class="btn" data-fermer-identite>Fermer</button><button type="button" class="btn primary" data-simuler-identite>Simuler la capture sur téléphone</button></div></section>`;
 }

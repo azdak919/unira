@@ -499,7 +499,7 @@ let coffreOuvert = "";
 // Numérisation par téléphone : l’état de la capture, puis `pret` quand elle sert de fichier au dépôt.
 // `pour` lie la numérisation à un seul dépôt : « membre », ou « intervenant:<usager> ». Une numérisation
 // faite pour un usager n’apparaît jamais dans le dossier d’un autre.
-const SCAN_VIDE = () => ({ ouvert: false, etape: 0, jeton: null, recto: "", verso: "", qualite: {}, pret: false, pour: "", vous: false, cle: "", adresse: "", relaisId: "", relaisPour: "" });
+const SCAN_VIDE = () => ({ ouvert: false, etape: 0, jeton: null, recto: "", verso: "", qualite: {}, pret: false, pour: "", vous: false, cle: "", adresse: "", relaisId: "", relaisPour: "", relais: [], relaisEtat: "" });
 let identiteUi = SCAN_VIDE();
 let pdfEtat = { doc: null, page: 1, zoom: 1.15, url: "" };
 let canevasSignature = null;
@@ -4672,6 +4672,8 @@ async function preparerRelais() {
   const jeton = identiteUi.jeton?.jeton;
   if (!jeton || identiteUi.relaisPour === jeton) return;
   identiteUi.relaisPour = jeton;
+  // Le temps de réserver le code : « Préparation du code… », jamais un code qui ne mène nulle part.
+  identiteUi.relaisEtat = "attente";
   try {
     const cle = await genererCle();
     const id = await empreinteJeton(jeton);
@@ -4684,11 +4686,19 @@ async function preparerRelais() {
       body: JSON.stringify({ id }),
     });
     identiteUi.relaisId = reponse.ok ? id : "";
+    // Chaque code réservé reste écouté pendant toute sa vie sur le serveur (10 minutes), même quand
+    // le code affiché se renouvelle : la personne qui l’a déjà scanné peut prendre son temps.
+    if (reponse.ok) identiteUi.relais = [...(identiteUi.relais || []), { id, cle, expire: Date.now() + DUREE_RELAIS_MS }];
+    identiteUi.relaisEtat = reponse.ok ? "pret" : "absent";
   } catch {
     identiteUi.relaisId = "";
+    identiteUi.relaisEtat = "absent";
   }
   if (identiteUi.ouvert && identiteUi.etape === 0) afficher({ focus: "identite" });
 }
+
+// Même durée que le serveur (functions/lib/numerisation.js, DUREE_RELAIS_MS).
+const DUREE_RELAIS_MS = 10 * 60 * 1000;
 
 // Replier « Ajouter un document » pendant que le code QR est affiché, c’est le fermer : sinon le
 // prochain rafraîchissement le rouvrirait, et la pause de session tiendrait sans raison.
@@ -4708,14 +4718,22 @@ document.addEventListener("click", (event) => {
 let relaisEnCours = false;
 let tourRelais = 0;
 async function guetterRelais() {
-  if (relaisEnCours || !identiteUi.ouvert || identiteUi.etape !== 0 || !identiteUi.relaisId || !identiteUi.cle) return;
+  if (relaisEnCours || !identiteUi.ouvert || identiteUi.etape !== 0) return;
+  identiteUi.relais = (identiteUi.relais || []).filter((r) => r.expire > Date.now());
+  if (!identiteUi.relais.length) return;
   relaisEnCours = true;
-  const { relaisId, cle } = identiteUi;
+  const etat = identiteUi;
   try {
-    const reponse = await fetch(`/api/numerisation?id=${encodeURIComponent(relaisId)}`, { cache: "no-store" });
-    const corps = reponse.ok ? await reponse.json() : null;
-    if (corps?.pret && identiteUi.relaisId === relaisId) {
-      const { recto, verso } = await dechiffrer(cle, corps.donnees);
+    // Tous les codes encore valides : l’actuel et ceux déjà affichés (peut-être scannés).
+    let recu = null;
+    for (const relais of etat.relais) {
+      const reponse = await fetch(`/api/numerisation?id=${encodeURIComponent(relais.id)}`, { cache: "no-store" });
+      const corps = reponse.ok ? await reponse.json() : null;
+      if (corps?.pret) { recu = { relais, donnees: corps.donnees }; break; }
+    }
+    if (recu && identiteUi === etat) {
+      const { recto, verso } = await dechiffrer(recu.relais.cle, recu.donnees);
+      identiteUi.relais = identiteUi.relais.filter((r) => r !== recu.relais);
       const image = (texte) => (typeof texte === "string" && texte.startsWith("data:image/") ? texte : "");
       identiteUi.recto = image(recto);
       identiteUi.verso = image(verso);
@@ -8279,6 +8297,7 @@ function demarrer() {
       identiteUi.jeton = creerJetonIdentite();
       identiteUi.adresse = "";
       identiteUi.relaisId = "";
+      // Les anciens codes restent dans identiteUi.relais : toujours écoutés jusqu’à leur fin.
       preparerRelais();
       afficher();
     } else if (decompte) decompte.textContent = texteDecompte(identiteUi.jeton);

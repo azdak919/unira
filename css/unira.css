@@ -8849,3 +8849,6 @@ body:has(md-dialog[open])::after {
 .suggestions-agenda h2 { margin: 0 0 0.5rem; font-size: 1.125rem; }
 .suggestion-agenda p { margin: 0; }
 .suggestion-agenda .actions { margin-top: 0.5rem; }
+
+/* Code QR en préparation (réservation ou renouvellement) : rien à scanner tant qu’il n’est pas prêt. */
+.qr-attente { display: grid; place-items: center; width: 14rem; max-width: 100%; aspect-ratio: 1; border: 2px dashed var(--border); border-radius: 0.5rem; color: var(--muted-foreground); font-size: 0.875rem; }
