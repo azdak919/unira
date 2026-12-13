@@ -282,7 +282,7 @@ test("la page de connexion montre la demande, ALTCHA en français et une politiq
   const style = await appel("/css/unira.css", { env: page.env });
   assert.equal(style.reponse.status, 401);
   // Numérisation par le téléphone : la page et ses scripts sans session ; le relais côté ordinateur, non.
-  for (const chemin of ["/numeriser", "/numeriser/", "/js/numeriser.js", "/js/relais-chiffre.js", "/js/qualite-photo.js", "/vendor/scanic/scanic.js", "/vendor/scanic/scanic-mlDetector.js", "/vendor/scanic/scanic-ort.wasm.min.js", "/vendor/scanic-ml/0.2.0/doccornernet_lean.ort", "/vendor/scanic-ml/0.2.0/ort-wasm-simd-threaded.wasm", "/vendor/scanic-ml/0.2.0/ort-wasm-simd-threaded.mjs"]) {
+  for (const chemin of ["/numeriser", "/numeriser/", "/js/numeriser.js", "/js/relais-chiffre.js", "/js/qualite-photo.js", "/js/types-document.js", "/vendor/scanic/scanic.js", "/vendor/scanic/scanic-mlDetector.js", "/vendor/scanic/scanic-ort.wasm.min.js", "/vendor/scanic-ml/0.2.0/doccornernet_lean.ort", "/vendor/scanic-ml/0.2.0/ort-wasm-simd-threaded.wasm", "/vendor/scanic-ml/0.2.0/ort-wasm-simd-threaded.mjs"]) {
     assert.equal((await appel(chemin, { env: page.env })).aSuivi, true, chemin);
   }
   const relais = await appel("/api/numerisation", { env: page.env });

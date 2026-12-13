@@ -120,4 +120,8 @@ test("le code QR est un lien vers /numeriser ; jeton et clé dans le fragment, j
   assert.deepEqual(lireFragment(verso.hash), { jeton: JETON, cle, vous: true, face: "verso" });
   assert.deepEqual(lireFragment(new URL(adresseNumerisation("https://x", JETON, cle, false, "recto")).hash), { jeton: JETON, cle, vous: false, face: "recto" });
   assert.equal(adresseNumerisation("https://x", JETON, cle, false, "autre"), `https://x/numeriser#${JETON}.${cle}`);
+  // Le type de document voyage dans le fragment (jamais au serveur) ; un type mal formé est ignoré.
+  assert.deepEqual(lireFragment(new URL(adresseNumerisation("https://x", JETON, cle, true, "verso", "ramq")).hash), { jeton: JETON, cle, vous: true, face: "verso", type: "ramq" });
+  assert.equal(adresseNumerisation("https://x", JETON, cle, false, "", "<script>"), `https://x/numeriser#${JETON}.${cle}`);
+  assert.equal(lireFragment(`#${JETON}.${cle}.t-A_B`)?.type, undefined);
 });

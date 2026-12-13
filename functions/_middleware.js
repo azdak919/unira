@@ -299,7 +299,7 @@ function estActifPublic(chemin) {
   // (champs-publics → select-materiel), donc lisible sans session. Aucune donnée.
   if (chemin === "/js/bibliotheques.js") return true;
   // Page /numeriser : son script et la mesure de qualité des photos. Aucune donnée.
-  if (chemin === "/js/numeriser.js" || chemin === "/js/qualite-photo.js" || chemin === "/js/relais-chiffre.js") return true;
+  if (chemin === "/js/numeriser.js" || chemin === "/js/qualite-photo.js" || chemin === "/js/relais-chiffre.js" || chemin === "/js/types-document.js") return true;
   // Recadrage automatique sur le téléphone (Scanic, MIT) et son détecteur par apprentissage (modèle et
   // moteur ONNX, hébergés ici plutôt que sur le CDN par défaut). Code et poids du modèle seulement.
   if (/^\/vendor\/scanic\/[a-z0-9.-]+$/i.test(chemin) || /^\/vendor\/scanic-ml\/0\.2\.0\/[a-z0-9._-]+$/i.test(chemin)) return true;
