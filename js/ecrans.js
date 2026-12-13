@@ -902,9 +902,14 @@ export function htmlIdentite(etat, maintenant) {
   }
   if (etat.etape === 3) {
     const apercus = `<img src="${etat.recto}" alt="Recto">${etat.verso ? `<img src="${etat.verso}" alt="Verso">` : ""}`;
-    return `<section class="identite-qr" id="identite"><h3>${etat.direct ? "Vérifier" : "Transfert"}</h3><div class="identite-apercus">${apercus}</div><div class="actions"><button type="button" class="btn" data-identite-retour>Retour</button><button type="button" class="btn primary" data-identite-confirmer>${etat.direct ? "Utiliser ces photos" : "Confirmer le transfert"}</button></div></section>`;
+    const avis = `${htmlAvisQualite(etat.qualite?.recto)}${etat.verso ? htmlAvisQualite(etat.qualite?.verso) : ""}`;
+    return `<section class="identite-qr" id="identite"><h3>${etat.direct ? "Vérifier" : "Transfert"}</h3><div class="identite-apercus">${apercus}</div>${avis}<div class="actions"><button type="button" class="btn" data-identite-retour>Retour</button><button type="button" class="btn primary" data-identite-confirmer>${etat.direct ? "Utiliser ces photos" : "Confirmer le transfert"}</button></div></section>`;
   }
   const decompte = texteDecompte(etat.jeton, maintenant);
-  const code = etat.jeton?.jeton ? svgQr(chargeUtileJeton(etat.jeton.jeton)) : "";
-  return `<section class="identite-qr" id="identite"><h3>Scanner avec mon téléphone</h3><p class="meta">${etat.vous ? "Scannez ce code avec votre téléphone." : "Scanne ce code avec ton téléphone."}</p><p class="decompte" data-decompte>${decompte}</p><p class="meta">${etat.vous ? "Le code se renouvelle tout seul. Prenez votre temps." : "Le code se renouvelle tout seul. Prends ton temps."}</p>${code}<ul class="garanties"><li>Aucune copie dans la galerie du téléphone</li><li>Retrait des métadonnées</li><li>Chiffrement avant transfert</li><li>Destruction immédiate du jeton</li></ul><div class="actions"><button type="button" class="btn" data-fermer-identite>Fermer</button><button type="button" class="btn primary" data-simuler-identite>Simuler la capture sur téléphone</button></div></section>`;
+  // Avec le relais : un vrai lien vers /numeriser. Sans serveur (copie locale) : le jeton seul, et « Simuler ».
+  // data-adresse : le même lien que le code (rien de plus que ce qui est déjà affiché), pour les tests.
+  const code = etat.adresse
+    ? `<div class="qr-relais" data-adresse="${echapper(etat.adresse)}">${svgQr(etat.adresse)}</div>`
+    : etat.jeton?.jeton ? svgQr(chargeUtileJeton(etat.jeton.jeton)) : "";
+  return `<section class="identite-qr" id="identite"><h3>Scanner avec mon téléphone</h3><p class="meta">${etat.vous ? "Scannez ce code avec l’appareil photo de votre téléphone : une page Unira s’ouvre pour prendre la photo." : "Scanne ce code avec l’appareil photo de ton téléphone : une page Unira s’ouvre pour prendre la photo."}</p><p class="decompte" data-decompte>${decompte}</p><p class="meta">${etat.vous ? "Le code se renouvelle tout seul. Prenez votre temps." : "Le code se renouvelle tout seul. Prends ton temps."}</p>${code}<ul class="garanties"><li>Chiffrée sur le téléphone, déchiffrée seulement ici</li><li>Métadonnées retirées (lieu, modèle, date)</li><li>Effacée du serveur dès réception, au plus 10 minutes</li><li>Code à usage unique</li></ul><div class="actions"><button type="button" class="btn" data-fermer-identite>Fermer</button><button type="button" class="btn primary" data-simuler-identite>Simuler la capture sur téléphone</button></div></section>`;
 }

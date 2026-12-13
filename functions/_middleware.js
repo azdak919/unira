@@ -31,6 +31,7 @@ import { chercherSignalements, criteresSignalements, lireCapture, lireSignalemen
 import { COMPTES_PAR_PAGE, baseReliee, creerStockage, criteresComptes } from "./lib/stockage.js";
 import { traiterRessources211 } from "./lib/ressources-211.js";
 import { traiterLieux } from "./lib/lieux.js";
+import { traiterDepotNumerisation, traiterNumerisation } from "./lib/numerisation.js";
 
 const NOM_COOKIE = "unira_session";
 const NOM_COOKIE_ADMIN = "unira_admin";
@@ -182,6 +183,8 @@ export async function onRequest(contexte) {
   if (chemin === "/demo/reglages") return reponseReglagesDemo(request, env);
   if (chemin === "/api/signalements" || chemin === "/api/suggestions") return traiterSignalement(request, env, chemin);
   if (chemin === "/api/diagnostic") return traiterDiagnostic(request, env);
+  // Téléphone qui numérise pour l’ordinateur : sans session, le jeton à usage unique sert de laissez-passer.
+  if (chemin === "/numeriser/depot") return proteger(await traiterDepotNumerisation(request, env, { limiteur: creerLimiteur(env) }));
 
   if (estActifPublic(chemin) || estPageSortie(chemin)) {
     const reponse = await proteger(await next());
@@ -226,6 +229,11 @@ export async function onRequest(contexte) {
     if (!lecture.session) return reponseJson({ erreur: "Connexion requise." }, 401);
     return proteger(await traiterRessources211(request, env));
   }
+  // Numérisation par le téléphone : l’ordinateur réserve un jeton puis récupère le chiffré (functions/lib/numerisation.js).
+  if (chemin === "/api/numerisation") {
+    if (!lecture.session) return reponseJson({ erreur: "Connexion requise." }, 401);
+    return proteger(await traiterNumerisation(request, env));
+  }
   // Lieux et carte : le navigateur ne parle qu’à Unira (voir functions/lib/lieux.js).
   if (chemin === "/api/lieux" || chemin.startsWith("/api/carte/")) {
     if (!lecture.session) return reponseJson({ erreur: "Connexion requise." }, 401);
@@ -250,7 +258,9 @@ function estPageSortie(chemin) {
     || chemin === "/licences" || chemin === "/licences/" || chemin === "/licences/index.html"
     // Politique de confidentialité (art. 8.2 de la Loi P-39.1) et conditions : lisibles avant de demander un compte.
     || chemin === "/confidentialite" || chemin === "/confidentialite/" || chemin === "/confidentialite/index.html"
-    || chemin === "/conditions" || chemin === "/conditions/" || chemin === "/conditions/index.html";
+    || chemin === "/conditions" || chemin === "/conditions/" || chemin === "/conditions/index.html"
+    // Page du téléphone qui numérise : sans session, rien n’y est lu d’un dossier (functions/lib/numerisation.js).
+    || chemin === "/numeriser" || chemin === "/numeriser/" || chemin === "/numeriser/index.html";
 }
 
 function estIcone(chemin) {
@@ -269,6 +279,8 @@ function estActifPublic(chemin) {
   // Chargement des bibliothèques tierces en script classique : importé par les pages de connexion
   // (champs-publics → select-materiel), donc lisible sans session. Aucune donnée.
   if (chemin === "/js/bibliotheques.js") return true;
+  // Page /numeriser : son script et la mesure de qualité des photos. Aucune donnée.
+  if (chemin === "/js/numeriser.js" || chemin === "/js/qualite-photo.js" || chemin === "/js/relais-chiffre.js") return true;
   if (/^\/vendor\/altcha\/[a-z0-9.-]+$/i.test(chemin)) return true;
   if (/^\/vendor\/material-web\/[a-z0-9.-]+$/i.test(chemin)) return true;
   if (/^\/fonts\/[a-z0-9.-]+$/i.test(chemin)) return true;
