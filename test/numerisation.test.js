@@ -115,4 +115,9 @@ test("le code QR est un lien vers /numeriser ; jeton et clé dans le fragment, j
   assert.equal(url.search, "");
   assert.deepEqual(lireFragment(url.hash), { jeton: JETON, cle, vous: true });
   assert.equal(lireFragment("#pas-un-jeton"), null);
+  // Reprise d’une seule face : « .verso » (ou « .recto ») après la clé, avec ou sans vouvoiement.
+  const verso = new URL(adresseNumerisation("https://unira.le-radar.ca", JETON, cle, true, "verso"));
+  assert.deepEqual(lireFragment(verso.hash), { jeton: JETON, cle, vous: true, face: "verso" });
+  assert.deepEqual(lireFragment(new URL(adresseNumerisation("https://x", JETON, cle, false, "recto")).hash), { jeton: JETON, cle, vous: false, face: "recto" });
+  assert.equal(adresseNumerisation("https://x", JETON, cle, false, "autre"), `https://x/numeriser#${JETON}.${cle}`);
 });

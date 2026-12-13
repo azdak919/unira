@@ -261,6 +261,26 @@ export function noterConsultation(personnes, personneId, documentId, moment, qui
   return { ok: true, ajoute: true, document };
 }
 
+/**
+ * « Copie remise par Unira » : chaque copie téléchargée ou imprimée est notée dans l’historique de la
+ * pièce (à qui, pour quoi, quand), pour que la personne sache où circulent ses copies. Un intervenant
+ * peut y joindre son constat « original vu ». Rien ne quitte le navigateur.
+ */
+export function noterCopieRemise(personnes, personneId, documentId, champs, moment) {
+  const personne = trouverPersonne(personnes, personneId);
+  const document = personne?.documents.find((item) => item.id === documentId);
+  if (!personne || !document) return { ok: false, erreur: "introuvable" };
+  const nettoyer = (texte) => String(texte ?? "").replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim().slice(0, 80);
+  const destinataire = nettoyer(champs.destinataire);
+  if (!destinataire) return { ok: false, erreur: "destinataire" };
+  const usage = nettoyer(champs.usage);
+  if (champs.originalVuPar) document.originalVu = { par: nettoyer(champs.originalVuPar), date: moment.date };
+  if (!Array.isArray(document.copies)) document.copies = [];
+  const copie = { destinataire, usage, date: moment.date, heure: moment.heure, par: nettoyer(champs.par) || "" };
+  document.copies.push(copie);
+  return { ok: true, copie, document };
+}
+
 function neutraliserVouvoiement(texte) {
   return String(texte || "")
     .replace(/\bVous êtes attendu\b/g, "La personne est attendue")

@@ -902,10 +902,13 @@ export function htmlIdentite(etat, maintenant) {
   }
   if (etat.etape === 3) {
     // Chaque photo avec son propre avis, sous son nom : sinon « floue » et « nette » côte à côte se contredisent.
-    const face = (image, nom, avis) => `<figure class="identite-face"><img src="${image}" alt="${nom}"><figcaption>${nom}</figcaption>${htmlAvisQualite(avis)}</figure>`;
-    const apercus = `${face(etat.recto, etat.verso ? "Recto" : "Photo", etat.qualite?.recto)}${etat.verso ? face(etat.verso, "Verso", etat.qualite?.verso) : ""}`;
+    // Sous chaque photo venue du téléphone : la reprendre avec le téléphone, cette face seulement.
+    const reprise = (cle) => (!etat.direct && etat.adresse ? `<button type="button" class="btn btn-lien" data-identite-telephone="${cle}">Reprendre avec ${etat.vous ? "votre" : "mon"} téléphone</button>` : "");
+    const face = (image, nom, avis, cle) => `<figure class="identite-face"><img src="${image}" alt="${nom}"><figcaption>${nom}</figcaption>${htmlAvisQualite(avis)}${reprise(cle)}</figure>`;
+    const ajoutVerso = !etat.verso && !etat.direct && etat.adresse ? `<p><button type="button" class="btn btn-lien" data-identite-telephone="verso">Ajouter le verso avec ${etat.vous ? "votre" : "mon"} téléphone</button></p>` : "";
+    const apercus = `${face(etat.recto, etat.verso ? "Recto" : "Photo", etat.qualite?.recto, "recto")}${etat.verso ? face(etat.verso, "Verso", etat.qualite?.verso, "verso") : ""}`;
     const avis = "";
-    return `<section class="identite-qr" id="identite"><h3>${etat.direct ? "Vérifier" : "Transfert"}</h3><div class="identite-apercus">${apercus}</div>${avis}<div class="actions"><button type="button" class="btn" data-identite-retour>Retour</button><button type="button" class="btn primary" data-identite-confirmer>${etat.direct ? "Utiliser ces photos" : "Confirmer le transfert"}</button></div></section>`;
+    return `<section class="identite-qr" id="identite"><h3>${etat.direct ? "Vérifier" : "Transfert"}</h3><div class="identite-apercus">${apercus}</div>${ajoutVerso}${avis}<div class="actions"><button type="button" class="btn" data-identite-retour>Retour</button><button type="button" class="btn primary" data-identite-confirmer>${etat.direct ? "Utiliser ces photos" : "Confirmer le transfert"}</button></div></section>`;
   }
   const decompte = texteDecompte(etat.jeton, maintenant);
   // Avec le relais : un vrai lien vers /numeriser. Sans serveur (copie locale) : le jeton seul, et « Simuler ».
@@ -917,5 +920,9 @@ export function htmlIdentite(etat, maintenant) {
     : etat.relaisEtat === "absent" && etat.jeton?.jeton
       ? svgQr(chargeUtileJeton(etat.jeton.jeton))
       : `<div class="qr-attente" role="status">Préparation du code…</div>`;
-  return `<section class="identite-qr" id="identite"><h3>Scanner avec mon téléphone</h3><p class="meta">${etat.vous ? "Scannez ce code avec l’appareil photo de votre téléphone : une page Unira s’ouvre pour prendre la photo." : "Scanne ce code avec l’appareil photo de ton téléphone : une page Unira s’ouvre pour prendre la photo."}</p><p class="decompte" data-decompte>${decompte}</p><p class="meta">${etat.vous ? "Une fois le code scanné, vous avez 10 minutes pour envoyer la photo. Le code affiché se renouvelle tout seul." : "Une fois le code scanné, tu as 10 minutes pour envoyer la photo. Le code affiché se renouvelle tout seul."}</p>${code}<ul class="garanties"><li>Chiffrée sur le téléphone, déchiffrée seulement ici</li><li>Métadonnées retirées (lieu, modèle, date)</li><li>Effacée du serveur dès réception, au plus 10 minutes</li><li>Code à usage unique</li></ul><div class="actions"><button type="button" class="btn" data-fermer-identite>Fermer</button><button type="button" class="btn primary" data-simuler-identite>Simuler la capture sur téléphone</button></div></section>`;
+  const titreCode = etat.reprendre ? `Reprendre le ${etat.reprendre} avec ${etat.vous ? "votre" : "mon"} téléphone` : "Scanner avec mon téléphone";
+  const boutonsCode = etat.reprendre
+    ? `<button type="button" class="btn" data-identite-retour>Retour</button>`
+    : `<button type="button" class="btn" data-fermer-identite>Fermer</button><button type="button" class="btn primary" data-simuler-identite>Simuler la capture sur téléphone</button>`;
+  return `<section class="identite-qr" id="identite"><h3>${titreCode}</h3><p class="meta">${etat.vous ? "Scannez ce code avec l’appareil photo de votre téléphone : une page Unira s’ouvre pour prendre la photo." : "Scanne ce code avec l’appareil photo de ton téléphone : une page Unira s’ouvre pour prendre la photo."}</p><p class="decompte" data-decompte>${decompte}</p><p class="meta">${etat.vous ? "Une fois le code scanné, vous avez 10 minutes pour envoyer la photo. Le code affiché se renouvelle tout seul." : "Une fois le code scanné, tu as 10 minutes pour envoyer la photo. Le code affiché se renouvelle tout seul."}</p>${code}<ul class="garanties"><li>Chiffrée sur le téléphone, déchiffrée seulement ici</li><li>Métadonnées retirées (lieu, modèle, date)</li><li>Effacée du serveur dès réception, au plus 10 minutes</li><li>Code à usage unique</li></ul><div class="actions">${boutonsCode}</div></section>`;
 }

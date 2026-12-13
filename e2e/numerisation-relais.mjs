@@ -208,6 +208,23 @@ try {
   await ordi.waitForFunction(() => document.querySelector(".identite-face .qualite-photo"), null, { timeout: 8000 });
   verifier(await ordi.evaluate(() => [...document.querySelectorAll(".identite-face")].every((f) => f.querySelector("figcaption") && f.querySelector(".qualite-photo"))), "chaque photo reçue a son nom et son propre avis de qualité");
   verifier(await ordi.evaluate(() => getComputedStyle(document.querySelector(".identite-face img")).objectFit) === "contain", "aperçu sur l’ordinateur : photo entière, pas rognée");
+  // Reprendre une seule face avec le téléphone, depuis le transfert : le verso s’ajoute, le recto reste.
+  const rectoAvant = await ordi.locator(".identite-face img").first().getAttribute("src");
+  await ordi.locator("[data-identite-telephone='verso']").click();
+  await ordi.waitForSelector("[data-adresse]");
+  const adresseVerso = await ordi.locator("[data-adresse]").getAttribute("data-adresse");
+  verifier(/\.verso$/.test(adresseVerso) && /Reprendre le verso/.test(await ordi.locator("#identite h3").innerText()), "« Ajouter le verso avec mon téléphone » : un code neuf pour le verso seulement");
+  const telVerso = await (await navigateur.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })).newPage();
+  await telVerso.goto(adresseVerso.replace(/^https?:\/\/[^/]+/, ORIGINE));
+  verifier(/^Verso ou deuxième page$/.test(await telVerso.locator("#etape h2").innerText()), "le téléphone ne demande que le verso");
+  await telVerso.locator("#photo").setInputFiles({ name: "net.png", mimeType: "image/png", buffer: Buffer.from(images.net, "base64") });
+  await telVerso.waitForSelector("#envoyer:not([disabled])");
+  await telVerso.locator("#envoyer").click();
+  await telVerso.waitForFunction(() => /C’est envoyé/.test(document.querySelector("#etape h2")?.textContent || ""));
+  await ordi.waitForFunction(() => document.querySelectorAll(".identite-face").length === 2, null, { timeout: 15000 }).catch(() => {});
+  const faces = await ordi.locator(".identite-face img").evaluateAll((l) => l.map((i) => i.getAttribute("src")));
+  verifier(faces.length === 2 && faces[0] === rectoAvant, "verso reçu, recto inchangé");
+  await telVerso.close();
   // Le minuteur repeint à son rythme : on attend son passage (instable sinon, vu en local).
   await ordi.waitForFunction(() => (document.documentElement.dataset.sessionPause || "") === "", null, { timeout: 5000 }).catch(() => {});
   verifier(await ordi.evaluate(() => document.documentElement.dataset.sessionPause || "") === "", "photo reçue (Transfert) : la session n’est plus en pause");
@@ -235,9 +252,22 @@ try {
   const filigrane = await ordi.evaluate(() => getComputedStyle(document.querySelector("#apercu .fiche-neutre"), "::after").content);
   verifier(!/FICTIV|SPÉCIMEN/i.test(filigrane), `vraie pièce : aucun filigrane « données fictives » (${filigrane})`);
   verifier(/carte-d-assurance-maladie-ramq-\d{4}-\d{2}-\d{2}\.jpg/.test(await ordi.locator("#apercu .fiche-neutre").innerText()), "nom de fichier clair : type et date");
-  const [telechargement] = await Promise.all([ordi.waitForEvent("download"), ordi.locator("#telecharger-attestation").click()]);
-  verifier(/^carte-d-assurance-maladie-ramq-\d{4}-\d{2}-\d{2}\.jpg$/.test(telechargement.suggestedFilename()), `« Télécharger » donne l’image (${telechargement.suggestedFilename()})`);
+  // Copie remise par Unira : jamais la pièce nue ; à qui, pour quoi, filigrane, historique.
+  await ordi.locator("#telecharger-attestation").click();
+  await ordi.waitForSelector("#apercu .copie-remise-form");
+  verifier(true, "« Télécharger » une vraie pièce : on demande d’abord à qui va la copie");
+  await ordi.locator("#apercu .copie-remise-form button[type=submit]").click();
+  verifier(await ordi.locator("#copie-destinataire-erreur").isVisible(), "sans destinataire : la copie n’est pas faite");
+  await ordi.locator("#copie-destinataire").fill("Refuge du test");
+  await ordi.locator("#copie-usage").fill("demande d’hébergement");
+  const [telechargement] = await Promise.all([ordi.waitForEvent("download"), ordi.locator("#apercu .copie-remise-form button[type=submit]").click()]);
+  verifier(/^copie-remise-carte-d-assurance-maladie-ramq-refuge-du-test-\d{4}-\d{2}-\d{2}\.jpg$/.test(telechargement.suggestedFilename()), `copie remise téléchargée (${telechargement.suggestedFilename()})`);
+  await ordi.waitForSelector("#apercu img.copie-remise");
+  const page = await ordi.evaluate(() => { const i = document.querySelector("#apercu img.copie-remise"); return { l: i.naturalWidth, h: i.naturalHeight }; });
+  verifier(page.l === 1240 && page.h === 1754, `tout sur une page A4 (${page.l}×${page.h})`);
   await ordi.locator("#apercu [data-fermer-apercu]").click();
+  await ordi.locator(".doc-ligne").first().locator(".doc-details > summary").click();
+  verifier(/Copie remise à Refuge du test \(demande d’hébergement\)/.test(await ordi.locator(".doc-ligne").first().locator(".doc-details").evaluate((d) => d.textContent)), "l’historique du document note la copie remise");
 
   // Pause de session : tant que le code QR est à l’écran seulement.
   await ordi.locator("#depot-replie > summary").click().catch(() => {});

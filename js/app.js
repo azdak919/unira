@@ -8,6 +8,7 @@ import { brancherFeuilles, fermerFeuille, htmlFeuille } from "./feuille.js";
 import { brancherAssistants, htmlQuestions } from "./assistant.js";
 import { htmlModeRencontre, ouEvenement } from "./lieu-texte.js";
 import { brancherChampsDate, htmlChampDate, moisAvecChiffre } from "./champ-date.js";
+import { dessinerCopieRemise, LONGUEUR_MAX_DESTINATAIRE, LONGUEUR_MAX_USAGE, nomCopieRemise } from "./copie-remise.js";
 import { brancherLieux, composerLieu, htmlBoutonCarte, htmlBoutonCopier, htmlZoneAdresse, lieuCartographiable } from "./lieu.js";
 import { placerMaconnerie, surveillerMaconnerie } from "./maconnerie.js";
 import {
@@ -52,6 +53,7 @@ import {
   ajouterCourriel,
   ajouterDocument,
   nomNumerisation,
+  noterCopieRemise,
   TYPES_DOCUMENT,
   apercuIntervenant,
   contenuDocumentVisible,
@@ -500,7 +502,7 @@ let coffreOuvert = "";
 // Numérisation par téléphone : l’état de la capture, puis `pret` quand elle sert de fichier au dépôt.
 // `pour` lie la numérisation à un seul dépôt : « membre », ou « intervenant:<usager> ». Une numérisation
 // faite pour un usager n’apparaît jamais dans le dossier d’un autre.
-const SCAN_VIDE = () => ({ ouvert: false, etape: 0, jeton: null, recto: "", verso: "", qualite: {}, pret: false, pour: "", vous: false, cle: "", adresse: "", relaisId: "", relaisPour: "", relais: [], relaisEtat: "" });
+const SCAN_VIDE = () => ({ ouvert: false, etape: 0, jeton: null, recto: "", verso: "", qualite: {}, pret: false, pour: "", vous: false, cle: "", adresse: "", relaisId: "", relaisPour: "", relais: [], relaisEtat: "", reprendre: "" });
 let identiteUi = SCAN_VIDE();
 let pdfEtat = { doc: null, page: 1, zoom: 1.15, url: "" };
 let canevasSignature = null;
@@ -572,6 +574,9 @@ let garderFocusSelecteur = false;
 let focusOngletClavier = false;
 let attestationGenre = "domiciliation";
 let specimenOuvert = null;
+// Copie remise préparée pour le document ouvert : { url, nom } ; vidée à chaque ouverture.
+let copieRemise = null;
+let rafraichirApresApercu = false;
 let dernierEchap = 0;
 let sortieEnCours = false;
 let toastTimer = 0;
@@ -715,9 +720,16 @@ function libelleClasse(classe) {
 
 function journalDocument(document) {
   const lignes = Array.isArray(document.consultations) ? document.consultations : [];
-  if (!lignes.length) return "";
-  const items = lignes.map((entree) => `<li>${echapper(entree.qui)} l’a vu ${echapper(formaterAvecArticle(entree.date, entree.heure))}.</li>`).join("");
-  return `<details class="journal-bloc"><summary class="journal-titre">Qui l’a vu (${lignes.length})</summary><ul class="journal">${items}</ul></details>`;
+  const copies = Array.isArray(document.copies) ? document.copies : [];
+  const vus = lignes.length
+    ? `<details class="journal-bloc"><summary class="journal-titre">Qui l’a vu (${lignes.length})</summary><ul class="journal">${lignes.map((entree) => `<li>${echapper(entree.qui)} l’a vu ${echapper(formaterAvecArticle(entree.date, entree.heure))}.</li>`).join("")}</ul></details>`
+    : "";
+  // Où circulent les copies : à qui, pour quoi, quand.
+  const remises = copies.length
+    ? `<details class="journal-bloc"><summary class="journal-titre">Copies remises (${copies.length})</summary><ul class="journal">${copies.map((copie) => `<li>Copie remise à ${echapper(copie.destinataire)}${copie.usage ? ` (${echapper(copie.usage)})` : ""} ${echapper(formaterAvecArticle(copie.date, copie.heure))}${copie.par ? `, par ${echapper(copie.par)}` : ""}.</li>`).join("")}</ul></details>`
+    : "";
+  const original = document.originalVu?.par ? `<p class="meta">Original vu par ${echapper(document.originalVu.par)} ${echapper(formaterAvecArticle(document.originalVu.date))}.</p>` : "";
+  return `${original}${vus}${remises}`;
 }
 
 function phraseQui(acces) {
@@ -4683,7 +4695,7 @@ async function preparerRelais() {
     const id = await empreinteJeton(jeton);
     if (identiteUi.jeton?.jeton !== jeton) return;
     identiteUi.cle = cle;
-    identiteUi.adresse = adresseNumerisation(location.origin, jeton, cle, identiteUi.vous);
+    identiteUi.adresse = adresseNumerisation(location.origin, jeton, cle, identiteUi.vous, identiteUi.reprendre);
     const reponse = await fetch("/api/numerisation", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -4736,11 +4748,18 @@ async function guetterRelais() {
       if (corps?.pret) { recu = { relais, donnees: corps.donnees }; break; }
     }
     if (recu && identiteUi === etat) {
-      const { recto, verso } = await dechiffrer(recu.relais.cle, recu.donnees);
+      const { recto, verso, seule } = await dechiffrer(recu.relais.cle, recu.donnees);
       identiteUi.relais = identiteUi.relais.filter((r) => r !== recu.relais);
       const image = (texte) => (typeof texte === "string" && texte.startsWith("data:image/") ? texte : "");
-      identiteUi.recto = image(recto);
-      identiteUi.verso = image(verso);
+      if (seule === "recto" || seule === "verso") {
+        // Une face reprise : l’autre reste telle quelle.
+        const nouvelle = image(seule === "recto" ? recto : verso);
+        if (nouvelle) { identiteUi[seule] = nouvelle; delete identiteUi.qualite[seule]; }
+      } else {
+        identiteUi.recto = image(recto);
+        identiteUi.verso = image(verso);
+      }
+      identiteUi.reprendre = "";
       identiteUi.relaisId = "";
       identiteUi.etape = identiteUi.recto ? 3 : 0;
       afficher({ focus: "identite" });
@@ -5683,7 +5702,23 @@ function gererClicInterface(event) {
     poserFaceScan(imageSpecimen(specimen.dataset.specimenIdentite));
     return true;
   }
+  const reprendreFace = event.target.closest("[data-identite-telephone]");
+  if (reprendreFace) {
+    // Reprendre une seule face avec le téléphone : un code neuf, qui ne demande que cette face.
+    const face = reprendreFace.dataset.identiteTelephone === "verso" ? "verso" : "recto";
+    identiteUi = { ...identiteUi, etape: 0, reprendre: face, jeton: creerJetonIdentite(), cle: "", adresse: "", relaisId: "", relaisPour: "", relais: [], relaisEtat: "" };
+    assurerJeton();
+    afficher({ focus: "identite" });
+    return true;
+  }
   if (event.target.closest("[data-identite-retour]")) {
+    // Reprise d’une face annulée : retour au transfert, rien n’est perdu.
+    if (identiteUi.reprendre && identiteUi.etape === 0) {
+      identiteUi.reprendre = "";
+      identiteUi.etape = 3;
+      afficher({ focus: "identite" });
+      return true;
+    }
     // Prise directe : pas d’étape « code QR » avant le recto, Retour referme.
     if (identiteUi.direct && identiteUi.etape <= 1) identiteUi = { ...SCAN_VIDE(), jeton: identiteUi.jeton };
     else identiteUi.etape = Math.max(0, identiteUi.etape - 1);
@@ -6025,7 +6060,17 @@ function onClic(event) {
     return;
   }
   if (event.target.closest("#imprimer-attestation")) {
+    // Vraie pièce : jamais imprimée nue, toujours en « copie remise » (destinataire et date en filigrane).
+    if (attestationGenre === "document" && pieceReelle(specimenOuvert?.fiche) && !copieRemise) {
+      afficherFormulaireCopie("imprimer");
+      return;
+    }
     window.print();
+    return;
+  }
+  if (event.target.closest("[data-copie-annuler]")) {
+    const { fiche, personne } = specimenOuvert || {};
+    if (fiche) document.getElementById("apercu-corps").innerHTML = renduSpecimen(fiche, personne);
     return;
   }
   const filtreDoc = event.target.closest("[data-filtre-document]");
@@ -7218,6 +7263,10 @@ function onEnvoyer(event) {
   const form = event.target;
   if (!(form instanceof HTMLFormElement) || !form.dataset.action) return;
   event.preventDefault();
+  if (form.dataset.action === "copie-remise") {
+    preparerCopieRemise(form);
+    return;
+  }
   const donnees = new FormData(form);
   const moment = momentDemo(scenario);
   const routeEnvoi = lireRoute();
@@ -7897,6 +7946,7 @@ function ouvrirApercu(personneId, documentId) {
   document.getElementById("apercu-titre").textContent = fiche.nom;
   attestationGenre = "document";
   specimenOuvert = { fiche, personne };
+  copieRemise = null;
   reglerApercu({});
   const corps = document.getElementById("apercu-corps");
   corps.innerHTML = renduSpecimen(fiche, personne);
@@ -7948,41 +7998,96 @@ function ouvrirAttestation(personneId, genre = "domiciliation") {
   if (!boite.open) boite.showModal();
 }
 
-/** Une vraie pièce (téléversée ou numérisée) : on télécharge l’image, recto et verso réunis. */
-async function telechargerPieceReelle(fiche) {
-  const sources = [fiche.image, fiche.verso].filter((src) => typeof src === "string" && src.startsWith("data:image/"));
-  if (!sources.length) return false;
-  const images = await Promise.all(sources.map(async (src) => { const img = new Image(); img.src = src; await img.decode(); return img; }));
-  const marge = 24;
-  const largeur = Math.max(...images.map((img) => img.naturalWidth));
-  const hauteur = images.reduce((somme, img) => somme + img.naturalHeight, 0) + marge * (images.length - 1);
-  const toile = document.createElement("canvas");
-  toile.width = largeur; toile.height = hauteur;
-  const c = toile.getContext("2d");
-  c.fillStyle = "#ffffff";
-  c.fillRect(0, 0, largeur, hauteur);
-  let y = 0;
-  for (const img of images) { c.drawImage(img, Math.round((largeur - img.naturalWidth) / 2), y); y += img.naturalHeight + marge; }
-  const blob = await new Promise((ok) => toile.toBlob(ok, "image/jpeg", 0.92));
-  if (!blob) return false;
-  // Nom clair : celui du fichier choisi s’il est une image, sinon le type et la date (ancien « numerisation.jpg » compris).
-  const nom = /\.(jpe?g|png|webp)$/i.test(fiche.fichier || "") && fiche.fichier !== "numerisation.jpg" && images.length === 1
-    ? fiche.fichier
-    : nomNumerisation(fiche.nom, fiche.date);
+/** Une vraie pièce (téléversée ou numérisée), avec une image : elle ne sort qu’en « copie remise ». */
+function pieceReelle(fiche) {
+  return Boolean(fiche && (fiche.origine === "telephone" || fiche.origine === "televerse") && typeof fiche.image === "string" && fiche.image.startsWith("data:image/"));
+}
+
+/** Formulaire dans l’aperçu : à qui va la copie, pour quoi ; l’intervenant peut noter « original vu ». */
+function afficherFormulaireCopie(action) {
+  const { fiche } = specimenOuvert || {};
+  if (!fiche) return;
+  const intervenant = lireRoute().role === "intervenant";
+  const corps = document.getElementById("apercu-corps");
+  corps.innerHTML = `<form class="copie-remise-form" data-action="copie-remise" data-suite="${action}" novalidate ${SANS_GESTIONNAIRE}>
+    <h3>Copie remise par Unira</h3>
+    <p class="meta">Le destinataire et la date sont écrits en travers de l’image : la copie ne pourra pas servir ailleurs. L’envoi est noté dans l’historique du document.</p>
+    <div class="field">
+      <label for="copie-destinataire">Destinataire</label>
+      <input id="copie-destinataire" name="destinataire" maxlength="${LONGUEUR_MAX_DESTINATAIRE}" placeholder="Ex. : Refuge du quartier" required ${SANS_GESTIONNAIRE}>
+      <p class="field-error" id="copie-destinataire-erreur" hidden>Indiquer à qui va la copie.</p>
+    </div>
+    <div class="field">
+      <label for="copie-usage">Pour quoi <span class="aide">Facultatif</span></label>
+      <input id="copie-usage" name="usage" maxlength="${LONGUEUR_MAX_USAGE}" placeholder="Ex. : demande d’hébergement" ${SANS_GESTIONNAIRE}>
+    </div>
+    ${intervenant ? `<label class="ligne-choix"><input type="checkbox" name="original-vu" ${SANS_GESTIONNAIRE}> J’ai vu l’original de cette pièce</label>` : ""}
+    <p class="meta">Unira ne certifie pas la pièce : la copie le dit.</p>
+    <div class="actions">
+      <button type="button" class="btn" data-copie-annuler>Annuler</button>
+      <button type="submit" class="btn primary">${action === "imprimer" ? "Préparer et imprimer" : "Préparer et télécharger"}</button>
+    </div>
+  </form>`;
+  document.getElementById("copie-destinataire")?.focus();
+}
+
+async function preparerCopieRemise(form) {
+  const { fiche, personne } = specimenOuvert || {};
+  if (!fiche || !personne) return;
+  const donnees = new FormData(form);
+  const erreur = document.getElementById("copie-destinataire-erreur");
+  const intervenant = lireRoute().role === "intervenant";
+  const moment = momentDemo(scenario);
+  const resultat = noterCopieRemise(personnes, personne.id, fiche.id, {
+    destinataire: donnees.get("destinataire"),
+    usage: donnees.get("usage"),
+    originalVuPar: intervenant && donnees.get("original-vu") ? scenario.organisme.nom : "",
+    par: intervenant ? nomConsultante() : "",
+  }, moment);
+  if (!resultat.ok) {
+    if (erreur) erreur.hidden = false;
+    document.getElementById("copie-destinataire")?.focus();
+    return;
+  }
+  sauvegarder();
+  // L’historique de la carte montrera la copie remise une fois l’aperçu fermé (afficher() le fermerait).
+  rafraichirApresApercu = true;
+  const url = await dessinerCopieRemise({
+    recto: fiche.image,
+    verso: fiche.verso,
+    titre: fiche.nom,
+    destinataire: resultat.copie.destinataire,
+    usage: resultat.copie.usage,
+    date: resultat.copie.date,
+    originalVu: resultat.document.originalVu,
+  });
+  copieRemise = { url, nom: nomCopieRemise(fiche.nom, resultat.copie.destinataire, resultat.copie.date) };
+  document.getElementById("apercu-corps").innerHTML = `<img class="copie-remise" src="${url}" alt="Copie remise à ${echapper(resultat.copie.destinataire)}, filigranée">`;
+  if (form.dataset.suite === "imprimer") {
+    await document.querySelector("#apercu-corps .copie-remise")?.decode().catch(() => {});
+    window.print();
+  } else {
+    telechargerCopieRemise();
+  }
+}
+
+function telechargerCopieRemise() {
+  if (!copieRemise) return;
   const lien = document.createElement("a");
-  const url = URL.createObjectURL(blob);
-  lien.href = url;
-  lien.download = nom.replace(/\.(png|webp|jpeg)$/i, ".jpg");
+  lien.href = copieRemise.url;
+  lien.download = copieRemise.nom;
   lien.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1500);
-  toast("Document téléchargé dans ce navigateur.");
-  return true;
+  toast("Copie remise téléchargée dans ce navigateur.");
 }
 
 async function telechargerSpecimenOuvert() {
   const { fiche, personne } = specimenOuvert || {};
   if (!fiche) return;
-  if ((fiche.origine === "telephone" || fiche.origine === "televerse") && await telechargerPieceReelle(fiche).catch(() => false)) return;
+  if (pieceReelle(fiche)) {
+    if (copieRemise) telechargerCopieRemise();
+    else afficherFormulaireCopie("telecharger");
+    return;
+  }
   let feuilleStyle = "";
   try { feuilleStyle = await (await fetch(new URL("css/unira.css", document.baseURI))).text(); } catch { /* la page reste lisible sans la mise en forme */ }
   const page = `<!DOCTYPE html><html lang="fr-CA"><head><meta charset="utf-8"><title>${echapper(fiche.nom)} — spécimen</title><style>${feuilleStyle}</style></head><body style="background:#efeae4;padding:1rem">${renduSpecimen(fiche, personne)}</body></html>`;
@@ -8175,6 +8280,11 @@ function demarrer() {
   };
   document.addEventListener("click", gardeDossier, true);
   document.addEventListener("submit", gardeDossier, true);
+  document.getElementById("apercu")?.addEventListener("close", () => {
+    if (!rafraichirApresApercu) return;
+    rafraichirApresApercu = false;
+    afficher();
+  });
   document.body.addEventListener("submit", (event) => {
     const form = event.target;
     if (!(form instanceof HTMLFormElement) || !(CHAMPS_SAISIE[form.dataset.action] || FORMULAIRES_COMPLETS.includes(form.dataset.action))) return;

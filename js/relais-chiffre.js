@@ -48,15 +48,18 @@ export async function empreinteJeton(jeton) {
 }
 
 /** Adresse du code QR : la page du téléphone, le jeton et la clé dans le fragment, « v » pour le vouvoiement. */
-export function adresseNumerisation(origine, jeton, cle, vous = false) {
-  return `${origine}/numeriser#${jeton}.${cle}${vous ? ".v" : ""}`;
+// `face` (« recto » ou « verso ») : reprendre une seule face, sans toucher à l’autre.
+export function adresseNumerisation(origine, jeton, cle, vous = false, face = "") {
+  const seule = face === "recto" || face === "verso" ? `.${face}` : "";
+  return `${origine}/numeriser#${jeton}.${cle}${vous ? ".v" : ""}${seule}`;
 }
 
-/** Lit le fragment « jeton.clé[.v] » ; null s’il est mal formé. */
+/** Lit le fragment « jeton.clé[.v][.recto|.verso] » ; null s’il est mal formé. */
 export function lireFragment(fragment) {
-  const [jeton, cle, v] = String(fragment || "").replace(/^#/, "").split(".");
+  const [jeton, cle, ...options] = String(fragment || "").replace(/^#/, "").split(".");
   if (!/^[0-9a-f]{32}$/.test(jeton || "") || !/^[A-Za-z0-9_-]{43}$/.test(cle || "")) return null;
-  return { jeton, cle, vous: v === "v" };
+  const face = options.find((o) => o === "recto" || o === "verso") || "";
+  return { jeton, cle, vous: options.includes("v"), ...(face ? { face } : {}) };
 }
 
 /**
