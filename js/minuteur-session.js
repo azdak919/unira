@@ -44,6 +44,16 @@ export function dureeEspace(espace, appli = false) {
   return appli ? DUREE_APPLI_MS : DUREE_MS;
 }
 
+/**
+ * Durée appliquée : la plus courte entre celle du compte (serveur) et celle de l’espace affiché.
+ * Un compte d’intervenant (15 min) qui regarde l’espace Usager se ferme comme un usager (3 min) ;
+ * revenir à l’espace Intervenant ne dépasse jamais la durée du compte.
+ */
+export function dureeEffective(dureeServeur, espace, appli = false) {
+  const vue = dureeEspace(espace, appli);
+  return Number.isFinite(dureeServeur) && dureeServeur > 0 ? Math.min(dureeServeur, vue) : vue;
+}
+
 function estAppli() {
   try { return document.documentElement.classList.contains("appli"); } catch { return false; }
 }
@@ -169,6 +179,8 @@ export function demarrerMinuteur({ toast = () => {}, avantDeconnexion = () => {}
   let fini = false;
   let horloge = 0;
   let precedent = Infinity;
+  let dureeServeur = NaN;
+  const recalculer = () => { duree = dureeEffective(dureeServeur, espaceDepuisAdresse(location.hash), estAppli()); };
   let duree = dureeEspace(espaceDepuisAdresse(location.hash), estAppli());
   let lim = Infinity;
   let expServeur = 0;
@@ -209,7 +221,7 @@ export function demarrerMinuteur({ toast = () => {}, avantDeconnexion = () => {}
       if (lu) {
         expServeur = lu.exp;
         lim = lu.lim;
-        if (lu.duree) duree = lu.duree;
+        if (lu.duree) { dureeServeur = lu.duree; recalculer(); }
       }
     } catch {
       /* hors ligne : on réessaiera à la prochaine activité */
@@ -317,11 +329,12 @@ export function demarrerMinuteur({ toast = () => {}, avantDeconnexion = () => {}
     pret = true;
     if (lu.expire) { expirer(); return; }
     if (mode === "serveur") {
-      if (lu.duree) duree = lu.duree;
+      if (lu.duree) { dureeServeur = lu.duree; recalculer(); }
       expServeur = lu.exp;
       lim = lu.lim;
       // L’échéance du serveur dit quand a eu lieu la dernière activité connue.
-      derniereActivite = Math.min(Date.now(), expServeur - duree);
+      // Avec la durée du compte : c’est elle qui a fixé l’échéance du serveur.
+      derniereActivite = Math.min(Date.now(), expServeur - (Number.isFinite(dureeServeur) ? dureeServeur : duree));
     } else {
       const stockage = window.sessionStorage;
       const limLue = lireNombre(stockage, CLE_PLAFOND_LOCAL);
@@ -330,7 +343,8 @@ export function demarrerMinuteur({ toast = () => {}, avantDeconnexion = () => {}
       const expLue = lireNombre(stockage, CLE_EXPIRATION_LOCALE);
       expServeur = Number.isFinite(expLue) && expLue > Date.now() ? expLue : echeanceInactivite(Date.now(), duree, lim);
       ecrireNombre(stockage, CLE_EXPIRATION_LOCALE, expServeur);
-      derniereActivite = Math.min(Date.now(), expServeur - duree);
+      // Avec la durée du compte : c’est elle qui a fixé l’échéance du serveur.
+      derniereActivite = Math.min(Date.now(), expServeur - (Number.isFinite(dureeServeur) ? dureeServeur : duree));
     }
     derniereFrappe = derniereActivite;
     peindre();
@@ -339,6 +353,8 @@ export function demarrerMinuteur({ toast = () => {}, avantDeconnexion = () => {}
   for (const type of EVENEMENTS_ACTIVITE) {
     window.addEventListener(type, activite, { capture: true, passive: true });
   }
+  // Changer d’espace (Usager, Intervenant) change la durée appliquée, sans jamais dépasser celle du compte.
+  window.addEventListener("hashchange", recalculer);
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState !== "visible" || fini) return;
     // Un autre onglet a pu garder la session ouverte : on relit le serveur.
