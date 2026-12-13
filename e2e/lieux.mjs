@@ -60,8 +60,10 @@ async function ouvrir(route, { largeur = 1280, hauteur = 900, carte = "ok", lieu
   const requetes = [];
   page.on("request", (r) => requetes.push(r.url()));
   page.on("pageerror", (erreur) => { echecs += 1; console.log("ERREUR DE PAGE", erreur.message); });
-  await page.route("**/api/lieux?**", (r) => (lieux === "ok"
+  await page.route("**/api/lieux?**", (r) => (lieux === "ok" || (lieux === "entree" && r.request().url().includes("valide=1"))
     ? r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ lieux: LIEUX }) })
+    : lieux === "entree"
+    ? r.fulfill({ status: 502, contentType: "application/json", body: JSON.stringify({ erreur: "Recherche indisponible.", amont: 521, valider: true }) })
     : r.fulfill({ status: 503, contentType: "application/json", body: JSON.stringify({ erreur: "Recherche indisponible." }) })));
   // Tuiles vides : la carte se dessine (fond), sans réseau extérieur.
   await page.route("**/api/ressources-211", (r) => r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(REPERTOIRE_211) }));
@@ -192,6 +194,25 @@ for (const [nom, options] of [["module en panne", { carte: "panne" }], ["recherc
   await page.waitForTimeout(400);
   const texte = await page.locator(".agenda-liste .agenda-ou").allInnerTexts().then((t) => t.join("\n"));
   verifier(texte.includes("CLSC de la Haute-Ville, local 2, 55, chemin Sainte-Foy, Québec, G1R 2R8"), "planifier : le lieu enregistré réunit les champs (modèle inchangé)");
+  await contexte.close();
+}
+
+// 5 bis. Photon en panne : pas de suggestion en tapant, Entrée cherche (relais Nominatim) sans envoyer le formulaire.
+{
+  const { contexte, page } = await ouvrir("#/membre/agenda", { lieux: "entree" });
+  await page.locator("[data-agenda-planifier]").first().click();
+  await page.waitForSelector("#agenda-fenetre[open]");
+  const champ = page.locator("#rdv-lieu-recherche");
+  await champ.click();
+  await champ.pressSequentially("CLSC", { delay: 30 });
+  await page.waitForFunction(() => document.getElementById("rdv-lieu-etat")?.textContent === "Appuie sur Entrée pour chercher.");
+  verifier(await champ.getAttribute("aria-expanded") === "false", "Photon en panne : pas de suggestion en tapant");
+  const envoyees = [];
+  page.on("request", (r) => { if (r.url().includes("/api/lieux")) envoyees.push(r.url()); });
+  await champ.press("Enter");
+  await page.waitForSelector("#rdv-lieu-suggestions:not([hidden]) [role=option]");
+  verifier(envoyees.length === 1 && envoyees[0].includes("valide=1"), "Entrée : une recherche explicite (valide=1)");
+  verifier(await page.evaluate(() => document.getElementById("agenda-fenetre").open), "Entrée : le formulaire n’est pas envoyé");
   await contexte.close();
 }
 

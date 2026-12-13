@@ -1,6 +1,10 @@
 /* Démo Unira — AGPL-3.0-or-later. Copyright (C) 2026 Charles Tison.
    Lieux et carte, par mandataire : le navigateur ne parle qu’à Unira.
    - /api/lieux?q=… : recherche d’adresses chez Photon (komoot, données OpenStreetMap).
+     Relais : Nominatim (OpenStreetMap Foundation), seulement sur un geste explicite (&valide=1 :
+     Entrée, « Voir sur la carte »). Sa politique interdit la recherche lettre par lettre et
+     limite à 1 requête par seconde pour toute l’application.
+     PRODUCTION : remplacer les deux par un Photon hébergé au Québec (voir CHANTIERS.md, « Lieux et carte »).
    - /api/carte/tuiles/{z}/{x}/{y}.pbf et /api/carte/polices/{police}/{plage}.pbf : OpenFreeMap.
    Rien de l’usager ne part chez le tiers : ni adresse IP, ni cookie, ni en-tête du navigateur.
    Seule la recherche tapée (ou les coordonnées d’une tuile) quitte Unira.
@@ -8,6 +12,7 @@
    et un plafond global par isolat. Aucune clé, aucun compte : forfait gratuit. */
 
 const PHOTON = "https://photon.komoot.io/api/";
+const NOMINATIM = "https://nominatim.openstreetmap.org/search";
 const OPENFREEMAP = "https://tiles.openfreemap.org";
 const AGENT = "Unira-demo/1.0 (+https://unira.le-radar.ca/licences)";
 // Le Québec d’abord : la recherche est centrée sur Québec et bornée à la province.
@@ -20,8 +25,11 @@ const DUREE_TUILE_S = 24 * 60 * 60;
 const DUREE_GABARIT_S = 6 * 60 * 60;
 // Plafond global vers Photon, par isolat : 30 recherches par minute au plus.
 const PLAFOND_PHOTON = { max: 30, fenetreMs: 60 * 1000 };
+// Nominatim : 1 requête par seconde au plus (politique de l’OSMF), et Photon mis de côté 5 minutes après une panne.
+const INTERVALLE_NOMINATIM_MS = 1000;
+const PAUSE_PHOTON_MS = 5 * 60 * 1000;
 
-const etat = { photon: { n: 0, debut: 0 }, gabarit: null };
+const etat = { photon: { n: 0, debut: 0 }, gabarit: null, nominatim: 0, photonEnPanne: 0 };
 
 function json(corps, statut = 200, cache = "no-store") {
   return new Response(JSON.stringify(corps), {
@@ -56,6 +64,49 @@ export function urlPhoton(q, limite = 5) {
   url.searchParams.set("lon", String(CENTRE.lon));
   url.searchParams.set("bbox", BOITE_QUEBEC);
   return url.toString();
+}
+
+export function urlNominatim(q, limite = 5) {
+  const url = new URL(NOMINATIM);
+  url.searchParams.set("q", q);
+  url.searchParams.set("format", "jsonv2");
+  url.searchParams.set("addressdetails", "1");
+  url.searchParams.set("accept-language", "fr");
+  url.searchParams.set("countrycodes", "ca");
+  url.searchParams.set("limit", String(Math.min(Math.max(Number(limite) || 5, 1), 5)));
+  url.searchParams.set("viewbox", BOITE_QUEBEC);
+  url.searchParams.set("bounded", "1");
+  return url.toString();
+}
+
+/** Une réponse Nominatim devient des lieux de la même forme que ceux de Photon. */
+export function lieuxDeNominatim(donnees) {
+  const vus = new Set();
+  const lieux = [];
+  for (const resultat of Array.isArray(donnees) ? donnees : []) {
+    const lat = Number(resultat?.lat);
+    const lon = Number(resultat?.lon);
+    if (!Number.isFinite(lat) || !Number.isFinite(lon)) continue;
+    const a = resultat?.address || {};
+    const rue = a.road || a.pedestrian || a.footway || "";
+    const adresse = rue ? (a.house_number ? `${a.house_number}, ${rue}` : String(rue)) : "";
+    const ville = String(a.city || a.town || a.village || a.municipality || a.county || "");
+    const nom = resultat?.name && resultat.name !== rue ? String(resultat.name) : "";
+    const lieu = {
+      nom: nom.slice(0, 120),
+      adresse: adresse.slice(0, 160),
+      ville: ville.slice(0, 80),
+      codePostal: String(a.postcode || "").toUpperCase().slice(0, 10),
+      province: String(a.state || "").slice(0, 40),
+      lat: Math.round(lat * 1e6) / 1e6,
+      lon: Math.round(lon * 1e6) / 1e6,
+    };
+    const cle = `${lieu.nom}|${lieu.adresse}|${lieu.ville}`;
+    if (vus.has(cle) || (!lieu.nom && !lieu.adresse && !lieu.ville)) continue;
+    vus.add(cle);
+    lieux.push(lieu);
+  }
+  return lieux;
 }
 
 /** Une réponse Photon devient des lieux à champs séparés : nom, adresse, ville, code postal. */
@@ -101,6 +152,15 @@ function plafondAtteint(maintenant = Date.now()) {
 export function _reinitialiser() {
   etat.photon = { n: 0, debut: 0 };
   etat.gabarit = null;
+  etat.nominatim = 0;
+  etat.photonEnPanne = 0;
+}
+
+/** Une requête par seconde au plus vers Nominatim, pour tout l’isolat. */
+function nominatimLibre(maintenant = Date.now()) {
+  if (maintenant - etat.nominatim < INTERVALLE_NOMINATIM_MS) return false;
+  etat.nominatim = maintenant;
+  return true;
 }
 
 async function depuisCache(cle, produire, dureeS) {
@@ -128,14 +188,25 @@ export async function rechercherLieux(request, { fetch: chercher = fetch, limite
     await limiteur.noter("lieux", request);
   }
   const limite = url.searchParams.get("limite") || "5";
+  // Geste explicite (Entrée, « Voir sur la carte ») : seul cas où Nominatim peut servir de relais.
+  const valide = url.searchParams.get("valide") === "1";
   const cle = `${url.origin}/__unira_lieux/${encodeURIComponent(q.toLocaleLowerCase("fr-CA"))}/${limite}`;
   try {
     const reponse = await depuisCache(cle, async () => {
-      if (plafondAtteint()) return json({ erreur: "Recherche occupée. Réessaie dans une minute." }, 503);
-      const amont = await chercher(requeteSortante(urlPhoton(q, limite)));
-      // Le code de Photon (403, 429…) aide à comprendre une panne ; il ne dit rien de l’usager.
-      if (!amont.ok) return json({ erreur: "Recherche indisponible.", amont: amont.status }, 502);
-      return json({ lieux: lieuxDePhoton(await amont.json()) });
+      let amont = null;
+      if (Date.now() - etat.photonEnPanne >= PAUSE_PHOTON_MS) {
+        if (plafondAtteint()) return json({ erreur: "Recherche occupée. Réessaie dans une minute." }, 503);
+        amont = await chercher(requeteSortante(urlPhoton(q, limite))).catch((erreur) => ({ ok: false, status: String(erreur?.name || "erreur").slice(0, 40) }));
+        if (amont.ok) return json({ lieux: lieuxDePhoton(await amont.json()) });
+        etat.photonEnPanne = Date.now();
+      }
+      // Le code de Photon (403, 429, 521…) aide à comprendre une panne ; il ne dit rien de l’usager.
+      const codePhoton = amont ? amont.status : "en pause";
+      if (!valide) return json({ erreur: "Recherche indisponible.", amont: codePhoton, valider: true }, 502);
+      if (!nominatimLibre()) return json({ erreur: "Recherche occupée. Réessaie dans un instant." }, 503);
+      const relais = await chercher(requeteSortante(urlNominatim(q, limite)));
+      if (!relais.ok) return json({ erreur: "Recherche indisponible.", amont: codePhoton, relais: relais.status }, 502);
+      return json({ lieux: lieuxDeNominatim(await relais.json()), source: "nominatim" });
     }, DUREE_RECHERCHE_S);
     const corps = await reponse.text();
     return new Response(corps, { status: reponse.status, headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" } });

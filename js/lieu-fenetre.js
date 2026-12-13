@@ -74,7 +74,7 @@ async function coordonnees(doc, lieu) {
   const controle = new vue.AbortController();
   const minuterie = vue.setTimeout(() => controle.abort(), 8000);
   try {
-    const reponse = await vue.fetch(`/api/lieux?q=${encodeURIComponent(adresseACartographier(lieu.adresse))}&limite=1`, { credentials: "same-origin", signal: controle.signal });
+    const reponse = await vue.fetch(`/api/lieux?q=${encodeURIComponent(adresseACartographier(lieu.adresse))}&limite=1&valide=1`, { credentials: "same-origin", signal: controle.signal });
     if (!reponse.ok) return null;
     const { lieux } = await reponse.json();
     const premier = lieux?.[0];
