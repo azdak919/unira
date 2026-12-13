@@ -9,7 +9,8 @@
    Nécessite playwright. Usage : node e2e/numerisation-relais.mjs */
 
 import { createServer } from "node:http";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { extname, join, normalize } from "node:path";
 import { fileURLToPath } from "node:url";
 import { traiterDepotNumerisation, traiterNumerisation } from "../functions/lib/numerisation.js";
@@ -75,6 +76,28 @@ await new Promise((ok) => serveur.listen(0, "127.0.0.1", ok));
 const ORIGINE = `http://127.0.0.1:${serveur.address().port}`;
 const chrome = ["/usr/bin/google-chrome", "/usr/bin/chromium-browser", "/usr/bin/chromium"].find((c) => existsSync(c));
 const navigateur = await moteur.launch({ executablePath: chrome, args: ["--no-sandbox"] });
+
+/** Vidéo Y4M (I420) : fond sombre rayé, carte claire couverte de « lignes de texte », immobile. */
+function videoCarte(largeur, hauteur, images) {
+  const y = Buffer.alloc(largeur * hauteur);
+  for (let j = 0; j < hauteur; j += 1) {
+    for (let i = 0; i < largeur; i += 1) {
+      let v = (j % 60 < 4) ? 90 : 28;
+      const dansCarte = i > 300 && i < 980 && j > 150 && j < 580;
+      if (dansCarte) {
+        v = 225;
+        const ligne = (j - 190) % 48;
+        if (j > 190 && j < 560 && ligne < 14 && i > 340 && i < 940 && ((i >> 3) % 5) !== 0) v = 40;
+      }
+      y[j * largeur + i] = v;
+    }
+  }
+  const uv = Buffer.alloc((largeur / 2) * (hauteur / 2) * 2, 128);
+  const tete = Buffer.from(`YUV4MPEG2 W${largeur} H${hauteur} F15:1 Ip A1:1 C420jpeg\n`);
+  const morceaux = [tete];
+  for (let k = 0; k < images; k += 1) morceaux.push(Buffer.from("FRAME\n"), y, uv);
+  return Buffer.concat(morceaux);
+}
 
 let echecs = 0;
 const verifier = (condition, message) => {
@@ -166,7 +189,8 @@ try {
   await ordi.waitForFunction(() => document.querySelector(".identite-face .qualite-photo"), null, { timeout: 8000 });
   verifier(await ordi.evaluate(() => [...document.querySelectorAll(".identite-face")].every((f) => f.querySelector("figcaption") && f.querySelector(".qualite-photo"))), "chaque photo reçue a son nom et son propre avis de qualité");
   verifier(await ordi.evaluate(() => getComputedStyle(document.querySelector(".identite-face img")).objectFit) === "contain", "aperçu sur l’ordinateur : photo entière, pas rognée");
-  await ordi.locator("[data-identite-confirmer]").click();
+  verifier(await ordi.evaluate(() => document.documentElement.dataset.sessionPause || "") === "", "photo reçue (Transfert) : la session n’est plus en pause");
+  // Sans cliquer « Confirmer le transfert » : déposer suffit.
   const avant = await ordi.locator(".doc-ligne").count();
   await ordi.selectOption("#type-document", "ramq");
   // RAMQ : l’expiration se choisit au mois et à l’année ; l’année d’un coup dans le calendrier.
@@ -204,6 +228,28 @@ try {
   const rejeu = await telephone.evaluate(async (j) => (await fetch("/numeriser/depot", { method: "POST", body: JSON.stringify({ jeton: j, donnees: { iv: "AAAAAAAAAAAAAAAA", chiffre: "QUJD" } }) })).status, jeton);
   verifier(rejeu === 410, "le même lien ne sert pas deux fois");
   verifier(!erreurs.length, `aucune erreur de page${erreurs.length ? ` : ${erreurs.join(" | ")}` : ""}`);
+
+  // Capture en direct : une fausse caméra (vidéo Y4M générée ici) filme une carte posée sur un fond
+  // sombre. La page doit la trouver, conseiller, puis prendre la photo toute seule.
+  const video = join(tmpdir(), `unira-carte-${process.pid}.y4m`);
+  writeFileSync(video, videoCarte(1280, 720, 8));
+  const camera = await moteur.launch({ executablePath: chrome, args: ["--no-sandbox", "--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream", `--use-file-for-fake-video-capture=${video}`] });
+  try {
+    const tel = await (await camera.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, permissions: ["camera"] })).newPage();
+    tel.on("pageerror", (e) => erreurs.push(`caméra : ${e}`));
+    await tel.goto(`${ORIGINE}/numeriser#0123456789abcdef0123456789abcdef.${"A".repeat(43)}`);
+    await tel.locator("#ouvrir-camera").click();
+    await tel.waitForSelector("#conseil");
+    verifier(true, "« Ouvrir la caméra » : la visée s’affiche avec un conseil");
+    await tel.waitForFunction(() => document.querySelector(".cadre img"), null, { timeout: 30000 });
+    verifier(true, "document stable dans le cadre : la photo s’est prise toute seule");
+    await tel.waitForFunction(() => /Recadré automatiquement/.test(document.querySelector("#etape")?.textContent || ""), null, { timeout: 20000 }).catch(() => {});
+    verifier(/Recadré automatiquement/.test(await tel.locator("#etape").innerText()), "la photo prise en direct est recadrée sur la carte");
+    verifier(await tel.evaluate(() => !document.querySelector("video")), "la caméra est éteinte après la prise");
+  } finally {
+    await camera.close();
+  }
+  verifier(!erreurs.length, `aucune erreur de page (caméra)${erreurs.length ? ` : ${erreurs.join(" | ")}` : ""}`);
 } finally {
   await navigateur.close();
   serveur.close();

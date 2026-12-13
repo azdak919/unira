@@ -123,3 +123,58 @@ export function elargir(coins, part, largeur, hauteur) {
   const pousser = (p) => ({ x: borne(p.x + (p.x - cx) * part * 2, largeur - 1), y: borne(p.y + (p.y - cy) * part * 2, hauteur - 1) });
   return { topLeft: pousser(coins.topLeft), topRight: pousser(coins.topRight), bottomRight: pousser(coins.bottomRight), bottomLeft: pousser(coins.bottomLeft) };
 }
+
+/*
+ * Capture en direct : un conseil à la fois, pendant que la caméra vise. `coins` : les quatre coins
+ * détectés (ou null), en pixels de la vidéo ; `mesures` : mesurerQualite() sur la zone du document ;
+ * `stable` : nombre d’images de suite où les coins n’ont presque pas bougé. Prêt quand tout est bon
+ * et stable assez longtemps : la photo se prend toute seule.
+ */
+export const DIRECT = {
+  partMin: 0.2, // le document couvre au moins 20 % de l’image…
+  bord: 0.02, // …sans toucher le bord (2 %) : il faut un espace autour
+  bouge: 0.015, // déplacement des coins toléré entre deux images, en part de la diagonale
+  stableMin: 6, // images stables de suite (environ une seconde à 150 ms)
+};
+
+export function aireQuad(coins) {
+  const p = [coins.topLeft, coins.topRight, coins.bottomRight, coins.bottomLeft];
+  let a = 0;
+  for (let i = 0; i < 4; i += 1) { const j = (i + 1) % 4; a += p[i].x * p[j].y - p[j].x * p[i].y; }
+  return Math.abs(a) / 2;
+}
+
+/** Le plus grand déplacement d’un coin entre deux détections, en part de la diagonale de l’image. */
+export function deplacement(avant, apres, largeur, hauteur) {
+  if (!avant || !apres) return Infinity;
+  const diag = Math.hypot(largeur, hauteur);
+  return Math.max(...["topLeft", "topRight", "bottomRight", "bottomLeft"].map((k) => Math.hypot(avant[k].x - apres[k].x, avant[k].y - apres[k].y))) / diag;
+}
+
+const CONSEILS_DIRECT = {
+  chercher: ["Place le document dans le cadre.", "Placez le document dans le cadre."],
+  rapprocher: ["Rapproche-toi du document.", "Rapprochez-vous du document."],
+  reculer: ["Recule un peu : garde un espace autour.", "Reculez un peu : gardez un espace autour."],
+  sombre: ["Plus de lumière, s’il te plaît.", "Plus de lumière, s’il vous plaît."],
+  reflet: ["Reflet : incline un peu le document.", "Reflet : inclinez un peu le document."],
+  flou: ["Tiens le téléphone immobile.", "Tenez le téléphone immobile."],
+  tenir: ["Ne bouge plus…", "Ne bougez plus…"],
+  pret: ["Parfait !", "Parfait !"],
+};
+
+export function conseilDirect({ coins, largeur, hauteur, mesures = null, stable = 0 }, { vous = false, seuils = SEUILS_QUALITE, direct = DIRECT } = {}) {
+  const dire = (code, pret = false) => ({ code, texte: CONSEILS_DIRECT[code][vous ? 1 : 0], pret });
+  if (!coins) return dire("chercher");
+  const part = aireQuad(coins) / Math.max(1, largeur * hauteur);
+  if (part < direct.partMin) return dire("rapprocher");
+  const marge = direct.bord * Math.min(largeur, hauteur);
+  const points = [coins.topLeft, coins.topRight, coins.bottomRight, coins.bottomLeft];
+  if (points.some((p) => p.x < marge || p.y < marge || p.x > largeur - marge || p.y > hauteur - marge)) return dire("reculer");
+  if (mesures) {
+    if (mesures.luminosite < seuils.sombre) return dire("sombre");
+    if (mesures.reflet > seuils.reflet && mesures.mediane < seuils.papierBlanc) return dire("reflet");
+    if (mesures.nettete < seuils.nettete) return dire("flou");
+  }
+  if (stable < direct.stableMin) return dire("tenir");
+  return dire("pret", true);
+}

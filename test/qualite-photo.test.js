@@ -91,3 +91,23 @@ test("recadrage : une marge autour du document, sans sortir de la photo", async 
   assert.deepEqual(auBord.topLeft, { x: 0, y: 0 });
   assert.deepEqual(auBord.bottomRight, { x: 1199, y: 1599 });
 });
+
+test("capture en direct : un conseil à la fois, prêt seulement quand tout est bon et stable", async () => {
+  const { conseilDirect, deplacement, DIRECT } = await import("../js/qualite-photo.js");
+  const L = 1280, H = 720;
+  const carte = (x0, y0, x1, y1) => ({ topLeft: { x: x0, y: y0 }, topRight: { x: x1, y: y0 }, bottomRight: { x: x1, y: y1 }, bottomLeft: { x: x0, y: y1 } });
+  const bonnes = { luminosite: 150, nettete: 900, reflet: 0, mediane: 160 };
+  assert.equal(conseilDirect({ coins: null, largeur: L, hauteur: H }).code, "chercher");
+  assert.equal(conseilDirect({ coins: carte(600, 300, 700, 380), largeur: L, hauteur: H }).code, "rapprocher");
+  assert.equal(conseilDirect({ coins: carte(5, 100, 1000, 650), largeur: L, hauteur: H }).code, "reculer");
+  const bien = carte(200, 120, 1080, 620);
+  assert.equal(conseilDirect({ coins: bien, largeur: L, hauteur: H, mesures: { ...bonnes, luminosite: 30 } }).code, "sombre");
+  assert.equal(conseilDirect({ coins: bien, largeur: L, hauteur: H, mesures: { ...bonnes, reflet: 0.2 } }).code, "reflet");
+  assert.equal(conseilDirect({ coins: bien, largeur: L, hauteur: H, mesures: { ...bonnes, nettete: 50 } }).code, "flou");
+  assert.equal(conseilDirect({ coins: bien, largeur: L, hauteur: H, mesures: bonnes, stable: 2 }).code, "tenir");
+  const pret = conseilDirect({ coins: bien, largeur: L, hauteur: H, mesures: bonnes, stable: DIRECT.stableMin }, { vous: true });
+  assert.equal(pret.pret, true);
+  assert.equal(conseilDirect({ coins: bien, largeur: L, hauteur: H, mesures: bonnes }, { vous: true }).texte, "Ne bougez plus…");
+  assert.ok(deplacement(bien, carte(203, 121, 1082, 622), L, H) < DIRECT.bouge);
+  assert.ok(deplacement(bien, carte(260, 160, 1120, 660), L, H) > DIRECT.bouge);
+});

@@ -3,7 +3,7 @@
    chiffré à l’ordinateur par le relais (functions/lib/numerisation.js). Aucune session ici. */
 
 import { chiffrer, lireFragment, reduireImage } from "./relais-chiffre.js";
-import { analyserImage, avisQualite, elargir } from "./qualite-photo.js";
+import { analyserImage, avisQualite, conseilDirect, deplacement, DIRECT, elargir, mesurerQualite } from "./qualite-photo.js";
 
 const zone = document.getElementById("etape");
 const lien = lireFragment(location.hash);
@@ -47,6 +47,112 @@ async function recadrer(image) {
   }
 }
 
+/*
+ * Capture en direct : la caméra vise, Scanic cherche le document toutes les 150 ms (réglages
+ * recommandés par sa documentation pour la vidéo : mode « detect », confiance 0,5, 640 px), le
+ * cadre se dessine dessus et un conseil s’affiche (rapproche-toi, lumière, immobile…). Quand tout
+ * est bon et que le document ne bouge plus pendant environ une seconde, la photo se prend seule.
+ * « Prendre maintenant » reste là. L’image ne quitte le téléphone que chiffrée, comme avant.
+ */
+const direct = { flux: null, minuterie: 0, scanner: null, coins: null, stable: 0, dernier: "", pris: false };
+const cameraDisponible = () => Boolean(navigator.mediaDevices?.getUserMedia);
+
+async function ouvrirCamera() {
+  try {
+    direct.flux = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: "environment" }, width: { ideal: 1920 }, height: { ideal: 1080 } } });
+  } catch {
+    document.getElementById("erreur").textContent = t("Caméra refusée ou indisponible : utilise l’appareil photo du téléphone.", "Caméra refusée ou indisponible : utilisez l’appareil photo du téléphone.");
+    return;
+  }
+  etat.camera = true;
+  Object.assign(direct, { coins: null, stable: 0, dernier: "", pris: false });
+  rendre();
+  const video = document.getElementById("video");
+  video.srcObject = direct.flux;
+  await video.play().catch(() => {});
+  try {
+    scanic ||= import("/vendor/scanic/scanic.js");
+    const { Scanner } = await scanic;
+    direct.scanner ||= new Scanner({ mode: "detect", minDetectionConfidence: 0.5, maxProcessingDimension: 640 });
+    await direct.scanner.initialize();
+  } catch {
+    direct.scanner = null;
+  }
+  boucler();
+}
+
+function fermerCamera() {
+  clearTimeout(direct.minuterie);
+  direct.flux?.getTracks().forEach((piste) => piste.stop());
+  direct.flux = null;
+  etat.camera = false;
+}
+
+/** La zone du document, réduite à 512 px, pour mesurer lumière et netteté comme sur une photo. */
+function mesurerZone(video, coins) {
+  const xs = [coins.topLeft.x, coins.topRight.x, coins.bottomRight.x, coins.bottomLeft.x];
+  const ys = [coins.topLeft.y, coins.topRight.y, coins.bottomRight.y, coins.bottomLeft.y];
+  const x = Math.max(0, Math.min(...xs)), y = Math.max(0, Math.min(...ys));
+  const l = Math.min(video.videoWidth, Math.max(...xs)) - x, h = Math.min(video.videoHeight, Math.max(...ys)) - y;
+  if (l < 8 || h < 8) return null;
+  const echelle = Math.min(1, 512 / Math.max(l, h));
+  const toile = document.createElement("canvas");
+  toile.width = Math.round(l * echelle); toile.height = Math.round(h * echelle);
+  const c = toile.getContext("2d", { willReadFrequently: true });
+  c.drawImage(video, x, y, l, h, 0, 0, toile.width, toile.height);
+  return mesurerQualite(c.getImageData(0, 0, toile.width, toile.height)).mesures;
+}
+
+function dessinerCadre(video, coins, pret) {
+  const calque = document.getElementById("calque");
+  if (!calque) return;
+  calque.width = video.videoWidth; calque.height = video.videoHeight;
+  const c = calque.getContext("2d");
+  c.clearRect(0, 0, calque.width, calque.height);
+  if (!coins) return;
+  c.lineWidth = Math.max(4, calque.width / 200);
+  c.strokeStyle = pret ? "#16a34a" : "#f59e0b";
+  c.fillStyle = pret ? "rgb(22 163 74 / 0.15)" : "rgb(245 158 11 / 0.12)";
+  c.beginPath();
+  for (const k of ["topLeft", "topRight", "bottomRight", "bottomLeft"]) c.lineTo(coins[k].x, coins[k].y);
+  c.closePath(); c.fill(); c.stroke();
+}
+
+async function boucler() {
+  const video = document.getElementById("video");
+  if (!etat.camera || !video || direct.pris) return;
+  const debut = performance.now();
+  if (!document.hidden && video.videoWidth && direct.scanner) {
+    try {
+      const r = await direct.scanner.scan(video, { mode: "detect", minDetectionConfidence: 0.5, maxProcessingDimension: 640 });
+      const coins = r?.success && r.isValid ? r.corners : null;
+      direct.stable = coins && deplacement(direct.coins, coins, video.videoWidth, video.videoHeight) < DIRECT.bouge ? direct.stable + 1 : 0;
+      direct.coins = coins;
+      const mesures = coins ? mesurerZone(video, coins) : null;
+      const conseil = conseilDirect({ coins, largeur: video.videoWidth, hauteur: video.videoHeight, mesures, stable: direct.stable }, { vous });
+      dessinerCadre(video, coins, conseil.pret);
+      const zoneConseil = document.getElementById("conseil");
+      if (zoneConseil && conseil.texte !== direct.dernier) { zoneConseil.textContent = conseil.texte; direct.dernier = conseil.texte; }
+      if (conseil.pret) { capturer(); return; }
+    } catch { /* image suivante */ }
+  }
+  direct.minuterie = setTimeout(boucler, Math.max(0, 150 - (performance.now() - debut)));
+}
+
+async function capturer() {
+  const video = document.getElementById("video");
+  if (!video?.videoWidth || direct.pris) return;
+  direct.pris = true;
+  const toile = document.createElement("canvas");
+  toile.width = video.videoWidth; toile.height = video.videoHeight;
+  toile.getContext("2d").drawImage(video, 0, 0);
+  navigator.vibrate?.(60);
+  const fichier = await new Promise((ok) => toile.toBlob(ok, "image/jpeg", 0.92));
+  fermerCamera();
+  if (fichier) poserPhoto(fichier);
+  else rendre();
+}
+
 function echapper(texte) {
   return String(texte).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 }
@@ -67,11 +173,24 @@ function rendre() {
     return;
   }
   const recto = etat.face === "recto";
+  if (etat.camera) {
+    zone.innerHTML = `<h2>${recto ? "Recto ou première page" : "Verso ou deuxième page"}</h2>
+      <div class="vise"><video id="video" playsinline muted></video><canvas id="calque" aria-hidden="true"></canvas></div>
+      <p class="conseil" id="conseil" role="status">${t("Place le document dans le cadre.", "Placez le document dans le cadre.")}</p>
+      <p class="meta">${t("La photo se prend toute seule quand c’est bon.", "La photo se prend toute seule quand c’est bon.")}</p>
+      <div class="actions"><button type="button" class="btn" id="annuler-camera">Annuler</button><button type="button" class="btn primaire" id="prendre-maintenant">Prendre maintenant</button></div>
+      <p class="meta" id="erreur" role="alert"></p>`;
+    return;
+  }
   const image = etat[etat.face];
   const avis = etat.avis[etat.face];
   const titre = recto ? "Recto ou première page" : "Verso ou deuxième page (facultatif)";
   const lignesAvis = avis ? `<ul class="avis ${avis.ok ? "ok" : "reprendre"}">${avis.lignes.map((l) => `<li>${echapper(l)}</li>`).join("")}</ul>` : (image ? `<p class="meta">Vérification de la photo…</p>` : "");
-  const prendre = `<label class="btn${image ? "" : " primaire"}">${image ? "Reprendre la photo" : "Prendre la photo"}<input type="file" accept="image/*" capture="environment" id="photo"></label>`;
+  // Caméra en direct d’abord (capture automatique guidée) ; l’appareil photo du téléphone en secours.
+  const camera = cameraDisponible()
+    ? `<button type="button" class="btn${image ? "" : " primaire"}" id="ouvrir-camera">${image ? "Reprendre avec la caméra" : "Ouvrir la caméra"}</button>`
+    : "";
+  const prendre = `${camera}<label class="btn${image || camera ? "" : " primaire"}">${camera ? "Appareil photo du téléphone" : image ? "Reprendre la photo" : "Prendre la photo"}<input type="file" accept="image/*" capture="environment" id="photo"></label>`;
   const recadree = etat.recadree[etat.face];
   const bascule = recadree
     ? `<button type="button" class="btn" id="bascule">${image === recadree ? "Garder la photo entière" : "Recadrer le document"}</button>`
@@ -150,6 +269,9 @@ zone.addEventListener("change", (event) => {
 });
 zone.addEventListener("click", (event) => {
   const id = event.target.closest("button")?.id;
+  if (id === "ouvrir-camera") { ouvrirCamera(); return; }
+  if (id === "annuler-camera") { fermerCamera(); rendre(); return; }
+  if (id === "prendre-maintenant") { capturer(); return; }
   if (id === "bascule") {
     const face = etat.face;
     etat[face] = etat[face] === etat.recadree[face] ? etat.entiere[face] : etat.recadree[face];
@@ -159,5 +281,8 @@ zone.addEventListener("click", (event) => {
   else if (id === "sans-verso") { etat.verso = ""; envoyer(); }
   else if (id === "envoyer" && etat.verso) envoyer();
 });
+
+// Quitter la page éteint la caméra.
+window.addEventListener("pagehide", fermerCamera);
 
 rendre();
