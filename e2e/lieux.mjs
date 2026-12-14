@@ -10,6 +10,13 @@ import { existsSync, readFileSync, statSync } from "node:fs";
 import { extname, join, normalize } from "node:path";
 import { fileURLToPath } from "node:url";
 
+// Un autre jour qu’aujourd’hui (aujourd’hui s’affiche en cartes) : demain, selon l’horloge du navigateur.
+const demain = (page) => page.evaluate(() => {
+  const d = new Date();
+  d.setDate(d.getDate() + 1);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+});
+
 const RACINE = fileURLToPath(new URL("..", import.meta.url));
 const TYPES = { ".html": "text/html; charset=utf-8", ".css": "text/css", ".js": "text/javascript", ".mjs": "text/javascript", ".svg": "image/svg+xml", ".png": "image/png", ".woff2": "font/woff2", ".webmanifest": "application/manifest+json", ".json": "application/json" };
 
@@ -189,7 +196,7 @@ for (const [nom, options] of [["module en panne", { carte: "panne" }], ["recherc
   verifier(await page.evaluate(() => document.activeElement?.id) === "rdv-lieu-salle", "planifier : le focus passe à la salle");
   await page.fill("#rdv-lieu-salle", "local 2");
   await page.fill("#rdv-objet", "Suivi");
-  await page.fill("#rdv-date", "2026-12-14");
+  await page.fill("#rdv-date", await demain(page));
   await page.locator("#planifier-rencontre button[type=submit]").click();
   await page.waitForTimeout(400);
   const texte = await page.locator(".agenda-liste .agenda-ou").allInnerTexts().then((t) => t.join("\n"));
