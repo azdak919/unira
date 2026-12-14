@@ -36,7 +36,7 @@ jobs:
           node-version: 22
 
       - name: Installer Playwright
-        run: npm install --no-save --no-package-lock playwright@1.65.2 && npx playwright install chromium --with-deps
+        run: npm install --no-save --no-package-lock playwright@1.65.2 && npx playwright install chromium
 
       - name: Vérifier le centrage des icônes
         run: node e2e/centrage-icones.mjs
@@ -53,7 +53,7 @@ jobs:
           node-version: 22
 
       - name: Installer Playwright
-        run: npm install --no-save --no-package-lock playwright@1.65.2 && npx playwright install chromium --with-deps
+        run: npm install --no-save --no-package-lock playwright@1.65.2 && npx playwright install chromium
 
       - name: Vérifier la page blanche, l’écran bas, le grand texte et les cibles de 44 px
         run: node e2e/simulation-ux.mjs
@@ -70,7 +70,7 @@ jobs:
           node-version: 22
 
       - name: Installer Playwright
-        run: npm install --no-save --no-package-lock playwright@1.65.2 && npx playwright install chromium firefox --with-deps
+        run: npm install --no-save --no-package-lock playwright@1.65.2 && npx playwright install chromium firefox
 
       - name: Vérifier la largeur, les cibles et l’absence de débordement
         run: node e2e/mise-en-page-fluide.mjs
@@ -87,7 +87,7 @@ jobs:
           node-version: 22
 
       - name: Installer Playwright
-        run: npm install --no-save --no-package-lock playwright@1.65.2 && npx playwright install chromium --with-deps
+        run: npm install --no-save --no-package-lock playwright@1.65.2 && npx playwright install chromium
 
       - name: Vérifier les Textos et le clavier sur petit écran
         run: node e2e/textos.mjs
@@ -104,7 +104,7 @@ jobs:
           node-version: 22
 
       - name: Installer Playwright
-        run: npm install --no-save --no-package-lock playwright@1.65.2 && npx playwright install chromium --with-deps
+        run: npm install --no-save --no-package-lock playwright@1.65.2 && npx playwright install chromium
 
       - name: Vérifier la numérisation par le téléphone (relais chiffré, deux navigateurs)
         run: node e2e/numerisation-relais.mjs
@@ -121,7 +121,7 @@ jobs:
           node-version: 22
 
       - name: Installer Playwright
-        run: npm install --no-save --no-package-lock playwright@1.65.2 && npx playwright install chromium --with-deps
+        run: npm install --no-save --no-package-lock playwright@1.65.2 && npx playwright install chromium
 
       - name: Vérifier les messages vocaux dans Textos et le lien vers la boîte vocale
         run: node e2e/vocal-textos.mjs
@@ -138,7 +138,7 @@ jobs:
           node-version: 22
 
       - name: Installer Playwright
-        run: npm install --no-save --no-package-lock playwright@1.65.2 && npx playwright install chromium --with-deps
+        run: npm install --no-save --no-package-lock playwright@1.65.2 && npx playwright install chromium
 
       - name: Vérifier l’écran Accès par module et le journal des accès
         run: node e2e/acces.mjs
@@ -155,7 +155,7 @@ jobs:
           node-version: 22
 
       - name: Installer Playwright
-        run: npm install --no-save --no-package-lock playwright@1.65.2 && npx playwright install chromium --with-deps
+        run: npm install --no-save --no-package-lock playwright@1.65.2 && npx playwright install chromium
 
       - name: Vérifier la liste de l’agenda, la semaine, le mois et la fenêtre de planification
         run: node e2e/agenda.mjs
@@ -172,7 +172,7 @@ jobs:
           node-version: 22
 
       - name: Installer Playwright
-        run: npm install --no-save --no-package-lock playwright@1.65.2 && npx playwright install chromium --with-deps
+        run: npm install --no-save --no-package-lock playwright@1.65.2 && npx playwright install chromium
 
       - name: Vérifier « Voir sur la carte », le repli sans carte et la recherche d’un lieu
         run: node e2e/lieux.mjs
@@ -189,7 +189,7 @@ jobs:
           node-version: 22
 
       - name: Installer Playwright
-        run: npm install --no-save --no-package-lock playwright@1.65.2 && npx playwright install chromium --with-deps
+        run: npm install --no-save --no-package-lock playwright@1.65.2 && npx playwright install chromium
 
       - name: Vérifier la création, la modification et la suppression d’un contact
         run: node e2e/contacts.mjs
@@ -206,7 +206,7 @@ jobs:
           node-version: 22
 
       - name: Installer Playwright
-        run: npm install --no-save --no-package-lock playwright@1.65.2 && npx playwright install chromium --with-deps
+        run: npm install --no-save --no-package-lock playwright@1.65.2 && npx playwright install chromium
 
       - name: Vérifier la connexion sans alerte native
         run: node e2e/connexion.mjs
@@ -223,7 +223,7 @@ jobs:
           node-version: 22
 
       - name: Installer Playwright
-        run: npm install --no-save --no-package-lock playwright@1.65.2 && npx playwright install chromium --with-deps
+        run: npm install --no-save --no-package-lock playwright@1.65.2 && npx playwright install chromium
 
       - name: Vérifier Gérer votre compte et la double authentification
         run: node e2e/compte.mjs
@@ -240,7 +240,7 @@ jobs:
           node-version: 22
 
       - name: Installer Playwright
-        run: npm install --no-save --no-package-lock playwright@1.65.2 && npx playwright install chromium --with-deps
+        run: npm install --no-save --no-package-lock playwright@1.65.2 && npx playwright install chromium
 
       - name: Vérifier le Courriel sur petit écran
         run: node e2e/courriel.mjs
@@ -257,7 +257,7 @@ jobs:
           node-version: 22
 
       - name: Installer Playwright
-        run: npm install --no-save --no-package-lock playwright@1.65.2 && npx playwright install chromium --with-deps
+        run: npm install --no-save --no-package-lock playwright@1.65.2 && npx playwright install chromium
 
       - name: Vérifier le cycle de vie avec une horloge simulée
         run: node e2e/cycle-vie.mjs
@@ -274,7 +274,7 @@ jobs:
           node-version: 22
 
       - name: Installer Playwright
-        run: npm install --no-save --no-package-lock playwright@1.65.2 && npx playwright install chromium --with-deps
+        run: npm install --no-save --no-package-lock playwright@1.65.2 && npx playwright install chromium
 
       - name: Vérifier les en-têtes de sécurité, la CSP et l’absence d’hôte tiers
         run: node e2e/en-tetes.mjs
@@ -291,7 +291,7 @@ jobs:
           node-version: 22
 
       - name: Installer Playwright
-        run: npm install --no-save --no-package-lock playwright@1.65.2 && npx playwright install chromium --with-deps
+        run: npm install --no-save --no-package-lock playwright@1.65.2 && npx playwright install chromium
 
       - name: Vérifier l’absence du bloc d’avis, la case d’âge et les pages de confidentialité et de conditions
         run: node e2e/avis-age-confidentialite.mjs
@@ -308,7 +308,7 @@ jobs:
           node-version: 22
 
       - name: Installer Playwright
-        run: npm install --no-save --no-package-lock playwright@1.65.2 && npx playwright install chromium --with-deps
+        run: npm install --no-save --no-package-lock playwright@1.65.2 && npx playwright install chromium
 
       - name: Vérifier la sonnerie, le haut-parleur et le test audio sur un Pixel
         run: node e2e/appel-audio.mjs
@@ -325,7 +325,7 @@ jobs:
           node-version: 22
 
       - name: Installer Playwright
-        run: npm install --no-save --no-package-lock playwright@1.65.2 && npx playwright install chromium --with-deps
+        run: npm install --no-save --no-package-lock playwright@1.65.2 && npx playwright install chromium
 
       - name: Vérifier que chaque aperçu de document est rempli, marqué spécimen et lisible
         run: node e2e/specimens.mjs
@@ -342,7 +342,7 @@ jobs:
           node-version: 22
 
       - name: Installer Playwright
-        run: npm install --no-save --no-package-lock playwright@1.65.2 && npx playwright install chromium --with-deps
+        run: npm install --no-save --no-package-lock playwright@1.65.2 && npx playwright install chromium
 
       - name: "Vérifier le menu du dossier : modules ouverts, bloqués, demande d’accès"
         run: node e2e/dossier-usager.mjs
@@ -359,7 +359,7 @@ jobs:
           node-version: 22
 
       - name: Installer Playwright
-        run: npm install --no-save --no-package-lock playwright@1.65.2 && npx playwright install chromium --with-deps
+        run: npm install --no-save --no-package-lock playwright@1.65.2 && npx playwright install chromium
 
       - name: Vérifier le répertoire du 211 dans Ressources
         run: node e2e/repertoire-211.mjs
@@ -376,7 +376,7 @@ jobs:
           node-version: 22
 
       - name: Installer Playwright
-        run: npm install --no-save --no-package-lock playwright@1.65.2 && npx playwright install chromium --with-deps
+        run: npm install --no-save --no-package-lock playwright@1.65.2 && npx playwright install chromium
 
       - name: Vérifier qu’aucun champ de formulaire ne dépasse la largeur commune à 1440 px
         run: node e2e/largeur-formulaires.mjs
@@ -393,7 +393,7 @@ jobs:
           node-version: 22
 
       - name: Installer Playwright
-        run: npm install --no-save --no-package-lock playwright@1.65.2 && npx playwright install chromium --with-deps
+        run: npm install --no-save --no-package-lock playwright@1.65.2 && npx playwright install chromium
 
       - name: Vérifier que l’espace usager tutoie partout (hors Agenda)
         run: node e2e/tutoiement.mjs
