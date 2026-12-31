@@ -418,6 +418,6 @@ Notes du 12 décembre 2026. La démo s’appuie sur des services publics gratuit
 **Propre à la démo, à retirer pour le vrai logiciel**
 - `LIEUX_DEMO` et `coordonneesDemo()` dans `js/lieu.js` : coordonnées écrites à la main pour les lieux du scénario.
 - Coffre-fort : mot de passe fictif déjà inscrit (`MOT_DE_PASSE_DEMO`, `js/coffre.js`) ; en production, le champ est vide et le mot de passe est vérifié par le serveur.
-- Sélecteur d’espace : dans la démo, tout compte voit Usager et Intervenant (et Administration pour un admin) ; le vrai logiciel montre seulement les espaces du rôle.
+- Sélecteur d’espace : dans la démo, la sélection se limite à Usager et Intervenant, sans jamais montrer Administration ; le vrai logiciel montre seulement les espaces du rôle.
 - Bandeau « Démo — données fictives » et scénario (`data/scenario.json`) décalé sur la date du jour.
 

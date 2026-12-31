@@ -3,6 +3,24 @@
 Instructions pour les agents IA (Claude Code, Codex, Cursor, OpenCode, Grok…).
 Les chantiers en cours et la passation entre IA sont dans [CHANTIERS.md](CHANTIERS.md).
 
+## Règles obligatoires pour les agents
+
+- Faire uniquement ce que demande l’issue, sans remaniement non demandé. Travailler sur une branche et ouvrir une pull request vers `main` ; ne jamais pousser directement sur `main`.
+- Chaque commit est signé **Charles Tison** avec `git commit -s` (ligne `Signed-off-by`). Configurer `user.name` et `user.email` localement en reprenant l’identité des commits récents de Charles Tison sur `main`. Cette adresse sert uniquement à signer les commits : ne pas l’écrire dans les fichiers.
+- Ne jamais afficher le courriel personnel de l’auteur (celui utilisé pour signer les commits) dans l’interface ou les pages publiques.
+- Ne jamais faire de push forcé ni réécrire un historique déjà poussé. Ajouter explicitement les fichiers voulus (`git add chemin/vers/fichier`) ; jamais `git add -A` ni `git add .`.
+- Ne jamais désactiver un workflow ou un test pour faire taire un échec : corriger la cause.
+- Ne toucher à aucun secret, notamment `DEMO_PASS` et `SESSION_SECRET`. Ne jamais versionner de jeton ni de secret.
+- Quand un chantier change, mettre à jour [CHANTIERS.md](CHANTIERS.md) dans la même pull request, selon ses conventions. Chaque chantier ouvert correspond à une seule issue GitHub portant l’étiquette « chantier ».
+- Rédiger l’interface et les textes en français, avec les termes de l’OQLF. Utiliser Material Web plutôt que du CSS entièrement fait à la main.
+
+## Autres règles propres à Unira
+
+- Un seul champ par valeur dans les formulaires (par exemple, Prénom et Nom séparés).
+- Ne jamais demander ni afficher le numéro de téléphone ou le courriel d’un usager. Seuls les intervenants et les personnes de confiance ont des coordonnées.
+- Aucun jargon juridique et aucun texte explicatif ou rassurant sur la confidentialité dans l’interface.
+- Tutoyer (« tu ») côté usager et vouvoyer (« vous ») côté intervenant.
+
 ## Git et tests
 
 Source de vérité, quand le clone est sous `VisualCode/` : `../GIT-AND-TEST-SAFETY.md`.
@@ -31,6 +49,7 @@ Source de vérité, quand le clone est sous `VisualCode/` : `../GIT-AND-TEST-SAF
 - **Dossier de base** : inscription minimale (prénom, nom, date de naissance) ; le reste
   se remplit plus tard, un champ facultatif à la fois. RAMQ et NAS sont prévus comme
   champs activables sous autorisation : ne jamais les exclure du modèle.
-- **Démo** : tout compte garde le sélecteur Usager / Intervenant en haut ; Administration
-  en plus pour un compte `admin=1`. Ne restreindre qu’au vrai logiciel.
+- **Démo** : elle ne montre jamais l’espace Administration. Son sélecteur d’espace
+  n’offre que Usager et Intervenant, sur téléphone comme sur ordinateur. Hors démo,
+  seuls les comptes administrateur voient Administration.
 - Tout est fictif dans la démo, et le bandeau le rappelle.
